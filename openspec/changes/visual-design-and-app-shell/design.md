@@ -47,7 +47,7 @@ Keep the shadcn variable names so copied components keep working, and change the
 | `--background` | `#EEF1F5` | ground of the drafting board |
 | `--foreground` | `#111827` | |
 | `--muted-foreground` | `#475060` | darker than the shadcn default so it keeps 4.5:1 on glass |
-| `--primary`, `--ring` | `#2F5BEA` | placeholder accent; `--primary-foreground` white |
+| `--primary`, `--ring` | `#2F5BEA` | accent colour, confirmed by the owner; `--primary-foreground` white |
 | `--card`, `--popover` | `var(--surface)` | surfaces follow the glass state |
 
 New tokens: `--surface`, `--surface-border`, `--surface-filter`, `--shadow-float`, `--grid-minor`, `--grid-major`, `--ease-spring`. The `.dark` block and `@custom-variant dark` are deleted, and `index.html` gets `<meta name="color-scheme" content="light">` so form controls and scrollbars do not turn dark either.
@@ -154,7 +154,7 @@ The hover media query is what keeps a tapped button from staying lifted on touch
 - [`prefers-reduced-transparency` is not implemented by every browser] → Where it is missing the override never triggers; the user can still switch the glass look off by hand. The spec scenario is verified in a browser that supports the query.
 - [Backdrop blur costs rendering time, most of all over a canvas that moves] → Blur radius is small (5 px) and only `surface` elements have it; the setting and the system override are the escape hatches. The whiteboard change must measure this on the board before relying on it.
 - [Translucent surfaces lower contrast] → `--muted-foreground` is darkened and glass opacity fixed at 40 % over a light ground; contrast is checked for body and secondary text on glass.
-- [Accent colour is a placeholder] → It exists in exactly two places, the `--primary` token and `favicon.svg`; both are named in the README.
+- [The accent colour is repeated outside the token] → It exists in exactly two places, the `--primary` token and `favicon.svg`; both are named in the README.
 - [Hand-written `switch` and sidebar instead of registry components] → They follow shadcn conventions (`data-slot`, `cn`, variants) so a registry version can replace them without touching callers.
 - [Removing `lucide-react` breaks components copied from shadcn later] → The build fails on the missing import, which is the intended reminder; the README states the rule.
 
@@ -164,5 +164,4 @@ Frontend-only and stateless: deploy the new image; roll back by deploying the pr
 
 ## Open Questions
 
-- The final accent colour. It changes two values and no structure.
 - Whether a single-colour logo and one for dark backgrounds are needed. Nothing in this change uses them.

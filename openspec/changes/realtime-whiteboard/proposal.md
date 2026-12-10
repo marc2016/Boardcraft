@@ -48,7 +48,6 @@ This proposal collects what was decided in exploration. It is not complete enoug
 
 - **Character of the elements**: precise and smooth, or deliberately sketchy as if drawn by hand. This decides the drawing technique for shapes and lines.
 - **Colours**: the palette for sticky notes and cursors.
-- **Accent colour** of the product, still the placeholder blue from `visual-design-and-app-shell`.
 - **Background per board or per person**, and **free or snapping toolbar** (see the assumptions).
 - **Glass over a moving canvas**: whether the blur behind the islands stays fluid while panning and zooming on weaker devices, or needs a cheaper fallback.
 - **Splitting the change** into canvas first and collaboration second.
