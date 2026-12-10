@@ -1,0 +1,142 @@
+#!/bin/sh
+#
+# Sets up Boardcraft on a server: downloads compose.yaml and the settings
+# template, creates the data folder, asks for the settings and writes them to
+# .env. Run it in a terminal on the server, with Docker installed:
+#
+#   curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/install.sh
+#   sh install.sh
+#
+# It changes nothing outside the folder it installs into, and it can be run
+# again to change the settings or to fetch a newer compose.yaml.
+
+set -eu
+
+source_url="${BOARDCRAFT_SOURCE:-https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy}"
+tags_url="https://api.github.com/repos/marc2016/Boardcraft/tags"
+
+# Answers come from the terminal, also when the script itself arrives on standard
+# input (curl ... | sh).
+if [ -t 0 ]; then
+  input=/dev/stdin
+elif (: </dev/tty) 2>/dev/null; then
+  input=/dev/tty
+elif [ -f "$0" ]; then
+  input=/dev/stdin
+else
+  echo "Run this script in a terminal: it asks a few questions." >&2
+  exit 1
+fi
+
+# ask <question> <default>: prints the answer, or the default for an empty one.
+ask() {
+  printf '%s [%s]: ' "$1" "$2" >&2
+  IFS= read -r answer <"$input" || answer=""
+  printf '%s' "${answer:-$2}"
+}
+
+# ask_secret <question>: like ask, without showing what is typed.
+ask_secret() {
+  printf '%s: ' "$1" >&2
+  if [ "$input" != /dev/stdin ] || [ -t 0 ]; then stty -echo <"$input" 2>/dev/null || true; fi
+  IFS= read -r answer <"$input" || answer=""
+  if [ "$input" != /dev/stdin ] || [ -t 0 ]; then stty echo <"$input" 2>/dev/null || true; fi
+  echo >&2
+  printf '%s' "$answer"
+}
+
+# setting <name>: the value the name has in .env, without quotes.
+setting() {
+  sed -n "s/^$1=//p" .env | head -n 1 | sed "s/^'\(.*\)'\$/\1/"
+}
+
+echo "Boardcraft setup"
+echo
+
+folder="$(ask "Folder to install into" "boardcraft")"
+mkdir -p "$folder"
+cd "$folder"
+
+echo "Downloading compose.yaml"
+curl -fsSL -o compose.yaml "$source_url/compose.yaml"
+
+if [ -f .env ]; then
+  echo "Keeping the existing .env; your answers below update it"
+else
+  echo "Downloading the settings template"
+  curl -fsSL -o .env "$source_url/.env.example"
+fi
+chmod 600 .env
+
+mkdir -p data
+echo "The database will keep its files in $(pwd)/data"
+echo
+
+# Before the first release there is no `latest` image, only `edge`.
+default_version="$(setting BOARDCRAFT_VERSION)"
+if [ "${default_version:-latest}" = latest ] \
+  && tags="$(curl -fsSL "$tags_url" 2>/dev/null)" \
+  && ! printf '%s' "$tags" | grep -q '"name": *"v[0-9]'; then
+  default_version=edge
+  echo "No release has been published yet; 'edge' is the latest build of the main branch."
+fi
+version="$(ask "Version to run (a release such as 1.2.3, latest, or edge)" "${default_version:-latest}")"
+
+port="$(ask "Port on this machine" "$(setting BOARDCRAFT_PORT)")"
+
+password="$(setting POSTGRES_PASSWORD)"
+if [ -n "$password" ]; then
+  echo "Keeping the database password that is already in .env"
+else
+  if [ -n "$(ls -A data 2>/dev/null)" ]; then
+    echo "The data folder is not empty: enter the password this database was created with."
+  fi
+  password="$(ask_secret "Database password (leave empty to generate one)")"
+  if [ -z "$password" ]; then
+    password="$(LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c 32)"
+    echo "Generated a password; it is stored in .env"
+  fi
+  case "$password" in
+    *"'"*)
+      echo "The password must not contain a single quote (')." >&2
+      exit 1
+      ;;
+  esac
+fi
+
+# Rewrites the three settings and leaves every other line of .env as it is.
+BC_PASSWORD="$password" BC_VERSION="$version" BC_PORT="$port" awk '
+  /^POSTGRES_PASSWORD=/  { print "POSTGRES_PASSWORD=\047" ENVIRON["BC_PASSWORD"] "\047"; next }
+  /^BOARDCRAFT_VERSION=/ { print "BOARDCRAFT_VERSION=" ENVIRON["BC_VERSION"]; next }
+  /^BOARDCRAFT_PORT=/    { print "BOARDCRAFT_PORT=" ENVIRON["BC_PORT"]; next }
+  { print }
+' .env >.env.new
+chmod 600 .env.new
+mv .env.new .env
+echo
+echo "Settings written to $(pwd)/.env"
+
+if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+  echo "Docker with the Compose plugin was not found. Install it, then run in $(pwd):"
+  echo "  docker compose up -d"
+  exit 0
+fi
+
+start="$(ask "Start Boardcraft now? (y/n)" "y")"
+case "$start" in
+  y* | Y* | j* | J*)
+    if docker compose up -d; then
+      echo
+      echo "Boardcraft is starting on port $port. Put your reverse proxy with TLS in front of it."
+    else
+      echo
+      echo "Starting failed. If the images could not be pulled, the packages may still be" >&2
+      echo "private: sign in with 'docker login ghcr.io' and run 'docker compose up -d' again." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "To start it later, run in $(pwd):"
+    echo "  docker compose up -d"
+    ;;
+esac
