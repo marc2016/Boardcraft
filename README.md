@@ -27,7 +27,8 @@ frontend/            React web app (Vite)
 docker/              Files used only by the container image
 Dockerfile           Builds frontend and backend into one image
 compose.yaml         PostgreSQL for development, plus the full app behind a profile
-.github/workflows/   CI and image publishing
+website/             Product website, published to GitHub Pages
+.github/workflows/   CI, image publishing and the website
 openspec/            Specifications, designs and task lists
 ```
 
@@ -163,3 +164,20 @@ git push origin v0.1.0
 GitHub creates the container package as private on first publish. To allow pulling
 without authentication, open the package on GitHub (`Packages` on the repository
 page), go to `Package settings` and change the visibility to public.
+
+## Website
+
+The product website lives in [`website/`](website/) as plain HTML, CSS and a few lines
+of JavaScript; there is no build step. It uses the same design language as the app and
+makes no request to any other service. To look at it locally:
+
+```bash
+python3 -m http.server 4180 --directory website   # http://localhost:4180
+```
+
+Every push to `main` that changes `website/` publishes it to GitHub Pages at
+<https://marc2016.github.io/Boardcraft/>. This needs the repository setting
+`Settings → Pages → Source` to be `GitHub Actions`.
+
+The two pictures under "What you can run right now" are screenshots of the real app and
+have to be retaken by hand when its look changes.
