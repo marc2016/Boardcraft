@@ -60,7 +60,7 @@ Use Spring Boot's relaxed binding: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_U
 Migrations live in `backend/src/main/resources/db/migration` (`V1__baseline.sql` initially empty apart from a comment, so the history table exists). Startup fails if migration fails, which satisfies the spec without extra code. A small failure analyzer turns a failed database connection at startup into a short message naming the connection and the environment variables to check, instead of a long stack trace.
 
 ### Health via Actuator, details hidden
-Only the `health` endpoint is exposed over HTTP; `show-details: never`. The database health indicator drives `UP`/`DOWN` and HTTP 200/503.
+Only the `health` endpoint is exposed over HTTP; `show-details: never`. The database health indicator drives `UP`/`DOWN` and HTTP 200/503. The connection pool's connection timeout is lowered from 30 to 5 seconds so that the health endpoint answers quickly when the database is down.
 
 ### Version comes from Git, injected at build time
 The Maven project version is the CI-friendly `${revision}` property with the default `0.0.0-dev`. The Dockerfile takes build arguments `APP_VERSION` and `GIT_COMMIT` and passes them to Maven (`-Drevision=...`); the Spring Boot Maven plugin's `build-info` goal records them, and `GET /api/info` returns name, version and commit from `BuildProperties`. CI sets `APP_VERSION` from the same `docker/metadata-action` output that produces the image tags (`1.2.3` for tag `v1.2.3`, `edge` on the default branch), so image tag, image label and reported version cannot drift apart. *Alternative*: maintaining the version by hand in `pom.xml`. Rejected: it needs a commit per release and can disagree with the tag.
@@ -74,7 +74,7 @@ Integration tests use Testcontainers' PostgreSQL module with Spring Boot's `@Ser
 Multi-stage `Dockerfile`:
 1. Node stage (on `$BUILDPLATFORM`): `npm ci && npm run build`.
 2. JDK 25 stage (on `$BUILDPLATFORM`): copy frontend `dist/` into static resources, `./mvnw package -DskipTests -Drevision=$APP_VERSION`, extract the Spring Boot layered jar. Tests are skipped here because the `backend` CI job already ran them in the same workflow run.
-3. Runtime stage: Eclipse Temurin 25 JRE, layers copied in for better caching, dedicated non-root user, `HEALTHCHECK` that requests `/actuator/health` on the configured port using an HTTP client that the base image already contains (to be confirmed when writing the Dockerfile; no extra packages just for the health check).
+3. Runtime stage: Eclipse Temurin 25 JRE, layers copied in for better caching, dedicated non-root user, `HEALTHCHECK` that requests `/actuator/health` on the configured port. The Temurin JRE image contains neither curl nor wget, so the check is a small Java class (`docker/HealthCheck.java`) compiled in the build stage, instead of installing an HTTP client only for this purpose.
 
 Build stages run on the build platform because their output (static files, jar) is architecture-independent; only the thin runtime stage is per-architecture, which keeps `arm64` builds under QEMU fast.
 

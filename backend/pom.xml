@@ -96,6 +96,8 @@
   </dependencies>
 
   <build>
+    <!-- Stable jar name, independent of the version, for the Dockerfile. -->
+    <finalName>boardcraft</finalName>
     <plugins>
       <plugin>
         <groupId>org.springframework.boot</groupId>

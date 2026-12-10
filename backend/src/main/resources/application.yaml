@@ -6,6 +6,11 @@ spring:
       # Development only (spring-boot:run from backend/). The Docker Compose
       # support is not part of the packaged jar, so this has no effect there.
       file: ../compose.yaml
+  datasource:
+    hikari:
+      # Give up on an unreachable database after 5 seconds instead of the default 30,
+      # so that requests and the health endpoint fail fast.
+      connection-timeout: 5000
   web:
     resources:
       # Static files are served by WebAppConfiguration, which also sets cache headers.

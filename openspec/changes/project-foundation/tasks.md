@@ -3,7 +3,7 @@
 ## 1. Repository cleanup
 
 - [x] 1.1 Remove the Node.js workspace scaffold (`package.json`, `server/`, `client/`) and verify `git ls-files` lists none of them
-- [ ] 1.2 Rewrite `.gitignore` and `.dockerignore` for Maven (`target/`), Node (`node_modules/`, `dist/`) and IDE files, and verify `git status` stays clean after a full local build
+- [x] 1.2 Rewrite `.gitignore` and `.dockerignore` for Maven (`target/`), Node (`node_modules/`, `dist/`) and IDE files, and verify `git status` stays clean after a full local build
 
 ## 2. Backend skeleton
 
@@ -25,8 +25,8 @@
 
 - [x] 4.1 Add the SPA fallback that serves `index.html` for non-API, non-file GET requests, and verify with tests that `/b/some-id` returns the entry page while `/api/unknown` and `/assets/missing.js` return 404
 - [x] 4.2 Set cache headers (`no-cache` for the entry page, one year `immutable` for `/assets/`), and verify both with tests
-- [ ] 4.3 Write the multi-stage `Dockerfile` (Node and JDK stages on `$BUILDPLATFORM`, build arguments `APP_VERSION` and `GIT_COMMIT`, Temurin 25 JRE runtime, layered jar, non-root user, `HEALTHCHECK`), and verify `docker build --build-arg APP_VERSION=1.2.3` succeeds, the container reports healthy, the process does not run as root and `/api/info` reports version `1.2.3`
-- [ ] 4.4 Add the `app` service behind the compose profile `app`, and verify `docker compose --profile app up` serves the start page on `http://localhost:8080` while `./mvnw spring-boot:run` still starts only PostgreSQL
+- [x] 4.3 Write the multi-stage `Dockerfile` (Node and JDK stages on `$BUILDPLATFORM`, build arguments `APP_VERSION` and `GIT_COMMIT`, Temurin 25 JRE runtime, layered jar, non-root user, `HEALTHCHECK`), and verify `docker build --build-arg APP_VERSION=1.2.3` succeeds, the container reports healthy, the process does not run as root and `/api/info` reports version `1.2.3`
+- [x] 4.4 Add the `app` service behind the compose profile `app`, and verify `docker compose --profile app up` serves the start page on `http://localhost:8080` while `./mvnw spring-boot:run` still starts only PostgreSQL
 
 ## 5. CI/CD
 
