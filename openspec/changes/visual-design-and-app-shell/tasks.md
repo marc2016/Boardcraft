@@ -49,4 +49,4 @@ All paths are relative to `frontend/`. "The checks" means `npm run lint`, `npm r
   - Note: the image could not be built in the implementation sandbox, because its build containers do not trust the sandbox's network proxy. The check ran against the same build steps done by hand (frontend build copied into the backend, jar packaged with JDK 25, run against PostgreSQL from `compose.yaml`). The image itself is built by CI (7.5).
 - [x] 7.3 With the browser's network panel open, visit every page; verify there is no request to an origin other than the application's own
 - [x] 7.4 Emulate reduced transparency in a browser that supports the media query; verify the surfaces are opaque, the settings page shows the note, and the stored choice returns when the emulation is switched off
-- [ ] 7.5 Push the branch and verify the CI jobs `Backend`, `Frontend` and `Container image` pass
+- [x] 7.5 Push the branch and verify the CI jobs `Backend`, `Frontend` and `Container image` pass
