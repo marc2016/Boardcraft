@@ -31,14 +31,14 @@
 ## 5. CI/CD
 
 - [ ] 5.1 Ensure `main` exists and is the default branch on GitHub (a repository setting; ask the owner if it cannot be changed from here), and verify with `gh repo view --json defaultBranchRef`
-- [ ] 5.2 Add `.github/workflows/ci.yml` with `backend` and `frontend` jobs (caching, tests, lint, typecheck, build), least-privilege permissions and the concurrency group, and verify both jobs pass on a pushed branch
-- [ ] 5.3 Add the `image` job: Buildx + QEMU for `linux/amd64,linux/arm64`, `docker/metadata-action` tags and OCI labels, version build arguments, push only on the default branch and `v*` tags, and verify on a pull request and on a non-default branch that the image builds but is not pushed
+- [x] 5.2 Add `.github/workflows/ci.yml` with `backend` and `frontend` jobs (caching, tests, lint, typecheck, build), least-privilege permissions and the concurrency group, and verify both jobs pass on a pushed branch
+- [x] 5.3 Add the `image` job: Buildx + QEMU for `linux/amd64,linux/arm64`, `docker/metadata-action` tags and OCI labels, version build arguments, push only on the default branch and `v*` tags, and verify on a pull request and on a non-default branch that the image builds but is not pushed
 - [ ] 5.4 Verify after merging to `main` that `ghcr.io/marc2016/boardcraft:edge` and `:sha-<short>` exist for both architectures and that their labels include source, revision and version
 - [ ] 5.5 With the owner's go-ahead, push the tag `v0.1.0` and verify that `0.1.0`, `0.1` and `latest` are published and that the running container reports version `0.1.0`
 
 ## 6. Documentation and integration check
 
-- [ ] 6.1 Write `README.md` (what Boardcraft is, local development with Vite + backend, running with compose, configuration variables, image tags and versioning, making the GHCR package public), and verify each documented command runs as written
+- [x] 6.1 Write `README.md` (what Boardcraft is, local development with Vite + backend, running with compose, configuration variables, image tags and versioning, making the GHCR package public), and verify each documented command runs as written
 - [ ] 6.2 End-to-end check: start the published image with a fresh PostgreSQL, open the start page, reload a deep link, and confirm `/actuator/health` is `UP`
 
 ## Workflow follow-up
