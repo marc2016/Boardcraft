@@ -138,7 +138,8 @@ frontend/            React web app (Vite), the Dockerfile of the frontend image 
                      web server rules (nginx/)
 compose.yaml         PostgreSQL for development, plus both containers behind a profile
 .env.example         The settings of compose.yaml; copy to .env to change them
-deploy/              Runs the published images on a server: compose.yaml and .env.example
+deploy/              Runs the published images on a server: install.sh, compose.yaml
+                     and .env.example
 scripts/             Smoke test that starts both containers and checks them together
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
@@ -255,12 +256,24 @@ database they need:
 | `ghcr.io/marc2016/boardcraft-frontend` | The web app and the web server in front of the API. Browsers talk to this container. |
 | `ghcr.io/marc2016/boardcraft-server` | The API, the health endpoint and the database migrations. |
 
-The quickest way is the folder [`deploy/`](deploy/), which starts all three. It
-holds two files, `compose.yaml` and `.env.example`. On your server, with Docker
-installed, download them into a folder of their own and start Boardcraft:
+The quickest way is the setup script in [`deploy/`](deploy/). Run it in a terminal on
+your server, with Docker installed:
 
 ```bash
-mkdir boardcraft && cd boardcraft
+curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/install.sh
+sh install.sh
+```
+
+It asks for a folder, downloads `compose.yaml` and the settings template into it,
+creates the `data` folder for the database, asks for the version, the port and the
+database password (or generates one), writes them to `.env` and offers to start
+Boardcraft. It can be run again to change the settings or to fetch a newer
+`compose.yaml`; an existing `.env` and its password are kept.
+
+To do the same by hand:
+
+```bash
+mkdir -p boardcraft/data && cd boardcraft
 curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/compose.yaml
 curl -fsSL -o .env https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/.env.example
 
@@ -268,10 +281,10 @@ nano .env               # set POSTGRES_PASSWORD
 docker compose up -d
 ```
 
-Until the first release exists there is no `latest` tag: set `BOARDCRAFT_VERSION=edge`
-in `.env` to run the latest build of the default branch. While the two packages are
-private, sign in first with `docker login ghcr.io`
-(see [Making the images public](#making-the-images-public)).
+Until the first release exists there is no `latest` tag: run the version `edge`, the
+latest build of the default branch. The script suggests it by itself; by hand, set
+`BOARDCRAFT_VERSION=edge` in `.env`. While the two packages are private, sign in first
+with `docker login ghcr.io` (see [Making the images public](#making-the-images-public)).
 
 Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it.
 

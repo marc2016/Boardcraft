@@ -89,6 +89,8 @@ Both Compose files take every setting from a `.env` file next to them, and each 
 
 Both files keep the database in `./data` next to the Compose file instead of a named volume, at the owner's request: the data is visible on disk and moves with the folder. The smoke test replaces that mount with a throwaway volume, so it never writes into a development database.
 
+`deploy/install.sh` sets this up on a server: it downloads `compose.yaml` and `.env.example`, creates `data`, asks for the version, the port and the database password (or generates one), writes them to `.env` and offers to start the containers. It reads its answers from the terminal, so it also works when piped into a shell, keeps an existing `.env` with its password, and suggests the version `edge` as long as the repository has no release tag. The password is written in single quotes so that Compose takes it literally.
+
 ### A smoke test proves the composition
 
 `scripts/smoke-test.sh` starts the `app` profile, waits for both containers to be healthy and checks from the outside with `curl`, through the frontend's port only. It runs as a Compose project of its own (`boardcraft-smoke`) with the overlay `scripts/smoke-test.compose.yaml`, which publishes no database port and puts the frontend on port 18080, so the test runs next to a development setup and removing it afterwards does not touch the development database. It checks:
