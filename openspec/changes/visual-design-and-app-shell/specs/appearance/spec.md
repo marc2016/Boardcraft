@@ -1,0 +1,137 @@
+# Spec Delta
+
+## Purpose
+
+Defines how Boardcraft looks and what a user can choose about it: the colour scheme, the drafting-board backdrop, the glass look and its setting, the motion of buttons, and where the assets for all of this come from.
+
+## ADDED Requirements
+
+### Requirement: Light colour scheme
+The web app SHALL present one light colour scheme. It SHALL NOT switch to a dark scheme on its own, whatever colour scheme the operating system or browser prefers.
+
+#### Scenario: System prefers dark
+- **WHEN** a user whose operating system prefers a dark colour scheme opens the web app
+- **THEN** the web app is shown in its light colour scheme
+
+### Requirement: Drafting-board backdrop
+Every page of the web app SHALL show a drafting-board backdrop behind its content: a fine line grid with stronger major lines on a light ground.
+
+#### Scenario: Backdrop behind a page
+- **WHEN** a user opens any page of the web app
+- **THEN** the drafting-board grid is visible in the areas not covered by a surface
+
+#### Scenario: Backdrop does not disturb reading
+- **WHEN** text is placed directly on the backdrop
+- **THEN** the text meets a contrast ratio of at least 4.5:1 against the backdrop including its lines
+
+### Requirement: Glass look
+When the glass look is on, the floating surfaces of the web app (such as the sidebar, cards and toolbars) SHALL be translucent so that the backdrop behind them shows through softened. When it is off, the same surfaces SHALL be opaque. Layout, content and available functions SHALL be the same in both states.
+
+#### Scenario: Glass look on
+- **WHEN** the glass look is on and a surface lies over the backdrop
+- **THEN** the backdrop's grid is visible through the surface, softened
+
+#### Scenario: Glass look off
+- **WHEN** the glass look is off
+- **THEN** the surfaces are opaque and the backdrop is visible only around them
+
+#### Scenario: Same content in both states
+- **WHEN** a user switches the glass look on or off
+- **THEN** no element appears, disappears or moves; only the look of the surfaces changes
+
+### Requirement: Text stays readable on glass
+Text and icons on a surface SHALL meet a contrast ratio of at least 4.5:1 against the surface as it appears over the backdrop, whether the glass look is on or off.
+
+#### Scenario: Secondary text on a glass surface
+- **WHEN** the glass look is on and a surface shows secondary text such as a description
+- **THEN** the text meets a contrast ratio of at least 4.5:1 against the surface over the backdrop
+
+### Requirement: Glass where the browser cannot blur
+If the browser cannot render the softening of what lies behind a surface, the web app SHALL still show surfaces on which text is readable, with the same contrast guarantee.
+
+#### Scenario: Browser without backdrop blur
+- **WHEN** the glass look is on in a browser that does not support blurring what lies behind an element
+- **THEN** the surfaces are shown more opaque and their text meets a contrast ratio of at least 4.5:1
+
+### Requirement: Appearance setting with two states
+The web app SHALL offer one setting for the glass look with exactly two states, on and off, and no intermediate levels. Changing it SHALL take effect immediately, without reloading the page.
+
+#### Scenario: Switching glass off
+- **WHEN** a user with the glass look on switches the setting off
+- **THEN** all surfaces become opaque at once, without a page reload
+
+#### Scenario: Switching glass on
+- **WHEN** a user with the glass look off switches the setting on
+- **THEN** all surfaces become translucent at once, without a page reload
+
+### Requirement: Glass is on by default
+For a visitor who has not chosen a state, the glass look SHALL be on.
+
+#### Scenario: First visit
+- **WHEN** a user opens the web app in a browser in which no appearance choice has been stored
+- **THEN** the glass look is on and the setting shows it as on
+
+### Requirement: Appearance choice is kept per device
+The chosen state SHALL be kept in the browser it was made in and applied on later visits in that browser. It SHALL NOT be sent to or stored on the server.
+
+#### Scenario: Choice survives a reload
+- **WHEN** a user switches the glass look off and reloads the page
+- **THEN** the glass look is still off, from the first moment the page is shown
+
+#### Scenario: Another browser is unaffected
+- **WHEN** a user who switched the glass look off opens the web app in a different browser or on a different device
+- **THEN** the glass look there is in its default state
+
+#### Scenario: Browser storage is unavailable
+- **WHEN** the browser refuses to store the choice
+- **THEN** the web app still works, the setting can still be switched, and the choice lasts until the page is closed or reloaded
+
+### Requirement: Reduced transparency overrides the choice
+When the operating system or browser asks for reduced transparency, the glass look SHALL be off regardless of the stored choice, and the setting SHALL say that the system preference is in effect. The stored choice SHALL be left unchanged.
+
+#### Scenario: System asks for reduced transparency
+- **WHEN** a user whose stored choice is on opens the web app while the system asks for reduced transparency
+- **THEN** the surfaces are opaque
+- **AND** the appearance setting states that the system preference keeps the glass look off
+
+#### Scenario: Preference is lifted
+- **WHEN** the system stops asking for reduced transparency
+- **THEN** the glass look returns to the stored choice
+
+### Requirement: Buttons respond with playful motion
+Buttons SHALL respond to the pointer with small, quick motion: a button lifts slightly and its icon tilts while the pointer is over it, gives way while it is pressed, and pops into place when it becomes the selected one of a group. The motion SHALL NOT delay the action the button triggers.
+
+#### Scenario: Pointer over a button
+- **WHEN** a user moves a mouse pointer over an enabled button
+- **THEN** the button lifts slightly and, if it has an icon, the icon tilts
+
+#### Scenario: Pressing a button
+- **WHEN** a user presses an enabled button
+- **THEN** the button visibly gives way while pressed and its action runs without waiting for the motion to finish
+
+#### Scenario: Becoming selected
+- **WHEN** a button becomes the selected one of a group, such as the current navigation entry
+- **THEN** it pops into its selected look
+
+#### Scenario: Disabled button
+- **WHEN** a user moves the pointer over or presses a disabled button
+- **THEN** the button does not move
+
+#### Scenario: Touch input
+- **WHEN** a user taps a button on a touch screen
+- **THEN** the button gives way while touched and does not stay in the lifted state afterwards
+
+### Requirement: Reduced motion is respected
+When the operating system or browser asks for reduced motion, buttons SHALL change state without movement. Hover, pressed and selected states SHALL remain distinguishable by colour.
+
+#### Scenario: System asks for reduced motion
+- **WHEN** a user whose system asks for reduced motion moves the pointer over, presses or selects a button
+- **THEN** the button does not move, tilt or pop
+- **AND** its hover, pressed and selected states are still visibly different
+
+### Requirement: Appearance assets come from the application itself
+The web app SHALL load its typeface, icons, logo and every other asset of its appearance from its own origin. It SHALL NOT contact third-party services for them.
+
+#### Scenario: No third-party requests
+- **WHEN** a user opens the web app and visits each of its pages
+- **THEN** the browser makes no request to any origin other than the application's own
