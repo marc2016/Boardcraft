@@ -41,7 +41,14 @@ Paths are relative to the repository root. Building images and running the smoke
 - [x] 6.1 Add `deploy/compose.yaml` that starts PostgreSQL, the server and the frontend from the published images, with one version variable for both images and a database password that must be provided; verify `docker compose -f deploy/compose.yaml config` fails without the password and succeeds with it
 - [x] 6.2 Rewrite the README section Running a published image around `deploy/compose.yaml`: a settings table per container, the health paths of both, the rule to deploy both images with the same tag, the note that only the frontend's port is published, and the hint to use a fully qualified server name where DNS search domains are needed
 - [x] 6.3 Update `website/index.html` where it says one container or one image (meta descriptions, lead, first fact under "What you can run right now") and the same wording at the top of the README; verify the website locally at 1440 px and 390 px without layout overflow and without console errors
-- [ ] 6.4 Verify after the change is on the default branch that `ghcr.io/marc2016/boardcraft-frontend` and `ghcr.io/marc2016/boardcraft-server` exist with the tags `edge` and `sha-<short>`, for both architectures, and that their labels carry the same version and revision
+- [x] 6.4 Verify after the change is on the default branch that `ghcr.io/marc2016/boardcraft-frontend` and `ghcr.io/marc2016/boardcraft-server` exist with the tags `edge` and `sha-<short>`, for both architectures, and that their labels carry the same version and revision
+  - Note: confirmed from the push log of the CI run on the default branch for commit `5a7c694`: both images were pushed with the tags `edge` and `sha-5a7c694`, built for `linux/amd64` and `linux/arm64`, with version `edge` and that commit as revision in their labels. The registry itself was not inspected, because the new packages are private.
+
+## 7. Settings in `.env`, database under `./data`
+
+- [x] 7.1 Take every setting of `compose.yaml` and `deploy/compose.yaml` from a `.env` file next to them (development defaults in the root file, a required password in `deploy/`), add `.env.example` to both and ignore `.env` in Git; verify the root file is valid without a `.env`, and that `deploy/` refuses to start without a password and starts with one
+- [x] 7.2 Keep the database in `./data/postgres` next to each Compose file instead of a named volume, and give the smoke test a throwaway volume; verify that the data survives stopping and starting `deploy/`, that the smoke test passes and leaves `./data` untouched
+- [x] 7.3 Describe `.env` and the data folder in the README (development and running published images)
 
 ## Workflow follow-up
 

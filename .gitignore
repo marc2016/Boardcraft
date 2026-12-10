@@ -3,7 +3,8 @@ target/
 dist/
 node_modules/
 
-# Local data and logs
+# Local settings, data and logs
+.env
 data/
 *.log
 

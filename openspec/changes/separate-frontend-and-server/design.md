@@ -83,7 +83,11 @@ In the root `compose.yaml` the `app` service is replaced by `server` and `fronte
 
 `docker compose --profile app up --build` and the address <http://localhost:8080> therefore stay as documented. The backend's development mode keeps starting only `postgres`, because profile services are not started by Spring Boot's Compose support. Both services take their image name from a variable with a local default, so CI can run the same file against images it has already built.
 
-For operators, `deploy/compose.yaml` starts PostgreSQL, the server and the frontend from the published images. The version comes from `BOARDCRAFT_VERSION` (default `latest`), the port on the machine from `BOARDCRAFT_PORT` (default 8080), and the database password must be provided; the file has no default for it.
+For operators, `deploy/compose.yaml` starts PostgreSQL, the server and the frontend from the published images.
+
+Both Compose files take every setting from a `.env` file next to them, and each has a committed `.env.example` that lists all of them; `.env` itself is not committed. In the root file the `.env` is optional and every setting has the development default it had before, so `./mvnw spring-boot:run`, CI and the smoke test work without one. In `deploy/` the database password has no default and Compose refuses to start without it; the other settings (database name and user, `BOARDCRAFT_VERSION`, `BOARDCRAFT_PORT`) default to the values in `.env.example`.
+
+Both files keep the database in `./data/postgres` next to the Compose file instead of a named volume, at the owner's request: the data is visible on disk and moves with the folder. The smoke test replaces that mount with a throwaway volume, so it never writes into a development database.
 
 ### A smoke test proves the composition
 
@@ -118,6 +122,7 @@ The README changes in the sections Stack, Repository layout, Try it, Running the
 
 ## Risks / Trade-offs
 
+- [The database folder is owned by the database container's user, and whoever deletes the folder deletes the data] → the README names the folder and says to back it up.
 - [Operators run three containers instead of two and can wire them wrongly] → `deploy/compose.yaml` works as delivered; a missing server address stops the frontend with a clear message.
 - [Frontend and server of different versions are deployed together] → both are published with the same tags and the Compose file uses one version variable for both. Runtime detection is left open.
 - [nginx's resolver ignores DNS search domains, so a short service name that works in Compose may not resolve in Kubernetes] → the README says to use a fully qualified name there.

@@ -1,17 +1,16 @@
 # Runs Boardcraft from the published images: a database, the server and the
-# frontend. Copy this file to your server and start it with
+# frontend.
 #
-#   POSTGRES_PASSWORD=<a password of your choice> docker compose up -d
+#   1. Copy this folder to your server.
+#   2. Copy `.env.example` to `.env` and set at least POSTGRES_PASSWORD.
+#   3. Start it:  docker compose up -d
 #
-# Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front
-# of that port; only the frontend is published, the server and the database are
-# reachable from the other containers only.
+# All settings come from `.env`; nothing has to be changed in this file.
+# The database keeps its files in ./data/postgres, next to this file.
 #
-# Settings (environment variables or an .env file next to this file):
-#
-#   POSTGRES_PASSWORD   required; the password of the database user
-#   BOARDCRAFT_VERSION  the image tag of both images, default `latest`
-#   BOARDCRAFT_PORT     the port on this machine, default 8080
+# Boardcraft then answers on the port set in `.env` (8080 by default). Put your
+# reverse proxy with TLS in front of it; only the frontend is published, the
+# server and the database are reachable from the other containers only.
 name: boardcraft
 
 services:
@@ -19,13 +18,13 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: boardcraft
-      POSTGRES_USER: boardcraft
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a password of your choice}
+      POSTGRES_DB: ${POSTGRES_DB:-boardcraft}
+      POSTGRES_USER: ${POSTGRES_USER:-boardcraft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the file .env}
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - ./data/postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U boardcraft -d boardcraft"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -35,9 +34,9 @@ services:
     image: ghcr.io/marc2016/boardcraft-server:${BOARDCRAFT_VERSION:-latest}
     restart: unless-stopped
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/boardcraft
-      SPRING_DATASOURCE_USERNAME: boardcraft
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a password of your choice}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-boardcraft}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-boardcraft}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the file .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,6 +50,3 @@ services:
       BOARDCRAFT_SERVER_URL: http://server:8080
     ports:
       - "${BOARDCRAFT_PORT:-8080}:8080"
-
-volumes:
-  postgres-data:

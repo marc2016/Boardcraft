@@ -6,6 +6,10 @@
 #                         server image and the frontend image and serves
 #                         http://localhost:8080
 #
+# All settings come from the file `.env` next to this file. It is optional: without
+# it, the defaults below apply. Copy `.env.example` to `.env` to change them.
+# The database keeps its files in ./data/postgres.
+#
 # To run published images on a server, see deploy/compose.yaml.
 name: boardcraft
 
@@ -13,15 +17,15 @@ services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_DB: boardcraft
-      POSTGRES_USER: boardcraft
-      POSTGRES_PASSWORD: boardcraft
+      POSTGRES_DB: ${POSTGRES_DB:-boardcraft}
+      POSTGRES_USER: ${POSTGRES_USER:-boardcraft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-boardcraft}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql
+      - ./data/postgres:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U boardcraft -d boardcraft"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -33,9 +37,9 @@ services:
     build: backend
     image: ${BOARDCRAFT_SERVER_IMAGE:-boardcraft-server:local}
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/boardcraft
-      SPRING_DATASOURCE_USERNAME: boardcraft
-      SPRING_DATASOURCE_PASSWORD: boardcraft
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-boardcraft}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-boardcraft}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-boardcraft}
     depends_on:
       postgres:
         condition: service_healthy
@@ -47,7 +51,4 @@ services:
     environment:
       BOARDCRAFT_SERVER_URL: http://server:8080
     ports:
-      - "127.0.0.1:8080:8080"
-
-volumes:
-  postgres-data:
+      - "127.0.0.1:${BOARDCRAFT_PORT:-8080}:8080"
