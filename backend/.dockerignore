@@ -1,0 +1,4 @@
+# Keep the build context small and the layer cache stable.
+target
+src/test
+*.md

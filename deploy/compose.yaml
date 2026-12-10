@@ -1,0 +1,56 @@
+# Runs Boardcraft from the published images: a database, the server and the
+# frontend. Copy this file to your server and start it with
+#
+#   POSTGRES_PASSWORD=<a password of your choice> docker compose up -d
+#
+# Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front
+# of that port; only the frontend is published, the server and the database are
+# reachable from the other containers only.
+#
+# Settings (environment variables or an .env file next to this file):
+#
+#   POSTGRES_PASSWORD   required; the password of the database user
+#   BOARDCRAFT_VERSION  the image tag of both images, default `latest`
+#   BOARDCRAFT_PORT     the port on this machine, default 8080
+name: boardcraft
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: boardcraft
+      POSTGRES_USER: boardcraft
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a password of your choice}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boardcraft -d boardcraft"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # The API, the health endpoint and the database migrations.
+  server:
+    image: ghcr.io/marc2016/boardcraft-server:${BOARDCRAFT_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/boardcraft
+      SPRING_DATASOURCE_USERNAME: boardcraft
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a password of your choice}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # The web app. Browsers talk to this container; it forwards the API to `server`.
+  # Always the same version as the server.
+  frontend:
+    image: ghcr.io/marc2016/boardcraft-frontend:${BOARDCRAFT_VERSION:-latest}
+    restart: unless-stopped
+    environment:
+      BOARDCRAFT_SERVER_URL: http://server:8080
+    ports:
+      - "${BOARDCRAFT_PORT:-8080}:8080"
+
+volumes:
+  postgres-data:

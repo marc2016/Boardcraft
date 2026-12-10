@@ -1,0 +1,10 @@
+# Used only by scripts/smoke-test.sh, on top of compose.yaml: the test runs as a
+# Compose project of its own, next to a running development setup. It therefore
+# publishes no database port and puts the frontend on a port of its own.
+services:
+  postgres:
+    ports: !reset []
+
+  frontend:
+    ports: !override
+      - "127.0.0.1:${SMOKE_PORT:-18080}:8080"

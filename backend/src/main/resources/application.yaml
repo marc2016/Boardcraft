@@ -13,7 +13,8 @@ spring:
       connection-timeout: 5000
   web:
     resources:
-      # Static files are served by WebAppConfiguration, which also sets cache headers.
+      # The server does not deliver the web app; the frontend container does.
+      # Without the default mappings, paths such as / answer 404.
       add-mappings: false
 
 management:
