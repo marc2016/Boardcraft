@@ -41,7 +41,7 @@ Java 25 is the current LTS; Spring Boot 4.1.x is the current stable line and sup
 Initial dependencies: Spring Web, Spring Boot Actuator, Spring JDBC, Flyway (with PostgreSQL module), PostgreSQL driver, Spring Boot Docker Compose support (development only), Testcontainers (test scope).
 
 ### Frontend: Vite + React + TypeScript + Tailwind CSS + shadcn/ui
-shadcn/ui components are copied into `frontend/src/components/ui` and owned by the project. Routing via React Router; tests via Vitest + Testing Library; linting via ESLint; formatting via Prettier. Package manager: npm with a committed lockfile. Scripts: `dev`, `build`, `lint`, `typecheck`, `test`.
+shadcn/ui components are copied into `frontend/src/components/ui` and owned by the project. Routing via React Router; tests via Vitest + Testing Library; linting via Oxlint (the linter the current Vite React template ships with, replacing ESLint there); formatting via Prettier. Package manager: npm with a committed lockfile. Scripts: `dev`, `build`, `lint`, `typecheck`, `test`, `format:check`.
 
 In development, the Vite dev server (port 5173) proxies `/api`, `/actuator` and later `/ws` to the backend (port 8080), so the browser always sees one origin, matching production.
 
@@ -57,7 +57,7 @@ Use Spring Boot's relaxed binding: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_U
 `compose.yaml` at the repository root defines the PostgreSQL service. The backend includes `spring-boot-docker-compose` as an optional, development-only dependency (it is not packaged into the jar) and points it at `../compose.yaml`, so `./mvnw spring-boot:run` starts PostgreSQL and wires the connection without any environment variables. The same file has an `app` service behind the compose profile `app` that runs the full image (`docker compose --profile app up`); the profile keeps it from starting during backend development. *Alternative*: default datasource credentials in `application.yaml`. Rejected: it would ship working default credentials in the production image.
 
 ### Database migrations with Flyway on startup
-Migrations live in `backend/src/main/resources/db/migration` (`V1__baseline.sql` initially empty apart from a comment, so the history table exists). Startup fails if migration fails, which satisfies the spec without extra code.
+Migrations live in `backend/src/main/resources/db/migration` (`V1__baseline.sql` initially empty apart from a comment, so the history table exists). Startup fails if migration fails, which satisfies the spec without extra code. A small failure analyzer turns a failed database connection at startup into a short message naming the connection and the environment variables to check, instead of a long stack trace.
 
 ### Health via Actuator, details hidden
 Only the `health` endpoint is exposed over HTTP; `show-details: never`. The database health indicator drives `UP`/`DOWN` and HTTP 200/503.

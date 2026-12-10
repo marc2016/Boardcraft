@@ -16,10 +16,10 @@
 
 ## 3. Frontend skeleton
 
-- [ ] 3.1 Create the Vite + React + TypeScript app in `frontend/` with ESLint, Prettier and the scripts `dev`, `build`, `lint`, `typecheck` and `test`, and verify `npm run lint`, `npm run typecheck` and `npm run build` succeed
-- [ ] 3.2 Add Tailwind CSS and initialize shadcn/ui (with at least `button` and `card`), and verify the build includes the generated styles
-- [ ] 3.3 Add React Router with a start page titled "Boardcraft" that shows the version from `/api/info` and a "server not reachable" state, plus a catch-all route, and verify both states with Vitest + Testing Library tests
-- [ ] 3.4 Configure the Vite dev proxy for `/api`, `/actuator` and `/ws` to port 8080, and verify the start page shows the backend version when both run locally
+- [x] 3.1 Create the Vite + React + TypeScript app in `frontend/` with Oxlint, Prettier and the scripts `dev`, `build`, `lint`, `typecheck`, `test` and `format:check`, and verify `npm run lint`, `npm run typecheck` and `npm run build` succeed
+- [x] 3.2 Add Tailwind CSS and initialize shadcn/ui (with at least `button` and `card`), and verify the build includes the generated styles
+- [x] 3.3 Add React Router with a start page titled "Boardcraft" that shows the version from `/api/info` and a "server not reachable" state, plus a catch-all route, and verify both states with Vitest + Testing Library tests
+- [x] 3.4 Configure the Vite dev proxy for `/api`, `/actuator` and `/ws` to port 8080, and verify the start page shows the backend version when both run locally
 
 ## 4. Single-image packaging
 
