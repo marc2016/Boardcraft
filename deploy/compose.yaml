@@ -6,7 +6,7 @@
 #   3. Start it:  docker compose up -d
 #
 # All settings come from `.env`; nothing has to be changed in this file.
-# The database keeps its files in ./data/postgres, next to this file.
+# The database keeps its files in ./data, next to this file.
 #
 # Boardcraft then answers on the port set in `.env` (8080 by default). Put your
 # reverse proxy with TLS in front of it; only the frontend is published, the
@@ -22,7 +22,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-boardcraft}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the file .env}
     volumes:
-      - ./data/postgres:/var/lib/postgresql
+      - ./data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

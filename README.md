@@ -176,7 +176,7 @@ the application, the image names) come from a file `.env` next to it. The file i
 optional: without it the values in [`.env.example`](.env.example) apply. Copy that
 file to `.env` to change them; `.env` is not committed.
 
-The development database keeps its files in `./data/postgres`, which is not committed
+The development database keeps its files in `./data`, which is not committed
 either. Delete that folder to start with an empty database.
 
 ### Checks
@@ -275,7 +275,7 @@ All settings live in `.env`; `compose.yaml` itself does not have to be changed:
 | `BOARDCRAFT_VERSION` | Image tag of both images             | `latest` |
 | `BOARDCRAFT_PORT`    | Port on the machine                  | `8080`   |
 
-The database keeps its files in `data/postgres` next to `compose.yaml`. Back up that
+The database keeps its files in `data` next to `compose.yaml`. Back up that
 folder, and keep it when you move the installation. The password is set when the
 database is created on first start; changing it in `.env` later does not change it in
 an existing database.
