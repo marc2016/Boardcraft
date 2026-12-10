@@ -47,7 +47,7 @@ Paths are relative to the repository root. Building images and running the smoke
 ## 7. Settings in `.env`, database under `./data`
 
 - [x] 7.1 Take every setting of `compose.yaml` and `deploy/compose.yaml` from a `.env` file next to them (development defaults in the root file, a required password in `deploy/`), add `.env.example` to both and ignore `.env` in Git; verify the root file is valid without a `.env`, and that `deploy/` refuses to start without a password and starts with one
-- [x] 7.2 Keep the database in `./data/postgres` next to each Compose file instead of a named volume, and give the smoke test a throwaway volume; verify that the data survives stopping and starting `deploy/`, that the smoke test passes and leaves `./data` untouched
+- [x] 7.2 Keep the database in `./data` next to each Compose file instead of a named volume, and give the smoke test a throwaway volume; verify that the data survives stopping and starting `deploy/`, that the smoke test passes and leaves `./data` untouched
 - [x] 7.3 Describe `.env` and the data folder in the README (development and running published images)
 
 ## Workflow follow-up

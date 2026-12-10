@@ -87,7 +87,7 @@ For operators, `deploy/compose.yaml` starts PostgreSQL, the server and the front
 
 Both Compose files take every setting from a `.env` file next to them, and each has a committed `.env.example` that lists all of them; `.env` itself is not committed. In the root file the `.env` is optional and every setting has the development default it had before, so `./mvnw spring-boot:run`, CI and the smoke test work without one. In `deploy/` the database password has no default and Compose refuses to start without it; the other settings (database name and user, `BOARDCRAFT_VERSION`, `BOARDCRAFT_PORT`) default to the values in `.env.example`.
 
-Both files keep the database in `./data/postgres` next to the Compose file instead of a named volume, at the owner's request: the data is visible on disk and moves with the folder. The smoke test replaces that mount with a throwaway volume, so it never writes into a development database.
+Both files keep the database in `./data` next to the Compose file instead of a named volume, at the owner's request: the data is visible on disk and moves with the folder. The smoke test replaces that mount with a throwaway volume, so it never writes into a development database.
 
 ### A smoke test proves the composition
 

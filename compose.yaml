@@ -8,7 +8,7 @@
 #
 # All settings come from the file `.env` next to this file. It is optional: without
 # it, the defaults below apply. Copy `.env.example` to `.env` to change them.
-# The database keeps its files in ./data/postgres.
+# The database keeps its files in ./data.
 #
 # To run published images on a server, see deploy/compose.yaml.
 name: boardcraft
@@ -23,7 +23,7 @@ services:
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - ./data/postgres:/var/lib/postgresql
+      - ./data:/var/lib/postgresql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
