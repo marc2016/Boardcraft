@@ -54,4 +54,4 @@ Paths are relative to the repository root. Building images and running the smoke
 ## Workflow follow-up
 
 - Archive `project-foundation` before this change: the capabilities modified here are added to `openspec/specs/` by it. Its open tasks 5.4, 5.5 and 6.2 concern the single image; the owner decides whether to finish them first or close them as superseded.
-- After the first run on the default branch, make the two new registry packages public if images are to be pulled without signing in.
+- The owner decided that the two registry packages are public, so that images are pulled without signing in. The visibility can only be changed in the GitHub web interface (package settings); it is the owner's step and was not confirmed as done when this was written. Until then `deploy/install.sh` needs `docker login ghcr.io` first.
