@@ -30,7 +30,7 @@
 
 ## 5. CI/CD
 
-- [ ] 5.1 Ensure `main` exists and is the default branch on GitHub (a repository setting; ask the owner if it cannot be changed from here), and verify with `gh repo view --json defaultBranchRef`
+- [x] 5.1 Ensure `main` exists and is the default branch on GitHub (a repository setting; ask the owner if it cannot be changed from here), and verify with `gh repo view --json defaultBranchRef`
 - [x] 5.2 Add `.github/workflows/ci.yml` with `backend` and `frontend` jobs (caching, tests, lint, typecheck, build), least-privilege permissions and the concurrency group, and verify both jobs pass on a pushed branch
 - [x] 5.3 Add the `image` job: Buildx + QEMU for `linux/amd64,linux/arm64`, `docker/metadata-action` tags and OCI labels, version build arguments, push only on the default branch and `v*` tags, and verify on a pull request and on a non-default branch that the image builds but is not pushed
 - [ ] 5.4 Verify after merging to `main` that `ghcr.io/marc2016/boardcraft:edge` and `:sha-<short>` exist for both architectures and that their labels include source, revision and version
