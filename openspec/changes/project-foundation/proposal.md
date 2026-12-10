@@ -11,7 +11,8 @@ Boardcraft is a collaborative real-time whiteboard. The repository currently hol
 - Add `frontend/`: a React + TypeScript single-page app built with Vite and styled with Tailwind CSS + shadcn/ui, showing a minimal Boardcraft start page.
 - The backend serves the built frontend, so the product ships as **one container image**, with client-side routes resolved to the SPA.
 - Add a `Dockerfile` (multi-stage) and a `compose.yaml` for local development with PostgreSQL.
-- Add GitHub Actions workflows: CI (build, test, lint) on every push and pull request; release workflow that publishes the image to `ghcr.io/marc2016/boardcraft`.
+- The application reports the version it was built from (API and start page), derived from the Git tag or commit.
+- Add a GitHub Actions workflow: build, tests and static checks on every push and pull request; after those pass, the image is published to `ghcr.io/marc2016/boardcraft` from the default branch and from version tags only.
 - Add a README describing how to run, develop and deploy Boardcraft.
 
 ### Roadmap context (not part of this change)
@@ -26,7 +27,7 @@ This is the first of four planned changes. The decisions below were agreed in ex
 ## Capabilities
 
 ### New Capabilities
-- `platform-runtime`: how the Boardcraft application starts, is configured, connects to and migrates its database, reports health and serves the web app.
+- `platform-runtime`: how the Boardcraft application starts, is configured, connects to and migrates its database, reports health and version, and serves the web app.
 - `delivery-pipeline`: how changes are verified in CI and how container images are built and published to the GitHub Container Registry.
 
 ### Modified Capabilities
