@@ -137,7 +137,8 @@ backend/             Spring Boot application (Maven) and the Dockerfile of the s
 frontend/            React web app (Vite), the Dockerfile of the frontend image and its
                      web server rules (nginx/)
 compose.yaml         PostgreSQL for development, plus both containers behind a profile
-deploy/compose.yaml  Runs the published images on a server
+.env.example         The settings of compose.yaml; copy to .env to change them
+deploy/              Runs the published images on a server: compose.yaml and .env.example
 scripts/             Smoke test that starts both containers and checks them together
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
@@ -167,6 +168,16 @@ npm run dev
 ```
 
 Then open <http://localhost:5173>.
+
+### Settings and data
+
+All settings of `compose.yaml` (database name, user, password and port, the port of
+the application, the image names) come from a file `.env` next to it. The file is
+optional: without it the values in [`.env.example`](.env.example) apply. Copy that
+file to `.env` to change them; `.env` is not committed.
+
+The development database keeps its files in `./data/postgres`, which is not committed
+either. Delete that folder to start with an empty database.
 
 ### Checks
 
@@ -244,20 +255,30 @@ database they need:
 | `ghcr.io/marc2016/boardcraft-frontend` | The web app and the web server in front of the API. Browsers talk to this container. |
 | `ghcr.io/marc2016/boardcraft-server` | The API, the health endpoint and the database migrations. |
 
-The quickest way is [`deploy/compose.yaml`](deploy/compose.yaml), which starts all
-three. Copy it to your server and run:
+The quickest way is the folder [`deploy/`](deploy/), which starts all three. Copy it
+to your server, then:
 
 ```bash
-POSTGRES_PASSWORD=change-me docker compose up -d
+cp .env.example .env    # then set POSTGRES_PASSWORD in .env
+docker compose up -d
 ```
 
 Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it.
 
+All settings live in `.env`; `compose.yaml` itself does not have to be changed:
+
 | Setting              | Purpose                              | Default  |
 | -------------------- | ------------------------------------ | -------- |
 | `POSTGRES_PASSWORD`  | Password of the database user        | none, required |
+| `POSTGRES_DB`        | Name of the database                 | `boardcraft` |
+| `POSTGRES_USER`      | Database user                        | `boardcraft` |
 | `BOARDCRAFT_VERSION` | Image tag of both images             | `latest` |
 | `BOARDCRAFT_PORT`    | Port on the machine                  | `8080`   |
+
+The database keeps its files in `data/postgres` next to `compose.yaml`. Back up that
+folder, and keep it when you move the installation. The password is set when the
+database is created on first start; changing it in `.env` later does not change it in
+an existing database.
 
 ### Running the containers yourself
 
