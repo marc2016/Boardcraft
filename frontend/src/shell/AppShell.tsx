@@ -54,10 +54,10 @@ function NarrowNavigation() {
         </Link>
       </header>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-foreground/30 backdrop-blur-sm data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-foreground/30 backdrop-blur-sm data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="surface fixed inset-y-3 left-3 z-50 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col p-3 outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:animate-none"
+          className="surface fixed inset-y-3 left-3 z-50 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col p-3 outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
         >
           <Dialog.Title className="sr-only">Navigation</Dialog.Title>
           <Sidebar onNavigate={() => setOpen(false)} />

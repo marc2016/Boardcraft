@@ -1,0 +1,121 @@
+import type { Page } from '@playwright/test'
+
+import {
+  emulateReducedTransparency,
+  expect,
+  glassSwitch,
+  mainContent,
+  settled,
+  test,
+} from './fixtures'
+import { contrastRatio, measureContrast } from './pixels'
+
+const MINIMUM = 4.5
+
+/** Fails with a list of every text or icon below the minimum. */
+async function expectReadable(page: Page) {
+  // Let transitions and the pop of the current entry come to rest first.
+  await settled(page)
+  const results = await measureContrast(page)
+  expect(results.length).toBeGreaterThan(3)
+  const tooLow = results
+    .filter((result) => result.ratio < MINIMUM)
+    .map(
+      (result) =>
+        `${result.ratio.toFixed(2)}:1 ${result.what} "${result.text}" rgb(${result.colour}) on rgb(${result.against})`,
+    )
+  expect(tooLow).toEqual([])
+}
+
+/** What a browser without backdrop blur shows: the values of the @supports fallback. */
+async function withoutBlur(page: Page) {
+  await page.addStyleTag({
+    content:
+      ':root[data-glass="on"] { --surface: rgb(255 255 255 / 0.85) !important; --surface-filter: none !important }',
+  })
+}
+
+const looks = [
+  { name: 'glass on', stored: 'on', prepare: async () => {} },
+  { name: 'glass off', stored: 'off', prepare: async () => {} },
+  { name: 'glass on without blur', stored: 'on', prepare: withoutBlur },
+] as const
+
+const screens = [
+  { name: 'wide screen', viewport: { width: 1440, height: 900 } },
+  { name: 'narrow screen', viewport: { width: 390, height: 800 } },
+]
+
+test('the measurement itself knows black on white and grey on grey', () => {
+  expect(contrastRatio([0, 0, 0], [255, 255, 255])).toBeCloseTo(21, 5)
+  expect(contrastRatio([119, 119, 119], [255, 255, 255])).toBeCloseTo(4.48, 2)
+  expect(contrastRatio([128, 128, 128], [128, 128, 128])).toBe(1)
+})
+
+for (const screen of screens) {
+  for (const look of looks) {
+    test.describe(`text and icons are readable: ${screen.name}, ${look.name}`, () => {
+      test.use({ viewport: screen.viewport, storedGlass: look.stored })
+
+      test('start page with the server connected', async ({ page }) => {
+        await page.goto('/')
+        await expect(mainContent(page).getByText('Connected')).toBeVisible()
+        await look.prepare(page)
+
+        await expectReadable(page)
+      })
+
+      test.describe('start page without the server', () => {
+        test.use({ server: 'unreachable' })
+
+        test('alert and button', async ({ page }) => {
+          await page.goto('/')
+          await expect(page.getByRole('alert')).toBeVisible()
+          await look.prepare(page)
+
+          await expectReadable(page)
+        })
+      })
+
+      test('settings', async ({ page }) => {
+        await page.goto('/settings')
+        await expect(glassSwitch(page)).toBeVisible()
+        await look.prepare(page)
+
+        await expectReadable(page)
+      })
+
+      test('page not found: text directly on the backdrop', async ({
+        page,
+      }) => {
+        await page.goto('/no-such-page')
+        await expect(
+          page.getByRole('heading', { name: 'Page not found' }),
+        ).toBeVisible()
+        await look.prepare(page)
+
+        await expectReadable(page)
+      })
+
+      if (screen.viewport.width < 768) {
+        test('navigation opened over the page', async ({ page }) => {
+          await page.goto('/')
+          await expect(mainContent(page).getByText('Connected')).toBeVisible()
+          await look.prepare(page)
+          await page.getByRole('button', { name: 'Open navigation' }).click()
+          await expect(page.getByRole('dialog')).toBeVisible()
+
+          await expectReadable(page)
+        })
+      }
+    })
+  }
+}
+
+test('the note about the system preference is readable', async ({ page }) => {
+  await emulateReducedTransparency(page, true)
+  await page.goto('/settings')
+  await expect(page.getByText(/reduced transparency/i)).toBeVisible()
+
+  await expectReadable(page)
+})

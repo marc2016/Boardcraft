@@ -32,7 +32,7 @@ The concrete values below (radius, shadows, glass opacity, grid, motion curve) w
 - No dark scheme. The unused `.dark` tokens and variant are removed, not kept "for later".
 - No sidebar that collapses to an icon rail on wide screens.
 - No translation of the UI; labels stay English.
-- No visual regression tooling.
+- No visual regression tooling: the end-to-end tests assert styles, geometry and measured contrast, not reference screenshots.
 - No logo variants beyond the coloured mark (see Open Questions).
 
 ## Decisions
@@ -145,7 +145,9 @@ The hover media query is what keeps a tapped button from staying lifted on touch
 - `src/test/setup.ts` gains a `matchMedia` stub that tests can steer (reduced transparency on/off) and clears `localStorage` between tests.
 - Unit tests for the appearance module: default on, choice persists, storage failure falls back to memory, override forces off and leaves the stored choice alone, lifting the override restores it.
 - Component tests through `<App />`: shell landmarks and logo link, `aria-current` on the right entry, settings route renders and the switch toggles `data-glass` on the document, not-found inside the shell, narrow-screen open/choose/close. The existing start page tests keep passing unchanged in meaning.
-- Motion, glass rendering and contrast are CSS and cannot be asserted in jsdom. They are checked in a real browser against the spec scenarios during implementation, at 1440 px and 390 px width, with reduced motion and reduced transparency emulated.
+- Motion, glass rendering, contrast and layout are CSS and cannot be asserted in jsdom. End-to-end tests with Playwright (`frontend/e2e/`, run by `npm run test:e2e` and in CI) cover every scenario of both specs in Chromium against the built app, with `/api/info` mocked so that no backend is needed. They run at 1440 px and 390 px width and emulate reduced motion, reduced transparency, a dark system scheme, touch input and a browser that refuses storage.
+- Contrast is measured, not calculated from tokens: the page is photographed with its text made invisible and every text and icon is compared with the pixels behind it, so glass, blur and grid lines are part of the result.
+- Two things Chromium cannot do are tested indirectly. It always supports backdrop blur, so the no-blur fallback is checked by the presence of its `@supports` rule and by measuring contrast with the fallback's values applied. Headless Chromium does not mark an element as pressed during an emulated touch, so the pressed state is forced there.
 
 ## Risks / Trade-offs
 

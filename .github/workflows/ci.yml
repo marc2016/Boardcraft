@@ -62,6 +62,10 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      - name: Install the browser for the end-to-end tests
+        run: npx playwright install --with-deps chromium
+      - name: End-to-end tests
+        run: npm run test:e2e
 
   image:
     name: Container image
