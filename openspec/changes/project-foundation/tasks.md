@@ -2,17 +2,17 @@
 
 ## 1. Repository cleanup
 
-- [ ] 1.1 Remove the Node.js workspace scaffold (`package.json`, `server/`, `client/`) and verify `git ls-files` lists none of them
+- [x] 1.1 Remove the Node.js workspace scaffold (`package.json`, `server/`, `client/`) and verify `git ls-files` lists none of them
 - [ ] 1.2 Rewrite `.gitignore` and `.dockerignore` for Maven (`target/`), Node (`node_modules/`, `dist/`) and IDE files, and verify `git status` stays clean after a full local build
 
 ## 2. Backend skeleton
 
-- [ ] 2.1 Create the Spring Boot 4.1.x / Java 25 Maven project in `backend/` with Maven wrapper, the `${revision}` version property (default `0.0.0-dev`) and the dependencies from design.md, and verify `./mvnw -q verify` succeeds
-- [ ] 2.2 Add `compose.yaml` with the PostgreSQL service and the development-only Spring Boot Docker Compose support, and verify `./mvnw spring-boot:run` starts against that database without any environment variables set
-- [ ] 2.3 Add Flyway with `V1__baseline.sql` and a Testcontainers PostgreSQL integration test, and verify the test shows migrations applied on a fresh database and not re-applied on restart
-- [ ] 2.4 Verify with tests that the datasource and the HTTP port are taken from environment-style properties, and that startup fails with an error naming the database connection when the database is unreachable
-- [ ] 2.5 Configure Actuator to expose only `health` without details, and verify with tests: 200/`UP` with database, 503/`DOWN` when the database is stopped, no details in the body
-- [ ] 2.6 Add `GET /api/info` returning name, version and commit from the build information, and verify with tests that it returns 200 with the development version by default and that an unknown `/api/...` path returns 404
+- [x] 2.1 Create the Spring Boot 4.1.x / Java 25 Maven project in `backend/` with Maven wrapper, the `${revision}` version property (default `0.0.0-dev`) and the dependencies from design.md, and verify `./mvnw -q verify` succeeds
+- [x] 2.2 Add `compose.yaml` with the PostgreSQL service and the development-only Spring Boot Docker Compose support, and verify `./mvnw spring-boot:run` starts against that database without any environment variables set
+- [x] 2.3 Add Flyway with `V1__baseline.sql` and a Testcontainers PostgreSQL integration test, and verify the test shows migrations applied on a fresh database and not re-applied on restart
+- [x] 2.4 Verify with tests that the datasource and the HTTP port are taken from environment-style properties, and that startup fails with an error naming the database connection when the database is unreachable
+- [x] 2.5 Configure Actuator to expose only `health` without details, and verify with tests: 200/`UP` with database, 503/`DOWN` when the database is stopped, no details in the body
+- [x] 2.6 Add `GET /api/info` returning name, version and commit from the build information, and verify with tests that it returns 200 with the development version by default and that an unknown `/api/...` path returns 404
 
 ## 3. Frontend skeleton
 

@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: boardcraft
+  docker:
+    compose:
+      # Development only (spring-boot:run from backend/). The Docker Compose
+      # support is not part of the packaged jar, so this has no effect there.
+      file: ../compose.yaml
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never

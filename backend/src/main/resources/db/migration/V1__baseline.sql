@@ -1,0 +1,2 @@
+-- Baseline migration. Creates no tables yet; it exists so that the schema history
+-- is established before the first feature adds its own migrations.

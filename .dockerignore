@@ -1,5 +1,11 @@
-node_modules
-**/node_modules
-client/dist
-data
 .git
+.github
+.agents
+.claude
+openspec
+**/node_modules
+**/dist
+**/target
+backend/src/main/resources/static
+data
+*.md
