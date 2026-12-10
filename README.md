@@ -74,6 +74,26 @@ npm test
 npm run build
 ```
 
+### Design conventions
+
+The look of the web app is defined once, in `frontend/src/index.css`, and reused
+everywhere else:
+
+- **Icons**: [Material Design Icons](https://pictogrammers.com/library/mdi/) only,
+  in their outline variants, imported from `@mdi/js` and rendered with
+  `frontend/src/components/Icon.tsx`. The shadcn/ui CLI ships its components with
+  Lucide icons, and `lucide-react` is not installed: replace the icons of every
+  component you add.
+- **Surfaces**: anything that floats above the page (cards, the sidebar, later
+  toolbars and tiles) uses the `surface` utility class. It carries the radius, the
+  shadow and the glass look, which is switched by the `data-glass` attribute on
+  `<html>`; components never check that state themselves.
+- **Accent colour**: the `--primary` token in `frontend/src/index.css`. The browser
+  tab icon cannot read it, so `frontend/public/favicon.svg` repeats the value;
+  change both together.
+- **Buttons**: the `Button` component brings the hover, press and selection motion
+  with it. Other clickable elements get it from the `pressable` utility class.
+
 ### Running the whole application locally
 
 This builds the image from the `Dockerfile` and serves the application on
