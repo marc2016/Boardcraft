@@ -11,7 +11,8 @@ Boardcraft has a working skeleton but no visual identity: the frontend is the un
 - Add a **drafting-board backdrop**: a fine line grid with stronger major lines behind every page, echoing the whiteboard canvas.
 - Add a **glass look**: sidebar, cards, tiles and toolbars become translucent with a light edge so the backdrop shows through, slightly blurred.
 - Add an **appearance setting** with exactly two states for the glass look: off (opaque white surfaces on the same backdrop) or on (full glass). There are no intermediate levels.
-- Add the **app shell**: a floating sidebar on the left with the Boardcraft mark and name at the top and navigation below it, and a content area beside it. Pages render inside the shell.
+- Add the **Boardcraft logo**: a mark in which two stacked sticky notes form the letter B, used together with the name "Boardcraft" as a wordmark. The mark also replaces the current browser tab icon.
+- Add the **app shell**: a floating sidebar on the left with the logo at the top and navigation below it, and a content area beside it. Pages render inside the shell.
 - Add a **Settings** entry in the sidebar that opens a settings page. Its first and, for now, only section is "Appearance" with the glass switch. Later changes add their sections here.
 - Show the existing start page (product name, version, server state) inside the shell. Its behaviour is unchanged.
 
@@ -25,8 +26,8 @@ Boardcraft has a working skeleton but no visual identity: the frontend is the un
 
 ### Open points
 
-- **Accent colour**: not chosen. A blue serves as a placeholder until it is.
-- **Logo**: not designed. The shell shows a placeholder mark next to the name; designing the logo is not part of this change.
+- **Accent colour**: not chosen. A blue serves as a placeholder until it is. The logo takes its colour from the accent colour, so it changes with this decision.
+- **Logo variants**: a single-colour version and one for dark backgrounds do not exist yet. Whether this change needs them is undecided; the light scheme alone does not.
 
 ### Roadmap context (not part of this change)
 
@@ -42,14 +43,14 @@ The exploration that led to this change also shaped screens that depend on accou
 
 ### New Capabilities
 - `appearance`: how Boardcraft looks and what users can choose about it: the light scheme, the drafting-board backdrop, the glass look, the two-state appearance setting, how the choice is kept and when the system overrides it.
-- `app-shell`: the persistent frame around every page: the sidebar with the product mark and name, its navigation entries, the settings page it leads to, and how the frame adapts to narrow screens.
+- `app-shell`: the persistent frame around every page: the sidebar with the logo, its navigation entries, the settings page it leads to, and how the frame adapts to narrow screens.
 
 ### Modified Capabilities
 <!-- None. The start page keeps the behaviour specified for `platform-runtime` in `project-foundation`; it is only shown inside the shell. -->
 
 ## Impact
 
-- **Code**: frontend only. Theme tokens in `frontend/src/index.css`; the copied shadcn/ui components (`button`, `card`) and new ones for the sidebar and the switch; a layout component and a settings route; `StartPage` rendered inside the shell; tests for the shell and the appearance setting.
+- **Code**: frontend only. Theme tokens in `frontend/src/index.css`; the copied shadcn/ui components (`button`, `card`) and new ones for the sidebar and the switch; a layout component and a settings route; the logo as a component and as `frontend/public/favicon.svg`; `StartPage` rendered inside the shell; tests for the shell and the appearance setting.
 - **Dependencies**: adds the Material Design Icons package and the bundled Inter typeface; removes `lucide-react`. Every shadcn/ui component added from now on needs its Lucide icons replaced.
 - **Backend, API, database**: none.
 - **Other changes**: independent of the remaining `project-foundation` tasks (CI, README, image publishing). Later changes build their screens inside the shell and add their entries to the sidebar and the settings page.
