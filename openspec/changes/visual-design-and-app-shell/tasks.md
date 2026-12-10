@@ -56,4 +56,4 @@ All paths are relative to `frontend/`. "The checks" means `npm run lint`, `npm r
 - [x] 8.1 Add `@playwright/test` with `playwright.config.ts` (Chromium, built app served by `vite preview`), shared fixtures in `e2e/fixtures.ts` that mock `/api/info`, the script `npm run test:e2e`, and keep Vitest away from `e2e/`; verify `npm test` still runs only the unit tests and the checks pass
 - [x] 8.2 Cover every scenario of `specs/app-shell/spec.md` in `e2e/shell.spec.ts` and `e2e/settings.spec.ts`, and the start page in `e2e/start-page.spec.ts`; verify each scenario has a test and they pass
 - [x] 8.3 Cover every scenario of `specs/appearance/spec.md` in `e2e/appearance.spec.ts`, `e2e/motion.spec.ts` and `e2e/contrast.spec.ts` (contrast measured against the rendered pixels in every state and width); verify each scenario has a test and they pass three times in a row
-- [ ] 8.4 Run the end-to-end tests in the CI job `Frontend` and describe them in the README; verify the job passes on the pushed branch
+- [x] 8.4 Run the end-to-end tests in the CI job `Frontend` and describe them in the README; verify the job passes on the pushed branch
