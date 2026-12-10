@@ -1,6 +1,11 @@
 import { useEffect, useState } from 'react'
-import { CircleAlert, CircleCheck, LoaderCircle } from 'lucide-react'
+import {
+  mdiAlertCircleOutline,
+  mdiCheckCircleOutline,
+  mdiLoading,
+} from '@mdi/js'
 
+import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -38,7 +43,7 @@ export default function StartPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted p-6">
+    <div className="flex flex-1 items-center justify-center py-6">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>
@@ -52,7 +57,7 @@ export default function StartPage() {
           <ServerStatus server={server} onRetry={retry} />
         </CardContent>
       </Card>
-    </main>
+    </div>
   )
 }
 
@@ -69,7 +74,7 @@ function ServerStatus({
         role="status"
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
-        <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+        <Icon path={mdiLoading} className="animate-spin" />
         Connecting to server…
       </p>
     )
@@ -79,7 +84,7 @@ function ServerStatus({
     return (
       <div className="flex flex-col items-start gap-3">
         <p role="alert" className="flex items-center gap-2 text-sm">
-          <CircleAlert className="size-4 text-destructive" aria-hidden="true" />
+          <Icon path={mdiAlertCircleOutline} className="text-destructive" />
           Server not reachable
         </p>
         <Button variant="outline" size="sm" onClick={onRetry}>
@@ -94,7 +99,7 @@ function ServerStatus({
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
       <dt className="text-muted-foreground">Server</dt>
       <dd className="flex items-center gap-2">
-        <CircleCheck className="size-4 text-green-600" aria-hidden="true" />
+        <Icon path={mdiCheckCircleOutline} className="text-green-700" />
         Connected
       </dd>
       <dt className="text-muted-foreground">Version</dt>

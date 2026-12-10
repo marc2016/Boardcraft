@@ -50,22 +50,22 @@ Keep the shadcn variable names so copied components keep working, and change the
 | `--primary`, `--ring` | `#2F5BEA` | placeholder accent; `--primary-foreground` white |
 | `--card`, `--popover` | `var(--surface)` | surfaces follow the glass state |
 
-New tokens: `--surface`, `--surface-border`, `--shadow-float`, `--grid-minor`, `--grid-major`, `--ease-spring`. The `.dark` block and `@custom-variant dark` are deleted, and `index.html` gets `<meta name="color-scheme" content="light">` so form controls and scrollbars do not turn dark either.
+New tokens: `--surface`, `--surface-border`, `--surface-filter`, `--shadow-float`, `--grid-minor`, `--grid-major`, `--ease-spring`. The `.dark` block and `@custom-variant dark` are deleted, and `index.html` gets `<meta name="color-scheme" content="light">` so form controls and scrollbars do not turn dark either.
 
 *Alternative*: keep the dark tokens for a future dark scheme. Rejected: they would be untested styles that drift; adding a scheme later is a change of its own.
 
 ### One `surface` utility carries shadow, radius and glass
 
-A Tailwind `@utility surface` sets background, border, radius and shadow from the tokens. The glass state only changes token values and adds the blur:
+A Tailwind `@utility surface` sets background, border, radius, shadow and backdrop filter from the tokens. The glass state only changes token values, the blur included:
 
 ```
 :root                      --surface: #FFFFFF
                            --shadow-float: 0 1px 2px rgb(17 24 39 / .14), 0 6px 14px -4px rgb(17 24 39 / .22)
 :root[data-glass="on"]     --surface: rgb(255 255 255 / .40)
                            --surface-border: rgb(255 255 255 / .75)
+                           --surface-filter: blur(5px) saturate(140%)
                            --shadow-float: inset 0 1px 0 rgb(255 255 255 / .8), 0 1px 2px rgb(17 24 39 / .10),
                                            0 10px 28px -8px rgb(17 24 39 / .24)
-[data-glass="on"] .surface backdrop-filter: blur(5px) saturate(140%)
 ```
 
 A `@supports not (backdrop-filter: blur(1px))` rule raises `--surface` to 85 % opacity, which covers "Glass where the browser cannot blur". `Card` and the sidebar use `surface`; so will toolbars and tiles in later changes.
@@ -118,9 +118,9 @@ Four linear gradients (minor lines every 24 px at 6 % and major lines every 120 
 </Routes>
 ```
 
-`src/shell/navigation.ts` is the list of entries (`to`, `label`, `icon`); later changes append to it. The sidebar renders the logo as a link to `/` and the entries as `NavLink`s, which set `aria-current="page"`. `StartPage` and `NotFoundPage` lose their full-screen centring and render as content.
+`src/shell/navigation.ts` is the list of entries (`to`, `label`, `icon`); later changes append to it. The first two are "Home" for the start page and "Settings". The sidebar renders the logo as a link to `/` and the entries as `NavLink`s, which set `aria-current="page"`. `StartPage` and `NotFoundPage` lose their full-screen centring and render as content.
 
-On viewports below 768 px the sidebar is not rendered in the layout; a header button labelled "Open navigation" opens it in a dialog (Radix `Dialog` from the `radix-ui` package that is already installed), which gives focus trapping, Escape to close and a labelled region. Choosing an entry closes it.
+On viewports below 768 px the sidebar is not rendered in the layout; a header bar with the logo and a button labelled "Open navigation" opens it in a dialog (Radix `Dialog` from the `radix-ui` package that is already installed), which gives focus trapping, Escape to close and a labelled region. Choosing an entry closes it.
 
 *Alternative*: the shadcn `sidebar` component in its floating variant. Rejected for now: it brings five further components (sheet, tooltip, separator, skeleton, input) and features this change does not use (icon rail, cookie state, keyboard shortcut), each with Lucide icons to swap, and the registry may not be reachable where the change is implemented. It can replace the own sidebar when the icon rail is wanted.
 
@@ -130,13 +130,13 @@ On viewports below 768 px the sidebar is not rendered in the layout; a header bu
 
 ### Button motion in CSS only
 
-The motion lives in `buttonVariants` and a few lines of `index.css`; no animation library.
+The motion is one Tailwind utility, `pressable`, defined in `index.css`; no animation library. `buttonVariants` includes it, and so do the sidebar's entries, which are links and not `Button`s.
 
 - Hover, only under `@media (hover: hover)`: the button moves up 2 px (3 px for icon-only buttons) and its icon scales to 1.16 and rotates −8°. Transition 200–280 ms with `--ease-spring: cubic-bezier(.34, 1.56, .64, 1)`, which overshoots slightly.
-- Press (`:active`): scale to 0.94 (0.86 for icon-only buttons).
-- Selected: elements with `aria-current="page"` or `aria-pressed="true"` play a 400 ms `pop` keyframe (scale 0.6 → 1.18 → 1) once when the state is set.
+- Press (`:active`): scale to 0.94 (0.86 for icon-only buttons), and the button darkens slightly (`brightness(0.92)`). The darkening is what still shows the pressed state when motion is reduced.
+- Selected: elements with `aria-current="page"` or `aria-pressed="true"` play a 400 ms `pop` keyframe once when the state is set. Icon-only buttons pop as a whole (scale 0.6 → 1.18 → 1). On wider elements such as a navigation entry that range looks like a jump, so there the icon pops with it and the element itself only from 0.94 over 1.04 to 1.
 - Disabled buttons have none of this.
-- `@media (prefers-reduced-motion: reduce)` removes transitions and the keyframe; the colour changes of hover, pressed and selected remain.
+- `@media (prefers-reduced-motion: reduce)` removes the movement and the keyframes; the colour changes of hover, pressed and selected remain.
 
 The hover media query is what keeps a tapped button from staying lifted on touch screens.
 
