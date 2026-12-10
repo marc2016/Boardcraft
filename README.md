@@ -255,13 +255,23 @@ database they need:
 | `ghcr.io/marc2016/boardcraft-frontend` | The web app and the web server in front of the API. Browsers talk to this container. |
 | `ghcr.io/marc2016/boardcraft-server` | The API, the health endpoint and the database migrations. |
 
-The quickest way is the folder [`deploy/`](deploy/), which starts all three. Copy it
-to your server, then:
+The quickest way is the folder [`deploy/`](deploy/), which starts all three. It
+holds two files, `compose.yaml` and `.env.example`. On your server, with Docker
+installed, download them into a folder of their own and start Boardcraft:
 
 ```bash
-cp .env.example .env    # then set POSTGRES_PASSWORD in .env
+mkdir boardcraft && cd boardcraft
+curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/compose.yaml
+curl -fsSL -o .env https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/.env.example
+
+nano .env               # set POSTGRES_PASSWORD
 docker compose up -d
 ```
+
+Until the first release exists there is no `latest` tag: set `BOARDCRAFT_VERSION=edge`
+in `.env` to run the latest build of the default branch. While the two packages are
+private, sign in first with `docker login ghcr.io`
+(see [Making the images public](#making-the-images-public)).
 
 Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it.
 
