@@ -1,0 +1,139 @@
+# Boardcraft
+
+Boardcraft is a collaborative real-time whiteboard: an infinite canvas with sticky
+notes, shapes, connected arrows and live cursors, for teams that host it themselves.
+
+> **Status:** early development. The technical foundation is in place (application
+> skeleton, database, container image, CI). Sign-in, boards and the whiteboard itself
+> are planned next; see [`openspec/`](openspec/) for the specifications and the roadmap.
+
+## Stack
+
+| Part       | Technology                                                    |
+| ---------- | ------------------------------------------------------------- |
+| Frontend   | React, TypeScript, Vite, Tailwind CSS, shadcn/ui              |
+| Backend    | Java 25, Spring Boot 4.1, Flyway                              |
+| Database   | PostgreSQL                                                    |
+| Delivery   | One container image on GitHub Container Registry, built by CI |
+
+The backend serves the built frontend, so the whole product is a single container
+plus a PostgreSQL database.
+
+## Repository layout
+
+```
+backend/             Spring Boot application (Maven)
+frontend/            React web app (Vite)
+docker/              Files used only by the container image
+Dockerfile           Builds frontend and backend into one image
+compose.yaml         PostgreSQL for development, plus the full app behind a profile
+.github/workflows/   CI and image publishing
+openspec/            Specifications, designs and task lists
+```
+
+## Development
+
+Requirements: JDK 25, Node.js 24 and Docker.
+
+Start the backend. It starts PostgreSQL from `compose.yaml` by itself and listens on
+port 8080:
+
+```bash
+cd backend
+./mvnw spring-boot:run
+```
+
+Start the frontend in a second terminal. The dev server proxies `/api` to the
+backend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Then open <http://localhost:5173>.
+
+### Checks
+
+Backend, including integration tests against a real PostgreSQL (needs Docker):
+
+```bash
+cd backend
+./mvnw verify
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+```
+
+### Running the whole application locally
+
+This builds the image from the `Dockerfile` and serves the application on
+<http://localhost:8080>:
+
+```bash
+docker compose --profile app up --build
+```
+
+## Running a published image
+
+Boardcraft needs a PostgreSQL database and is configured through environment
+variables:
+
+| Variable                     | Purpose                                             | Default |
+| ---------------------------- | --------------------------------------------------- | ------- |
+| `SPRING_DATASOURCE_URL`      | JDBC URL, e.g. `jdbc:postgresql://db:5432/boardcraft` | none    |
+| `SPRING_DATASOURCE_USERNAME` | Database user                                       | none    |
+| `SPRING_DATASOURCE_PASSWORD` | Database password                                   | none    |
+| `SERVER_PORT`                | HTTP port inside the container                      | `8080`  |
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e SPRING_DATASOURCE_URL=jdbc:postgresql://db.example.internal:5432/boardcraft \
+  -e SPRING_DATASOURCE_USERNAME=boardcraft \
+  -e SPRING_DATASOURCE_PASSWORD=change-me \
+  ghcr.io/marc2016/boardcraft:latest
+```
+
+The database schema is created and updated automatically on startup. If the database
+cannot be reached, the application exits with an error that names the connection.
+
+- Health: `GET /actuator/health` answers `200` with status `UP`, or `503` with `DOWN`.
+  The image declares a container health check based on it.
+- Version: `GET /api/info` reports the name, version and commit of the running build.
+- The container runs as a non-root user and supports `linux/amd64` and `linux/arm64`.
+
+### Image tags
+
+| Tag            | Built from                                  |
+| -------------- | ------------------------------------------- |
+| `edge`         | Latest commit on the default branch         |
+| `sha-<commit>` | A specific commit on the default branch     |
+| `X.Y.Z`        | Release tag `vX.Y.Z`                        |
+| `X.Y`          | Latest release of that minor version        |
+| `latest`       | Latest release (pre-releases are excluded)  |
+
+Images are only published after all checks of the same CI run have passed.
+
+### Releasing
+
+Push a version tag. CI publishes the image, and the application reports that version:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+### Making the image public
+
+GitHub creates the container package as private on first publish. To allow pulling
+without authentication, open the package on GitHub (`Packages` on the repository
+page), go to `Package settings` and change the visibility to public.
