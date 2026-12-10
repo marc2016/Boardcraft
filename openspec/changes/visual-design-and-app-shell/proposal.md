@@ -25,9 +25,12 @@ Boardcraft has a working skeleton but no visual identity: the frontend is the un
 - Typeface: Inter, bundled with the app so that no third-party font service is contacted.
 - The backdrop uses lines, not dots.
 
+### Decided after implementation
+
+- **Accent colour**: the blue `#2F5BEA`, which served as a placeholder during exploration, is the accent colour. The owner confirmed it; the logo carries it.
+
 ### Open points
 
-- **Accent colour**: not chosen. A blue serves as a placeholder until it is. The logo takes its colour from the accent colour, so it changes with this decision.
 - **Logo variants**: a single-colour version and one for dark backgrounds do not exist yet. Whether this change needs them is undecided; the light scheme alone does not.
 
 ### Roadmap context (not part of this change)
