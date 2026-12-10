@@ -72,7 +72,13 @@ npm run format:check
 npm run typecheck
 npm test
 npm run build
+npm run test:e2e
 ```
+
+`npm run test:e2e` runs the end-to-end tests in `frontend/e2e/` with Playwright: the
+built app in a real browser, with the server's answers mocked, so no backend is
+needed. They cover what the unit tests cannot see, such as styles, motion, contrast
+and layout. Install the browser once with `npx playwright install chromium`.
 
 ### Design conventions
 
