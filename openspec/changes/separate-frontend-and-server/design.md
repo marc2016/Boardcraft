@@ -47,11 +47,11 @@ The frontend image is built in two stages: Node builds the web app on the build 
 | `/assets/` | the file or `404`; `Cache-Control: public, max-age=31536000, immutable` |
 | everything else | the file if it exists; otherwise the entry page if the last path segment contains no dot, else `404`; `Cache-Control: no-cache` |
 
-This is the same rule set `WebAppConfiguration` implements today, including the "looks like a file" test, so the existing requirements for client routes and caching stay satisfied without rewording. Forwarded requests carry `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`. `server_tokens` is off and text assets are compressed.
+This is the same rule set `WebAppConfiguration` implements today, including the "looks like a file" test, so the existing requirements for client routes and caching stay satisfied without rewording. Forwarded requests carry `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` and `X-Forwarded-Host`; an `X-Forwarded-Proto` set by a reverse proxy in front of the container is passed on instead of being overwritten. The connection to the server times out after 5 seconds instead of nginx's 60, so a server that is down is reported as a gateway error quickly. `server_tokens` is off and text assets are compressed.
 
 ### The server address is a required setting, resolved at request time
 
-The frontend container reads `BOARDCRAFT_SERVER_URL`, for example `http://server:8080`. A small script in the image's `/docker-entrypoint.d/` stops the container with a one-line error naming the variable when it is missing; without it nginx would fail with a message about an invalid URL that does not point to the cause.
+The frontend container reads `BOARDCRAFT_SERVER_URL`, for example `http://server:8080`. A small script in the image's `/docker-entrypoint.d/` stops the container with an error naming the variable when it is missing; without it nginx would fail with a message about an invalid URL that does not point to the cause. The script also removes a trailing slash and rejects an address with a path or without `http://` or `https://`, because nginx would replace the path of every forwarded request with it.
 
 The address is put into a variable inside the configuration and a `resolver` is declared, taken from the container's own DNS settings through the image's `NGINX_ENTRYPOINT_LOCAL_RESOLVERS` mechanism. With a literal upstream nginx resolves the name once at start and refuses to start when it cannot; with a variable it resolves per request. That is what lets the frontend container start before the server, survive a server restart that changes its address, and answer `502` in the meantime.
 
@@ -83,11 +83,11 @@ In the root `compose.yaml` the `app` service is replaced by `server` and `fronte
 
 `docker compose --profile app up --build` and the address <http://localhost:8080> therefore stay as documented. The backend's development mode keeps starting only `postgres`, because profile services are not started by Spring Boot's Compose support. Both services take their image name from a variable with a local default, so CI can run the same file against images it has already built.
 
-For operators, `deploy/compose.yaml` starts PostgreSQL, the server and the frontend from the published images. The version comes from `BOARDCRAFT_VERSION` (default `latest`), and the database password must be provided; the file has no default for it.
+For operators, `deploy/compose.yaml` starts PostgreSQL, the server and the frontend from the published images. The version comes from `BOARDCRAFT_VERSION` (default `latest`), the port on the machine from `BOARDCRAFT_PORT` (default 8080), and the database password must be provided; the file has no default for it.
 
 ### A smoke test proves the composition
 
-`scripts/smoke-test.sh` starts the `app` profile, waits for both containers to be healthy and checks from the outside with `curl`, through port 8080 only:
+`scripts/smoke-test.sh` starts the `app` profile, waits for both containers to be healthy and checks from the outside with `curl`, through the frontend's port only. It runs as a Compose project of its own (`boardcraft-smoke`) with the overlay `scripts/smoke-test.compose.yaml`, which publishes no database port and puts the frontend on port 18080, so the test runs next to a development setup and removing it afterwards does not touch the development database. It checks:
 
 - `/` and a deep link return the entry page with `no-cache`.
 - A real file under `/assets/` is immutable for a year; `/assets/missing.js` is a 404 and not the entry page.

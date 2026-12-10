@@ -3,7 +3,10 @@
 #   Backend development:  `./mvnw spring-boot:run` in backend/ starts the
 #                         `postgres` service by itself.
 #   Whole application:    `docker compose --profile app up --build` builds the
-#                         image from the Dockerfile and serves http://localhost:8080
+#                         server image and the frontend image and serves
+#                         http://localhost:8080
+#
+# To run published images on a server, see deploy/compose.yaml.
 name: boardcraft
 
 services:
@@ -23,20 +26,28 @@ services:
       timeout: 3s
       retries: 10
 
-  app:
-    # Only started when the `app` profile is requested.
+  # The two application containers are only started when the `app` profile is
+  # requested. Browsers talk to `frontend`, which forwards the API to `server`.
+  server:
     profiles: ["app"]
-    build: .
-    image: boardcraft:local
+    build: backend
+    image: ${BOARDCRAFT_SERVER_IMAGE:-boardcraft-server:local}
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/boardcraft
       SPRING_DATASOURCE_USERNAME: boardcraft
       SPRING_DATASOURCE_PASSWORD: boardcraft
-    ports:
-      - "127.0.0.1:8080:8080"
     depends_on:
       postgres:
         condition: service_healthy
+
+  frontend:
+    profiles: ["app"]
+    build: frontend
+    image: ${BOARDCRAFT_FRONTEND_IMAGE:-boardcraft-frontend:local}
+    environment:
+      BOARDCRAFT_SERVER_URL: http://server:8080
+    ports:
+      - "127.0.0.1:8080:8080"
 
 volumes:
   postgres-data:

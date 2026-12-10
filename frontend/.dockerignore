@@ -1,0 +1,8 @@
+# Keep the build context small and the layer cache stable.
+node_modules
+dist
+test-results
+playwright-report
+Dockerfile
+.dockerignore
+*.md

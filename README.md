@@ -7,7 +7,7 @@
 <p align="center">
   <strong>The whiteboard your team hosts itself.</strong><br>
   An infinite canvas with sticky notes, shapes, connected arrows and live cursors,<br>
-  delivered as one container next to a PostgreSQL database.
+  delivered as two small containers next to a PostgreSQL database.
 </p>
 
 <p align="center">
@@ -43,10 +43,11 @@
 ## What works today
 
 The current build is the ground everything else stands on: an application that
-starts, looks like Boardcraft and is delivered as one image.
+starts, looks like Boardcraft and is delivered as two images.
 
-- **One container.** Web app and server in a single image for `linux/amd64` and
-  `linux/arm64`. It runs as a non-root user and reports its health.
+- **Two small containers.** One delivers the web app, one runs the server. Both
+  images exist for `linux/amd64` and `linux/arm64`, run as a non-root user and
+  report their health.
 - **Database looked after.** Point it at PostgreSQL; the schema is created and
   updated when the application starts.
 - **A look of its own.** A drafting board behind every page, and floating surfaces
@@ -84,7 +85,7 @@ Boardcraft is built in five steps. The plans for the open ones are written down 
 
 | Step | What it brings | State |
 | --- | --- | --- |
-| Foundation | Application skeleton, database migrations, health and version endpoints, the container image, and a pipeline that tests every change before an image is published | Done |
+| Foundation | Application skeleton, database migrations, health and version endpoints, the container images, and a pipeline that tests every change before an image is published | Done |
 | Look and app shell | The design language, the glass look and its setting, the sidebar, the settings page and the motion of buttons, covered by end-to-end tests in a real browser | Done |
 | Accounts | Registration with email and password, passkeys, and optional single sign-on through an OpenID Connect provider | Planned |
 | Boards and sharing | An overview of your boards, the roles owner, editor and viewer, and invite links that carry a role and can be revoked | Planned |
@@ -95,8 +96,8 @@ They live in [`openspec/`](openspec/) next to the code.
 
 ## Try it
 
-You need Git and Docker. This builds the image from the source and starts it together
-with a database:
+You need Git and Docker. This builds the two images from the source, the frontend and
+the server, and starts them together with a database:
 
 ```bash
 git clone https://github.com/marc2016/Boardcraft.git
@@ -114,19 +115,30 @@ Then open <http://localhost:8080>. To run it on a server, see
 | Frontend   | React, TypeScript, Vite, Tailwind CSS, shadcn/ui              |
 | Backend    | Java 25, Spring Boot 4.1, Flyway                              |
 | Database   | PostgreSQL                                                    |
-| Delivery   | One container image on GitHub Container Registry, built by CI |
+| Delivery   | Two container images on GitHub Container Registry, built by CI |
 
-The backend serves the built frontend, so the whole product is a single container
-plus a PostgreSQL database.
+Boardcraft runs as two containers plus a PostgreSQL database:
+
+```
+browser ──▶ frontend ──▶ server ──▶ PostgreSQL
+            web app      API
+```
+
+- The **frontend** container is a web server (nginx) that delivers the built web app.
+  It is the only entry point for browsers and forwards everything under `/api/` to the
+  server, so the web app and the API share one origin.
+- The **server** container is the Spring Boot application with the API, the health
+  endpoint and the database migrations. It does not deliver the web app.
 
 ## Repository layout
 
 ```
-backend/             Spring Boot application (Maven)
-frontend/            React web app (Vite)
-docker/              Files used only by the container image
-Dockerfile           Builds frontend and backend into one image
-compose.yaml         PostgreSQL for development, plus the full app behind a profile
+backend/             Spring Boot application (Maven) and the Dockerfile of the server image
+frontend/            React web app (Vite), the Dockerfile of the frontend image and its
+                     web server rules (nginx/)
+compose.yaml         PostgreSQL for development, plus both containers behind a profile
+deploy/compose.yaml  Runs the published images on a server
+scripts/             Smoke test that starts both containers and checks them together
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
 .github/workflows/   CI, image publishing and the website
@@ -204,17 +216,54 @@ everywhere else:
 
 ### Running the whole application locally
 
-This builds the image from the `Dockerfile` and serves the application on
+This builds the server image from `backend/Dockerfile` and the frontend image from
+`frontend/Dockerfile`, starts both with a database and serves the application on
 <http://localhost:8080>:
 
 ```bash
 docker compose --profile app up --build
 ```
 
+To check that the two containers work together, the way CI does:
+
+```bash
+scripts/smoke-test.sh
+```
+
+It builds both images, starts them as a Compose project of its own next to your
+development setup, and checks the start page, a deep link, the forwarded API, the
+cache rules and the health of both containers through the frontend's port.
+
 ## Running a published image
 
-Boardcraft needs a PostgreSQL database and is configured through environment
-variables:
+Boardcraft is published as two images that belong together, plus the PostgreSQL
+database they need:
+
+| Image | What it is |
+| --- | --- |
+| `ghcr.io/marc2016/boardcraft-frontend` | The web app and the web server in front of the API. Browsers talk to this container. |
+| `ghcr.io/marc2016/boardcraft-server` | The API, the health endpoint and the database migrations. |
+
+The quickest way is [`deploy/compose.yaml`](deploy/compose.yaml), which starts all
+three. Copy it to your server and run:
+
+```bash
+POSTGRES_PASSWORD=change-me docker compose up -d
+```
+
+Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it.
+
+| Setting              | Purpose                              | Default  |
+| -------------------- | ------------------------------------ | -------- |
+| `POSTGRES_PASSWORD`  | Password of the database user        | none, required |
+| `BOARDCRAFT_VERSION` | Image tag of both images             | `latest` |
+| `BOARDCRAFT_PORT`    | Port on the machine                  | `8080`   |
+
+### Running the containers yourself
+
+If you do not use the Compose file, these are the settings of each container.
+
+Server (`boardcraft-server`), listens on port 8080:
 
 | Variable                     | Purpose                                             | Default |
 | ---------------------------- | --------------------------------------------------- | ------- |
@@ -223,23 +272,57 @@ variables:
 | `SPRING_DATASOURCE_PASSWORD` | Database password                                   | none    |
 | `SERVER_PORT`                | HTTP port inside the container                      | `8080`  |
 
+Frontend (`boardcraft-frontend`), listens on port 8080:
+
+| Variable                | Purpose                                                    | Default |
+| ----------------------- | ---------------------------------------------------------- | ------- |
+| `BOARDCRAFT_SERVER_URL` | Address of the server container, e.g. `http://server:8080` | none, required |
+
 ```bash
-docker run --rm -p 8080:8080 \
+docker network create boardcraft
+
+docker run -d --name server --network boardcraft \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://db.example.internal:5432/boardcraft \
   -e SPRING_DATASOURCE_USERNAME=boardcraft \
   -e SPRING_DATASOURCE_PASSWORD=change-me \
-  ghcr.io/marc2016/boardcraft:latest
+  ghcr.io/marc2016/boardcraft-server:latest
+
+docker run -d --name frontend --network boardcraft -p 8080:8080 \
+  -e BOARDCRAFT_SERVER_URL=http://server:8080 \
+  ghcr.io/marc2016/boardcraft-frontend:latest
 ```
 
-The database schema is created and updated automatically on startup. If the database
-cannot be reached, the application exits with an error that names the connection.
+Things to know:
 
-- Health: `GET /actuator/health` answers `200` with status `UP`, or `503` with `DOWN`.
-  The image declares a container health check based on it.
-- Version: `GET /api/info` reports the name, version and commit of the running build.
-- The container runs as a non-root user and supports `linux/amd64` and `linux/arm64`.
+- **Same version for both.** The two images are published together with the same
+  tags. Always run the frontend and the server with the same tag.
+- **Publish only the frontend's port.** Browsers reach the API through the frontend
+  under `/api/`. The server does not deliver the web app and does not need to be
+  reachable from outside.
+- **The frontend starts without the server.** It delivers the web app right away and
+  answers API requests with `502` or `504` until the server is reachable. Without
+  `BOARDCRAFT_SERVER_URL` it exits with an error that names the variable.
+- **The database schema** is created and updated automatically when the server
+  starts. If the database cannot be reached, the server exits with an error that
+  names the connection.
+- **Server names.** The frontend looks up the server's name with the container's DNS
+  servers and does not apply DNS search domains. Where short names rely on those,
+  as in Kubernetes, use the fully qualified name, e.g.
+  `http://boardcraft-server.my-namespace.svc.cluster.local:8080`.
+
+Health and version:
+
+- Server: `GET /actuator/health` on the server container answers `200` with status
+  `UP`, or `503` with `DOWN`. It is not reachable through the frontend.
+- Frontend: `GET /healthz` answers `200` as long as the web app can be delivered,
+  whatever the state of the server.
+- Both images declare a container health check based on these.
+- Version: `GET /api/info` reports the name, version and commit of the running server.
+- Both containers run as a non-root user and support `linux/amd64` and `linux/arm64`.
 
 ### Image tags
+
+Both images always get the same tags:
 
 | Tag            | Built from                                  |
 | -------------- | ------------------------------------------- |
@@ -249,21 +332,26 @@ cannot be reached, the application exits with an error that names the connection
 | `X.Y`          | Latest release of that minor version        |
 | `latest`       | Latest release (pre-releases are excluded)  |
 
-Images are only published after all checks of the same CI run have passed.
+Images are only published after all checks of the same CI run have passed, including
+a smoke test that starts both images together with a database. Both images are built
+for all platforms before either is pushed.
+
+The single image `ghcr.io/marc2016/boardcraft` of earlier builds is no longer
+published.
 
 ### Releasing
 
-Push a version tag. CI publishes the image, and the application reports that version:
+Push a version tag. CI publishes both images, and the server reports that version:
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
 
-### Making the image public
+### Making the images public
 
-GitHub creates the container package as private on first publish. To allow pulling
-without authentication, open the package on GitHub (`Packages` on the repository
+GitHub creates each container package as private on first publish. To allow pulling
+without authentication, open both packages on GitHub (`Packages` on the repository
 page), go to `Package settings` and change the visibility to public.
 
 ## Website

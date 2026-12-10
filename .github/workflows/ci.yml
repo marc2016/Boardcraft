@@ -1,8 +1,9 @@
 name: CI
 
-# Verifies every push and pull request. After the checks have passed, the
-# container image is built for all platforms; it is pushed to the registry only
-# from the default branch and from version tags.
+# Verifies every push and pull request. After the checks have passed, the two
+# container images (frontend and server) are built, started together and checked
+# from the outside, and then built for all platforms. They are pushed to the
+# registry only from the default branch and from version tags, and always both.
 
 on:
   push:
@@ -67,8 +68,8 @@ jobs:
       - name: End-to-end tests
         run: npm run test:e2e
 
-  image:
-    name: Container image
+  images:
+    name: Container images
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     permissions:
@@ -76,28 +77,94 @@ jobs:
       packages: write
     env:
       # Registry names must be lowercase; the repository is named "Boardcraft".
-      IMAGE: ghcr.io/marc2016/boardcraft
+      SERVER_IMAGE: ghcr.io/marc2016/boardcraft-server
+      FRONTEND_IMAGE: ghcr.io/marc2016/boardcraft-frontend
       # Publish only from the default branch and from version tags.
       PUBLISH: ${{ github.event_name == 'push' && (github.ref_type == 'tag' || github.ref_name == github.event.repository.default_branch) }}
+      # The same rules for both images, so that they always carry the same tags.
+      # Pre-release tags such as v1.2.3-rc.1 only produce their full version.
+      TAG_RULES: |
+        type=raw,value=edge,enable={{is_default_branch}}
+        type=sha,prefix=sha-,enable={{is_default_branch}}
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+        type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
     steps:
       - uses: actions/checkout@v5
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
-      - name: Derive tags, labels and version
-        id: meta
+      - name: Derive tags, labels and version of the server image
+        id: meta-server
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.IMAGE }}
+          images: ${{ env.SERVER_IMAGE }}
           flavor: latest=false
-          # Pre-release tags such as v1.2.3-rc.1 only produce their full version.
-          tags: |
-            type=raw,value=edge,enable={{is_default_branch}}
-            type=sha,prefix=sha-,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+          tags: ${{ env.TAG_RULES }}
+          labels: |
+            org.opencontainers.image.title=Boardcraft server
+            org.opencontainers.image.description=The Boardcraft server: API, health endpoint and database migrations
 
+      - name: Derive tags, labels and version of the frontend image
+        id: meta-frontend
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.FRONTEND_IMAGE }}
+          flavor: latest=false
+          tags: ${{ env.TAG_RULES }}
+          labels: |
+            org.opencontainers.image.title=Boardcraft frontend
+            org.opencontainers.image.description=The Boardcraft web app and the web server that forwards the API to the server
+
+      # ---- Test both images together, on the runner's own architecture --------
+      - name: Build the server image for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          load: true
+          tags: boardcraft-server:ci
+          build-args: |
+            APP_VERSION=${{ steps.meta-server.outputs.version || '0.0.0-dev' }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=server
+
+      - name: Build the frontend image for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          load: true
+          tags: boardcraft-frontend:ci
+          cache-from: type=gha,scope=frontend
+
+      - name: Smoke test of both containers with a database
+        env:
+          BOARDCRAFT_SERVER_IMAGE: boardcraft-server:ci
+          BOARDCRAFT_FRONTEND_IMAGE: boardcraft-frontend:ci
+        run: scripts/smoke-test.sh --no-build
+
+      # ---- Build both images for all platforms before pushing either ----------
+      - name: Build the server image for all platforms
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.meta-server.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ steps.meta-server.outputs.version || '0.0.0-dev' }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,scope=server,mode=max
+
+      - name: Build the frontend image for all platforms
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: linux/amd64,linux/arm64
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+      # ---- Publish: both builds above succeeded, so these only upload ---------
       - name: Log in to the GitHub Container Registry
         if: env.PUBLISH == 'true'
         uses: docker/login-action@v3
@@ -106,16 +173,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build image and push it when publishing
+      - name: Push the server image
+        if: env.PUBLISH == 'true'
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: backend
           platforms: linux/amd64,linux/arm64
-          push: ${{ env.PUBLISH == 'true' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          push: true
+          tags: ${{ steps.meta-server.outputs.tags }}
+          labels: ${{ steps.meta-server.outputs.labels }}
           build-args: |
-            APP_VERSION=${{ steps.meta.outputs.version || '0.0.0-dev' }}
+            APP_VERSION=${{ steps.meta-server.outputs.version || '0.0.0-dev' }}
             GIT_COMMIT=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=server
+
+      - name: Push the frontend image
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          cache-from: type=gha,scope=frontend

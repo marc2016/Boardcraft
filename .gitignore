@@ -3,9 +3,6 @@ target/
 dist/
 node_modules/
 
-# Frontend copied into the backend during image builds
-backend/src/main/resources/static/
-
 # Local data and logs
 data/
 *.log

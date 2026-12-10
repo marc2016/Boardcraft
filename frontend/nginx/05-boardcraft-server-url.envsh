@@ -1,0 +1,27 @@
+#!/bin/sh
+# Checks the one setting this container needs before nginx starts. It is sourced
+# by the image's entrypoint, so that a missing setting stops the container with
+# a message that names it, instead of an nginx error about an invalid URL.
+
+if [ -z "${BOARDCRAFT_SERVER_URL:-}" ]; then
+  echo >&2 "boardcraft-frontend: BOARDCRAFT_SERVER_URL is not set."
+  echo >&2 "Set it to the address of the server container, for example http://server:8080"
+  exit 1
+fi
+
+# A trailing slash would replace the path of every forwarded request.
+BOARDCRAFT_SERVER_URL="${BOARDCRAFT_SERVER_URL%/}"
+
+case "$BOARDCRAFT_SERVER_URL" in
+  http://*/* | https://*/*)
+    echo >&2 "boardcraft-frontend: BOARDCRAFT_SERVER_URL must not contain a path: $BOARDCRAFT_SERVER_URL"
+    exit 1
+    ;;
+  http://?* | https://?*) ;;
+  *)
+    echo >&2 "boardcraft-frontend: BOARDCRAFT_SERVER_URL must start with http:// or https://: $BOARDCRAFT_SERVER_URL"
+    exit 1
+    ;;
+esac
+
+export BOARDCRAFT_SERVER_URL

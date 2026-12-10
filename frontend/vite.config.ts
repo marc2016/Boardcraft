@@ -6,7 +6,8 @@ import { defineConfig } from 'vite'
 import { configDefaults } from 'vitest/config'
 
 // The backend runs on port 8080 during development. Proxying keeps the browser
-// on a single origin, exactly as in production where the backend serves this app.
+// on a single origin, exactly as in production, where the frontend container
+// forwards the same paths to the server (see nginx/default.conf.template).
 const backend = 'http://localhost:8080'
 
 export default defineConfig({
@@ -20,7 +21,6 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': backend,
-      '/actuator': backend,
       '/ws': { target: backend, ws: true },
     },
   },
