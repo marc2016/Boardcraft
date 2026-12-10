@@ -33,7 +33,7 @@ Paths are relative to the repository root. Building images and running the smoke
 ## 5. Pipeline
 
 - [x] 5.1 Rework the image job in `.github/workflows/ci.yml` as in design.md: build both images for the runner and load them, run `scripts/smoke-test.sh` against them, build both for `linux/amd64` and `linux/arm64`, and push both only when publishing, with tags and labels derived once per image name; update the comment at the top of the workflow
-- [ ] 5.2 Verify on a push to a branch that is not the default branch that the job builds both images, runs the smoke test and pushes nothing
+- [x] 5.2 Verify on a push to a branch that is not the default branch that the job builds both images, runs the smoke test and pushes nothing
 - [x] 5.3 Update the README section Image tags and the notes on releasing and on making the images public for two image names
 
 ## 6. Operators and product website
