@@ -98,7 +98,7 @@ else
   fail "/api/info is answered by the server (got '$(head -c 200 "$work/body")')"
 fi
 for path in /api/does-not-exist /api; do
-  check "$path answers 404" "$(status "$path")" "404"
+  check "$path answers 401 without a session" "$(status "$path")" "401"
   if is_entry_page; then fail "$path is not the entry page"; else pass "$path is not the entry page"; fi
 done
 
