@@ -1,0 +1,74 @@
+import { useRef } from 'react'
+import {
+  mdiDotsHorizontal,
+  mdiFolderOutline,
+  mdiPencilOutline,
+  mdiTrashCanOutline,
+} from '@mdi/js'
+import { Link } from 'react-router'
+
+import { Icon } from '@/components/Icon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import type { Folder } from '@/lib/api'
+
+export type FolderAction = 'rename' | 'delete'
+
+/** One folder in the overview: a flat tile that opens the folder. */
+export function FolderTile({
+  folder,
+  boardCount,
+  onAction,
+}: {
+  folder: Folder
+  boardCount: number
+  onAction: (action: FolderAction, opener: HTMLElement | null) => void
+}) {
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  return (
+    <li className="surface relative">
+      <Link
+        to={`/folders/${folder.id}`}
+        className="pressable flex items-center gap-3 rounded-[inherit] py-3 pr-12 pl-3.5 outline-none [--press-scale:0.98] focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <Icon path={mdiFolderOutline} className="size-6 text-primary" />
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">
+            {folder.name}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {boardCount} {boardCount === 1 ? 'board' : 'boards'}
+          </span>
+        </span>
+      </Link>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger
+          ref={trigger}
+          aria-label={`Menu of folder ${folder.name}`}
+          className="pressable absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none [--press-lift:0px] hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-accent"
+        >
+          <Icon path={mdiDotsHorizontal} className="size-5" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onSelect={() => onAction('rename', trigger.current)}
+          >
+            <Icon path={mdiPencilOutline} />
+            Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => onAction('delete', trigger.current)}
+          >
+            <Icon path={mdiTrashCanOutline} />
+            Delete
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </li>
+  )
+}

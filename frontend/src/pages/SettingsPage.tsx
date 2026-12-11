@@ -1,5 +1,6 @@
 import { useAuth } from '@/auth/AuthContext'
 
+import { AboutSection } from './settings/AboutSection'
 import { AppearanceSection } from './settings/AppearanceSection'
 import { OidcSection } from './settings/OidcSection'
 import { PasskeysSection } from './settings/PasskeysSection'
@@ -17,6 +18,7 @@ export default function SettingsPage() {
       <PasskeysSection />
       {oidc && <OidcSection provider={oidc} />}
       <AppearanceSection />
+      <AboutSection />
     </div>
   )
 }

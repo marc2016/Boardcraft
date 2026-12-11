@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { useAccount } from '@/auth/AuthContext'
 import { Icon } from '@/components/Icon'
@@ -6,7 +6,16 @@ import { Logo } from '@/components/Logo'
 import { cn } from '@/lib/utils'
 
 import { AccountMenu } from './AccountMenu'
-import { navigation } from './navigation'
+import { navigation, type NavigationEntry } from './navigation'
+
+function isCurrent(entry: NavigationEntry, pathname: string): boolean {
+  if (entry.alsoOn?.some((start) => pathname.startsWith(start))) {
+    return true
+  }
+  return entry.end
+    ? pathname === entry.to
+    : pathname === entry.to || pathname.startsWith(`${entry.to}/`)
+}
 
 /**
  * The content of the sidebar: the logo, the navigation and, at the foot, the
@@ -15,6 +24,7 @@ import { navigation } from './navigation'
  */
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const account = useAccount()
+  const { pathname } = useLocation()
   const entries = navigation.filter(
     (entry) => !entry.adminOnly || account.admin,
   )
@@ -32,22 +42,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <ul className="flex flex-col gap-1">
           {entries.map((entry) => (
             <li key={entry.to}>
-              <NavLink
+              <Link
                 to={entry.to}
-                end={entry.end}
                 onClick={onNavigate}
-                className={({ isActive }) =>
-                  cn(
-                    'pressable flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                    isActive
-                      ? 'bg-primary text-primary-foreground'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )
-                }
+                aria-current={isCurrent(entry, pathname) ? 'page' : undefined}
+                className={cn(
+                  'pressable flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                  isCurrent(entry, pathname)
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                )}
               >
                 <Icon path={entry.icon} className="size-5" />
                 {entry.label}
-              </NavLink>
+              </Link>
             </li>
           ))}
         </ul>

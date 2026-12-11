@@ -1,0 +1,408 @@
+import { screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import type { BoardDetails, InviteLink } from '@/lib/api'
+import { formatDate, formatDateTime } from '@/lib/format'
+import { board, details, detailsFor, sharedBoard } from '@/test/boards'
+import { renderAppAt } from '@/test/render'
+import { ADA, GRACE, refusal, server, type Call } from '@/test/server'
+
+const EDITOR_LINK: InviteLink = {
+  id: 'l-editor',
+  role: 'editor',
+  url: 'https://boards.example.com/join/the-editor-token',
+  createdAt: '2026-12-08T12:00:00Z',
+}
+
+/** The server's answer about the board; handlers of a test change it. */
+function serve(initial: BoardDetails) {
+  const current = { board: initial }
+  server.on('GET', `/api/boards/${initial.id}`, () => current.board)
+  server.on('GET', '/api/boards', () => ({
+    boards: [current.board],
+    folders: [],
+  }))
+  return current
+}
+
+/** Opens the dialog the way the overview does: from the menu of the tile. */
+async function openSettingsOf(name: string) {
+  await renderAppAt('/')
+  await userEvent.click(
+    await screen.findByRole('button', { name: `Menu of ${name}` }),
+  )
+  await userEvent.click(
+    await screen.findByRole('menuitem', { name: 'Settings' }),
+  )
+  const dialog = await screen.findByRole('dialog', { name: 'Board settings' })
+  await within(dialog).findByRole('list', { name: 'People with access' })
+  return within(dialog)
+}
+
+function people(dialog: ReturnType<typeof within>) {
+  return within(dialog.getByRole('list', { name: 'People with access' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+}
+
+describe('board settings dialog', () => {
+  it('shows name, members and details over the overview', async () => {
+    serve(details())
+
+    const dialog = await openSettingsOf('Sprint planning')
+
+    expect(dialog.getByLabelText('Name')).toHaveValue('Sprint planning')
+    expect(people(dialog)).toHaveLength(2)
+    expect(people(dialog)[0]).toContain('Ada Lovelace (you)')
+    const facts = dialog.getByRole('heading', {
+      name: 'Details',
+    }).parentElement!
+    expect(facts).toHaveTextContent(`Created${formatDate(details().createdAt)}`)
+    expect(facts).toHaveTextContent(
+      `Last worked on${formatDateTime(details().lastEditedAt)} by Ada Lovelace`,
+    )
+    expect(facts).toHaveTextContent(
+      `Last opened${formatDateTime(details().lastOpenedAt!)} by Grace Hopper`,
+    )
+    // The overview is still there, behind the dialog.
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'All boards',
+        hidden: true,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('says so when nobody has opened the board yet', async () => {
+    serve(details({ lastOpenedAt: null, lastOpenedBy: null }))
+
+    const dialog = await openSettingsOf('Sprint planning')
+
+    expect(
+      dialog.getByRole('heading', { name: 'Details' }).parentElement,
+    ).toHaveTextContent('Last openedNot opened yet')
+  })
+
+  it('closes with Escape and with the close button', async () => {
+    serve(details())
+    const dialog = await openSettingsOf('Sprint planning')
+    const menu = screen.getByRole('button', {
+      name: 'Menu of Sprint planning',
+      hidden: true,
+    })
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    await waitFor(() => expect(menu).toHaveFocus())
+
+    await userEvent.click(menu)
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Settings' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Close' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(dialog).toBeDefined()
+  })
+})
+
+describe('board settings graded by role', () => {
+  it('lets a viewer see everything and change nothing', async () => {
+    serve(detailsFor('viewer'))
+
+    const dialog = await openSettingsOf('Roadmap')
+
+    expect(dialog.queryByLabelText('Name')).not.toBeInTheDocument()
+    expect(dialog.getByText('Roadmap')).toBeInTheDocument()
+    expect(people(dialog)).toEqual([
+      'GHGrace HopperOwner',
+      'ALAda Lovelace (you)Viewer',
+    ])
+    expect(dialog.queryByText(/@example\.com/)).not.toBeInTheDocument()
+    expect(dialog.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(
+      dialog.queryByRole('button', { name: /^Remove/ }),
+    ).not.toBeInTheDocument()
+    expect(dialog.queryByLabelText('Add a person')).not.toBeInTheDocument()
+    expect(
+      dialog.queryByRole('heading', { name: 'Invite links' }),
+    ).not.toBeInTheDocument()
+    expect(
+      dialog.queryByRole('button', { name: 'Delete board' }),
+    ).not.toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Leave board' })).toBeEnabled()
+    expect(dialog.getByRole('heading', { name: 'Details' })).toBeInTheDocument()
+  })
+
+  it('lets an editor rename and nothing more', async () => {
+    const current = serve(detailsFor('editor'))
+    server.on('PATCH', '/api/boards/b-roadmap', (call: Call) => {
+      current.board = { ...current.board, ...(call.body as object) }
+      return sharedBoard(call.body as object)
+    })
+
+    const dialog = await openSettingsOf('Roadmap')
+
+    expect(dialog.queryByLabelText('Add a person')).not.toBeInTheDocument()
+    expect(dialog.queryByRole('combobox')).not.toBeInTheDocument()
+    expect(
+      dialog.queryByRole('heading', { name: 'Invite links' }),
+    ).not.toBeInTheDocument()
+    expect(
+      dialog.queryByRole('button', { name: 'Delete board' }),
+    ).not.toBeInTheDocument()
+
+    const name = dialog.getByLabelText('Name')
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Roadmap 2027')
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(
+        server.requests('PATCH', '/api/boards/b-roadmap')[0]?.body,
+      ).toEqual({
+        name: 'Roadmap 2027',
+      }),
+    )
+    // The page behind learns about it as well.
+    expect(
+      await screen.findByRole('link', { name: /^Roadmap 2027/, hidden: true }),
+    ).toBeInTheDocument()
+  })
+
+  it('offers the owner the controls for members, links and deleting', async () => {
+    serve(details())
+
+    const dialog = await openSettingsOf('Sprint planning')
+
+    expect(people(dialog)[0]).toContain('ada@example.com')
+    expect(people(dialog)[0]).toContain('Owner')
+    expect(people(dialog)[1]).toContain('grace@example.com')
+    expect(
+      dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+    ).toHaveValue('editor')
+    expect(
+      dialog.getByRole('button', { name: 'Remove Grace Hopper' }),
+    ).toBeEnabled()
+    // Nothing of that for the owner themself.
+    expect(
+      dialog.queryByRole('combobox', { name: 'Role of Ada Lovelace' }),
+    ).not.toBeInTheDocument()
+    expect(dialog.getByLabelText('Add a person')).toBeInTheDocument()
+    expect(
+      dialog.getByRole('heading', { name: 'Invite links' }),
+    ).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Delete board' })).toBeEnabled()
+    expect(
+      dialog.queryByRole('button', { name: 'Leave board' }),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('members', () => {
+  it('adds a person by the email address of their account', async () => {
+    const current = serve(
+      details({ ...board(), members: [details().members[0]] }),
+    )
+    server.on('POST', '/api/boards/b-sprint/members', () => {
+      current.board = details()
+      return details().members[1]
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+    expect(people(dialog)).toHaveLength(1)
+
+    await userEvent.type(dialog.getByLabelText('Add a person'), GRACE.email)
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: 'Role of the new member' }),
+      'viewer',
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }))
+
+    await waitFor(() => expect(people(dialog)).toHaveLength(2))
+    expect(
+      server.requests('POST', '/api/boards/b-sprint/members')[0].body,
+    ).toEqual({ email: GRACE.email, role: 'viewer' })
+    expect(dialog.getByLabelText('Add a person')).toHaveValue('')
+  })
+
+  it('suggests an invite link when no account has the address', async () => {
+    serve(details())
+    server.on('POST', '/api/boards/b-sprint/members', () =>
+      refusal(
+        404,
+        'no_such_account',
+        'There is no account with this email address.',
+      ),
+    )
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.type(
+      dialog.getByLabelText('Add a person'),
+      'nobody@example.com',
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'There is no account with this email address. Send an invite link instead.',
+    )
+    expect(dialog.getByLabelText('Add a person')).toHaveValue(
+      'nobody@example.com',
+    )
+  })
+
+  it('says when the person is already a member', async () => {
+    serve(details())
+    server.on('POST', '/api/boards/b-sprint/members', () =>
+      refusal(409, 'already_member', ''),
+    )
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.type(dialog.getByLabelText('Add a person'), GRACE.email)
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }))
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'This person is already a member of the board.',
+    )
+  })
+
+  it('changes a role and removes a member', async () => {
+    const current = serve(details())
+    const membership = `/api/boards/b-sprint/members/${GRACE.id}`
+    server.on('PATCH', membership, (call: Call) => {
+      const member = { ...details().members[1], ...(call.body as object) }
+      current.board = details({ members: [details().members[0], member] })
+      return member
+    })
+    server.on('DELETE', membership, () => {
+      current.board = details({ members: [details().members[0]] })
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+      'viewer',
+    )
+    await waitFor(() =>
+      expect(server.requests('PATCH', membership)[0]?.body).toEqual({
+        role: 'viewer',
+      }),
+    )
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+      ).toHaveValue('viewer'),
+    )
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Remove Grace Hopper' }),
+    )
+    await waitFor(() => expect(people(dialog)).toHaveLength(1))
+    expect(server.requests('DELETE', membership)).toHaveLength(1)
+  })
+})
+
+describe('invite links', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    })
+  })
+
+  it('creates a link, shows it and copies it', async () => {
+    const current = serve(details())
+    server.on('POST', '/api/boards/b-sprint/invite-links', () => {
+      current.board = details({ inviteLinks: [EDITOR_LINK] })
+      return EDITOR_LINK
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+    expect(
+      dialog.getByRole('button', { name: 'Create link for viewers' }),
+    ).toBeEnabled()
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Create link for editors' }),
+    )
+
+    expect(await dialog.findByLabelText('Invite link for editors')).toHaveValue(
+      EDITOR_LINK.url,
+    )
+    expect(
+      server.requests('POST', '/api/boards/b-sprint/invite-links')[0].body,
+    ).toEqual({ role: 'editor' })
+    await userEvent.click(dialog.getByRole('button', { name: 'Copy' }))
+    expect(
+      await dialog.findByRole('button', { name: 'Copied' }),
+    ).toBeInTheDocument()
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(EDITOR_LINK.url)
+  })
+
+  it('shows an existing link again with its role and day, and revokes it', async () => {
+    const current = serve(details({ inviteLinks: [EDITOR_LINK] }))
+    server.on('DELETE', '/api/boards/b-sprint/invite-links/l-editor', () => {
+      current.board = details()
+    })
+
+    const dialog = await openSettingsOf('Sprint planning')
+
+    expect(dialog.getByLabelText('Invite link for editors')).toHaveValue(
+      EDITOR_LINK.url,
+    )
+    expect(dialog.getByText('Link for editors')).toBeInTheDocument()
+    expect(
+      dialog.getByText(`Created ${formatDate(EDITOR_LINK.createdAt)}`),
+    ).toBeInTheDocument()
+    expect(
+      dialog.queryByRole('button', { name: 'Create link for editors' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Revoke link for editors' }),
+    )
+
+    expect(
+      await dialog.findByRole('button', { name: 'Create link for editors' }),
+    ).toBeInTheDocument()
+    expect(
+      dialog.queryByLabelText('Invite link for editors'),
+    ).not.toBeInTheDocument()
+  })
+})
+
+describe('leaving and deleting from the settings', () => {
+  it('lets a member leave after asking, and the board is gone from the overview', async () => {
+    const current = serve(detailsFor('viewer'))
+    const membership = `/api/boards/b-roadmap/members/${ADA.id}`
+    server.on('DELETE', membership, () => {
+      server.on('GET', '/api/boards', { boards: [], folders: [] })
+    })
+    const dialog = await openSettingsOf('Roadmap')
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Leave board' }))
+    expect(server.requests('DELETE', membership)).toHaveLength(0)
+    await userEvent.click(dialog.getByRole('button', { name: 'Leave' }))
+
+    expect(
+      await screen.findByRole('heading', { name: 'No boards yet' }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(current.board.role).toBe('viewer')
+  })
+
+  it('lets the owner back out of deleting', async () => {
+    serve(details())
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete board' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+
+    expect(dialog.getByRole('button', { name: 'Delete board' })).toBeEnabled()
+    expect(server.requests('DELETE', '/api/boards/b-sprint')).toHaveLength(0)
+  })
+})

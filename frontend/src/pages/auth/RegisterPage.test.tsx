@@ -177,7 +177,7 @@ describe('passkey offer after registration', () => {
     )
 
     expect(
-      await screen.findByRole('heading', { name: 'Boardcraft' }),
+      await screen.findByRole('heading', { name: 'All boards' }),
     ).toBeInTheDocument()
     expect(passkeys.create).not.toHaveBeenCalled()
   })
@@ -189,7 +189,7 @@ describe('passkey offer after registration', () => {
     await fillIn()
 
     expect(
-      await screen.findByRole('heading', { name: 'Boardcraft' }),
+      await screen.findByRole('heading', { name: 'All boards' }),
     ).toBeInTheDocument()
   })
 })

@@ -17,3 +17,10 @@ export function initials(name: string): string {
       : [...(words[0] ?? '')].slice(0, 2)
   return letters.join('').toUpperCase() || '?'
 }
+
+const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
+
+/** The day of a point in time from the server. */
+export function formatDate(instant: string): string {
+  return DATE.format(new Date(instant))
+}

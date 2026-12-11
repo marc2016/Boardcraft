@@ -1,0 +1,82 @@
+import { useRef } from 'react'
+import {
+  mdiCogOutline,
+  mdiDotsHorizontal,
+  mdiExitToApp,
+  mdiFolderMoveOutline,
+  mdiPencilOutline,
+  mdiTrashCanOutline,
+} from '@mdi/js'
+
+import { Icon } from '@/components/Icon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import type { Board } from '@/lib/api'
+import { cn } from '@/lib/utils'
+
+import { atLeast } from './roles'
+
+export type BoardAction = 'rename' | 'move' | 'settings' | 'delete' | 'leave'
+
+/** The three-dot menu of a board. What it offers depends on the person's role. */
+export function BoardMenu({
+  board,
+  onAction,
+  className,
+}: {
+  board: Board
+  /** Called with the chosen entry and the button, which gets the focus back afterwards. */
+  onAction: (action: BoardAction, opener: HTMLElement | null) => void
+  className?: string
+}) {
+  const trigger = useRef<HTMLButtonElement>(null)
+  const choose = (action: BoardAction) => () =>
+    onAction(action, trigger.current)
+
+  return (
+    // Not modal: an entry opens a dialog, which takes over the page itself.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        ref={trigger}
+        aria-label={`Menu of ${board.name}`}
+        className={cn(
+          'pressable inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-white data-[state=open]:text-foreground',
+          className,
+        )}
+      >
+        <Icon path={mdiDotsHorizontal} className="size-5" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {atLeast(board.role, 'editor') && (
+          <DropdownMenuItem onSelect={choose('rename')}>
+            <Icon path={mdiPencilOutline} />
+            Rename
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={choose('move')}>
+          <Icon path={mdiFolderMoveOutline} />
+          Move to folder
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={choose('settings')}>
+          <Icon path={mdiCogOutline} />
+          Settings
+        </DropdownMenuItem>
+        {board.role === 'owner' ? (
+          <DropdownMenuItem onSelect={choose('delete')}>
+            <Icon path={mdiTrashCanOutline} />
+            Delete
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={choose('leave')}>
+            <Icon path={mdiExitToApp} />
+            Leave board
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

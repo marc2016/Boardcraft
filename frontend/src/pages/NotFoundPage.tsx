@@ -10,7 +10,7 @@ export default function NotFoundPage() {
         There is nothing at this address yet.
       </p>
       <Button asChild>
-        <Link to="/">Back to Boardcraft</Link>
+        <Link to="/">Back to all boards</Link>
       </Button>
     </div>
   )

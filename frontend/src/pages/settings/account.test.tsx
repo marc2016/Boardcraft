@@ -36,14 +36,25 @@ function section(name: string) {
 }
 
 describe('settings page', () => {
-  it('has the sections "Profile", "Password", "Passkeys" and "Appearance"', async () => {
+  it('has the sections "Profile", "Password", "Passkeys", "Appearance" and "About"', async () => {
     await renderAppAt('/settings')
 
     expect(
       screen
         .getAllByRole('region')
         .map((region) => within(region).getByRole('heading').textContent),
-    ).toEqual(['Profile', 'Password', 'Passkeys', 'Appearance'])
+    ).toEqual(['Profile', 'Password', 'Passkeys', 'Appearance', 'About'])
+  })
+})
+
+describe('about', () => {
+  it('shows the product and the version the server reports', async () => {
+    await renderAppAt('/settings')
+
+    const about = screen.getByRole('region', { name: 'About' })
+    expect(about).toHaveTextContent('Boardcraft')
+    expect(await within(about).findByText('1.2.3')).toBeInTheDocument()
+    expect(within(about).getByText('abcdef1')).toBeInTheDocument()
   })
 })
 

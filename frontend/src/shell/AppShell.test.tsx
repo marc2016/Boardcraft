@@ -4,15 +4,9 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import { NARROW_VIEWPORT, setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
-import { never, server } from '@/test/server'
-
-beforeEach(() => {
-  // The start page asks the server for its version; leave it unanswered.
-  server.on('GET', '/api/info', never)
-})
 
 describe('app shell on a wide screen', () => {
-  it('shows the start page beside the sidebar', async () => {
+  it('shows the board overview beside the sidebar', async () => {
     await renderAppAt('/')
 
     const sidebar = screen.getByRole('complementary')
@@ -21,10 +15,10 @@ describe('app shell on a wide screen', () => {
       within(navigation)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Home', 'Settings'])
+    ).toEqual(['All boards', 'Recent', 'Shared with me', 'Trash', 'Settings'])
     expect(
       within(screen.getByRole('main')).getByRole('heading', {
-        name: 'Boardcraft',
+        name: 'All boards',
       }),
     ).toBeInTheDocument()
     expect(
@@ -45,7 +39,7 @@ describe('app shell on a wide screen', () => {
 
     expect(
       within(screen.getByRole('main')).getByRole('heading', {
-        name: 'Boardcraft',
+        name: 'All boards',
       }),
     ).toBeInTheDocument()
   })
@@ -53,9 +47,9 @@ describe('app shell on a wide screen', () => {
   it('replaces only the content and marks the current entry', async () => {
     await renderAppAt('/')
     const sidebar = screen.getByRole('complementary')
-    const home = screen.getByRole('link', { name: 'Home' })
+    const overview = screen.getByRole('link', { name: 'All boards' })
     const settings = screen.getByRole('link', { name: 'Settings' })
-    expect(home).toHaveAttribute('aria-current', 'page')
+    expect(overview).toHaveAttribute('aria-current', 'page')
     expect(settings).not.toHaveAttribute('aria-current')
 
     await userEvent.click(settings)
@@ -66,13 +60,13 @@ describe('app shell on a wide screen', () => {
       }),
     ).toBeInTheDocument()
     expect(settings).toHaveAttribute('aria-current', 'page')
-    expect(home).not.toHaveAttribute('aria-current')
+    expect(overview).not.toHaveAttribute('aria-current')
     // The very same sidebar element is still there: it was not rebuilt.
     expect(screen.getByRole('complementary')).toBe(sidebar)
   })
 
   it('shows "Page not found" inside the shell with a way back', async () => {
-    await renderAppAt('/b/some-board-id')
+    await renderAppAt('/nowhere/at-all')
 
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     const main = screen.getByRole('main')
@@ -80,11 +74,11 @@ describe('app shell on a wide screen', () => {
       within(main).getByRole('heading', { name: 'Page not found' }),
     ).toBeInTheDocument()
     expect(
-      within(main).getByRole('link', { name: 'Back to Boardcraft' }),
+      within(main).getByRole('link', { name: 'Back to all boards' }),
     ).toHaveAttribute('href', '/')
-    expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute(
-      'aria-current',
-    )
+    expect(
+      screen.getByRole('link', { name: 'All boards' }),
+    ).not.toHaveAttribute('aria-current')
   })
 
   it('can be used with the keyboard alone', async () => {
@@ -93,8 +87,10 @@ describe('app shell on a wide screen', () => {
 
     await user.tab()
     expect(screen.getByRole('link', { name: 'Boardcraft' })).toHaveFocus()
-    await user.tab()
-    expect(screen.getByRole('link', { name: 'Home' })).toHaveFocus()
+    for (const entry of ['All boards', 'Recent', 'Shared with me', 'Trash']) {
+      await user.tab()
+      expect(screen.getByRole('link', { name: entry })).toHaveFocus()
+    }
     await user.tab()
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveFocus()
 
@@ -127,7 +123,7 @@ describe('app shell on a narrow screen', () => {
     ).toBeInTheDocument()
     expect(
       within(screen.getByRole('main')).getByRole('heading', {
-        name: 'Boardcraft',
+        name: 'All boards',
       }),
     ).toBeInTheDocument()
   })

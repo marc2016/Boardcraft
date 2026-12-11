@@ -17,18 +17,18 @@
 
 ## 3. Web app: overview
 
-- [ ] 3.1 Add the API calls and types for boards, folders, trash, members, links and invitations, and a context inside the shell that holds the overview and reloads it after changes. Done when unit tests cover loading, a failed load with a way to retry, and a reload after a change.
-- [ ] 3.2 Build the overview at the application root with board tiles, folder tiles, the path line, the search field, the buttons "New board" and "New folder" and the empty states; remove the start page. Done when unit tests cover every scenario of "Overview of boards", "Search" and "Folders" that the web app decides.
-- [ ] 3.3 Add the views "Recent", "Shared with me" and the folder view, and the sidebar entries including "Trash". Done when unit tests cover the scenarios of "Views of the overview" and "Navigation entries".
-- [ ] 3.4 Add the board menu with rename, move to folder, settings, delete and leave, each with its dialog. Done when unit tests cover the entries per role, each action reaching the server, and use by keyboard.
-- [ ] 3.5 Build the view "Trash" with restore and delete for good. Done when unit tests cover listing with the day of deletion, restoring, and deleting for good after confirming.
+- [x] 3.1 Add the API calls and types for boards, folders, trash, members, links and invitations, and a context inside the shell that holds the overview and reloads it after changes. Done when unit tests cover loading, a failed load with a way to retry, and a reload after a change.
+- [x] 3.2 Build the overview at the application root with board tiles, folder tiles, the path line, the search field, the buttons "New board" and "New folder" and the empty states; remove the start page. Done when unit tests cover every scenario of "Overview of boards", "Search" and "Folders" that the web app decides.
+- [x] 3.3 Add the views "Recent", "Shared with me" and the folder view, and the sidebar entries including "Trash". Done when unit tests cover the scenarios of "Views of the overview" and "Navigation entries".
+- [x] 3.4 Add the board menu with rename, move to folder, settings, delete and leave, each with its dialog. Done when unit tests cover the entries per role, each action reaching the server, and use by keyboard.
+- [x] 3.5 Build the view "Trash" with restore and delete for good. Done when unit tests cover listing with the day of deletion, restoring, and deleting for good after confirming.
 
 ## 4. Web app: board, settings dialog and invitations
 
-- [ ] 4.1 Add the page of a board at `/b/<id>` with name, role, "Share" and the note about the canvas; it reports the opening. Done when unit tests cover a member, "Board not found", and the report of the opening.
-- [ ] 4.2 Build the board settings dialog, graded by role: name, members, adding by email address, role control, remove, invite links with copy and revoke, details, delete. Done when unit tests cover every scenario of "Board settings dialog" and "Board settings are graded by role", and the message for an address without an account.
-- [ ] 4.3 Add the page for invite links at `/join/<token>`, and return to the requested address after registering as well as after signing in. Done when unit tests cover joining, a link that is no longer valid, a member who already has the role, and the way through sign-in and through registration.
-- [ ] 4.4 Move the version display to a section "About" of the settings page. Done when a unit test finds the version there and the sign-in page still shows it.
+- [x] 4.1 Add the page of a board at `/b/<id>` with name, role, "Share" and the note about the canvas; it reports the opening. Done when unit tests cover a member, "Board not found", and the report of the opening.
+- [x] 4.2 Build the board settings dialog, graded by role: name, members, adding by email address, role control, remove, invite links with copy and revoke, details, delete. Done when unit tests cover every scenario of "Board settings dialog" and "Board settings are graded by role", and the message for an address without an account.
+- [x] 4.3 Add the page for invite links at `/join/<token>`, and return to the requested address after registering as well as after signing in. Done when unit tests cover joining, a link that is no longer valid, a member who already has the role, and the way through sign-in and through registration.
+- [x] 4.4 Move the version display to a section "About" of the settings page. Done when a unit test finds the version there and the sign-in page still shows it.
 
 ## 5. Web app: end-to-end and appearance
 

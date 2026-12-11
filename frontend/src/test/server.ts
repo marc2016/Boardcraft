@@ -89,6 +89,8 @@ class FakeServer {
       this.session = { ...this.session, account: null }
     })
     this.on('GET', '/api/account/passkeys', [])
+    this.on('GET', '/api/boards', { boards: [], folders: [] })
+    this.on('GET', '/api/boards/trash', [])
   }
 
   /** Nobody is signed in. */

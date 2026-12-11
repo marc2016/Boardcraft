@@ -4,16 +4,20 @@ import { AppearanceProvider } from '@/appearance/AppearanceProvider'
 import AuthLayout from '@/auth/AuthLayout'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { AnonymousOnly, RequireAccount } from '@/auth/guards'
+import { BoardsProvider } from '@/boards/BoardsProvider'
 import AdminPage from '@/pages/AdminPage'
+import BoardPage from '@/pages/BoardPage'
+import JoinPage from '@/pages/JoinPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SettingsPage from '@/pages/SettingsPage'
-import StartPage from '@/pages/StartPage'
 import ConfirmEmailPage from '@/pages/auth/ConfirmEmailPage'
 import ForgotPasswordPage from '@/pages/auth/ForgotPasswordPage'
 import PasskeySetupPage from '@/pages/auth/PasskeySetupPage'
 import RegisterPage from '@/pages/auth/RegisterPage'
 import ResetPasswordPage from '@/pages/auth/ResetPasswordPage'
 import SignInPage from '@/pages/auth/SignInPage'
+import OverviewPage from '@/pages/boards/OverviewPage'
+import TrashPage from '@/pages/boards/TrashPage'
 import AppShell from '@/shell/AppShell'
 
 export default function App() {
@@ -37,7 +41,28 @@ export default function App() {
           {/* Everything else: for signed-in people, inside the shell. */}
           <Route element={<RequireAccount />}>
             <Route element={<AppShell />}>
-              <Route path="/" element={<StartPage />} />
+              {/* The views of the overview share one answer of the server. */}
+              <Route element={<BoardsProvider />}>
+                <Route
+                  path="/"
+                  element={<OverviewPage key="all" view="all" />}
+                />
+                <Route
+                  path="/folders/:folderId"
+                  element={<OverviewPage key="folder" view="folder" />}
+                />
+                <Route
+                  path="/recent"
+                  element={<OverviewPage key="recent" view="recent" />}
+                />
+                <Route
+                  path="/shared"
+                  element={<OverviewPage key="shared" view="shared" />}
+                />
+              </Route>
+              <Route path="/trash" element={<TrashPage />} />
+              <Route path="/b/:boardId" element={<BoardPage />} />
+              <Route path="/join/:token" element={<JoinPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin" element={<AdminPage />} />
               <Route path="*" element={<NotFoundPage />} />

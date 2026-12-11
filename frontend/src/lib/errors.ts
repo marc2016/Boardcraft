@@ -23,6 +23,11 @@ const MESSAGES: Record<string, string> = {
     'The provider did not report an email address, which Boardcraft needs.',
   oidc_account_exists:
     'An account with this email address already exists. Sign in to it and connect the provider in the settings.',
+  no_such_account:
+    'There is no account with this email address. Send an invite link instead.',
+  already_member: 'This person is already a member of the board.',
+  invitation_invalid: 'This invite link is no longer valid.',
+  forbidden: 'Your role does not allow this.',
   oidc_connected_elsewhere:
     'This provider account is already connected to another Boardcraft account.',
 }

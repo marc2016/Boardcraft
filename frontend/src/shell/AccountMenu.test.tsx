@@ -15,7 +15,13 @@ describe('navigation entries', () => {
   it('has no "Administration" entry for a person who is not an administrator', async () => {
     await renderAppAt('/')
 
-    expect(navigationEntries()).toEqual(['Home', 'Settings'])
+    expect(navigationEntries()).toEqual([
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
+      'Settings',
+    ])
   })
 
   it('has an "Administration" entry for an administrator', async () => {
@@ -25,7 +31,14 @@ describe('navigation entries', () => {
 
     await renderAppAt('/')
 
-    expect(navigationEntries()).toEqual(['Home', 'Settings', 'Administration'])
+    expect(navigationEntries()).toEqual([
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
+      'Settings',
+      'Administration',
+    ])
     await userEvent.click(screen.getByRole('link', { name: 'Administration' }))
     expect(
       screen.getByRole('link', { name: 'Administration' }),
@@ -92,7 +105,7 @@ describe('account in the sidebar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }))
 
     expect(
-      await screen.findByRole('heading', { name: 'Boardcraft' }),
+      await screen.findByRole('heading', { name: 'All boards' }),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Account: Grace Hopper' }),

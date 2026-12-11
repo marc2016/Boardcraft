@@ -60,12 +60,12 @@ describe('pages require a signed-in user', () => {
   })
 
   it.each(['/sign-in', '/register'])(
-    'shows the start page to a signed-in person who opens %s',
+    'shows the board overview to a signed-in person who opens %s',
     async (path) => {
       await renderAppAt(path)
 
       expect(
-        await screen.findByRole('heading', { name: 'Boardcraft' }),
+        await screen.findByRole('heading', { name: 'All boards' }),
       ).toBeInTheDocument()
       expect(
         screen.getByRole('navigation', { name: 'Main' }),

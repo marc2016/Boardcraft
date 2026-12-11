@@ -329,3 +329,198 @@ export function updateInstanceSettings(settings: {
     body: settings,
   })
 }
+
+// ---- Boards --------------------------------------------------------------------
+
+export type Role = 'owner' | 'editor' | 'viewer'
+
+/** A role that can be given to somebody. */
+export type AssignableRole = Exclude<Role, 'owner'>
+
+/** Somebody named in connection with a board. */
+export interface Person {
+  id: string
+  name: string
+}
+
+/** A board as the signed-in member sees it. */
+export interface Board {
+  id: string
+  name: string
+  /** What the signed-in person is on this board. */
+  role: Role
+  owner: Person
+  /** The person's own folder the board is filed in, or null for the top level. */
+  folderId: string | null
+  memberCount: number
+  createdAt: string
+  lastEditedAt: string
+  lastEditedBy: Person | null
+  lastOpenedByMeAt: string | null
+}
+
+export interface Folder {
+  id: string
+  name: string
+}
+
+/** Everything the overview shows, in one answer. */
+export interface Overview {
+  boards: Board[]
+  folders: Folder[]
+}
+
+export interface TrashedBoard {
+  id: string
+  name: string
+  deletedAt: string
+  /** When the board is deleted for good. */
+  purgeAt: string
+}
+
+export interface Member {
+  id: string
+  name: string
+  /** Only the owner of the board learns the addresses. */
+  email: string | null
+  role: Role
+}
+
+export interface InviteLink {
+  id: string
+  role: AssignableRole
+  url: string
+  createdAt: string
+}
+
+/** What the settings dialog of a board shows. */
+export interface BoardDetails extends Board {
+  lastOpenedAt: string | null
+  lastOpenedBy: Person | null
+  members: Member[]
+  /** Null for everybody but the owner. */
+  inviteLinks: InviteLink[] | null
+}
+
+/** What an invite link stands for, and what the person already is on that board. */
+export interface Invitation {
+  boardId: string
+  boardName: string
+  ownerName: string
+  role: AssignableRole
+  currentRole: Role | null
+}
+
+export function fetchOverview(signal?: AbortSignal) {
+  return request<Overview>('GET', '/api/boards', { signal })
+}
+
+export function createBoard(name: string, folderId: string | null) {
+  return request<Board>('POST', '/api/boards', { body: { name, folderId } })
+}
+
+export function fetchBoard(id: string, signal?: AbortSignal) {
+  return request<BoardDetails>('GET', `/api/boards/${id}`, { signal })
+}
+
+export function renameBoard(id: string, name: string) {
+  return request<Board>('PATCH', `/api/boards/${id}`, { body: { name } })
+}
+
+/** Files a board in one of the person's folders, or at the top level for null. */
+export function fileBoard(id: string, folderId: string | null) {
+  return request<Board>('PUT', `/api/boards/${id}/folder`, {
+    body: { folderId },
+  })
+}
+
+/** Tells the server that the person has the board in front of them. */
+export function reportBoardOpened(id: string) {
+  return request<void>('POST', `/api/boards/${id}/opened`)
+}
+
+/** Moves a board to the trash of its owner. */
+export function deleteBoard(id: string) {
+  return request<void>('DELETE', `/api/boards/${id}`)
+}
+
+export function fetchTrash(signal?: AbortSignal) {
+  return request<TrashedBoard[]>('GET', '/api/boards/trash', { signal })
+}
+
+export function restoreBoard(id: string) {
+  return request<Board>('POST', `/api/boards/${id}/restore`)
+}
+
+export function deleteBoardForGood(id: string) {
+  return request<void>('DELETE', `/api/boards/trash/${id}`)
+}
+
+export function addMember(
+  boardId: string,
+  email: string,
+  role: AssignableRole,
+) {
+  return request<Member>('POST', `/api/boards/${boardId}/members`, {
+    body: { email, role },
+  })
+}
+
+export function changeMemberRole(
+  boardId: string,
+  memberId: string,
+  role: AssignableRole,
+) {
+  return request<Member>(
+    'PATCH',
+    `/api/boards/${boardId}/members/${memberId}`,
+    { body: { role } },
+  )
+}
+
+/** Removes a member; with the person's own id, leaves the board. */
+export function removeMember(boardId: string, memberId: string) {
+  return request<void>('DELETE', `/api/boards/${boardId}/members/${memberId}`)
+}
+
+/** The invite link of a board for a role; a new one if there is none yet. */
+export function createInviteLink(boardId: string, role: AssignableRole) {
+  return request<InviteLink>('POST', `/api/boards/${boardId}/invite-links`, {
+    body: { role },
+  })
+}
+
+export function revokeInviteLink(boardId: string, linkId: string) {
+  return request<void>(
+    'DELETE',
+    `/api/boards/${boardId}/invite-links/${linkId}`,
+  )
+}
+
+export function fetchInvitation(token: string, signal?: AbortSignal) {
+  return request<Invitation>(
+    'GET',
+    `/api/invitations/${encodeURIComponent(token)}`,
+    { signal },
+  )
+}
+
+export function acceptInvitation(token: string) {
+  return request<{ boardId: string; role: Role }>(
+    'POST',
+    `/api/invitations/${encodeURIComponent(token)}/accept`,
+  )
+}
+
+export function createFolder(name: string) {
+  return request<Folder>('POST', '/api/folders', { body: { name } })
+}
+
+export function renameFolder(id: string, name: string) {
+  return request<Folder>('PATCH', `/api/folders/${id}`, { body: { name } })
+}
+
+/** Deletes a folder. The boards in it return to the top level. */
+export function deleteFolder(id: string) {
+  return request<void>('DELETE', `/api/folders/${id}`)
+}
