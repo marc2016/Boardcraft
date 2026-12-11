@@ -37,6 +37,6 @@
 
 ## 6. Composition and documentation
 
-- [ ] 6.1 Extend `scripts/smoke-test.sh`: through the frontend, create a board, read the overview, and check that a second account gets "not found" for it. Done when the script passes against locally built images.
+- [x] 6.1 Extend `scripts/smoke-test.sh`: through the frontend, create a board, read the overview, and check that a second account gets "not found" for it. Done when the script passes against locally built images.
 - [ ] 6.2 Update README and website: status, features, roadmap (Boards and sharing done), and retake the pictures with `npm run screenshots` so they show the overview. Done when both describe what exists and the pictures show the overview.
 - [ ] 6.3 Run the server checks, the web app checks and the end-to-end tests once more on the final state, and walk through the change in a real browser against the running server: create a board and a folder, share by link with a second account, rename as editor, delete and restore. Done when everything passes and the result is noted here.

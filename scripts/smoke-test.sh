@@ -59,7 +59,7 @@ body_has() { grep -q -- "$1" "$work/body"; }
 # its cookie is repeated in a header unless the fourth argument is "no-token".
 #   send <method> <path> [<JSON body>] [no-token]   prints the status
 jar="$work/cookies"
-csrf_token() { awk '$6 == "XSRF-TOKEN" {print $7}' "$jar" 2>/dev/null; }
+csrf_token() { awk '$6 == "XSRF-TOKEN" {print $7}' "$jar" 2>/dev/null || true; }
 send() {
   local arguments=(--silent --noproxy '*' --max-time 15 --output "$work/body" --dump-header "$work/headers"
     --cookie "$jar" --cookie-jar "$jar" --request "$1" --header 'Accept: application/json')
@@ -138,6 +138,29 @@ check "a protected endpoint answers 200 with the session" "$(send GET /api/accou
 check "a change without the CSRF header is refused" "$(send PATCH /api/account '{"name":"Forged"}' no-token)" "403"
 check "a change with the CSRF header answers 200" "$(send PATCH /api/account '{"name":"Smoke Tester"}')" "200"
 check "the administration answers 200 for the administrator" "$(send GET /api/admin/accounts)" "200"
+
+echo "Boards through the frontend"
+check "creating a board answers 201" "$(send POST /api/boards '{"name":"Smoke board"}')" "201"
+board="$(grep -o '"id":"[^"]*"' "$work/body" | head -1 | cut -d'"' -f4)"
+check "the overview answers 200" "$(send GET /api/boards)" "200"
+if body_has '"name":"Smoke board"'; then pass "the overview lists the board"; else fail "the overview lists the board"; fi
+check "the board answers 200 for its owner" "$(send GET "/api/boards/$board")" "200"
+check "creating an invite link answers 200" "$(send POST "/api/boards/$board/invite-links" '{"role":"viewer"}')" "200"
+token="$(grep -o '/join/[^"]*' "$work/body" | head -1 | cut -d/ -f3)"
+# A second browser with an account of its own.
+owner_jar="$jar"
+jar="$work/cookies-guest"
+send GET /api/session >/dev/null
+guest='{"email":"guest@example.com","name":"Smoke Guest","password":"correct horse battery"}'
+check "a second account registers" "$(send POST /api/auth/register "$guest")" "201"
+check "the board answers 404 for an account without access" "$(send GET "/api/boards/$board")" "404"
+send GET /api/boards >/dev/null
+if body_has 'Smoke board'; then fail "the overview of the second account is empty"; else pass "the overview of the second account is empty"; fi
+check "the invite link shows what it invites to" "$(send GET "/api/invitations/$token")" "200"
+check "joining through the invite link answers 200" "$(send POST "/api/invitations/$token/accept")" "200"
+check "the board answers 200 for the new viewer" "$(send GET "/api/boards/$board")" "200"
+check "a viewer may not rename the board" "$(send PATCH "/api/boards/$board" '{"name":"Taken over"}')" "403"
+jar="$owner_jar"
 
 echo "Health"
 check "/healthz answers 200" "$(status /healthz)" "200"
