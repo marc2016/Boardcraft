@@ -4,13 +4,12 @@ import {
   expect,
   mainContent,
   mainNavigation,
-  serverInfo,
   sidebar,
   test,
 } from './fixtures'
 
 test.describe('every page is shown inside the shell', () => {
-  test('start page beside the sidebar', async ({ page }) => {
+  test('board overview beside the sidebar', async ({ page }) => {
     await page.goto('/')
 
     const aside = await sidebar(page).boundingBox()
@@ -18,9 +17,8 @@ test.describe('every page is shown inside the shell', () => {
     expect(aside!.x).toBeLessThan(main!.x)
     expect(aside!.x + aside!.width).toBeLessThanOrEqual(main!.x)
     await expect(
-      mainContent(page).getByRole('heading', { name: 'Boardcraft' }),
+      mainContent(page).getByRole('heading', { name: 'All boards' }),
     ).toBeVisible()
-    await expect(mainContent(page).getByText(serverInfo.version)).toBeVisible()
   })
 
   test('moving between pages replaces only the content, without a page load', async ({
@@ -40,7 +38,7 @@ test.describe('every page is shown inside the shell', () => {
       mainContent(page).getByRole('heading', { name: 'Settings', level: 1 }),
     ).toBeVisible()
     await expect(
-      mainContent(page).getByRole('heading', { name: 'Boardcraft' }),
+      mainContent(page).getByRole('heading', { name: 'All boards' }),
     ).toHaveCount(0)
     expect(await sidebarElement!.evaluate((el) => el.isConnected)).toBe(true)
     expect(
@@ -55,7 +53,7 @@ test.describe('every page is shown inside the shell', () => {
   test('unknown address: "Page not found" inside the shell with a way back', async ({
     page,
   }) => {
-    await page.goto('/b/some-board-id')
+    await page.goto('/nowhere/at-all')
 
     await expect(mainNavigation(page)).toBeVisible()
     await expect(
@@ -63,12 +61,12 @@ test.describe('every page is shown inside the shell', () => {
     ).toBeVisible()
 
     await mainContent(page)
-      .getByRole('link', { name: 'Back to Boardcraft' })
+      .getByRole('link', { name: 'Back to all boards' })
       .click()
 
     await expect(page).toHaveURL('/')
     await expect(
-      mainContent(page).getByRole('heading', { name: 'Boardcraft' }),
+      mainContent(page).getByRole('heading', { name: 'All boards' }),
     ).toBeVisible()
   })
 })
@@ -90,26 +88,32 @@ test.describe('logo in the sidebar', () => {
     expect(logoBox!.y + logoBox!.height).toBeLessThanOrEqual(navigationBox!.y)
   })
 
-  test('activating the logo leads to the start page', async ({ page }) => {
+  test('activating the logo leads to the board overview', async ({ page }) => {
     await page.goto('/settings')
 
     await sidebar(page).getByRole('link', { name: 'Boardcraft' }).click()
 
     await expect(page).toHaveURL('/')
     await expect(
-      mainContent(page).getByRole('heading', { name: 'Boardcraft' }),
+      mainContent(page).getByRole('heading', { name: 'All boards' }),
     ).toBeVisible()
   })
 })
 
 test.describe('navigation entries', () => {
-  test('lists the start page and "Settings", each with an icon and a label', async ({
+  test('lists the board views and "Settings", each with an icon and a label', async ({
     page,
   }) => {
     await page.goto('/')
 
     const entries = mainNavigation(page).getByRole('link')
-    await expect(entries).toHaveText(['Home', 'Settings'])
+    await expect(entries).toHaveText([
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
+      'Settings',
+    ])
     for (const entry of await entries.all()) {
       await expect(entry.locator('svg[data-slot="icon"]')).toBeVisible()
     }
@@ -119,7 +123,7 @@ test.describe('navigation entries', () => {
     page,
   }) => {
     await page.goto('/settings')
-    const home = mainNavigation(page).getByRole('link', { name: 'Home' })
+    const home = mainNavigation(page).getByRole('link', { name: 'All boards' })
     const settings = mainNavigation(page).getByRole('link', {
       name: 'Settings',
     })
@@ -168,7 +172,7 @@ test.describe('shell on a narrow screen', () => {
     const main = await mainContent(page).boundingBox()
     expect(main!.width).toBeGreaterThanOrEqual(390 - 2 * 16)
     await expect(
-      mainContent(page).getByRole('heading', { name: 'Boardcraft' }),
+      mainContent(page).getByRole('heading', { name: 'All boards' }),
     ).toBeVisible()
   })
 
@@ -184,7 +188,13 @@ test.describe('shell on a narrow screen', () => {
     await expect(dialog.getByRole('link', { name: 'Boardcraft' })).toBeVisible()
     await expect(
       dialog.getByRole('navigation', { name: 'Main' }).getByRole('link'),
-    ).toHaveText(['Home', 'Settings'])
+    ).toHaveText([
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
+      'Settings',
+    ])
     // It lies over the content instead of pushing it aside.
     await expect
       .poll(async () => (await dialog.boundingBox())!.x)
@@ -260,9 +270,15 @@ test.describe('shell is usable with a keyboard', () => {
 
     const expected = [
       page.getByRole('link', { name: 'Boardcraft', exact: true }),
-      page.getByRole('link', { name: 'Home' }),
+      page.getByRole('link', { name: 'All boards' }),
+      page.getByRole('link', { name: 'Recent' }),
+      page.getByRole('link', { name: 'Shared with me' }),
+      page.getByRole('link', { name: 'Trash' }),
       page.getByRole('link', { name: 'Settings' }),
       page.getByRole('button', { name: 'Account: Ada Lovelace' }),
+      page.getByRole('searchbox', { name: 'Search boards' }),
+      page.getByRole('button', { name: 'New folder' }),
+      page.getByRole('button', { name: 'New board' }),
       page.getByRole('button', { name: 'Try again' }),
     ]
     for (const target of expected) {
@@ -294,7 +310,7 @@ test.describe('shell is usable with a keyboard', () => {
     ).toBeVisible()
     await expect(page.getByRole('main')).toHaveCount(1)
     await expect(
-      page.getByRole('main').getByRole('heading', { name: 'Boardcraft' }),
+      page.getByRole('main').getByRole('heading', { name: 'All boards' }),
     ).toBeVisible()
   })
 })

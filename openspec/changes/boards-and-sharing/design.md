@@ -91,6 +91,14 @@ The owner types the email address of an existing account and picks a role. An ad
 
 The same dialog opens from the tile menu, from the trash-free views and from the "Share" button. It loads `GET /api/boards/{id}`, whose answer carries `role`; controls the role does not allow are not rendered rather than disabled: viewers get the name as text, editors a field, the owner additionally the member controls, the invite links and "Delete board". The server enforces the same rules independently.
 
+### Dialogs are denser than other floating surfaces
+
+With the glass look a tile is translucent over the dotted backdrop, which is light everywhere. A dialog lies over the dimmed page instead, and the narrow navigation over the blue "New board" button; at the opacity of a tile, red text in a dialog fell to 3.5:1. Dialogs and the narrow navigation therefore use a second token, `--surface-raised` (80 % white behind the blur, 92 % without `backdrop-filter`, opaque with the glass look off), through the utility `surface-raised`. Tiles, cards and the sidebar keep `--surface`.
+
+Failure messages of a page (overview, trash, board page) sit on a surface of their own rather than directly on the backdrop, because the destructive colour does not reach 3:1 for its icon on the dots.
+
+The contrast measurement of the end-to-end tests ignores text that a scrolling ancestor cuts off, such as the lower part of a long dialog on a small screen; what is not painted cannot be unreadable.
+
 ### The version moves to the settings page
 
 The start page goes away. A section "About" at the end of the settings page shows the product name and the version reported by `GET /api/info`. The sign-in page keeps its version line, so a deployment can still be checked without an account.

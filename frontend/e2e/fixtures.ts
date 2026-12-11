@@ -32,11 +32,199 @@ export const ada = {
   oidcConnected: false,
 }
 
+export const grace = {
+  id: '0b6f8a0e-0000-4000-8000-000000000002',
+  name: 'Grace Hopper',
+}
+
+const adaAsPerson = { id: ada.id, name: ada.name }
+
+function board(id: string, name: string, changes: object = {}) {
+  return {
+    id,
+    name,
+    role: 'owner',
+    owner: adaAsPerson,
+    folderId: null as string | null,
+    memberCount: 2,
+    createdAt: '2026-12-01T09:00:00Z',
+    lastEditedAt: '2026-12-10T17:45:00Z',
+    lastEditedBy: adaAsPerson,
+    lastOpenedByMeAt: null as string | null,
+    ...changes,
+  }
+}
+
+/** The boards the mocked backend starts with: own ones, shared ones, one in a folder. */
+function sampleBoards() {
+  return [
+    board('b-sprint', 'Sprint planning', {
+      lastOpenedByMeAt: '2026-12-11T08:00:00Z',
+    }),
+    board('b-roadmap', 'Roadmap 2027', {
+      role: 'editor',
+      owner: grace,
+      lastEditedBy: grace,
+      lastEditedAt: '2026-12-09T11:20:00Z',
+    }),
+    board('b-retro', 'Retrospective', {
+      memberCount: 1,
+      lastEditedAt: '2026-12-07T15:00:00Z',
+    }),
+    board('b-budget', 'Budget review', {
+      role: 'viewer',
+      owner: grace,
+      lastEditedBy: grace,
+      lastEditedAt: '2026-12-03T10:00:00Z',
+    }),
+    board('b-offer', 'Offer for Lovelace Ltd', {
+      folderId: 'f-clients',
+      lastEditedAt: '2026-12-02T10:00:00Z',
+    }),
+  ]
+}
+
+/** Answers everything under `/api/boards` and `/api/folders` from a list the test can change. */
+async function mockBoards(page: Page, withBoards: boolean) {
+  let boards = withBoards ? sampleBoards() : []
+  let folders = withBoards ? [{ id: 'f-clients', name: 'Clients' }] : []
+  let trash: {
+    id: string
+    name: string
+    deletedAt: string
+    purgeAt: string
+  }[] = []
+  let links = [
+    {
+      id: 'l-editor',
+      role: 'editor',
+      url: 'http://localhost:8080/join/k3Jx0cQ2mZ8tR5vN1yB7wD4hF6sA9pLe',
+      createdAt: '2026-12-08T12:00:00Z',
+    },
+  ]
+
+  await page.route(/\/api\/(boards|folders)(\/.*)?$/, async (route) => {
+    const request = route.request()
+    const method = request.method()
+    const [, kind, id, part] = new URL(request.url()).pathname
+      .split('/')
+      .slice(1)
+    const body = (request.postDataJSON() ?? {}) as Record<string, string>
+    const found = boards.find((candidate) => candidate.id === id)
+
+    if (kind === 'folders') {
+      if (method === 'POST') {
+        const folder = { id: `f-${folders.length + 1}`, name: body.name }
+        folders = [...folders, folder]
+        return route.fulfill({ status: 201, json: folder })
+      }
+      if (method === 'DELETE') {
+        folders = folders.filter((folder) => folder.id !== id)
+        boards.forEach((entry) => {
+          if (entry.folderId === id) entry.folderId = null
+        })
+        return route.fulfill({ status: 204 })
+      }
+      const folder = folders.find((candidate) => candidate.id === id)!
+      folder.name = body.name
+      return route.fulfill({ json: folder })
+    }
+    if (id === undefined) {
+      if (method === 'POST') {
+        const created = board(`b-${boards.length + 1}`, body.name, {
+          memberCount: 1,
+          folderId: body.folderId ?? null,
+          lastEditedAt: '2026-12-11T12:00:00Z',
+        })
+        boards = [created, ...boards]
+        return route.fulfill({ status: 201, json: created })
+      }
+      return route.fulfill({ json: { boards, folders } })
+    }
+    if (id === 'trash') {
+      if (method === 'DELETE') {
+        trash = trash.filter((entry) => entry.id !== part)
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({ json: trash })
+    }
+    if (part === 'restore') {
+      trash = trash.filter((entry) => entry.id !== id)
+      const restored = board(id, 'Restored board')
+      boards = [restored, ...boards]
+      return route.fulfill({ json: restored })
+    }
+    if (!found) {
+      return route.fulfill({
+        status: 404,
+        json: {
+          code: 'not_found',
+          message: 'There is nothing at this address.',
+        },
+      })
+    }
+    if (part === 'opened') {
+      found.lastOpenedByMeAt = '2026-12-11T12:00:00Z'
+      return route.fulfill({ status: 204 })
+    }
+    if (part === 'folder') {
+      found.folderId = body.folderId ?? null
+      return route.fulfill({ json: found })
+    }
+    if (part === 'invite-links') {
+      if (method === 'DELETE') {
+        links = []
+        return route.fulfill({ status: 204 })
+      }
+      links = [{ ...links[0], role: body.role }]
+      return route.fulfill({ json: links[0] })
+    }
+    if (method === 'PATCH') {
+      found.name = body.name
+      return route.fulfill({ json: found })
+    }
+    if (method === 'DELETE') {
+      boards = boards.filter((entry) => entry !== found)
+      trash = [
+        {
+          id: found.id,
+          name: found.name,
+          deletedAt: '2026-12-11T12:00:00Z',
+          purgeAt: '2027-01-10T12:00:00Z',
+        },
+        ...trash,
+      ]
+      return route.fulfill({ status: 204 })
+    }
+    const owner = found.role === 'owner'
+    return route.fulfill({
+      json: {
+        ...found,
+        lastOpenedAt: '2026-12-11T08:30:00Z',
+        lastOpenedBy: grace,
+        members: [
+          {
+            ...found.owner,
+            email: owner ? ada.email : null,
+            role: 'owner',
+          },
+          owner
+            ? { ...grace, email: 'grace@example.com', role: 'editor' }
+            : { ...adaAsPerson, email: null, role: found.role },
+        ],
+        inviteLinks: owner ? links : null,
+      },
+    })
+  })
+}
+
 type Options = {
-  /** How the mocked backend answers `/api/info`. */
+  /** Whether the mocked backend answers about its version and the boards, or not at all. */
   server: 'connected' | 'unreachable'
   /** Who is signed in when the test starts: an ordinary person, an administrator or nobody. */
   account: 'user' | 'administrator' | 'none'
+  /** Whether the signed-in person has boards and a folder, or nothing yet. */
+  boards: 'some' | 'none'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
 }
@@ -47,8 +235,19 @@ type Options = {
  */
 export async function mockBackend(
   page: Page,
-  { server = 'connected', account = 'user' }: Partial<Options> = {},
+  {
+    server = 'connected',
+    account = 'user',
+    boards = 'some',
+  }: Partial<Options> = {},
 ) {
+  if (server === 'connected') {
+    await mockBoards(page, boards === 'some')
+  } else {
+    await page.route(/\/api\/(boards|folders)(\/.*)?$/, (route) =>
+      route.abort('connectionrefused'),
+    )
+  }
   await page.route('**/api/info', (route) =>
     server === 'connected'
       ? route.fulfill({ json: serverInfo })
@@ -84,9 +283,10 @@ export const test = base.extend<Options>({
   server: ['connected', { option: true }],
   storedGlass: [null, { option: true }],
   account: ['user', { option: true }],
+  boards: ['some', { option: true }],
 
-  page: async ({ page, server, storedGlass, account }, provide) => {
-    await mockBackend(page, { server, account })
+  page: async ({ page, server, storedGlass, account, boards }, provide) => {
+    await mockBackend(page, { server, account, boards })
     if (storedGlass) {
       // Once per tab, so that a reload keeps what the test changed since.
       await page.addInitScript(
@@ -187,5 +387,13 @@ export const sidebar = (page: Page) => page.getByRole('complementary')
 export const mainContent = (page: Page) => page.getByRole('main')
 export const mainNavigation = (page: Page) =>
   page.getByRole('navigation', { name: 'Main' })
+/** The tile of a board in the overview. */
+export const boardTile = (page: Page, name: string) =>
+  page
+    .getByRole('list', { name: 'Boards' })
+    .getByRole('listitem')
+    .filter({
+      has: page.getByRole('link', { name: new RegExp(`^${name}`) }),
+    })
 export const glassSwitch = (page: Page) =>
   page.getByRole('switch', { name: 'Glass look' })

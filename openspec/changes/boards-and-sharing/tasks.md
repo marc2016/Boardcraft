@@ -32,8 +32,8 @@
 
 ## 5. Web app: end-to-end and appearance
 
-- [ ] 5.1 Extend the mocked API of the end-to-end tests with boards and replace the tests of the start page by tests of the overview: tiles, a folder, the menu, the settings dialog, the page of a board. Done when `npx playwright test` passes.
-- [ ] 5.2 Extend the contrast and keyboard tests to the overview, an open board menu and the settings dialog, in both appearances. Done when they pass.
+- [x] 5.1 Extend the mocked API of the end-to-end tests with boards and replace the tests of the start page by tests of the overview: tiles, a folder, the menu, the settings dialog, the page of a board. Done when `npx playwright test` passes.
+- [x] 5.2 Extend the contrast and keyboard tests to the overview, an open board menu and the settings dialog, in both appearances. Done when they pass.
 
 ## 6. Composition and documentation
 

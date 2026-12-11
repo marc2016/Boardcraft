@@ -63,14 +63,18 @@ export default function TrashPage() {
         </p>
       </header>
       {failure && (
-        <div className="flex flex-col items-start gap-3">
+        <div className="surface flex flex-col items-start gap-3 p-4">
           <Alert variant="destructive">{failure}</Alert>
           <Button variant="outline" size="sm" onClick={() => void reload()}>
             Try again
           </Button>
         </div>
       )}
-      {error && <Alert variant="destructive">{error}</Alert>}
+      {error && (
+        <div className="surface p-4">
+          <Alert variant="destructive">{error}</Alert>
+        </div>
+      )}
       {boards === null && !failure && (
         <p role="status" className="text-sm text-muted-foreground">
           Loading…

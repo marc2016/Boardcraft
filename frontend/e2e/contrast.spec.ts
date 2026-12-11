@@ -1,10 +1,10 @@
 import type { Page } from '@playwright/test'
 
 import {
+  boardTile,
   emulateReducedTransparency,
   expect,
   glassSwitch,
-  mainContent,
   settled,
   test,
 } from './fixtures'
@@ -57,15 +57,15 @@ for (const screen of screens) {
     test.describe(`text and icons are readable: ${screen.name}, ${look.name}`, () => {
       test.use({ viewport: screen.viewport, storedGlass: look.stored })
 
-      test('start page with the server connected', async ({ page }) => {
+      test('overview with folders and boards', async ({ page }) => {
         await page.goto('/')
-        await expect(mainContent(page).getByText('Connected')).toBeVisible()
+        await expect(boardTile(page, 'Sprint planning')).toBeVisible()
         await look.prepare(page)
 
         await expectReadable(page)
       })
 
-      test.describe('start page without the server', () => {
+      test.describe('overview without the server', () => {
         test.use({ server: 'unreachable' })
 
         test('alert and button', async ({ page }) => {
@@ -75,6 +75,75 @@ for (const screen of screens) {
 
           await expectReadable(page)
         })
+      })
+
+      test.describe('overview without boards', () => {
+        test.use({ boards: 'none' })
+
+        test('invitation to create the first board', async ({ page }) => {
+          await page.goto('/')
+          await expect(
+            page.getByRole('heading', { name: 'No boards yet' }),
+          ).toBeVisible()
+          await look.prepare(page)
+
+          await expectReadable(page)
+        })
+      })
+
+      test('board menu opened', async ({ page }) => {
+        await page.goto('/')
+        await look.prepare(page)
+        await page
+          .getByRole('button', { name: 'Menu of Sprint planning' })
+          .click()
+        await expect(
+          page.getByRole('menuitem', { name: 'Settings' }),
+        ).toBeVisible()
+
+        await expectReadable(page)
+      })
+
+      test('board settings of the owner, with members and an invite link', async ({
+        page,
+      }) => {
+        await page.goto('/')
+        await look.prepare(page)
+        await page
+          .getByRole('button', { name: 'Menu of Sprint planning' })
+          .click()
+        await page.getByRole('menuitem', { name: 'Settings' }).click()
+        await expect(
+          page.getByRole('heading', { name: 'Invite links' }),
+        ).toBeVisible()
+
+        await expectReadable(page)
+      })
+
+      test('page of a board', async ({ page }) => {
+        await page.goto('/b/b-roadmap')
+        await expect(page.getByRole('button', { name: 'Share' })).toBeVisible()
+        await look.prepare(page)
+
+        await expectReadable(page)
+      })
+
+      test('trash with a deleted board', async ({ page }) => {
+        await page.goto('/')
+        await page
+          .getByRole('button', { name: 'Menu of Retrospective' })
+          .click()
+        await page.getByRole('menuitem', { name: 'Delete' }).click()
+        await page.getByRole('button', { name: 'Move to trash' }).click()
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+        // The mocked backend keeps what the test did while the page is loaded anew.
+        await page.goto('/trash')
+        await expect(
+          page.getByRole('button', { name: 'Restore Retrospective' }),
+        ).toBeVisible()
+        await look.prepare(page)
+
+        await expectReadable(page)
       })
 
       test('settings', async ({ page }) => {
@@ -109,7 +178,7 @@ for (const screen of screens) {
 
       test('account menu opened', async ({ page }) => {
         await page.goto('/')
-        await expect(mainContent(page).getByText('Connected')).toBeVisible()
+        await expect(boardTile(page, 'Sprint planning')).toBeVisible()
         await look.prepare(page)
         if (screen.viewport.width < 768) {
           await page.getByRole('button', { name: 'Open navigation' }).click()
@@ -138,7 +207,7 @@ for (const screen of screens) {
       if (screen.viewport.width < 768) {
         test('navigation opened over the page', async ({ page }) => {
           await page.goto('/')
-          await expect(mainContent(page).getByText('Connected')).toBeVisible()
+          await expect(boardTile(page, 'Sprint planning')).toBeVisible()
           await look.prepare(page)
           await page.getByRole('button', { name: 'Open navigation' }).click()
           await expect(page.getByRole('dialog')).toBeVisible()

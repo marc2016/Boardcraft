@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import {
+  boardTile,
   colours,
   css,
   emulateReducedTransparency,
@@ -18,7 +19,8 @@ import {
 import { distinctColours } from './pixels'
 
 const pages = ['/', '/settings', '/no-such-page']
-const card = (page: Page) => page.locator('[data-slot="card"]').first()
+/** The first floating surface in the content of a page: a card, or a tile of the overview. */
+const card = (page: Page) => mainContent(page).locator('.surface').first()
 /** A spot beside the settings card that no surface covers. */
 const uncovered = { x: 1250, y: 520, width: 150, height: 150 }
 
@@ -399,7 +401,7 @@ test.describe('appearance assets come from the application itself', () => {
       if (request.resourceType() === 'font') fonts.push(request.url())
     })
     await page.goto('/')
-    await expect(mainContent(page).getByText('Connected')).toBeVisible()
+    await expect(boardTile(page, 'Sprint planning')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
 
     expect(await css(page.locator('body'), 'font-family')).toContain(

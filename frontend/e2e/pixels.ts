@@ -122,6 +122,21 @@ export async function measureContrast(page: Page): Promise<ContrastResult[]> {
           for (const rect of range.getClientRects()) include(rect)
         }
       }
+      // What a scrolling or clipping ancestor cuts off is not there to be read.
+      for (
+        let ancestor = element.parentElement;
+        ancestor;
+        ancestor = ancestor.parentElement
+      ) {
+        const { overflowX, overflowY } = getComputedStyle(ancestor)
+        if (overflowX !== 'visible' || overflowY !== 'visible') {
+          const rect = ancestor.getBoundingClientRect()
+          left = Math.max(left, rect.left)
+          top = Math.max(top, rect.top)
+          right = Math.min(right, rect.right)
+          bottom = Math.min(bottom, rect.bottom)
+        }
+      }
       if (right - left < 4 || bottom - top < 4) continue
       found.push({
         what: isIcon ? 'icon' : 'text',

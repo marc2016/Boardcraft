@@ -12,6 +12,8 @@ import {
 
 const settingsEntry = (page: Page) =>
   mainNavigation(page).getByRole('link', { name: 'Settings' })
+/** The button that follows the alert of the overview when the server gives no answer. */
+const RETRY_BUTTON = 'main [role="alert"] + button'
 const retryButton = (page: Page) =>
   page.getByRole('button', { name: 'Try again' })
 
@@ -102,10 +104,10 @@ test.describe('buttons respond with playful motion', () => {
       expect(await css(button, 'transform')).toBe('none')
       await page.mouse.up()
 
-      await forcePressed(page, 'main button', true)
+      await forcePressed(page, RETRY_BUTTON, true)
       await page.waitForTimeout(350)
       expect(await css(button, 'transform')).toBe('none')
-      await forcePressed(page, 'main button', false)
+      await forcePressed(page, RETRY_BUTTON, false)
     })
   })
 
@@ -187,12 +189,12 @@ test.describe('touch input', () => {
 
     // Headless Chromium does not mark an element as pressed during an emulated
     // touch, so that state is forced: the rule has to apply where hover does not.
-    await forcePressed(page, 'main button', true)
+    await forcePressed(page, RETRY_BUTTON, true)
     await expect(button).toHaveCSS(
       'transform',
       'matrix(0.94, 0, 0, 0.94, 0, 0)',
     )
-    await forcePressed(page, 'main button', false)
+    await forcePressed(page, RETRY_BUTTON, false)
 
     await button.tap()
 

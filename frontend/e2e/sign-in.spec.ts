@@ -239,7 +239,10 @@ test.describe('administration entry', () => {
     await page.goto('/')
 
     await expect(mainNavigation(page).getByRole('link')).toHaveText([
-      'Home',
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
       'Settings',
     ])
   })
@@ -257,7 +260,10 @@ test.describe('administration entry', () => {
       await page.goto('/')
 
       await expect(mainNavigation(page).getByRole('link')).toHaveText([
-        'Home',
+        'All boards',
+        'Recent',
+        'Shared with me',
+        'Trash',
         'Settings',
         'Administration',
       ])

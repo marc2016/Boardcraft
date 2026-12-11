@@ -60,6 +60,8 @@
 
   /* Floating surfaces: opaque unless the glass look is on. */
   --surface: #ffffff;
+  /* For what opens over the page: dialogs and the navigation on narrow screens. */
+  --surface-raised: #ffffff;
   --surface-border: rgb(17 24 39 / 0.08);
   --surface-filter: none;
   --shadow-float:
@@ -79,6 +81,8 @@
  */
 :root[data-glass='on'] {
   --surface: rgb(255 255 255 / 0.4);
+  /* Denser: the dimmed page and whatever colour lies on it show through otherwise. */
+  --surface-raised: rgb(255 255 255 / 0.8);
   --surface-border: rgb(255 255 255 / 0.75);
   --surface-filter: blur(5px) saturate(140%);
   --shadow-float:
@@ -92,6 +96,7 @@
 ) {
   :root[data-glass='on'] {
     --surface: rgb(255 255 255 / 0.85);
+    --surface-raised: rgb(255 255 255 / 0.92);
   }
 }
 
@@ -103,6 +108,14 @@
   box-shadow: var(--shadow-float);
   -webkit-backdrop-filter: var(--surface-filter);
   backdrop-filter: var(--surface-filter);
+}
+
+/*
+ * A surface that opens over the page. It and the surfaces inside it take the
+ * denser value, so that text stays readable over the dimmed page.
+ */
+@utility surface-raised {
+  --surface: var(--surface-raised);
 }
 
 /*

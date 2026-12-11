@@ -185,7 +185,7 @@ export default function OverviewPage({ view }: { view: View }) {
         </p>
       )}
       {state.status === 'failed' && (
-        <div className="flex flex-col items-start gap-3">
+        <div className="surface flex flex-col items-start gap-3 p-4">
           <Alert variant="destructive">{state.message}</Alert>
           <Button variant="outline" size="sm" onClick={retry}>
             Try again

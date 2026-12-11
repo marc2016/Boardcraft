@@ -89,7 +89,7 @@ export default function BoardPage() {
   }
   if (state.status === 'failed') {
     return (
-      <div className="flex flex-col items-start gap-3 p-6">
+      <div className="surface m-2 flex flex-col items-start gap-3 p-4 md:m-4">
         <Alert variant="destructive">{state.message}</Alert>
         <Button variant="outline" size="sm" onClick={() => void reload()}>
           Try again
