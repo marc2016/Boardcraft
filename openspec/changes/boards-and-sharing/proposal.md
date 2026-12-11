@@ -4,7 +4,7 @@
 
 Once people have accounts, they need something to open: boards that belong to them, a place where those boards are collected, and a way to let others in. This change adds boards as objects with owners and members, and the overview that becomes the entry page of Boardcraft. It is the third step of the roadmap agreed in `project-foundation`; the board's content itself follows in `realtime-whiteboard`.
 
-This proposal collects what was decided in exploration. It is not complete enough to implement: specs, design and tasks follow once the open points below are answered.
+The owner asked for the change to be implemented without further questions. The points that were open in exploration are therefore settled as assumptions below; each can be changed later without redoing the rest.
 
 ## What Changes
 
@@ -30,24 +30,27 @@ This proposal collects what was decided in exploration. It is not complete enoug
 
 The overview and its tiles were drawn in the exploration canvas of `visual-design-and-app-shell`: floating sidebar on the left, folders as flat tiles above the boards, boards as tall tiles with a preview, a path line above them, buttons for a new folder and a new board.
 
-### Assumptions (proposed by the author, not confirmed by the owner)
+### Assumptions (settled by the author, not confirmed by the owner)
 
-- **Folders are a personal filing system**: everyone sorts their boards for themselves, shared boards included; roles stay per board.
+The owner asked on 2026-12-11 to continue with the implementation instead of answering the open points. They are settled as follows.
+
+- **Folders are a personal filing system**: everyone sorts their boards for themselves, shared boards included; roles stay per board. Shared folders, which would pass roles on to their boards, are not part of this change.
 - **Folders appear only as tiles** in the content area, not as a tree in the sidebar, and are one level deep.
 - The sidebar gains the **views** "All boards", "Recent", "Shared with me" and "Trash", and the overview has a **search** field.
-- The tile menu offers rename, move to a folder, duplicate, settings and delete.
-- **Everyone who is a member may open the settings dialog**, graded by role: all see name, members and details; editors may rename; only the owner changes access, links and deletes the board.
+- The tile menu offers rename, move to a folder, settings and delete; for boards of others it offers leaving instead of deleting.
+- **Deleting moves a board to the trash** of its owner for 30 days. The owner can restore it or delete it for good; after 30 days it is deleted automatically.
+- **Everyone who is a member may open the settings dialog**, graded by role: all see name, members and details; editors may rename; only the owner changes access, links and deletes the board. Email addresses of members are shown to the owner only.
 - The **"Share" button on the board** opens the same dialog, so there is one place for access and links.
-- **"Who was last on it"** is shown as two facts: last edited by, and last opened by. The second has to be recorded separately.
-- Until `realtime-whiteboard` exists, tiles show a **placeholder** instead of a preview.
+- **"Who was last on it"** is shown as two facts: last edited by, and last opened by. The second is recorded separately.
+- **Members are added by the email address of their account.** A board has exactly one owner, the person who created it.
+- **An invite link is opened on a page that names the board and the role** and has one button to join, instead of joining by merely opening the address.
+- **The version display moves to the settings page**; it stays on the sign-in page.
+- Until `realtime-whiteboard` exists, tiles show a **placeholder** instead of a preview, and a board opens as a page with its name, the "Share" button and a note that the canvas follows.
 
-### Open points
+### Not part of this change
 
-- **Personal or shared folders.** Shared folders would mean a folder belongs to all its members and passes its roles on to its boards, which is considerably more work.
-- **Folders in the sidebar**: tiles only, or also a tree for dragging boards into folders.
-- **What members who are not the owner see** in the settings dialog.
-- **Deleting**: whether a deleted board goes to a trash first and for how long.
-- **Where the version display goes** when the overview takes over the application root (see `user-auth`).
+- **Duplicating a board.** A board has no content yet, so a copy would be an empty board with a similar name. It follows with `realtime-whiteboard`.
+- Handing a board over to another owner, shared folders, folders inside folders, guests without an account.
 
 ## Capabilities
 
@@ -59,12 +62,12 @@ The overview and its tiles were drawn in the exploration canvas of `visual-desig
 ### Modified Capabilities
 
 - `app-shell`: the application root shows the board overview; the sidebar gains the board views.
-- `platform-runtime`: the requirement that the application root shows the product name and version is replaced.
+- `platform-runtime`: the requirement that the application root shows the product name and version is replaced: the version is shown on the sign-in page and the settings page.
 
 ## Impact
 
 - **Backend**: tables for boards, memberships, invite links and folders with migrations; endpoints under `/api/`; access checks on every board request.
-- **Frontend**: the overview page with tiles and folders, the settings dialog, dialogs for creating and moving; the start page goes away.
+- **Frontend**: the overview page with tiles and folders, the settings dialog, dialogs for creating and moving, the page of a board and the page for invite links; the start page goes away.
 - **Tests**: the end-to-end tests of the start page are replaced.
 - **README and website**: screenshots and the roadmap table change; `npm run screenshots` retakes the pictures.
 - **Depends on**: `user-auth`.
