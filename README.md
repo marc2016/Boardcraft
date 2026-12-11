@@ -198,8 +198,8 @@ frontend/            React web app (Vite), the Dockerfile of the frontend image 
                      web server rules (nginx/)
 compose.yaml         PostgreSQL for development, plus both containers behind a profile
 .env.example         The settings of compose.yaml; copy to .env to change them
-deploy/              Runs the published images on a server: install.sh, compose.yaml
-                     and .env.example
+deploy/              Runs the published images on a server: install.sh, update.sh,
+                     compose.yaml and .env.example
 scripts/             Smoke test that starts both containers and checks them together
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
@@ -336,6 +336,25 @@ creates the `data` folder for the database, asks for the version, the port, the
 address under which browsers will reach Boardcraft and the database password (or
 generates one), writes them to `.env` and offers to start Boardcraft. It can be run again to change the settings or to fetch a newer
 `compose.yaml`; an existing `.env` and its password are kept.
+
+### Updating
+
+The setup also puts `update.sh` into the folder. It fetches the current
+`compose.yaml`, pulls the images of the version in `.env` and restarts the containers
+that changed; the database and your settings are kept.
+
+```bash
+sh update.sh
+```
+
+`sh update.sh 1.2.3` switches to another version (a release, `latest` or `edge`), and
+`sh update.sh --keep-compose` leaves a `compose.yaml` you changed as it is. The script
+asks nothing, so it can run from a timer. If your folder is older than the script,
+fetch it once:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/update.sh
+```
 
 To do the same by hand:
 

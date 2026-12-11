@@ -59,6 +59,7 @@ cd "$folder"
 
 echo "Downloading compose.yaml"
 curl -fsSL -o compose.yaml "$source_url/compose.yaml"
+curl -fsSL -o update.sh "$source_url/update.sh" && chmod +x update.sh
 
 if [ -f .env ]; then
   echo "Keeping the existing .env; your answers below update it"
@@ -147,6 +148,7 @@ case "$start" in
       echo
       echo "Boardcraft is starting on port $port. Put your reverse proxy with TLS in front of it."
       echo "Then open $address and register: the first account becomes the administrator."
+      echo "To update Boardcraft later, run in $(pwd):  sh update.sh"
     else
       echo
       echo "Starting failed. If the images could not be pulled, the packages may still be" >&2
