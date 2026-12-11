@@ -21,11 +21,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/start.png" width="860" alt="The Boardcraft start page: a floating sidebar and a card that reports the server as connected, on a drafting-board backdrop">
+  <img src="docs/screenshots/boards.png" width="860" alt="The overview of boards: a floating sidebar, two folders as flat tiles and five boards as tiles with a preview, on a drafting-board backdrop">
 </p>
 
-> **Status: early development.** The foundation, the look of the app and accounts
-> are in place. Boards and the whiteboard itself are not built yet; the
+> **Status: early development.** The foundation, the look of the app, accounts, and
+> boards with sharing are in place. The whiteboard itself is not built yet: a board
+> can be created, filed and shared, but its page is still a placeholder. The
 > [roadmap](#roadmap) shows what comes next.
 
 ## Contents
@@ -43,8 +44,17 @@
 ## What works today
 
 The current build is the ground everything else stands on: an application that
-starts, looks like Boardcraft, knows who is signed in and is delivered as two images.
+starts, looks like Boardcraft, knows who is signed in and who may see which board,
+and is delivered as two images.
 
+- **Boards at a glance.** The entry page shows your boards as tiles. Folders, a
+  search box and the views _Recent_ and _Shared with me_ keep them in order; folders
+  are personal, so everybody files a shared board where it suits them.
+- **Sharing with roles.** A board has one owner, and editors and viewers. The owner
+  adds people by the email address of their account or hands out an invite link per
+  role, which can be revoked. Every access requires a login.
+- **A trash instead of a mistake.** A deleted board waits 30 days in the trash and
+  can be restored with everything it had.
 - **Accounts.** People register with an email address and a password and can add
   passkeys to sign in with a fingerprint, a face or a device PIN. The first account
   becomes the administrator, who can close registration and help someone who lost
@@ -52,7 +62,6 @@ starts, looks like Boardcraft, knows who is signed in and is delivered as two im
 - **Optional single sign-on and email.** Point Boardcraft at an OpenID Connect
   provider and at a mail server and it offers both; without them it works just the
   same.
-
 - **Two small containers.** One delivers the web app, one runs the server. Both
   images exist for `linux/amd64` and `linux/arm64`, run as a non-root user and
   report their health.
@@ -67,6 +76,16 @@ starts, looks like Boardcraft, knows who is signed in and is delivered as two im
   works with a keyboard alone.
 - **Nothing phones home.** Typeface and icons ship with the app. It makes no
   request to any other service.
+
+### Sharing a board
+
+Name, people, invite links and details of a board are in one dialog. It opens from
+the menu of a tile and from the _Share_ button on the page of a board; what it lets
+you change depends on your role.
+
+<p>
+  <img src="docs/screenshots/board-settings.png" width="860" alt="The settings dialog of a board over the dimmed overview: the name, three people with their roles, a field to add a person, and an invite link for editors with buttons to copy and to revoke it">
+</p>
 
 ### Signing in
 
@@ -85,7 +104,7 @@ The setting lives under _Settings → Appearance_ and is remembered per browser.
 ### On a phone
 
 <p>
-  <img src="docs/screenshots/phone-start.png" width="260" alt="The start page on a phone: a header with the logo and a button that opens the navigation">
+  <img src="docs/screenshots/phone-boards.png" width="260" alt="The overview on a phone: a header with the logo and a button that opens the navigation, then the folders and the boards below each other">
   &nbsp;&nbsp;
   <img src="docs/screenshots/phone-navigation.png" width="260" alt="The navigation opened as a panel over the page on a phone">
 </p>
@@ -102,7 +121,7 @@ Boardcraft is built in five steps. The plans for the open ones are written down 
 | Foundation | Application skeleton, database migrations, health and version endpoints, the container images, and a pipeline that tests every change before an image is published | Done |
 | Look and app shell | The design language, the glass look and its setting, the sidebar, the settings page and the motion of buttons, covered by end-to-end tests in a real browser | Done |
 | Accounts | Registration with email and password, passkeys, optional single sign-on through an OpenID Connect provider, password reset by email or through an administrator, and a small administration page | Done |
-| Boards and sharing | An overview of your boards, the roles owner, editor and viewer, and invite links that carry a role and can be revoked | Planned |
+| Boards and sharing | An overview of your boards as tiles with folders, search and a trash, the roles owner, editor and viewer, and invite links that carry a role and can be revoked | Done |
 | The real-time whiteboard | The canvas with sticky notes, shapes, text, a pen and connected arrows, live cursors, undo and redo per person, and export as an image | Planned |
 
 Every step starts as a written proposal with requirements, a design and a task list.
@@ -264,7 +283,9 @@ It builds both images, starts them as a Compose project of its own next to your
 development setup, and checks the start page, a deep link, the forwarded API, the
 cache rules and the health of both containers through the frontend's port. It also
 registers an account, uses its session, restarts the server and signs out, which
-proves that cookies, the CSRF protection and the forwarding work together.
+proves that cookies, the CSRF protection and the forwarding work together. In between
+it creates a board and lets a second account find it closed, then join through an
+invite link.
 
 ## Running a published image
 
