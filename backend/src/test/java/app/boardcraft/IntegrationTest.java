@@ -67,4 +67,16 @@ abstract class IntegrationTest {
         Map<String, Object> account = browser.get("/api/session").read("$.account");
         return account != null ? (String) account.get("email") : null;
     }
+
+    /** The id of the account with this email address. */
+    String idOf(String email) {
+        return this.jdbc.sql("SELECT id::text FROM accounts WHERE email = ?").param(email).query(String.class).single();
+    }
+
+    /** Creates a board at the top level and returns its id. */
+    String createBoard(Browser owner, String name) {
+        Browser.Response created = owner.post("/api/boards", Map.of("name", name));
+        assertThat(created.status()).isEqualTo(201);
+        return created.read("$.id");
+    }
 }

@@ -1,0 +1,126 @@
+package app.boardcraft.boards;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import app.boardcraft.accounts.Account;
+import app.boardcraft.accounts.AccountRepository;
+import app.boardcraft.web.ApiException;
+
+import static app.boardcraft.boards.Sql.timestamp;
+
+/** Who is on a board, and with which role. */
+@Service
+public class BoardMembers {
+
+    public record Member(UUID id, String name, String email, Role role) {
+    }
+
+    private final JdbcClient jdbc;
+
+    private final BoardAccess access;
+
+    private final AccountRepository accounts;
+
+    private final Clock clock;
+
+    BoardMembers(JdbcClient jdbc, BoardAccess access, AccountRepository accounts, Clock clock) {
+        this.jdbc = jdbc;
+        this.access = access;
+        this.accounts = accounts;
+        this.clock = clock;
+    }
+
+    /** The members of a board the caller may see: the owner first, then by name. */
+    public List<Member> of(UUID boardId) {
+        return this.jdbc.sql("""
+                SELECT a.id, a.display_name, a.email, m.role
+                FROM board_members m JOIN accounts a ON a.id = m.account_id
+                WHERE m.board_id = ?
+                ORDER BY (m.role = 'owner') DESC, lower(a.display_name), a.id
+                """)
+            .param(boardId)
+            .query((rs, row) -> new Member(rs.getObject("id", UUID.class), rs.getString("display_name"),
+                    rs.getString("email"), Role.of(rs.getString("role"))))
+            .list();
+    }
+
+    @Transactional
+    public Member add(UUID boardId, UUID ownerId, String email, Role role) {
+        this.access.require(boardId, ownerId, Role.OWNER);
+        Account account = Optional.ofNullable(email)
+            .map(String::strip)
+            .flatMap(this.accounts::findByEmail)
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "no_such_account",
+                    "There is no account with this email address."));
+        try {
+            insert(boardId, account.id(), role);
+        }
+        catch (DuplicateKeyException ex) {
+            throw ApiException.conflict("already_member", "This person is already a member of the board.");
+        }
+        return new Member(account.id(), account.displayName(), account.email(), role);
+    }
+
+    @Transactional
+    public Member changeRole(UUID boardId, UUID ownerId, UUID memberId, Role role) {
+        this.access.require(boardId, ownerId, Role.OWNER);
+        Member member = member(boardId, memberId);
+        if (member.role() == Role.OWNER) {
+            throw ownerIsFixed();
+        }
+        setRole(boardId, memberId, role);
+        return new Member(member.id(), member.name(), member.email(), role);
+    }
+
+    /** Removes a member. The owner removes anybody but themself; everybody else only themself. */
+    @Transactional
+    public void remove(UUID boardId, UUID accountId, UUID memberId) {
+        this.access.require(boardId, accountId, memberId.equals(accountId) ? Role.VIEWER : Role.OWNER);
+        if (member(boardId, memberId).role() == Role.OWNER) {
+            throw ownerIsFixed();
+        }
+        this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
+            .params(boardId, memberId)
+            .update();
+    }
+
+    Optional<Role> roleOf(UUID boardId, UUID accountId) {
+        return this.jdbc.sql("SELECT role FROM board_members WHERE board_id = ? AND account_id = ?")
+            .params(boardId, accountId)
+            .query(String.class)
+            .optional()
+            .map(Role::of);
+    }
+
+    void insert(UUID boardId, UUID accountId, Role role) {
+        this.jdbc.sql("INSERT INTO board_members (board_id, account_id, role, added_at) VALUES (?, ?, ?, ?)")
+            .params(boardId, accountId, role.key(), timestamp(this.clock.instant()))
+            .update();
+    }
+
+    void setRole(UUID boardId, UUID accountId, Role role) {
+        this.jdbc.sql("UPDATE board_members SET role = ? WHERE board_id = ? AND account_id = ?")
+            .params(role.key(), boardId, accountId)
+            .update();
+    }
+
+    private Member member(UUID boardId, UUID memberId) {
+        return of(boardId).stream()
+            .filter((member) -> member.id().equals(memberId))
+            .findFirst()
+            .orElseThrow(ApiException::notFound);
+    }
+
+    private static ApiException ownerIsFixed() {
+        return ApiException.conflict("owner_is_fixed", "The owner of a board cannot be changed or removed.");
+    }
+}

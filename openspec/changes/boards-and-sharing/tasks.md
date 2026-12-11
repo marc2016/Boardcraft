@@ -4,16 +4,16 @@
 
 ## 1. Server: boards
 
-- [ ] 1.1 Add `V3__boards.sql` with the tables `boards`, `folders`, `board_members` and `board_invite_links` as described in design.md, including the index that allows one owner per board. Done when the migration test lists version 3 and the server checks pass.
-- [ ] 1.2 Add creating, listing, reading, renaming and filing boards, folders with create, rename and delete, and `BoardAccess` as the one place that decides who may do what. Done when integration tests cover: creating with valid and invalid names, the overview of two people, the same "not found" for strangers, administrators and unknown ids, renaming by role, personal filing, and deleting a folder that holds boards.
-- [ ] 1.3 Record work and openings: `last_edited_*` on create and rename, `POST /api/boards/{id}/opened` for `last_opened_*` and the person's own `last_opened_at`. Done when tests show that opening changes the details and that reading the details does not.
-- [ ] 1.4 Add the trash: delete, list, restore, delete for good, and the hourly purge after 30 days. Done when tests cover each of them, a deleted board being "not found" for its members, and the purge with a moved clock.
+- [x] 1.1 Add `V3__boards.sql` with the tables `boards`, `folders`, `board_members` and `board_invite_links` as described in design.md, including the index that allows one owner per board. Done when the migration test lists version 3 and the server checks pass.
+- [x] 1.2 Add creating, listing, reading, renaming and filing boards, folders with create, rename and delete, and `BoardAccess` as the one place that decides who may do what. Done when integration tests cover: creating with valid and invalid names, the overview of two people, the same "not found" for strangers, administrators and unknown ids, renaming by role, personal filing, and deleting a folder that holds boards.
+- [x] 1.3 Record work and openings: `last_edited_*` on create and rename, `POST /api/boards/{id}/opened` for `last_opened_*` and the person's own `last_opened_at`. Done when tests show that opening changes the details and that reading the details does not.
+- [x] 1.4 Add the trash: delete, list, restore, delete for good, and the hourly purge after 30 days. Done when tests cover each of them, a deleted board being "not found" for its members, and the purge with a moved clock.
 
 ## 2. Server: sharing
 
-- [ ] 2.1 Add members by email address, change roles, remove members and leave. Done when tests cover every scenario of "Adding members directly" and "Changing and removing members", the fixed owner, and email addresses being left out for members who are not the owner.
-- [ ] 2.2 Add invite links: create (one per role), list for the owner, revoke, describe and accept. Done when tests cover every scenario of "Invite links", "Joining through an invite link" and "Revoking an invite link", and that describing an invitation changes nothing.
-- [ ] 2.3 Check the rules of the API for the new addresses. Done when tests show that every new address refuses a request without a session with `not_signed_in` and a changing request without the CSRF token.
+- [x] 2.1 Add members by email address, change roles, remove members and leave. Done when tests cover every scenario of "Adding members directly" and "Changing and removing members", the fixed owner, and email addresses being left out for members who are not the owner.
+- [x] 2.2 Add invite links: create (one per role), list for the owner, revoke, describe and accept. Done when tests cover every scenario of "Invite links", "Joining through an invite link" and "Revoking an invite link", and that describing an invitation changes nothing.
+- [x] 2.3 Check the rules of the API for the new addresses. Done when tests show that every new address refuses a request without a session with `not_signed_in` and a changing request without the CSRF token.
 
 ## 3. Web app: overview
 

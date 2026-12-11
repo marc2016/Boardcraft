@@ -1,0 +1,171 @@
+package app.boardcraft.api;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import app.boardcraft.api.BoardViews.BoardDetails;
+import app.boardcraft.api.BoardViews.BoardView;
+import app.boardcraft.api.BoardViews.FolderView;
+import app.boardcraft.api.BoardViews.InviteLinkView;
+import app.boardcraft.api.BoardViews.MemberView;
+import app.boardcraft.api.BoardViews.Overview;
+import app.boardcraft.api.BoardViews.TrashedBoardView;
+import app.boardcraft.boards.Board;
+import app.boardcraft.boards.BoardAccess;
+import app.boardcraft.boards.BoardMembers;
+import app.boardcraft.boards.Boards;
+import app.boardcraft.boards.Folders;
+import app.boardcraft.boards.InviteLinks;
+import app.boardcraft.boards.Role;
+import app.boardcraft.security.AccountPrincipal;
+
+/** Boards, their members and their invite links. Who may do what is decided in the services. */
+@RestController
+@RequestMapping("/api/boards")
+class BoardController {
+
+    record CreateRequest(String name, String folderId) {
+    }
+
+    record NameRequest(String name) {
+    }
+
+    record FolderRequest(String folderId) {
+    }
+
+    record AddMemberRequest(String email, String role) {
+    }
+
+    record RoleRequest(String role) {
+    }
+
+    private final BoardAccess access;
+
+    private final Boards boards;
+
+    private final Folders folders;
+
+    private final BoardMembers members;
+
+    private final InviteLinks links;
+
+    BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links) {
+        this.access = access;
+        this.boards = boards;
+        this.folders = folders;
+        this.members = members;
+        this.links = links;
+    }
+
+    @GetMapping
+    Overview overview(@AuthenticationPrincipal AccountPrincipal principal) {
+        return new Overview(this.access.overview(principal.id()).stream().map(BoardView::of).toList(),
+                this.folders.of(principal.id()).stream().map(FolderView::of).toList());
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    BoardView create(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody CreateRequest body) {
+        return BoardView.of(this.boards.create(principal.id(), body.name(), body.folderId()));
+    }
+
+    @GetMapping("/{id}")
+    BoardDetails details(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        Board board = this.access.require(id, principal.id(), Role.VIEWER);
+        return BoardDetails.of(board, this.members.of(id),
+                board.role() == Role.OWNER ? this.links.of(id) : List.of());
+    }
+
+    @PatchMapping("/{id}")
+    BoardView rename(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody NameRequest body) {
+        return BoardView.of(this.boards.rename(id, principal.id(), body.name()));
+    }
+
+    @PutMapping("/{id}/folder")
+    BoardView file(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody FolderRequest body) {
+        return BoardView.of(this.boards.file(id, principal.id(), body.folderId()));
+    }
+
+    @PostMapping("/{id}/opened")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void opened(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        this.boards.opened(id, principal.id());
+    }
+
+    // ---- Trash --------------------------------------------------------------------
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        this.boards.moveToTrash(id, principal.id());
+    }
+
+    @GetMapping("/trash")
+    List<TrashedBoardView> trash(@AuthenticationPrincipal AccountPrincipal principal) {
+        return this.access.trash(principal.id()).stream().map(TrashedBoardView::of).toList();
+    }
+
+    @PostMapping("/{id}/restore")
+    BoardView restore(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        return BoardView.of(this.boards.restore(id, principal.id()));
+    }
+
+    @DeleteMapping("/trash/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void deleteForGood(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        this.boards.deleteForGood(id, principal.id());
+    }
+
+    // ---- Members ------------------------------------------------------------------
+
+    @PostMapping("/{id}/members")
+    @ResponseStatus(HttpStatus.CREATED)
+    MemberView addMember(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody AddMemberRequest body) {
+        return MemberView.of(this.members.add(id, principal.id(), body.email(), Role.assignable(body.role())), true);
+    }
+
+    @PatchMapping("/{id}/members/{memberId}")
+    MemberView changeRole(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @PathVariable UUID memberId, @RequestBody RoleRequest body) {
+        return MemberView
+            .of(this.members.changeRole(id, principal.id(), memberId, Role.assignable(body.role())), true);
+    }
+
+    @DeleteMapping("/{id}/members/{memberId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeMember(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @PathVariable UUID memberId) {
+        this.members.remove(id, principal.id(), memberId);
+    }
+
+    // ---- Invite links -------------------------------------------------------------
+
+    @PostMapping("/{id}/invite-links")
+    InviteLinkView createInviteLink(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody RoleRequest body) {
+        return InviteLinkView.of(this.links.create(id, principal.id(), Role.assignable(body.role())));
+    }
+
+    @DeleteMapping("/{id}/invite-links/{linkId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void revokeInviteLink(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @PathVariable UUID linkId) {
+        this.links.revoke(id, principal.id(), linkId);
+    }
+}

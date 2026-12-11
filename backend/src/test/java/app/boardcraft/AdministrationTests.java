@@ -155,10 +155,6 @@ class AdministrationTests extends IntegrationTest {
         assertThat(register(browser(), "late@example.com", "Late").status()).isEqualTo(201);
     }
 
-    private String idOf(String email) {
-        return this.jdbc.sql("SELECT id::text FROM accounts WHERE email = ?").param(email).query(String.class).single();
-    }
-
     private String resetToken(Browser admin, String email) {
         String url = admin.post("/api/admin/accounts/" + idOf(email) + "/password-reset-link", null).read("$.url");
         return url.substring(url.indexOf("token=") + "token=".length());

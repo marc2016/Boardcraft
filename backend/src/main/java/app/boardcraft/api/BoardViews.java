@@ -1,0 +1,87 @@
+package app.boardcraft.api;
+
+import java.time.Instant;
+import java.util.List;
+
+import app.boardcraft.boards.Board;
+import app.boardcraft.boards.BoardMembers.Member;
+import app.boardcraft.boards.Boards;
+import app.boardcraft.boards.Folders.Folder;
+import app.boardcraft.boards.InviteLinks.InviteLink;
+import app.boardcraft.boards.Role;
+
+/** What the web app learns about boards. */
+final class BoardViews {
+
+    private BoardViews() {
+    }
+
+    record PersonView(String id, String name) {
+
+        static PersonView of(Board.Person person) {
+            return person != null ? new PersonView(person.id().toString(), person.name()) : null;
+        }
+    }
+
+    record BoardView(String id, String name, String role, PersonView owner, String folderId, int memberCount,
+            Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt) {
+
+        static BoardView of(Board board) {
+            return new BoardView(board.id().toString(), board.name(), board.role().key(),
+                    PersonView.of(board.owner()), board.folderId() != null ? board.folderId().toString() : null,
+                    board.memberCount(), board.createdAt(), board.lastEditedAt(),
+                    PersonView.of(board.lastEditedBy()), board.lastOpenedByMeAt());
+        }
+    }
+
+    record FolderView(String id, String name) {
+
+        static FolderView of(Folder folder) {
+            return new FolderView(folder.id().toString(), folder.name());
+        }
+    }
+
+    record Overview(List<BoardView> boards, List<FolderView> folders) {
+    }
+
+    record TrashedBoardView(String id, String name, Instant deletedAt, Instant purgeAt) {
+
+        static TrashedBoardView of(Board board) {
+            return new TrashedBoardView(board.id().toString(), board.name(), board.deletedAt(),
+                    board.deletedAt().plus(Boards.TRASH_RETENTION));
+        }
+    }
+
+    /** The email address is left out for everybody but the owner of the board. */
+    record MemberView(String id, String name, String email, String role) {
+
+        static MemberView of(Member member, boolean withEmail) {
+            return new MemberView(member.id().toString(), member.name(), withEmail ? member.email() : null,
+                    member.role().key());
+        }
+    }
+
+    record InviteLinkView(String id, String role, String url, Instant createdAt) {
+
+        static InviteLinkView of(InviteLink link) {
+            return new InviteLinkView(link.id().toString(), link.role().key(), link.url(), link.createdAt());
+        }
+    }
+
+    /** Everything the settings dialog shows. The invite links are null for everybody but the owner. */
+    record BoardDetails(String id, String name, String role, PersonView owner, String folderId, int memberCount,
+            Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
+            Instant lastOpenedAt, PersonView lastOpenedBy, List<MemberView> members,
+            List<InviteLinkView> inviteLinks) {
+
+        static BoardDetails of(Board board, List<Member> members, List<InviteLink> links) {
+            boolean owner = board.role() == Role.OWNER;
+            BoardView view = BoardView.of(board);
+            return new BoardDetails(view.id(), view.name(), view.role(), view.owner(), view.folderId(),
+                    view.memberCount(), view.createdAt(), view.lastEditedAt(), view.lastEditedBy(),
+                    view.lastOpenedByMeAt(), board.lastOpenedAt(), PersonView.of(board.lastOpenedBy()),
+                    members.stream().map((member) -> MemberView.of(member, owner)).toList(),
+                    owner ? links.stream().map(InviteLinkView::of).toList() : null);
+        }
+    }
+}

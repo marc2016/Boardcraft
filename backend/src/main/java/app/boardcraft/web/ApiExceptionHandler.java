@@ -6,6 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Turns refusals into the error body of the API. */
 @RestControllerAdvice
@@ -24,5 +25,11 @@ class ApiExceptionHandler {
     ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
             .body(new ApiError("invalid_request", "The request body is missing or is not valid JSON."));
+    }
+
+    /** An id in an address that is not an id names nothing. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiError> noSuchId(MethodArgumentTypeMismatchException ex) {
+        return refused(ApiException.notFound());
     }
 }

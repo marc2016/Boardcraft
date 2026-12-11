@@ -1,0 +1,123 @@
+package app.boardcraft.boards;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import app.boardcraft.web.ApiException;
+
+import static app.boardcraft.boards.Sql.timestamp;
+
+/** Creating, renaming, filing and deleting boards. */
+@Service
+public class Boards {
+
+    /** How long a deleted board stays in the trash. */
+    public static final Duration TRASH_RETENTION = Duration.ofDays(30);
+
+    private final JdbcClient jdbc;
+
+    private final BoardAccess access;
+
+    private final Clock clock;
+
+    Boards(JdbcClient jdbc, BoardAccess access, Clock clock) {
+        this.jdbc = jdbc;
+        this.access = access;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public Board create(UUID accountId, String name, String folderId) {
+        String cleanName = Sql.name(name);
+        UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
+        UUID id = UUID.randomUUID();
+        Instant now = this.clock.instant();
+        this.jdbc.sql("""
+                INSERT INTO boards (id, name, created_at, last_edited_at, last_edited_by)
+                VALUES (?, ?, ?, ?, ?)
+                """).params(id, cleanName, timestamp(now), timestamp(now), accountId).update();
+        this.jdbc.sql("""
+                INSERT INTO board_members (board_id, account_id, role, folder_id, added_at)
+                VALUES (?, ?, 'owner', ?, ?)
+                """).params(id, accountId, folder, timestamp(now)).update();
+        return this.access.require(id, accountId, Role.OWNER);
+    }
+
+    @Transactional
+    public Board rename(UUID boardId, UUID accountId, String name) {
+        this.access.require(boardId, accountId, Role.EDITOR);
+        this.jdbc.sql("UPDATE boards SET name = ?, last_edited_at = ?, last_edited_by = ? WHERE id = ?")
+            .params(Sql.name(name), timestamp(this.clock.instant()), accountId, boardId)
+            .update();
+        return this.access.require(boardId, accountId, Role.EDITOR);
+    }
+
+    /** Files the board in one of the person's folders, or at the top level for null. */
+    @Transactional
+    public Board file(UUID boardId, UUID accountId, String folderId) {
+        this.access.require(boardId, accountId, Role.VIEWER);
+        UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
+        this.jdbc.sql("UPDATE board_members SET folder_id = ? WHERE board_id = ? AND account_id = ?")
+            .params(folder, boardId, accountId)
+            .update();
+        return this.access.require(boardId, accountId, Role.VIEWER);
+    }
+
+    /** Notes that the person has the board in front of them. */
+    @Transactional
+    public void opened(UUID boardId, UUID accountId) {
+        this.access.require(boardId, accountId, Role.VIEWER);
+        Instant now = this.clock.instant();
+        this.jdbc.sql("UPDATE boards SET last_opened_at = ?, last_opened_by = ? WHERE id = ?")
+            .params(timestamp(now), accountId, boardId)
+            .update();
+        this.jdbc.sql("UPDATE board_members SET last_opened_at = ? WHERE board_id = ? AND account_id = ?")
+            .params(timestamp(now), boardId, accountId)
+            .update();
+    }
+
+    @Transactional
+    public void moveToTrash(UUID boardId, UUID accountId) {
+        this.access.require(boardId, accountId, Role.OWNER);
+        this.jdbc.sql("UPDATE boards SET deleted_at = ? WHERE id = ?")
+            .params(timestamp(this.clock.instant()), boardId)
+            .update();
+    }
+
+    @Transactional
+    public Board restore(UUID boardId, UUID accountId) {
+        this.access.requireInTrash(boardId, accountId);
+        this.jdbc.sql("UPDATE boards SET deleted_at = NULL WHERE id = ?").param(boardId).update();
+        return this.access.require(boardId, accountId, Role.OWNER);
+    }
+
+    @Transactional
+    public void deleteForGood(UUID boardId, UUID accountId) {
+        this.access.requireInTrash(boardId, accountId);
+        this.jdbc.sql("DELETE FROM boards WHERE id = ?").param(boardId).update();
+    }
+
+    /** Deletes the boards that have been in the trash for longer than the retention. */
+    public int purge() {
+        return this.jdbc.sql("DELETE FROM boards WHERE deleted_at < ?")
+            .param(timestamp(this.clock.instant().minus(TRASH_RETENTION)))
+            .update();
+    }
+
+    private UUID ownFolder(UUID accountId, UUID folderId) {
+        boolean own = this.jdbc.sql("SELECT EXISTS (SELECT 1 FROM folders WHERE id = ? AND account_id = ?)")
+            .params(folderId, accountId)
+            .query(Boolean.class)
+            .single();
+        if (!own) {
+            throw ApiException.notFound();
+        }
+        return folderId;
+    }
+}
