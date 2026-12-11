@@ -1,16 +1,24 @@
 import { Link, NavLink } from 'react-router'
 
+import { useAccount } from '@/auth/AuthContext'
 import { Icon } from '@/components/Icon'
 import { Logo } from '@/components/Logo'
 import { cn } from '@/lib/utils'
 
+import { AccountMenu } from './AccountMenu'
 import { navigation } from './navigation'
 
 /**
- * The content of the sidebar: the logo and the navigation. The shell decides
+ * The content of the sidebar: the logo, the navigation and, at the foot, the
+ * signed-in account. The shell decides
  * where it is shown, beside the page or in a dialog on narrow screens.
  */
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+  const account = useAccount()
+  const entries = navigation.filter(
+    (entry) => !entry.adminOnly || account.admin,
+  )
+
   return (
     <>
       <Link
@@ -22,7 +30,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
       <nav aria-label="Main" className="mt-5">
         <ul className="flex flex-col gap-1">
-          {navigation.map((entry) => (
+          {entries.map((entry) => (
             <li key={entry.to}>
               <NavLink
                 to={entry.to}
@@ -44,6 +52,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           ))}
         </ul>
       </nav>
+      <div className="mt-auto pt-3">
+        <AccountMenu />
+      </div>
     </>
   )
 }

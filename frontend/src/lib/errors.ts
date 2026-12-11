@@ -1,0 +1,47 @@
+import { ApiError, UNREACHABLE } from './api'
+
+/**
+ * What the web app says for the server's reasons. A reason that is not listed
+ * here is shown with the server's own sentence.
+ */
+const MESSAGES: Record<string, string> = {
+  [UNREACHABLE]: 'Server not reachable. Try again in a moment.',
+  invalid_credentials: 'The email address or the password is wrong.',
+  email_in_use: 'An account with this email address already exists.',
+  invalid_email: 'Enter a valid email address.',
+  password_too_short: 'The password needs at least 10 characters.',
+  registration_closed: 'Registration is closed on this instance.',
+  email_unconfirmed:
+    'Confirm your email address first: open the link we sent you.',
+  invalid_link: 'This link is not valid any more.',
+  wrong_password: 'The current password is wrong.',
+  last_sign_in_method:
+    'This is the only way to sign in to your account. Add another one first.',
+  oidc_unavailable: 'The sign-in provider cannot be reached at the moment.',
+  oidc_failed: 'Signing in through the provider did not work. Try again.',
+  oidc_no_email:
+    'The provider did not report an email address, which Boardcraft needs.',
+  oidc_account_exists:
+    'An account with this email address already exists. Sign in to it and connect the provider in the settings.',
+  oidc_connected_elsewhere:
+    'This provider account is already connected to another Boardcraft account.',
+}
+
+const FALLBACK = 'Something went wrong. Try again.'
+
+/** The sentence to show for a reason given by the server, for example in an address. */
+export function messageForCode(code: string): string {
+  return MESSAGES[code] ?? FALLBACK
+}
+
+/** The sentence to show to the person when a request has failed. */
+export function describeError(error: unknown): string {
+  if (!(error instanceof ApiError)) {
+    return FALLBACK
+  }
+  if (error.code === 'too_many_attempts') {
+    const minutes = Math.max(1, Math.ceil((error.retryAfterSeconds ?? 60) / 60))
+    return `Too many attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`
+  }
+  return MESSAGES[error.code] ?? (error.message || FALLBACK)
+}

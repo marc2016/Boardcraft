@@ -17,8 +17,8 @@ function glassAttribute() {
 }
 
 describe('settings page', () => {
-  it('opens at its own address inside the shell with an "Appearance" section', () => {
-    renderAppAt('/settings')
+  it('opens at its own address inside the shell with an "Appearance" section', async () => {
+    await renderAppAt('/settings')
 
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(
@@ -30,25 +30,25 @@ describe('settings page', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows the glass look as on for a first visit', () => {
-    renderAppAt('/settings')
+  it('shows the glass look as on for a first visit', async () => {
+    await renderAppAt('/settings')
 
     expect(glassSwitch()).toBeChecked()
     expect(glassAttribute()).toBe('on')
     expect(screen.queryByText(OVERRIDE_NOTE)).not.toBeInTheDocument()
   })
 
-  it('shows a stored choice', () => {
+  it('shows a stored choice', async () => {
     localStorage.setItem(GLASS_STORAGE_KEY, 'off')
 
-    renderAppAt('/settings')
+    await renderAppAt('/settings')
 
     expect(glassSwitch()).not.toBeChecked()
     expect(glassAttribute()).toBe('off')
   })
 
   it('switches the glass look at once and keeps the choice', async () => {
-    renderAppAt('/settings')
+    await renderAppAt('/settings')
 
     await userEvent.click(glassSwitch())
 
@@ -67,7 +67,7 @@ describe('settings page', () => {
     localStorage.setItem(GLASS_STORAGE_KEY, 'on')
     setMediaQuery(REDUCED_TRANSPARENCY, true)
 
-    renderAppAt('/settings')
+    await renderAppAt('/settings')
 
     expect(glassAttribute()).toBe('off')
     expect(glassSwitch()).not.toBeChecked()
@@ -79,9 +79,9 @@ describe('settings page', () => {
     expect(localStorage.getItem(GLASS_STORAGE_KEY)).toBe('on')
   })
 
-  it('returns to the stored choice when the system preference is lifted', () => {
+  it('returns to the stored choice when the system preference is lifted', async () => {
     setMediaQuery(REDUCED_TRANSPARENCY, true)
-    renderAppAt('/settings')
+    await renderAppAt('/settings')
     expect(glassAttribute()).toBe('off')
 
     act(() => setMediaQuery(REDUCED_TRANSPARENCY, false))

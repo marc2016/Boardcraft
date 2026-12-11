@@ -262,6 +262,7 @@ test.describe('shell is usable with a keyboard', () => {
       page.getByRole('link', { name: 'Boardcraft', exact: true }),
       page.getByRole('link', { name: 'Home' }),
       page.getByRole('link', { name: 'Settings' }),
+      page.getByRole('button', { name: 'Account: Ada Lovelace' }),
       page.getByRole('button', { name: 'Try again' }),
     ]
     for (const target of expected) {

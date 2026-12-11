@@ -9,6 +9,7 @@ import {
   glassAttribute,
   glassSwitch,
   mainContent,
+  mockBackend,
   settled,
   sidebar,
   storedGlassChoice,
@@ -161,6 +162,8 @@ test.describe('glass look', () => {
             return `${element.tagName} ${box.x},${box.y} ${box.width}x${box.height}`
           }),
       )
+    // The control is far down the page; bring it into view before measuring.
+    await glassSwitch(page).scrollIntoViewIfNeeded()
     await settled(page)
     const withGlass = await layout()
 
@@ -252,7 +255,10 @@ test.describe('appearance choice is kept per device', () => {
     await expect(glassSwitch(page)).toBeVisible()
 
     expect(requests).toEqual([])
-    expect(await page.context().cookies()).toEqual([])
+    // The only cookie is the one every visit gets for its requests to the server.
+    const cookies = await page.context().cookies()
+    expect(cookies.map((cookie) => cookie.name)).toEqual(['XSRF-TOKEN'])
+    expect(cookies[0].value).toBe('e2e-token')
   })
 
   test('another browser is unaffected', async ({ page, browser, baseURL }) => {
@@ -262,6 +268,7 @@ test.describe('appearance choice is kept per device', () => {
 
     const otherBrowser = await browser.newContext({ baseURL })
     const other = await otherBrowser.newPage()
+    await mockBackend(other)
     await other.goto('/settings')
 
     await expect(glassSwitch(other)).toBeChecked()
@@ -409,6 +416,7 @@ test.describe('appearance assets come from the application itself', () => {
     await page.goto('/')
 
     const icons = page.locator('svg[data-slot="icon"]')
+    await expect(sidebar(page)).toBeVisible()
     await expect(icons.first()).toBeVisible()
     expect(await icons.count()).toBeGreaterThanOrEqual(3)
     await expect(page.locator('img')).toHaveCount(0)

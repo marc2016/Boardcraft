@@ -3,14 +3,29 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 
 import { installMatchMedia, resetMediaQueries } from './media'
+import { forgetCookies, installFakeServer } from './server'
+
+// Parts of the browser that Radix's menus rely on and jsdom does not have.
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+globalThis.ResizeObserver ??= ResizeObserverStub
+Element.prototype.hasPointerCapture ??= () => false
+Element.prototype.setPointerCapture ??= () => {}
+Element.prototype.releasePointerCapture ??= () => {}
+Element.prototype.scrollIntoView ??= () => {}
 
 beforeEach(() => {
   installMatchMedia()
+  installFakeServer()
 })
 
 afterEach(() => {
   cleanup()
   resetMediaQueries()
   localStorage.clear()
+  forgetCookies()
   delete document.documentElement.dataset.glass
 })

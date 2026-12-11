@@ -1,18 +1,19 @@
 import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 import { NARROW_VIEWPORT, setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
+import { never, server } from '@/test/server'
 
 beforeEach(() => {
   // The start page asks the server for its version; leave it unanswered.
-  vi.stubGlobal('fetch', vi.fn().mockReturnValue(new Promise(() => {})))
+  server.on('GET', '/api/info', never)
 })
 
 describe('app shell on a wide screen', () => {
-  it('shows the start page beside the sidebar', () => {
-    renderAppAt('/')
+  it('shows the start page beside the sidebar', async () => {
+    await renderAppAt('/')
 
     const sidebar = screen.getByRole('complementary')
     const navigation = within(sidebar).getByRole('navigation', { name: 'Main' })
@@ -32,7 +33,7 @@ describe('app shell on a wide screen', () => {
   })
 
   it('shows the logo with the name at the top of the sidebar, leading home', async () => {
-    renderAppAt('/settings')
+    await renderAppAt('/settings')
 
     const logo = within(screen.getByRole('complementary')).getByRole('link', {
       name: 'Boardcraft',
@@ -50,7 +51,7 @@ describe('app shell on a wide screen', () => {
   })
 
   it('replaces only the content and marks the current entry', async () => {
-    renderAppAt('/')
+    await renderAppAt('/')
     const sidebar = screen.getByRole('complementary')
     const home = screen.getByRole('link', { name: 'Home' })
     const settings = screen.getByRole('link', { name: 'Settings' })
@@ -70,8 +71,8 @@ describe('app shell on a wide screen', () => {
     expect(screen.getByRole('complementary')).toBe(sidebar)
   })
 
-  it('shows "Page not found" inside the shell with a way back', () => {
-    renderAppAt('/b/some-board-id')
+  it('shows "Page not found" inside the shell with a way back', async () => {
+    await renderAppAt('/b/some-board-id')
 
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     const main = screen.getByRole('main')
@@ -88,7 +89,7 @@ describe('app shell on a wide screen', () => {
 
   it('can be used with the keyboard alone', async () => {
     const user = userEvent.setup()
-    renderAppAt('/')
+    await renderAppAt('/')
 
     await user.tab()
     expect(screen.getByRole('link', { name: 'Boardcraft' })).toHaveFocus()
@@ -103,7 +104,11 @@ describe('app shell on a wide screen', () => {
       screen.getByRole('heading', { name: 'Settings' }),
     ).toBeInTheDocument()
     await user.tab()
-    expect(screen.getByRole('switch', { name: 'Glass look' })).toHaveFocus()
+    expect(
+      screen.getByRole('button', { name: 'Account: Ada Lovelace' }),
+    ).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
   })
 })
 
@@ -112,8 +117,8 @@ describe('app shell on a narrow screen', () => {
     setMediaQuery(NARROW_VIEWPORT, true)
   })
 
-  it('shows the content first and a control to open the navigation', () => {
-    renderAppAt('/')
+  it('shows the content first and a control to open the navigation', async () => {
+    await renderAppAt('/')
 
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
@@ -128,7 +133,7 @@ describe('app shell on a narrow screen', () => {
   })
 
   it('opens the navigation over the content and closes it after a choice', async () => {
-    renderAppAt('/')
+    await renderAppAt('/')
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Open navigation' }),
@@ -154,7 +159,7 @@ describe('app shell on a narrow screen', () => {
 
   it('closes on dismissal and leaves the page as it was', async () => {
     const user = userEvent.setup()
-    renderAppAt('/settings')
+    await renderAppAt('/settings')
 
     await user.click(screen.getByRole('button', { name: 'Open navigation' }))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -175,7 +180,7 @@ describe('app shell on a narrow screen', () => {
   })
 
   it('moves the sidebar back beside the content when the screen becomes wide', async () => {
-    renderAppAt('/')
+    await renderAppAt('/')
     await userEvent.click(
       screen.getByRole('button', { name: 'Open navigation' }),
     )

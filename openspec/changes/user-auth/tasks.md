@@ -34,25 +34,25 @@
 
 ## 6. Web app: foundation
 
-- [ ] 6.1 Extend `src/lib/api.ts` with the request helper (JSON, CSRF header, `ApiError` with code) and the calls of the new endpoints; verify unit tests for the header and the error mapping
-- [ ] 6.2 Add `AuthProvider`, `RequireAccount` and the route layout (pages before sign-in outside the shell, everything else behind the guard); verify unit tests for: anonymous visitor is led to the sign-in page and back, signed-in visitor of `/sign-in` lands on the start page, server not reachable offers "Try again"
-- [ ] 6.3 Add the components `Input`, `Label`, `Alert`, `DropdownMenu` and `Dialog` in the style of the existing ones, with Material Design Icons; verify the web app checks pass
+- [x] 6.1 Extend `src/lib/api.ts` with the request helper (JSON, CSRF header, `ApiError` with code) and the calls of the new endpoints; verify unit tests for the header and the error mapping
+- [x] 6.2 Add `AuthProvider`, `RequireAccount` and the route layout (pages before sign-in outside the shell, everything else behind the guard); verify unit tests for: anonymous visitor is led to the sign-in page and back, signed-in visitor of `/sign-in` lands on the start page, server not reachable offers "Try again"
+- [x] 6.3 Add the components `Input`, `Label`, `Alert`, `DropdownMenu` and `Dialog` in the style of the existing ones, with Material Design Icons; verify the web app checks pass
 
 ## 7. Web app: pages before sign-in
 
-- [ ] 7.1 Add `AuthLayout` and the sign-in page (password, passkey, OIDC button, link to register, version); verify unit tests for the scenarios of "Pages before sign-in" and the error messages for wrong credentials, too many attempts and unconfirmed address
-- [ ] 7.2 Add the registration page and the passkey offer after registration; verify unit tests for success with and without email delivery, address in use, short password
-- [ ] 7.3 Add the pages for "forgot password", setting a new password and confirming an email address; verify unit tests for each outcome, including the page without email delivery
+- [x] 7.1 Add `AuthLayout` and the sign-in page (password, passkey, OIDC button, link to register, version); verify unit tests for the scenarios of "Pages before sign-in" and the error messages for wrong credentials, too many attempts and unconfirmed address
+- [x] 7.2 Add the registration page and the passkey offer after registration; verify unit tests for success with and without email delivery, address in use, short password
+- [x] 7.3 Add the pages for "forgot password", setting a new password and confirming an email address; verify unit tests for each outcome, including the page without email delivery
 
 ## 8. Web app: inside the shell
 
-- [ ] 8.1 Show the account at the foot of the sidebar with the menu "Sign out", and the "Administration" entry for administrators only; verify unit tests for "Account in the sidebar" and "Navigation entries"
-- [ ] 8.2 Extend the settings page with "Profile", "Password", "Passkeys" and the OIDC section; verify unit tests for saving each, for the list of passkeys and for the sections that depend on configuration
-- [ ] 8.3 Add the administration page (accounts, reset link with copy button, registration switch); verify unit tests for the scenarios of the `administration` capability in the web app
+- [x] 8.1 Show the account at the foot of the sidebar with the menu "Sign out", and the "Administration" entry for administrators only; verify unit tests for "Account in the sidebar" and "Navigation entries"
+- [x] 8.2 Extend the settings page with "Profile", "Password", "Passkeys" and the OIDC section; verify unit tests for saving each, for the list of passkeys and for the sections that depend on configuration
+- [x] 8.3 Add the administration page (accounts, reset link with copy button, registration switch); verify unit tests for the scenarios of the `administration` capability in the web app
 
 ## 9. End-to-end and composition
 
-- [ ] 9.1 Give the end-to-end fixture a mocked session (signed in by default) and adapt the existing tests; add end-to-end tests for the sign-in page (look, glass, keyboard), the redirect to it and back, and the account menu; verify `npm run test:e2e` passes
+- [x] 9.1 Give the end-to-end fixture a mocked session (signed in by default) and adapt the existing tests; add end-to-end tests for the sign-in page (look, glass, keyboard), the redirect to it and back, and the account menu; verify `npm run test:e2e` passes
 - [ ] 9.2 Extend `scripts/smoke-test.sh`: without a session the API answers 401, registering through the frontend container signs in, the session cookie works for a protected endpoint, a changing request without the CSRF header is refused, signing out ends the session; verify the script passes against locally built images
 - [ ] 9.3 Run the whole flow once in a real browser against the running server and web app: register, set up a passkey with a virtual authenticator, sign out, sign in with the passkey, sign in with the password; record the result here
 

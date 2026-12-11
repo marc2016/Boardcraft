@@ -13,11 +13,11 @@ import { contrastRatio, measureContrast } from './pixels'
 const MINIMUM = 4.5
 
 /** Fails with a list of every text or icon below the minimum. */
-async function expectReadable(page: Page) {
+async function expectReadable(page: Page, atLeast = 4) {
   // Let transitions and the pop of the current entry come to rest first.
   await settled(page)
   const results = await measureContrast(page)
-  expect(results.length).toBeGreaterThan(3)
+  expect(results.length).toBeGreaterThanOrEqual(atLeast)
   const tooLow = results
     .filter((result) => result.ratio < MINIMUM)
     .map(
@@ -83,6 +83,44 @@ for (const screen of screens) {
         await look.prepare(page)
 
         await expectReadable(page)
+      })
+
+      test.describe('before signing in', () => {
+        test.use({ account: 'none' })
+
+        test('sign-in page: form on the card, version on the backdrop', async ({
+          page,
+        }) => {
+          await page.goto('/')
+          await expect(page.getByText('1.2.3')).toBeVisible()
+          await look.prepare(page)
+
+          await expectReadable(page)
+        })
+
+        test('registration page with its hints', async ({ page }) => {
+          await page.goto('/register')
+          await expect(page.getByLabel('Name')).toBeVisible()
+          await look.prepare(page)
+
+          await expectReadable(page)
+        })
+      })
+
+      test('account menu opened', async ({ page }) => {
+        await page.goto('/')
+        await expect(mainContent(page).getByText('Connected')).toBeVisible()
+        await look.prepare(page)
+        if (screen.viewport.width < 768) {
+          await page.getByRole('button', { name: 'Open navigation' }).click()
+        }
+        await page.getByRole('button', { name: /^Account:/ }).click()
+        await expect(
+          page.getByRole('menuitem', { name: 'Sign out' }),
+        ).toBeVisible()
+
+        // While the menu is open, it is all there is to read: its entry and the icon.
+        await expectReadable(page, 2)
       })
 
       test('page not found: text directly on the backdrop', async ({

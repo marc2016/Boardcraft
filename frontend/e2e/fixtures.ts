@@ -23,23 +23,70 @@ export const serverInfo = {
   commit: 'abcdef1234567890',
 }
 
+export const ada = {
+  id: '0b6f8a0e-0000-4000-8000-000000000001',
+  email: 'ada@example.com',
+  name: 'Ada Lovelace',
+  admin: false,
+  hasPassword: true,
+  oidcConnected: false,
+}
+
 type Options = {
   /** How the mocked backend answers `/api/info`. */
   server: 'connected' | 'unreachable'
+  /** Who is signed in when the test starts: an ordinary person, an administrator or nobody. */
+  account: 'user' | 'administrator' | 'none'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
+}
+
+/**
+ * Puts mocked answers in the place of the backend for one page. The mock
+ * remembers who is signed in, so that a test can sign in and out.
+ */
+export async function mockBackend(
+  page: Page,
+  { server = 'connected', account = 'user' }: Partial<Options> = {},
+) {
+  await page.route('**/api/info', (route) =>
+    server === 'connected'
+      ? route.fulfill({ json: serverInfo })
+      : route.abort('connectionrefused'),
+  )
+  const person = { ...ada, admin: account === 'administrator' }
+  let signedIn = account !== 'none'
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        account: signedIn ? person : null,
+        registrationOpen: true,
+        oidc: null,
+        emailDelivery: false,
+      },
+      headers: { 'Set-Cookie': 'XSRF-TOKEN=e2e-token; Path=/; SameSite=Lax' },
+    }),
+  )
+  await page.route('**/api/auth/sign-in', (route) => {
+    signedIn = true
+    return route.fulfill({ json: { account: person } })
+  })
+  await page.route('**/api/auth/sign-out', (route) => {
+    signedIn = false
+    return route.fulfill({ status: 204 })
+  })
+  await page.route('**/api/account/passkeys', (route) =>
+    route.fulfill({ json: [] }),
+  )
 }
 
 export const test = base.extend<Options>({
   server: ['connected', { option: true }],
   storedGlass: [null, { option: true }],
+  account: ['user', { option: true }],
 
-  page: async ({ page, server, storedGlass }, provide) => {
-    await page.route('**/api/info', (route) =>
-      server === 'connected'
-        ? route.fulfill({ json: serverInfo })
-        : route.abort('connectionrefused'),
-    )
+  page: async ({ page, server, storedGlass, account }, provide) => {
+    await mockBackend(page, { server, account })
     if (storedGlass) {
       // Once per tab, so that a reload keeps what the test changed since.
       await page.addInitScript(

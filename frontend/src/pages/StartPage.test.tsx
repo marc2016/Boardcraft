@@ -1,65 +1,37 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { renderAppAt as renderAt } from '@/test/render'
-
-function jsonResponse(body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
-}
+import { json, server } from '@/test/server'
 
 describe('start page', () => {
   it('shows the product name and the version reported by the server', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      jsonResponse({
-        name: 'Boardcraft',
-        version: '1.2.3',
-        commit: 'abcdef1234567890',
-      }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-
-    renderAt('/')
+    await renderAt('/')
 
     expect(
       screen.getByRole('heading', { name: 'Boardcraft' }),
     ).toBeInTheDocument()
     expect(await screen.findByText('1.2.3')).toBeInTheDocument()
     expect(screen.getByText('abcdef1')).toBeInTheDocument()
-    expect(fetchMock).toHaveBeenCalledWith('/api/info', expect.anything())
+    expect(server.requests('GET', '/api/info')).toHaveLength(1)
   })
 
-  it('still renders and says so when the server is not reachable', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
+  it('treats an error response as not reachable and can retry', async () => {
+    let answers = 0
+    server.on('GET', '/api/info', () =>
+      answers++ === 0
+        ? new Response('', { status: 503 })
+        : json({ name: 'Boardcraft', version: '1.2.3', commit: 'unknown' }),
+    )
 
-    renderAt('/')
-
+    await renderAt('/')
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Server not reachable',
     )
     expect(
       screen.getByRole('heading', { name: 'Boardcraft' }),
     ).toBeInTheDocument()
-  })
-
-  it('treats an error response as not reachable and can retry', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(new Response('', { status: 503 }))
-      .mockResolvedValueOnce(
-        jsonResponse({
-          name: 'Boardcraft',
-          version: '1.2.3',
-          commit: 'unknown',
-        }),
-      )
-    vi.stubGlobal('fetch', fetchMock)
-
-    renderAt('/')
-    await screen.findByRole('alert')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByText('1.2.3')).toBeInTheDocument()
@@ -68,10 +40,8 @@ describe('start page', () => {
 })
 
 describe('routing', () => {
-  it('shows a not-found page for unknown routes', () => {
-    vi.stubGlobal('fetch', vi.fn())
-
-    renderAt('/b/some-board-id')
+  it('shows a not-found page for unknown routes', async () => {
+    await renderAt('/b/some-board-id')
 
     expect(
       screen.getByRole('heading', { name: 'Page not found' }),
