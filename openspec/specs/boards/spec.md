@@ -1,0 +1,199 @@
+# boards Specification
+
+## Purpose
+
+Defines the boards a person has: the overview with tiles and preview pictures, creating, renaming and deleting boards, folders, search, the views of the overview and the trash.
+
+## Requirements
+
+### Requirement: Creating a board
+A signed-in user SHALL be able to create a board by giving it a name. The user becomes its owner. A name SHALL have 1 to 100 characters after surrounding whitespace is removed.
+
+#### Scenario: Board is created
+- **WHEN** a user creates a board named "Sprint planning"
+- **THEN** the board appears in the user's overview with that name and the user as owner
+
+#### Scenario: Created inside a folder
+- **WHEN** a user creates a board while a folder is open
+- **THEN** the board is filed in that folder
+
+#### Scenario: Name is missing or too long
+- **WHEN** a user tries to create a board with an empty name or one longer than 100 characters
+- **THEN** no board is created and the user is told that the name is not valid
+
+### Requirement: Overview of boards
+The web app SHALL show a signed-in user the boards they are a member of as tiles at the application root. A tile SHALL show a preview of the board on top and below it the name, the owner when that is another person, and when the board was last worked on. The preview is a picture of the board's elements as they were when somebody last worked on it. Boards are ordered by last work, newest first. Activating a tile opens the board.
+
+#### Scenario: Own and shared boards
+- **WHEN** a user who owns one board and is a member of another person's board opens the overview
+- **THEN** both boards are shown as tiles, and the tile of the other person's board names its owner
+
+#### Scenario: No boards yet
+- **WHEN** a user without boards opens the overview
+- **THEN** it says that there are no boards yet and offers to create one
+
+#### Scenario: Boards of others stay hidden
+- **WHEN** a user opens the overview
+- **THEN** no board is shown that the user is not a member of
+
+#### Scenario: Placeholder preview
+- **WHEN** a board has no content yet
+- **THEN** its tile shows a placeholder in the preview area
+
+#### Scenario: Preview of a board with content
+- **WHEN** somebody has drawn on a board and a member opens the overview afterwards
+- **THEN** the tile shows a picture of what was drawn
+
+#### Scenario: Preview is for members only
+- **WHEN** a user who is not a member asks for the preview of a board
+- **THEN** the answer is "not found"
+
+#### Scenario: Opening a board
+- **WHEN** a user activates a tile
+- **THEN** the page of that board is shown at an address of its own
+
+### Requirement: Views of the overview
+The overview SHALL offer the views "All boards", "Recent" and "Shared with me". "Recent" shows the boards the user opened, latest first, at most 12. "Shared with me" shows the boards owned by others. Both ignore folders.
+
+#### Scenario: Recent
+- **WHEN** a user opens two boards one after the other and then opens "Recent"
+- **THEN** both are listed, the one opened last first
+
+#### Scenario: Never opened
+- **WHEN** a user has a board they never opened
+- **THEN** it is not listed under "Recent"
+
+#### Scenario: Shared with me
+- **WHEN** a user opens "Shared with me"
+- **THEN** only boards owned by other people are listed, including those the user filed in a folder
+
+### Requirement: Search
+The overview SHALL have a search field that narrows the boards of the current view to those whose name contains the typed text, ignoring letter case. In "All boards" the search SHALL include boards inside folders.
+
+#### Scenario: Narrowing by name
+- **WHEN** a user types "plan" into the search field
+- **THEN** only boards whose name contains "plan" in any letter case are shown
+
+#### Scenario: Board in a folder is found
+- **WHEN** a user searches in "All boards" for a board that lies in a folder
+- **THEN** the board is shown
+
+#### Scenario: Nothing found
+- **WHEN** no board matches the typed text
+- **THEN** the overview says that no board matches
+
+### Requirement: Folders
+A user SHALL be able to create, rename and delete folders and to move boards into and out of them. Folders are personal: they are visible only to the user who made them, and where one member files a board does not affect the others. Folders hold boards only. In "All boards", folders are shown as tiles before the boards that are in no folder, and opening one shows its boards.
+
+#### Scenario: Creating a folder
+- **WHEN** a user creates a folder named "Clients"
+- **THEN** it appears as a tile in "All boards"
+
+#### Scenario: Moving a board into a folder
+- **WHEN** a user moves a board into the folder "Clients"
+- **THEN** the board is shown inside the folder and no longer at the top level
+- **AND** the folder's tile shows how many boards it holds
+
+#### Scenario: Filing is personal
+- **WHEN** one member moves a shared board into one of their folders
+- **THEN** the board stays where it was for every other member
+
+#### Scenario: Moving back
+- **WHEN** a user moves a board out of its folder
+- **THEN** the board is shown at the top level again
+
+#### Scenario: Deleting a folder keeps its boards
+- **WHEN** a user deletes a folder that holds boards
+- **THEN** the folder is gone and its boards are shown at the top level
+
+#### Scenario: Folder of another person
+- **WHEN** a user tries to rename, delete or file a board into a folder of another person
+- **THEN** the request is refused
+
+### Requirement: Board menu
+Every board tile SHALL have a menu, opened by a button with three dots, with the entries "Rename" (for owner and editors), "Move to folder", "Settings" and, for the owner, "Delete", or for other members "Leave board". The menu SHALL be usable with the keyboard.
+
+#### Scenario: Menu of the owner
+- **WHEN** the owner opens the menu of a board
+- **THEN** it offers "Rename", "Move to folder", "Settings" and "Delete"
+
+#### Scenario: Menu of a viewer
+- **WHEN** a viewer opens the menu of a board
+- **THEN** it offers "Move to folder", "Settings" and "Leave board", and neither "Rename" nor "Delete"
+
+#### Scenario: Keyboard
+- **WHEN** a user moves to the menu button with the keyboard and opens it
+- **THEN** the entries can be reached and activated with the keyboard
+
+### Requirement: Renaming a board
+The owner and editors of a board SHALL be able to rename it. The new name is shown to all members.
+
+#### Scenario: Editor renames
+- **WHEN** an editor renames a board
+- **THEN** every member sees the new name
+
+#### Scenario: Viewer cannot rename
+- **WHEN** a viewer tries to rename a board
+- **THEN** the request is refused and the name stays
+
+### Requirement: Trash
+Deleting a board SHALL move it to the trash of its owner. A board in the trash is not shown to any member and cannot be opened. The owner SHALL be able to restore it, which brings it back for all members as it was, or delete it for good. Boards are deleted for good automatically 30 days after they were moved to the trash. Only the owner can delete a board.
+
+#### Scenario: Deleting
+- **WHEN** the owner deletes a board
+- **THEN** it disappears from the overview of every member and appears in the owner's view "Trash"
+- **AND** the trash says when it will be deleted for good
+
+#### Scenario: Opening a deleted board
+- **WHEN** a member opens the address of a board that is in the trash
+- **THEN** "Board not found" is shown
+
+#### Scenario: Restoring
+- **WHEN** the owner restores a board from the trash
+- **THEN** it is shown in the overview of every member again, with its members and name unchanged
+
+#### Scenario: Deleting for good
+- **WHEN** the owner deletes a board in the trash for good and confirms
+- **THEN** the board is gone and cannot be restored
+
+#### Scenario: Automatic deletion
+- **WHEN** a board has been in the trash for more than 30 days
+- **THEN** it is deleted for good without anyone acting
+
+#### Scenario: Member who is not the owner
+- **WHEN** an editor or viewer tries to delete a board
+- **THEN** the request is refused
+
+#### Scenario: Trash of another person
+- **WHEN** a user opens "Trash"
+- **THEN** only boards the user owns are listed
+
+### Requirement: Page of a board
+Every board SHALL have a page at an address of its own that only its members can open. The page SHALL show the board screen with the board's canvas.
+
+#### Scenario: Member opens a board
+- **WHEN** a member opens the address of a board
+- **THEN** the board screen with the board's elements, its name and a "Share" button is shown
+
+#### Scenario: Not a member
+- **WHEN** a signed-in user opens the address of a board they are not a member of, or of a board that does not exist
+- **THEN** "Board not found" is shown, the same in both cases
+
+#### Scenario: Address opened directly
+- **WHEN** a member opens or reloads the address of a board directly
+- **THEN** the board screen is shown
+
+### Requirement: Board details
+The server SHALL record for every board when it was created, when and by whom it was last worked on, and when and by whom it was last opened. Creating and renaming a board count as work on it. Opening the page of a board counts as opening it; looking at its settings does not.
+
+#### Scenario: After creating
+- **WHEN** a user creates a board
+- **THEN** its details name the time of creation and the user as the one who last worked on it
+
+#### Scenario: Opened by a member
+- **WHEN** a member opens the page of a board
+- **THEN** its details name that member as the one who was last on it, and the time
+
+#### Scenario: Settings do not count
+- **WHEN** a member opens the settings of a board without opening the board
+- **THEN** the details still name whoever opened the board before

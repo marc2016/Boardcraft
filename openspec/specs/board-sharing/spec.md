@@ -1,0 +1,180 @@
+# board-sharing Specification
+
+## Purpose
+
+Defines who may reach a board: the roles owner, editor and viewer, adding and removing members, invite links that carry a role and can be revoked, and what each role is allowed to do.
+
+## Requirements
+
+### Requirement: Roles
+Every member of a board SHALL have exactly one role: owner, editor or viewer. A board has exactly one owner, the user who created it. The owner may do everything; editors may change the board; viewers may only look at it. The owner's role cannot be changed and the owner cannot be removed.
+
+#### Scenario: Creator is owner
+- **WHEN** a user creates a board
+- **THEN** the user is its only member, with the role owner
+
+#### Scenario: Owner is fixed
+- **WHEN** anyone tries to change the role of the owner or to remove the owner
+- **THEN** the request is refused
+
+### Requirement: Access requires membership
+The server SHALL answer requests about a board only for its members. For everyone else it SHALL answer as if the board did not exist. Administrators of the instance have no access to boards they are not a member of.
+
+#### Scenario: Not a member
+- **WHEN** a signed-in user who is not a member requests a board, its members or its links
+- **THEN** the answer is "not found", the same as for a board that does not exist
+
+#### Scenario: Not signed in
+- **WHEN** a request about a board arrives without a signed-in user
+- **THEN** it is refused as not signed in
+
+#### Scenario: Administrator
+- **WHEN** an administrator who is not a member requests a board
+- **THEN** the answer is "not found"
+
+#### Scenario: Role too low
+- **WHEN** a member requests something their role does not allow
+- **THEN** the request is refused and nothing changes
+
+### Requirement: Adding members directly
+The owner SHALL be able to add a person as editor or viewer by the email address of the person's account. The board then appears in that person's overview.
+
+#### Scenario: Adding an editor
+- **WHEN** the owner adds the email address of an existing account as editor
+- **THEN** the person is listed as a member with the role editor
+- **AND** the board appears in the person's overview and under "Shared with me"
+
+#### Scenario: No such account
+- **WHEN** the owner adds an email address that no account has
+- **THEN** nobody is added, and the owner is told that there is no account with this address and that an invite link can be sent instead
+
+#### Scenario: Already a member
+- **WHEN** the owner adds a person who is already a member
+- **THEN** nothing changes and the owner is told so
+
+#### Scenario: Not the owner
+- **WHEN** an editor or viewer tries to add a member
+- **THEN** the request is refused
+
+### Requirement: Changing and removing members
+The owner SHALL be able to change a member's role between editor and viewer and to remove a member. A removed person no longer sees the board. Every member except the owner SHALL be able to leave a board.
+
+#### Scenario: Changing a role
+- **WHEN** the owner changes a member from editor to viewer
+- **THEN** the member can no longer rename the board
+
+#### Scenario: Removing a member
+- **WHEN** the owner removes a member
+- **THEN** the board disappears from that person's overview, and its address shows "Board not found" to them
+
+#### Scenario: Leaving
+- **WHEN** a viewer leaves a board
+- **THEN** the board disappears from the viewer's overview and the viewer is no longer listed as a member
+
+#### Scenario: Removing somebody else
+- **WHEN** an editor tries to remove another member
+- **THEN** the request is refused
+
+### Requirement: Invite links
+The owner SHALL be able to create an invite link for the role editor and one for the role viewer. The owner SHALL be able to see and copy an existing link again and to revoke it. A link SHALL be an address under the public address of the instance that cannot be guessed.
+
+#### Scenario: Creating a link
+- **WHEN** the owner creates an invite link for the role editor
+- **THEN** the link is shown and can be copied
+
+#### Scenario: Link stays available
+- **WHEN** the owner opens the board settings again later
+- **THEN** the existing link is shown again, with its role and the day it was created
+
+#### Scenario: One link per role
+- **WHEN** the owner asks for an editor link while one exists
+- **THEN** the existing link is returned and no second one is created
+
+#### Scenario: Not the owner
+- **WHEN** an editor or viewer requests the board's details
+- **THEN** the answer contains no invite links
+- **AND** a request by them to create or revoke one is refused
+
+### Requirement: Joining through an invite link
+A person who opens an invite link SHALL have to be signed in. The web app SHALL then show which board the link invites to, who owns it and with which role, and a button to join. Joining makes the person a member with the link's role. Opening the link alone SHALL change nothing.
+
+#### Scenario: Joining
+- **WHEN** a signed-in user who is not a member opens an editor link and activates "Join board"
+- **THEN** the user is a member with the role editor and the board is opened
+
+#### Scenario: Not signed in
+- **WHEN** a person who is not signed in opens an invite link
+- **THEN** the sign-in page is shown, and after signing in or registering the invitation is shown
+
+#### Scenario: Opening without joining
+- **WHEN** a signed-in user opens an invite link and leaves without activating "Join board"
+- **THEN** the user is not a member
+
+#### Scenario: Already a member
+- **WHEN** a member opens a link whose role is not higher than their own
+- **THEN** the page says that they are already a member and offers to open the board, and their role stays
+
+#### Scenario: Higher role
+- **WHEN** a viewer joins through an editor link
+- **THEN** the viewer becomes editor
+
+### Requirement: Revoking an invite link
+Revoking an invite link SHALL stop it from working at once. People who joined through it stay members until the owner removes them. A link of a board in the trash does not work.
+
+#### Scenario: Revoked link
+- **WHEN** the owner revokes a link and a person opens it afterwards
+- **THEN** the person is told that the link is no longer valid and does not become a member
+
+#### Scenario: Earlier joiners stay
+- **WHEN** the owner revokes a link through which a person joined
+- **THEN** that person is still a member
+
+#### Scenario: Board in the trash
+- **WHEN** a person opens the invite link of a board that is in the trash
+- **THEN** the person is told that the link is no longer valid
+
+#### Scenario: Unknown link
+- **WHEN** a person opens an invite address that was never issued
+- **THEN** the person is told that the link is no longer valid
+
+### Requirement: Board settings dialog
+The web app SHALL show the settings of one board in a dialog over the current page, opened from the board menu and from the "Share" button on the board. For every member it SHALL show the name, the members with their roles, when the board was created, when and by whom it was last worked on, and when and by whom it was last opened.
+
+#### Scenario: Opened from the tile menu
+- **WHEN** a member activates "Settings" in the menu of a board
+- **THEN** the dialog shows the board's name, its members with their roles and its details, and the overview stays behind it
+
+#### Scenario: Opened from the board
+- **WHEN** a member activates "Share" on the page of a board
+- **THEN** the same dialog is shown
+
+#### Scenario: Details
+- **WHEN** the dialog is shown
+- **THEN** it names the day the board was created, who last worked on it and when, and who last opened it and when
+
+#### Scenario: Closing
+- **WHEN** the user presses Escape or activates the close button
+- **THEN** the dialog closes and focus returns to where it was opened from
+
+### Requirement: Board settings are graded by role
+The board settings dialog SHALL offer only what the user's role allows. Viewers see everything and change nothing. Editors can rename the board. The owner can additionally add members, change their roles, remove them, create and revoke invite links, and delete the board. Email addresses of members SHALL be shown to the owner only.
+
+#### Scenario: Viewer
+- **WHEN** a viewer opens the dialog
+- **THEN** the name is shown as text, and there are no controls for members, links or deleting
+
+#### Scenario: Editor
+- **WHEN** an editor opens the dialog
+- **THEN** the name can be changed, and there are no controls for members, links or deleting
+
+#### Scenario: Owner
+- **WHEN** the owner opens the dialog
+- **THEN** it offers adding a member, a role control and "Remove" for every other member, the invite links, and "Delete board"
+
+#### Scenario: Email addresses
+- **WHEN** a member who is not the owner opens the dialog
+- **THEN** the members are listed by name without their email addresses
+
+#### Scenario: Invite link exists
+- **WHEN** the owner opens the dialog of a board that has an invite link
+- **THEN** the link is shown with its role, a button to copy it and a button to revoke it

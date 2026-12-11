@@ -1,0 +1,101 @@
+# whiteboard-collaboration Specification
+
+## Purpose
+
+Defines how several people work on one board at the same time: the live connection and who may open it, how changes are stored and passed on, presence with pointers and selections, and what happens when the connection is lost or a role changes.
+
+## Requirements
+
+### Requirement: Live connection for members only
+The server SHALL offer one live connection per board that only signed-in members of that board can open, and only from the instance's own address. What a connection may send SHALL follow the member's role: viewers receive everything and change nothing.
+
+#### Scenario: Member connects
+- **WHEN** a member opens the connection of a board
+- **THEN** the server sends the board's elements, its name and background, the member's role and who else is present
+
+#### Scenario: Not a member
+- **WHEN** a signed-in user opens the connection of a board they are not a member of, of a board in the trash or of a board that does not exist
+- **THEN** the connection is refused as "not found", the same in all cases
+
+#### Scenario: Not signed in
+- **WHEN** a request without a session opens the connection
+- **THEN** it is refused as "not signed in"
+
+#### Scenario: Other origin
+- **WHEN** a page from another address opens the connection with a member's cookies
+- **THEN** the connection is refused
+
+#### Scenario: Viewer tries to change
+- **WHEN** the connection of a viewer sends a change
+- **THEN** the server refuses it, stores nothing and sends nothing to the others
+
+### Requirement: Changes reach everybody on the board
+A change that the server accepted SHALL be sent to every connection of that board, and everybody SHALL end with the same elements.
+
+#### Scenario: Seeing each other's changes
+- **WHEN** two people have a board open and one adds, moves or deletes an element
+- **THEN** the other sees it without reloading
+
+#### Scenario: Same element, same moment
+- **WHEN** two people change the same element at the same moment
+- **THEN** both end with the state of the change that reached the server last
+
+#### Scenario: Own gesture is not disturbed
+- **WHEN** a person is dragging an element and another person's change to it arrives
+- **THEN** the element stays under the first person's pointer, and their change counts when they finish
+
+### Requirement: Deleted elements stay deleted
+A deleted element SHALL not come back through a change that was made without knowing of the deletion. Only undoing the deletion restores it.
+
+#### Scenario: Late change
+- **WHEN** one person deletes an element while another person's change to it is under way
+- **THEN** the element is gone for both
+
+#### Scenario: Undo restores
+- **WHEN** the person who deleted the element activates "Undo"
+- **THEN** the element is back for both
+
+### Requirement: Access changes act on open boards
+When a member is removed, leaves or loses the session, or when the board is moved to the trash, their open connection SHALL end. When a role changes, the open board SHALL follow without reloading.
+
+#### Scenario: Removed while on the board
+- **WHEN** the owner removes a member who has the board open
+- **THEN** the member's board closes with "Board not found" and receives no further changes
+
+#### Scenario: Role changed while on the board
+- **WHEN** the owner turns an editor who has the board open into a viewer
+- **THEN** the editing tools disappear for that person and their changes are refused
+
+#### Scenario: Board renamed or background changed
+- **WHEN** somebody renames an open board or changes its background
+- **THEN** everybody on it sees the new name or background
+
+### Requirement: Presence
+Everybody on a board SHALL see who else is on it: a list of the people present, their pointers with name and colour, and what they have selected. None of this is stored. A person SHALL keep the same colour on every visit unless somebody present already has it.
+
+#### Scenario: Presence list
+- **WHEN** a second person opens a board
+- **THEN** both see each other in the list of people present, each person once however many tabs they have open
+
+#### Scenario: Live pointer
+- **WHEN** a person moves the pointer over the board
+- **THEN** the others see a pointer with that person's name and colour at the same place of the board, whatever their own view shows
+
+#### Scenario: Pointer rests or leaves
+- **WHEN** a person does not move the pointer for 10 seconds, or closes the board
+- **THEN** the pointer fades, or disappears together with the entry in the list
+
+#### Scenario: Remote selection
+- **WHEN** a person selects elements
+- **THEN** the others see these elements framed in that person's colour
+
+### Requirement: Working through a lost connection
+The board SHALL stay usable when the connection is lost: it says that it is reconnecting, keeps the person's changes, and sends them when the connection is back.
+
+#### Scenario: Connection lost and found
+- **WHEN** the connection drops, the person adds an element, and the connection returns
+- **THEN** the board showed that it was reconnecting, the element is kept, and the others see it afterwards
+
+#### Scenario: Catching up
+- **WHEN** others changed the board while a person was disconnected
+- **THEN** the person sees their changes after reconnecting
