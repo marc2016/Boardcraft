@@ -56,6 +56,11 @@ public class AccountSecurityContextRepository implements SecurityContextReposito
             session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, account.getName());
             return;
         }
+        if (authentication != null) {
+            // Another kind of authentication, such as the OIDC provider's answer on its way
+            // through the filter chain, never becomes the signed-in state and never ends one.
+            return;
+        }
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.removeAttribute(ACCOUNT_ID);

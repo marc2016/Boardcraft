@@ -17,7 +17,6 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.ClientRegistrations;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.stereotype.Component;
 
 import app.boardcraft.accounts.Account;
@@ -113,8 +112,8 @@ public class OidcSignIn implements ClientRegistrationRepository {
             .loginPage("/sign-in")
             .authorizationEndpoint((endpoint) -> endpoint.baseUri("/api/auth/oidc/authorize"))
             .redirectionEndpoint((endpoint) -> endpoint.baseUri(CALLBACK_PATH))
-            // The provider's token never becomes the signed-in state; succeeded() establishes that.
-            .securityContextRepository(new RequestAttributeSecurityContextRepository())
+            // The provider's token does not become the signed-in state (see
+            // AccountSecurityContextRepository); succeeded() establishes that.
             .successHandler(this::succeeded)
             .failureHandler((request, response, ex) -> {
                 log.warn("Sign-in through the OIDC provider failed: {}", ex.getMessage());

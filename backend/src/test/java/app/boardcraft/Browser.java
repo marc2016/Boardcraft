@@ -77,8 +77,8 @@ final class Browser {
     }
 
     /** A changing request as another site could forge it: with the cookies, without the token header. */
-    Response postWithoutCsrfToken(String path, Object body) {
-        return send(request(path).header("Content-Type", "application/json").POST(json(body)));
+    Response postWithoutCsrfToken(String path, Object body, String... headers) {
+        return send(request(path, headers).header("Content-Type", "application/json").POST(json(body)));
     }
 
     Optional<String> cookie(String name) {
@@ -94,6 +94,8 @@ final class Browser {
     void setCookie(String name, String value) {
         HttpCookie cookie = new HttpCookie(name, value);
         cookie.setPath("/");
+        // Version 1, the default of this class, would be sent as $Version="1"; name="value".
+        cookie.setVersion(0);
         this.cookies.getCookieStore().add(uri("/"), cookie);
     }
 

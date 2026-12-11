@@ -2,10 +2,13 @@ package app.boardcraft;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
@@ -51,6 +54,180 @@ class EnvironmentConfigurationTests {
         variables.put("SPRING_DATASOURCE_URL", "jdbc:postgresql://localhost:" + findFreePort() + "/boardcraft");
         assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
         assertThat(output).contains("APPLICATION FAILED TO START").contains("could not connect to its database");
+    }
+
+    // ---- The public address ---------------------------------------------------
+
+    @Test
+    void cookiesAreRestrictedToHttpsWhenThePublicAddressUsesIt() {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_BASE_URL", "https://boards.example.com/");
+        try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+            forgetAccounts(context);
+            Browser browser = new Browser(TestApplication.port(context));
+
+            List<String> tokenCookie = browser.get("/api/session").setCookies();
+            assertThat(tokenCookie).anySatisfy(
+                    (cookie) -> assertThat(cookie).startsWith("XSRF-TOKEN=").contains("Secure").contains("SameSite=Lax"));
+            // Java's cookie store does not return a "Secure" cookie over http, so the token is repeated by hand.
+            String token = tokenCookie.stream()
+                .filter((cookie) -> cookie.startsWith("XSRF-TOKEN="))
+                .map((cookie) -> cookie.substring("XSRF-TOKEN=".length(), cookie.indexOf(';')))
+                .findFirst()
+                .orElseThrow();
+            Browser.Response registered = browser.postWithoutCsrfToken("/api/auth/register",
+                    Map.of("email", "unique-https@example.com", "name", "Ada", "password", "correct horse battery"),
+                    "Cookie", "XSRF-TOKEN=" + token, "X-XSRF-TOKEN", token);
+
+            assertThat(registered.status()).isEqualTo(201);
+            assertThat(registered.setCookies()).anySatisfy((cookie) -> assertThat(cookie)
+                .startsWith("BOARDCRAFT_SESSION=")
+                .contains("Secure")
+                .contains("HttpOnly")
+                .contains("SameSite=Lax"));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "boards.example.com", "ftp://boards.example.com", "https://boards.example.com/boardcraft",
+            "https://user@boards.example.com", "https://" })
+    void failsToStartWithAPublicAddressItCannotUse(String address, CapturedOutput output) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_BASE_URL", address);
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START").contains("BOARDCRAFT_BASE_URL");
+    }
+
+    // ---- Sessions and settings live in the database -----------------------------
+
+    @Test
+    void aRestartKeepsSessionsAndTheRegistrationSetting() {
+        Browser browser;
+        String sessionCookie;
+        try (ConfigurableApplicationContext context = TestApplication.start(TestApplication.environmentFor(postgres))) {
+            forgetAccounts(context);
+            browser = new Browser(TestApplication.port(context));
+            assertThat(browser
+                .post("/api/auth/register",
+                        Map.of("email", "admin@example.com", "name", "Admin", "password", "correct horse battery"))
+                .status()).isEqualTo(201);
+            assertThat(browser.put("/api/admin/settings", Map.of("registrationOpen", false)).status()).isEqualTo(200);
+            sessionCookie = browser.cookie("BOARDCRAFT_SESSION").orElseThrow();
+        }
+
+        try (ConfigurableApplicationContext context = TestApplication.start(TestApplication.environmentFor(postgres))) {
+            Browser afterRestart = new Browser(TestApplication.port(context));
+            afterRestart.setCookie("BOARDCRAFT_SESSION", sessionCookie);
+
+            Browser.Response session = afterRestart.get("/api/session");
+            assertThat(session.<String>read("$.account.email")).isEqualTo("admin@example.com");
+            assertThat(session.<Boolean>read("$.registrationOpen")).isFalse();
+            forgetAccounts(context);
+        }
+    }
+
+    /** The tests of this class share one database; accounts and settings of one must not reach the next. */
+    private static void forgetAccounts(ConfigurableApplicationContext context) {
+        context.getBean(JdbcTemplate.class).update("TRUNCATE accounts, instance_settings, spring_session CASCADE");
+    }
+
+    // ---- Optional parts ---------------------------------------------------------
+
+    @Test
+    void withoutOptionalSettingsNeitherOidcNorEmailIsOffered() {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        // As a Compose file passes them on when the operator set nothing.
+        for (String name : List.of("BOARDCRAFT_OIDC_ISSUER", "BOARDCRAFT_OIDC_CLIENT_ID",
+                "BOARDCRAFT_OIDC_CLIENT_SECRET", "BOARDCRAFT_OIDC_NAME", "BOARDCRAFT_SMTP_HOST",
+                "BOARDCRAFT_SMTP_PORT", "BOARDCRAFT_SMTP_USERNAME", "BOARDCRAFT_SMTP_PASSWORD",
+                "BOARDCRAFT_SMTP_SECURITY", "BOARDCRAFT_MAIL_FROM")) {
+            variables.put(name, "");
+        }
+        try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+            Browser.Response session = new Browser(TestApplication.port(context)).get("/api/session");
+
+            assertThat(session.<Object>read("$.oidc")).isNull();
+            assertThat(session.<Boolean>read("$.emailDelivery")).isFalse();
+        }
+    }
+
+    @Test
+    void offersOidcAndEmailWhenBothAreConfiguredByEnvironmentVariables() {
+        try (FakeOidcProvider provider = new FakeOidcProvider()) {
+            Map<String, Object> variables = TestApplication.environmentFor(postgres);
+            variables.put("BOARDCRAFT_OIDC_ISSUER", provider.issuer());
+            variables.put("BOARDCRAFT_OIDC_CLIENT_ID", FakeOidcProvider.CLIENT_ID);
+            variables.put("BOARDCRAFT_OIDC_CLIENT_SECRET", FakeOidcProvider.CLIENT_SECRET);
+            variables.put("BOARDCRAFT_OIDC_NAME", "Example Corp");
+            variables.put("BOARDCRAFT_SMTP_HOST", "mail.example.com");
+            variables.put("BOARDCRAFT_MAIL_FROM", "Boardcraft <boardcraft@example.com>");
+            try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+                Browser.Response session = new Browser(TestApplication.port(context)).get("/api/session");
+
+                assertThat(session.<String>read("$.oidc.name")).isEqualTo("Example Corp");
+                assertThat(session.<Boolean>read("$.emailDelivery")).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void theButtonOfTheProviderHasADefaultLabel() {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_OIDC_ISSUER", "https://id.example.com");
+        variables.put("BOARDCRAFT_OIDC_CLIENT_ID", "boardcraft");
+        variables.put("BOARDCRAFT_OIDC_CLIENT_SECRET", "secret");
+        try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+            assertThat(new Browser(TestApplication.port(context)).get("/api/session").<String>read("$.oidc.name"))
+                .isEqualTo("Single sign-on");
+        }
+    }
+
+    @Test
+    void startsWhileTheOidcProviderIsNotReachableAndSaysSoOnlyWhenItIsUsed() throws IOException {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_OIDC_ISSUER", "http://localhost:" + findFreePort());
+        variables.put("BOARDCRAFT_OIDC_CLIENT_ID", "boardcraft");
+        variables.put("BOARDCRAFT_OIDC_CLIENT_SECRET", "secret");
+        try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+            Browser browser = new Browser(TestApplication.port(context));
+
+            assertThat(browser.get("/api/info").status()).isEqualTo(200);
+            Browser.Response start = browser.get("/api/auth/oidc/start");
+            assertThat(start.status()).isEqualTo(302);
+            assertThat(start.location()).isEqualTo("http://localhost:8080/sign-in?error=oidc_unavailable");
+        }
+    }
+
+    @Test
+    void failsToStartWithAnIncompleteOidcConfiguration(CapturedOutput output) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_OIDC_ISSUER", "https://id.example.com");
+        variables.put("BOARDCRAFT_OIDC_CLIENT_SECRET", "");
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START")
+            .contains("BOARDCRAFT_OIDC_CLIENT_ID and BOARDCRAFT_OIDC_CLIENT_SECRET");
+    }
+
+    @Test
+    void failsToStartWithAMailServerButNoSenderAddress(CapturedOutput output) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_SMTP_HOST", "mail.example.com");
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START").contains("BOARDCRAFT_MAIL_FROM");
+    }
+
+    @Test
+    void failsToStartWithAnUnknownKindOfMailEncryption(CapturedOutput output) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_SMTP_HOST", "mail.example.com");
+        variables.put("BOARDCRAFT_MAIL_FROM", "boardcraft@example.com");
+        variables.put("BOARDCRAFT_SMTP_SECURITY", "ssl3");
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START").contains("BOARDCRAFT_SMTP_SECURITY");
     }
 
     private static int findFreePort() throws IOException {

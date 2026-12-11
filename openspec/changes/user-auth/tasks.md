@@ -4,33 +4,33 @@
 
 ## 1. Server: foundation
 
-- [ ] 1.1 Add the dependencies (Spring Security, OAuth2 client, WebAuthn, Spring Session JDBC, mail, validation; GreenMail for tests) to `backend/pom.xml`; verify the project compiles
-- [ ] 1.2 Add the migration `V2__accounts.sql` with `accounts`, `passkeys`, `account_tokens`, `sign_in_failures`, `instance_settings` and the Spring Session tables; verify the migration test sees version 2 applied to an empty database
-- [ ] 1.3 Add the settings (`BOARDCRAFT_BASE_URL`, OIDC, SMTP, sender address) as validated configuration properties with a failure analyzer; verify tests for: defaults, empty values count as unset, invalid base URL, incomplete OIDC and SMTP without sender each stop the start with a message naming the setting
-- [ ] 1.4 Configure the security filter chain: public and protected paths, 401 and 403 as JSON, CSRF with cookie and header, sessions in the database with the cookie attributes of the design, client address from forwarding headers; verify tests for: 401 without a session, `/api/info` and the health endpoint public, 403 without the CSRF header, paths outside `/api` still 404
+- [x] 1.1 Add the dependencies (Spring Security, OAuth2 client, WebAuthn, Spring Session JDBC, mail; GreenMail for tests) to `backend/pom.xml`; verify the project compiles
+- [x] 1.2 Add the migration `V2__accounts.sql` with `accounts`, `passkeys`, `account_tokens`, `sign_in_failures`, `instance_settings` and the Spring Session tables; verify the migration test sees version 2 applied to an empty database
+- [x] 1.3 Add the settings (`BOARDCRAFT_BASE_URL`, OIDC, SMTP, sender address) as validated configuration properties with a failure analyzer; verify tests for: defaults, empty values count as unset, invalid base URL, incomplete OIDC and SMTP without sender each stop the start with a message naming the setting
+- [x] 1.4 Configure the security filter chain: public and protected paths, 401 and 403 as JSON, CSRF with cookie and header, sessions in the database with the cookie attributes of the design, client address from forwarding headers; verify tests for: 401 without a session, `/api/info` and the health endpoint public, 403 without the CSRF header, paths outside `/api` still 404
 
 ## 2. Server: accounts and sign-in
 
-- [ ] 2.1 Implement registration (`POST /api/auth/register`), the first-account rule and `GET /api/session`; verify tests for the scenarios of "Registration with email and password" and "The first account becomes administrator"
-- [ ] 2.2 Implement password sign-in and sign-out with the single `SignInService`; verify tests for "Sign-in with email and password" and "Signed-in state", including that a session survives a restart of the application context
-- [ ] 2.3 Implement the limit on failed sign-ins; verify tests for "Protection against guessing passwords" with a clock the test controls
-- [ ] 2.4 Implement the account endpoints for name, email address and password, ending the other sessions on a password change; verify tests for "Managing the own account" without email delivery
+- [x] 2.1 Implement registration (`POST /api/auth/register`), the first-account rule and `GET /api/session`; verify tests for the scenarios of "Registration with email and password" and "The first account becomes administrator"
+- [x] 2.2 Implement password sign-in and sign-out with the single `SignInService`; verify tests for "Sign-in with email and password" and "Signed-in state", including that a session survives a restart of the application context
+- [x] 2.3 Implement the limit on failed sign-ins; verify tests for "Protection against guessing passwords" with a clock the test controls
+- [x] 2.4 Implement the account endpoints for name, email address and password, ending the other sessions on a password change; verify tests for "Managing the own account" without email delivery
 
 ## 3. Server: links and email
 
-- [ ] 3.1 Implement tokens (hashed, single use, expiry, newer replaces older) and the mail sender that exists only when configured; verify a test that the database holds no token in plain text
-- [ ] 3.2 Implement password reset by email and its confirmation, ending all sessions; verify tests for "Password reset" with GreenMail, including the same answer for an unknown address
-- [ ] 3.3 Implement email confirmation at registration, on sign-in and for a changed address; verify tests for "Email address confirmation when email delivery is configured" and the email scenario of "Managing the own account"
+- [x] 3.1 Implement tokens (hashed, single use, expiry, newer replaces older) and the mail sender that exists only when configured; verify a test that the database holds no token in plain text
+- [x] 3.2 Implement password reset by email and its confirmation, ending all sessions; verify tests for "Password reset" with GreenMail, including the same answer for an unknown address
+- [x] 3.3 Implement email confirmation at registration, on sign-in and for a changed address; verify tests for "Email address confirmation when email delivery is configured" and the email scenario of "Managing the own account"
 
 ## 4. Server: passkeys and OIDC
 
-- [ ] 4.1 Implement the passkey repositories on the `passkeys` table and the endpoints to add, list and remove passkeys; verify tests with a software authenticator for "Adding a passkey" and "Removed passkey"
-- [ ] 4.2 Implement passkey sign-in; verify tests for "Signing in with a passkey" and "Passkey is not affected" by the limit
-- [ ] 4.3 Implement the optional OIDC sign-in with the four outcomes of the design, and connecting and disconnecting in the account; verify tests against a provider inside the test for all scenarios of the two OIDC requirements, and that the endpoints do not exist without configuration
+- [x] 4.1 Implement the passkey repositories on the `passkeys` table and the endpoints to add, list and remove passkeys; verify tests with a software authenticator for "Adding a passkey" and "Removed passkey"
+- [x] 4.2 Implement passkey sign-in; verify tests for "Signing in with a passkey" and "Passkey is not affected" by the limit
+- [x] 4.3 Implement the optional OIDC sign-in with the four outcomes of the design, and connecting and disconnecting in the account; verify tests against a provider inside the test for all scenarios of the two OIDC requirements, and that the endpoints do not exist without configuration
 
 ## 5. Server: administration
 
-- [ ] 5.1 Implement the list of accounts, the reset link and the registration setting, for administrators only; verify tests for all scenarios of the `administration` capability on the API
+- [x] 5.1 Implement the list of accounts, the reset link and the registration setting, for administrators only; verify tests for all scenarios of the `administration` capability on the API
 
 ## 6. Web app: foundation
 
