@@ -63,4 +63,4 @@ Beyond the tasks below: `deploy/install.sh` asks for the address of the installa
 
 - [x] 10.1 Add the new settings to `compose.yaml`, `deploy/compose.yaml`, `.env.example` and `deploy/.env.example`; verify `docker compose config` accepts both files with and without the optional settings
 - [x] 10.2 Describe accounts in the README: the first account becomes administrator, `BOARDCRAFT_BASE_URL`, OIDC with the return address to register at the provider, email delivery, closing registration, the trusted-proxy setting; update the roadmap table
-- [ ] 10.3 Run the server checks, the web app checks, the end-to-end tests and the smoke test one last time and confirm CI is green on `main`
+- [x] 10.3 Run the server checks, the web app checks, the end-to-end tests and the smoke test one last time and confirm CI is green on `main`
