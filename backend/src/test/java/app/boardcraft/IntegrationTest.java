@@ -3,6 +3,7 @@ package app.boardcraft;
 import java.net.http.HttpResponse;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +36,11 @@ abstract class IntegrationTest {
     void emptyInstance() {
         this.clock.reset();
         this.jdbc.sql("TRUNCATE accounts, sign_in_failures, instance_settings, spring_session CASCADE").update();
+    }
+
+    @AfterEach
+    void closeSockets() {
+        Socket.closeAll();
     }
 
     HttpResponse<String> get(String path) {

@@ -68,6 +68,30 @@ final class Browser {
         return send(changing(path).PUT(json(body)));
     }
 
+    /** Sends bytes as they are, as the web app does with a picture. */
+    Response putBytes(String path, byte[] body, String contentType) {
+        if (cookie("XSRF-TOKEN").isEmpty()) {
+            get("/api/session");
+        }
+        return send(request(path).header("Content-Type", contentType)
+            .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN").orElseThrow())
+            .PUT(HttpRequest.BodyPublishers.ofByteArray(body)));
+    }
+
+    /** The body of an answer as bytes, and its status and type. */
+    HttpResponse<byte[]> getBytes(String path) {
+        try {
+            return this.client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(ex);
+        }
+    }
+
     Response patch(String path, Object body) {
         return send(changing(path).method("PATCH", json(body)));
     }
@@ -88,6 +112,28 @@ final class Browser {
             .filter((cookie) -> cookie.getName().equals(name))
             .map(HttpCookie::getValue)
             .findFirst();
+    }
+
+    /** Opens the live connection of a board from a page of this instance. */
+    Socket socket(String boardId) {
+        return Socket.open(socketUri(boardId), cookieHeader(), Socket.OWN_ORIGIN);
+    }
+
+    /** The status with which the live connection of a board is refused, or 101 if it is not. */
+    int socketStatus(String boardId, String origin) {
+        return Socket.status(socketUri(boardId), cookieHeader(), origin);
+    }
+
+    private URI socketUri(String boardId) {
+        return URI.create("ws://localhost:" + this.port + "/ws/boards/" + boardId);
+    }
+
+    private String cookieHeader() {
+        return this.cookies.getCookieStore()
+            .getCookies()
+            .stream()
+            .map((cookie) -> cookie.getName() + "=" + cookie.getValue())
+            .collect(java.util.stream.Collectors.joining("; "));
     }
 
     /** Puts a cookie into this browser, as if it had been kept from earlier. */

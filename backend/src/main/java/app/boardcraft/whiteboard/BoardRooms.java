@@ -1,0 +1,496 @@
+package app.boardcraft.whiteboard;
+
+import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import app.boardcraft.accounts.Account;
+import app.boardcraft.accounts.AccountRepository;
+import app.boardcraft.accounts.AccountSessions;
+import app.boardcraft.boards.Board;
+import app.boardcraft.boards.BoardAccess;
+import app.boardcraft.boards.BoardChanged;
+import app.boardcraft.boards.Boards;
+import app.boardcraft.boards.Role;
+import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.ElementCheck.Incoming;
+
+/**
+ * The people who have a board open right now, one room per board. A room takes
+ * the changes of its connections one after the other, stores them and sends
+ * them to everybody in that order; that order is what all browsers end up with.
+ * Pointers and selections are passed on and never stored.
+ *
+ * Rooms live in the memory of this process: people on the same board have to be
+ * connected to the same server.
+ */
+@Component
+public class BoardRooms {
+
+    /** The most elements a board holds. */
+    static final int MAX_ELEMENTS = 5_000;
+
+    /** The most elements or ids in one message. */
+    static final int MAX_BATCH = 1_000;
+
+    /** Closing a connection because the board is not there for the person any more. */
+    static final CloseStatus GONE = new CloseStatus(4404, "board not found");
+
+    /** Closing a connection because the session it was opened with has ended. */
+    static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
+
+    private static final int COLOURS = 8;
+
+    /** "Last worked on" of the board is written at most this often per person. */
+    private static final Duration NOTE_EVERY = Duration.ofSeconds(30);
+
+    private static final Logger log = LoggerFactory.getLogger(BoardRooms.class);
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private final Map<UUID, Room> rooms = new ConcurrentHashMap<>();
+
+    private final BoardElements elements;
+
+    private final BoardAccess access;
+
+    private final Boards boards;
+
+    private final AccountRepository accounts;
+
+    private final AccountSessions sessions;
+
+    private final JdbcClient jdbc;
+
+    private final Clock clock;
+
+    BoardRooms(BoardElements elements, BoardAccess access, Boards boards, AccountRepository accounts,
+            AccountSessions sessions, JdbcClient jdbc, Clock clock) {
+        this.elements = elements;
+        this.access = access;
+        this.boards = boards;
+        this.accounts = accounts;
+        this.sessions = sessions;
+        this.jdbc = jdbc;
+        this.clock = clock;
+    }
+
+    /** One open board in one browser tab. */
+    final class Connection {
+
+        private final String id = UUID.randomUUID().toString();
+
+        private final WebSocketSession socket;
+
+        private final UUID boardId;
+
+        private final UUID accountId;
+
+        private final String httpSessionId;
+
+        private final String name;
+
+        private volatile Role role;
+
+        private volatile int colour;
+
+        private Connection(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId, String name,
+                Role role) {
+            this.socket = socket;
+            this.boardId = boardId;
+            this.accountId = accountId;
+            this.httpSessionId = httpSessionId;
+            this.name = name;
+            this.role = role;
+        }
+    }
+
+    private static final class Room {
+
+        private final UUID boardId;
+
+        private final List<Connection> connections = new CopyOnWriteArrayList<>();
+
+        /** The ids of the elements on the board, to count them without asking the database. */
+        private final Set<UUID> live;
+
+        private final Map<UUID, Instant> noted = new HashMap<>();
+
+        /** Set when the last connection left and the room was given up; nobody joins it any more. */
+        private boolean closed;
+
+        private Room(UUID boardId, Set<UUID> live) {
+            this.boardId = boardId;
+            this.live = live;
+        }
+    }
+
+    // ---- Coming and going ---------------------------------------------------------
+
+    /**
+     * Lets a member into the room of a board and tells them everything about it.
+     * @return the connection, or null if the board is not there for this person (the socket is closed then)
+     */
+    Connection join(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId) {
+        Board board;
+        try {
+            board = this.access.require(boardId, accountId, Role.VIEWER);
+        }
+        catch (ApiException ex) {
+            close(socket, GONE);
+            return null;
+        }
+        String name = this.accounts.findById(accountId).map(Account::displayName).orElse("");
+        Connection connection = new Connection(socket, boardId, accountId, httpSessionId, name, board.role());
+        // The room's lock is never taken while the map is held, so that leaving
+        // (room first, then map) cannot block against joining.
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(boardId, (id) -> new Room(id, this.elements.idsOf(id)));
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                connection.colour = colourFor(room, accountId);
+                // Sent before the connection is in the room: no change can slip in between.
+                send(connection, init(room, connection, board));
+                room.connections.add(connection);
+                sendToOthers(room, connection, person(message("joined"), connection));
+                return connection;
+            }
+        }
+    }
+
+    void leave(Connection connection) {
+        Room room = this.rooms.get(connection.boardId);
+        if (room == null) {
+            return;
+        }
+        synchronized (room) {
+            if (room.connections.remove(connection)) {
+                sendToAll(room, message("left").put("id", connection.id));
+            }
+            if (room.connections.isEmpty() && !room.closed) {
+                room.closed = true;
+                this.rooms.remove(connection.boardId, room);
+            }
+        }
+    }
+
+    /** One of eight colours, the same for an account on every visit unless somebody present has it. */
+    private static int colourFor(Room room, UUID accountId) {
+        Set<Integer> taken = new HashSet<>();
+        for (Connection other : room.connections) {
+            if (other.accountId.equals(accountId)) {
+                return other.colour;
+            }
+            taken.add(other.colour);
+        }
+        int wanted = Math.floorMod(accountId.hashCode(), COLOURS);
+        for (int step = 0; step < COLOURS; step++) {
+            int colour = (wanted + step) % COLOURS;
+            if (!taken.contains(colour)) {
+                return colour;
+            }
+        }
+        return wanted;
+    }
+
+    // ---- Messages from a browser --------------------------------------------------
+
+    void handle(Connection connection, String text) {
+        JsonNode message;
+        try {
+            message = JSON.readTree(text);
+        }
+        catch (JacksonException ex) {
+            refuse(connection, null, "invalid_message");
+            return;
+        }
+        Room room = this.rooms.get(connection.boardId);
+        if (room == null || !message.isObject()) {
+            return;
+        }
+        Long seq = message.get("seq") != null && message.get("seq").isIntegralNumber() ? message.get("seq").longValue()
+                : null;
+        try {
+            switch (string(message.get("type"))) {
+                case "put" -> put(room, connection, seq, message.get("elements"));
+                case "delete" -> delete(room, connection, seq, message.get("ids"));
+                case "cursor" -> cursor(room, connection, message);
+                case "selection" -> selection(room, connection, message.get("ids"));
+                case "ping" -> send(connection, message("pong"));
+                default -> refuse(connection, seq, "invalid_message");
+            }
+        }
+        catch (Refused refused) {
+            refuse(connection, seq, refused.code());
+        }
+    }
+
+    private void put(Room room, Connection connection, Long seq, JsonNode list) {
+        requireEditor(connection);
+        if (list == null || !list.isArray() || list.isEmpty() || list.size() > MAX_BATCH) {
+            throw new Refused("invalid_message");
+        }
+        List<Incoming> incoming = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            incoming.add(ElementCheck.check(list.get(i)));
+        }
+        synchronized (room) {
+            long added = incoming.stream().map(Incoming::id).distinct().filter((id) -> !room.live.contains(id)).count();
+            if (room.live.size() + added > MAX_ELEMENTS) {
+                throw new Refused("too_many_elements");
+            }
+            List<Element> stored = this.elements.put(room.boardId, connection.accountId, incoming);
+            stored.forEach((element) -> room.live.add(element.id()));
+            changed(room, connection, seq, stored);
+        }
+    }
+
+    private void delete(Room room, Connection connection, Long seq, JsonNode list) {
+        requireEditor(connection);
+        List<UUID> ids = ids(list);
+        synchronized (room) {
+            List<Element> tombstones = this.elements.delete(room.boardId, connection.accountId, ids);
+            tombstones.forEach((element) -> room.live.remove(element.id()));
+            changed(room, connection, seq, tombstones);
+        }
+    }
+
+    /** Tells everybody what changed. The sender is told in any case, so that it knows its change was handled. */
+    private void changed(Room room, Connection by, Long seq, List<Element> changed) {
+        ObjectNode message = message("elements").put("by", by.id);
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        ArrayNode list = message.putArray("elements");
+        changed.forEach((element) -> list.add(json(element)));
+        if (changed.isEmpty()) {
+            send(by, message);
+            return;
+        }
+        Instant now = this.clock.instant();
+        Instant noted = room.noted.get(by.accountId);
+        if (noted == null || noted.plus(NOTE_EVERY).isBefore(now)) {
+            this.boards.edited(room.boardId, by.accountId);
+            room.noted.put(by.accountId, now);
+        }
+        sendToAll(room, message);
+    }
+
+    private void cursor(Room room, Connection connection, JsonNode message) {
+        JsonNode x = message.get("x");
+        JsonNode y = message.get("y");
+        if (x == null || y == null || !x.isNumber() || !y.isNumber() || !Double.isFinite(x.doubleValue())
+                || !Double.isFinite(y.doubleValue())) {
+            return;
+        }
+        sendToOthers(room, connection,
+                message("cursor").put("id", connection.id).put("x", x.doubleValue()).put("y", y.doubleValue()));
+    }
+
+    private void selection(Room room, Connection connection, JsonNode list) {
+        ObjectNode message = message("selection").put("id", connection.id);
+        ArrayNode ids = message.putArray("ids");
+        ids(list, true).forEach((id) -> ids.add(id.toString()));
+        sendToOthers(room, connection, message);
+    }
+
+    private static void requireEditor(Connection connection) {
+        if (!connection.role.atLeast(Role.EDITOR)) {
+            throw new Refused("forbidden");
+        }
+    }
+
+    private static List<UUID> ids(JsonNode list) {
+        return ids(list, false);
+    }
+
+    private static List<UUID> ids(JsonNode list, boolean mayBeEmpty) {
+        if (list == null || !list.isArray() || list.size() > MAX_BATCH || (list.isEmpty() && !mayBeEmpty)) {
+            throw new Refused("invalid_message");
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            try {
+                ids.add(UUID.fromString(string(list.get(i))));
+            }
+            catch (IllegalArgumentException ex) {
+                throw new Refused("invalid_message");
+            }
+        }
+        return ids;
+    }
+
+    private static String string(JsonNode node) {
+        return node != null && node.isString() ? node.stringValue() : "";
+    }
+
+    private void refuse(Connection connection, Long seq, String code) {
+        ObjectNode message = message("refused").put("code", code);
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        send(connection, message);
+    }
+
+    // ---- When the board or the access to it changes ----------------------------------
+
+    /** After a board was renamed, restyled, shared differently or deleted: the people on it follow at once. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onBoardChanged(BoardChanged event) {
+        Room room = this.rooms.get(event.boardId());
+        if (room == null) {
+            return;
+        }
+        Optional<ObjectNode> board = this.jdbc
+            .sql("SELECT name, background FROM boards WHERE id = ? AND deleted_at IS NULL")
+            .param(event.boardId())
+            .query((rs, row) -> message("board").put("name", rs.getString("name"))
+                .put("background", rs.getString("background")))
+            .optional();
+        if (board.isEmpty()) {
+            room.connections.forEach((connection) -> end(connection, GONE));
+            return;
+        }
+        room.connections.forEach(this::recheck);
+        sendToAll(room, board.get());
+    }
+
+    /**
+     * Once a minute every connection is checked against the session it was opened
+     * with and against the membership. This ends connections of people who signed
+     * out, whose session ran out or whose account is gone.
+     */
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    public void recheckAll() {
+        this.rooms.values().forEach((room) -> room.connections.forEach(this::recheck));
+    }
+
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
+    void purgeTombstones() {
+        this.elements.purgeTombstones();
+    }
+
+    private void recheck(Connection connection) {
+        if (!this.sessions.exists(connection.httpSessionId, connection.accountId)) {
+            end(connection, SIGNED_OUT);
+            return;
+        }
+        try {
+            Role role = this.access.require(connection.boardId, connection.accountId, Role.VIEWER).role();
+            if (role != connection.role) {
+                connection.role = role;
+                send(connection, message("role").put("role", role.key()));
+            }
+        }
+        catch (ApiException ex) {
+            end(connection, GONE);
+        }
+    }
+
+    private void end(Connection connection, CloseStatus status) {
+        leave(connection);
+        close(connection.socket, status);
+    }
+
+    // ---- Messages to browsers -------------------------------------------------------
+
+    private ObjectNode init(Room room, Connection connection, Board board) {
+        ObjectNode init = message("init");
+        person(init.putObject("you"), connection);
+        init.put("role", connection.role.key());
+        init.putObject("board").put("name", board.name()).put("background", board.background());
+        ArrayNode list = init.putArray("elements");
+        this.elements.of(room.boardId).forEach((element) -> list.add(json(element)));
+        ArrayNode people = init.putArray("people");
+        room.connections.forEach((other) -> person(people.addObject(), other));
+        return init;
+    }
+
+    private static ObjectNode person(ObjectNode node, Connection connection) {
+        return node.put("id", connection.id)
+            .put("accountId", connection.accountId.toString())
+            .put("name", connection.name)
+            .put("color", connection.colour);
+    }
+
+    private static ObjectNode json(Element element) {
+        ObjectNode node = JSON.createObjectNode().put("id", element.id().toString()).put("version", element.version());
+        if (element.deleted()) {
+            return node.put("deleted", true);
+        }
+        node.put("type", element.type()).put("z", element.z());
+        node.set("data", element.data());
+        return node;
+    }
+
+    private static ObjectNode message(String type) {
+        return JSON.createObjectNode().put("type", type);
+    }
+
+    private void sendToAll(Room room, ObjectNode message) {
+        TextMessage text = new TextMessage(JSON.writeValueAsString(message));
+        room.connections.forEach((connection) -> send(connection, text));
+    }
+
+    private void sendToOthers(Room room, Connection except, ObjectNode message) {
+        TextMessage text = new TextMessage(JSON.writeValueAsString(message));
+        room.connections.forEach((connection) -> {
+            if (connection != except) {
+                send(connection, text);
+            }
+        });
+    }
+
+    private void send(Connection connection, ObjectNode message) {
+        send(connection, new TextMessage(JSON.writeValueAsString(message)));
+    }
+
+    private void send(Connection connection, TextMessage message) {
+        try {
+            connection.socket.sendMessage(message);
+        }
+        catch (IOException | RuntimeException ex) {
+            // The browser is gone or too slow to follow. It connects again and starts afresh.
+            log.debug("Closing a connection to board {} that could not be written to.", connection.boardId, ex);
+            close(connection.socket, CloseStatus.SESSION_NOT_RELIABLE);
+        }
+    }
+
+    private static void close(WebSocketSession socket, CloseStatus status) {
+        try {
+            socket.close(status);
+        }
+        catch (IOException | RuntimeException ex) {
+            // Closed already.
+        }
+    }
+}

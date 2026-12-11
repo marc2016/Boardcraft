@@ -2,13 +2,13 @@
 
 ## 1. Server: elements and the live connection
 
-- [ ] 1.1 Migration `V4`: `board_elements`, `board_previews`, `boards.background`; `DatabaseMigrationTests` knows version 4. Done when `./mvnw verify` applies it to an empty and to an existing database.
-- [ ] 1.2 `ElementCheck`: validates an element per type (fields, finite numbers, colours, limits). Done when unit tests cover every type and every reason for refusal.
-- [ ] 1.3 `BoardElements`: load the live elements of a board, put (insert or replace with `version + 1`, ignore tombstones unless restoring), delete (tombstone), count for the limit. Done when tests cover versions, tombstones and restoring.
-- [ ] 1.4 WebSocket endpoint `/ws/boards/<id>` with handshake checks (session, membership, origin) and `BoardRooms`: `init`, `put`, `delete`, echo with `seq`, refusals, one message after the other per board, role per connection. Done when integration tests with real WebSocket clients cover two members seeing each other's changes, a viewer being refused, a stranger, no session and a foreign origin.
-- [ ] 1.5 Presence: colours, `joined`, `left`, `cursor`, `selection`, `ping`. Done when tests show that presence reaches the others and nothing of it is stored.
-- [ ] 1.6 Access while connected: events from removing a member, changing a role, trash and rename; re-check once a minute against session and membership. Done when tests show a removed member's connection closing and a role change arriving.
-- [ ] 1.7 Background and preview: `PATCH /api/boards/<id>` with `background`, `PUT` and `GET /api/boards/<id>/preview`, `background` and `previewVersion` in board answers, "last worked on" from element changes. Done when tests cover roles, the PNG check, the size limit and the broadcast.
+- [x] 1.1 Migration `V4`: `board_elements`, `board_previews`, `boards.background`; `DatabaseMigrationTests` knows version 4. Done when `./mvnw verify` applies it to an empty and to an existing database.
+- [x] 1.2 `ElementCheck`: validates an element per type (fields, finite numbers, colours, limits). Done when unit tests cover every type and every reason for refusal.
+- [x] 1.3 `BoardElements`: load the live elements of a board, put (insert or replace with `version + 1`, ignore tombstones unless restoring), delete (tombstone), count for the limit. Done when tests cover versions, tombstones and restoring.
+- [x] 1.4 WebSocket endpoint `/ws/boards/<id>` with handshake checks (session, membership, origin) and `BoardRooms`: `init`, `put`, `delete`, echo with `seq`, refusals, one message after the other per board, role per connection. Done when integration tests with real WebSocket clients cover two members seeing each other's changes, a viewer being refused, a stranger, no session and a foreign origin.
+- [x] 1.5 Presence: colours, `joined`, `left`, `cursor`, `selection`, `ping`. Done when tests show that presence reaches the others and nothing of it is stored.
+- [x] 1.6 Access while connected: events from removing a member, changing a role, trash and rename; re-check once a minute against session and membership. Done when tests show a removed member's connection closing and a role change arriving.
+- [x] 1.7 Background and preview: `PATCH /api/boards/<id>` with `background`, `PUT` and `GET /api/boards/<id>/preview`, `background` and `previewVersion` in board answers, "last worked on" from element changes. Done when tests cover roles, the PNG check, the size limit and the broadcast.
 
 ## 2. Web app: model and sync
 

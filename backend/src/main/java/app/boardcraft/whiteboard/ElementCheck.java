@@ -1,0 +1,211 @@
+package app.boardcraft.whiteboard;
+
+import java.util.Set;
+import java.util.UUID;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.JsonNodeFactory;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * Decides whether what a browser sent is an element, and keeps only the fields
+ * an element of its type has. Whatever else was sent along is dropped, so that
+ * nothing unknown is stored or passed on to other people.
+ */
+final class ElementCheck {
+
+    static final int MAX_TEXT = 10_000;
+
+    static final int MAX_POINTS = 5_000;
+
+    /** Elements live on a board of this half-width around its origin. */
+    private static final double MAX_COORDINATE = 10_000_000;
+
+    private static final double MAX_SIZE = 100_000;
+
+    private static final Set<String> NOTE_COLOURS = Set.of("yellow", "orange", "pink", "purple", "blue", "green");
+
+    private static final Set<String> INK_COLOURS = Set.of("ink", "grey", "red", "orange", "green", "blue", "purple");
+
+    private static final Set<String> SHAPES = Set.of("rectangle", "ellipse", "diamond");
+
+    private static final Set<String> TEXT_SIZES = Set.of("s", "m", "l");
+
+    private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
+
+    /** An element as a browser wants it to be. {@code restore} brings a deleted element back. */
+    record Incoming(UUID id, String type, double z, ObjectNode data, boolean restore) {
+    }
+
+    private ElementCheck() {
+    }
+
+    /** @throws Refused with the code {@code invalid_element} for everything that is not an element */
+    static Incoming check(JsonNode element) {
+        if (element == null || !element.isObject()) {
+            throw invalid();
+        }
+        UUID id = id(element.get("id"));
+        String type = string(element.get("type"), 20);
+        double z = number(element.get("z"), MAX_COORDINATE);
+        JsonNode data = element.get("data");
+        if (data == null || !data.isObject()) {
+            throw invalid();
+        }
+        ObjectNode clean = switch (type) {
+            case "note" -> note(data);
+            case "shape" -> shape(data);
+            case "text" -> text(data);
+            case "pen" -> pen(data);
+            case "line" -> line(data);
+            default -> throw invalid();
+        };
+        JsonNode restore = element.get("restore");
+        return new Incoming(id, type, z, clean, restore != null && restore.isBoolean() && restore.booleanValue());
+    }
+
+    private static ObjectNode note(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
+        clean.put("text", string(data.get("text"), MAX_TEXT));
+        return clean;
+    }
+
+    private static ObjectNode shape(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("shape", oneOf(data.get("shape"), SHAPES));
+        clean.put("color", oneOf(data.get("color"), INK_COLOURS));
+        clean.put("fill", bool(data.get("fill")));
+        clean.put("text", string(data.get("text"), MAX_TEXT));
+        return clean;
+    }
+
+    private static ObjectNode text(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        clean.put("w", size(data.get("w")));
+        clean.put("color", oneOf(data.get("color"), INK_COLOURS));
+        clean.put("size", oneOf(data.get("size"), TEXT_SIZES));
+        clean.put("text", string(data.get("text"), MAX_TEXT));
+        return clean;
+    }
+
+    private static ObjectNode pen(JsonNode data) {
+        JsonNode points = data.get("points");
+        if (points == null || !points.isArray() || points.size() < 2 || points.size() % 2 != 0
+                || points.size() > MAX_POINTS * 2) {
+            throw invalid();
+        }
+        ObjectNode clean = NODES.objectNode();
+        ArrayNode cleanPoints = clean.putArray("points");
+        for (int i = 0; i < points.size(); i++) {
+            cleanPoints.add(number(points.get(i), MAX_COORDINATE));
+        }
+        clean.put("color", oneOf(data.get("color"), INK_COLOURS));
+        clean.put("width", strokeWidth(data.get("width")));
+        return clean;
+    }
+
+    private static ObjectNode line(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.set("from", end(data.get("from")));
+        clean.set("to", end(data.get("to")));
+        clean.put("color", oneOf(data.get("color"), INK_COLOURS));
+        clean.put("width", strokeWidth(data.get("width")));
+        clean.put("startHead", bool(data.get("startHead")));
+        clean.put("endHead", bool(data.get("endHead")));
+        return clean;
+    }
+
+    /** An end of a line: a place, and the element it is attached to if it is attached. */
+    private static ObjectNode end(JsonNode end) {
+        if (end == null || !end.isObject()) {
+            throw invalid();
+        }
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(end.get("x"), MAX_COORDINATE));
+        clean.put("y", number(end.get("y"), MAX_COORDINATE));
+        JsonNode element = end.get("element");
+        if (element != null && !element.isNull()) {
+            clean.put("element", id(element).toString());
+        }
+        return clean;
+    }
+
+    private static ObjectNode box(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        clean.put("w", size(data.get("w")));
+        clean.put("h", size(data.get("h")));
+        return clean;
+    }
+
+    private static UUID id(JsonNode node) {
+        try {
+            return UUID.fromString(string(node, 36));
+        }
+        catch (IllegalArgumentException ex) {
+            throw invalid();
+        }
+    }
+
+    private static double number(JsonNode node, double limit) {
+        if (node == null || !node.isNumber()) {
+            throw invalid();
+        }
+        double value = node.doubleValue();
+        if (!Double.isFinite(value) || Math.abs(value) > limit) {
+            throw invalid();
+        }
+        return value;
+    }
+
+    private static double size(JsonNode node) {
+        double value = number(node, MAX_SIZE);
+        if (value < 1) {
+            throw invalid();
+        }
+        return value;
+    }
+
+    private static double strokeWidth(JsonNode node) {
+        double value = number(node, 32);
+        if (value < 1) {
+            throw invalid();
+        }
+        return value;
+    }
+
+    private static String string(JsonNode node, int maxLength) {
+        if (node == null || !node.isString()) {
+            throw invalid();
+        }
+        String value = node.stringValue();
+        if (value.length() > maxLength) {
+            throw invalid();
+        }
+        return value;
+    }
+
+    private static String oneOf(JsonNode node, Set<String> allowed) {
+        String value = string(node, 20);
+        if (!allowed.contains(value)) {
+            throw invalid();
+        }
+        return value;
+    }
+
+    private static boolean bool(JsonNode node) {
+        if (node == null || !node.isBoolean()) {
+            throw invalid();
+        }
+        return node.booleanValue();
+    }
+
+    private static Refused invalid() {
+        return new Refused("invalid_element");
+    }
+}

@@ -1,0 +1,468 @@
+package app.boardcraft;
+
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import app.boardcraft.whiteboard.BoardRooms;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** The live connection of a board: elements, presence, access, and the preview picture. */
+class WhiteboardTests extends IntegrationTest {
+
+    private static final Duration A_MOMENT = Duration.ofMillis(300);
+
+    private static final byte[] PNG = { (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 1, 2, 3 };
+
+    @Autowired
+    BoardRooms rooms;
+
+    @Test
+    void membersSeeTheBoardAndEachOthersChanges() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "editor");
+
+        Socket adasTab = ada.socket(board);
+        String init = adasTab.next("init");
+        assertThat(JsonPath.<String>read(init, "$.role")).isEqualTo("owner");
+        assertThat(JsonPath.<String>read(init, "$.board.name")).isEqualTo("Planning");
+        assertThat(JsonPath.<String>read(init, "$.board.background")).isEqualTo("grid");
+        assertThat(JsonPath.<List<Object>>read(init, "$.elements")).isEmpty();
+        assertThat(JsonPath.<List<Object>>read(init, "$.people")).isEmpty();
+        String adasId = JsonPath.read(init, "$.you.id");
+
+        Socket gracesTab = grace.socket(board);
+        String gracesInit = gracesTab.next("init");
+        assertThat(JsonPath.<String>read(gracesInit, "$.role")).isEqualTo("editor");
+        assertThat(JsonPath.<List<String>>read(gracesInit, "$.people[*].name"))
+            .containsExactly("Name of ada@example.com");
+        assertThat(JsonPath.<List<String>>read(gracesInit, "$.people[*].id")).containsExactly(adasId);
+        String joined = adasTab.next("joined");
+        assertThat(JsonPath.<String>read(joined, "$.name")).isEqualTo("Name of grace@example.com");
+        assertThat(JsonPath.<String>read(joined, "$.accountId")).isEqualTo(idOf("grace@example.com"));
+        String gracesId = JsonPath.read(joined, "$.id");
+
+        String note = UUID.randomUUID().toString();
+        long seq = adasTab.put(note(note, 1, "First"));
+
+        for (Socket tab : List.of(adasTab, gracesTab)) {
+            String changed = tab.next("elements");
+            assertThat(JsonPath.<String>read(changed, "$.by")).isEqualTo(adasId);
+            assertThat(JsonPath.<Integer>read(changed, "$.seq")).isEqualTo((int) seq);
+            assertThat(JsonPath.<List<String>>read(changed, "$.elements[*].id")).containsExactly(note);
+            assertThat(JsonPath.<List<Integer>>read(changed, "$.elements[*].version")).containsExactly(1);
+            assertThat(JsonPath.<List<String>>read(changed, "$.elements[*].data.text")).containsExactly("First");
+        }
+
+        // The same element changed by somebody else: the whole element is replaced.
+        gracesTab.put(note(note, 1, "Second"));
+
+        for (Socket tab : List.of(adasTab, gracesTab)) {
+            String changed = tab.next("elements");
+            assertThat(JsonPath.<String>read(changed, "$.by")).isEqualTo(gracesId);
+            assertThat(JsonPath.<List<Integer>>read(changed, "$.elements[*].version")).containsExactly(2);
+            assertThat(JsonPath.<List<String>>read(changed, "$.elements[*].data.text")).containsExactly("Second");
+        }
+
+        gracesTab.close();
+        assertThat(JsonPath.<String>read(adasTab.next("left"), "$.id")).isEqualTo(gracesId);
+    }
+
+    @Test
+    void theBoardIsThereAgainAfterEverybodyLeft() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Kept");
+        String above = UUID.randomUUID().toString();
+        String below = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        first.put(note(above, 5, "Above"), note(below, 2, "Below"));
+        first.next("elements");
+        first.close();
+
+        String init = ada.socket(board).next("init");
+
+        assertThat(JsonPath.<List<String>>read(init, "$.elements[*].id")).containsExactly(below, above);
+        assertThat(JsonPath.<List<String>>read(init, "$.elements[*].type")).containsExactly("note", "note");
+        assertThat(JsonPath.<List<Integer>>read(init, "$.elements[*].version")).containsExactly(1, 1);
+    }
+
+    @Test
+    void aDeletedElementStaysDeletedUnlessItIsRestored() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "editor");
+        Socket adasTab = ada.socket(board);
+        Socket gracesTab = grace.socket(board);
+        gracesTab.next("init");
+        String note = UUID.randomUUID().toString();
+        adasTab.put(note(note, 1, "Short-lived"));
+        adasTab.next("elements");
+        gracesTab.next("elements");
+
+        adasTab.delete(note);
+
+        for (Socket tab : List.of(adasTab, gracesTab)) {
+            String changed = tab.next("elements");
+            assertThat(JsonPath.<List<Boolean>>read(changed, "$.elements[*].deleted")).containsExactly(true);
+            assertThat(JsonPath.<List<Integer>>read(changed, "$.elements[*].version")).containsExactly(2);
+        }
+
+        // A change that was under way when the element was deleted does not bring it back.
+        long late = gracesTab.put(note(note, 1, "Too late"));
+
+        String answer = gracesTab.next("elements");
+        assertThat(JsonPath.<Integer>read(answer, "$.seq")).isEqualTo((int) late);
+        assertThat(JsonPath.<List<Object>>read(answer, "$.elements")).isEmpty();
+        assertThat(adasTab.receives("elements", A_MOMENT)).isFalse();
+        assertThat(JsonPath.<List<Object>>read(ada.socket(board).next("init"), "$.elements")).isEmpty();
+        // Deleting what is deleted changes nothing.
+        gracesTab.delete(note);
+        assertThat(JsonPath.<List<Object>>read(gracesTab.next("elements"), "$.elements")).isEmpty();
+
+        // Undo of the deletion says that it restores.
+        Map<String, Object> restored = new java.util.HashMap<>(note(note, 1, "Back"));
+        restored.put("restore", true);
+        adasTab.put(restored);
+
+        for (Socket tab : List.of(adasTab, gracesTab)) {
+            String changed = tab.next("elements");
+            assertThat(JsonPath.<List<Integer>>read(changed, "$.elements[*].version")).containsExactly(3);
+            assertThat(JsonPath.<List<String>>read(changed, "$.elements[*].data.text")).containsExactly("Back");
+        }
+    }
+
+    @Test
+    void aViewerWatchesAndChangesNothing() {
+        Browser ada = signedIn("ada@example.com");
+        Browser viewer = signedIn("viewer@example.com");
+        String board = sharedBoard(ada, "Planning", "viewer@example.com", "viewer");
+        Socket adasTab = ada.socket(board);
+        String note = UUID.randomUUID().toString();
+        adasTab.put(note(note, 1, "Look, do not touch"));
+        adasTab.next("elements");
+
+        Socket viewersTab = viewer.socket(board);
+
+        String init = viewersTab.next("init");
+        assertThat(JsonPath.<String>read(init, "$.role")).isEqualTo("viewer");
+        assertThat(JsonPath.<List<String>>read(init, "$.elements[*].id")).containsExactly(note);
+
+        long put = viewersTab.put(note(note, 1, "Touched"));
+        String refusedPut = viewersTab.next("refused");
+        assertThat(JsonPath.<String>read(refusedPut, "$.code")).isEqualTo("forbidden");
+        assertThat(JsonPath.<Integer>read(refusedPut, "$.seq")).isEqualTo((int) put);
+        viewersTab.delete(note);
+        assertThat(JsonPath.<String>read(viewersTab.next("refused"), "$.code")).isEqualTo("forbidden");
+
+        assertThat(adasTab.receives("elements", A_MOMENT)).isFalse();
+        assertThat(JsonPath.<List<String>>read(ada.socket(board).next("init"), "$.elements[*].data.text"))
+            .containsExactly("Look, do not touch");
+        // What the owner does reaches the viewer.
+        adasTab.put(note(note, 1, "Still mine"));
+        assertThat(JsonPath.<List<String>>read(viewersTab.next("elements"), "$.elements[*].data.text"))
+            .containsExactly("Still mine");
+    }
+
+    @Test
+    void onlyMembersConnectAndOnlyFromThisInstance() {
+        Browser ada = signedIn("ada@example.com");
+        Browser stranger = signedIn("stranger@example.com");
+        String board = createBoard(ada, "Private");
+        String inTrash = createBoard(ada, "Deleted");
+        ada.delete("/api/boards/" + inTrash);
+
+        assertThat(ada.socketStatus(board, Socket.OWN_ORIGIN)).isEqualTo(101);
+        // Not a browser: no origin to check.
+        assertThat(ada.socketStatus(board, null)).isEqualTo(101);
+        assertThat(stranger.socketStatus(board, Socket.OWN_ORIGIN)).isEqualTo(404);
+        assertThat(ada.socketStatus(UUID.randomUUID().toString(), Socket.OWN_ORIGIN)).isEqualTo(404);
+        assertThat(ada.socketStatus("not-an-id", Socket.OWN_ORIGIN)).isEqualTo(404);
+        assertThat(ada.socketStatus(inTrash, Socket.OWN_ORIGIN)).isEqualTo(404);
+        assertThat(browser().socketStatus(board, Socket.OWN_ORIGIN)).isEqualTo(401);
+        // Another site that opens the connection with the member's cookies.
+        assertThat(ada.socketStatus(board, "https://evil.example")).isEqualTo(403);
+        assertThat(ada.socketStatus(board, "http://localhost:9999")).isEqualTo(403);
+    }
+
+    @Test
+    void presenceIsPassedOnAndNeverStored() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "viewer");
+        Socket adasTab = ada.socket(board);
+        String adasInit = adasTab.next("init");
+        Socket gracesTab = grace.socket(board);
+        String gracesInit = gracesTab.next("init");
+        String gracesId = JsonPath.read(gracesInit, "$.you.id");
+        adasTab.next("joined");
+
+        // Different people have different colours; the same person has one in every tab.
+        int adasColour = JsonPath.read(adasInit, "$.you.color");
+        int gracesColour = JsonPath.read(gracesInit, "$.you.color");
+        assertThat(gracesColour).isNotEqualTo(adasColour).isBetween(0, 7);
+        Socket adasSecondTab = ada.socket(board);
+        assertThat(JsonPath.<Integer>read(adasSecondTab.next("init"), "$.you.color")).isEqualTo(adasColour);
+        assertThat(JsonPath.<Integer>read(gracesTab.next("joined"), "$.color")).isEqualTo(adasColour);
+
+        // A viewer is seen, too.
+        gracesTab.send("cursor", Map.of("x", 120.5, "y", -40));
+        String cursor = adasTab.next("cursor");
+        assertThat(JsonPath.<String>read(cursor, "$.id")).isEqualTo(gracesId);
+        assertThat(JsonPath.<Double>read(cursor, "$.x")).isEqualTo(120.5);
+        assertThat(adasSecondTab.next("cursor")).isNotNull();
+        assertThat(gracesTab.receives("cursor", A_MOMENT)).isFalse();
+
+        String selected = UUID.randomUUID().toString();
+        gracesTab.send("selection", Map.of("ids", List.of(selected)));
+        String selection = adasTab.next("selection");
+        assertThat(JsonPath.<String>read(selection, "$.id")).isEqualTo(gracesId);
+        assertThat(JsonPath.<List<String>>read(selection, "$.ids")).containsExactly(selected);
+        gracesTab.send("selection", Map.of("ids", List.of()));
+        assertThat(JsonPath.<List<String>>read(adasTab.next("selection"), "$.ids")).isEmpty();
+
+        gracesTab.send("ping", Map.of());
+        assertThat(gracesTab.next("pong")).isNotNull();
+
+        assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void whatIsNotAnElementIsRefusedAndNotStored() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Strict");
+        Socket tab = ada.socket(board);
+        Socket other = ada.socket(board);
+        other.next("init");
+        String id = UUID.randomUUID().toString();
+
+        Map<String, Object> sticker = new java.util.HashMap<>(note(id, 1, "Sticker"));
+        sticker.put("type", "sticker");
+        long seq = tab.put(sticker);
+        String refused = tab.next("refused");
+        assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("invalid_element");
+        assertThat(JsonPath.<Integer>read(refused, "$.seq")).isEqualTo((int) seq);
+
+        // One bad element refuses the whole message.
+        tab.put(note(id, 1, "Good"), Map.of("id", id, "type", "note", "z", 1, "data", Map.of("x", "left")));
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("invalid_element");
+        tab.sendRaw("this is not JSON");
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("invalid_message");
+        tab.send("shout", Map.of());
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("invalid_message");
+        tab.send("put", Map.of("elements", List.of()));
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("invalid_message");
+        tab.send("delete", Map.of("ids", List.of("42")));
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("invalid_message");
+
+        assertThat(other.receives("elements", A_MOMENT)).isFalse();
+        assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements").query(Integer.class).single()).isZero();
+        // The connection is still good for what is an element.
+        tab.put(note(id, 1, "Good"));
+        assertThat(JsonPath.<List<String>>read(tab.next("elements"), "$.elements[*].id")).containsExactly(id);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aBoardHoldsFiveThousandElements() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Full");
+        Socket tab = ada.socket(board);
+        String first = null;
+        for (int batch = 0; batch < 5; batch++) {
+            List<Map<String, Object>> notes = new ArrayList<>();
+            for (int i = 0; i < 1000; i++) {
+                String id = UUID.randomUUID().toString();
+                first = first != null ? first : id;
+                notes.add(note(id, batch * 1000 + i, ""));
+            }
+            tab.put(notes.toArray(Map[]::new));
+            assertThat(JsonPath.<Integer>read(tab.next("elements"), "$.elements.length()")).isEqualTo(1000);
+        }
+
+        tab.put(note(UUID.randomUUID().toString(), 9000, "One too many"));
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("too_many_elements");
+
+        // Changing what is there is still possible, and deleting makes room.
+        tab.put(note(first, 0, "Changed"));
+        assertThat(JsonPath.<List<Integer>>read(tab.next("elements"), "$.elements[*].version")).containsExactly(2);
+        tab.delete(first);
+        tab.next("elements");
+        tab.put(note(UUID.randomUUID().toString(), 9000, "Fits now"));
+        assertThat(JsonPath.<Integer>read(tab.next("elements"), "$.elements.length()")).isEqualTo(1);
+    }
+
+    @Test
+    void changesToAccessAndToTheBoardReachOpenBoards() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "editor");
+        String path = "/api/boards/" + board;
+        Socket adasTab = ada.socket(board);
+        Socket gracesTab = grace.socket(board);
+        gracesTab.next("init");
+        String note = UUID.randomUUID().toString();
+
+        ada.patch(path + "/members/" + idOf("grace@example.com"), Map.of("role", "viewer"));
+
+        assertThat(JsonPath.<String>read(gracesTab.next("role"), "$.role")).isEqualTo("viewer");
+        assertThat(adasTab.receives("role", A_MOMENT)).isFalse();
+        gracesTab.put(note(note, 1, "Not any more"));
+        assertThat(JsonPath.<String>read(gracesTab.next("refused"), "$.code")).isEqualTo("forbidden");
+
+        ada.patch(path + "/members/" + idOf("grace@example.com"), Map.of("role", "editor"));
+        assertThat(JsonPath.<String>read(gracesTab.next("role"), "$.role")).isEqualTo("editor");
+        gracesTab.put(note(note, 1, "Again"));
+        assertThat(JsonPath.<List<String>>read(gracesTab.next("elements"), "$.elements[*].id")).containsExactly(note);
+
+        // Name and background.
+        assertThat(grace.patch(path, Map.of("name", "Sprint 42")).status()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(lastOf(adasTab, "board"), "$.name")).isEqualTo("Sprint 42");
+        Browser.Response plain = grace.patch(path, Map.of("background", "plain"));
+        assertThat(plain.status()).isEqualTo(200);
+        assertThat(plain.<String>read("$.background")).isEqualTo("plain");
+        assertThat(plain.<String>read("$.name")).isEqualTo("Sprint 42");
+        String restyled = lastOf(gracesTab, "board");
+        assertThat(JsonPath.<String>read(restyled, "$.background")).isEqualTo("plain");
+        assertThat(JsonPath.<String>read(restyled, "$.name")).isEqualTo("Sprint 42");
+        assertThat(JsonPath.<String>read(ada.socket(board).next("init"), "$.board.background")).isEqualTo("plain");
+        assertThat(grace.patch(path, Map.of("background", "stripes")).code()).isEqualTo("invalid_background");
+        assertThat(grace.patch(path, Map.of()).code()).isEqualTo("invalid_name");
+
+        // Removed from the board: the connection ends, for the others the person left.
+        ada.delete(path + "/members/" + idOf("grace@example.com"));
+        assertThat(gracesTab.closeCode()).isEqualTo(4404);
+        assertThat(adasTab.next("left")).isNotNull();
+
+        // Into the trash: nobody is on the board any more.
+        ada.delete(path);
+        assertThat(adasTab.closeCode()).isEqualTo(4404);
+    }
+
+    @Test
+    void aViewerDoesNotChangeTheBackground() {
+        Browser ada = signedIn("ada@example.com");
+        Browser viewer = signedIn("viewer@example.com");
+        String board = sharedBoard(ada, "Planning", "viewer@example.com", "viewer");
+
+        Browser.Response refused = viewer.patch("/api/boards/" + board, Map.of("background", "plain"));
+
+        assertThat(refused.status()).isEqualTo(403);
+        assertThat(ada.get("/api/boards/" + board).<String>read("$.background")).isEqualTo("grid");
+    }
+
+    @Test
+    void aConnectionEndsWithTheSessionItWasOpenedWith() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Planning");
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        Browser elsewhere = browser();
+        signIn(elsewhere, "ada@example.com", PASSWORD);
+        Socket otherTab = elsewhere.socket(board);
+        otherTab.next("init");
+
+        this.rooms.recheckAll();
+        assertThat(tab.receives("left", A_MOMENT)).isFalse();
+
+        assertThat(ada.post("/api/auth/sign-out", null).status()).isEqualTo(204);
+        this.rooms.recheckAll();
+
+        assertThat(tab.closeCode()).isEqualTo(4401);
+        // The other session of the same person stays.
+        assertThat(otherTab.next("left")).isNotNull();
+        otherTab.send("ping", Map.of());
+        assertThat(otherTab.next("pong")).isNotNull();
+    }
+
+    @Test
+    void workingOnTheBoardCountsAsWorkingOnIt() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "editor");
+        assertThat(ada.get("/api/boards/" + board).<String>read("$.lastEditedBy.name"))
+            .isEqualTo("Name of ada@example.com");
+        this.clock.advance(Duration.ofHours(1));
+        Socket tab = grace.socket(board);
+
+        tab.put(note(UUID.randomUUID().toString(), 1, "Hello"));
+        tab.next("elements");
+
+        Browser.Response details = ada.get("/api/boards/" + board);
+        assertThat(details.<String>read("$.lastEditedBy.name")).isEqualTo("Name of grace@example.com");
+        assertThat(details.<String>read("$.lastEditedAt")).isNotEqualTo(details.<String>read("$.createdAt"));
+    }
+
+    @Test
+    void thePreviewIsStoredByEditorsAndShownToMembers() {
+        Browser ada = signedIn("ada@example.com");
+        Browser viewer = signedIn("viewer@example.com");
+        Browser stranger = signedIn("stranger@example.com");
+        String board = sharedBoard(ada, "Planning", "viewer@example.com", "viewer");
+        String path = "/api/boards/" + board + "/preview";
+
+        assertThat(ada.get(path).status()).isEqualTo(404);
+        assertThat(ada.get("/api/boards").<List<Object>>read("$.boards[*].previewVersion")).containsExactly((Object) null);
+
+        assertThat(ada.putBytes(path, PNG, "image/png").status()).isEqualTo(204);
+
+        HttpResponse<byte[]> picture = viewer.getBytes(path);
+        assertThat(picture.statusCode()).isEqualTo(200);
+        assertThat(picture.body()).isEqualTo(PNG);
+        assertThat(picture.headers().firstValue("Content-Type")).contains("image/png");
+        assertThat(picture.headers().firstValue("X-Content-Type-Options")).contains("nosniff");
+        assertThat(picture.headers().firstValue("Cache-Control").orElseThrow()).contains("private");
+        Number version = ada.get("/api/boards").<List<Number>>read("$.boards[*].previewVersion").get(0);
+        assertThat(version).isNotNull();
+
+        // A newer picture replaces the older one and changes the version.
+        this.clock.advance(Duration.ofMinutes(1));
+        byte[] newer = PNG.clone();
+        newer[newer.length - 1] = 9;
+        assertThat(ada.putBytes(path, newer, "image/png").status()).isEqualTo(204);
+        assertThat(ada.getBytes(path).body()).isEqualTo(newer);
+        assertThat(ada.get("/api/boards/" + board).<Number>read("$.previewVersion").longValue())
+            .isGreaterThan(version.longValue());
+
+        assertThat(viewer.putBytes(path, PNG, "image/png").status()).isEqualTo(403);
+        assertThat(stranger.putBytes(path, PNG, "image/png").status()).isEqualTo(404);
+        assertThat(stranger.get(path).status()).isEqualTo(404);
+        assertThat(browser().get(path).status()).isEqualTo(401);
+        assertThat(ada.putBytes(path, "<svg onload=alert(1)>".getBytes(), "image/png").code())
+            .isEqualTo("invalid_preview");
+        byte[] huge = new byte[512 * 1024 + 1];
+        System.arraycopy(PNG, 0, huge, 0, PNG.length);
+        assertThat(ada.putBytes(path, huge, "image/png").code()).isEqualTo("preview_too_large");
+        assertThat(ada.getBytes(path).body()).isEqualTo(newer);
+    }
+
+    /** A board of the owner with one more member. */
+    private String sharedBoard(Browser owner, String name, String email, String role) {
+        String board = createBoard(owner, name);
+        assertThat(owner.post("/api/boards/" + board + "/members", Map.of("email", email, "role", role)).status())
+            .isEqualTo(201);
+        return board;
+    }
+
+    /** The latest message of a type that has arrived or arrives within a moment. */
+    private static String lastOf(Socket socket, String type) {
+        String last = socket.next(type);
+        while (socket.receives(type, A_MOMENT)) {
+            last = socket.next(type);
+        }
+        return last;
+    }
+
+    private static Map<String, Object> note(String id, double z, String text) {
+        return Map.of("id", id, "type", "note", "z", z, "data",
+                Map.of("x", 100, "y", 80, "w", 160, "h", 160, "color", "yellow", "text", text));
+    }
+}

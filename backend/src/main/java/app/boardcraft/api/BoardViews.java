@@ -23,14 +23,17 @@ final class BoardViews {
         }
     }
 
+    /** {@code previewVersion} changes with the preview picture and is null while there is none. */
     record BoardView(String id, String name, String role, PersonView owner, String folderId, int memberCount,
-            Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt) {
+            Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
+            String background, Long previewVersion) {
 
         static BoardView of(Board board) {
             return new BoardView(board.id().toString(), board.name(), board.role().key(),
                     PersonView.of(board.owner()), board.folderId() != null ? board.folderId().toString() : null,
                     board.memberCount(), board.createdAt(), board.lastEditedAt(),
-                    PersonView.of(board.lastEditedBy()), board.lastOpenedByMeAt());
+                    PersonView.of(board.lastEditedBy()), board.lastOpenedByMeAt(), board.background(),
+                    board.previewUpdatedAt() != null ? board.previewUpdatedAt().toEpochMilli() : null);
         }
     }
 
@@ -71,7 +74,8 @@ final class BoardViews {
     /** Everything the settings dialog shows. The invite links are null for everybody but the owner. */
     record BoardDetails(String id, String name, String role, PersonView owner, String folderId, int memberCount,
             Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
-            Instant lastOpenedAt, PersonView lastOpenedBy, List<MemberView> members,
+            String background, Long previewVersion, Instant lastOpenedAt, PersonView lastOpenedBy,
+            List<MemberView> members,
             List<InviteLinkView> inviteLinks) {
 
         static BoardDetails of(Board board, List<Member> members, List<InviteLink> links) {
@@ -79,7 +83,8 @@ final class BoardViews {
             BoardView view = BoardView.of(board);
             return new BoardDetails(view.id(), view.name(), view.role(), view.owner(), view.folderId(),
                     view.memberCount(), view.createdAt(), view.lastEditedAt(), view.lastEditedBy(),
-                    view.lastOpenedByMeAt(), board.lastOpenedAt(), PersonView.of(board.lastOpenedBy()),
+                    view.lastOpenedByMeAt(), view.background(), view.previewVersion(), board.lastOpenedAt(),
+                    PersonView.of(board.lastOpenedBy()),
                     members.stream().map((member) -> MemberView.of(member, owner)).toList(),
                     owner ? links.stream().map(InviteLinkView::of).toList() : null);
         }

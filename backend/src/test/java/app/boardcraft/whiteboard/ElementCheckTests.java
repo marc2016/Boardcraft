@@ -1,0 +1,123 @@
+package app.boardcraft.whiteboard;
+
+import java.util.Collections;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import app.boardcraft.whiteboard.ElementCheck.Incoming;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** What the server takes for an element and what it does not. */
+class ElementCheckTests {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    private static final String ID = UUID.randomUUID().toString();
+
+    @Test
+    void acceptsEveryTypeAndKeepsItsFields() {
+        Incoming note = check("note", "{'x':10,'y':-20.5,'w':160,'h':160,'color':'yellow','text':'Hello'}");
+        assertThat(note.id()).hasToString(ID);
+        assertThat(note.type()).isEqualTo("note");
+        assertThat(note.z()).isEqualTo(3);
+        assertThat(note.restore()).isFalse();
+        assertThat(note.data().toString())
+            .isEqualTo("{\"x\":10.0,\"y\":-20.5,\"w\":160.0,\"h\":160.0,\"color\":\"yellow\",\"text\":\"Hello\"}");
+
+        assertThat(check("shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'diamond','color':'blue','fill':true,'text':''}")
+            .data()
+            .get("shape")
+            .stringValue()).isEqualTo("diamond");
+        assertThat(check("text", "{'x':0,'y':0,'w':200,'color':'ink','size':'l','text':'Title'}").data().has("h"))
+            .isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4}").data().get("points").size())
+            .isEqualTo(6);
+        Incoming line = check("line", "{'from':{'x':0,'y':0,'element':'" + ID + "'},'to':{'x':50,'y':50},"
+                + "'color':'ink','width':2,'startHead':false,'endHead':true}");
+        assertThat(line.data().get("from").get("element").stringValue()).isEqualTo(ID);
+        assertThat(line.data().get("to").has("element")).isFalse();
+    }
+
+    @Test
+    void dropsWhatAnElementOfItsTypeDoesNotHave() {
+        Incoming note = check("note",
+                "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");
+
+        assertThat(note.data().has("html")).isFalse();
+        assertThat(note.data().has("points")).isFalse();
+    }
+
+    @Test
+    void restoringIsSaidWithTheElement() {
+        ObjectNode element = element("note", "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':''}");
+        element.put("restore", true);
+
+        assertThat(ElementCheck.check(element).restore()).isTrue();
+    }
+
+    @Test
+    void refusesWhatIsNotAnElement() {
+        refused("sticker", "{'x':0,'y':0,'w':10,'h':10}");
+        // Missing, wrong and impossible values.
+        refused("note", "{'x':0,'y':0,'w':10,'color':'yellow','text':''}");
+        refused("note", "{'x':'0','y':0,'w':10,'h':10,'color':'yellow','text':''}");
+        refused("note", "{'x':0,'y':0,'w':0,'h':10,'color':'yellow','text':''}");
+        refused("note", "{'x':1e300,'y':0,'w':10,'h':10,'color':'yellow','text':''}");
+        refused("note", "{'x':0,'y':0,'w':10,'h':10,'color':'ink','text':''}");
+        refused("note", "{'x':0,'y':0,'w':10,'h':10,'color':'yellow','text':7}");
+        refused("shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'star','color':'blue','fill':true,'text':''}");
+        refused("shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'ellipse','color':'blue','fill':'yes','text':''}");
+        refused("text", "{'x':0,'y':0,'w':200,'color':'ink','size':'huge','text':''}");
+        refused("pen", "{'points':[0,0,5],'color':'red','width':4}");
+        refused("pen", "{'points':[],'color':'red','width':4}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':400}");
+        refused("line", "{'from':{'x':0,'y':0},'color':'ink','width':2,'startHead':false,'endHead':true}");
+        refused("line", "{'from':{'x':0,'y':0,'element':'not-an-id'},'to':{'x':5,'y':5},"
+                + "'color':'ink','width':2,'startHead':false,'endHead':true}");
+    }
+
+    @Test
+    void refusesTextAndStrokesThatAreTooLong() {
+        String longest = "x".repeat(ElementCheck.MAX_TEXT);
+        check("note", "{'x':0,'y':0,'w':10,'h':10,'color':'yellow','text':'" + longest + "'}");
+        refused("note", "{'x':0,'y':0,'w':10,'h':10,'color':'yellow','text':'" + longest + "x'}");
+
+        String points = String.join(",", Collections.nCopies(ElementCheck.MAX_POINTS * 2, "1"));
+        check("pen", "{'points':[" + points + "],'color':'red','width':4}");
+        refused("pen", "{'points':[" + points + ",1,1],'color':'red','width':4}");
+    }
+
+    @Test
+    void refusesAnElementWithoutAProperIdOrOrder() {
+        ObjectNode withoutId = element("note", "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':''}");
+        withoutId.put("id", "42");
+        assertThatThrownBy(() -> ElementCheck.check(withoutId)).isInstanceOf(Refused.class);
+
+        ObjectNode withoutOrder = element("note", "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':''}");
+        withoutOrder.remove("z");
+        assertThatThrownBy(() -> ElementCheck.check(withoutOrder)).isInstanceOf(Refused.class);
+        assertThatThrownBy(() -> ElementCheck.check(JSON.readTree("[1]"))).isInstanceOf(Refused.class);
+        assertThatThrownBy(() -> ElementCheck.check(null)).isInstanceOf(Refused.class);
+    }
+
+    private static Incoming check(String type, String data) {
+        return ElementCheck.check(element(type, data));
+    }
+
+    private static void refused(String type, String data) {
+        assertThatThrownBy(() -> check(type, data)).isInstanceOf(Refused.class)
+            .extracting((refused) -> ((Refused) refused).code())
+            .isEqualTo("invalid_element");
+    }
+
+    private static ObjectNode element(String type, String data) {
+        ObjectNode element = JSON.createObjectNode().put("id", ID).put("type", type).put("z", 3);
+        element.set("data", JSON.readTree(data.replace('\'', '"')));
+        return element;
+    }
+}

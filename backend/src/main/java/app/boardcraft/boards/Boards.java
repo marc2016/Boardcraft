@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,10 +27,13 @@ public class Boards {
 
     private final Clock clock;
 
-    Boards(JdbcClient jdbc, BoardAccess access, Clock clock) {
+    private final ApplicationEventPublisher events;
+
+    Boards(JdbcClient jdbc, BoardAccess access, Clock clock, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.access = access;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -49,13 +53,29 @@ public class Boards {
         return this.access.require(id, accountId, Role.OWNER);
     }
 
+    /** Changes the name, the background or both; what is null stays as it is. */
     @Transactional
-    public Board rename(UUID boardId, UUID accountId, String name) {
-        this.access.require(boardId, accountId, Role.EDITOR);
-        this.jdbc.sql("UPDATE boards SET name = ?, last_edited_at = ?, last_edited_by = ? WHERE id = ?")
-            .params(Sql.name(name), timestamp(this.clock.instant()), accountId, boardId)
+    public Board change(UUID boardId, UUID accountId, String name, String background) {
+        Board board = this.access.require(boardId, accountId, Role.EDITOR);
+        if (name == null && background == null) {
+            throw ApiException.badRequest("invalid_name", "A name has 1 to 100 characters.");
+        }
+        if (background != null && !Board.GRID.equals(background) && !Board.PLAIN.equals(background)) {
+            throw ApiException.badRequest("invalid_background", "The background is \"grid\" or \"plain\".");
+        }
+        this.jdbc.sql("UPDATE boards SET name = ?, background = ?, last_edited_at = ?, last_edited_by = ? WHERE id = ?")
+            .params(name != null ? Sql.name(name) : board.name(), background != null ? background : board.background(),
+                    timestamp(this.clock.instant()), accountId, boardId)
             .update();
+        this.events.publishEvent(new BoardChanged(boardId));
         return this.access.require(boardId, accountId, Role.EDITOR);
+    }
+
+    /** Notes that the person worked on the content of the board. */
+    public void edited(UUID boardId, UUID accountId) {
+        this.jdbc.sql("UPDATE boards SET last_edited_at = ?, last_edited_by = ? WHERE id = ?")
+            .params(timestamp(this.clock.instant()), accountId, boardId)
+            .update();
     }
 
     /** Files the board in one of the person's folders, or at the top level for null. */
@@ -88,6 +108,7 @@ public class Boards {
         this.jdbc.sql("UPDATE boards SET deleted_at = ? WHERE id = ?")
             .params(timestamp(this.clock.instant()), boardId)
             .update();
+        this.events.publishEvent(new BoardChanged(boardId));
     }
 
     @Transactional

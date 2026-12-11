@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -32,11 +33,15 @@ public class BoardMembers {
 
     private final Clock clock;
 
-    BoardMembers(JdbcClient jdbc, BoardAccess access, AccountRepository accounts, Clock clock) {
+    private final ApplicationEventPublisher events;
+
+    BoardMembers(JdbcClient jdbc, BoardAccess access, AccountRepository accounts, Clock clock,
+            ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.access = access;
         this.accounts = accounts;
         this.clock = clock;
+        this.events = events;
     }
 
     /** The members of a board the caller may see: the owner first, then by name. */
@@ -78,6 +83,7 @@ public class BoardMembers {
             throw ownerIsFixed();
         }
         setRole(boardId, memberId, role);
+        this.events.publishEvent(new BoardChanged(boardId));
         return new Member(member.id(), member.name(), member.email(), role);
     }
 
@@ -91,6 +97,7 @@ public class BoardMembers {
         this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
             .params(boardId, memberId)
             .update();
+        this.events.publishEvent(new BoardChanged(boardId));
     }
 
     Optional<Role> roleOf(UUID boardId, UUID accountId) {

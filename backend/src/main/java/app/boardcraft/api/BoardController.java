@@ -1,9 +1,15 @@
 package app.boardcraft.api;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +37,8 @@ import app.boardcraft.boards.Folders;
 import app.boardcraft.boards.InviteLinks;
 import app.boardcraft.boards.Role;
 import app.boardcraft.security.AccountPrincipal;
+import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.BoardPreviews;
 
 /** Boards, their members and their invite links. Who may do what is decided in the services. */
 @RestController
@@ -40,7 +48,7 @@ class BoardController {
     record CreateRequest(String name, String folderId) {
     }
 
-    record NameRequest(String name) {
+    record ChangeRequest(String name, String background) {
     }
 
     record FolderRequest(String folderId) {
@@ -62,12 +70,16 @@ class BoardController {
 
     private final InviteLinks links;
 
-    BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links) {
+    private final BoardPreviews previews;
+
+    BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links,
+            BoardPreviews previews) {
         this.access = access;
         this.boards = boards;
         this.folders = folders;
         this.members = members;
         this.links = links;
+        this.previews = previews;
     }
 
     @GetMapping
@@ -90,9 +102,9 @@ class BoardController {
     }
 
     @PatchMapping("/{id}")
-    BoardView rename(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
-            @RequestBody NameRequest body) {
-        return BoardView.of(this.boards.rename(id, principal.id(), body.name()));
+    BoardView change(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody ChangeRequest body) {
+        return BoardView.of(this.boards.change(id, principal.id(), body.name(), body.background()));
     }
 
     @PutMapping("/{id}/folder")
@@ -105,6 +117,28 @@ class BoardController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void opened(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
         this.boards.opened(id, principal.id());
+    }
+
+    // ---- Preview ------------------------------------------------------------------
+
+    /** The picture for the tile of the board, made by the browser of somebody who works on it. */
+    @PutMapping("/{id}/preview")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void storePreview(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            HttpServletRequest request) throws IOException {
+        // One byte more than allowed is enough to know that it is too much.
+        byte[] image = request.getInputStream().readNBytes(BoardPreviews.MAX_SIZE + 1);
+        this.previews.store(id, principal.id(), image);
+    }
+
+    @GetMapping("/{id}/preview")
+    ResponseEntity<byte[]> preview(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        byte[] image = this.previews.of(id, principal.id()).orElseThrow(ApiException::notFound);
+        // The web app asks with the version of the picture in the address, so it may keep what it got.
+        return ResponseEntity.ok()
+            .contentType(MediaType.IMAGE_PNG)
+            .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
+            .body(image);
     }
 
     // ---- Trash --------------------------------------------------------------------

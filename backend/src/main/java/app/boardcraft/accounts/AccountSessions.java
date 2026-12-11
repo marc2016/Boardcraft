@@ -18,6 +18,15 @@ public class AccountSessions {
         this.jdbc = jdbc;
     }
 
+    /** Whether the session exists and belongs to the account. */
+    public boolean exists(String sessionId, UUID accountId) {
+        return this.jdbc
+            .sql("SELECT EXISTS (SELECT 1 FROM spring_session WHERE session_id = ? AND principal_name = ?)")
+            .params(sessionId, accountId.toString())
+            .query(Boolean.class)
+            .single();
+    }
+
     public void endAll(UUID accountId) {
         this.jdbc.sql("DELETE FROM spring_session WHERE principal_name = ?").param(accountId.toString()).update();
     }
