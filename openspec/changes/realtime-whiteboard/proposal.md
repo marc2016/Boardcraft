@@ -4,7 +4,7 @@
 
 Boardcraft is meant to be a whiteboard that a team works on together, and so far there is no board to draw on. This change adds the board itself: the canvas, the elements, the tools and the live collaboration. It is the last step of the roadmap agreed in `project-foundation` and the one the product is named for.
 
-This proposal collects what was decided in exploration. It is not complete enough to implement: specs, design and tasks follow once the open points below are answered. It is also large; the design phase should decide whether it is split into the canvas for one person first and collaboration second.
+This proposal collects what was decided in exploration. The points that were still open are settled below as assumptions of the author, because the owner asked for the remaining changes to be implemented without further questions.
 
 ## What Changes
 
@@ -36,21 +36,27 @@ This proposal collects what was decided in exploration. It is not complete enoug
 
 - The board produces the **preview image** that the tiles of `boards-and-sharing` show.
 
-### Assumptions (proposed by the author, not confirmed by the owner)
+### Assumptions (settled by the author, not confirmed by the owner)
 
-- The **background is set per board** and is the same for everyone, so that all members and an exported picture show the same thing.
-- The **toolbar snaps to the edges** of the window (bottom, left, top, right) instead of resting anywhere, so that it cannot cover content or end up outside a smaller window.
+- **Character of the elements: precise and smooth.** Shapes and lines are drawn as clean vector graphics, in the same calm look as the rest of the app. No drawing library is added.
+- **Colours.** Sticky notes come in six colours (yellow, orange, pink, purple, blue, green). Strokes, shapes and text use ink, grey, red, orange, green, blue and purple. People on a board get one of eight cursor colours, derived from their account so that it stays the same on every visit.
+- The **background is set per board** and is the same for everyone, so that all members and an exported picture show the same thing. Editors and the owner can change it.
+- The **toolbar snaps to the edges** of the window (bottom, left, top, right) instead of resting anywhere, so that it cannot cover content or end up outside a smaller window. The edge is remembered per browser.
+- **Glass over a moving canvas**: the islands keep the blur. They are small, and the existing rules already make them opaque when the glass look is off, when the system asks for less transparency or when the browser cannot blur.
+- **Not split.** The canvas is built on the synchronised store from the start; a canvas for one person first would have needed a second way to save that is thrown away afterwards. The task list is ordered so that the server part, the canvas and the collaboration can be checked one after the other.
 - The preview image is made in the browser while editing and uploaded, with the same technique as the PNG export.
 - The WebSocket uses the path `/ws`, which the frontend container already forwards to the server.
 - Viewers see the board and the other people on it but have no editing tools.
+- Shapes can carry text, like sticky notes, so that the board is useful for flow charts.
+- Two people changing the same element at the same moment: the change that reaches the server last wins as a whole. Undo takes back the person's own steps and, where somebody else changed the same element in between, overwrites that change.
 
-### Open points
+### Not part of this change
 
-- **Character of the elements**: precise and smooth, or deliberately sketchy as if drawn by hand. This decides the drawing technique for shapes and lines.
-- **Colours**: the palette for sticky notes and cursors.
-- **Background per board or per person**, and **free or snapping toolbar** (see the assumptions).
-- **Glass over a moving canvas**: whether the blur behind the islands stays fluid while panning and zooming on weaker devices, or needs a cheaper fallback.
-- **Splitting the change** into canvas first and collaboration second.
+- Rotating elements, grouping, locking, images and other uploads, comments, templates.
+- Copy and paste between boards (duplicating on a board is included).
+- Following another person's view, a minimap, a history of versions.
+- Running several server instances next to each other: the people on a board have to be connected to the same server.
+- Duplicating a whole board (deferred here by `boards-and-sharing`) stays open.
 
 ## Capabilities
 
@@ -62,13 +68,14 @@ This proposal collects what was decided in exploration. It is not complete enoug
 
 ### Modified Capabilities
 
-- `boards`: tiles show a preview image of the board instead of a placeholder.
-- `appearance`: the glass look and the backdrop setting extend to the board screen.
+- `boards`: tiles show a preview image of the board instead of a placeholder; the page of a board is the board screen.
+- `appearance`: the board screen shows the board's own background instead of the page backdrop.
+- `app-shell`: the board screen is shown without the sidebar.
 
 ## Impact
 
 - **Backend**: tables for elements with versions and tombstones, migrations, a WebSocket endpoint with access checks per board, storage for preview images.
-- **Frontend**: a canvas rendering layer, the tools, the board page, client-side sync and undo history. A drawing library may be added; which one depends on the open point about the character of the elements.
+- **Frontend**: a canvas rendering layer, the tools, the board page, client-side sync and undo history. No drawing library is added.
 - **Frontend container**: `/ws` is already forwarded; time-outs for long-lived connections need checking.
 - **Tests**: end-to-end tests with two browser contexts on one board.
 - **README and website**: the design preview on the website is replaced by real screenshots.
