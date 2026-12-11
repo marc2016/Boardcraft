@@ -1,8 +1,8 @@
 // Retakes the pictures of the app that the README and the product website show.
 // Run it with `npm run screenshots` after the look of the app has changed.
 //
-// It serves the built app and opens it in Chromium. The server's answer is
-// mocked with what a build from source reports, so no backend is needed.
+// It serves the built app and opens it in Chromium. The server's answers are
+// mocked: a build from source with one person signed in, so no backend is needed.
 
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -20,6 +20,12 @@ const phone = { width: 390, height: 780 }
 
 const shots = [
   { file: `${readme}start.png`, viewport: wide, path: '/' },
+  {
+    file: `${readme}sign-in.png`,
+    viewport: wide,
+    path: '/sign-in',
+    anonymous: true,
+  },
   { file: `${readme}settings-glass.png`, viewport: wide, path: '/settings' },
   {
     file: `${readme}settings-plain.png`,
@@ -47,6 +53,23 @@ const shots = [
   },
 ]
 
+const account = {
+  id: '0b6f8a0e-0000-4000-8000-000000000001',
+  email: 'ada@example.com',
+  name: 'Ada Lovelace',
+  admin: false,
+  hasPassword: true,
+  oidcConnected: false,
+}
+const passkeys = [
+  {
+    id: 'cGFzc2tleQ',
+    name: 'Passkey on Mac',
+    createdAt: '2026-11-02T09:30:00Z',
+    lastUsedAt: '2026-12-01T18:00:00Z',
+  },
+]
+
 const server = await preview({
   preview: { port: 4174, strictPort: true },
   logLevel: 'silent',
@@ -69,6 +92,19 @@ try {
         json: { name: 'Boardcraft', version: '0.0.0-dev', commit: 'unknown' },
       }),
     )
+    await page.route('**/api/session', (route) =>
+      route.fulfill({
+        json: {
+          account: shot.anonymous ? null : account,
+          registrationOpen: true,
+          oidc: null,
+          emailDelivery: false,
+        },
+      }),
+    )
+    await page.route('**/api/account/passkeys', (route) =>
+      route.fulfill({ json: passkeys }),
+    )
     await page.goto(shot.path)
     await page.evaluate(() => document.fonts.ready)
     if (shot.glass === false) {
@@ -78,6 +114,12 @@ try {
     }
     if (shot.path === '/') {
       await page.getByText('Connected').waitFor()
+    }
+    if (shot.path === '/settings') {
+      await page.getByText(passkeys[0].name).waitFor()
+    }
+    if (shot.path === '/sign-in') {
+      await page.getByText('0.0.0-dev').waitFor()
     }
     if (shot.navigation) {
       await page.getByRole('button', { name: 'Open navigation' }).click()

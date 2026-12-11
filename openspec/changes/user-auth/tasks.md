@@ -53,11 +53,14 @@
 ## 9. End-to-end and composition
 
 - [x] 9.1 Give the end-to-end fixture a mocked session (signed in by default) and adapt the existing tests; add end-to-end tests for the sign-in page (look, glass, keyboard), the redirect to it and back, and the account menu; verify `npm run test:e2e` passes
-- [ ] 9.2 Extend `scripts/smoke-test.sh`: without a session the API answers 401, registering through the frontend container signs in, the session cookie works for a protected endpoint, a changing request without the CSRF header is refused, signing out ends the session; verify the script passes against locally built images
-- [ ] 9.3 Run the whole flow once in a real browser against the running server and web app: register, set up a passkey with a virtual authenticator, sign out, sign in with the passkey, sign in with the password; record the result here
+- [x] 9.2 Extend `scripts/smoke-test.sh`: without a session the API answers 401, registering through the frontend container signs in, the session cookie works for a protected endpoint, a changing request without the CSRF header is refused, signing out ends the session; verify the script passes against locally built images
+- [x] 9.3 Run the whole flow once in a real browser against the running server and web app: register, set up a passkey with a virtual authenticator, sign out, sign in with the passkey, sign in with the password; record the result here
+  - Result (2026-12-11, Chromium with a virtual authenticator, server from `./mvnw spring-boot:run`, web app from `npm run dev`): opening `/settings` led to the sign-in page; registering made the first account administrator and offered the passkey; the passkey was created and listed, and the requested page `/settings` was shown; signing out and signing in with the passkey worked; a wrong password was refused with the message, the right one signed in; a reload kept the session; the administration listed the account, generated a reset link and closed registration; in a second browser "Register" was no longer offered, the link set a new password, and that ended the session of the first browser.
 
 ## 10. Configuration and documentation
 
-- [ ] 10.1 Add the new settings to `compose.yaml`, `deploy/compose.yaml`, `.env.example` and `deploy/.env.example`; verify `docker compose config` accepts both files with and without the optional settings
-- [ ] 10.2 Describe accounts in the README: the first account becomes administrator, `BOARDCRAFT_BASE_URL`, OIDC with the return address to register at the provider, email delivery, closing registration, the trusted-proxy setting; update the roadmap table
+Beyond the tasks below: `deploy/install.sh` asks for the address of the installation and writes `BOARDCRAFT_BASE_URL`; the pictures of the README and the website were retaken with a signed-in person and a picture of the sign-in page was added; the website's roadmap shows accounts as done.
+
+- [x] 10.1 Add the new settings to `compose.yaml`, `deploy/compose.yaml`, `.env.example` and `deploy/.env.example`; verify `docker compose config` accepts both files with and without the optional settings
+- [x] 10.2 Describe accounts in the README: the first account becomes administrator, `BOARDCRAFT_BASE_URL`, OIDC with the return address to register at the provider, email delivery, closing registration, the trusted-proxy setting; update the roadmap table
 - [ ] 10.3 Run the server checks, the web app checks, the end-to-end tests and the smoke test one last time and confirm CI is green on `main`

@@ -84,6 +84,21 @@ version="$(ask "Version to run (a release such as 1.2.3, latest, or edge)" "${de
 
 port="$(ask "Port on this machine" "$(setting BOARDCRAFT_PORT)")"
 
+# Passkeys, links in emails and the cookies depend on this address.
+address="$(setting BOARDCRAFT_BASE_URL)"
+if [ -z "$address" ] || [ "$address" = "http://localhost:8080" ]; then
+  address="http://localhost:$port"
+fi
+address="$(ask "Address under which browsers will reach Boardcraft, e.g. https://boards.example.com" "$address")"
+case "$address" in
+  http://?* | https://?*) ;;
+  *)
+    echo "The address must start with http:// or https://." >&2
+    exit 1
+    ;;
+esac
+address="${address%/}"
+
 password="$(setting POSTGRES_PASSWORD)"
 if [ -n "$password" ]; then
   echo "Keeping the database password that is already in .env"
@@ -104,12 +119,15 @@ else
   esac
 fi
 
-# Rewrites the three settings and leaves every other line of .env as it is.
-BC_PASSWORD="$password" BC_VERSION="$version" BC_PORT="$port" awk '
-  /^POSTGRES_PASSWORD=/  { print "POSTGRES_PASSWORD=\047" ENVIRON["BC_PASSWORD"] "\047"; next }
-  /^BOARDCRAFT_VERSION=/ { print "BOARDCRAFT_VERSION=" ENVIRON["BC_VERSION"]; next }
-  /^BOARDCRAFT_PORT=/    { print "BOARDCRAFT_PORT=" ENVIRON["BC_PORT"]; next }
+# Rewrites the four settings and leaves every other line of .env as it is. A .env
+# from before the address was a setting gets it appended.
+BC_PASSWORD="$password" BC_VERSION="$version" BC_PORT="$port" BC_ADDRESS="$address" awk '
+  /^POSTGRES_PASSWORD=/   { print "POSTGRES_PASSWORD=\047" ENVIRON["BC_PASSWORD"] "\047"; next }
+  /^BOARDCRAFT_VERSION=/  { print "BOARDCRAFT_VERSION=" ENVIRON["BC_VERSION"]; next }
+  /^BOARDCRAFT_PORT=/     { print "BOARDCRAFT_PORT=" ENVIRON["BC_PORT"]; next }
+  /^BOARDCRAFT_BASE_URL=/ { print "BOARDCRAFT_BASE_URL=" ENVIRON["BC_ADDRESS"]; written = 1; next }
   { print }
+  END { if (!written) print "\n# The address under which browsers reach Boardcraft.\nBOARDCRAFT_BASE_URL=" ENVIRON["BC_ADDRESS"] }
 ' .env >.env.new
 chmod 600 .env.new
 mv .env.new .env
@@ -128,6 +146,7 @@ case "$start" in
     if docker compose up -d; then
       echo
       echo "Boardcraft is starting on port $port. Put your reverse proxy with TLS in front of it."
+      echo "Then open $address and register: the first account becomes the administrator."
     else
       echo
       echo "Starting failed. If the images could not be pulled, the packages may still be" >&2

@@ -53,6 +53,21 @@ fetch() { curl --silent --noproxy '*' --max-time 15 --output "$work/body" --dump
 status() { fetch "$1" && awk 'NR==1 {print $2}' "$work/headers"; }
 header() { awk -v name="$1" 'tolower($1) == tolower(name) ":" {sub(/^[^:]*: */, ""); sub(/\r$/, ""); print}' "$work/headers"; }
 is_entry_page() { grep -q '<div id="root"' "$work/body"; }
+body_has() { grep -q -- "$1" "$work/body"; }
+
+# A browser's view of the API: cookies are kept in a jar, and the CSRF token from
+# its cookie is repeated in a header unless the fourth argument is "no-token".
+#   send <method> <path> [<JSON body>] [no-token]   prints the status
+jar="$work/cookies"
+csrf_token() { awk '$6 == "XSRF-TOKEN" {print $7}' "$jar" 2>/dev/null; }
+send() {
+  local arguments=(--silent --noproxy '*' --max-time 15 --output "$work/body" --dump-header "$work/headers"
+    --cookie "$jar" --cookie-jar "$jar" --request "$1" --header 'Accept: application/json')
+  if [[ -n "${3:-}" ]]; then arguments+=(--header 'Content-Type: application/json' --data "$3"); fi
+  if [[ "${4:-}" != "no-token" ]]; then arguments+=(--header "X-XSRF-TOKEN: $(csrf_token)"); fi
+  curl "${arguments[@]}" "${base}$2" || true
+  awk 'NR==1 {print $2}' "$work/headers"
+}
 health() { docker inspect --format '{{.State.Health.Status}}' "$("${compose[@]}" ps --quiet --all "$1")"; }
 
 echo "Starting database, server and frontend"
@@ -102,6 +117,28 @@ for path in /api/does-not-exist /api; do
   if is_entry_page; then fail "$path is not the entry page"; else pass "$path is not the entry page"; fi
 done
 
+echo "Accounts through the frontend"
+account='{"email":"smoke@example.com","name":"Smoke Test","password":"correct horse battery"}'
+check "/api/session answers 200 without a session" "$(send GET /api/session)" "200"
+if body_has '"account":null'; then pass "nobody is signed in"; else fail "nobody is signed in"; fi
+if [[ -n "$(csrf_token)" ]]; then pass "the CSRF token arrives as a cookie"; else fail "the CSRF token arrives as a cookie"; fi
+check "a protected endpoint answers 401 without a session" "$(send GET /api/account/passkeys)" "401"
+check "registering without the CSRF header is refused" "$(send POST /api/auth/register "$account" no-token)" "403"
+check "registering answers 201" "$(send POST /api/auth/register "$account")" "201"
+if body_has '"admin":true'; then pass "the first account is an administrator"; else fail "the first account is an administrator"; fi
+session_cookie="$(header Set-Cookie | grep '^BOARDCRAFT_SESSION=' || true)"
+if [[ "$session_cookie" == *HttpOnly* && "$session_cookie" == *SameSite=Lax* ]]; then
+  pass "the session cookie is HttpOnly and SameSite=Lax"
+else
+  fail "the session cookie is HttpOnly and SameSite=Lax (got '$session_cookie')"
+fi
+check "/api/session answers 200 with the session" "$(send GET /api/session)" "200"
+if body_has '"email":"smoke@example.com"'; then pass "registering signed in"; else fail "registering signed in"; fi
+check "a protected endpoint answers 200 with the session" "$(send GET /api/account/passkeys)" "200"
+check "a change without the CSRF header is refused" "$(send PATCH /api/account '{"name":"Forged"}' no-token)" "403"
+check "a change with the CSRF header answers 200" "$(send PATCH /api/account '{"name":"Smoke Tester"}')" "200"
+check "the administration answers 200 for the administrator" "$(send GET /api/admin/accounts)" "200"
+
 echo "Health"
 check "/healthz answers 200" "$(status /healthz)" "200"
 check "/actuator/health is not exposed" "$(status /actuator/health)" "404"
@@ -124,6 +161,17 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 check "/api/info answers 200 again without restarting the frontend" "$code" "200"
+
+echo "Session after the restart of the server"
+check "/api/session answers 200" "$(send GET /api/session)" "200"
+if body_has '"name":"Smoke Tester"'; then pass "the session survived the restart"; else fail "the session survived the restart"; fi
+check "signing out answers 204" "$(send POST /api/auth/sign-out)" "204"
+check "a protected endpoint answers 401 after signing out" "$(send GET /api/account/passkeys)" "401"
+send GET /api/session >/dev/null
+check "a wrong password is refused" "$(send POST /api/auth/sign-in '{"email":"smoke@example.com","password":"not the password"}')" "401"
+check "signing in with the password answers 200" "$(send POST /api/auth/sign-in '{"email":"smoke@example.com","password":"correct horse battery"}')" "200"
+send GET /api/session >/dev/null
+if body_has '"email":"smoke@example.com"'; then pass "signing in started a session"; else fail "signing in started a session"; fi
 
 echo "Without a server address"
 set +e

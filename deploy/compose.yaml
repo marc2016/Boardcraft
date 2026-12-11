@@ -2,8 +2,10 @@
 # frontend.
 #
 #   1. Copy this folder to your server.
-#   2. Copy `.env.example` to `.env` and set at least POSTGRES_PASSWORD.
+#   2. Copy `.env.example` to `.env` and set at least POSTGRES_PASSWORD and
+#      BOARDCRAFT_BASE_URL, the address under which browsers will reach Boardcraft.
 #   3. Start it:  docker compose up -d
+#   4. Open Boardcraft and register: the first account becomes the administrator.
 #
 # All settings come from `.env`; nothing has to be changed in this file.
 # The database keeps its files in ./data, next to this file.
@@ -37,6 +39,19 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-boardcraft}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-boardcraft}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the file .env}
+      # The address under which browsers reach Boardcraft.
+      BOARDCRAFT_BASE_URL: ${BOARDCRAFT_BASE_URL:-http://localhost:${BOARDCRAFT_PORT:-8080}}
+      # Optional parts; an empty value means "not configured". See `.env.example`.
+      BOARDCRAFT_OIDC_ISSUER: ${BOARDCRAFT_OIDC_ISSUER:-}
+      BOARDCRAFT_OIDC_CLIENT_ID: ${BOARDCRAFT_OIDC_CLIENT_ID:-}
+      BOARDCRAFT_OIDC_CLIENT_SECRET: ${BOARDCRAFT_OIDC_CLIENT_SECRET:-}
+      BOARDCRAFT_OIDC_NAME: ${BOARDCRAFT_OIDC_NAME:-}
+      BOARDCRAFT_SMTP_HOST: ${BOARDCRAFT_SMTP_HOST:-}
+      BOARDCRAFT_SMTP_PORT: ${BOARDCRAFT_SMTP_PORT:-}
+      BOARDCRAFT_SMTP_USERNAME: ${BOARDCRAFT_SMTP_USERNAME:-}
+      BOARDCRAFT_SMTP_PASSWORD: ${BOARDCRAFT_SMTP_PASSWORD:-}
+      BOARDCRAFT_SMTP_SECURITY: ${BOARDCRAFT_SMTP_SECURITY:-}
+      BOARDCRAFT_MAIL_FROM: ${BOARDCRAFT_MAIL_FROM:-}
     depends_on:
       postgres:
         condition: service_healthy

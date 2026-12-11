@@ -45,9 +45,10 @@ export default function AdminPage() {
 }
 
 function RegistrationSection() {
-  const { refresh } = useAuth()
+  const { refresh, registrationOpen } = useAuth()
   const { pending, error, setError, run } = useAction()
-  const [open, setOpen] = useState<boolean | null>(null)
+  // What this browser learned when it started, until the server has answered.
+  const [open, setOpen] = useState(registrationOpen)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -93,8 +94,8 @@ function RegistrationSection() {
           </div>
           <Switch
             id="registration-open"
-            checked={open ?? false}
-            disabled={open === null || pending}
+            checked={open}
+            disabled={pending}
             onCheckedChange={change}
             aria-describedby="registration-open-description"
           />

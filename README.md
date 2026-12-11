@@ -24,8 +24,8 @@
   <img src="docs/screenshots/start.png" width="860" alt="The Boardcraft start page: a floating sidebar and a card that reports the server as connected, on a drafting-board backdrop">
 </p>
 
-> **Status: early development.** The foundation and the look of the app are in place.
-> Sign-in, boards and the whiteboard itself are not built yet; the
+> **Status: early development.** The foundation, the look of the app and accounts
+> are in place. Boards and the whiteboard itself are not built yet; the
 > [roadmap](#roadmap) shows what comes next.
 
 ## Contents
@@ -43,7 +43,15 @@
 ## What works today
 
 The current build is the ground everything else stands on: an application that
-starts, looks like Boardcraft and is delivered as two images.
+starts, looks like Boardcraft, knows who is signed in and is delivered as two images.
+
+- **Accounts.** People register with an email address and a password and can add
+  passkeys to sign in with a fingerprint, a face or a device PIN. The first account
+  becomes the administrator, who can close registration and help someone who lost
+  the password.
+- **Optional single sign-on and email.** Point Boardcraft at an OpenID Connect
+  provider and at a mail server and it offers both; without them it works just the
+  same.
 
 - **Two small containers.** One delivers the web app, one runs the server. Both
   images exist for `linux/amd64` and `linux/arm64`, run as a non-root user and
@@ -59,6 +67,12 @@ starts, looks like Boardcraft and is delivered as two images.
   works with a keyboard alone.
 - **Nothing phones home.** Typeface and icons ship with the app. It makes no
   request to any other service.
+
+### Signing in
+
+<p>
+  <img src="docs/screenshots/sign-in.png" width="860" alt="The sign-in page: the Boardcraft logo above a floating card with fields for email address and password, a button for passkeys and a link to register">
+</p>
 
 ### The glass look, on and off
 
@@ -87,7 +101,7 @@ Boardcraft is built in five steps. The plans for the open ones are written down 
 | --- | --- | --- |
 | Foundation | Application skeleton, database migrations, health and version endpoints, the container images, and a pipeline that tests every change before an image is published | Done |
 | Look and app shell | The design language, the glass look and its setting, the sidebar, the settings page and the motion of buttons, covered by end-to-end tests in a real browser | Done |
-| Accounts | Registration with email and password, passkeys, and optional single sign-on through an OpenID Connect provider | Planned |
+| Accounts | Registration with email and password, passkeys, optional single sign-on through an OpenID Connect provider, password reset by email or through an administrator, and a small administration page | Done |
 | Boards and sharing | An overview of your boards, the roles owner, editor and viewer, and invite links that carry a role and can be revoked | Planned |
 | The real-time whiteboard | The canvas with sticky notes, shapes, text, a pen and connected arrows, live cursors, undo and redo per person, and export as an image | Planned |
 
@@ -105,7 +119,8 @@ cd Boardcraft
 docker compose --profile app up --build
 ```
 
-Then open <http://localhost:8080>. To run it on a server, see
+Then open <http://localhost:8080> and register. The first account becomes the
+administrator. To run it on a server, see
 [Running a published image](#running-a-published-image).
 
 ## Stack
@@ -168,12 +183,15 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:5173>.
+Then open <http://localhost:5173> and register; the first account becomes the
+administrator. Started this way, the backend takes `http://localhost:5173` as the
+address of the application, so passkeys work in development too.
 
 ### Settings and data
 
 All settings of `compose.yaml` (database name, user, password and port, the port of
-the application, the image names) come from a file `.env` next to it. The file is
+the application, the image names, and the optional OIDC provider and mail server)
+come from a file `.env` next to it. The file is
 optional: without it the values in [`.env.example`](.env.example) apply. Copy that
 file to `.env` to change them; `.env` is not committed.
 
@@ -244,7 +262,9 @@ scripts/smoke-test.sh
 
 It builds both images, starts them as a Compose project of its own next to your
 development setup, and checks the start page, a deep link, the forwarded API, the
-cache rules and the health of both containers through the frontend's port.
+cache rules and the health of both containers through the frontend's port. It also
+registers an account, uses its session, restarts the server and signs out, which
+proves that cookies, the CSRF protection and the forwarding work together.
 
 ## Running a published image
 
@@ -265,9 +285,9 @@ sh install.sh
 ```
 
 It asks for a folder, downloads `compose.yaml` and the settings template into it,
-creates the `data` folder for the database, asks for the version, the port and the
-database password (or generates one), writes them to `.env` and offers to start
-Boardcraft. It can be run again to change the settings or to fetch a newer
+creates the `data` folder for the database, asks for the version, the port, the
+address under which browsers will reach Boardcraft and the database password (or
+generates one), writes them to `.env` and offers to start Boardcraft. It can be run again to change the settings or to fetch a newer
 `compose.yaml`; an existing `.env` and its password are kept.
 
 To do the same by hand:
@@ -277,7 +297,7 @@ mkdir -p boardcraft/data && cd boardcraft
 curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/compose.yaml
 curl -fsSL -o .env https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/.env.example
 
-nano .env               # set POSTGRES_PASSWORD
+nano .env               # set POSTGRES_PASSWORD and BOARDCRAFT_BASE_URL
 docker compose up -d
 ```
 
@@ -286,7 +306,10 @@ latest build of the default branch. The script suggests it by itself; by hand, s
 `BOARDCRAFT_VERSION=edge` in `.env`. While the two packages are private, sign in first
 with `docker login ghcr.io` (see [Making the images public](#making-the-images-public)).
 
-Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it.
+Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it,
+open Boardcraft and register: **the first account becomes the administrator**, so do
+this right after the first start, and after updating an installation that had no
+accounts yet.
 
 All settings live in `.env`; `compose.yaml` itself does not have to be changed:
 
@@ -297,11 +320,73 @@ All settings live in `.env`; `compose.yaml` itself does not have to be changed:
 | `POSTGRES_USER`      | Database user                        | `boardcraft` |
 | `BOARDCRAFT_VERSION` | Image tag of both images             | `latest` |
 | `BOARDCRAFT_PORT`    | Port on the machine                  | `8080`   |
+| `BOARDCRAFT_BASE_URL` | Address under which browsers reach Boardcraft, e.g. `https://boards.example.com` | `http://localhost:<port>` |
+
+The optional settings for single sign-on and email are described under
+[Accounts and sign-in](#accounts-and-sign-in).
 
 The database keeps its files in `data` next to `compose.yaml`. Back up that
 folder, and keep it when you move the installation. The password is set when the
 database is created on first start; changing it in `.env` later does not change it in
 an existing database.
+
+### Accounts and sign-in
+
+**The address of the application.** `BOARDCRAFT_BASE_URL` is the one setting to
+change for a real installation: the address as people type it into the browser, with
+the scheme and without a path, for example `https://boards.example.com`. Boardcraft
+uses it for the links in emails, for passkeys and for the way back from the OIDC
+provider, and with an `https` address it restricts its cookies to https. If it does
+not match the address in the browser, signing in with a password may still work while
+passkeys are refused, or a sign-in does not stick.
+
+**The first account** to be registered becomes the administrator. Administrators
+find an "Administration" entry in the sidebar, with the list of accounts, a link to
+reset an account's password, and the switch for registration.
+
+**Registration is open by default:** anyone who can reach the installation can
+create an account. An administrator can close it under "Administration"; from then
+on, new accounts only come from the first sign-in at the OIDC provider, if one is
+configured. The setting is kept in the database.
+
+**Single sign-on (optional).** Set the three OIDC settings together and the sign-in
+page shows a button for the provider. Register this return address at the provider:
+`<BOARDCRAFT_BASE_URL>/api/auth/oidc/callback`. A person who signs in there for the
+first time gets an account. If an account with the same email address exists
+already, it is not taken over: the person signs in to it as before and connects the
+provider under "Settings".
+
+| Setting | Purpose | Default |
+| --- | --- | --- |
+| `BOARDCRAFT_OIDC_ISSUER` | Issuer address of the provider, e.g. `https://id.example.com/realms/main` | none |
+| `BOARDCRAFT_OIDC_CLIENT_ID` | Client ID registered at the provider | none |
+| `BOARDCRAFT_OIDC_CLIENT_SECRET` | Client secret | none |
+| `BOARDCRAFT_OIDC_NAME` | Label of the button, "Sign in with …" | `Single sign-on` |
+
+**Email (optional).** With a mail server, people confirm their email address before
+the first sign-in and can ask for a link to reset a forgotten password. Without one,
+addresses are not confirmed, and an administrator generates the reset link and
+passes it on.
+
+| Setting | Purpose | Default |
+| --- | --- | --- |
+| `BOARDCRAFT_SMTP_HOST` | Host name of the mail server | none |
+| `BOARDCRAFT_SMTP_PORT` | Port | `587`, or `465` with `tls` |
+| `BOARDCRAFT_SMTP_USERNAME` | User name, if the server asks for one | none |
+| `BOARDCRAFT_SMTP_PASSWORD` | Password | none |
+| `BOARDCRAFT_SMTP_SECURITY` | `starttls`, `tls` or `none` | `starttls` |
+| `BOARDCRAFT_MAIL_FROM` | Sender of the emails, required with a mail server | none |
+
+An empty value counts as not set. If the settings are incomplete or cannot be used,
+the server does not start and names the setting.
+
+**Behind a reverse proxy.** Boardcraft limits failed sign-ins per email address and
+per client address. It takes the client address from the `X-Forwarded-For` header,
+but only from proxies with a private address (`10.x`, `172.16`–`172.31`, `192.168.x`,
+loopback), which covers the frontend container and a proxy on the same host or
+network. If your proxy reaches Boardcraft from a public address, name it in
+`SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` on the server container (a regular
+expression matching the proxy's address); otherwise all visitors count as one client.
 
 ### Running the containers yourself
 
@@ -315,6 +400,11 @@ Server (`boardcraft-server`), listens on port 8080:
 | `SPRING_DATASOURCE_USERNAME` | Database user                                       | none    |
 | `SPRING_DATASOURCE_PASSWORD` | Database password                                   | none    |
 | `SERVER_PORT`                | HTTP port inside the container                      | `8080`  |
+| `BOARDCRAFT_BASE_URL`        | Address under which browsers reach Boardcraft       | `http://localhost:8080` |
+
+The settings for single sign-on and email under
+[Accounts and sign-in](#accounts-and-sign-in) are variables of the server container
+too.
 
 Frontend (`boardcraft-frontend`), listens on port 8080:
 
@@ -329,6 +419,7 @@ docker run -d --name server --network boardcraft \
   -e SPRING_DATASOURCE_URL=jdbc:postgresql://db.example.internal:5432/boardcraft \
   -e SPRING_DATASOURCE_USERNAME=boardcraft \
   -e SPRING_DATASOURCE_PASSWORD=change-me \
+  -e BOARDCRAFT_BASE_URL=https://boards.example.com \
   ghcr.io/marc2016/boardcraft-server:latest
 
 docker run -d --name frontend --network boardcraft -p 8080:8080 \
@@ -346,6 +437,8 @@ Things to know:
 - **The frontend starts without the server.** It delivers the web app right away and
   answers API requests with `502` or `504` until the server is reachable. Without
   `BOARDCRAFT_SERVER_URL` it exits with an error that names the variable.
+- **Sessions live in the database.** A restart or an update of the server does not
+  sign anybody out.
 - **The database schema** is created and updated automatically when the server
   starts. If the database cannot be reached, the server exits with an error that
   names the connection.
@@ -424,5 +517,5 @@ cd frontend
 npm run screenshots
 ```
 
-It builds the app, opens it in Chromium and mocks the server's answer with what a
-build from source reports, so no backend is needed.
+It builds the app, opens it in Chromium and mocks the server's answers with what a
+build from source reports and one signed-in person, so no backend is needed.
