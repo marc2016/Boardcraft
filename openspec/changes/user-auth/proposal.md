@@ -4,7 +4,7 @@
 
 Boardcraft has no accounts: anyone who reaches the address sees the same page, and nothing belongs to anyone. Boards, sharing and collaboration all need to know who is acting. This change adds accounts and sign-in, as the second step of the roadmap agreed in `project-foundation`.
 
-This proposal collects what was decided in exploration. It is not complete enough to implement: specs, design and tasks follow once the open points below are answered.
+This proposal collects what was decided in exploration. Its open points have been answered by the owner (see "Answered" below); specs, design and tasks are part of this change.
 
 ## What Changes
 
@@ -32,24 +32,29 @@ This proposal collects what was decided in exploration. It is not complete enoug
 - The **version display**, which is on the start page today, moves to the sign-in page or an "About" entry once the start page becomes the board overview (see `boards-and-sharing`).
 - The interface stays **English**.
 
-### Open points
+### Answered (owner, 2026-12-11)
 
-- **Linking OIDC to an existing account**: what happens when someone signs in through the provider with an email that already has a password account.
-- **Who may register**: whether registration is open to everyone who reaches the address, or can be closed by the administrator after the first account.
-- **Email verification**: whether an address must be confirmed, given that sending email is optional.
-- **Trusting the frontend container**: since `separate-frontend-and-server`, requests reach the server through the frontend container. The server has to know which forwarding headers it may trust, for secure cookies and for counting failed sign-ins per client address.
+- **Who may register**: registration is open; an administrator can close and reopen it in the administration. While it is closed, new accounts come only through the OIDC provider.
+- **Email verification**: an address must be confirmed through a link when email delivery (SMTP) is configured, and not otherwise.
+- **Linking OIDC to an existing account**: never automatically. A first sign-in through the provider with an address that already has an account is refused; the person signs in the usual way and connects the provider in the account settings.
+- **Trusting the frontend container**: a technical point, decided in design.md. The public address is a setting (`BOARDCRAFT_BASE_URL`); forwarding headers are used only for the client address and trusted from private networks.
+
+### Scope kept out
+
+- Disabling or deleting accounts and granting the administrator role to further accounts.
+- The **version display** stays on the start page and is added to the sign-in page; it moves when `boards-and-sharing` replaces the start page.
 
 ## Capabilities
 
 ### New Capabilities
 
 - `user-accounts`: how people register, sign in and out, recover access and manage their own account, and how the first administrator comes to be.
-- `administration`: what an administrator can see and do that other users cannot.
+- `administration`: what an administrator can see and do that other users cannot: the list of accounts, reset links and the registration setting.
 
 ### Modified Capabilities
 
 - `app-shell`: the sidebar gains the account at its foot and the "Administration" entry for administrators; "Settings" gains the account sections; pages other than sign-in and registration require a signed-in user.
-- `platform-runtime`: new configuration for OIDC, SMTP and trusted forwarding; the application root no longer shows the version.
+- `platform-runtime`: new configuration for the public address, OIDC and SMTP; the client address behind forwarding parts; the sign-in page shows the version to people who are not signed in.
 
 ## Impact
 
