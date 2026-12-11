@@ -1,0 +1,341 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { line, note } from '@/test/elements'
+
+import type { LineElement } from './model'
+import { BoardStore, type ChangeListener } from './store'
+
+let store: BoardStore
+let sent: { id: string; restore: boolean }[]
+let listener: ChangeListener
+
+beforeEach(() => {
+  store = new BoardStore()
+  store.setRole('editor')
+  sent = []
+  listener = {
+    changed: (id, restore) => sent.push({ id, restore }),
+    committed: vi.fn<() => void>(),
+    selected: vi.fn<(ids: readonly string[]) => void>(),
+  }
+  store.listener = listener
+})
+
+function add(...elements: Parameters<BoardStore['set']>[0][]) {
+  store.run(() => elements.forEach((element) => store.set(element)))
+}
+
+describe('steps', () => {
+  it('change elements and tell who sends them', () => {
+    add(note('a'))
+    expect(store.get('a')).toBeDefined()
+    expect(sent).toEqual([{ id: 'a', restore: false }])
+    expect(listener.committed).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuse changes outside a step', () => {
+    expect(() => store.set(note('a'))).toThrow()
+  })
+
+  it('tell React about every change', () => {
+    const heard = vi.fn()
+    const stop = store.subscribe(heard)
+    const before = store.getRevision()
+    add(note('a'))
+    expect(heard).toHaveBeenCalled()
+    expect(store.getRevision()).toBeGreaterThan(before)
+    stop()
+    heard.mockClear()
+    add(note('b'))
+    expect(heard).not.toHaveBeenCalled()
+  })
+
+  it('can be given up, which puts everything back', () => {
+    add(note('a'))
+    store.begin()
+    store.set(note('a', { x: 500 }))
+    store.set(note('b'))
+    store.cancel()
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+    expect(store.get('b')).toBeUndefined()
+    store.undo()
+    expect(store.get('a')).toBeUndefined()
+  })
+
+  it('keep the elements in order and know what lies on top', () => {
+    add({ ...note('a'), z: 5 }, { ...note('b'), z: -3 })
+    expect(store.all().map((element) => element.id)).toEqual(['b', 'a'])
+    expect(store.top()).toBe(6)
+    expect(store.bottom()).toBe(-4)
+  })
+
+  it('leave lines standing when the element at their end is removed', () => {
+    add(
+      note('a'),
+      note('b', { x: 300 }),
+      line('l', {
+        from: { x: 0, y: 0, element: 'a' },
+        to: { x: 0, y: 0, element: 'b' },
+      }),
+    )
+    store.run(() => store.removeWithLines(['b']))
+    const left = store.get('l') as LineElement
+    expect(left.data.to).toEqual({ x: 300, y: 50 })
+    expect(left.data.from.element).toBe('a')
+    store.undo()
+    expect((store.get('l') as LineElement).data.to.element).toBe('b')
+    expect(store.get('b')).toBeDefined()
+  })
+})
+
+describe('a viewer', () => {
+  beforeEach(() => {
+    add(note('a'))
+    store.setRole('viewer')
+    sent = []
+  })
+
+  it('changes nothing', () => {
+    store.run(() => {
+      store.set(note('a', { x: 99 }))
+      store.set(note('b'))
+      store.remove('a')
+    })
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+    expect(store.get('b')).toBeUndefined()
+    expect(sent).toEqual([])
+  })
+
+  it('has no history and only the tools for looking', () => {
+    expect(store.canUndo).toBe(false)
+    store.setTool('pen')
+    expect(store.tool).toBe('select')
+    store.setTool('hand')
+    expect(store.tool).toBe('hand')
+  })
+
+  it('is taken out of what they were doing when the role is lowered', () => {
+    store.setRole('editor')
+    store.setTool('pen')
+    store.setEditing('a')
+    store.begin()
+    store.setRole('viewer')
+    expect(store.tool).toBe('select')
+    expect(store.editing).toBeNull()
+    expect(store.stepOpen).toBe(false)
+  })
+})
+
+describe('undo and redo', () => {
+  it('take back and repeat a step as a whole', () => {
+    add(note('a'), note('b'))
+    store.run(() => {
+      store.set(note('a', { x: 50 }))
+      store.set(note('b', { x: 60 }))
+    })
+    store.undo()
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+    expect(store.get('b')?.data).toMatchObject({ x: 0 })
+    store.redo()
+    expect(store.get('a')?.data).toMatchObject({ x: 50 })
+    expect(store.get('b')?.data).toMatchObject({ x: 60 })
+  })
+
+  it('count many changes to an element in one step as one', () => {
+    add(note('a'))
+    store.begin()
+    for (let x = 1; x <= 20; x++) {
+      store.set(note('a', { x }))
+    }
+    store.commit()
+    store.undo()
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+  })
+
+  it('delete what a step created and bring back what it deleted', () => {
+    add(note('a'))
+    sent = []
+    store.undo()
+    expect(store.get('a')).toBeUndefined()
+    store.redo()
+    expect(store.get('a')).toBeDefined()
+    expect(sent).toEqual([
+      { id: 'a', restore: false },
+      { id: 'a', restore: true },
+    ])
+  })
+
+  it('bring back an element the person deleted', () => {
+    add(note('a'))
+    store.run(() => store.remove('a'))
+    sent = []
+    store.undo()
+    expect(store.get('a')).toBeDefined()
+    expect(sent).toEqual([{ id: 'a', restore: true }])
+    expect(store.selection).toEqual(['a'])
+  })
+
+  it('forget what could be repeated once something new is done', () => {
+    add(note('a'))
+    store.undo()
+    expect(store.canRedo).toBe(true)
+    add(note('b'))
+    expect(store.canRedo).toBe(false)
+  })
+
+  it('do not bring back what somebody else deleted in between', () => {
+    add(note('a'))
+    store.run(() => store.set(note('a', { x: 50 })))
+    store.applyRemoteDeletion('a')
+    sent = []
+    store.undo()
+    expect(store.get('a')).toBeUndefined()
+    expect(sent).toEqual([])
+  })
+
+  it('keep the version the server knows', () => {
+    add({ ...note('a'), version: 0 })
+    store.acknowledge('a', 1)
+    store.run(() => store.set({ ...note('a', { x: 50 }), version: 1 }))
+    store.acknowledge('a', 2)
+    store.undo()
+    expect(store.get('a')).toMatchObject({ version: 2, data: { x: 0 } })
+  })
+
+  it('do nothing while a step is open', () => {
+    add(note('a'))
+    store.begin()
+    store.undo()
+    expect(store.get('a')).toBeDefined()
+  })
+})
+
+describe('what the server says', () => {
+  it('replaces an element with a newer version', () => {
+    add(note('a'))
+    store.applyRemote({ ...note('a', { x: 70 }), version: 2 }, false)
+    expect(store.get('a')?.data).toMatchObject({ x: 70 })
+  })
+
+  it('is ignored when it is not newer', () => {
+    add({ ...note('a', { x: 5 }), version: 3 })
+    store.applyRemote({ ...note('a', { x: 70 }), version: 3 }, false)
+    expect(store.get('a')?.data).toMatchObject({ x: 5 })
+  })
+
+  it('does not disturb an element the person is changing', () => {
+    add(note('a'))
+    store.begin()
+    store.set(note('a', { x: 20 }))
+    store.applyRemote({ ...note('a', { x: 70 }), version: 2 }, false)
+    expect(store.get('a')).toMatchObject({ version: 2, data: { x: 20 } })
+    store.commit()
+    store.undo()
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+  })
+
+  it('removes an element even while the person is changing it', () => {
+    add(note('a'))
+    store.select(['a'])
+    store.setEditing('a')
+    store.begin()
+    store.set(note('a', { x: 20 }))
+    store.applyRemoteDeletion('a')
+    store.set(note('a', { x: 30 }))
+    store.commit()
+    expect(store.get('a')).toBeUndefined()
+    expect(store.selection).toEqual([])
+    expect(store.editing).toBeNull()
+    // Only the step that created the note is left in the history.
+    store.undo()
+    expect(store.canUndo).toBe(false)
+  })
+
+  it('becomes the board after connecting, except for what is under way here', () => {
+    add(note('mine', { x: 10 }), note('theirs'), note('old'), note('deleted'))
+    store.run(() => store.remove('deleted'))
+    store.select(['old', 'mine'])
+    store.reset(
+      [
+        { ...note('mine', { x: 99 }), version: 7 },
+        { ...note('theirs', { x: 42 }), version: 4 },
+        { ...note('deleted'), version: 2 },
+        { ...note('new'), version: 1 },
+      ],
+      new Set(['mine']),
+      new Set(['deleted']),
+    )
+    expect(store.get('mine')).toMatchObject({ version: 7, data: { x: 10 } })
+    expect(store.get('theirs')?.data).toMatchObject({ x: 42 })
+    expect(store.get('old')).toBeUndefined()
+    expect(store.get('deleted')).toBeUndefined()
+    expect(store.get('new')).toBeDefined()
+    expect(store.selection).toEqual(['mine'])
+    expect(store.loaded).toBe(true)
+  })
+})
+
+describe('the view', () => {
+  it('converts between the screen and the board', () => {
+    store.setView({ x: 100, y: 50, zoom: 2 })
+    expect(store.toBoard({ x: 300, y: 250 })).toEqual({ x: 100, y: 100 })
+    expect(store.toScreen({ x: 100, y: 100 })).toEqual({ x: 300, y: 250 })
+    expect(store.boxToScreen({ x: 0, y: 0, w: 10, h: 20 })).toEqual({
+      x: 100,
+      y: 50,
+      w: 20,
+      h: 40,
+    })
+  })
+
+  it('zooms around a point that stays where it is', () => {
+    store.setView({ x: 0, y: 0, zoom: 1 })
+    const anchor = { x: 200, y: 100 }
+    const before = store.toBoard(anchor)
+    store.zoomAt(anchor, 2.5)
+    expect(store.view.zoom).toBe(2.5)
+    expect(store.toBoard(anchor).x).toBeCloseTo(before.x)
+    expect(store.toBoard(anchor).y).toBeCloseTo(before.y)
+  })
+
+  it('stays within its limits', () => {
+    store.zoomAt({ x: 0, y: 0 }, 100)
+    expect(store.view.zoom).toBe(4)
+    store.zoomAt({ x: 0, y: 0 }, 0.001)
+    expect(store.view.zoom).toBe(0.1)
+  })
+})
+
+describe('selection and people', () => {
+  it('selects only what is there and says so once', () => {
+    add(note('a'))
+    store.select(['a', 'nothing'])
+    store.select(['a'])
+    expect(store.selection).toEqual(['a'])
+    expect(listener.selected).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a deleted element from the selection', () => {
+    add(note('a'), note('b'))
+    store.select(['a', 'b'])
+    store.run(() => store.remove('a'))
+    expect(store.selection).toEqual(['b'])
+  })
+
+  it('keeps track of who is here, where they point and what they selected', () => {
+    const ada = { id: 'c1', accountId: 'ada', name: 'Ada', color: 0 }
+    const grace = { id: 'c2', accountId: 'grace', name: 'Grace', color: 1 }
+    store.setPeople(ada, [ada])
+    store.personJoined(grace)
+    store.cursorMoved('c2', { x: 1, y: 2 }, 1000)
+    store.remoteSelected('c2', ['a'])
+    expect(store.people).toEqual([ada, grace])
+    expect(store.cursors.get('c2')).toEqual({ x: 1, y: 2, at: 1000 })
+    expect(store.remoteSelections.get('c2')).toEqual(['a'])
+    store.remoteSelected('c2', [])
+    expect(store.remoteSelections.has('c2')).toBe(false)
+    store.personLeft('c2')
+    expect(store.people).toEqual([ada])
+    expect(store.cursors.has('c2')).toBe(false)
+  })
+})

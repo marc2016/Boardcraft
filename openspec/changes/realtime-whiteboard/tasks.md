@@ -12,9 +12,9 @@
 
 ## 2. Web app: model and sync
 
-- [ ] 2.1 Element model, colours, geometry (bounds, hit test, moving, resizing, where a line meets an outline) and text wrapping, with unit tests.
-- [ ] 2.2 Board store: elements, selection, view, tool, history with undo and redo, as plain TypeScript with unit tests.
-- [ ] 2.3 Connection and sync: WebSocket client with reconnect and ping, outbox with `seq`, applying remote elements, keeping one's own gesture, re-sending after `init`. Done when unit tests with a fake server cover convergence, tombstones and reconnecting.
+- [x] 2.1 Element model, colours, geometry (bounds, hit test, moving, resizing, where a line meets an outline) and text wrapping, with unit tests.
+- [x] 2.2 Board store: elements, selection, view, tool, history with undo and redo, as plain TypeScript with unit tests.
+- [x] 2.3 Connection and sync: WebSocket client with reconnect and ping, outbox with `seq`, applying remote elements, keeping one's own gesture, re-sending after `init`. Done when unit tests with a fake server cover convergence, tombstones and reconnecting.
 
 ## 3. Web app: canvas
 

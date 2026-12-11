@@ -1,0 +1,424 @@
+/**
+ * Keeps an open board in step with the server over one WebSocket.
+ *
+ * What the person changes is shown at once and sent a moment later, at most 20
+ * times a second. Every message stays in an outbox until the server's echo with
+ * its number comes back; after a lost connection the outbox is sent again.
+ * While a change of one's own to an element is under way, what others did to
+ * that element is not shown: one's own change reaches the server later and
+ * wins there. A deletion always counts.
+ */
+
+import type { Role } from '@/lib/api'
+
+import type { Point } from './geometry'
+import type { Background, BoardElement } from './model'
+import type { BoardStore, ChangeListener, Person } from './store'
+
+/** The part of a WebSocket that is used, so that tests can stand in for it. */
+export interface SocketLike {
+  send(data: string): void
+  close(): void
+  onmessage: ((event: { data: string }) => void) | null
+  onclose: ((event: { code: number }) => void) | null
+}
+
+export interface SyncOptions {
+  url: string
+  createSocket?: (url: string) => SocketLike
+  /**
+   * Asked when a connection could not be opened: whether the board is still
+   * there for the person. A browser does not say why a WebSocket was refused.
+   */
+  probe?: () => Promise<'ok' | 'gone' | 'signed-out'>
+}
+
+interface WireElement {
+  id: string
+  version: number
+  deleted?: boolean
+  type?: BoardElement['type']
+  z?: number
+  data?: BoardElement['data']
+}
+
+type ServerMessage =
+  | {
+      type: 'init'
+      you: Person
+      role: Role
+      board: { name: string; background: Background }
+      elements: WireElement[]
+      people: Person[]
+    }
+  | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
+  | ({ type: 'joined' } & Person)
+  | { type: 'left'; id: string }
+  | { type: 'cursor'; id: string; x: number; y: number }
+  | { type: 'selection'; id: string; ids: string[] }
+  | { type: 'board'; name: string; background: Background }
+  | { type: 'role'; role: Role }
+  | { type: 'refused'; seq?: number; code: string }
+  | { type: 'pong' }
+
+interface OutboxEntry {
+  seq: number
+  message: string
+  puts: string[]
+  deletes: string[]
+}
+
+const SEND_EVERY = 50
+const PING_EVERY = 25_000
+const RETRY_AFTER = [500, 1_000, 2_000, 4_000, 8_000]
+/** A message stays well below what the server accepts. */
+const MAX_MESSAGE_LENGTH = 150_000
+const MAX_BATCH = 200
+
+/** Closing codes with which the server says why. */
+const GONE = 4404
+const SIGNED_OUT = 4401
+
+export function boardSocketUrl(boardId: string): string {
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${scheme}://${window.location.host}/ws/boards/${boardId}`
+}
+
+function fromWire(wire: WireElement): BoardElement {
+  return {
+    id: wire.id,
+    type: wire.type,
+    z: wire.z,
+    data: wire.data,
+    version: wire.version,
+  } as BoardElement
+}
+
+export class BoardSync implements ChangeListener {
+  private socket: SocketLike | null = null
+  /** Whether the server's first answer on this connection has arrived. */
+  private ready = false
+  private stopped = false
+  private attempts = 0
+  private seq = 0
+  private outbox: OutboxEntry[] = []
+  private pending = new Map<string, number>()
+  /** Elements changed here and not sent yet; the value says whether to restore. */
+  private dirty = new Map<string, boolean>()
+  private sendTimer: ReturnType<typeof setTimeout> | undefined
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
+  private pingTimer: ReturnType<typeof setInterval> | undefined
+  private cursorTimer: ReturnType<typeof setTimeout> | undefined
+  private cursor: Point | null = null
+  private cursorSentAt = 0
+
+  private readonly store: BoardStore
+  private readonly options: SyncOptions
+
+  constructor(store: BoardStore, options: SyncOptions) {
+    this.store = store
+    this.options = options
+  }
+
+  start() {
+    this.store.listener = this
+    this.connect()
+  }
+
+  stop() {
+    this.stopped = true
+    this.flush()
+    clearTimeout(this.sendTimer)
+    clearTimeout(this.retryTimer)
+    clearTimeout(this.cursorTimer)
+    clearInterval(this.pingTimer)
+    if (this.store.listener === this) {
+      this.store.listener = null
+    }
+    this.socket?.close()
+    this.socket = null
+  }
+
+  /** Whether everything the person did has reached the server. */
+  get settled(): boolean {
+    return this.outbox.length === 0 && this.dirty.size === 0
+  }
+
+  // ---- What the person does -------------------------------------------------------
+
+  changed(id: string, restore: boolean) {
+    this.dirty.set(id, restore || this.dirty.get(id) === true)
+    this.sendTimer ??= setTimeout(() => this.flush(), SEND_EVERY)
+  }
+
+  committed() {
+    this.flush()
+  }
+
+  selected(ids: readonly string[]) {
+    this.sendNow({ type: 'selection', ids })
+  }
+
+  /** Where the person's pointer is on the board. Sent at most 20 times a second. */
+  pointerAt(point: Point) {
+    this.cursor = point
+    const wait = this.cursorSentAt + SEND_EVERY - Date.now()
+    if (wait <= 0) {
+      this.sendCursor()
+    } else {
+      this.cursorTimer ??= setTimeout(() => this.sendCursor(), wait)
+    }
+  }
+
+  private sendCursor() {
+    clearTimeout(this.cursorTimer)
+    this.cursorTimer = undefined
+    if (this.cursor !== null) {
+      this.cursorSentAt = Date.now()
+      this.sendNow({ type: 'cursor', x: this.cursor.x, y: this.cursor.y })
+      this.cursor = null
+    }
+  }
+
+  /** Puts what changed since the last time into the outbox and sends it. */
+  private flush() {
+    clearTimeout(this.sendTimer)
+    this.sendTimer = undefined
+    if (this.dirty.size === 0) {
+      return
+    }
+    const deletes: string[] = []
+    let batch: unknown[] = []
+    let ids: string[] = []
+    let length = 0
+    const sendBatch = () => {
+      if (batch.length > 0) {
+        this.enqueue({ type: 'put', elements: batch }, ids, [])
+        batch = []
+        ids = []
+        length = 0
+      }
+    }
+    for (const [id, restore] of this.dirty) {
+      const element = this.store.get(id)
+      if (element === undefined) {
+        deletes.push(id)
+        continue
+      }
+      const wire = {
+        id,
+        type: element.type,
+        z: element.z,
+        data: element.data,
+        ...(restore ? { restore: true } : {}),
+      }
+      const size = JSON.stringify(wire).length
+      if (length + size > MAX_MESSAGE_LENGTH || batch.length >= MAX_BATCH) {
+        sendBatch()
+      }
+      batch.push(wire)
+      ids.push(id)
+      length += size
+    }
+    this.dirty.clear()
+    sendBatch()
+    for (let i = 0; i < deletes.length; i += MAX_BATCH) {
+      const part = deletes.slice(i, i + MAX_BATCH)
+      this.enqueue({ type: 'delete', ids: part }, [], part)
+    }
+  }
+
+  private enqueue(message: object, puts: string[], deletes: string[]) {
+    const seq = ++this.seq
+    const entry = {
+      seq,
+      message: JSON.stringify({ ...message, seq }),
+      puts,
+      deletes,
+    }
+    this.outbox.push(entry)
+    for (const id of [...puts, ...deletes]) {
+      this.pending.set(id, (this.pending.get(id) ?? 0) + 1)
+    }
+    if (this.ready) {
+      this.socket?.send(entry.message)
+    }
+  }
+
+  private settle(entry: OutboxEntry) {
+    for (const id of [...entry.puts, ...entry.deletes]) {
+      const left = (this.pending.get(id) ?? 1) - 1
+      if (left <= 0) {
+        this.pending.delete(id)
+      } else {
+        this.pending.set(id, left)
+      }
+    }
+  }
+
+  private sendNow(message: object) {
+    if (this.ready) {
+      this.socket?.send(JSON.stringify(message))
+    }
+  }
+
+  private isMine(id: string): boolean {
+    return this.pending.has(id) || this.dirty.has(id)
+  }
+
+  // ---- The connection -------------------------------------------------------------
+
+  private connect() {
+    if (this.stopped) {
+      return
+    }
+    const create =
+      this.options.createSocket ??
+      ((url: string) => new WebSocket(url) as unknown as SocketLike)
+    const socket = create(this.options.url)
+    this.socket = socket
+    socket.onmessage = (event) => {
+      if (this.socket === socket) {
+        this.receive(JSON.parse(event.data) as ServerMessage)
+      }
+    }
+    socket.onclose = (event) => {
+      if (this.socket === socket) {
+        this.closed(event.code)
+      }
+    }
+  }
+
+  private closed(code: number) {
+    const wasReady = this.ready
+    this.ready = false
+    this.socket = null
+    clearInterval(this.pingTimer)
+    if (this.stopped) {
+      return
+    }
+    if (code === GONE || code === SIGNED_OUT) {
+      this.store.setStatus(code === GONE ? 'gone' : 'signed-out')
+      return
+    }
+    if (this.store.loaded) {
+      this.store.setStatus('reconnecting')
+    }
+    const retry = () => {
+      const wait = RETRY_AFTER[Math.min(this.attempts, RETRY_AFTER.length - 1)]
+      this.attempts++
+      this.retryTimer = setTimeout(() => this.connect(), wait)
+    }
+    if (wasReady || this.options.probe === undefined) {
+      retry()
+      return
+    }
+    // The connection was not opened at all. Maybe the board is not there any more.
+    void this.options.probe().then((answer) => {
+      if (this.stopped) {
+        return
+      }
+      if (answer === 'ok') {
+        retry()
+      } else {
+        this.store.setStatus(answer)
+      }
+    })
+  }
+
+  private receive(message: ServerMessage) {
+    const store = this.store
+    switch (message.type) {
+      case 'init': {
+        const keep = new Set<string>()
+        const deletedHere = new Set<string>()
+        for (const id of [...this.pending.keys(), ...this.dirty.keys()]) {
+          ;(store.get(id) !== undefined ? keep : deletedHere).add(id)
+        }
+        for (const element of store.all()) {
+          if (store.isInStep(element.id)) {
+            keep.add(element.id)
+          }
+        }
+        store.setRole(message.role)
+        store.setBoard(message.board.name, message.board.background)
+        store.setPeople(message.you, message.people)
+        store.reset(message.elements.map(fromWire), keep, deletedHere)
+        store.setStatus('connected')
+        this.ready = true
+        this.attempts = 0
+        for (const entry of [...this.outbox]) {
+          this.socket?.send(entry.message)
+        }
+        this.flush()
+        this.selected(store.selection)
+        clearInterval(this.pingTimer)
+        this.pingTimer = setInterval(
+          () => this.sendNow({ type: 'ping' }),
+          PING_EVERY,
+        )
+        break
+      }
+      case 'elements': {
+        const own = message.by === store.me?.id
+        if (own && message.seq !== undefined) {
+          while (this.outbox.length > 0 && this.outbox[0].seq <= message.seq) {
+            this.settle(this.outbox.shift()!)
+          }
+        }
+        for (const element of message.elements) {
+          const mine = this.isMine(element.id)
+          if (!element.deleted) {
+            store.applyRemote(fromWire(element), mine)
+          } else if (!(own && mine)) {
+            // One's own deletion that was taken back since does not count any more.
+            store.applyRemoteDeletion(element.id)
+          }
+        }
+        break
+      }
+      case 'refused': {
+        // The server did not take a change. Forget it and take the board as the server has it.
+        const index = this.outbox.findIndex(
+          (entry) => entry.seq === message.seq,
+        )
+        if (index >= 0) {
+          this.settle(this.outbox.splice(index, 1)[0])
+        }
+        const socket = this.socket
+        this.closed(1000)
+        socket?.close()
+        break
+      }
+      case 'joined':
+        store.personJoined({
+          id: message.id,
+          accountId: message.accountId,
+          name: message.name,
+          color: message.color,
+        })
+        break
+      case 'left':
+        store.personLeft(message.id)
+        break
+      case 'cursor':
+        store.cursorMoved(
+          message.id,
+          { x: message.x, y: message.y },
+          Date.now(),
+        )
+        break
+      case 'selection':
+        store.remoteSelected(message.id, message.ids)
+        break
+      case 'board':
+        store.setBoard(message.name, message.background)
+        break
+      case 'role':
+        store.setRole(message.role)
+        break
+      case 'pong':
+        break
+    }
+  }
+}

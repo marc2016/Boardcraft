@@ -1,0 +1,603 @@
+/**
+ * Everything one open board knows in the browser: its elements, what is
+ * selected, the view, the chosen tool, who else is there, and the person's own
+ * history for undo and redo. Plain TypeScript; React reads it through
+ * `subscribe` and `revision`.
+ *
+ * Changes to elements are made inside a step: `begin()`, then `set` and
+ * `remove`, then `commit()`. A step is what one gesture or action does and what
+ * one undo takes back. While a step is open, what others do to the same
+ * elements does not disturb it; see design.md of realtime-whiteboard.
+ */
+
+import type { Role } from '@/lib/api'
+
+import { detachedFrom, type Box, type Point, type Scene } from './geometry'
+import {
+  inOrder,
+  type Background,
+  type BoardElement,
+  type NoteColor,
+  type ShapeKind,
+} from './model'
+
+export type Tool =
+  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow'
+
+export interface View {
+  /** Where the board's origin lies on the screen, in pixels. */
+  x: number
+  y: number
+  zoom: number
+}
+
+export const MIN_ZOOM = 0.1
+export const MAX_ZOOM = 4
+const HISTORY_LIMIT = 100
+
+export interface Person {
+  /** The connection, one per open tab. */
+  id: string
+  accountId: string
+  name: string
+  /** An index into the colours of people. */
+  color: number
+}
+
+export interface Cursor extends Point {
+  /** When it moved last, in milliseconds. */
+  at: number
+}
+
+export type Status =
+  | 'connecting'
+  | 'connected'
+  | 'reconnecting'
+  /** The board is not there for this person any more. */
+  | 'gone'
+  | 'signed-out'
+
+/** What a step did to one element. Null stands for "not there". */
+interface Change {
+  id: string
+  before: BoardElement | null
+  after: BoardElement | null
+}
+
+/** Told about every local change to an element, so that it can be sent. */
+export interface ChangeListener {
+  changed(id: string, restore: boolean): void
+  /** A step is complete: what is waiting should go out now. */
+  committed(): void
+  selected(ids: readonly string[]): void
+}
+
+export class BoardStore {
+  private elements = new Map<string, BoardElement>()
+  private ordered: BoardElement[] | null = null
+  private listeners = new Set<() => void>()
+  private undoStack: Change[][] = []
+  private redoStack: Change[][] = []
+  /** The open step: the state of every touched element before the step. */
+  private step: Map<string, BoardElement | null> | null = null
+  /** Elements that were deleted by somebody else while the step was open. */
+  private goneInStep = new Set<string>()
+
+  /** Counts every change; React re-reads the store when it differs. */
+  revision = 0
+  selection: readonly string[] = []
+  view: View = { x: 0, y: 0, zoom: 1 }
+  tool: Tool = 'select'
+  noteColor: NoteColor = 'yellow'
+  shapeKind: ShapeKind = 'rectangle'
+  /** The element whose text is being typed. */
+  editing: string | null = null
+  role: Role = 'viewer'
+  name = ''
+  background: Background = 'grid'
+  status: Status = 'connecting'
+  me: Person | null = null
+  people: readonly Person[] = []
+  cursors: ReadonlyMap<string, Cursor> = new Map()
+  remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
+  /** Whether the first answer of the server has arrived. */
+  loaded = false
+
+  listener: ChangeListener | null = null
+
+  // ---- Reading --------------------------------------------------------------------
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  getRevision = () => this.revision
+
+  get = (id: string): BoardElement | undefined => this.elements.get(id)
+
+  /** For geometry that has to look elements up. */
+  scene: Scene = (id) => this.elements.get(id)
+
+  /** All elements from the lowest to the highest. */
+  all(): readonly BoardElement[] {
+    this.ordered ??= inOrder(this.elements.values())
+    return this.ordered
+  }
+
+  get size(): number {
+    return this.elements.size
+  }
+
+  get canEdit(): boolean {
+    return this.role !== 'viewer'
+  }
+
+  get canUndo(): boolean {
+    return this.undoStack.length > 0
+  }
+
+  get canRedo(): boolean {
+    return this.redoStack.length > 0
+  }
+
+  selected(): BoardElement[] {
+    return this.selection.flatMap((id) => this.elements.get(id) ?? [])
+  }
+
+  /** An order above everything that is on the board. */
+  top(): number {
+    let top = 0
+    for (const element of this.elements.values()) {
+      top = Math.max(top, element.z)
+    }
+    return top + 1
+  }
+
+  /** An order below everything that is on the board. */
+  bottom(): number {
+    let bottom = 0
+    for (const element of this.elements.values()) {
+      bottom = Math.min(bottom, element.z)
+    }
+    return bottom - 1
+  }
+
+  /** Whether the person has a change of their own to this element in the making. */
+  isInStep(id: string): boolean {
+    return this.step?.has(id) ?? false
+  }
+
+  toBoard(screen: Point): Point {
+    return {
+      x: (screen.x - this.view.x) / this.view.zoom,
+      y: (screen.y - this.view.y) / this.view.zoom,
+    }
+  }
+
+  toScreen(board: Point): Point {
+    return {
+      x: board.x * this.view.zoom + this.view.x,
+      y: board.y * this.view.zoom + this.view.y,
+    }
+  }
+
+  boxToScreen(box: Box): Box {
+    const origin = this.toScreen(box)
+    return {
+      x: origin.x,
+      y: origin.y,
+      w: box.w * this.view.zoom,
+      h: box.h * this.view.zoom,
+    }
+  }
+
+  // ---- Steps ----------------------------------------------------------------------
+
+  /** Opens a step. Does nothing if one is open: the outer step keeps everything together. */
+  begin() {
+    if (this.step === null) {
+      this.step = new Map()
+      this.goneInStep.clear()
+    }
+  }
+
+  get stepOpen(): boolean {
+    return this.step !== null
+  }
+
+  /** Creates the element or replaces it. Only inside a step, only for editors. */
+  set(element: BoardElement) {
+    if (!this.canEdit || this.goneInStep.has(element.id)) {
+      return
+    }
+    this.touch(element.id)
+    this.elements.set(element.id, element)
+    this.ordered = null
+    this.listener?.changed(element.id, false)
+    this.notify()
+  }
+
+  remove(id: string) {
+    if (!this.canEdit || !this.elements.has(id)) {
+      return
+    }
+    this.touch(id)
+    this.elements.delete(id)
+    this.ordered = null
+    this.forget(id)
+    this.listener?.changed(id, false)
+    this.notify()
+  }
+
+  /**
+   * Removes elements the way a person does: lines that were attached to them
+   * stay and get free ends where they are drawn.
+   */
+  removeWithLines(ids: readonly string[]) {
+    const going = new Set(ids)
+    for (const element of this.all()) {
+      if (element.type === 'line' && !going.has(element.id)) {
+        const detached = detachedFrom(element, going, this.scene)
+        if (detached !== element) {
+          this.set(detached)
+        }
+      }
+    }
+    ids.forEach((id) => this.remove(id))
+  }
+
+  /** Closes the step. What it changed becomes one entry of the history. */
+  commit() {
+    if (this.step === null) {
+      return
+    }
+    const changes: Change[] = []
+    for (const [id, before] of this.step) {
+      const after = this.elements.get(id) ?? null
+      if (before !== after && !this.goneInStep.has(id)) {
+        changes.push({ id, before, after })
+      }
+    }
+    this.step = null
+    this.goneInStep.clear()
+    if (changes.length > 0) {
+      this.undoStack.push(changes)
+      if (this.undoStack.length > HISTORY_LIMIT) {
+        this.undoStack.shift()
+      }
+      this.redoStack = []
+    }
+    this.listener?.committed()
+    this.notify()
+  }
+
+  /** Closes the step and puts everything back as it was before it. Nothing enters the history. */
+  cancel() {
+    if (this.step === null) {
+      return
+    }
+    for (const [id, before] of this.step) {
+      if (this.goneInStep.has(id)) {
+        continue
+      }
+      if (before === null) {
+        this.elements.delete(id)
+        this.forget(id)
+      } else {
+        this.elements.set(id, before)
+      }
+      this.listener?.changed(id, false)
+    }
+    this.step = null
+    this.goneInStep.clear()
+    this.ordered = null
+    this.listener?.committed()
+    this.notify()
+  }
+
+  /** One step: opens it, runs the changes, closes it. */
+  run(changes: () => void) {
+    this.begin()
+    changes()
+    this.commit()
+  }
+
+  private touch(id: string) {
+    if (this.step === null) {
+      throw new Error('Elements are changed inside a step.')
+    }
+    if (!this.step.has(id)) {
+      this.step.set(id, this.elements.get(id) ?? null)
+    }
+  }
+
+  // ---- Undo and redo --------------------------------------------------------------
+
+  undo() {
+    this.replay(this.undoStack, this.redoStack, (change) => ({
+      from: change.after,
+      to: change.before,
+    }))
+  }
+
+  redo() {
+    this.replay(this.redoStack, this.undoStack, (change) => ({
+      from: change.before,
+      to: change.after,
+    }))
+  }
+
+  /**
+   * Takes back or repeats a step. An element the step changed is only written
+   * if it is still there: what somebody else deleted in between stays deleted.
+   * An element the step itself created or deleted is deleted or brought back.
+   */
+  private replay(
+    source: Change[][],
+    target: Change[][],
+    direction: (change: Change) => {
+      from: BoardElement | null
+      to: BoardElement | null
+    },
+  ) {
+    if (!this.canEdit || this.step !== null) {
+      return
+    }
+    const changes = source.pop()
+    if (changes === undefined) {
+      return
+    }
+    const touched: string[] = []
+    for (const change of changes) {
+      const { from, to } = direction(change)
+      const current = this.elements.get(change.id)
+      if (to === null) {
+        if (current !== undefined) {
+          this.elements.delete(change.id)
+          this.forget(change.id)
+          this.listener?.changed(change.id, false)
+        }
+      } else if (from === null || current !== undefined) {
+        // The version is the server's business: keep the one that is known.
+        this.elements.set(change.id, {
+          ...to,
+          version: current?.version ?? to.version,
+        })
+        this.listener?.changed(change.id, from === null)
+        touched.push(change.id)
+      }
+    }
+    target.push(changes)
+    this.ordered = null
+    this.selection = touched.filter((id) => this.elements.has(id))
+    this.listener?.selected(this.selection)
+    this.listener?.committed()
+    this.notify()
+  }
+
+  // ---- What the server says -------------------------------------------------------
+
+  /** The state of the board after connecting. Elements in `keep` stay as they are here. */
+  reset(
+    elements: readonly BoardElement[],
+    keep: ReadonlySet<string>,
+    deletedHere: ReadonlySet<string>,
+  ) {
+    const next = new Map<string, BoardElement>()
+    for (const element of elements) {
+      if (!deletedHere.has(element.id)) {
+        next.set(element.id, element)
+      }
+    }
+    for (const id of keep) {
+      const mine = this.elements.get(id)
+      if (mine !== undefined) {
+        next.set(id, { ...mine, version: next.get(id)?.version ?? 0 })
+      } else {
+        next.delete(id)
+      }
+    }
+    this.elements = next
+    this.ordered = null
+    this.selection = this.selection.filter((id) => next.has(id))
+    if (this.editing !== null && !next.has(this.editing)) {
+      this.editing = null
+    }
+    this.loaded = true
+    this.notify()
+  }
+
+  /**
+   * An element as the server stored it. `mine` says that the person has changes
+   * of their own to it under way, which will reach the server later and win:
+   * then only the version is taken.
+   */
+  applyRemote(element: BoardElement, mine: boolean) {
+    const current = this.elements.get(element.id)
+    if (current !== undefined && current.version >= element.version) {
+      return
+    }
+    if (mine || this.isInStep(element.id)) {
+      if (current !== undefined) {
+        this.elements.set(element.id, { ...current, version: element.version })
+      }
+      return
+    }
+    this.elements.set(element.id, element)
+    this.ordered = null
+    this.notify()
+  }
+
+  /** Somebody deleted the element. That counts whatever the person is doing with it. */
+  applyRemoteDeletion(id: string) {
+    if (this.step?.has(id)) {
+      this.goneInStep.add(id)
+    }
+    if (this.elements.delete(id)) {
+      this.ordered = null
+      this.forget(id)
+      this.notify()
+    }
+  }
+
+  /** Sets the version the server gave to the person's own change. */
+  acknowledge(id: string, version: number) {
+    const current = this.elements.get(id)
+    if (current !== undefined && current.version < version) {
+      this.elements.set(id, { ...current, version })
+      this.ordered = null
+    }
+  }
+
+  private forget(id: string) {
+    if (this.selection.includes(id)) {
+      this.selection = this.selection.filter((other) => other !== id)
+      this.listener?.selected(this.selection)
+    }
+    if (this.editing === id) {
+      this.editing = null
+    }
+  }
+
+  // ---- Everything that is not an element ------------------------------------------------
+
+  select(ids: readonly string[]) {
+    const next = ids.filter((id) => this.elements.has(id))
+    if (
+      next.length === this.selection.length &&
+      next.every((id, index) => id === this.selection[index])
+    ) {
+      return
+    }
+    this.selection = next
+    this.listener?.selected(next)
+    this.notify()
+  }
+
+  setTool(tool: Tool) {
+    if (!this.canEdit && tool !== 'select' && tool !== 'hand') {
+      return
+    }
+    this.tool = tool
+    this.notify()
+  }
+
+  setNoteColor(color: NoteColor) {
+    this.noteColor = color
+    this.notify()
+  }
+
+  setShapeKind(kind: ShapeKind) {
+    this.shapeKind = kind
+    this.notify()
+  }
+
+  setEditing(id: string | null) {
+    this.editing = id
+    this.notify()
+  }
+
+  setView(view: View) {
+    this.view = {
+      ...view,
+      zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom)),
+    }
+    this.notify()
+  }
+
+  panBy(dx: number, dy: number) {
+    this.setView({ ...this.view, x: this.view.x + dx, y: this.view.y + dy })
+  }
+
+  /** Zooms so that the board point under `anchor` (a screen point) stays where it is. */
+  zoomAt(anchor: Point, zoom: number) {
+    const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom))
+    const board = this.toBoard(anchor)
+    this.setView({
+      zoom: next,
+      x: anchor.x - board.x * next,
+      y: anchor.y - board.y * next,
+    })
+  }
+
+  setStatus(status: Status) {
+    if (this.status !== status) {
+      this.status = status
+      this.notify()
+    }
+  }
+
+  setBoard(name: string, background: Background) {
+    this.name = name
+    this.background = background
+    this.notify()
+  }
+
+  setRole(role: Role) {
+    this.role = role
+    if (role === 'viewer') {
+      this.step = null
+      this.editing = null
+      this.undoStack = []
+      this.redoStack = []
+      if (this.tool !== 'hand') {
+        this.tool = 'select'
+      }
+    }
+    this.notify()
+  }
+
+  setPeople(me: Person, people: readonly Person[]) {
+    this.me = me
+    this.people = people
+    this.cursors = new Map()
+    this.remoteSelections = new Map()
+    this.notify()
+  }
+
+  personJoined(person: Person) {
+    this.people = [
+      ...this.people.filter((other) => other.id !== person.id),
+      person,
+    ]
+    this.notify()
+  }
+
+  personLeft(id: string) {
+    this.people = this.people.filter((person) => person.id !== id)
+    const cursors = new Map(this.cursors)
+    cursors.delete(id)
+    this.cursors = cursors
+    const selections = new Map(this.remoteSelections)
+    selections.delete(id)
+    this.remoteSelections = selections
+    this.notify()
+  }
+
+  cursorMoved(id: string, point: Point, at: number) {
+    const cursors = new Map(this.cursors)
+    cursors.set(id, { ...point, at })
+    this.cursors = cursors
+    this.notify()
+  }
+
+  remoteSelected(id: string, ids: readonly string[]) {
+    const selections = new Map(this.remoteSelections)
+    if (ids.length === 0) {
+      selections.delete(id)
+    } else {
+      selections.set(id, ids)
+    }
+    this.remoteSelections = selections
+    this.notify()
+  }
+
+  /** Tells React that something changed. Called by everything above. */
+  notify() {
+    this.revision++
+    this.listeners.forEach((listener) => listener())
+  }
+}

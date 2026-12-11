@@ -1,0 +1,469 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { FakeBoardServer } from '@/test/boardServer'
+import { note } from '@/test/elements'
+
+import { BoardStore } from './store'
+import { BoardSync, type SyncOptions } from './sync'
+
+let server: FakeBoardServer
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  server = new FakeBoardServer()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+/** Somebody opens the board. */
+function join(
+  name = 'Ada',
+  options: Partial<SyncOptions> = {},
+): { store: BoardStore; sync: BoardSync } {
+  server.next = { accountId: name.toLowerCase(), name }
+  const store = new BoardStore()
+  const sync = new BoardSync(store, {
+    url: 'ws://test/ws/boards/b-sprint',
+    createSocket: server.connect,
+    ...options,
+  })
+  sync.start()
+  server.accept()
+  return { store, sync }
+}
+
+function picture(store: BoardStore) {
+  return store.all().map(({ id, version, data }) => ({ id, version, data }))
+}
+
+describe('opening a board', () => {
+  it('shows what the server has', () => {
+    server.has(note('a'), note('b'))
+    server.rename('Retro', 'plain')
+    const { store } = join()
+    expect(store.status).toBe('connected')
+    expect(store.loaded).toBe(true)
+    expect(store.size).toBe(2)
+    expect(store.name).toBe('Retro')
+    expect(store.background).toBe('plain')
+    expect(store.role).toBe('editor')
+    expect(store.me?.name).toBe('Ada')
+    expect(store.people).toHaveLength(1)
+  })
+
+  it('learns who comes and goes', () => {
+    const ada = join('Ada')
+    const grace = join('Grace')
+    expect(ada.store.people.map((person) => person.name)).toEqual([
+      'Ada',
+      'Grace',
+    ])
+    grace.sync.stop()
+    expect(ada.store.people.map((person) => person.name)).toEqual(['Ada'])
+  })
+
+  it('follows the name, the background and the role', () => {
+    const { store } = join()
+    server.rename('Retro', 'plain')
+    expect(store.name).toBe('Retro')
+    expect(store.background).toBe('plain')
+    server.setRole(server.last, 'viewer')
+    expect(store.role).toBe('viewer')
+    expect(store.canEdit).toBe(false)
+  })
+})
+
+describe('changes', () => {
+  it('go out at once when a step is complete and get their version back', () => {
+    const { store, sync } = join()
+    store.run(() => store.set({ ...note('a'), version: 0 }))
+    expect(server.last.sentOf('put')).toHaveLength(1)
+    expect(server.last.sentOf('put')[0]).toMatchObject({
+      seq: 1,
+      elements: [{ id: 'a', type: 'note', z: 1 }],
+    })
+    expect(store.get('a')?.version).toBe(1)
+    expect(sync.settled).toBe(true)
+  })
+
+  it('go out at most twenty times a second while a step is open', () => {
+    const { store } = join()
+    store.begin()
+    for (let x = 0; x < 10; x++) {
+      store.set({ ...note('a', { x }), version: 0 })
+    }
+    expect(server.last.sentOf('put')).toHaveLength(0)
+    vi.advanceTimersByTime(50)
+    expect(server.last.sentOf('put')).toHaveLength(1)
+    expect(server.last.sentOf('put')[0].elements).toMatchObject([
+      { data: { x: 9 } },
+    ])
+    store.set(note('a', { x: 20 }))
+    store.commit()
+    expect(server.last.sentOf('put')).toHaveLength(2)
+  })
+
+  it('reach everybody else', () => {
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.run(() => ada.store.set({ ...note('a'), version: 0 }))
+    expect(grace.store.get('a')).toMatchObject({ version: 1 })
+    grace.store.run(() => grace.store.set(note('a', { text: 'Hi' })))
+    expect(ada.store.get('a')).toMatchObject({
+      version: 2,
+      data: { text: 'Hi' },
+    })
+    ada.store.run(() => ada.store.remove('a'))
+    expect(grace.store.get('a')).toBeUndefined()
+  })
+
+  it('are split into messages the server accepts', () => {
+    const { store, sync } = join()
+    store.run(() => {
+      for (let i = 0; i < 450; i++) {
+        store.set({ ...note(`n${i}`), version: 0 })
+      }
+    })
+    const puts = server.last.sentOf('put')
+    expect(puts.map((put) => (put.elements as unknown[]).length)).toEqual([
+      200, 200, 50,
+    ])
+    store.run(() => store.all().forEach((element) => store.remove(element.id)))
+    const deletes = server.last.sentOf('delete')
+    expect(deletes.map((message) => (message.ids as unknown[]).length)).toEqual(
+      [200, 200, 50],
+    )
+    expect(server.live()).toHaveLength(0)
+    expect(sync.settled).toBe(true)
+  })
+
+  it('of a viewer are never sent', () => {
+    server.has(note('a'))
+    server.role = 'viewer'
+    const { store } = join()
+    store.run(() => store.set(note('a', { x: 5 })))
+    expect(server.last.sentOf('put')).toHaveLength(0)
+  })
+})
+
+describe('two people at the same element', () => {
+  it('the one who writes last wins, and both see the same', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    ada.store.run(() => ada.store.set(note('a', { x: 10 })))
+    grace.store.run(() => grace.store.set(note('a', { x: 20 })))
+    // Each still sees their own change.
+    expect(ada.store.get('a')?.data).toMatchObject({ x: 10 })
+    expect(grace.store.get('a')?.data).toMatchObject({ x: 20 })
+    server.release()
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(ada.store.get('a')).toMatchObject({ version: 3, data: { x: 20 } })
+  })
+
+  it('a gesture is not disturbed by what the other one does meanwhile', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.begin()
+    ada.store.set(note('a', { x: 10 }))
+    vi.advanceTimersByTime(50)
+    grace.store.run(() => grace.store.set(note('a', { x: 500 })))
+    // Ada is still dragging: her note stays under her pointer.
+    expect(ada.store.get('a')?.data).toMatchObject({ x: 10 })
+    ada.store.set(note('a', { x: 30 }))
+    ada.store.commit()
+    expect(ada.store.get('a')?.data).toMatchObject({ x: 30 })
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+  })
+
+  it("different elements do not get in each other's way", () => {
+    server.has(note('a'), note('b'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    ada.store.run(() => ada.store.set(note('a', { x: 10 })))
+    grace.store.run(() => grace.store.set(note('b', { x: 20 })))
+    server.release()
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(ada.store.get('a')?.data).toMatchObject({ x: 10 })
+    expect(ada.store.get('b')?.data).toMatchObject({ x: 20 })
+  })
+
+  it('an old version that arrives late changes nothing', () => {
+    server.has({ ...note('a', { x: 5 }), version: 4 })
+    const { store } = join()
+    server.send(server.last, {
+      type: 'elements',
+      by: 'somebody',
+      elements: [{ ...note('a', { x: 99 }), version: 3 }],
+    })
+    expect(store.get('a')?.data).toMatchObject({ x: 5 })
+  })
+})
+
+describe('deleting', () => {
+  it('wins over a change that is on its way', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    grace.store.run(() => grace.store.remove('a'))
+    ada.store.run(() => ada.store.set(note('a', { x: 10 })))
+    server.release()
+    expect(ada.store.get('a')).toBeUndefined()
+    expect(grace.store.get('a')).toBeUndefined()
+    expect(server.live()).toHaveLength(0)
+    expect(ada.sync.settled).toBe(true)
+  })
+
+  it('ends a gesture on the element without bringing it back', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.begin()
+    ada.store.set(note('a', { x: 10 }))
+    grace.store.run(() => grace.store.remove('a'))
+    ada.store.set(note('a', { x: 20 }))
+    ada.store.commit()
+    expect(ada.store.get('a')).toBeUndefined()
+    expect(ada.store.canUndo).toBe(false)
+    expect(server.live()).toHaveLength(0)
+  })
+
+  it('can be taken back by the one who deleted', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.run(() => ada.store.remove('a'))
+    expect(grace.store.get('a')).toBeUndefined()
+    ada.store.undo()
+    expect(server.last.sent).not.toContainEqual(
+      expect.objectContaining({ type: 'put' }),
+    )
+    const put = server.sockets[0].sentOf('put')[0]
+    expect(put.elements).toMatchObject([{ id: 'a', restore: true }])
+    expect(grace.store.get('a')).toMatchObject({ version: 3 })
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+  })
+
+  it('taken back before the server answered leaves the element there', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    ada.store.run(() => ada.store.remove('a'))
+    ada.store.undo()
+    server.release()
+    expect(ada.store.get('a')).toMatchObject({ version: 3 })
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+  })
+
+  it('does not come back when a step that only changed the element is undone', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.run(() => ada.store.set(note('a', { x: 10 })))
+    grace.store.run(() => grace.store.remove('a'))
+    ada.store.undo()
+    expect(ada.store.get('a')).toBeUndefined()
+    expect(server.live()).toHaveLength(0)
+  })
+})
+
+describe('a lost connection', () => {
+  it('is opened again after a pause that grows', () => {
+    const { store } = join()
+    server.cut()
+    expect(store.status).toBe('reconnecting')
+    vi.advanceTimersByTime(499)
+    expect(server.opened).toBe(1)
+    vi.advanceTimersByTime(1)
+    expect(server.opened).toBe(2)
+    // The server is still away.
+    server.refuseWith = 1006
+    server.accept()
+    server.refuseWith = null
+    vi.advanceTimersByTime(999)
+    expect(server.opened).toBe(2)
+    vi.advanceTimersByTime(1)
+    expect(server.opened).toBe(3)
+    server.accept()
+    expect(store.status).toBe('connected')
+    // After a connection that worked, the pauses start short again.
+    server.cut()
+    vi.advanceTimersByTime(500)
+    expect(server.opened).toBe(4)
+  })
+
+  it('brings the board up to date and keeps what was done meanwhile', () => {
+    server.has(note('a'), note('b'), note('c'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.cut(server.sockets[0])
+    // Offline, Ada moves one note, adds one and deletes one.
+    ada.store.run(() => {
+      ada.store.set(note('a', { x: 10 }))
+      ada.store.set({ ...note('new'), version: 0 })
+      ada.store.remove('c')
+    })
+    expect(ada.sync.settled).toBe(false)
+    // Meanwhile Grace changes another note and adds one, too.
+    grace.store.run(() => {
+      grace.store.set(note('b', { text: 'Hi' }))
+      grace.store.set({ ...note('hers'), version: 0 })
+    })
+    vi.advanceTimersByTime(500)
+    server.accept()
+    expect(ada.sync.settled).toBe(true)
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(
+      ada.store
+        .all()
+        .map((element) => element.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'hers', 'new'])
+    expect(ada.store.get('a')?.data).toMatchObject({ x: 10 })
+    expect(ada.store.get('b')?.data).toMatchObject({ text: 'Hi' })
+  })
+
+  it('sends again what the server never answered', () => {
+    server.has(note('a'))
+    const { store, sync } = join()
+    server.hold()
+    store.run(() => store.set(note('a', { x: 10 })))
+    // The server stored the change, but its answer is lost with the connection.
+    server.cut()
+    server.release()
+    expect(sync.settled).toBe(false)
+    vi.advanceTimersByTime(500)
+    server.accept()
+    expect(sync.settled).toBe(true)
+    expect(server.last.sentOf('put')).toHaveLength(1)
+    expect(store.get('a')).toMatchObject({ version: 3, data: { x: 10 } })
+  })
+
+  it('takes over what was deleted meanwhile', () => {
+    server.has(note('a'), note('b'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.select(['a', 'b'])
+    server.cut(server.sockets[0])
+    grace.store.run(() => grace.store.remove('a'))
+    vi.advanceTimersByTime(500)
+    server.accept()
+    expect(ada.store.get('a')).toBeUndefined()
+    expect(ada.store.selection).toEqual(['b'])
+  })
+
+  it('ends for good when the board is gone or the session is over', () => {
+    const ada = join('Ada')
+    server.cut(server.last, 4404)
+    expect(ada.store.status).toBe('gone')
+    vi.advanceTimersByTime(60_000)
+    server.accept()
+    expect(server.sockets).toHaveLength(0)
+
+    const grace = join('Grace')
+    server.cut(server.last, 4401)
+    expect(grace.store.status).toBe('signed-out')
+  })
+
+  it('asks why when the connection could not be opened at all', async () => {
+    server.refuseWith = 1006
+    const probe = vi.fn().mockResolvedValue('gone')
+    const { store } = join('Ada', { probe })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(probe).toHaveBeenCalledTimes(1)
+    expect(store.status).toBe('gone')
+    expect(store.loaded).toBe(false)
+  })
+
+  it('tries again when the board is still there', async () => {
+    server.refuseWith = 1006
+    const probe = vi.fn().mockResolvedValue('ok')
+    const { store } = join('Ada', { probe })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(store.status).toBe('connecting')
+    server.refuseWith = null
+    await vi.advanceTimersByTimeAsync(500)
+    server.accept()
+    expect(store.status).toBe('connected')
+  })
+})
+
+describe('a change the server refuses', () => {
+  it('is dropped, and the board is taken from the server again', () => {
+    server.has(note('a'))
+    const { store, sync } = join()
+    // The role was lowered, but the news has not arrived yet.
+    server.last.role = 'viewer'
+    store.run(() => store.set(note('a', { x: 10 })))
+    expect(store.status).toBe('reconnecting')
+    server.role = 'viewer'
+    vi.advanceTimersByTime(500)
+    server.accept()
+    expect(store.status).toBe('connected')
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+    expect(store.role).toBe('viewer')
+    expect(sync.settled).toBe(true)
+    expect(server.last.sentOf('put')).toHaveLength(0)
+  })
+})
+
+describe('presence', () => {
+  it('passes the pointer on at most twenty times a second', () => {
+    const ada = join('Ada')
+    const grace = join('Grace')
+    vi.setSystemTime(1_000_000)
+    ada.sync.pointerAt({ x: 1, y: 1 })
+    ada.sync.pointerAt({ x: 2, y: 2 })
+    ada.sync.pointerAt({ x: 3, y: 3 })
+    expect(server.sockets[0].sentOf('cursor')).toHaveLength(1)
+    vi.advanceTimersByTime(50)
+    expect(server.sockets[0].sentOf('cursor')).toEqual([
+      { type: 'cursor', x: 1, y: 1 },
+      { type: 'cursor', x: 3, y: 3 },
+    ])
+    const cursor = grace.store.cursors.get(ada.store.me!.id)
+    expect(cursor).toMatchObject({ x: 3, y: 3 })
+  })
+
+  it('passes the selection on, and again after connecting anew', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.select(['a'])
+    expect(grace.store.remoteSelections.get(ada.store.me!.id)).toEqual(['a'])
+    server.cut(server.sockets[0])
+    expect(grace.store.remoteSelections.size).toBe(0)
+    vi.advanceTimersByTime(500)
+    server.accept()
+    expect(grace.store.remoteSelections.get(ada.store.me!.id)).toEqual(['a'])
+  })
+
+  it('keeps the connection alive', () => {
+    join()
+    vi.advanceTimersByTime(60_000)
+    expect(server.last.sentOf('ping')).toHaveLength(2)
+  })
+})
+
+describe('leaving the board', () => {
+  it('sends what is waiting and closes the connection for good', () => {
+    const { store, sync } = join()
+    const socket = server.last
+    store.begin()
+    store.set({ ...note('a'), version: 0 })
+    sync.stop()
+    expect(socket.sentOf('put')).toHaveLength(1)
+    expect(socket.closed).toBe(true)
+    vi.advanceTimersByTime(60_000)
+    server.accept()
+    expect(server.sockets).toHaveLength(0)
+    expect(store.listener).toBeNull()
+  })
+})

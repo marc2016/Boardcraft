@@ -1,0 +1,185 @@
+/**
+ * What is on a board. Every element is a plain object that is never changed in
+ * place: a change makes a new object, so that drawing, undo and the comparison
+ * with what the server sent can rely on identity.
+ */
+
+export const NOTE_COLORS = {
+  yellow: '#fde68a',
+  orange: '#fed7aa',
+  pink: '#fbcfe8',
+  purple: '#ddd6fe',
+  blue: '#bfdbfe',
+  green: '#bbf7d0',
+} as const
+export type NoteColor = keyof typeof NOTE_COLORS
+
+/** Colours for strokes, shapes and text: the stroke itself and a light tint to fill a shape with. */
+export const INK_COLORS = {
+  ink: { stroke: '#111827', tint: '#e5e7eb' },
+  grey: { stroke: '#6b7280', tint: '#f3f4f6' },
+  red: { stroke: '#dc2626', tint: '#fee2e2' },
+  orange: { stroke: '#ea580c', tint: '#ffedd5' },
+  green: { stroke: '#16a34a', tint: '#dcfce7' },
+  blue: { stroke: '#2563eb', tint: '#dbeafe' },
+  purple: { stroke: '#7c3aed', tint: '#ede9fe' },
+} as const
+export type InkColor = keyof typeof INK_COLORS
+
+export const COLOR_NAMES: Record<NoteColor | InkColor, string> = {
+  yellow: 'Yellow',
+  orange: 'Orange',
+  pink: 'Pink',
+  purple: 'Purple',
+  blue: 'Blue',
+  green: 'Green',
+  ink: 'Black',
+  grey: 'Grey',
+  red: 'Red',
+}
+
+/** The colours of the people on a board. White text on each of them is readable. */
+export const PERSON_COLORS = [
+  '#1d4ed8',
+  '#b91c1c',
+  '#15803d',
+  '#7e22ce',
+  '#c2410c',
+  '#0e7490',
+  '#be185d',
+  '#4d7c0f',
+] as const
+
+/** The colour of everything written on an element. */
+export const TEXT_COLOR = '#111827'
+
+export type ShapeKind = 'rectangle' | 'ellipse' | 'diamond'
+export const SHAPE_NAMES: Record<ShapeKind, string> = {
+  rectangle: 'Rectangle',
+  ellipse: 'Ellipse',
+  diamond: 'Diamond',
+}
+
+export type TextSize = 's' | 'm' | 'l'
+export const TEXT_SIZES: Record<TextSize, number> = { s: 16, m: 24, l: 36 }
+
+export interface NoteData {
+  x: number
+  y: number
+  w: number
+  h: number
+  color: NoteColor
+  text: string
+}
+
+export interface ShapeData {
+  x: number
+  y: number
+  w: number
+  h: number
+  shape: ShapeKind
+  color: InkColor
+  fill: boolean
+  text: string
+}
+
+/** Free text. Its height follows from the text and the width. */
+export interface TextData {
+  x: number
+  y: number
+  w: number
+  color: InkColor
+  size: TextSize
+  text: string
+}
+
+export interface PenData {
+  /** x and y in turn. */
+  points: number[]
+  color: InkColor
+  width: number
+}
+
+/**
+ * An end of a line. With `element` it is attached to that element and follows
+ * it; `x` and `y` then hold where it was drawn last, for the day the element is
+ * gone.
+ */
+export interface LineEnd {
+  x: number
+  y: number
+  element?: string
+}
+
+export interface LineData {
+  from: LineEnd
+  to: LineEnd
+  color: InkColor
+  width: number
+  startHead: boolean
+  endHead: boolean
+}
+
+interface Common {
+  id: string
+  /** The order on the board: higher lies above lower. */
+  z: number
+  /** How often the server has stored a change to this element; 0 before the first answer. */
+  version: number
+}
+
+export type NoteElement = Common & { type: 'note'; data: NoteData }
+export type ShapeElement = Common & { type: 'shape'; data: ShapeData }
+export type TextElement = Common & { type: 'text'; data: TextData }
+export type PenElement = Common & { type: 'pen'; data: PenData }
+export type LineElement = Common & { type: 'line'; data: LineData }
+export type BoardElement =
+  NoteElement | ShapeElement | TextElement | PenElement | LineElement
+export type ElementType = BoardElement['type']
+
+/** Elements that carry text and that a line can be attached to. */
+export type BoxElement = NoteElement | ShapeElement | TextElement
+
+export function isBox(element: BoardElement): element is BoxElement {
+  return (
+    element.type === 'note' ||
+    element.type === 'shape' ||
+    element.type === 'text'
+  )
+}
+
+export type Background = 'grid' | 'plain'
+
+export const NOTE_SIZE = 168
+export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
+  rectangle: { w: 176, h: 104 },
+  ellipse: { w: 160, h: 112 },
+  diamond: { w: 152, h: 152 },
+}
+export const TEXT_WIDTH = 260
+export const STROKE_WIDTH = 3
+/** No element is made smaller than this, on either side. */
+export const MIN_SIZE = 12
+
+export function newId(): string {
+  return crypto.randomUUID()
+}
+
+/** The elements from the lowest to the highest. Equal orders fall back on the id, the same for everybody. */
+export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
+  return [...elements].sort((a, b) =>
+    a.z !== b.z ? a.z - b.z : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+  )
+}
+
+/** The colour names an element of this type can take. */
+export function colorsFor(type: ElementType): readonly string[] {
+  return type === 'note' ? Object.keys(NOTE_COLORS) : Object.keys(INK_COLORS)
+}
+
+export function withColor(element: BoardElement, color: string): BoardElement {
+  if (!colorsFor(element.type).includes(color)) {
+    return element
+  }
+  return { ...element, data: { ...element.data, color } } as BoardElement
+}

@@ -16,6 +16,8 @@ Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.setPointerCapture ??= () => {}
 Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.scrollIntoView ??= () => {}
+// jsdom has no canvas to draw on, and says so loudly on every attempt.
+HTMLCanvasElement.prototype.getContext = () => null
 
 beforeEach(() => {
   installMatchMedia()

@@ -1,0 +1,258 @@
+import type { Role } from '@/lib/api'
+import type { Background, BoardElement } from '@/whiteboard/model'
+import type { Person } from '@/whiteboard/store'
+import type { SocketLike } from '@/whiteboard/sync'
+
+type Stored =
+  | (Omit<BoardElement, 'version'> & { version: number; deleted?: false })
+  | { id: string; version: number; deleted: true }
+
+interface Message {
+  type: string
+  [key: string]: unknown
+}
+
+/** One connection to the fake board server, as the web app sees it. */
+export class FakeSocket implements SocketLike {
+  onmessage: ((event: { data: string }) => void) | null = null
+  onclose: ((event: { code: number }) => void) | null = null
+  /** Everything the web app sent on this connection. */
+  readonly sent: Message[] = []
+  person: Person | null = null
+  role: Role = 'editor'
+  closed = false
+  private readonly server: FakeBoardServer
+
+  constructor(server: FakeBoardServer) {
+    this.server = server
+  }
+
+  send(data: string) {
+    if (this.closed) {
+      throw new Error('The connection is closed.')
+    }
+    const message = JSON.parse(data) as Message
+    this.sent.push(message)
+    this.server.receive(this, message)
+  }
+
+  close() {
+    this.server.drop(this)
+  }
+
+  /** What was sent of one kind, for example every `put`. */
+  sentOf(type: string): Message[] {
+    return this.sent.filter((message) => message.type === type)
+  }
+}
+
+/**
+ * Stands in for the server's side of a board: it stores elements with versions
+ * and tombstones the way the real one does and passes everything on to
+ * everybody connected. A test decides when a connection is accepted and can
+ * hold back what the server sends, to play through what happens on a slow line.
+ */
+export class FakeBoardServer {
+  readonly elements = new Map<string, Stored>()
+  readonly sockets: FakeSocket[] = []
+  name = 'Sprint planning'
+  background: Background = 'grid'
+  /** The role the next person to connect gets. */
+  role: Role = 'editor'
+  /** Who the next person to connect is. */
+  next: { accountId: string; name: string } = { accountId: 'ada', name: 'Ada' }
+  /** Accepts connections by itself a moment after they are opened. */
+  autoAccept = false
+  /** With a code, connections are closed with it instead of being accepted. */
+  refuseWith: number | null = null
+  private waiting: FakeSocket[] = []
+  private held: (() => void)[] | null = null
+  /** How many connections were opened so far. */
+  opened = 0
+
+  /** Give this to the sync as `createSocket`. */
+  connect = (): FakeSocket => {
+    const socket = new FakeSocket(this)
+    socket.role = this.role
+    socket.person = {
+      id: `c${++this.opened}`,
+      accountId: this.next.accountId,
+      name: this.next.name,
+      color: (this.opened - 1) % 8,
+    }
+    this.waiting.push(socket)
+    if (this.autoAccept) {
+      setTimeout(() => this.accept(), 0)
+    }
+    return socket
+  }
+
+  /** The connection opened last. */
+  get last(): FakeSocket {
+    return this.sockets[this.sockets.length - 1]
+  }
+
+  /** Puts an element on the board as if it had always been there. */
+  has(...elements: BoardElement[]) {
+    for (const element of elements) {
+      this.elements.set(element.id, { ...element })
+    }
+  }
+
+  live(): BoardElement[] {
+    return [...this.elements.values()].filter(
+      (element): element is BoardElement => !element.deleted,
+    )
+  }
+
+  /** Lets everybody in who is waiting, or turns them away. */
+  accept() {
+    const waiting = this.waiting
+    this.waiting = []
+    for (const socket of waiting) {
+      if (this.refuseWith !== null) {
+        socket.closed = true
+        socket.onclose?.({ code: this.refuseWith })
+        continue
+      }
+      const person = socket.person!
+      this.broadcast({ type: 'joined', ...person })
+      this.sockets.push(socket)
+      this.send(socket, {
+        type: 'init',
+        you: person,
+        role: socket.role,
+        board: { name: this.name, background: this.background },
+        elements: this.live(),
+        people: this.sockets.map((other) => other.person),
+      })
+    }
+  }
+
+  /** From now on nothing reaches the web app until `release`. */
+  hold() {
+    this.held ??= []
+  }
+
+  release() {
+    const held = this.held ?? []
+    this.held = null
+    held.forEach((deliver) => deliver())
+  }
+
+  /** The line breaks: the web app notices, the server forgets the connection. */
+  cut(socket: FakeSocket = this.last, code = 1006) {
+    this.drop(socket)
+    socket.onclose?.({ code })
+  }
+
+  drop(socket: FakeSocket) {
+    if (socket.closed) {
+      return
+    }
+    socket.closed = true
+    this.waiting = this.waiting.filter((other) => other !== socket)
+    const index = this.sockets.indexOf(socket)
+    if (index >= 0) {
+      this.sockets.splice(index, 1)
+      this.broadcast({ type: 'left', id: socket.person!.id })
+    }
+  }
+
+  /** Changes the role of somebody who is connected, as an owner would. */
+  setRole(socket: FakeSocket, role: Role) {
+    socket.role = role
+    this.send(socket, { type: 'role', role })
+  }
+
+  rename(name: string, background: Background = this.background) {
+    this.name = name
+    this.background = background
+    this.broadcast({ type: 'board', name, background })
+  }
+
+  send(socket: FakeSocket, message: Message) {
+    const data = JSON.stringify(message)
+    const deliver = () => {
+      if (!socket.closed) {
+        socket.onmessage?.({ data })
+      }
+    }
+    if (this.held !== null) {
+      this.held.push(deliver)
+    } else {
+      deliver()
+    }
+  }
+
+  broadcast(message: Message, except?: FakeSocket) {
+    for (const socket of [...this.sockets]) {
+      if (socket !== except) {
+        this.send(socket, message)
+      }
+    }
+  }
+
+  receive(from: FakeSocket, message: Message) {
+    const by = from.person!.id
+    switch (message.type) {
+      case 'put':
+      case 'delete': {
+        if (from.role === 'viewer') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
+          return
+        }
+        const changed: Stored[] = []
+        if (message.type === 'put') {
+          for (const element of message.elements as (BoardElement & {
+            restore?: boolean
+          })[]) {
+            const { restore, ...rest } = element
+            const stored = this.elements.get(element.id)
+            if (stored?.deleted && !restore) {
+              continue
+            }
+            const next = { ...rest, version: (stored?.version ?? 0) + 1 }
+            this.elements.set(element.id, next)
+            changed.push(next)
+          }
+        } else {
+          for (const id of message.ids as string[]) {
+            const stored = this.elements.get(id)
+            if (stored !== undefined && !stored.deleted) {
+              const next = { id, version: stored.version + 1, deleted: true }
+              this.elements.set(id, next as Stored)
+              changed.push(next as Stored)
+            }
+          }
+        }
+        if (changed.length > 0) {
+          this.broadcast({ type: 'elements', by, elements: changed }, from)
+        }
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: changed,
+        })
+        break
+      }
+      case 'cursor':
+        this.broadcast(
+          { type: 'cursor', id: by, x: message.x, y: message.y },
+          from,
+        )
+        break
+      case 'selection':
+        this.broadcast({ type: 'selection', id: by, ids: message.ids }, from)
+        break
+      case 'ping':
+        this.send(from, { type: 'pong' })
+        break
+    }
+  }
+}
