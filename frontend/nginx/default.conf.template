@@ -58,8 +58,14 @@ server {
         proxy_pass $boardcraft_server;
     }
 
-    # Reserved for the real-time connection of the whiteboard.
+    # The live connections of the boards (WebSocket). The web app sends a ping
+    # every 25 seconds and the server answers it, so a connection that is silent
+    # for three of them in either direction is dead and is closed; the web app
+    # then connects again. nginx's default of 60 seconds would leave no margin
+    # for a single ping that is late.
     location ~ ^/ws(/|$) {
+        proxy_read_timeout 75s;
+        proxy_send_timeout 75s;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-Host $http_host;
         proxy_set_header X-Forwarded-Proto $boardcraft_forwarded_proto;

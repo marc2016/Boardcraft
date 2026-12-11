@@ -575,10 +575,17 @@ export class BoardStore {
   }
 
   setStatus(status: Status) {
-    if (this.status !== status) {
-      this.status = status
-      this.notify()
+    if (this.status === status) {
+      return
     }
+    this.status = status
+    if (status !== 'connected') {
+      // Without a connection nobody knows who is there and where their pointers are.
+      this.people = this.me === null ? [] : [this.me]
+      this.cursors = new Map()
+      this.remoteSelections = new Map()
+    }
+    this.notify()
   }
 
   setBoard(name: string, background: Background) {

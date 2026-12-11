@@ -219,20 +219,28 @@ test.describe('two people on one board', () => {
     other,
     boardServer,
   }) => {
+    boardServer.has(BOARD, note('n1', { x: 400, y: 200 }))
     await openBoard(page, BOARD)
     await openBoard(other, BOARD)
     await expect(reconnecting(page)).toHaveCount(0)
+    await clickAt(other, await centreOf(element(other, 'n1')))
+    await expect(pointerOf(page, 'Grace Hopper')).toBeVisible()
+    await expect(selectedBy(page, 'Grace Hopper')).toHaveCount(1)
 
     boardServer.offline = true
     await boardServer.cut(BOARD)
 
     await expect(reconnecting(page)).toBeVisible()
     await expect(reconnecting(other)).toBeVisible()
+    // Nobody knows now where the others are: they are not shown.
+    await expect(pointerOf(page, 'Grace Hopper')).toHaveCount(0)
+    await expect(selectedBy(page, 'Grace Hopper')).toHaveCount(0)
+    await expect(names(page)).toHaveText(['ALAda Lovelace (you)'])
     // Ada goes on working while she is cut off.
     await page.keyboard.press('s')
-    await clickAt(page, { x: 500, y: 350 })
+    await clickAt(page, { x: 300, y: 650 })
     await expect(elements(page, 'shape')).toHaveCount(1)
-    expect(boardServer.elements(BOARD)).toEqual([])
+    expect(boardServer.elements(BOARD)).toHaveLength(1)
 
     boardServer.offline = false
 

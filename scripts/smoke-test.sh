@@ -68,6 +68,16 @@ send() {
   curl "${arguments[@]}" "${base}$2" || true
   awk 'NR==1 {print $2}' "$work/headers"
 }
+# A browser opening a live connection: the handshake of a WebSocket with the
+# cookies of the jar. What the server sends in the first seconds is kept.
+#   upgrade <path> [<origin>]   prints the status
+upgrade() {
+  curl --silent --noproxy '*' --http1.1 --max-time 3 --output "$work/body" --dump-header "$work/headers" \
+    --cookie "$jar" --header 'Connection: Upgrade' --header 'Upgrade: websocket' \
+    --header 'Sec-WebSocket-Version: 13' --header "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" \
+    --header "Origin: ${2:-$base}" "${base}$1" || true
+  awk 'NR==1 {print $2}' "$work/headers"
+}
 health() { docker inspect --format '{{.State.Health.Status}}' "$("${compose[@]}" ps --quiet --all "$1")"; }
 
 echo "Starting database, server and frontend"
@@ -160,6 +170,21 @@ check "the invite link shows what it invites to" "$(send GET "/api/invitations/$
 check "joining through the invite link answers 200" "$(send POST "/api/invitations/$token/accept")" "200"
 check "the board answers 200 for the new viewer" "$(send GET "/api/boards/$board")" "200"
 check "a viewer may not rename the board" "$(send PATCH "/api/boards/$board" '{"name":"Taken over"}')" "403"
+
+echo "Live connection of a board through the frontend"
+check "it opens for the viewer" "$(upgrade "/ws/boards/$board")" "101"
+if body_has '"type":"init"' && body_has '"role":"viewer"'; then
+  pass "the server greets the viewer with the board"
+else
+  fail "the server greets the viewer with the board (got '$(head -c 200 "$work/body" | tr -d '\0')')"
+fi
+jar="$owner_jar"
+check "it opens for the owner" "$(upgrade "/ws/boards/$board")" "101"
+if body_has '"role":"owner"'; then pass "the server greets the owner"; else fail "the server greets the owner"; fi
+check "it is refused from another site" "$(upgrade "/ws/boards/$board" https://elsewhere.example)" "403"
+check "it is refused for a board that does not exist" "$(upgrade /ws/boards/00000000-0000-4000-8000-000000000000)" "404"
+jar="$work/no-cookies"
+check "it is refused without a session" "$(upgrade "/ws/boards/$board")" "401"
 jar="$owner_jar"
 
 echo "Health"

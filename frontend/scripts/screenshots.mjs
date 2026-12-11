@@ -3,13 +3,16 @@
 //
 // It serves the built app and opens it in Chromium. The server's answers are
 // mocked: a build from source with one person signed in and a handful of boards, so
-// no backend is needed.
+// no backend is needed. The boards hold the scenes of `scenes.mjs`; their preview
+// pictures on the tiles are the ones the app itself makes when a board is left.
 
 import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+
+import { scenes } from './scenes.mjs'
 
 const readme = fileURLToPath(
   new URL('../../docs/screenshots/', import.meta.url),
@@ -20,6 +23,24 @@ const wide = { width: 1280, height: 800 }
 const phone = { width: 390, height: 780 }
 
 const shots = [
+  {
+    file: `${readme}board.png`,
+    viewport: wide,
+    path: '/b/b-sprint',
+    people: true,
+  },
+  {
+    file: `${readme}board-editing.png`,
+    viewport: wide,
+    path: '/b/b-sprint',
+    editing: true,
+  },
+  {
+    file: `${readme}phone-board.png`,
+    viewport: phone,
+    path: '/b/b-sprint',
+    people: true,
+  },
   { file: `${readme}boards.png`, viewport: wide, path: '/' },
   {
     file: `${readme}board-settings.png`,
@@ -46,6 +67,12 @@ const shots = [
     viewport: phone,
     path: '/',
     navigation: true,
+  },
+  {
+    file: `${website}app-board-wide.png`,
+    viewport: { width: 1200, height: 720 },
+    path: '/b/b-sprint',
+    people: true,
   },
   {
     file: `${website}app-boards-wide.png`,
@@ -93,6 +120,9 @@ const board = (id, name, changes = {}) => ({
   lastEditedAt: '2026-12-10T17:45:00Z',
   lastEditedBy: ada,
   lastOpenedByMeAt: null,
+  background: 'grid',
+  // Set once the app has made the picture of the board.
+  previewVersion: null,
   ...changes,
 })
 const overview = {
@@ -131,19 +161,18 @@ const overview = {
     }),
   ],
 }
-const details = {
-  ...overview.boards[0],
+const alan = {
+  id: '0b6f8a0e-0000-4000-8000-000000000003',
+  name: 'Alan Turing',
+}
+const detailsOf = (found) => ({
+  ...found,
   lastOpenedAt: '2026-12-11T08:30:00Z',
   lastOpenedBy: grace,
   members: [
     { ...ada, email: account.email, role: 'owner' },
     { ...grace, email: 'grace@example.com', role: 'editor' },
-    {
-      id: '0b6f8a0e-0000-4000-8000-000000000003',
-      name: 'Alan Turing',
-      email: 'alan@example.com',
-      role: 'viewer',
-    },
+    { ...alan, email: 'alan@example.com', role: 'viewer' },
   ],
   inviteLinks: [
     {
@@ -153,6 +182,107 @@ const details = {
       createdAt: '2026-12-08T12:00:00Z',
     },
   ],
+})
+
+/** The preview pictures the app uploaded, by board. */
+const previews = new Map()
+
+/**
+ * Answers for one page. `people` puts two other people on the board, with their
+ * pointers and a selection.
+ */
+async function mock(page, shot = {}) {
+  await page.route('**/api/info', (route) =>
+    route.fulfill({
+      json: { name: 'Boardcraft', version: '0.0.0-dev', commit: 'unknown' },
+    }),
+  )
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        account: shot.anonymous ? null : account,
+        registrationOpen: true,
+        oidc: null,
+        emailDelivery: false,
+      },
+      headers: { 'Set-Cookie': 'XSRF-TOKEN=pictures; Path=/; SameSite=Lax' },
+    }),
+  )
+  await page.route('**/api/account/passkeys', (route) =>
+    route.fulfill({ json: passkeys }),
+  )
+  await page.route(/\/api\/boards(\/.*)?$/, (route) => {
+    const request = route.request()
+    const [, , , id, part] = new URL(request.url()).pathname.split('/')
+    const found = overview.boards.find((candidate) => candidate.id === id)
+    if (id === undefined) {
+      return route.fulfill({ json: overview })
+    }
+    if (part === 'preview') {
+      if (request.method() === 'PUT') {
+        previews.set(id, request.postDataBuffer())
+        found.previewVersion = 1
+        return route.fulfill({ status: 204 })
+      }
+      return previews.has(id)
+        ? route.fulfill({ contentType: 'image/png', body: previews.get(id) })
+        : route.fulfill({ status: 404 })
+    }
+    if (part === 'opened') {
+      return route.fulfill({ status: 204 })
+    }
+    // In the pictures every board can be edited, so that the app makes its preview.
+    return route.fulfill({
+      json: detailsOf(shot.previews ? { ...found, role: 'owner' } : found),
+    })
+  })
+  await page.routeWebSocket(/\/ws\/boards\//, (socket) => {
+    const id = new URL(socket.url()).pathname.split('/').pop()
+    const found = overview.boards.find((candidate) => candidate.id === id)
+    const scene = scenes[id] ?? { elements: [] }
+    const say = (message) => socket.send(JSON.stringify(message))
+    const others = shot.people
+      ? [
+          { id: 'c2', accountId: grace.id, name: grace.name, color: 6 },
+          { id: 'c3', accountId: alan.id, name: alan.name, color: 2 },
+        ]
+      : []
+    say({
+      type: 'init',
+      you: { id: 'c1', accountId: account.id, name: account.name, color: 0 },
+      role: shot.previews ? 'owner' : found.role,
+      board: { name: found.name, background: 'grid' },
+      elements: scene.elements,
+      people: others,
+    })
+    if (shot.people) {
+      say({ type: 'cursor', id: 'c2', ...scene.marks.graceAt })
+      say({ type: 'cursor', id: 'c3', ...scene.marks.alanAt })
+      say({ type: 'selection', id: 'c2', ids: [scene.marks.selectedByGrace] })
+    }
+    socket.onMessage((data) => {
+      const message = JSON.parse(String(data))
+      if (message.type === 'put') {
+        say({
+          type: 'elements',
+          by: 'c1',
+          seq: message.seq,
+          elements: message.elements.map((element) => ({
+            ...element,
+            version: 2,
+          })),
+        })
+      } else if (message.type === 'ping') {
+        say({ type: 'pong' })
+      }
+    })
+  })
+}
+
+const loaded = async (page) => {
+  await page.getByRole('application', { name: 'Board' }).waitFor()
+  await page.getByText('Loading board…').waitFor({ state: 'detached' })
+  await page.evaluate(() => document.fonts.ready)
 }
 
 const server = await preview({
@@ -163,6 +293,32 @@ const browser = await chromium.launch()
 
 try {
   await mkdir(readme, { recursive: true })
+
+  // First the preview pictures: every board is opened, touched and left, as a
+  // person would, and the app uploads the picture it makes.
+  for (const id of Object.keys(scenes)) {
+    const context = await browser.newContext({
+      baseURL: 'http://localhost:4174',
+      viewport: wide,
+      reducedMotion: 'reduce',
+    })
+    const page = await context.newPage()
+    await mock(page, { previews: true })
+    await page.goto(`/b/${id}`)
+    await loaded(page)
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowLeft')
+    const stored = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/preview') &&
+        response.request().method() === 'PUT',
+    )
+    await page.getByRole('link', { name: 'All boards' }).click()
+    await stored
+    await context.close()
+    console.log(`made the preview of ${id}`)
+  }
   for (const shot of shots) {
     const context = await browser.newContext({
       baseURL: 'http://localhost:4174',
@@ -172,30 +328,7 @@ try {
       reducedMotion: 'reduce',
     })
     const page = await context.newPage()
-    await page.route('**/api/info', (route) =>
-      route.fulfill({
-        json: { name: 'Boardcraft', version: '0.0.0-dev', commit: 'unknown' },
-      }),
-    )
-    await page.route('**/api/session', (route) =>
-      route.fulfill({
-        json: {
-          account: shot.anonymous ? null : account,
-          registrationOpen: true,
-          oidc: null,
-          emailDelivery: false,
-        },
-      }),
-    )
-    await page.route('**/api/account/passkeys', (route) =>
-      route.fulfill({ json: passkeys }),
-    )
-    await page.route('**/api/boards', (route) =>
-      route.fulfill({ json: overview }),
-    )
-    await page.route('**/api/boards/b-sprint', (route) =>
-      route.fulfill({ json: details }),
-    )
+    await mock(page, shot)
     await page.goto(shot.path)
     await page.evaluate(() => document.fonts.ready)
     if (shot.glass === false) {
@@ -205,6 +338,26 @@ try {
     }
     if (shot.path === '/') {
       await page.getByText('Sprint planning').waitFor()
+      // The pictures on the tiles are loaded when they come into view.
+      await page.waitForFunction(() =>
+        [...document.querySelectorAll('[data-slot="board-preview"] img')].every(
+          (image) => image.complete && image.naturalWidth > 0,
+        ),
+      )
+    }
+    if (shot.path.startsWith('/b/')) {
+      await loaded(page)
+    }
+    if (shot.editing) {
+      // An element selected with its bar, and the tool for sticky notes with its colours.
+      const mine = page.locator(
+        `[data-element="${scenes['b-sprint'].marks.mine}"]`,
+      )
+      await mine.click()
+      await page.keyboard.press('n')
+      await page
+        .getByRole('group', { name: 'Colour of the sticky note' })
+        .waitFor()
     }
     if (shot.boardSettings) {
       await page

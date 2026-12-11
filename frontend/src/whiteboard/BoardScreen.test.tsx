@@ -707,6 +707,34 @@ describe('other people on the board', () => {
     expect(document.querySelector('[data-selected-by]')).toBeNull()
   })
 
+  it('are not shown while the connection is lost: nobody knows where they are', async () => {
+    await openBoard('owner', note('a'))
+    const grace = joins('grace', 'Grace Hopper')
+    act(() => {
+      grace.send(JSON.stringify({ type: 'cursor', x: 50, y: 50 }))
+      grace.send(JSON.stringify({ type: 'selection', ids: ['a'] }))
+    })
+
+    // The window of the test connects again, as Ada.
+    boardServer.next = { accountId: ADA.id, name: ADA.name }
+    act(() => boardServer.cut(boardServer.sockets[0]))
+
+    expect(document.querySelector('[data-slot="remote-cursor"]')).toBeNull()
+    expect(document.querySelector('[data-selected-by]')).toBeNull()
+    const people = screen.getByRole('list', { name: 'People on this board' })
+    expect(
+      within(people)
+        .getAllByRole('listitem')
+        .map((item) => item.getAttribute('title')),
+    ).toEqual(['Ada Lovelace (you)'])
+
+    // Connected again, the list names who is there.
+    await waitFor(
+      () => expect(within(people).getAllByRole('listitem')).toHaveLength(2),
+      { timeout: 3_000 },
+    )
+  })
+
   it('show their changes at once', async () => {
     await openBoard('owner', note('a'))
     const grace = joins('grace', 'Grace Hopper')

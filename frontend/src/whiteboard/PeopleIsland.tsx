@@ -65,7 +65,7 @@ export function PeopleIsland({
           <span className={cn(narrow && 'sr-only')}>Reconnecting…</span>
         )}
       </span>
-      <ul aria-label="People on this board" className="flex -space-x-1.5">
+      <ul aria-label="People on this board" className="flex -space-x-0.5">
         {shown.map((person) => (
           <li
             key={person.accountId}

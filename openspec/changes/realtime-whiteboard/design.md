@@ -117,6 +117,8 @@ Decided while building, by the author:
 - The toolbar at the top edge lies below the two corner islands, not between them: on a window of medium width the three would meet.
 - In a window narrower than 1024 px with the toolbar at the bottom, the history and zoom island lies below the board's island at the top left. Raised just above the toolbar it was covered by the flyouts, which a browser test found.
 - On a narrow screen the connection state is a sign with the accessible name "Reconnecting…" instead of the words, which would reach over the board's name.
+- While the connection is lost, the others, their pointers and their selections are not shown: nobody knows where they are. The list of people shows the person alone until the board is connected again.
+- The first look at a board keeps 96 px free above and below for the islands, but at the sides only 6 % of the width (at most 96 px), so that a phone shows the board larger.
 - The bar at the selection also offers "Filled" for shapes, "Arrowhead" for lines and "Text size" for texts. Without them a shape could not be filled and a line could not lose its head at all.
 
 ### Background, export and preview

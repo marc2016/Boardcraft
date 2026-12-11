@@ -8,6 +8,11 @@ services:
     volumes: !override
       - /var/lib/postgresql
 
+  # The address the browser uses: live connections are accepted from it only.
+  server:
+    environment:
+      BOARDCRAFT_BASE_URL: http://127.0.0.1:${SMOKE_PORT:-18080}
+
   frontend:
     ports: !override
       - "127.0.0.1:${SMOKE_PORT:-18080}:8080"

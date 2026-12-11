@@ -21,13 +21,13 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/boards.png" width="860" alt="The overview of boards: a floating sidebar, two folders as flat tiles and five boards as tiles with a preview, on a drafting-board backdrop">
+  <img src="docs/screenshots/board.png" width="860" alt="A board in Boardcraft: sticky notes, shapes and connected arrows on a drafting-board backdrop, the pointers of two other people with their names, the toolbar at the bottom and the people on the board at the top right">
 </p>
 
-> **Status: early development.** The foundation, the look of the app, accounts, and
-> boards with sharing are in place. The whiteboard itself is not built yet: a board
-> can be created, filed and shared, but its page is still a placeholder. The
-> [roadmap](#roadmap) shows what comes next.
+> **Status: the first plan is built.** All five steps of the [roadmap](#roadmap) are
+> done: people sign in, keep and share their boards, and work on them together in
+> real time. No release has been tagged yet, so the published images carry the tag
+> `edge`.
 
 ## Contents
 
@@ -43,10 +43,17 @@
 
 ## What works today
 
-The current build is the ground everything else stands on: an application that
-starts, looks like Boardcraft, knows who is signed in and who may see which board,
-and is delivered as two images.
-
+- **An infinite canvas.** Sticky notes in six colours, rectangles, ellipses and
+  diamonds, free text, a pen, and arrows that stay attached to what they connect
+  when it is moved. Move the view with the wheel, the space bar or two fingers, and
+  zoom at the pointer.
+- **Together, live.** Everybody on a board sees every change at once, the pointers
+  of the others with their names, and what each of them has selected. A lost
+  connection is said, work goes on, and it arrives when the connection is back.
+- **Undo that is yours.** Undo and redo take back and repeat your own steps and
+  leave what others did alone.
+- **A picture of the board.** Export a board as a PNG. The tiles of the overview
+  show what is on each board.
 - **Boards at a glance.** The entry page shows your boards as tiles. Folders, a
   search box and the views _Recent_ and _Shared with me_ keep them in order; folders
   are personal, so everybody files a shared board where it suits them.
@@ -77,6 +84,23 @@ and is delivered as two images.
 - **Nothing phones home.** Typeface and icons ship with the app. It makes no
   request to any other service.
 
+### Working on a board
+
+Tools sit in a bar that snaps to any edge of the window. The sticky note and the
+shape tool open a small flyout to choose from, and a bar at the selection offers
+colour, duplicate, order and delete. Viewers see everything and can move around,
+but not change the board.
+
+<p>
+  <img src="docs/screenshots/board-editing.png" width="860" alt="The same board with one sticky note selected: handles at its corners, a small bar above it, and the colours of the sticky note in a flyout above the toolbar">
+</p>
+
+### Your boards
+
+<p>
+  <img src="docs/screenshots/boards.png" width="860" alt="The overview of boards: a floating sidebar, two folders as flat tiles and five boards as tiles that each show a picture of the board">
+</p>
+
 ### Sharing a board
 
 Name, people, invite links and details of a board are in one dialog. It opens from
@@ -104,6 +128,8 @@ The setting lives under _Settings → Appearance_ and is remembered per browser.
 ### On a phone
 
 <p>
+  <img src="docs/screenshots/phone-board.png" width="260" alt="A board on a phone: the name of the board and the people at the top, undo and zoom below them, the toolbar at the bottom">
+  &nbsp;&nbsp;
   <img src="docs/screenshots/phone-boards.png" width="260" alt="The overview on a phone: a header with the logo and a button that opens the navigation, then the folders and the boards below each other">
   &nbsp;&nbsp;
   <img src="docs/screenshots/phone-navigation.png" width="260" alt="The navigation opened as a panel over the page on a phone">
@@ -113,8 +139,8 @@ All pictures are taken from the real app by `npm run screenshots` in `frontend/`
 
 ## Roadmap
 
-Boardcraft is built in five steps. The plans for the open ones are written down in
-[`openspec/`](openspec/) and may still change.
+Boardcraft was planned in five steps, and all five are built. What comes after them
+is not planned yet.
 
 | Step | What it brings | State |
 | --- | --- | --- |
@@ -122,7 +148,7 @@ Boardcraft is built in five steps. The plans for the open ones are written down 
 | Look and app shell | The design language, the glass look and its setting, the sidebar, the settings page and the motion of buttons, covered by end-to-end tests in a real browser | Done |
 | Accounts | Registration with email and password, passkeys, optional single sign-on through an OpenID Connect provider, password reset by email or through an administrator, and a small administration page | Done |
 | Boards and sharing | An overview of your boards as tiles with folders, search and a trash, the roles owner, editor and viewer, and invite links that carry a role and can be revoked | Done |
-| The real-time whiteboard | The canvas with sticky notes, shapes, text, a pen and connected arrows, live cursors, undo and redo per person, and export as an image | Planned |
+| The real-time whiteboard | The canvas with sticky notes, shapes, text, a pen and connected arrows, live cursors, undo and redo per person, and export as an image | Done |
 
 Every step starts as a written proposal with requirements, a design and a task list.
 They live in [`openspec/`](openspec/) next to the code.
@@ -526,7 +552,7 @@ Every push to `main` that changes `website/` publishes it to GitHub Pages at
 <https://marc2016.github.io/Boardcraft/>. This needs the repository setting
 `Settings → Pages → Source` to be `GitHub Actions`.
 
-The two pictures under "What you can run right now" are screenshots of the real app.
+The pictures on it are screenshots of the real app.
 
 ## Screenshots
 
@@ -539,4 +565,6 @@ npm run screenshots
 ```
 
 It builds the app, opens it in Chromium and mocks the server's answers with what a
-build from source reports and one signed-in person, so no backend is needed.
+build from source reports and one signed-in person, so no backend is needed. The
+boards in the pictures are described in `frontend/scripts/scenes.mjs`; the pictures
+on the tiles are the previews the app itself makes when a board is left.

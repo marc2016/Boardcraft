@@ -315,11 +315,13 @@ export function showEverything(store: BoardStore) {
     store.setView({ x: width / 2, y: height / 2, zoom: 1 })
     return
   }
-  const margin = 96
+  // Room for the islands above and below; at the sides a narrow window has none to give away.
+  const marginY = 96
+  const marginX = Math.min(96, width * 0.06)
   const zoom = Math.min(
     1,
-    (width - 2 * margin) / Math.max(all.w, 1),
-    (height - 2 * margin) / Math.max(all.h, 1),
+    (width - 2 * marginX) / Math.max(all.w, 1),
+    (height - 2 * marginY) / Math.max(all.h, 1),
   )
   const fitted = Math.max(MIN_ZOOM, zoom)
   store.setView({

@@ -37,6 +37,10 @@
 
 ## 6. Delivery
 
-- [ ] 6.1 Frontend container: time-outs of the forwarded WebSocket checked and set; smoke test: the connection is refused without a session and opens with one through the frontend.
-- [ ] 6.2 README and website: status, features, roadmap complete, real pictures of the board replace the design preview (`npm run screenshots`).
-- [ ] 6.3 Final run of all checks and a walk in real browsers against the running server with two accounts: draw together, see pointers, delete and undo, change a role while connected, lose and regain the connection. Result noted here.
+- [x] 6.1 Frontend container: time-outs of the forwarded WebSocket checked and set; smoke test: the connection is refused without a session and opens with one through the frontend.
+- [x] 6.2 README and website: status, features, roadmap complete, real pictures of the board replace the design preview (`npm run screenshots`).
+- [x] 6.3 Final run of all checks and a walk in real browsers against the running server with two accounts: draw together, see pointers, delete and undo, change a role while connected, lose and regain the connection. Result noted here.
+
+Result of 6.1: the forwarded WebSocket has read and send time-outs of 75 seconds (three pings). The smoke test opens the live connection through the frontend as viewer and as owner and is refused from another site (403), for a board that does not exist (404) and without a session (401).
+
+Result of 6.3 (2026-12-11): lint, type check, formatting, 312 unit tests, 217 browser tests and the smoke test passed. The walk ran against the built server and frontend images with a fresh database, two accounts in two separate Chromium browsers (no other browser engine is installed here, so Firefox and Safari were not tried): 24 of 24 checks passed. Both drew notes, a shape, an arrow and a pen stroke and saw each other's changes; the arrow followed a shape moved by the other person; pointer with name and selection frame were shown; a deletion and its undo arrived; the connections stayed open through 95 quiet seconds; a role lowered to viewer took the tools away at once and was given back; with the server stopped both saw "Reconnecting…", a note made meanwhile arrived after the server was back; a reload showed the same board; the tile in the overview showed the board's picture. Found and fixed on the way: on a narrow window the flyouts covered the history island and the connection notice covered the board's name; pointers and selections of others stayed on screen while the connection was lost.
