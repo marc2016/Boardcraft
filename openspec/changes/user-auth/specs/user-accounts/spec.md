@@ -182,11 +182,16 @@ When a person signs in through the OIDC provider for the first time and an accou
 - **THEN** the request is refused
 
 ### Requirement: Password reset
-A person who forgot the password SHALL be able to set a new one through a reset link. When email delivery is configured, the person SHALL be able to request the link for an email address; the link SHALL be sent to that address, work once and for 1 hour. The answer to the request SHALL be the same whether or not the address belongs to an account. When email delivery is not configured, the web app SHALL tell the person to ask an administrator for a link. Setting a new password through a link SHALL end all sessions of the account and SHALL count as confirmation of the email address when the link was sent by email.
+A person who forgot the password SHALL be able to set a new one through a reset link that works once. When email delivery is configured, the person SHALL be able to request the link for an email address, and the answer SHALL be the same whether or not the address belongs to an account. When email delivery is not configured, the web app SHALL tell the person to ask an administrator for a link. Setting a new password through a link SHALL end all sessions of the account.
 
 #### Scenario: Requesting a link by email
 - **WHEN** email delivery is configured and a person requests a reset for the address of an account
 - **THEN** a message with a reset link is sent to that address
+- **AND** the link works for 1 hour
+
+#### Scenario: Link sent by email confirms the address
+- **WHEN** a person whose email address is not confirmed yet sets a new password through a link that was sent by email
+- **THEN** the email address counts as confirmed
 
 #### Scenario: Unknown address
 - **WHEN** a person requests a reset for an address that no account uses
