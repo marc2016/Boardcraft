@@ -1,2 +1,3 @@
 org.springframework.boot.diagnostics.FailureAnalyzer=\
-app.boardcraft.DatabaseConnectionFailureAnalyzer
+app.boardcraft.DatabaseConnectionFailureAnalyzer,\
+app.boardcraft.config.InvalidSettingFailureAnalyzer

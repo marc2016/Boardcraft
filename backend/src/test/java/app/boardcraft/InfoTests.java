@@ -19,7 +19,7 @@ class InfoTests extends IntegrationTest {
     }
 
     @Test
-    void unknownApiPathIsNotFound() {
-        assertThat(get("/api/does-not-exist").statusCode()).isEqualTo(404);
+    void isAnsweredWithoutASession() {
+        assertThat(browser().get("/api/info").status()).isEqualTo(200);
     }
 }

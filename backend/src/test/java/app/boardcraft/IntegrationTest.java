@@ -1,20 +1,70 @@
 package app.boardcraft;
 
 import java.net.http.HttpResponse;
+import java.util.Map;
 
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
-/** Base class for tests that share one running application and one PostgreSQL instance. */
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Base class for tests that share one running application and one PostgreSQL
+ * instance. Every test starts with an instance that has no accounts.
+ */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
 abstract class IntegrationTest {
 
+    static final String PASSWORD = "correct horse battery";
+
     @Value("${local.server.port}")
     private int port;
 
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    MovableClock clock;
+
+    @BeforeEach
+    void emptyInstance() {
+        this.clock.reset();
+        this.jdbc.sql("TRUNCATE accounts, sign_in_failures, instance_settings, spring_session CASCADE").update();
+    }
+
     HttpResponse<String> get(String path) {
         return Http.get(this.port, path);
+    }
+
+    /** A browser that has not been here before. */
+    Browser browser() {
+        return new Browser(this.port);
+    }
+
+    /** Registers an account without email delivery, which leaves the browser signed in. */
+    Browser.Response register(Browser browser, String email, String name) {
+        return browser.post("/api/auth/register", Map.of("email", email, "name", name, "password", PASSWORD));
+    }
+
+    /** A browser signed in as a newly registered account. The first one in a test is the administrator. */
+    Browser signedIn(String email) {
+        Browser browser = browser();
+        assertThat(register(browser, email, "Name of " + email).status()).isEqualTo(201);
+        return browser;
+    }
+
+    Browser.Response signIn(Browser browser, String email, String password) {
+        return browser.post("/api/auth/sign-in", Map.of("email", email, "password", password));
+    }
+
+    /** The email address the browser is signed in as, or null. */
+    static String signedInEmail(Browser browser) {
+        Map<String, Object> account = browser.get("/api/session").read("$.account");
+        return account != null ? (String) account.get("email") : null;
     }
 }

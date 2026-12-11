@@ -19,7 +19,9 @@ class NoWebAppTests extends IntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "/api/does-not-exist", "/api" })
-    void unknownApiPathsAreNotFound(String path) {
-        assertThat(get(path).statusCode()).isEqualTo(404);
+    void unknownApiPathsDoNotDeliverTheWebAppEither(String path) {
+        // Without a session every API path that is not public answers 401; see SecurityTests.
+        assertThat(get(path).statusCode()).isEqualTo(401);
+        assertThat(get(path).body()).doesNotContain("<html");
     }
 }

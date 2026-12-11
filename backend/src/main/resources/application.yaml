@@ -11,6 +11,12 @@ spring:
       # Give up on an unreachable database after 5 seconds instead of the default 30,
       # so that requests and the health endpoint fail fast.
       connection-timeout: 5000
+  session:
+    # Signed in for 30 days after the last request.
+    timeout: 30d
+    jdbc:
+      # The session tables are created by the Flyway migrations.
+      initialize-schema: never
   web:
     resources:
       # The server does not deliver the web app; the frontend container does.
@@ -26,3 +32,15 @@ management:
     health:
       show-details: never
       show-components: never
+
+server:
+  # The client address is taken from X-Forwarded-For, which the frontend
+  # container and a reverse proxy in front of it set. Tomcat trusts that header
+  # only from private network addresses; SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES
+  # changes that.
+  forward-headers-strategy: native
+
+boardcraft:
+  # The address under which people reach this instance. Links in emails, passkeys
+  # and the return address for the OIDC provider are derived from it.
+  base-url: http://localhost:8080

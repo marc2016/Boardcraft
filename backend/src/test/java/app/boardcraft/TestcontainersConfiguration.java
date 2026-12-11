@@ -1,11 +1,14 @@
 package app.boardcraft;
 
+import java.time.Clock;
+
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Provides a real PostgreSQL instance to integration tests. */
+/** Provides a real PostgreSQL instance and a clock that tests can move to integration tests. */
 @TestConfiguration(proxyBeanMethods = false)
 public class TestcontainersConfiguration {
 
@@ -15,5 +18,11 @@ public class TestcontainersConfiguration {
     @ServiceConnection
     PostgreSQLContainer postgres() {
         return new PostgreSQLContainer(POSTGRES_IMAGE);
+    }
+
+    @Bean
+    @Primary
+    Clock movableClock() {
+        return new MovableClock();
     }
 }

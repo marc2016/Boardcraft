@@ -1,0 +1,4 @@
+# Active only for `./mvnw spring-boot:run` (see pom.xml). During development the
+# browser talks to the Vite dev server, which forwards the API to this server.
+boardcraft:
+  base-url: http://localhost:5173

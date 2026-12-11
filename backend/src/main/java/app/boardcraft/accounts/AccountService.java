@@ -1,0 +1,414 @@
+package app.boardcraft.accounts;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.OptionalLong;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import app.boardcraft.accounts.AccountTokens.Purpose;
+import app.boardcraft.accounts.AccountTokens.Redeemed;
+import app.boardcraft.config.BoardcraftSettings;
+import app.boardcraft.web.ApiException;
+
+/** Everything that creates or changes accounts and decides whether a sign-in is accepted. */
+@Service
+public class AccountService {
+
+    static final Duration EMAILED_RESET_VALIDITY = Duration.ofHours(1);
+
+    static final Duration GENERATED_RESET_VALIDITY = Duration.ofHours(24);
+
+    static final Duration CONFIRMATION_VALIDITY = Duration.ofHours(24);
+
+    private static final int MAX_NAME_LENGTH = 100;
+
+    private static final int MAX_EMAIL_LENGTH = 254;
+
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+");
+
+    /** A reset link an administrator generated. */
+    public record ResetLink(String url, Instant expiresAt) {
+    }
+
+    /** The outcome of registering: either signed in at once or waiting for the confirmation. */
+    public record Registration(Account account, boolean confirmationRequired) {
+    }
+
+    private final AccountRepository accounts;
+
+    private final AccountTokens tokens;
+
+    private final AccountSessions sessions;
+
+    private final SignInLimiter limiter;
+
+    private final InstanceSettings instanceSettings;
+
+    private final Mailer mailer;
+
+    private final PasswordEncoder passwordEncoder;
+
+    private final BoardcraftSettings settings;
+
+    private final JdbcClient jdbc;
+
+    private final Clock clock;
+
+    /** Checked when no account matches, so that the answer takes as long as for a wrong password. */
+    private final String placeholderHash;
+
+    AccountService(AccountRepository accounts, AccountTokens tokens, AccountSessions sessions, SignInLimiter limiter,
+            InstanceSettings instanceSettings, Mailer mailer, PasswordEncoder passwordEncoder,
+            BoardcraftSettings settings, JdbcClient jdbc, Clock clock) {
+        this.accounts = accounts;
+        this.tokens = tokens;
+        this.sessions = sessions;
+        this.limiter = limiter;
+        this.instanceSettings = instanceSettings;
+        this.mailer = mailer;
+        this.passwordEncoder = passwordEncoder;
+        this.settings = settings;
+        this.jdbc = jdbc;
+        this.clock = clock;
+        this.placeholderHash = passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    public Account require(UUID id) {
+        return this.accounts.findById(id)
+            .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "not_signed_in", "You are not signed in."));
+    }
+
+    /** Whether registration is offered: open, or no account exists yet. */
+    public boolean registrationOpen() {
+        return this.instanceSettings.registrationOpen() || !this.accounts.anyAccountExists();
+    }
+
+    // ---- Registration and sign-in ---------------------------------------------
+
+    @Transactional
+    public Registration register(String email, String displayName, String password) {
+        String address = checkedEmail(email);
+        String name = checkedName(displayName);
+        PasswordPolicy.check(password);
+        if (!registrationOpen()) {
+            throw ApiException.forbidden("registration_closed", "Registration is closed on this instance.");
+        }
+        requireUnused(address);
+        Instant now = this.clock.instant();
+        boolean confirmationRequired = this.mailer.enabled();
+        Account account;
+        try {
+            account = this.accounts.insert(UUID.randomUUID(), address, name, this.passwordEncoder.encode(password),
+                    null, confirmationRequired ? null : now, now);
+        }
+        catch (DuplicateKeyException ex) {
+            throw emailInUse();
+        }
+        if (confirmationRequired) {
+            sendConfirmation(account, null);
+        }
+        return new Registration(account, confirmationRequired);
+    }
+
+    /**
+     * Checks an email address and a password and returns the account they belong to.
+     * Failed attempts are counted and, past the limit, refused before the password
+     * is looked at.
+     */
+    public Account authenticate(String email, String password, String clientAddress) {
+        if (isBlank(email) || password == null) {
+            throw invalidCredentials();
+        }
+        OptionalLong blocked = this.limiter.blockedFor(email, clientAddress);
+        if (blocked.isPresent()) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
+                    "Too many failed sign-ins. Try again later.", blocked.getAsLong());
+        }
+        Optional<Account> found = this.accounts.findByEmail(email.strip());
+        String hash = found.map(Account::passwordHash).orElse(null);
+        boolean matches = this.passwordEncoder.matches(password, hash != null ? hash : this.placeholderHash);
+        if (hash == null || !matches) {
+            this.limiter.recordFailure(email, clientAddress);
+            throw invalidCredentials();
+        }
+        Account account = found.get();
+        this.limiter.recordSuccess(email);
+        requireConfirmedEmail(account);
+        if (this.passwordEncoder.upgradeEncoding(hash)) {
+            this.accounts.updatePasswordHash(account.id(), this.passwordEncoder.encode(password));
+        }
+        return account;
+    }
+
+    /** Refuses a sign-in while the account's address still has to be confirmed. */
+    public void requireConfirmedEmail(Account account) {
+        if (this.mailer.enabled() && !account.emailConfirmed()) {
+            throw ApiException.forbidden("email_unconfirmed",
+                    "Confirm your email address first: open the link in the message we sent you.");
+        }
+    }
+
+    public void recordSignIn(UUID accountId) {
+        this.accounts.recordSignIn(accountId, this.clock.instant());
+    }
+
+    // ---- Email confirmation ---------------------------------------------------
+
+    /** Sends the confirmation message again. Says nothing about whether the address has an account. */
+    @Transactional
+    public void requestEmailConfirmation(String email) {
+        if (!this.mailer.enabled() || isBlank(email)) {
+            return;
+        }
+        this.accounts.findByEmail(email.strip())
+            .filter((account) -> !account.emailConfirmed())
+            .ifPresent((account) -> sendConfirmation(account, null));
+    }
+
+    @Transactional
+    public void confirmEmail(String token) {
+        Redeemed redeemed = this.tokens.redeem(token, Purpose.EMAIL_CONFIRMATION).orElseThrow(AccountService::invalidLink);
+        Instant now = this.clock.instant();
+        if (redeemed.newEmail() == null) {
+            this.accounts.confirmEmail(redeemed.accountId(), now);
+            return;
+        }
+        requireUnused(redeemed.newEmail());
+        try {
+            this.accounts.updateEmail(redeemed.accountId(), redeemed.newEmail(), now);
+        }
+        catch (DuplicateKeyException ex) {
+            throw emailInUse();
+        }
+    }
+
+    // ---- Password reset -------------------------------------------------------
+
+    /** Sends a reset link to the address if it has an account. The caller learns nothing either way. */
+    @Transactional
+    public void requestPasswordReset(String email) {
+        if (!this.mailer.enabled()) {
+            throw ApiException.conflict("email_delivery_unavailable",
+                    "This instance cannot send email. Ask an administrator for a reset link.");
+        }
+        if (isBlank(email)) {
+            return;
+        }
+        this.accounts.findByEmail(email.strip()).ifPresent((account) -> {
+            String token = this.tokens.create(account.id(), Purpose.PASSWORD_RESET, EMAILED_RESET_VALIDITY, null, true);
+            this.mailer.send(account.email(), "Reset your Boardcraft password", """
+                    Hello %s,
+
+                    someone asked to reset the password of your Boardcraft account. Open this link to choose a new one:
+
+                    %s
+
+                    The link works once and for one hour. If you did not ask for it, you can ignore this message; your password stays as it is.
+                    """.formatted(account.displayName(), resetUrl(token)));
+        });
+    }
+
+    @Transactional
+    public ResetLink createPasswordResetLink(UUID accountId) {
+        Account account = this.accounts.findById(accountId).orElseThrow(ApiException::notFound);
+        String token = this.tokens.create(account.id(), Purpose.PASSWORD_RESET, GENERATED_RESET_VALIDITY, null, false);
+        return new ResetLink(resetUrl(token), this.clock.instant().plus(GENERATED_RESET_VALIDITY));
+    }
+
+    /** Sets a new password through a reset link and ends all sessions of the account. */
+    @Transactional
+    public void resetPassword(String token, String newPassword) {
+        // Checked first, so that a password that is too short does not use the link up.
+        PasswordPolicy.check(newPassword);
+        Redeemed redeemed = this.tokens.redeem(token, Purpose.PASSWORD_RESET).orElseThrow(AccountService::invalidLink);
+        Account account = this.accounts.findById(redeemed.accountId()).orElseThrow(AccountService::invalidLink);
+        this.accounts.updatePasswordHash(account.id(), this.passwordEncoder.encode(newPassword));
+        if (redeemed.sentByEmail()) {
+            // Whoever opens a link sent to the address has access to it.
+            this.accounts.confirmEmail(account.id(), this.clock.instant());
+        }
+        this.sessions.endAll(account.id());
+        this.limiter.recordSuccess(account.email());
+    }
+
+    // ---- The own account ------------------------------------------------------
+
+    public Account updateDisplayName(UUID accountId, String displayName) {
+        this.accounts.updateDisplayName(accountId, checkedName(displayName));
+        return require(accountId);
+    }
+
+    /**
+     * Changes the email address. Returns true when the change waits for the
+     * confirmation of the new address, false when it is in effect.
+     */
+    @Transactional
+    public boolean changeEmail(UUID accountId, String newEmail, String currentPassword) {
+        Account account = require(accountId);
+        String address = checkedEmail(newEmail);
+        requireCurrentPassword(account, currentPassword);
+        if (address.equals(account.email())) {
+            return false;
+        }
+        if (!address.equalsIgnoreCase(account.email())) {
+            requireUnused(address);
+        }
+        if (this.mailer.enabled()) {
+            sendConfirmation(account, address);
+            return true;
+        }
+        try {
+            this.accounts.updateEmail(accountId, address, this.clock.instant());
+        }
+        catch (DuplicateKeyException ex) {
+            throw emailInUse();
+        }
+        return false;
+    }
+
+    /** Changes or, for an account without one, sets the password. Other sessions of the account end. */
+    @Transactional
+    public void changePassword(UUID accountId, String currentPassword, String newPassword, String currentSessionId) {
+        Account account = require(accountId);
+        requireCurrentPassword(account, currentPassword);
+        PasswordPolicy.check(newPassword);
+        this.accounts.updatePasswordHash(accountId, this.passwordEncoder.encode(newPassword));
+        this.sessions.endOthers(accountId, currentSessionId);
+    }
+
+    // ---- OIDC -----------------------------------------------------------------
+
+    /**
+     * Finds or creates the account for a person the OIDC provider vouches for. An
+     * account that already uses the reported address is never taken over.
+     */
+    @Transactional
+    public Account signInWithOidc(String subject, String email, String displayName) {
+        Optional<Account> known = this.accounts.findByOidcSubject(subject);
+        if (known.isPresent()) {
+            return known.get();
+        }
+        if (isBlank(email)) {
+            throw ApiException.badRequest("oidc_no_email", "The provider did not report an email address.");
+        }
+        String address = email.strip();
+        if (this.accounts.findByEmail(address).isPresent()) {
+            throw ApiException.conflict("oidc_account_exists",
+                    "An account with this email address exists. Sign in to it and connect the provider in the settings.");
+        }
+        String name = isBlank(displayName) ? address.substring(0, address.indexOf('@') > 0 ? address.indexOf('@') : address.length())
+                : displayName.strip();
+        if (name.length() > MAX_NAME_LENGTH) {
+            name = name.substring(0, MAX_NAME_LENGTH);
+        }
+        Instant now = this.clock.instant();
+        try {
+            return this.accounts.insert(UUID.randomUUID(), address, name, null, subject, now, now);
+        }
+        catch (DuplicateKeyException ex) {
+            throw ApiException.conflict("oidc_account_exists", "An account with this email address exists.");
+        }
+    }
+
+    @Transactional
+    public void connectOidc(UUID accountId, String subject) {
+        Optional<Account> owner = this.accounts.findByOidcSubject(subject);
+        if (owner.isPresent() && !owner.get().id().equals(accountId)) {
+            throw ApiException.conflict("oidc_connected_elsewhere",
+                    "This identity is already connected to another account.");
+        }
+        this.accounts.updateOidcSubject(accountId, subject);
+    }
+
+    @Transactional
+    public void disconnectOidc(UUID accountId) {
+        Account account = require(accountId);
+        if (!account.hasPassword() && passkeyCount(accountId) == 0) {
+            throw ApiException.conflict("last_sign_in_method",
+                    "Set a password or add a passkey first; otherwise you could not sign in any more.");
+        }
+        this.accounts.updateOidcSubject(accountId, null);
+    }
+
+    public int passkeyCount(UUID accountId) {
+        return this.jdbc.sql("SELECT count(*) FROM passkeys WHERE account_id = ?").param(accountId).query(Integer.class).single();
+    }
+
+    // ---- Helpers --------------------------------------------------------------
+
+    private void sendConfirmation(Account account, String newEmail) {
+        String token = this.tokens.create(account.id(), Purpose.EMAIL_CONFIRMATION, CONFIRMATION_VALIDITY, newEmail,
+                true);
+        String to = newEmail != null ? newEmail : account.email();
+        this.mailer.send(to, "Confirm your email address for Boardcraft", """
+                Hello %s,
+
+                open this link to confirm that this address is yours:
+
+                %s
+
+                The link works once and for 24 hours. If you did not ask for it, you can ignore this message.
+                """.formatted(account.displayName(), this.settings.link("/confirm-email?token=" + token)));
+    }
+
+    private String resetUrl(String token) {
+        return this.settings.link("/reset-password?token=" + token);
+    }
+
+    private void requireCurrentPassword(Account account, String currentPassword) {
+        if (!account.hasPassword()) {
+            return;
+        }
+        if (currentPassword == null || !this.passwordEncoder.matches(currentPassword, account.passwordHash())) {
+            throw ApiException.forbidden("wrong_password", "The current password is wrong.");
+        }
+    }
+
+    private void requireUnused(String email) {
+        if (this.accounts.findByEmail(email).isPresent()) {
+            throw emailInUse();
+        }
+    }
+
+    private static String checkedEmail(String email) {
+        if (isBlank(email) || email.strip().length() > MAX_EMAIL_LENGTH || !EMAIL.matcher(email.strip()).matches()) {
+            throw ApiException.badRequest("invalid_email", "Enter a valid email address.");
+        }
+        return email.strip();
+    }
+
+    private static String checkedName(String name) {
+        if (isBlank(name) || name.strip().length() > MAX_NAME_LENGTH) {
+            throw ApiException.badRequest("invalid_name",
+                    "Enter a name of at most " + MAX_NAME_LENGTH + " characters.");
+        }
+        return name.strip();
+    }
+
+    private static ApiException emailInUse() {
+        return ApiException.conflict("email_in_use", "An account with this email address already exists.");
+    }
+
+    private static ApiException invalidCredentials() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "invalid_credentials",
+                "The email address or the password is wrong.");
+    }
+
+    private static ApiException invalidLink() {
+        return ApiException.badRequest("invalid_link", "This link is no longer valid.");
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+}
