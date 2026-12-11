@@ -5,6 +5,7 @@ import { fetchOverview } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 
 import { BoardsContext, type BoardsState } from './BoardsContext'
+import { onPreviewStored } from './previewStored'
 
 /** What the server says about the person's boards, as the state to show. */
 async function load(signal?: AbortSignal): Promise<BoardsState> {
@@ -31,6 +32,19 @@ export function BoardsProvider() {
     })
     return () => controller.abort()
   }, [])
+
+  // The picture of a board that was just left arrives after the list was loaded.
+  useEffect(
+    () =>
+      onPreviewStored(() => {
+        void load().then((next) => {
+          if (next.status === 'ready') {
+            setState(next)
+          }
+        })
+      }),
+    [],
+  )
 
   const boards = useMemo(
     () => ({

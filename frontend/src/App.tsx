@@ -40,6 +40,8 @@ export default function App() {
           </Route>
           {/* Everything else: for signed-in people, inside the shell. */}
           <Route element={<RequireAccount />}>
+            {/* A board fills the window; it brings the shell itself when it has nothing to show. */}
+            <Route path="/b/:boardId" element={<BoardPage />} />
             <Route element={<AppShell />}>
               {/* The views of the overview share one answer of the server. */}
               <Route element={<BoardsProvider />}>
@@ -61,7 +63,6 @@ export default function App() {
                 />
               </Route>
               <Route path="/trash" element={<TrashPage />} />
-              <Route path="/b/:boardId" element={<BoardPage />} />
               <Route path="/join/:token" element={<JoinPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin" element={<AdminPage />} />

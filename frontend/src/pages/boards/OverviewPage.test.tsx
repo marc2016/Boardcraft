@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 
+import { announcePreviewStored } from '@/boards/previewStored'
 import type { Board, Overview } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import { board, CLIENTS, sharedBoard } from '@/test/boards'
@@ -49,6 +50,39 @@ describe('overview of boards', () => {
     expect(own.querySelector('[data-placeholder="true"]')).toBeInTheDocument()
     expect(tile('Roadmap')).toHaveTextContent('Grace Hopper')
     expect(boardNames()).toHaveLength(2)
+  })
+
+  it('shows the picture of a board that has one, and the placeholder when it cannot be loaded', async () => {
+    serve({ boards: [board({ previewVersion: 3 })], folders: [] })
+
+    await renderAppAt('/')
+
+    const own = await screen.findByRole('link', { name: /^Sprint planning/ })
+    const picture = own.querySelector('img')!
+    expect(picture).toHaveAttribute('src', '/api/boards/b-sprint/preview?v=3')
+    expect(own.querySelector('[data-placeholder="true"]')).toBeNull()
+
+    fireEvent.error(picture)
+
+    expect(own.querySelector('img')).toBeNull()
+    expect(own.querySelector('[data-placeholder="true"]')).toBeInTheDocument()
+  })
+
+  it('loads the list again when the picture of a board was stored', async () => {
+    const current = serve({ boards: [board()], folders: [] })
+    await renderAppAt('/')
+    const own = await screen.findByRole('link', { name: /^Sprint planning/ })
+    expect(own.querySelector('img')).toBeNull()
+
+    current.boards = [board({ previewVersion: 1 })]
+    act(() => announcePreviewStored())
+
+    await waitFor(() =>
+      expect(tile('Sprint planning').querySelector('img')).toHaveAttribute(
+        'src',
+        '/api/boards/b-sprint/preview?v=1',
+      ),
+    )
   })
 
   it('says that there are no boards yet and offers to create one', async () => {

@@ -121,6 +121,8 @@ export class BoardSync implements ChangeListener {
   }
 
   start() {
+    this.stopped = false
+    this.attempts = 0
     this.store.listener = this
     this.connect()
   }

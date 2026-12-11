@@ -416,6 +416,11 @@ export function normalized(box: Box): Box {
   }
 }
 
+/** Hundredths are finer than anything shown and spare the numbers their rounding tails. */
+function neat(value: number): number {
+  return Math.round(value * 100) / 100
+}
+
 /** The element as it is when the box `from`, which it lies in, is stretched to `to`. */
 export function resized<T extends BoardElement>(
   element: T,
@@ -425,8 +430,8 @@ export function resized<T extends BoardElement>(
 ): T {
   const scaleX = from.w > 0 ? to.w / from.w : 1
   const scaleY = from.h > 0 ? to.h / from.h : 1
-  const mapX = (x: number) => to.x + (x - from.x) * scaleX
-  const mapY = (y: number) => to.y + (y - from.y) * scaleY
+  const mapX = (x: number) => neat(to.x + (x - from.x) * scaleX)
+  const mapY = (y: number) => neat(to.y + (y - from.y) * scaleY)
   switch (element.type) {
     case 'note':
     case 'shape':
@@ -436,8 +441,8 @@ export function resized<T extends BoardElement>(
           ...element.data,
           x: mapX(element.data.x),
           y: mapY(element.data.y),
-          w: Math.max(element.data.w * scaleX, MIN_SIZE),
-          h: Math.max(element.data.h * scaleY, MIN_SIZE),
+          w: Math.max(neat(element.data.w * scaleX), MIN_SIZE),
+          h: Math.max(neat(element.data.h * scaleY), MIN_SIZE),
         },
       }
     case 'text':
@@ -447,7 +452,7 @@ export function resized<T extends BoardElement>(
           ...element.data,
           x: mapX(element.data.x),
           y: mapY(element.data.y),
-          w: Math.max(element.data.w * scaleX, MIN_SIZE * 2),
+          w: Math.max(neat(element.data.w * scaleX), MIN_SIZE * 2),
         },
       }
     case 'pen':

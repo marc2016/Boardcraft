@@ -1,0 +1,180 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  mdiArrangeBringToFront,
+  mdiArrangeSendToBack,
+  mdiArrowRightThin,
+  mdiContentDuplicate,
+  mdiFormatColorFill,
+  mdiFormatSize,
+  mdiPaletteOutline,
+  mdiTrashCanOutline,
+} from '@mdi/js'
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+
+import {
+  bringToFront,
+  colorSelection,
+  cycleTextSize,
+  deleteSelection,
+  duplicateSelection,
+  sendToBack,
+  toggleArrowhead,
+  toggleFill,
+} from './actions'
+import { useBoard } from './BoardContext'
+import { boundsOf, union } from './geometry'
+import { IconButton, Island, IslandDivider } from './Island'
+import {
+  COLOR_NAMES,
+  INK_COLORS,
+  NOTE_COLORS,
+  type InkColor,
+  type NoteColor,
+} from './model'
+
+/** The space kept free around the bar: towards the selection, and towards the islands at the top. */
+const GAP = 12
+const TOP_ISLANDS = 64
+const EDGE = 8
+
+/**
+ * The bar next to the selection with what can be done to it. It lies above the
+ * selection where there is room, below it otherwise, and never leaves the window.
+ */
+export function SelectionBar() {
+  const { store } = useBoard()
+  const bar = useRef<HTMLDivElement>(null)
+  const [size, setSize] = useState({ w: 280, h: 46 })
+  const selected = store.selected()
+  const shown = store.canEdit && selected.length > 0 && !store.busy
+
+  // The bar is as wide as its buttons, which depend on what is selected.
+  const kinds = [...new Set(selected.map((element) => element.type))]
+    .sort()
+    .join(' ')
+  useLayoutEffect(() => {
+    const rect = bar.current?.getBoundingClientRect()
+    if (rect !== undefined && rect.width > 0) {
+      setSize((known) =>
+        Math.abs(rect.width - known.w) > 0.5 ||
+        Math.abs(rect.height - known.h) > 0.5
+          ? { w: rect.width, h: rect.height }
+          : known,
+      )
+    }
+  }, [shown, kinds])
+
+  const bounds = union(
+    selected.map((element) => boundsOf(element, store.scene)),
+  )
+  if (!shown || bounds === null) {
+    return null
+  }
+  const box = store.boxToScreen(bounds)
+  const maxLeft = Math.max(EDGE, window.innerWidth - size.w - EDGE)
+  const left = Math.min(maxLeft, Math.max(EDGE, box.x + box.w / 2 - size.w / 2))
+  const above = box.y - GAP - size.h
+  const below = box.y + box.h + GAP
+  const top =
+    above >= TOP_ISLANDS
+      ? above
+      : below + size.h <= window.innerHeight - TOP_ISLANDS
+        ? below
+        : TOP_ISLANDS
+
+  const notes = selected.filter((element) => element.type === 'note')
+  const colors: readonly (NoteColor | InkColor)[] =
+    notes.length === selected.length
+      ? (Object.keys(NOTE_COLORS) as NoteColor[])
+      : (Object.keys(INK_COLORS) as InkColor[])
+  const shapes = selected.filter((element) => element.type === 'shape')
+  const lines = selected.filter((element) => element.type === 'line')
+  const texts = selected.filter((element) => element.type === 'text')
+
+  return (
+    <Island
+      ref={bar}
+      role="toolbar"
+      aria-label="Selection"
+      data-slot="selection-bar"
+      style={{ left, top }}
+    >
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <IconButton icon={mdiPaletteOutline} name="Colour" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          {colors.map((color) => (
+            <DropdownMenuItem
+              key={color}
+              onSelect={() => colorSelection(store, color)}
+            >
+              <span
+                aria-hidden="true"
+                className="size-4 rounded-sm border border-black/15"
+                style={{
+                  backgroundColor:
+                    color in NOTE_COLORS && notes.length === selected.length
+                      ? NOTE_COLORS[color as NoteColor]
+                      : INK_COLORS[color as InkColor].stroke,
+                }}
+              />
+              {COLOR_NAMES[color]}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {shapes.length > 0 && (
+        <IconButton
+          icon={mdiFormatColorFill}
+          name="Filled"
+          pressed={shapes.every((shape) => shape.data.fill)}
+          onClick={() => toggleFill(store)}
+        />
+      )}
+      {lines.length > 0 && (
+        <IconButton
+          icon={mdiArrowRightThin}
+          name="Arrowhead"
+          pressed={lines.every((line) => line.data.endHead)}
+          onClick={() => toggleArrowhead(store)}
+        />
+      )}
+      {texts.length > 0 && (
+        <IconButton
+          icon={mdiFormatSize}
+          name="Text size"
+          onClick={() => cycleTextSize(store)}
+        />
+      )}
+      <IslandDivider />
+      <IconButton
+        icon={mdiContentDuplicate}
+        name="Duplicate"
+        onClick={() => duplicateSelection(store)}
+      />
+      <IconButton
+        icon={mdiArrangeBringToFront}
+        name="Bring to front"
+        onClick={() => bringToFront(store)}
+      />
+      <IconButton
+        icon={mdiArrangeSendToBack}
+        name="Send to back"
+        onClick={() => sendToBack(store)}
+      />
+      <IslandDivider />
+      <IconButton
+        icon={mdiTrashCanOutline}
+        name="Delete"
+        onClick={() => deleteSelection(store)}
+      />
+    </Island>
+  )
+}

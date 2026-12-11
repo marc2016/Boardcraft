@@ -1,7 +1,11 @@
+import { vi } from 'vitest'
+
 import type { Role } from '@/lib/api'
 import type { Background, BoardElement } from '@/whiteboard/model'
 import type { Person } from '@/whiteboard/store'
 import type { SocketLike } from '@/whiteboard/sync'
+
+import { ADA } from './server'
 
 type Stored =
   | (Omit<BoardElement, 'version'> & { version: number; deleted?: false })
@@ -116,8 +120,7 @@ export class FakeBoardServer {
         continue
       }
       const person = socket.person!
-      this.broadcast({ type: 'joined', ...person })
-      this.sockets.push(socket)
+      // Like the real server: the list names the others, and they hear of the newcomer.
       this.send(socket, {
         type: 'init',
         you: person,
@@ -126,6 +129,8 @@ export class FakeBoardServer {
         elements: this.live(),
         people: this.sockets.map((other) => other.person),
       })
+      this.broadcast({ type: 'joined', ...person })
+      this.sockets.push(socket)
     }
   }
 
@@ -255,4 +260,20 @@ export class FakeBoardServer {
         break
     }
   }
+}
+
+/** The board server of the test that is running. */
+export let boardServer = new FakeBoardServer()
+
+/**
+ * Puts a fresh fake board server in the place of the browser's WebSocket. It
+ * lets everybody in by itself, as Ada, the person signed in by default.
+ */
+export function installFakeBoardServer() {
+  boardServer = new FakeBoardServer()
+  boardServer.autoAccept = true
+  boardServer.next = { accountId: ADA.id, name: ADA.name }
+  vi.stubGlobal('WebSocket', function WebSocket() {
+    return boardServer.connect()
+  })
 }

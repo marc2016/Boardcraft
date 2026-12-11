@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
 
+import { installFakeBoardServer } from './boardServer'
 import { installMatchMedia, resetMediaQueries } from './media'
 import { forgetCookies, installFakeServer } from './server'
 
@@ -16,12 +17,14 @@ Element.prototype.hasPointerCapture ??= () => false
 Element.prototype.setPointerCapture ??= () => {}
 Element.prototype.releasePointerCapture ??= () => {}
 Element.prototype.scrollIntoView ??= () => {}
+document.elementFromPoint ??= () => null
 // jsdom has no canvas to draw on, and says so loudly on every attempt.
 HTMLCanvasElement.prototype.getContext = () => null
 
 beforeEach(() => {
   installMatchMedia()
   installFakeServer()
+  installFakeBoardServer()
 })
 
 afterEach(() => {

@@ -426,7 +426,7 @@ test.describe('board settings dialog', () => {
 })
 
 test.describe('page of a board', () => {
-  test('opens from its tile at an address of its own, inside the shell', async ({
+  test('opens from its tile at an address of its own and fills the window', async ({
     page,
   }) => {
     await page.goto('/')
@@ -434,26 +434,21 @@ test.describe('page of a board', () => {
     await boardTile(page, 'Roadmap 2027').getByRole('link').click()
 
     await expect(page).toHaveURL('/b/b-roadmap')
-    await expect(
-      mainContent(page).getByRole('heading', {
-        level: 1,
-        name: 'Roadmap 2027',
-      }),
-    ).toBeVisible()
-    await expect(
-      mainContent(page).getByText('Editor', { exact: true }),
-    ).toBeVisible()
-    await expect(mainNavigation(page)).toBeVisible()
+    const heading = page.getByRole('heading', {
+      level: 1,
+      name: 'Roadmap 2027',
+    })
+    await expect(heading).toBeAttached()
+    await expect(page.getByRole('application', { name: 'Board' })).toBeVisible()
+    // The board has the window to itself: the shell's navigation is not there.
+    await expect(mainNavigation(page)).toHaveCount(0)
 
     await page.reload()
-    await expect(
-      mainContent(page).getByRole('heading', {
-        level: 1,
-        name: 'Roadmap 2027',
-      }),
-    ).toBeVisible()
+    await expect(heading).toBeAttached()
 
-    // Having had it open puts it under "Recent".
+    // The way back, and having had it open puts it under "Recent".
+    await page.getByRole('link', { name: 'All boards' }).click()
+    await expect(page).toHaveURL('/')
     await mainNavigation(page).getByRole('link', { name: 'Recent' }).click()
     await expect(boardTile(page, 'Roadmap 2027')).toBeVisible()
   })

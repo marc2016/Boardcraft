@@ -135,7 +135,7 @@ class FakeServer {
     const call: Call = {
       method,
       path,
-      body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined,
+      body: typeof init.body === 'string' ? JSON.parse(init.body) : init.body,
       headers: new Headers(init.headers),
     }
     this.calls.push(call)

@@ -1,0 +1,285 @@
+import type { Page } from '@playwright/test'
+
+import {
+  boxOf,
+  canvas,
+  centreOf,
+  clickAt,
+  contains,
+  drag,
+  element,
+  elements,
+  history,
+  openBoard,
+  people,
+  selectionBar,
+  textField,
+  tool,
+} from './board'
+import { note } from './boardServer'
+import { ada, expect, grace, mockBackend, test as base } from './fixtures'
+
+const BOARD = 'b-roadmap'
+
+/** A second browser on the same boards, in which Grace is signed in. */
+const test = base.extend<{ other: Page }>({
+  other: async ({ browser, baseURL, boardServer }, provide) => {
+    const context = await browser.newContext({
+      baseURL,
+      viewport: { width: 1440, height: 900 },
+    })
+    const other = await context.newPage()
+    await mockBackend(other, {
+      boardServer,
+      as: { ...grace, email: 'grace@example.com' },
+    })
+    await provide(other)
+    await context.close()
+  },
+})
+
+const names = (page: Page) => people(page).getByRole('listitem')
+const pointerOf = (page: Page, name: string) =>
+  page.locator(`[data-slot="remote-cursor"][data-person="${name}"]`)
+const selectedBy = (page: Page, name: string) =>
+  page.locator(`[data-selected-by="${name}"]`)
+const reconnecting = (page: Page) => page.getByText('Reconnecting…')
+
+test.describe('two people on one board', () => {
+  test('each sees who else is there, and who has left', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await expect(names(page)).toHaveText(['ALAda Lovelace (you)'])
+
+    await openBoard(other, BOARD)
+
+    await expect(names(page)).toHaveText([
+      'ALAda Lovelace (you)',
+      'GHGrace Hopper',
+    ])
+    await expect(names(other)).toHaveText([
+      'GHGrace Hopper (you)',
+      'ALAda Lovelace',
+    ])
+    // The two have different colours.
+    const colours = await names(page).evaluateAll((items) =>
+      items.map((item) => getComputedStyle(item).backgroundColor),
+    )
+    expect(new Set(colours).size).toBe(2)
+
+    await other.goto('/')
+
+    await expect(names(page)).toHaveText(['ALAda Lovelace (you)'])
+  })
+
+  test('what one draws, moves and deletes appears for the other at once', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await page.keyboard.press('n')
+    await clickAt(page, { x: 500, y: 350 })
+    await page.keyboard.type('Idea')
+    await page.keyboard.press('Escape')
+
+    const theirs = elements(other, 'note')
+    await expect(theirs).toHaveCount(1)
+    await expect(theirs).toContainText('Idea')
+    expect(contains(await boxOf(theirs), { x: 500, y: 350 })).toBe(true)
+
+    // Grace moves it; Ada sees it where Grace put it.
+    const from = await centreOf(theirs)
+    await drag(other, from, { x: from.x + 300, y: from.y + 100 })
+    await expect
+      .poll(async () => (await centreOf(elements(page, 'note'))).x)
+      .toBeCloseTo(from.x + 300, 0)
+
+    // Ada deletes it; it is gone for Grace, who cannot take back what was not her step.
+    await clickAt(page, await centreOf(elements(page, 'note')))
+    await page.keyboard.press('Delete')
+    await expect(elements(other)).toHaveCount(0)
+
+    // Ada takes the deletion back, and it is there again for both.
+    await history(page).getByRole('button', { name: 'Undo' }).click()
+    await expect(elements(page, 'note')).toHaveCount(1)
+    await expect(elements(other, 'note')).toHaveCount(1)
+  })
+
+  test('each sees the pointer of the other with the name beside it', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await expect(pointerOf(page, 'Grace Hopper')).toHaveCount(0)
+
+    await other.mouse.move(600, 400)
+    await other.mouse.move(640, 420, { steps: 3 })
+
+    const pointer = pointerOf(page, 'Grace Hopper')
+    await expect(pointer).toBeVisible()
+    await expect(pointer).toHaveText('Grace Hopper')
+    await expect
+      .poll(async () => {
+        const box = await boxOf(pointer.locator('svg'))
+        return [Math.round(box.x), Math.round(box.y)]
+      })
+      .toEqual([640, 420])
+    // Nobody sees a second pointer of their own.
+    await expect(pointerOf(other, 'Grace Hopper')).toHaveCount(0)
+
+    // The pointer goes with the board when the view is moved.
+    await page.keyboard.press('h')
+    await drag(page, { x: 300, y: 600 }, { x: 400, y: 650 })
+    await expect
+      .poll(async () => {
+        const box = await boxOf(pointer.locator('svg'))
+        return [Math.round(box.x), Math.round(box.y)]
+      })
+      .toEqual([740, 470])
+  })
+
+  test('what the other has selected is framed in their colour', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(BOARD, note('n1', { text: 'One' }))
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await clickAt(other, await centreOf(element(other, 'n1')))
+
+    const frame = selectedBy(page, 'Grace Hopper')
+    await expect(frame).toHaveCount(1)
+    const colour = await frame.getAttribute('stroke')
+    const avatar = await names(page)
+      .nth(1)
+      .evaluate((item) => getComputedStyle(item).backgroundColor)
+    const [r, g, b] = [1, 3, 5].map((at) =>
+      parseInt(colour!.slice(at, at + 2), 16),
+    )
+    expect(avatar).toBe(`rgb(${r}, ${g}, ${b})`)
+    // Ada has selected nothing herself.
+    await expect(selectionBar(page)).toHaveCount(0)
+
+    await other.keyboard.press('Escape')
+    await expect(frame).toHaveCount(0)
+  })
+
+  test('while one is typing, the other sees the text grow and can move another element', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(
+      BOARD,
+      note('n1', { text: 'One' }),
+      note('n2', { x: 300, text: 'Two' }),
+    )
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await page.mouse.dblclick(
+      ...(Object.values(await centreOf(element(page, 'n1'))) as [
+        number,
+        number,
+      ]),
+    )
+    await expect(textField(page)).toBeFocused()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('First')
+    await expect(element(other, 'n1')).toContainText('First')
+
+    const from = await centreOf(element(other, 'n2'))
+    await drag(other, from, { x: from.x, y: from.y + 220 })
+    await page.keyboard.type('!')
+    await page.keyboard.press('Escape')
+
+    await expect(element(other, 'n1')).toContainText('First!')
+    await expect
+      .poll(async () => (await centreOf(element(page, 'n2'))).y)
+      .toBeCloseTo(from.y + 220, 0)
+    expect(
+      boardServer
+        .elements(BOARD)
+        .map((stored) => [stored.id, stored.data?.text, stored.data?.y]),
+    ).toEqual([
+      ['n1', 'First!', 0],
+      ['n2', 'Two', 220],
+    ])
+  })
+
+  test('a lost connection is said, work goes on and arrives when it is back', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await expect(reconnecting(page)).toHaveCount(0)
+
+    boardServer.offline = true
+    await boardServer.cut(BOARD)
+
+    await expect(reconnecting(page)).toBeVisible()
+    await expect(reconnecting(other)).toBeVisible()
+    // Ada goes on working while she is cut off.
+    await page.keyboard.press('s')
+    await clickAt(page, { x: 500, y: 350 })
+    await expect(elements(page, 'shape')).toHaveCount(1)
+    expect(boardServer.elements(BOARD)).toEqual([])
+
+    boardServer.offline = false
+
+    await expect(reconnecting(page)).toHaveCount(0, { timeout: 15_000 })
+    await expect(reconnecting(other)).toHaveCount(0, { timeout: 15_000 })
+    await expect(elements(other, 'shape')).toHaveCount(1)
+    await expect(names(page)).toHaveCount(2)
+    await expect(names(other)).toHaveCount(2)
+  })
+
+  test('a role that is lowered takes the tools away while the board stays open', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(BOARD, note('n1', { text: 'One' }))
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await expect(tool(page, 'Sticky note')).toBeVisible()
+
+    boardServer.setRole(BOARD, ada.id, 'viewer')
+
+    await expect(tool(page, 'Sticky note')).toHaveCount(0)
+    await expect(tool(page, 'Select')).toBeVisible()
+    await clickAt(page, await centreOf(element(page, 'n1')))
+    await page.keyboard.press('Delete')
+    await expect(elements(page)).toHaveCount(1)
+    // Grace still works, and Ada still sees it.
+    await clickAt(other, await centreOf(element(other, 'n1')))
+    await other.keyboard.press('Delete')
+    await expect(elements(page)).toHaveCount(0)
+  })
+
+  test('the end of the access closes the board with "Board not found"', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await boardServer.remove(BOARD, ada.id)
+
+    await expect(
+      page.getByRole('heading', { name: 'Board not found' }),
+    ).toBeVisible()
+    await expect(canvas(page)).toHaveCount(0)
+    await expect(names(other)).toHaveText(['GHGrace Hopper (you)'])
+  })
+})

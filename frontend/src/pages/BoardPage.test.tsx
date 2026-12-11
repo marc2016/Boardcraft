@@ -12,21 +12,23 @@ beforeEach(() => {
 })
 
 describe('page of a board', () => {
-  it('shows the name, the role and "Share" to a member, inside the shell', async () => {
+  it('fills the window for a member: no sidebar, the name, "Share" and the way back', async () => {
     server.on('GET', '/api/boards/b-roadmap', detailsFor('viewer'))
 
     await renderAppAt('/b/b-roadmap')
 
-    const main = screen.getByRole('main')
     expect(
-      await within(main).findByRole('heading', { level: 1, name: 'Roadmap' }),
+      await screen.findByRole('heading', { level: 1, name: 'Roadmap' }),
     ).toBeInTheDocument()
-    expect(within(main).getByText('Viewer')).toBeInTheDocument()
-    expect(within(main).getByRole('button', { name: 'Share' })).toBeEnabled()
+    expect(screen.getByRole('application', { name: 'Board' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Share' })).toBeEnabled()
+    expect(screen.getByRole('link', { name: 'All boards' })).toHaveAttribute(
+      'href',
+      '/',
+    )
     expect(
-      within(main).getByRole('link', { name: 'All boards' }),
-    ).toHaveAttribute('href', '/')
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+      screen.queryByRole('navigation', { name: 'Main' }),
+    ).not.toBeInTheDocument()
   })
 
   it('tells the server that the board was opened', async () => {
@@ -48,12 +50,15 @@ describe('page of a board', () => {
 
     await renderAppAt('/b/b-secret')
 
+    const main = await screen.findByRole('main')
     expect(
-      await screen.findByRole('heading', { name: 'Board not found' }),
+      await within(main).findByRole('heading', { name: 'Board not found' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'Back to all boards' }),
+      within(main).getByRole('link', { name: 'Back to all boards' }),
     ).toHaveAttribute('href', '/')
+    // Like every page that is not a board, inside the shell.
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(
       server.calls.filter((call) => call.path.endsWith('/opened')),
     ).toHaveLength(0)

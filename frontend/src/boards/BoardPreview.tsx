@@ -1,10 +1,48 @@
+import { useState } from 'react'
+
+import { boardPreviewUrl, type Board } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 /**
- * The picture on top of a board tile. Until boards have content, it is a
- * placeholder: a piece of drafting board with a few shapes.
+ * The picture on top of a board tile: what is on the board, as it was when
+ * somebody last worked on it. A board without content shows a placeholder: a
+ * piece of drafting board with a few shapes.
  */
-export function BoardPreview({ className }: { className?: string }) {
+export function BoardPreview({
+  board,
+  className,
+}: {
+  board?: Pick<Board, 'id' | 'previewVersion'>
+  className?: string
+}) {
+  // A picture that cannot be loaded gives way to the placeholder.
+  const [failed, setFailed] = useState<number | null>(null)
+
+  if (
+    board !== undefined &&
+    board.previewVersion !== null &&
+    board.previewVersion !== failed
+  ) {
+    return (
+      <div
+        data-slot="board-preview"
+        aria-hidden="true"
+        className={cn(
+          'relative aspect-[16/10] overflow-hidden bg-white',
+          className,
+        )}
+      >
+        <img
+          src={boardPreviewUrl(board)}
+          alt=""
+          loading="lazy"
+          draggable={false}
+          className="absolute inset-0 size-full object-cover"
+          onError={() => setFailed(board.previewVersion)}
+        />
+      </div>
+    )
+  }
   return (
     <div
       data-slot="board-preview"

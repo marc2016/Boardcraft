@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { line, note } from '@/test/elements'
+import { line, note, text } from '@/test/elements'
 
 import type { LineElement } from './model'
 import { BoardStore, type ChangeListener } from './store'
@@ -117,8 +117,7 @@ describe('a viewer', () => {
   it('is taken out of what they were doing when the role is lowered', () => {
     store.setRole('editor')
     store.setTool('pen')
-    store.setEditing('a')
-    store.begin()
+    store.startEditing('a')
     store.setRole('viewer')
     expect(store.tool).toBe('select')
     expect(store.editing).toBeNull()
@@ -210,6 +209,53 @@ describe('undo and redo', () => {
   })
 })
 
+describe('typing', () => {
+  it('is one step however much is typed', () => {
+    add(note('a'))
+    store.startEditing('a')
+    store.set(note('a', { text: 'H' }))
+    store.set(note('a', { text: 'Hi' }))
+    store.stopEditing()
+    expect(store.editing).toBeNull()
+    store.undo()
+    expect(store.get('a')?.data).toMatchObject({ text: '' })
+  })
+
+  it('leaves nothing behind when a new text stays empty', () => {
+    store.startEditing('t', text('t', { text: '' }))
+    expect(store.editing).toBe('t')
+    store.stopEditing()
+    expect(store.get('t')).toBeUndefined()
+    expect(store.canUndo).toBe(false)
+  })
+
+  it('keeps a new text that was filled, as one step', () => {
+    store.startEditing('t', text('t', { text: '' }))
+    store.set(text('t', { text: 'Hello' }))
+    store.stopEditing()
+    expect(store.get('t')).toBeDefined()
+    store.undo()
+    expect(store.get('t')).toBeUndefined()
+  })
+
+  it('ends when somebody else deletes the element', () => {
+    add(note('a'))
+    store.startEditing('a')
+    store.set(note('a', { text: 'Hi' }))
+    store.applyRemoteDeletion('a')
+    expect(store.editing).toBeNull()
+    expect(store.stepOpen).toBe(false)
+  })
+
+  it('is not for viewers', () => {
+    add(note('a'))
+    store.setRole('viewer')
+    store.startEditing('a')
+    expect(store.editing).toBeNull()
+    expect(store.stepOpen).toBe(false)
+  })
+})
+
 describe('what the server says', () => {
   it('replaces an element with a newer version', () => {
     add(note('a'))
@@ -237,7 +283,6 @@ describe('what the server says', () => {
   it('removes an element even while the person is changing it', () => {
     add(note('a'))
     store.select(['a'])
-    store.setEditing('a')
     store.begin()
     store.set(note('a', { x: 20 }))
     store.applyRemoteDeletion('a')
@@ -245,7 +290,6 @@ describe('what the server says', () => {
     store.commit()
     expect(store.get('a')).toBeUndefined()
     expect(store.selection).toEqual([])
-    expect(store.editing).toBeNull()
     // Only the step that created the note is left in the history.
     store.undo()
     expect(store.canUndo).toBe(false)

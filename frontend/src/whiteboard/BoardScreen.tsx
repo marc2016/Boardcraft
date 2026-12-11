@@ -1,0 +1,226 @@
+import { useEffect, useRef, useState } from 'react'
+import { mdiClose } from '@mdi/js'
+import { useNavigate } from 'react-router'
+
+import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
+import { NameDialog } from '@/boards/NameDialog'
+import {
+  ApiError,
+  changeBoardBackground,
+  fetchBoard,
+  renameBoard,
+  type BoardDetails,
+} from '@/lib/api'
+import { describeError } from '@/lib/errors'
+import { useMediaQuery } from '@/lib/useMediaQuery'
+import { cn } from '@/lib/utils'
+
+import { showEverything } from './actions'
+import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
+import { BoardIsland, type BoardCommand } from './BoardIsland'
+import { Canvas } from './Canvas'
+import { HistoryIsland } from './HistoryIsland'
+import { IconButton, Island } from './Island'
+import { useBoardKeys } from './keys'
+import type { Background } from './model'
+import { PeopleIsland } from './PeopleIsland'
+import { exportBoard } from './picture'
+import { SelectionBar } from './SelectionBar'
+import { BoardStore } from './store'
+import { BoardSync, boardSocketUrl } from './sync'
+import { Toolbar } from './Toolbar'
+import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
+import { useBoardPreview } from './usePreview'
+
+/** Below this width the toolbar at the bottom, with its flyout, and the island in the bottom corner would meet. */
+const ROOM_AT_THE_BOTTOM = '(min-width: 1024px)'
+
+/** Asks the server why a connection could not be opened: a browser does not say. */
+async function probe(boardId: string): Promise<'ok' | 'gone' | 'signed-out'> {
+  try {
+    await fetchBoard(boardId)
+    return 'ok'
+  } catch (failure) {
+    if (failure instanceof ApiError && failure.status === 404) {
+      return 'gone'
+    }
+    return failure instanceof ApiError && failure.status === 401
+      ? 'signed-out'
+      : 'ok'
+  }
+}
+
+/**
+ * The screen of one board: the canvas across the whole window and the islands
+ * above it. It opens the live connection and closes it when the screen is left.
+ */
+export function BoardScreen({
+  board,
+  onGone,
+}: {
+  board: BoardDetails
+  /** The board is not there for this person any more. */
+  onGone: () => void
+}) {
+  const [open] = useState<OpenBoard>(() => {
+    const store = new BoardStore()
+    store.setRole(board.role)
+    store.setBoard(board.name, board.background)
+    return {
+      boardId: board.id,
+      store,
+      sync: new BoardSync(store, {
+        url: boardSocketUrl(board.id),
+        probe: () => probe(board.id),
+      }),
+    }
+  })
+
+  useEffect(() => {
+    open.sync?.start()
+    return () => open.sync?.stop()
+  }, [open])
+
+  return (
+    <BoardContext value={open}>
+      <Screen onGone={onGone} />
+    </BoardContext>
+  )
+}
+
+type OpenDialog = { kind: 'rename' | 'settings'; opener: HTMLElement | null }
+
+function Screen({ onGone }: { onGone: () => void }) {
+  const { store, boardId } = useBoard()
+  const navigate = useNavigate()
+  const cramped = useMediaQuery(CRAMPED_VIEWPORT)
+  const roomAtTheBottom = useMediaQuery(ROOM_AT_THE_BOTTOM)
+  const [chosenEdge, setChosenEdge] = useState(readEdge)
+  const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const shownOnce = useRef(false)
+  const edge: Edge = cramped ? 'bottom' : chosenEdge
+  const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
+
+  useBoardKeys(store)
+  useBoardPreview(store, boardId)
+
+  const { status, loaded } = store
+  useEffect(() => {
+    if (status === 'gone') {
+      onGone()
+    } else if (status === 'signed-out') {
+      // Any request now tells the app that the session is over, which leads to the sign-in page.
+      fetchBoard(boardId).catch(() => undefined)
+    }
+  }, [status, boardId, onGone])
+
+  // The first look at a board shows everything that is on it.
+  useEffect(() => {
+    if (loaded && !shownOnce.current) {
+      shownOnce.current = true
+      showEverything(store)
+    }
+  }, [loaded, store])
+
+  function command(kind: BoardCommand, opener: HTMLElement | null) {
+    if (kind === 'export') {
+      exportBoard(store).catch((error: unknown) =>
+        setFailure(
+          error instanceof ApiError
+            ? describeError(error)
+            : 'The image could not be made.',
+        ),
+      )
+    } else {
+      setDialog({ kind, opener })
+    }
+  }
+
+  async function setBackground(background: Background) {
+    const before = store.background
+    store.setBoard(store.name, background)
+    try {
+      await changeBoardBackground(boardId, background)
+      setFailure(null)
+    } catch (error) {
+      store.setBoard(store.name, before)
+      setFailure(describeError(error))
+    }
+  }
+
+  return (
+    <div data-slot="board-screen" className="fixed inset-0 overflow-hidden">
+      <h1 className="sr-only">{store.name}</h1>
+      <Canvas />
+      {!loaded && (
+        <p
+          role="status"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground"
+        >
+          Loading board…
+        </p>
+      )}
+      <BoardIsland
+        onCommand={command}
+        onBackground={(background) => void setBackground(background)}
+      />
+      <PeopleIsland
+        onShare={(opener) => setDialog({ kind: 'settings', opener })}
+      />
+      <HistoryIsland atTheTop={historyAtTheTop} />
+      <Toolbar
+        edge={edge}
+        fixed={cramped}
+        onMove={(next) => {
+          setChosenEdge(next)
+          storeEdge(next)
+        }}
+      />
+      <SelectionBar />
+      {failure !== null && (
+        <Island
+          role="alert"
+          className={cn(
+            'left-1/2 w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 gap-2 pl-3 text-sm text-destructive',
+            // Below whatever lies under the corner islands: the history island or the toolbar.
+            historyAtTheTop || edge === 'top'
+              ? 'top-[7.75rem]'
+              : 'top-[4.25rem]',
+          )}
+        >
+          {failure}
+          <IconButton
+            icon={mdiClose}
+            name="Dismiss"
+            className="text-foreground"
+            onClick={() => setFailure(null)}
+          />
+        </Island>
+      )}
+      {dialog?.kind === 'rename' && (
+        <NameDialog
+          title="Rename board"
+          initialName={store.name}
+          submitLabel="Rename"
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onSubmit={async (name) => {
+            await renameBoard(boardId, name)
+            store.setBoard(name, store.background)
+          }}
+        />
+      )}
+      {dialog?.kind === 'settings' && (
+        <BoardSettingsDialog
+          boardId={boardId}
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          // The name and the roles reach the board through its live connection.
+          onChanged={() => undefined}
+          onGone={() => void navigate('/', { replace: true })}
+        />
+      )}
+    </div>
+  )
+}

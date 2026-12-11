@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { mdiClose, mdiMenu } from '@mdi/js'
 import { Dialog } from 'radix-ui'
 import { Link, Outlet } from 'react-router'
@@ -14,8 +14,11 @@ import { Sidebar } from './Sidebar'
 /** Below this width the sidebar leaves the layout and opens over the page. */
 const NARROW_VIEWPORT = '(max-width: 767px)'
 
-/** The frame around every page: the sidebar and, beside it, the page's content. */
-export default function AppShell() {
+/**
+ * The frame around every page: the sidebar and, beside it, the page's content.
+ * The content is the route below it, or what it is given.
+ */
+export default function AppShell({ children }: { children?: ReactNode }) {
   const narrow = useMediaQuery(NARROW_VIEWPORT)
 
   return (
@@ -28,7 +31,7 @@ export default function AppShell() {
         </aside>
       )}
       <main className="flex min-w-0 flex-1 flex-col">
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </div>
   )

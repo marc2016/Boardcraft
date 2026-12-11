@@ -6,6 +6,8 @@ import {
   type Page,
 } from '@playwright/test'
 
+import { BoardServer, type Background, type Role } from './boardServer'
+
 export const GLASS_STORAGE_KEY = 'boardcraft.appearance.glass'
 
 /** The token values from `src/index.css` that the tests look for. */
@@ -43,8 +45,10 @@ function board(id: string, name: string, changes: object = {}) {
   return {
     id,
     name,
-    role: 'owner',
+    role: 'owner' as Role,
     owner: adaAsPerson,
+    background: 'grid' as Background,
+    previewVersion: null as number | null,
     folderId: null as string | null,
     memberCount: 2,
     createdAt: '2026-12-01T09:00:00Z',
@@ -85,8 +89,14 @@ function sampleBoards() {
 }
 
 /** Answers everything under `/api/boards` and `/api/folders` from a list the test can change. */
-async function mockBoards(page: Page, withBoards: boolean) {
+async function mockBoards(
+  page: Page,
+  withBoards: boolean,
+  person: { id: string; name: string },
+  boardServer: BoardServer,
+) {
   let boards = withBoards ? sampleBoards() : []
+  const previews = new Map<string, Buffer>()
   let folders = withBoards ? [{ id: 'f-clients', name: 'Clients' }] : []
   let trash: {
     id: string
@@ -109,8 +119,19 @@ async function mockBoards(page: Page, withBoards: boolean) {
     const [, kind, id, part] = new URL(request.url()).pathname
       .split('/')
       .slice(1)
-    const body = (request.postDataJSON() ?? {}) as Record<string, string>
     const found = boards.find((candidate) => candidate.id === id)
+    if (part === 'preview') {
+      if (method === 'PUT' && found) {
+        previews.set(id, request.postDataBuffer()!)
+        found.previewVersion = (found.previewVersion ?? 0) + 1
+        return route.fulfill({ status: 204 })
+      }
+      const picture = previews.get(id)
+      return picture
+        ? route.fulfill({ contentType: 'image/png', body: picture })
+        : route.fulfill({ status: 404 })
+    }
+    const body = (request.postDataJSON() ?? {}) as Record<string, string>
 
     if (kind === 'folders') {
       if (method === 'POST') {
@@ -180,7 +201,9 @@ async function mockBoards(page: Page, withBoards: boolean) {
       return route.fulfill({ json: links[0] })
     }
     if (method === 'PATCH') {
-      found.name = body.name
+      found.name = body.name ?? found.name
+      found.background = (body.background as Background) ?? found.background
+      boardServer.boardChanged(id, found.name, found.background)
       return route.fulfill({ json: found })
     }
     if (method === 'DELETE') {
@@ -216,6 +239,9 @@ async function mockBoards(page: Page, withBoards: boolean) {
       },
     })
   })
+  await boardServer.attach(page, person, (id) =>
+    boards.find((candidate) => candidate.id === id),
+  )
 }
 
 type Options = {
@@ -227,6 +253,8 @@ type Options = {
   boards: 'some' | 'none'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
+  /** The live connections of the boards. A second page that is given it shares the boards. */
+  boardServer: BoardServer
 }
 
 /**
@@ -239,10 +267,16 @@ export async function mockBackend(
     server = 'connected',
     account = 'user',
     boards = 'some',
-  }: Partial<Options> = {},
+    boardServer = new BoardServer(),
+    as = ada,
+  }: Partial<Options> & {
+    /** Who is signed in, when it is somebody else than Ada. */
+    as?: { id: string; name: string; email?: string }
+  } = {},
 ) {
+  const person = { ...ada, ...as, admin: account === 'administrator' }
   if (server === 'connected') {
-    await mockBoards(page, boards === 'some')
+    await mockBoards(page, boards === 'some', person, boardServer)
   } else {
     await page.route(/\/api\/(boards|folders)(\/.*)?$/, (route) =>
       route.abort('connectionrefused'),
@@ -253,7 +287,6 @@ export async function mockBackend(
       ? route.fulfill({ json: serverInfo })
       : route.abort('connectionrefused'),
   )
-  const person = { ...ada, admin: account === 'administrator' }
   let signedIn = account !== 'none'
   await page.route('**/api/session', (route) =>
     route.fulfill({
@@ -284,9 +317,16 @@ export const test = base.extend<Options>({
   storedGlass: [null, { option: true }],
   account: ['user', { option: true }],
   boards: ['some', { option: true }],
+  // eslint-disable-next-line no-empty-pattern
+  boardServer: async ({}, provide) => {
+    await provide(new BoardServer())
+  },
 
-  page: async ({ page, server, storedGlass, account, boards }, provide) => {
-    await mockBackend(page, { server, account, boards })
+  page: async (
+    { page, server, storedGlass, account, boards, boardServer },
+    provide,
+  ) => {
+    await mockBackend(page, { server, account, boards, boardServer })
     if (storedGlass) {
       // Once per tab, so that a reload keeps what the test changed since.
       await page.addInitScript(

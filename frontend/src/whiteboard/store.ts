@@ -92,6 +92,9 @@ export class BoardStore {
   shapeKind: ShapeKind = 'rectangle'
   /** The element whose text is being typed. */
   editing: string | null = null
+  busy = false
+  /** Counts the person's own changes; the preview picture is made anew after them. */
+  changes = 0
   role: Role = 'viewer'
   name = ''
   background: Background = 'grid'
@@ -216,7 +219,7 @@ export class BoardStore {
     this.touch(element.id)
     this.elements.set(element.id, element)
     this.ordered = null
-    this.listener?.changed(element.id, false)
+    this.changedHere(element.id, false)
     this.notify()
   }
 
@@ -228,7 +231,7 @@ export class BoardStore {
     this.elements.delete(id)
     this.ordered = null
     this.forget(id)
-    this.listener?.changed(id, false)
+    this.changedHere(id, false)
     this.notify()
   }
 
@@ -289,7 +292,7 @@ export class BoardStore {
       } else {
         this.elements.set(id, before)
       }
-      this.listener?.changed(id, false)
+      this.changedHere(id, false)
     }
     this.step = null
     this.goneInStep.clear()
@@ -303,6 +306,11 @@ export class BoardStore {
     this.begin()
     changes()
     this.commit()
+  }
+
+  private changedHere(id: string, restore: boolean) {
+    this.changes++
+    this.listener?.changed(id, restore)
   }
 
   private touch(id: string) {
@@ -358,7 +366,7 @@ export class BoardStore {
         if (current !== undefined) {
           this.elements.delete(change.id)
           this.forget(change.id)
-          this.listener?.changed(change.id, false)
+          this.changedHere(change.id, false)
         }
       } else if (from === null || current !== undefined) {
         // The version is the server's business: keep the one that is known.
@@ -366,7 +374,7 @@ export class BoardStore {
           ...to,
           version: current?.version ?? to.version,
         })
-        this.listener?.changed(change.id, from === null)
+        this.changedHere(change.id, from === null)
         touched.push(change.id)
       }
     }
@@ -436,9 +444,14 @@ export class BoardStore {
     if (this.step?.has(id)) {
       this.goneInStep.add(id)
     }
+    const wasEditing = this.editing === id
     if (this.elements.delete(id)) {
       this.ordered = null
       this.forget(id)
+      if (wasEditing) {
+        // The typing has nothing to go to any more.
+        this.commit()
+      }
       this.notify()
     }
   }
@@ -495,9 +508,47 @@ export class BoardStore {
     this.notify()
   }
 
-  setEditing(id: string | null) {
+  /**
+   * Opens the text of an element for typing. Everything typed until
+   * `stopEditing` is one step. With `create` the element is made in that same
+   * step, so that a text left empty leaves nothing behind, not even history.
+   */
+  startEditing(id: string, create?: BoardElement) {
+    this.stopEditing()
+    if (!this.canEdit) {
+      return
+    }
+    this.begin()
+    if (create !== undefined) {
+      this.set(create)
+    }
+    if (!this.elements.has(id)) {
+      this.commit()
+      return
+    }
     this.editing = id
     this.notify()
+  }
+
+  stopEditing() {
+    const id = this.editing
+    if (id === null) {
+      return
+    }
+    const element = this.elements.get(id)
+    if (element?.type === 'text' && element.data.text.trim() === '') {
+      this.remove(id)
+    }
+    this.editing = null
+    this.commit()
+  }
+
+  /** A gesture with the pointer is under way: the bar at the selection steps aside. */
+  setBusy(busy: boolean) {
+    if (this.busy !== busy) {
+      this.busy = busy
+      this.notify()
+    }
   }
 
   setView(view: View) {
@@ -541,6 +592,7 @@ export class BoardStore {
     if (role === 'viewer') {
       this.step = null
       this.editing = null
+      this.busy = false
       this.undoStack = []
       this.redoStack = []
       if (this.tool !== 'hand') {
@@ -550,9 +602,10 @@ export class BoardStore {
     this.notify()
   }
 
-  setPeople(me: Person, people: readonly Person[]) {
+  /** Who is on the board: the person themselves first, then the others. */
+  setPeople(me: Person, others: readonly Person[]) {
     this.me = me
-    this.people = people
+    this.people = [me, ...others.filter((other) => other.id !== me.id)]
     this.cursors = new Map()
     this.remoteSelections = new Map()
     this.notify()

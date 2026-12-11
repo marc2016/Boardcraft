@@ -18,22 +18,22 @@
 
 ## 3. Web app: canvas
 
-- [ ] 3.1 Rendering of all element types as SVG, the background, pan and zoom (wheel, pinch, space, move tool).
-- [ ] 3.2 Tools: select with frame and Shift, move, resize with handles, sticky note, shape, text, pen, arrow with binding and re-attaching; text editing in place.
-- [ ] 3.3 Actions and keys: delete, duplicate, order, colour, arrow keys, tool keys, undo and redo. Done when component tests cover creating, moving, undoing and a viewer who cannot change anything.
+- [x] 3.1 Rendering of all element types as SVG, the background, pan and zoom (wheel, pinch, space, move tool).
+- [x] 3.2 Tools: select with frame and Shift, move, resize with handles, sticky note, shape, text, pen, arrow with binding and re-attaching; text editing in place.
+- [x] 3.3 Actions and keys: delete, duplicate, order, colour, arrow keys, tool keys, undo and redo. Done when component tests cover creating, moving, undoing and a viewer who cannot change anything.
 
 ## 4. Web app: board screen
 
-- [ ] 4.1 The route `/b/<id>` outside the shell, loading and "Board not found", the four islands, the board menu (rename, background, export, settings), "Share".
-- [ ] 4.2 Toolbar with flyouts, dragging from a flyout, snapping to the edges with the choice kept; the bar at the selection; history and zoom island.
-- [ ] 4.3 Presence: list of people, pointers with names, remote selections, "Reconnecting…", reaction to `role` and to the end of access.
-- [ ] 4.4 Export as PNG and the preview: standalone SVG with the embedded typeface, upload after changes and on leaving; tiles show the preview.
+- [x] 4.1 The route `/b/<id>` outside the shell, loading and "Board not found", the four islands, the board menu (rename, background, export, settings), "Share".
+- [x] 4.2 Toolbar with flyouts, dragging from a flyout, snapping to the edges with the choice kept; the bar at the selection; history and zoom island.
+- [x] 4.3 Presence: list of people, pointers with names, remote selections, "Reconnecting…", reaction to `role` and to the end of access.
+- [x] 4.4 Export as PNG and the preview: standalone SVG with the embedded typeface, upload after changes and on leaving; tiles show the preview.
 
 ## 5. Tests in a real browser
 
-- [ ] 5.1 A fake board server for the end-to-end tests (WebSocket route) that keeps elements and relays between pages. Tests of the board screen: layout, islands in both appearances, toolbar snapping, flyouts, creating each element type, arrows following, undo, export download, viewer.
-- [ ] 5.2 Two browser contexts on one board: changes, pointers, selections, presence list, reconnecting.
-- [ ] 5.3 Contrast, keyboard and narrow-screen tests for the board screen; the existing tests of the board page adapted.
+- [x] 5.1 A fake board server for the end-to-end tests (WebSocket route) that keeps elements and relays between pages. Tests of the board screen: layout, islands in both appearances, toolbar snapping, flyouts, creating each element type, arrows following, undo, export download, viewer.
+- [x] 5.2 Two browser contexts on one board: changes, pointers, selections, presence list, reconnecting.
+- [x] 5.3 Contrast, keyboard and narrow-screen tests for the board screen; the existing tests of the board page adapted.
 
 ## 6. Delivery
 

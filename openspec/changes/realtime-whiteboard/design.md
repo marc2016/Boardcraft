@@ -111,11 +111,19 @@ Keyboard: `V H N S T P A` choose the tools, `Delete` deletes, `Ctrl/⌘+Z` and `
 
 On a narrow screen the islands shrink (the name is cut off, the presence island shows fewer avatars) and the toolbar stays at the bottom.
 
+Decided while building, by the author:
+
+- The islands use the denser `surface-raised` value of the glass look, the one made for surfaces that lie over content. With the plain `surface` value a dark element under an island pushed its text below 4.5:1.
+- The toolbar at the top edge lies below the two corner islands, not between them: on a window of medium width the three would meet.
+- In a window narrower than 1024 px with the toolbar at the bottom, the history and zoom island lies below the board's island at the top left. Raised just above the toolbar it was covered by the flyouts, which a browser test found.
+- On a narrow screen the connection state is a sign with the accessible name "Reconnecting…" instead of the words, which would reach over the board's name.
+- The bar at the selection also offers "Filled" for shapes, "Arrowhead" for lines and "Text size" for texts. Without them a shape could not be filled and a line could not lose its head at all.
+
 ### Background, export and preview
 
 `boards.background` is `grid` or `plain`. It is changed with `PATCH /api/boards/<id>` (editor or more) and reaches open boards through the room.
 
-Export and preview use one function: it builds a standalone SVG of the elements (with the app's typeface embedded as a data URL, so that the picture does not depend on the page), draws it into a canvas and reads a PNG. The export covers all elements with a margin at twice the size and is downloaded under the board's name. The preview is 640 × 400, made five seconds after the person's last change and when they leave the board, and sent with `PUT /api/boards/<id>/preview` (editor or more, PNG only, at most 512 KiB). It is stored in `board_previews` and delivered by `GET /api/boards/<id>/preview` to members; the overview carries `previewVersion` so that a tile asks for a new picture only when there is one.
+Export and preview use one function: it builds a standalone SVG of the elements (with the app's typeface embedded as a data URL, so that the picture does not depend on the page), draws it into a canvas and reads a PNG. The export covers all elements with a margin at twice the size and is downloaded under the board's name. The preview is 640 × 400, made five seconds after the person's last change and when they leave the board, and sent with `PUT /api/boards/<id>/preview` (editor or more, PNG only, at most 512 KiB). It is stored in `board_previews` and delivered by `GET /api/boards/<id>/preview` to members; the overview carries `previewVersion` so that a tile asks for a new picture only when there is one. The picture made on leaving arrives after the overview has loaded its list; the web app announces a stored preview inside the page and the overview loads the list again.
 
 ## API
 

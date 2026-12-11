@@ -20,7 +20,7 @@ export function BoardTile({
         to={`/b/${board.id}`}
         className="pressable block rounded-[inherit] outline-none [--press-scale:0.98] focus-visible:ring-[3px] focus-visible:ring-ring/50"
       >
-        <BoardPreview />
+        <BoardPreview board={board} />
         <span className="block border-t border-(--surface-border) px-3.5 py-3">
           <span className="block truncate text-sm font-semibold">
             {board.name}

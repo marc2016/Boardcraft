@@ -123,9 +123,11 @@ export async function measureContrast(page: Page): Promise<ContrastResult[]> {
         }
       }
       // What a scrolling or clipping ancestor cuts off is not there to be read.
+      // The body's own `overflow` (set while a menu or dialog is open) applies
+      // to the window, not to the body's box: the search ends below it.
       for (
         let ancestor = element.parentElement;
-        ancestor;
+        ancestor && ancestor !== document.body;
         ancestor = ancestor.parentElement
       ) {
         const { overflowX, overflowY } = getComputedStyle(ancestor)

@@ -1,0 +1,82 @@
+import { useEffect, useRef } from 'react'
+
+import { typeText } from './actions'
+import { useBoard } from './BoardContext'
+import { textLayout } from './geometry'
+import { INK_COLORS, TEXT_COLOR, isBox, type BoxElement } from './model'
+import { FONT_FAMILY, LINE_HEIGHT } from './text'
+
+/**
+ * The text field that lies over a note, a shape or a text while it is being
+ * typed: at the same place, in the same size, so that nothing jumps.
+ */
+export function TextEditor({ onDone }: { onDone: () => void }) {
+  const { store } = useBoard()
+  const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element === undefined || !isBox(element)) {
+    return null
+  }
+  return <Field key={element.id} element={element} onDone={onDone} />
+}
+
+function Field({
+  element,
+  onDone,
+}: {
+  element: BoxElement
+  onDone: () => void
+}) {
+  const { store } = useBoard()
+  const field = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const textarea = field.current!
+    textarea.focus({ preventScroll: true })
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length)
+  }, [])
+
+  const { zoom } = store.view
+  const layout = textLayout(element)
+  const centered = element.type !== 'text'
+  const height = layout.lines.length * layout.fontSize * LINE_HEIGHT
+  const origin = store.toScreen({
+    x: layout.box.x,
+    y: centered ? layout.box.y + (layout.box.h - height) / 2 : layout.box.y,
+  })
+
+  return (
+    <textarea
+      ref={field}
+      aria-label="Text"
+      value={element.data.text}
+      maxLength={10_000}
+      spellCheck={false}
+      onChange={(event) => typeText(store, event.target.value)}
+      onBlur={() => store.stopEditing()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          onDone()
+        }
+      }}
+      className="absolute m-0 resize-none overflow-hidden border-0 bg-transparent p-0 break-words whitespace-pre-wrap outline-none"
+      style={{
+        left: origin.x,
+        top: origin.y,
+        width: layout.box.w * zoom,
+        // One line more than there is, so that a line just begun has room.
+        height: (height + layout.fontSize * LINE_HEIGHT) * zoom,
+        fontFamily: FONT_FAMILY,
+        fontSize: layout.fontSize * zoom,
+        lineHeight: LINE_HEIGHT,
+        textAlign: centered ? 'center' : 'left',
+        color:
+          element.type === 'text'
+            ? INK_COLORS[element.data.color].stroke
+            : TEXT_COLOR,
+      }}
+    />
+  )
+}

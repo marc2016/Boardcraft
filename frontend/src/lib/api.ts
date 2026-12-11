@@ -102,13 +102,15 @@ function csrfToken(): string | undefined {
 
 type RequestOptions = {
   body?: unknown
+  /** Sent as it is, with its own type, in place of a JSON body. */
+  raw?: Blob
   signal?: AbortSignal
 }
 
 async function request<T>(
   method: string,
   path: string,
-  { body, signal }: RequestOptions = {},
+  { body, raw, signal }: RequestOptions = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (method !== 'GET') {
@@ -120,7 +122,9 @@ async function request<T>(
     if (token !== undefined) {
       headers[CSRF_HEADER] = token
     }
-    if (body !== undefined) {
+    if (raw !== undefined) {
+      headers['Content-Type'] = raw.type
+    } else if (body !== undefined) {
       headers['Content-Type'] = 'application/json'
     }
   }
@@ -130,7 +134,7 @@ async function request<T>(
     response = await fetch(path, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: raw ?? (body === undefined ? undefined : JSON.stringify(body)),
       credentials: 'same-origin',
       signal,
     })
@@ -357,7 +361,13 @@ export interface Board {
   lastEditedAt: string
   lastEditedBy: Person | null
   lastOpenedByMeAt: string | null
+  background: BoardBackground
+  /** Changes with every new preview picture; null while the board has none. */
+  previewVersion: number | null
 }
+
+/** What lies behind the elements of a board. */
+export type BoardBackground = 'grid' | 'plain'
 
 export interface Folder {
   id: string
@@ -425,6 +435,20 @@ export function fetchBoard(id: string, signal?: AbortSignal) {
 
 export function renameBoard(id: string, name: string) {
   return request<Board>('PATCH', `/api/boards/${id}`, { body: { name } })
+}
+
+export function changeBoardBackground(id: string, background: BoardBackground) {
+  return request<Board>('PATCH', `/api/boards/${id}`, { body: { background } })
+}
+
+/** Where the preview picture of a board is. */
+export function boardPreviewUrl(board: Pick<Board, 'id' | 'previewVersion'>) {
+  return `/api/boards/${board.id}/preview?v=${board.previewVersion}`
+}
+
+/** Stores a picture of the board for its tile in the overview. */
+export function uploadBoardPreview(id: string, image: Blob) {
+  return request<void>('PUT', `/api/boards/${id}/preview`, { raw: image })
 }
 
 /** Files a board in one of the person's folders, or at the top level for null. */

@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test'
 
 import {
+  boardMenu,
+  centreOf,
+  clickAt,
+  element,
+  openBoard,
+  selectionBar,
+} from './board'
+import { note, pen, shape } from './boardServer'
+import {
   boardTile,
   emulateReducedTransparency,
   expect,
@@ -31,7 +40,7 @@ async function expectReadable(page: Page, atLeast = 4) {
 async function withoutBlur(page: Page) {
   await page.addStyleTag({
     content:
-      ':root[data-glass="on"] { --surface: rgb(255 255 255 / 0.85) !important; --surface-filter: none !important }',
+      ':root[data-glass="on"] { --surface: rgb(255 255 255 / 0.85) !important; --surface-raised: rgb(255 255 255 / 0.92) !important; --surface-filter: none !important }',
   })
 }
 
@@ -120,12 +129,58 @@ for (const screen of screens) {
         await expectReadable(page)
       })
 
-      test('page of a board', async ({ page }) => {
-        await page.goto('/b/b-roadmap')
-        await expect(page.getByRole('button', { name: 'Share' })).toBeVisible()
+      test('board with elements under the islands, a selection and a flyout', async ({
+        page,
+        boardServer,
+      }) => {
+        // Dark and coloured elements right where the islands are: the worst case behind them.
+        boardServer.has(
+          'b-roadmap',
+          shape('dark', {
+            x: -900,
+            y: -600,
+            w: 1800,
+            h: 1200,
+            color: 'ink',
+            fill: true,
+          }),
+          pen('strokes', {
+            points: [-700, -420, 700, -420, 700, 420, -700, 420, -700, -400],
+            width: 12,
+          }),
+          note('n1', { x: -88, y: -88, color: 'purple', text: 'Idea' }),
+        )
+        await openBoard(page, 'b-roadmap')
         await look.prepare(page)
+        await page.getByRole('button', { name: /^Zoom \d+ %/ }).click()
+        await clickAt(page, await centreOf(element(page, 'n1')))
+        await expect(selectionBar(page)).toBeVisible()
 
-        await expectReadable(page)
+        await expectReadable(page, 8)
+
+        await page.keyboard.press('n')
+        await expect(
+          page.getByRole('group', { name: 'Colour of the sticky note' }),
+        ).toBeVisible()
+        await expectReadable(page, 8)
+      })
+
+      test('menu of a board and the state of the connection', async ({
+        page,
+        boardServer,
+      }) => {
+        boardServer.has('b-roadmap', note('n1', { text: 'Idea' }))
+        await openBoard(page, 'b-roadmap')
+        await look.prepare(page)
+        boardServer.offline = true
+        await boardServer.cut('b-roadmap')
+        await expect(page.getByText('Reconnecting…')).toBeVisible()
+        await boardMenu(page).click()
+        await expect(
+          page.getByRole('menuitem', { name: 'Export as image' }),
+        ).toBeVisible()
+
+        await expectReadable(page, 8)
       })
 
       test('trash with a deleted board', async ({ page }) => {

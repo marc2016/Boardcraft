@@ -15,6 +15,8 @@ export function board(changes: Partial<Board> = {}): Board {
     lastEditedAt: '2026-12-10T17:45:00Z',
     lastEditedBy: { id: ADA.id, name: ADA.name },
     lastOpenedByMeAt: null,
+    background: 'grid',
+    previewVersion: null,
     ...changes,
   }
 }

@@ -62,14 +62,14 @@ Choosing the sticky-note tool or the shape tool SHALL open a small flyout next t
 - **THEN** the shape is placed where it is dropped
 
 ### Requirement: Bar at the selection
-While elements are selected and not being moved, a small bar next to the selection SHALL offer colour, duplicate, bring to front, send to back and delete.
+While elements are selected and not being moved, a small bar next to the selection SHALL offer colour, duplicate, bring to front, send to back and delete. Where it applies to what is selected it SHALL also offer filling a shape, the arrowhead of a line and the size of a text.
 
 #### Scenario: Bar appears
 - **WHEN** an editor selects an element
 - **THEN** the bar appears next to it and stays inside the window
 
 ### Requirement: History and zoom island
-The island at the bottom left SHALL offer undo, redo, zoom out, the zoom level and zoom in. Undo and redo are unavailable when there is nothing to undo or redo.
+The history and zoom island SHALL offer undo, redo, zoom out, the zoom level and zoom in. Undo and redo are unavailable when there is nothing to undo or redo. Its place is the bottom left corner; in a window narrower than 1024 px with the toolbar at the bottom it lies below the board's island at the top left instead, so that the toolbar and its flyout have the bottom to themselves.
 
 #### Scenario: Nothing to undo
 - **WHEN** a person has not changed anything yet
@@ -92,3 +92,11 @@ On a narrow screen the islands SHALL stay inside the window and leave the canvas
 #### Scenario: Phone
 - **WHEN** a board is opened on a phone-sized screen
 - **THEN** no island reaches beyond the window and none covers another
+
+#### Scenario: Flyout on a phone
+- **WHEN** a tool with a flyout is chosen on a phone-sized screen
+- **THEN** the flyout covers no island
+
+#### Scenario: Lost connection on a phone
+- **WHEN** the connection is lost on a phone-sized screen
+- **THEN** a sign with the name "Reconnecting…" takes the place of the words and covers no island
