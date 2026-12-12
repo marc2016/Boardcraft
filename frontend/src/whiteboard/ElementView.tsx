@@ -11,6 +11,7 @@ import {
   textLayout,
   type TextLayout,
 } from './geometry'
+import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
 import { lookOf } from './mindmap'
 import {
@@ -27,14 +28,144 @@ import {
   imageUrl,
   shapeTextColor,
   type BoardElement,
+  type EmojiElement,
   type IconElement,
   type ImageElement,
   type NoteElement,
+  type ParkingElement,
   type ShapeColor,
   type TextBoxElement,
+  type TodoElement,
   type TopicElement,
 } from './model'
+import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
+
+/** The colour of done entries and of the progress: dark enough to read on every note colour. */
+const TODO_MUTED = '#4b5563'
+
+/**
+ * A to-do list: a card in its note colour, a header with the title and the
+ * progress, and a row per entry with its box. Done entries are struck
+ * through. While it is being written, fields show the title and the entries
+ * in their place and only the card and the boxes are drawn.
+ */
+function TodoBody({
+  element,
+  hideText,
+}: {
+  element: TodoElement
+  hideText: boolean
+}) {
+  const { x, y, w, color } = element.data
+  const layout = todoLayout(element.data)
+  const { fontSize, lineHeight } = layout
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={layout.h}
+        rx={5}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={layout.h}
+        rx={5}
+        fill={NOTE_COLORS[color]}
+      />
+      {!hideText && (
+        <text
+          fontFamily={FONT_FAMILY}
+          fontSize={fontSize}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {layout.title.map((line, index) => (
+            <tspan
+              key={index}
+              x={layout.titleX}
+              y={layout.titleY + index * lineHeight + fontSize * BASELINE}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      )}
+      {!hideText && layout.progress !== '' && (
+        <text
+          data-slot="todo-progress"
+          x={layout.progressX}
+          y={
+            layout.titleY +
+            (lineHeight - TODO_PROGRESS_SIZE * LINE_HEIGHT) / 2 +
+            TODO_PROGRESS_SIZE * BASELINE
+          }
+          fontFamily={FONT_FAMILY}
+          fontSize={TODO_PROGRESS_SIZE}
+          fill={TODO_MUTED}
+          textAnchor="end"
+        >
+          {layout.progress}
+        </text>
+      )}
+      {layout.rows.map((row) => (
+        <g
+          key={row.entry.id}
+          data-entry={row.entry.id}
+          data-done={row.entry.done ? '' : undefined}
+        >
+          <rect
+            x={row.box.x}
+            y={row.box.y}
+            width={row.box.w}
+            height={row.box.h}
+            rx={3}
+            fill={row.entry.done ? TEXT_COLOR : '#ffffff'}
+            stroke={TEXT_COLOR}
+            strokeWidth={1.5}
+          />
+          {row.entry.done && (
+            <path
+              d={`M${row.box.x + 3.5} ${row.box.y + 8.5}l3 3l6 -6.5`}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          {!hideText && (
+            <text
+              fontFamily={FONT_FAMILY}
+              fontSize={fontSize}
+              fill={row.entry.done ? TODO_MUTED : TEXT_COLOR}
+              textDecoration={row.entry.done ? 'line-through' : undefined}
+              style={{ whiteSpace: 'pre' }}
+            >
+              {row.lines.map((line, index) => (
+                <tspan
+                  key={index}
+                  x={row.textX}
+                  y={row.textY + index * lineHeight + fontSize * BASELINE}
+                >
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          )}
+        </g>
+      ))}
+    </>
+  )
+}
 
 /** Where the baseline of the app's typeface lies below the top of a line, in font sizes. */
 const BASELINE = 1.01
@@ -223,6 +354,38 @@ function Box({
  * drawing is on its way only the box is there; an icon the app does not know
  * is shown as a placeholder in the icon's colour.
  */
+function Emoji({ element }: { element: EmojiElement }) {
+  const { x, y, w, h, emoji } = element.data
+  const body = useEmojiBody(emoji)
+  return (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill="transparent" />
+      {body === 'missing' ? (
+        <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
+          <path
+            d={mdiHelpBoxOutline}
+            fill={INK_COLORS.ink.stroke}
+            fillOpacity={0.5}
+          />
+        </svg>
+      ) : (
+        body !== undefined && (
+          // The body comes from the app's own emoji files, looked up by a
+          // checked key (see `emoji.ts`), never from what a person typed.
+          <svg
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            viewBox={EMOJI_VIEWBOX}
+            dangerouslySetInnerHTML={{ __html: body }}
+          />
+        )
+      )}
+    </>
+  )
+}
+
 function Icon({ element }: { element: IconElement }) {
   const { x, y, w, h, icon, color } = element.data
   const path = useIconPath(icon)
@@ -389,6 +552,12 @@ export const ElementView = memo(function ElementView({
           {ink}
         </g>
       )
+    case 'todo':
+      return (
+        <g data-element={element.id} data-type="todo">
+          <TodoBody element={element} hideText={hideText} />
+        </g>
+      )
     case 'icon':
       return (
         <g
@@ -397,6 +566,22 @@ export const ElementView = memo(function ElementView({
           data-icon={element.data.icon}
         >
           <Icon element={element} />
+        </g>
+      )
+    case 'parking':
+      return (
+        <g data-element={element.id} data-type="parking">
+          <ParkingBody element={element} hideText={hideText} />
+        </g>
+      )
+    case 'emoji':
+      return (
+        <g
+          data-element={element.id}
+          data-type="emoji"
+          data-emoji={element.data.emoji}
+        >
+          <Emoji element={element} />
         </g>
       )
     case 'image': {
@@ -536,5 +721,55 @@ export function NoteInk({
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
+  )
+}
+
+/**
+ * The box and the label of a parking lot. Who is parked, the count and the
+ * buttons lie above the board in an overlay, and so are not in pictures.
+ */
+function ParkingBody({
+  element,
+  hideText,
+}: {
+  element: ParkingElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, label } = element.data
+  const { stroke, fill } = SHAPE_COLORS[color]
+  const at = labelBox(element)
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={12}
+        fill={fill}
+        fillOpacity={0.12}
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+        strokeDasharray="10 6"
+      />
+      <clipPath id={`parking-label-${element.id}`}>
+        <rect x={at.x} y={at.y} width={at.w} height={at.h} />
+      </clipPath>
+      {!hideText && (
+        <text
+          clipPath={`url(#parking-label-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={PARKING_LABEL_SIZE}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   )
 }

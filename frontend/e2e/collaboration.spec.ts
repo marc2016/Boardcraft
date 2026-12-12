@@ -195,6 +195,54 @@ test.describe('two people on one board', () => {
     await expect(other.locator('[data-ink]')).toHaveCount(0)
   })
 
+  test('ticks of a to-do list from both arrive, and a move does not take one back', async ({
+    page,
+    other,
+  }) => {
+    await withoutSnapping(page)
+    await withoutSnapping(other)
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await page.keyboard.press('k')
+    await clickAt(page, { x: 500, y: 300 })
+    await page.keyboard.type('Book room')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Send invite')
+    await page.keyboard.press('Escape')
+
+    const theirs = elements(other, 'todo')
+    await expect(theirs).toContainText('Send invite')
+    const box = (target: Page, index: number) =>
+      elements(target, 'todo').locator('[data-entry] rect').nth(index)
+
+    // Each ticks another entry at the same time.
+    await Promise.all([box(page, 0).click(), box(other, 1).click()])
+    for (const target of [page, other]) {
+      await expect(elements(target, 'todo').locator('[data-done]')).toHaveCount(
+        2,
+      )
+      await expect(
+        elements(target, 'todo').locator('[data-slot="todo-progress"]'),
+      ).toHaveText('2 of 2')
+    }
+
+    // Ada takes her tick back and Grace moves the list before she has seen it:
+    // the move carries the older entries, and the server keeps the newer ones.
+    const from = await centreOf(elements(other, 'todo').locator('rect').nth(1))
+    await box(page, 0).click()
+    await drag(
+      other,
+      { x: from.x + 80, y: from.y - 30 },
+      { x: from.x + 280, y: from.y + 70 },
+    )
+    for (const target of [page, other]) {
+      await expect(elements(target, 'todo').locator('[data-done]')).toHaveCount(
+        1,
+      )
+    }
+  })
+
   test('a note the other moves glides into place instead of jumping', async ({
     page,
     other,

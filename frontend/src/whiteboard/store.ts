@@ -19,10 +19,13 @@ import { ServerClock } from '@/timer/serverClock'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
   inOrder,
+  isQuickReaction,
+  MAX_REACTIONS,
   REACTIONS,
   type Background,
   type BoardElement,
   type NoteColor,
+  type Parked,
   type Reaction,
   type Reactor,
   type ShapeColor,
@@ -36,7 +39,16 @@ import {
   withRecent,
   type IconChoice,
 } from './iconChoice'
+import {
+  readEmojiChoice,
+  storeEmojiChoice,
+  withRecentEmoji,
+  type EmojiChoice,
+  type PickerTab,
+  type SkinTone,
+} from './emojiChoice'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
+import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -54,6 +66,8 @@ export type Tool =
   | 'arrow'
   | 'icon'
   | 'mindmap'
+  | 'parking'
+  | 'todo'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -122,11 +136,20 @@ interface ReactionStep {
   reaction: { element: string; emoji: Reaction; on: boolean }
 }
 
-/** One entry of the history: what a step did to elements, or one reaction. */
-type HistoryEntry = Change[] | ReactionStep
+/** A change of one entry of a to-do list, with the change that takes it back. */
+interface TodoStep {
+  todo: { element: string; op: TodoOp; inverse: TodoOp }
+}
+
+/** One entry of the history: what a step did to elements, one reaction, or a change of one entry of a list. */
+type HistoryEntry = Change[] | ReactionStep | TodoStep
 
 function isReactionStep(entry: HistoryEntry): entry is ReactionStep {
-  return !Array.isArray(entry)
+  return !Array.isArray(entry) && 'reaction' in entry
+}
+
+function isTodoStep(entry: HistoryEntry): entry is TodoStep {
+  return !Array.isArray(entry) && 'todo' in entry
 }
 
 /** The reactions with one emoji on a note, as the board shows them. */
@@ -137,10 +160,28 @@ export interface ReactionChip {
   mine: boolean
 }
 
+/** The person's own parking that is on its way to the server, which wins over what the server says. */
+export interface OwnParking {
+  element: string
+  on: boolean
+}
+
+/** How many of the people on the board are parked in a lot. */
+export interface LotCount {
+  done: number
+  total: number
+}
+
 /** Told about every local change to an element, so that it can be sent. */
 export interface ChangeListener {
   /** The person gave a reaction or took it back. */
   reacted?(element: string, emoji: Reaction, on: boolean): void
+  /** The person parked their cursor in a lot (`on`) or took it out. */
+  parked?(element: string, on: boolean): void
+  /** The person took everybody out of a lot. */
+  unparkedAll?(element: string): void
+  /** The person changed one entry of a to-do list. */
+  changedTodo?(element: string, op: TodoOp): void
   changed(id: string, restore: boolean): void
   /** A step is complete: what is waiting should go out now. */
   committed(): void
@@ -162,6 +203,8 @@ export class BoardStore {
   private redoStack: HistoryEntry[] = []
   /** Per note and emoji, the people who gave it, the first first. */
   private reactions = new Map<string, Map<Reaction, readonly Reactor[]>>()
+  /** Per parking lot, the people parked in it, the first first. Lots without anybody are missing. */
+  private parkings = new Map<string, readonly Parked[]>()
   /** New notes that were duplicated from another, until they are sent. */
   private copies = new Map<string, string>()
   /** The open step: the state of every touched element before the step. */
@@ -184,11 +227,20 @@ export class BoardStore {
   iconName: string | null = null
   /** The colour of the next icon and the icons used last, as the device remembers them. */
   iconChoice: IconChoice = readIconChoice()
+  /**
+   * The emoji the next click places, chosen in the picker, with its tone and
+   * the emoji without tone for "Recent"; null before a choice.
+   */
+  emojiChosen: { emoji: string; base: string } | null = null
+  /** What the picker shows next to the icons: its tab, the skin tone and the emoji used last. */
+  emojiChoice: EmojiChoice = readEmojiChoice()
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
   /** The element whose text is being typed. */
   editing: string | null = null
+  /** Where typing starts in the to-do list that is opened: an entry's id, or `title`. Null for the last entry. */
+  todoFocus: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
   private companions: readonly string[] = []
   busy = false
@@ -351,14 +403,15 @@ export class BoardStore {
     return this.role !== 'viewer'
   }
 
-  /** The reactions of a note, in the order of the emoji. */
+  /** The reactions of a note: the six quick ones in their order, then the others as they were first given. */
   reactionsOf(id: string): ReactionChip[] {
     const known = this.reactions.get(id)
     if (known === undefined) {
       return []
     }
     const me = this.me?.accountId
-    return REACTIONS.flatMap((emoji) => {
+    const others = [...known.keys()].filter((emoji) => !isQuickReaction(emoji))
+    return [...REACTIONS, ...others].flatMap((emoji) => {
       const people = known.get(emoji) ?? []
       return people.length === 0
         ? []
@@ -612,6 +665,13 @@ export class BoardStore {
     }
     source.pop()
     target.push(changes)
+    if (isTodoStep(changes)) {
+      // Undo sends the change that takes it back, redo the change again. On a list that is gone nothing happens.
+      const { element, op, inverse } = changes.todo
+      this.applyTodo(element, source === this.undoStack ? inverse : op)
+      this.notify()
+      return
+    }
     if (isReactionStep(changes)) {
       // Undo takes it back, redo gives it again. On a note that is gone nothing happens.
       const { element, emoji, on } = changes.reaction
@@ -636,7 +696,15 @@ export class BoardStore {
         }
       } else if (from === null || current !== undefined) {
         // The version is the server's business: keep the one that is known.
-        const after = { ...to, version: current?.version ?? to.version }
+        // The entries of a list change one at a time: what others ticked meanwhile stays.
+        const after =
+          to.type === 'todo' && current?.type === 'todo' && from !== null
+            ? {
+                ...to,
+                version: current.version,
+                data: { ...to.data, entries: current.data.entries },
+              }
+            : { ...to, version: current?.version ?? to.version }
         this.elements.set(change.id, after)
         this.changedHere(change.id, from === null)
         touched.push(change.id)
@@ -687,11 +755,17 @@ export class BoardStore {
   /**
    * An element as the server stored it. `mine` says that the person has changes
    * of their own to it under way, which will reach the server later and win:
-   * then only the version is taken.
+   * then only the version is taken. `sameVersion` takes it also at the
+   * version that is known, for the server's answer to one's own change.
    */
-  applyRemote(element: BoardElement, mine: boolean) {
+  applyRemote(element: BoardElement, mine: boolean, sameVersion = false) {
     const current = this.elements.get(element.id)
-    if (current !== undefined && current.version >= element.version) {
+    if (
+      current !== undefined &&
+      (sameVersion
+        ? current.version > element.version
+        : current.version >= element.version)
+    ) {
       return
     }
     if (mine || this.isInStep(element.id)) {
@@ -864,7 +938,34 @@ export class BoardStore {
 
   setIconName(name: string | null) {
     this.iconName = name
+    this.emojiChosen = null
     this.notify()
+  }
+
+  /** Chooses an emoji for the next click; the icon chosen before is let go. */
+  setEmoji(chosen: { emoji: string; base: string } | null) {
+    this.emojiChosen = chosen
+    this.iconName = null
+    this.notify()
+  }
+
+  private storeEmoji(change: Partial<EmojiChoice>) {
+    this.emojiChoice = { ...this.emojiChoice, ...change }
+    storeEmojiChoice(this.emojiChoice)
+    this.notify()
+  }
+
+  setPickerTab(tab: PickerTab) {
+    this.storeEmoji({ tab })
+  }
+
+  setSkinTone(tone: SkinTone) {
+    this.storeEmoji({ tone })
+  }
+
+  /** An emoji was placed or given: its form without tone goes first among the recent ones. */
+  usedEmoji(base: string) {
+    this.storeEmoji({ recent: withRecentEmoji(this.emojiChoice.recent, base) })
   }
 
   setIconColor(color: ShapeColor) {
@@ -930,9 +1031,75 @@ export class BoardStore {
     this.notify()
   }
 
+  /**
+   * Opens a to-do list for writing. Its entries change one at a time, each
+   * change a step of its own, so no step is opened here. `focus` is the entry
+   * where typing starts, or `title`.
+   */
+  startEditingTodo(id: string, focus: string | null = null) {
+    this.stopEditing()
+    if (!this.canEdit || this.elements.get(id)?.type !== 'todo') {
+      return
+    }
+    this.editing = id
+    this.todoFocus = focus
+    this.notify()
+  }
+
+  /**
+   * Changes one entry of a to-do list: shows it at once, has it sent, and
+   * with `record` makes it a step of its own in the history. Outside a step.
+   */
+  changeTodo(id: string, op: TodoOp, record = true) {
+    const list = this.elements.get(id)
+    if (!this.canEdit || list?.type !== 'todo') {
+      return
+    }
+    const inverse = inverseOf(list.data.entries, op)
+    if (inverse === null) {
+      return
+    }
+    this.applyTodo(id, op)
+    if (record) {
+      this.recordTodo(id, op, inverse)
+    }
+    this.notify()
+  }
+
+  /** Makes a change of an entry that was shown and sent already one step in the history, such as typing in it. */
+  recordTodo(id: string, op: TodoOp, inverse: TodoOp) {
+    this.undoStack.push({ todo: { element: id, op, inverse } })
+    if (this.undoStack.length > HISTORY_LIMIT) {
+      this.undoStack.shift()
+    }
+    this.redoStack = []
+  }
+
+  private applyTodo(id: string, op: TodoOp) {
+    const list = this.elements.get(id)
+    if (list?.type !== 'todo') {
+      return
+    }
+    const after = withTodoOp(list, op)
+    if (after === list) {
+      return
+    }
+    this.elements.set(id, after)
+    this.ordered = null
+    this.changes++
+    this.listener?.changedTodo?.(id, op)
+    this.report([{ id, before: list, after }], 'gesture')
+  }
+
   stopEditing() {
     const id = this.editing
     if (id === null) {
+      return
+    }
+    if (this.elements.get(id)?.type === 'todo' && this.step === null) {
+      this.editing = null
+      this.todoFocus = null
+      this.notify()
       return
     }
     const element = this.elements.get(id)
@@ -1018,6 +1185,7 @@ export class BoardStore {
       // A viewer can still take back their reactions, and nothing else.
       this.undoStack = this.undoStack.filter(isReactionStep)
       this.redoStack = this.redoStack.filter(isReactionStep)
+      this.todoFocus = null
       if (this.tool !== 'hand') {
         this.tool = 'select'
       }
@@ -1083,6 +1251,13 @@ export class BoardStore {
       this.elements.get(element)?.type !== 'note' ||
       this.hasReacted(element, emoji) === on
     ) {
+      return
+    }
+    const known = this.reactions.get(element)
+    if (on && !known?.has(emoji) && (known?.size ?? 0) >= MAX_REACTIONS) {
+      this.announce(
+        `This note already has ${MAX_REACTIONS} different reactions, as many as it can show.`,
+      )
       return
     }
     this.setOwnReaction(element, emoji, on)
@@ -1186,6 +1361,130 @@ export class BoardStore {
       this.reactions.delete(element)
     } else {
       this.reactions.set(element, known)
+    }
+  }
+
+  // ---- Parking lots ------------------------------------------------------------------
+
+  /** The people parked in a lot, the first first. */
+  parkedIn(id: string): readonly Parked[] {
+    return this.parkings.get(id) ?? []
+  }
+
+  /** The lot the person is parked in, or null. */
+  get myLot(): string | null {
+    const me = this.me?.accountId
+    for (const [lot, people] of this.parkings) {
+      if (people.some((person) => person.accountId === me)) {
+        return lot
+      }
+    }
+    return null
+  }
+
+  /** The person on the board with this account, the first of their tabs, or undefined if they are away. */
+  present(accountId: string): Person | undefined {
+    return this.people.find((person) => person.accountId === accountId)
+  }
+
+  /** How many different people are on the board, and how many of them are parked in the lot. */
+  lotCount(id: string): LotCount {
+    const here = new Set(this.people.map((person) => person.accountId))
+    const done = this.parkedIn(id).filter((person) =>
+      here.has(person.accountId),
+    ).length
+    return { done, total: here.size }
+  }
+
+  /**
+   * The person parks their cursor in a lot, which takes it out of any other
+   * lot, or takes it out again. Every role may; it is no step in the history.
+   */
+  park(element: string, on: boolean) {
+    const me = this.me
+    if (
+      me === null ||
+      this.elements.get(element)?.type !== 'parking' ||
+      (this.myLot === element) === on
+    ) {
+      return
+    }
+    this.placeOwnParking({ element, on })
+    this.listener?.parked?.(element, on)
+    this.notify()
+  }
+
+  /** Editors and the owner take everybody out of a lot. It is no step in the history. */
+  unparkAll(element: string) {
+    if (
+      !this.canEdit ||
+      this.elements.get(element)?.type !== 'parking' ||
+      this.parkedIn(element).length === 0
+    ) {
+      return
+    }
+    this.parkings.delete(element)
+    this.listener?.unparkedAll?.(element)
+    this.notify()
+  }
+
+  /** Every lot as the server has it, after connecting; `own` is the person's parking on its way. */
+  resetParkings(
+    lots: readonly { element: string; people: readonly Parked[] }[],
+    own?: OwnParking,
+  ) {
+    this.parkings = new Map()
+    for (const lot of lots) {
+      this.putParking(lot.element, lot.people)
+    }
+    if (own !== undefined) {
+      this.placeOwnParking(own)
+    }
+    this.notify()
+  }
+
+  /**
+   * The people in one lot, as the server has them. With `own`, the person's
+   * parking is still on its way: it is shown as it will be, whatever the list says.
+   */
+  applyParking(element: string, people: readonly Parked[], own?: OwnParking) {
+    const me = this.me
+    let next = people
+    if (own !== undefined && me !== null) {
+      next = people.filter((person) => person.accountId !== me.accountId)
+      if (own.on && own.element === element) {
+        next = [...next, { accountId: me.accountId, name: me.name }]
+      }
+    }
+    this.putParking(element, next)
+    this.notify()
+  }
+
+  /** Shows the person parked in a lot and in no other, or in none. */
+  private placeOwnParking(own: OwnParking) {
+    const me = this.me
+    if (me === null) {
+      return
+    }
+    for (const [lot, people] of [...this.parkings]) {
+      this.putParking(
+        lot,
+        people.filter((person) => person.accountId !== me.accountId),
+      )
+    }
+    if (own.on) {
+      this.putParking(own.element, [
+        ...this.parkedIn(own.element),
+        { accountId: me.accountId, name: me.name },
+      ])
+    }
+  }
+
+  private putParking(element: string, people: readonly Parked[]) {
+    if (people.length === 0) {
+      this.parkings.delete(element)
+    } else {
+      this.parkings.set(element, people)
     }
   }
 

@@ -8,10 +8,13 @@ import {
 } from 'react'
 import {
   mdiArrowTopRight,
+  mdiDotsHorizontal,
   mdiCursorDefaultOutline,
   mdiDragHorizontal,
   mdiDragVertical,
   mdiEllipseOutline,
+  mdiFormatListChecks,
+  mdiEmoticonHappyOutline,
   mdiFormatText,
   mdiGraphOutline,
   mdiHandBackRightOutline,
@@ -21,10 +24,16 @@ import {
   mdiRectangleOutline,
   mdiRhombusOutline,
   mdiShapeOutline,
-  mdiStarFourPointsOutline,
+  mdiParking,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 import { gridPlacement, placeNote, placeShape } from './actions'
@@ -46,6 +55,9 @@ import {
 } from './model'
 import type { Tool } from './store'
 import { nearestEdge, type Edge } from './toolbarEdge'
+
+/** The most buttons the toolbar shows where there is little room, a menu for the rest included. */
+const CRAMPED_BUTTONS = 8
 
 const TOOLS: readonly {
   tool: Tool
@@ -70,12 +82,24 @@ const TOOLS: readonly {
   { tool: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
-  { tool: 'icon', name: 'Icon', shortcut: 'I', icon: mdiStarFourPointsOutline },
+  {
+    tool: 'icon',
+    name: 'Emoji and icons',
+    shortcut: 'I',
+    icon: mdiEmoticonHappyOutline,
+  },
+  {
+    tool: 'todo',
+    name: 'To-do list',
+    shortcut: 'K',
+    icon: mdiFormatListChecks,
+  },
+  { tool: 'parking', name: 'Parking lot', shortcut: 'L', icon: mdiParking },
   { tool: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
 ]
 
-/** The picker and its list of icons are loaded when the icon tool is chosen first. */
-const IconPicker = lazy(() => import('./IconPicker'))
+/** The picker and its lists are loaded when the tool for emoji and icons is chosen first. */
+const GlyphPicker = lazy(() => import('./GlyphPicker'))
 
 const SHAPE_ICONS: Record<ShapeKind, string> = {
   rectangle: mdiRectangleOutline,
@@ -119,6 +143,11 @@ export function Toolbar({
   const tools = store.canEdit
     ? TOOLS
     : TOOLS.filter(({ tool }) => tool === 'select' || tool === 'hand')
+  // Where there is little room, the tools that do not fit go into a menu of their own.
+  const crowded =
+    fixed && tools.length + (onImages !== undefined ? 1 : 0) > CRAMPED_BUTTONS
+  const shown = crowded ? tools.slice(0, CRAMPED_BUTTONS - 1) : tools
+  const more = crowded ? tools.slice(CRAMPED_BUTTONS - 1) : []
 
   function onHandleDown(event: ReactPointerEvent<HTMLButtonElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -195,7 +224,7 @@ export function Toolbar({
           <IslandDivider vertical={upright} />
         </>
       )}
-      {tools.map(({ tool, name, shortcut, icon }) => (
+      {shown.map(({ tool, name, shortcut, icon }) => (
         <IconButton
           key={tool}
           icon={icon}
@@ -205,15 +234,44 @@ export function Toolbar({
           onClick={() => store.setTool(tool)}
         />
       ))}
+      {crowded && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              icon={mdiDotsHorizontal}
+              name="More tools"
+              pressed={more.some(({ tool }) => tool === store.tool)}
+              aria-busy={uploading || undefined}
+              className={cn(uploading && 'animate-pulse')}
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {more.map(({ tool, name, icon }) => (
+              <DropdownMenuItem key={tool} onSelect={() => store.setTool(tool)}>
+                <Icon path={icon} className="size-5" />
+                {name}
+              </DropdownMenuItem>
+            ))}
+            {onImages !== undefined && (
+              <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+                <Icon path={mdiImageOutline} className="size-5" />
+                Image
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {onImages !== undefined && (
         <>
-          <IconButton
-            icon={mdiImageOutline}
-            name="Image"
-            aria-busy={uploading || undefined}
-            className={cn(uploading && 'animate-pulse')}
-            onClick={() => fileInput.current?.click()}
-          />
+          {!crowded && (
+            <IconButton
+              icon={mdiImageOutline}
+              name="Image"
+              aria-busy={uploading || undefined}
+              className={cn(uploading && 'animate-pulse')}
+              onClick={() => fileInput.current?.click()}
+            />
+          )}
           <input
             ref={fileInput}
             type="file"
@@ -291,14 +349,14 @@ export function Toolbar({
       {store.tool === 'icon' && drag === null && (
         <Suspense
           fallback={
-            <Flyout edge={edge} label="Icon">
+            <Flyout edge={edge} label="Emoji and icons">
               <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                Loading icons…
+                Loading…
               </p>
             </Flyout>
           }
         >
-          <IconPicker
+          <GlyphPicker
             edge={edge}
             onClose={() => {
               store.setTool('select')

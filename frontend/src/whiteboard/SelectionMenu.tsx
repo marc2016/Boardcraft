@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import {
+  mdiAccountMultipleRemoveOutline,
   mdiAlignHorizontalCenter,
   mdiAlignHorizontalLeft,
   mdiAlignHorizontalRight,
@@ -38,6 +39,7 @@ import {
   type Axis,
   selectAll,
 } from './actions'
+import { selectedLot } from './parking'
 import { useBoard } from './BoardContext'
 import { onApple } from './platform'
 
@@ -146,8 +148,21 @@ export function SelectionMenu() {
 /** What the menu offers for the selection. */
 function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
   const { store } = useBoard()
+  const lot = selectedLot(store)
   return (
     <>
+      {lot !== null && (
+        <>
+          <Item
+            icon={mdiAccountMultipleRemoveOutline}
+            disabled={store.parkedIn(lot.id).length === 0}
+            onSelect={() => store.unparkAll(lot.id)}
+          >
+            Unpark all
+          </Item>
+          <DropdownMenuSeparator />
+        </>
+      )}
       <Item
         icon={mdiContentDuplicate}
         keys={apple ? '⌘D' : 'Ctrl+D'}

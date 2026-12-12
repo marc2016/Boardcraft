@@ -1,4 +1,6 @@
 import type {
+  EmojiData,
+  EmojiElement,
   IconData,
   IconElement,
   ImageData,
@@ -7,6 +9,8 @@ import type {
   LineElement,
   NoteData,
   NoteElement,
+  ParkingData,
+  ParkingElement,
   PenData,
   PenElement,
   ShapeData,
@@ -15,9 +19,33 @@ import type {
   TextElement,
   TopicData,
   TopicElement,
+  TodoData,
+  TodoElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
+
+/** A parking lot: 320 by 200 at the origin unless the test says otherwise. */
+export function parking(
+  id: string,
+  data: Partial<ParkingData> = {},
+): ParkingElement {
+  return {
+    id,
+    type: 'parking',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 320,
+      h: 200,
+      label: 'Done',
+      color: 'green',
+      ...data,
+    },
+  }
+}
 
 export function image(id: string, data: Partial<ImageData> = {}): ImageElement {
   return {
@@ -132,7 +160,44 @@ export function icon(id: string, data: Partial<IconData> = {}): IconElement {
   }
 }
 
-/** A topic of a mind map: 100 by 30 at the origin, a centre unless it names a parent. */
+/** A to-do list with the entries given as texts, `[x]` in front for done; their ids are `e1`, `e2` and so on. */
+export function todo(
+  id: string,
+  entries: readonly string[] = [],
+  data: Partial<TodoData> = {},
+): TodoElement {
+  return {
+    id,
+    type: 'todo',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 240,
+      color: 'yellow',
+      title: '',
+      hideDone: false,
+      entries: entries.map((text, index) => ({
+        id: `e${index + 1}`,
+        text: text.replace(/^\[x\] /, ''),
+        done: text.startsWith('[x] '),
+      })),
+      ...data,
+    },
+  }
+}
+
+export function emoji(id: string, data: Partial<EmojiData> = {}): EmojiElement {
+  return {
+    id,
+    type: 'emoji',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 64, h: 64, emoji: '🎉', ...data },
+  }
+}
+
 export function topic(id: string, data: Partial<TopicData> = {}): TopicElement {
   return {
     id,

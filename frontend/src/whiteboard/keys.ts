@@ -17,7 +17,7 @@ import {
   selectedTopic,
   toggleFold,
 } from './mindmapActions'
-import { hasText } from './model'
+import { isEditable } from './model'
 import type { BoardStore, Tool } from './store'
 
 export const TOOL_KEYS: Record<string, Tool> = {
@@ -30,6 +30,8 @@ export const TOOL_KEYS: Record<string, Tool> = {
   a: 'arrow',
   i: 'icon',
   m: 'mindmap',
+  l: 'parking',
+  k: 'todo',
 }
 
 /** How far an arrow key moves the selection, alone and with Shift. */
@@ -151,10 +153,14 @@ export function useBoardKeys(store: BoardStore) {
               : selected.length === 0
                 ? focus
                 : undefined
-          if (element !== undefined && hasText(element)) {
+          if (element !== undefined && isEditable(element)) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)
+          } else if (element?.type === 'todo') {
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingTodo(element.id)
           }
           break
         }
