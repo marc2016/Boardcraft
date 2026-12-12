@@ -27,7 +27,7 @@ A board SHALL be a surface without edges. The user SHALL be able to move the vie
 
 ### Requirement: Elements
 
-A user with the role editor or owner SHALL be able to create sticky notes in six colours, the shapes rectangle, ellipse and diamond, text, freehand strokes, and lines with or without arrowheads. Sticky notes and shapes SHALL carry text that wraps inside them.
+A user with the role editor or owner SHALL be able to create sticky notes in six colours, the shapes rectangle, ellipse and diamond, text, freehand strokes, lines with or without arrowheads, and icons. Sticky notes and shapes SHALL carry text that wraps inside them.
 
 #### Scenario: Placing a sticky note
 
@@ -48,6 +48,10 @@ A user with the role editor or owner SHALL be able to create sticky notes in six
 
 - **WHEN** an editor draws with the pen tool
 - **THEN** a smooth stroke follows the pointer
+
+#### Scenario: Placing an icon from the picker
+- **WHEN** an editor chooses an icon in the picker of the icon tool and clicks on the board, or drags the icon from the picker onto the board
+- **THEN** the icon appears in the colour chosen in the picker where it was clicked or dropped
 
 #### Scenario: Editing text
 
@@ -167,12 +171,16 @@ A board SHALL have one of two backgrounds, the drafting-board grid or a plain wh
 
 ### Requirement: Export as image
 
-A member SHALL be able to download a board as a PNG image that shows all its elements on its background.
+A member SHALL be able to download a board as a PNG image that shows all its elements on its background. Icons SHALL appear in it in their colour, and a picture SHALL not be made before the drawings of all icons on the board are loaded.
 
 #### Scenario: Export
 
 - **WHEN** a member chooses "Export as image"
 - **THEN** a PNG named after the board is downloaded that shows all elements, with text in the app's typeface
+
+#### Scenario: Export with icons
+- **WHEN** a member exports a board with a red icon that nobody has looked at in this browser yet
+- **THEN** the PNG shows the icon in red, and the same holds for the preview on the overview
 
 #### Scenario: Empty board
 
@@ -240,12 +248,20 @@ The server SHALL store every element of a board and SHALL refuse what is not a v
 
 ### Requirement: Docking points on elements
 
-Every sticky note, shape and text SHALL have four docking points: the middles of its top, right, bottom and left sides. Their markers SHALL be shown to an editor just outside these places while the pointer is over the element and while the element is the only one selected. They are not shown to viewers, to several selected elements, or while something is being moved or resized.
+Every sticky note, shape, text and icon SHALL have four docking points: the middles of its top, right, bottom and left sides. Their markers SHALL be shown to an editor just outside these places while the pointer is over the element and while the element is the only one selected. They are not shown to viewers, to several selected elements, or while something is being moved or resized.
 
 #### Scenario: Hovering an element
 
 - **WHEN** an editor with the select tool or the arrow tool moves the pointer over a shape
 - **THEN** four markers appear just outside the middle of its four sides, and they go away when the pointer leaves the shape and its markers
+
+#### Scenario: Hovering an icon
+- **WHEN** an editor with the select tool moves the pointer over an icon
+- **THEN** four markers appear just outside the middle of the four sides of its box
+
+#### Scenario: Arrow docked at an icon
+- **WHEN** an arrow is docked at the left side of an icon and the icon is made larger
+- **THEN** the arrow meets the middle of the new left side of the icon's box
 
 #### Scenario: Selected element on a touch screen
 
@@ -288,7 +304,7 @@ An editor SHALL be able to draw an arrow by dragging from a marker of a docking 
 
 ### Requirement: Connected copy from a docking point
 
-When an arrow drawn from a docking point is let go on the empty board, or a marker is clicked without dragging, a new element of the same kind SHALL be placed at the end of the arrow: the same type, shape, colour, fill, opacity and size as the element the arrow starts from, without text. The arrow SHALL be docked at the copy's opposite side. The copy SHALL be selected with its text ready for typing, and all of it SHALL be one step.
+When an arrow drawn from a docking point is let go on the empty board, or a marker is clicked without dragging, a new element of the same kind SHALL be placed at the end of the arrow: the same type, shape, icon, colour, fill, opacity and size as the element the arrow starts from, without text. The arrow SHALL be docked at the copy's opposite side. The copy SHALL be selected, with its text ready for typing where it can carry text, and all of it SHALL be one step.
 
 #### Scenario: Dragging to the empty board
 
@@ -299,6 +315,10 @@ When an arrow drawn from a docking point is let go on the empty board, or a mark
 
 - **WHEN** an editor clicks the right marker of a magenta shape at 40 % without dragging
 - **THEN** the copy is a magenta shape at 40 %
+
+#### Scenario: Copy of an icon
+- **WHEN** an editor clicks the right marker of an orange "server" icon of 64 × 64 without dragging
+- **THEN** an orange "server" icon of 64 × 64 appears to its right, connected by an arrow, and is selected without a text editor
 
 #### Scenario: Where the copy will be
 
@@ -332,7 +352,7 @@ When an arrow drawn from a docking point is let go on the empty board, or a mark
 
 ### Requirement: Straight and elbow lines
 
-A line SHALL be either straight or elbow. An elbow line SHALL run only horizontally and vertically. It leaves and enters a docked end at a right angle to that side, and it does not pass through the elements at its ends unless they overlap. An editor SHALL be able to switch the form of selected lines. A new line SHALL take the form chosen last on the device, and straight before any choice.
+A line SHALL be straight, elbow or curved. An elbow line SHALL run only horizontally and vertically. It leaves and enters a docked end at a right angle to that side, and it does not pass through the elements at its ends unless they overlap. An editor SHALL be able to switch the form of selected lines. A new line SHALL take the form chosen last on the device, and straight before any choice.
 
 #### Scenario: Switching to elbow
 
@@ -356,8 +376,8 @@ A line SHALL be either straight or elbow. An elbow line SHALL run only horizonta
 
 #### Scenario: Several lines selected
 
-- **WHEN** an editor selects a straight and an elbow line and switches the form
-- **THEN** both lines become elbow lines
+- **WHEN** an editor selects a straight and an elbow line and switches the form to curved
+- **THEN** both lines become curved lines
 
 #### Scenario: Selecting an elbow line
 
@@ -663,6 +683,82 @@ An editor SHALL be able to distribute three or more selected elements horizontal
 - **WHEN** only two elements are selected
 - **THEN** distributing is not available
 
+### Requirement: Icons on a board
+An editor SHALL be able to place icons from the Material Design Icons on a board. An icon SHALL be a square element that shows one icon of the set the app ships, in one colour, without text and without background. It SHALL be selected, moved, duplicated, ordered, deleted, undone and shared with everybody on the board like any other element. Wherever the board cannot draw an icon's name, it SHALL show a placeholder of the same size and keep the element as it is.
+
+#### Scenario: Placing an icon
+- **WHEN** an editor chooses the icon "lightbulb-outline" in the picker and clicks on the board
+- **THEN** a black lightbulb icon of 48 × 48 appears centred at that place, is selected, and everybody who has the board open sees it
+
+#### Scenario: Selecting an icon by its box
+- **WHEN** an editor clicks inside the box of an icon, between the lines of its drawing
+- **THEN** the icon is selected
+
+#### Scenario: No text on an icon
+- **WHEN** an editor double-clicks an icon or presses Enter while it is selected
+- **THEN** no text editor opens and the icon stays as it is
+
+#### Scenario: Duplicate and undo
+- **WHEN** an editor duplicates a red icon and then activates "Undo"
+- **THEN** a red copy of the same icon appears beside it, and "Undo" takes the copy away again
+
+#### Scenario: Unknown icon
+- **WHEN** a board holds an icon whose name the app no longer ships
+- **THEN** a placeholder is drawn in its box, it can still be moved, recoloured and deleted, and its name is kept
+
+### Requirement: Resizing an icon keeps it square
+An icon SHALL keep equal width and height. Resizing it from any handle SHALL change both together; resizing a selection with icons in it SHALL keep each icon square and in its place relative to the selection. No icon SHALL be smaller than the smallest size of any element.
+
+#### Scenario: Dragging a side handle
+- **WHEN** an editor drags the right handle of a 48 × 48 icon 48 units to the right
+- **THEN** the icon is 96 × 96
+
+#### Scenario: Icon in a larger selection
+- **WHEN** an editor resizes a selection of a shape and an icon to twice its width but the same height
+- **THEN** the shape becomes twice as wide, and the icon stays square and keeps its place in the selection
+
+### Requirement: Colours of icons
+An icon SHALL take one of the 15 colours of shapes. Black, grey, red, orange, green, blue and purple SHALL draw it in the colour of a line of that name. The other colours but white SHALL draw it in the outline colour of a shape of that name, darkened only as far as needed for a contrast of 3:1 against the white board. White SHALL draw it white.
+
+#### Scenario: Colouring an icon
+- **WHEN** an editor selects an icon and chooses "Teal" from its palette
+- **THEN** the icon is drawn in teal, the same teal as the outline of a teal shape, for everybody who has the board open
+
+#### Scenario: Same colour as a line
+- **WHEN** a blue icon and a blue arrow are on the board
+- **THEN** both are drawn in the same blue
+
+#### Scenario: Yellow icon on the board
+- **WHEN** a yellow icon lies on the white board
+- **THEN** it is drawn in a yellow that stands out against the board with a contrast of at least 3:1
+
+#### Scenario: White icon on a dark shape
+- **WHEN** a white icon lies on a black filled rectangle
+- **THEN** the icon is drawn white and can be seen on the rectangle
+
+#### Scenario: Icons together with other elements
+- **WHEN** an editor selects an icon and an arrow and chooses "Green" from the seven colours offered for them
+- **THEN** both become green
+
+### Requirement: Icons are checked and stored by the server
+Besides what it refuses for every element, the server SHALL refuse an icon whose name is not in the icon set the app ships, or whose colour is not one of the 15 colours of icons. It SHALL store an icon with its height equal to its width, and SHALL keep accepting names of icons that are later marked as deprecated.
+
+#### Scenario: Coloured icon survives closing
+- **WHEN** a person places a magenta "rocket-launch" icon, closes the board and opens it again
+- **THEN** the icon is a magenta rocket of the same size at the same place
+
+#### Scenario: Unknown icon name
+- **WHEN** a connection sends an icon named "no-such-icon"
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Unknown colour of an icon
+- **WHEN** a connection sends an icon in a colour that is no colour of icons, such as "turquoise"
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Icon that is not square
+- **WHEN** a connection sends an icon 40 wide and 60 high
+- **THEN** the server stores it 40 wide and 40 high
+
 ### Requirement: Sticky notes appear and disappear with motion
 
 A sticky note that is added to an open board SHALL pop in, growing from slightly smaller than its size with a small overshoot, within about a third of a second. A sticky note that is removed SHALL shrink away within about a quarter of a second. This SHALL hold for notes placed or deleted by the person, by undo or redo, and by others. Elements present when the board opens SHALL be shown at once.
@@ -752,6 +848,135 @@ Only elements that are at least partly in view SHALL be animated; others SHALL t
 
 - **WHEN** a person exports the board as an image while a note is gliding
 - **THEN** the image shows the note at its new place
+
+### Requirement: Heads at both ends of a line
+
+An editor SHALL be able to choose the head of the start and the head of the end of selected lines separately, each either none or one of the kinds of heads. The choice SHALL apply to all selected lines as one step that can be undone. A line SHALL show the chosen heads on the board, in the overview picture and in the exported image.
+
+#### Scenario: Head at the start
+
+- **WHEN** an editor selects an arrow with a head at its end and chooses an arrow for its start
+- **THEN** the line has a head at both ends
+
+#### Scenario: No head at all
+
+- **WHEN** an editor selects an arrow and chooses none for its end
+- **THEN** the line has no head and is called a line, not an arrow
+
+#### Scenario: Several lines selected
+
+- **WHEN** an editor selects two lines with different heads at their start and chooses a circle for the start
+- **THEN** both lines start with a circle, and one "Undo" brings back both heads they had
+
+#### Scenario: Heads in the export
+
+- **WHEN** a board holds a line with a diamond at its start and an open arrow at its end and is exported as an image
+- **THEN** the image shows the diamond and the open arrow
+
+### Requirement: Kinds of heads
+
+A head SHALL be one of: arrow (a filled triangle), open arrow, circle, diamond, bar or crow's foot. A head SHALL point along the line where it ends, have the line's colour, grow with the line's width and be drawn solid on any line style.
+
+#### Scenario: Head on a curved line
+
+- **WHEN** a curved line enters the left side of a shape with an arrow at its end
+- **THEN** the arrow points to the right, into the shape
+
+#### Scenario: Crow's foot
+
+- **WHEN** an editor chooses crow's foot for the end of a line docked at a shape
+- **THEN** three short strokes fan out from the line and meet the shape's outline
+
+#### Scenario: Head on a dashed line
+
+- **WHEN** a dashed line has a circle at its end
+- **THEN** the circle is drawn whole, not dashed
+
+### Requirement: Line style and width
+
+An editor SHALL be able to make selected lines solid, dashed or dotted, and thin, medium or thick. Medium SHALL be the width lines had before. The choice SHALL apply to all selected lines as one step that can be undone, and SHALL show on the board, in the overview picture and in the exported image.
+
+#### Scenario: Dashed line
+
+- **WHEN** an editor selects a line and chooses dashed
+- **THEN** the line is drawn in dashes, also around the corners of an elbow line
+
+#### Scenario: Dotted line
+
+- **WHEN** an editor selects a line and chooses dotted
+- **THEN** the line is drawn as a row of round dots
+
+#### Scenario: Thick arrow
+
+- **WHEN** an editor selects an arrow and chooses thick
+- **THEN** the line is drawn wider and its head is larger
+
+#### Scenario: Mixed selection
+
+- **WHEN** a solid and a dashed line are selected
+- **THEN** none of the three styles is shown as chosen
+
+### Requirement: Curved lines
+
+A curved line SHALL run as a smooth curve between its ends. It SHALL leave and enter a docked end at a right angle to that side. A free or loosely attached end SHALL leave horizontally or vertically, towards the other end. A curved line SHALL be selected by a click anywhere on it and SHALL follow its elements like any line.
+
+#### Scenario: Curve between two shapes
+
+- **WHEN** an arrow is docked at the right side of one shape and the top side of a shape below and to the right of it, and an editor switches it to curved
+- **THEN** the arrow leaves the first shape to the right, bends down and enters the second shape from above
+
+#### Scenario: Curve follows
+
+- **WHEN** an element at one end of a curved arrow is moved
+- **THEN** the curve is drawn anew between the same docking points
+
+#### Scenario: Selecting a curve
+
+- **WHEN** an editor clicks on the middle of a curved line
+- **THEN** the line is selected, and the handles of its ends are shown at its start and its end
+
+### Requirement: Line choices for the next line
+
+The heads with their kinds, the line style, the width and the form chosen last SHALL be kept on the device and SHALL apply to every new line, drawn with the arrow tool, from a docking point or with a connected copy. Before any choice a new line SHALL have no head at the start, an arrow at the end, and be solid, medium and straight. A form chosen before this change SHALL be kept.
+
+#### Scenario: Dotted arrow for the next arrow
+
+- **WHEN** an editor makes a line dotted with a circle at its start and then draws a new arrow
+- **THEN** the new arrow is dotted and starts with a circle, also after the board is opened again on that device
+
+#### Scenario: Before any choice
+
+- **WHEN** an editor on a device without a choice draws an arrow
+- **THEN** it is solid, medium and straight, with an arrow at its end only
+
+#### Scenario: Form chosen before
+
+- **WHEN** an editor had chosen elbow before this change and draws an arrow afterwards
+- **THEN** the arrow is an elbow arrow
+
+### Requirement: Line choices are checked and stored by the server
+
+The server SHALL store the kind of each head and the line style of a line, and SHALL refuse an unknown kind of head or an unknown line style. A line stored without a kind of head or a line style SHALL keep arrows as heads and be solid.
+
+#### Scenario: Styled line survives closing
+
+- **WHEN** a person adds a thick, dashed, curved line with a bar at its start and a crow's foot at its end, closes the board and opens it again
+- **THEN** the line is thick, dashed and curved, with the same heads
+
+#### Scenario: Unknown kind of head
+
+- **WHEN** a connection sends a line with a star as the kind of its end
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Unknown line style
+
+- **WHEN** a connection sends a line with the style wavy
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Lines from before keep their look
+
+- **WHEN** a board holds lines that were stored before lines had kinds of heads or a style
+- **THEN** they are drawn solid, in their width, with filled arrows where they had heads
 
 ### Requirement: Images on a board
 When images are available, an editor SHALL be able to put an image on a board by choosing a file with the "Image" button of the toolbar, by dropping image files onto the board, or by pasting an image from the clipboard. The image SHALL appear at its proportions, no larger than 640 on its longer side, and SHALL be selected. Viewers and instances without images SHALL not be offered this.

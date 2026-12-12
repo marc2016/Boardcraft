@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { image, line, note, pen, shape, text } from '@/test/elements'
+import { icon, image, line, note, pen, shape, text } from '@/test/elements'
 
 import {
   arrowHead,
   boundsOf,
   boxFrom,
+  curvedRoute,
   detachedFrom,
   dockPoint,
   elbowRoute,
   elementAt,
   grownToFitText,
+  headShape,
   hits,
   inProportion,
   intersects,
@@ -19,9 +21,11 @@ import {
   moved,
   normalized,
   outlinePoint,
+  pathLength,
   resized,
   strokePath,
   textLayout,
+  trimmedPath,
   union,
   type Point,
   type RouteEnd,
@@ -418,6 +422,125 @@ describe('elbow lines', () => {
   })
 })
 
+describe('curved lines', () => {
+  const a = note('a')
+  const b = note('b', { x: 300, y: 300 })
+  const curve = line('l', {
+    from: { x: 0, y: 0, element: 'a', side: 'right' },
+    to: { x: 0, y: 0, element: 'b', side: 'top' },
+    route: 'curved',
+  })
+  const scene = sceneOf(a, b)
+
+  it('run from docking point to docking point', () => {
+    const path = linePath(curve, scene)
+    expect(path[0]).toEqual({ x: 100, y: 50 })
+    expect(path[path.length - 1]).toEqual({ x: 350, y: 300 })
+  })
+
+  it('leave and enter docked ends at a right angle to the side', () => {
+    const path = linePath(curve, scene)
+    // Out of the right side: to the right, level.
+    expect(path[1].x).toBeGreaterThan(path[0].x)
+    expect(Math.abs(path[1].y - path[0].y)).toBeLessThan(
+      (path[1].x - path[0].x) / 4,
+    )
+    // Into the top side: downwards, from above.
+    const last = path[path.length - 1]
+    const before = path[path.length - 2]
+    expect(before.y).toBeLessThan(last.y)
+    expect(Math.abs(before.x - last.x)).toBeLessThan((last.y - before.y) / 4)
+  })
+
+  it('bend between free ends instead of running straight', () => {
+    const path = curvedRoute(
+      { point: { x: 0, y: 0 } },
+      { point: { x: 200, y: 100 } },
+    )
+    expect(path[1].y).toBeCloseTo(0, 0)
+    expect(path[path.length - 2].y).toBeCloseTo(100, 0)
+    expect(path[16]).toEqual({ x: 100, y: 50 })
+  })
+
+  it('are hit on the curve and not on the chord', () => {
+    const path = linePath(curve, scene)
+    expect(hits(curve, path[16], 4, scene)).toBe(true)
+    expect(hits(curve, { x: 225, y: 175 }, 4, scene)).toBe(false)
+  })
+
+  it('stay one point when both ends meet', () => {
+    expect(
+      curvedRoute({ point: { x: 5, y: 5 } }, { point: { x: 5, y: 5 } }),
+    ).toEqual([
+      { x: 5, y: 5 },
+      { x: 5, y: 5 },
+    ])
+  })
+})
+
+describe('trimming a path', () => {
+  const path = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+  ]
+
+  it('measures along every segment', () => {
+    expect(pathLength(path)).toBe(20)
+  })
+
+  it('cuts both ends along the path, across corners', () => {
+    expect(trimmedPath(path, 4, 15)).toEqual([
+      { x: 4, y: 0 },
+      { x: 5, y: 0 },
+    ])
+  })
+
+  it('leaves the path whole without cuts', () => {
+    expect(trimmedPath(path, 0, 0)).toEqual(path)
+  })
+})
+
+describe('heads', () => {
+  const from = { x: 0, y: 0 }
+  const tip = { x: 100, y: 0 }
+  const numbers = (d: string) => d.match(/-?[\d.]+(e-?\d+)?/g)!.map(Number)
+
+  it.each(['arrow', 'open', 'circle', 'diamond', 'bar', 'crowfoot'] as const)(
+    'draw a %s behind the tip, never beyond it',
+    (kind) => {
+      const head = headShape(kind, from, tip, 3)
+      const xs = numbers(head.d).filter((_, index) => index % 2 === 0)
+      expect(Math.max(...xs.filter(Number.isFinite))).toBeLessThanOrEqual(
+        100.0001,
+      )
+      expect(head.inset).toBeGreaterThan(0)
+    },
+  )
+
+  it('fill the closed kinds and stroke the open ones', () => {
+    expect(headShape('arrow', from, tip, 3).filled).toBe(true)
+    expect(headShape('circle', from, tip, 3).filled).toBe(true)
+    expect(headShape('diamond', from, tip, 3).filled).toBe(true)
+    expect(headShape('open', from, tip, 3).filled).toBe(false)
+    expect(headShape('bar', from, tip, 3).filled).toBe(false)
+    expect(headShape('crowfoot', from, tip, 3).filled).toBe(false)
+  })
+
+  it('grow with the width of the line', () => {
+    expect(headShape('diamond', from, tip, 6).inset).toBeGreaterThan(
+      headShape('diamond', from, tip, 2).inset,
+    )
+  })
+
+  it("give a crow's foot three prongs that end at the tip", () => {
+    const d = headShape('crowfoot', from, tip, 2).d
+    expect(d.match(/M/g)).toHaveLength(3)
+    const xs = numbers(d).filter((_, index) => index % 2 === 0)
+    expect(xs.filter((x) => Math.abs(x - 100) < 0.001)).toHaveLength(3)
+  })
+})
+
 describe('hitting', () => {
   it('finds a point on a box', () => {
     expect(hits(note('a'), { x: 50, y: 50 }, 4, nothing)).toBe(true)
@@ -522,6 +645,37 @@ describe('resizing', () => {
     ).toEqual([0, 0, 200, 50])
   })
 
+  it('keeps an icon square when its right side is dragged', () => {
+    const alone = icon('i', { x: 10, y: 20, w: 48, h: 48 })
+    const box = { x: 10, y: 20, w: 48, h: 48 }
+    expect(resized(alone, box, { ...box, w: 96 }, nothing).data).toMatchObject({
+      x: 10,
+      y: 20,
+      w: 96,
+      h: 96,
+    })
+    expect(
+      resized(alone, box, { x: 10, y: 20, w: 60, h: 80 }, nothing).data,
+    ).toMatchObject({ w: 80, h: 80 })
+  })
+
+  it('keeps an icon square and in its place inside a larger selection', () => {
+    // A selection of a shape (0..100) and an icon (50..100), made twice as wide.
+    const inside = icon('i', { x: 50, y: 50, w: 50, h: 50 })
+    const stretched = resized(inside, from, to, nothing).data
+    expect(stretched.w).toBe(stretched.h)
+    expect(stretched.w).toBe(25)
+    // Its centre (75, 75) is mapped like any point: to (150, 37.5).
+    expect(stretched.x + stretched.w / 2).toBeCloseTo(150)
+    expect(stretched.y + stretched.h / 2).toBeCloseTo(37.5)
+  })
+
+  it('never makes an icon smaller than the smallest size', () => {
+    const box = { x: 0, y: 0, w: 48, h: 48 }
+    const tiny = resized(icon('i'), box, { x: 0, y: 0, w: 2, h: 2 }, nothing)
+    expect(tiny.data).toMatchObject({ w: 12, h: 12 })
+  })
+
   it('moves the free ends of a line and leaves attached ends alone', () => {
     const a = note('n', { x: -200, y: 0 })
     const arrow = line('a', {
@@ -531,6 +685,32 @@ describe('resizing', () => {
     const stretched = resized(arrow, from, to, sceneOf(a))
     expect(stretched.data.from).toEqual(arrow.data.from)
     expect(stretched.data.to).toEqual({ x: 200, y: 50 })
+  })
+})
+
+describe('icons', () => {
+  it('are hit anywhere in their box and moved like boxes', () => {
+    const element = icon('i', { x: 0, y: 0, w: 48, h: 48 })
+    expect(hits(element, { x: 24, y: 24 }, 0, nothing)).toBe(true)
+    expect(hits(element, { x: 60, y: 24 }, 0, nothing)).toBe(false)
+    expect(boundsOf(element, nothing)).toEqual({ x: 0, y: 0, w: 48, h: 48 })
+    expect(moved(element, 5, 6).data).toMatchObject({ x: 5, y: 6 })
+  })
+
+  it('have docking points in the middle of their sides, which arrows follow', () => {
+    const element = icon('i', { x: 100, y: 0, w: 48, h: 48 })
+    expect(dockPoint(element, 'left', nothing)).toEqual({ x: 100, y: 24 })
+    const arrow = line('a', {
+      from: { x: 0, y: 24 },
+      to: { x: 100, y: 24, element: 'i', side: 'left' },
+    })
+    const larger = resized(
+      element,
+      { x: 100, y: 0, w: 48, h: 48 },
+      { x: 100, y: 0, w: 96, h: 96 },
+      nothing,
+    )
+    expect(lineEnds(arrow, sceneOf(larger))[1]).toEqual({ x: 100, y: 48 })
   })
 })
 

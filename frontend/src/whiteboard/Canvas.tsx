@@ -17,6 +17,7 @@ import {
   newShape,
   newText,
   placedAt,
+  placeIcon,
   placeNote,
   placeShape,
 } from './actions'
@@ -50,9 +51,9 @@ import {
   type Scene,
 } from './geometry'
 import {
+  hasText,
   inOrder,
   isAttachable,
-  isBox,
   MIN_SIZE,
   newId,
   PEN_WIDTHS,
@@ -875,6 +876,7 @@ export function Canvas() {
           break
         case 'note':
         case 'text':
+        case 'icon':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -1136,7 +1138,7 @@ export function Canvas() {
         const line = newLine(
           current.from,
           store.get(current.id)?.z ?? store.top(),
-          store.lineRoute,
+          store.lineStyle,
         )
         store.set({
           ...line,
@@ -1250,6 +1252,10 @@ export function Canvas() {
           const snap = event.altKey ? undefined : gridPlacement(store)
           if (store.tool === 'note') {
             placeNote(store, point, store.noteColor, snap)
+          } else if (store.tool === 'icon') {
+            if (!placeIcon(store, point, snap)) {
+              store.announce('Choose an icon in the picker first')
+            }
           } else if (store.tool === 'text') {
             const text = newText(point, store.top(), snap)
             store.startEditing(text.id, text)
@@ -1290,7 +1296,7 @@ export function Canvas() {
     const before = lastTap.current
     if (
       hit !== undefined &&
-      isBox(hit) &&
+      hasText(hit) &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -1338,7 +1344,7 @@ export function Canvas() {
       HIT_TOLERANCE / store.view.zoom,
       store.scene,
     )
-    if (hit !== undefined && isBox(hit)) {
+    if (hit !== undefined && hasText(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
     }

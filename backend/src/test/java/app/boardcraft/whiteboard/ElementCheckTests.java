@@ -82,7 +82,40 @@ class ElementCheckTests {
         refused("line", "{'from':{'x':0,'y':0,'element':'" + ID + "','side':3},'to':{'x':5,'y':5},"
                 + "'color':'ink','width':2,'startHead':false,'endHead':true}");
         refused("line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},"
-                + "'color':'ink','width':2,'startHead':false,'endHead':true,'route':'curved'}");
+                + "'color':'ink','width':2,'startHead':false,'endHead':true,'route':'wavy'}");
+    }
+
+    @Test
+    void keepsTheKindsOfHeadsTheStyleAndTheCurvedForm() {
+        Incoming line = check("line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':6,"
+                + "'startHead':true,'endHead':true,'startKind':'bar','endKind':'crowfoot','dash':'dashed',"
+                + "'route':'curved'}");
+
+        assertThat(line.data().get("startKind").stringValue()).isEqualTo("bar");
+        assertThat(line.data().get("endKind").stringValue()).isEqualTo("crowfoot");
+        assertThat(line.data().get("dash").stringValue()).isEqualTo("dashed");
+        assertThat(line.data().get("route").stringValue()).isEqualTo("curved");
+    }
+
+    @Test
+    void aLineFromBeforeIsSolidWithArrows() {
+        Incoming line = check("line",
+                "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':3,'startHead':true,'endHead':true,"
+                        + "'dash':null}");
+
+        assertThat(line.data().get("startKind").stringValue()).isEqualTo("arrow");
+        assertThat(line.data().get("endKind").stringValue()).isEqualTo("arrow");
+        assertThat(line.data().get("dash").stringValue()).isEqualTo("solid");
+    }
+
+    @Test
+    void refusesAnUnknownKindOfHeadOrStyle() {
+        String line = "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':true,"
+                + "'endHead':true,";
+        refused("line", line + "'endKind':'star'}");
+        refused("line", line + "'startKind':1}");
+        refused("line", line + "'dash':'wavy'}");
+        refused("line", line + "'dash':true}");
     }
 
     @Test
@@ -125,6 +158,43 @@ class ElementCheckTests {
                 + "'color':'magenta','width':2,'startHead':false,'endHead':true}");
         refused("text", "{'x':0,'y':0,'w':200,'color':'magenta','size':'l','text':'Title'}");
         refused("pen", "{'points':[0,0,5,5],'color':'white','width':4}");
+    }
+
+    @Test
+    void anIconIsAKnownIconInAShapeColour() {
+        Incoming icon = check("icon",
+                "{'x':10,'y':20,'w':48,'h':48,'icon':'rocket-launch','color':'magenta','text':'x','fill':true}");
+
+        assertThat(icon.type()).isEqualTo("icon");
+        assertThat(icon.data().toString()).isEqualTo(
+                "{\"x\":10.0,\"y\":20.0,\"w\":48.0,\"h\":48.0,\"icon\":\"rocket-launch\",\"color\":\"magenta\"}");
+    }
+
+    @Test
+    void anIconIsKeptSquare() {
+        Incoming icon = check("icon", "{'x':0,'y':0,'w':40,'h':60,'icon':'server','color':'ink'}");
+
+        assertThat(icon.data().get("w").doubleValue()).isEqualTo(40);
+        assertThat(icon.data().get("h").doubleValue()).isEqualTo(40);
+    }
+
+    @Test
+    void refusesAnUnknownIconOrColour() {
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'no-such-icon','color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'turquoise'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'yellow-note'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':7,'color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'icon':'server','color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'" + "a".repeat(100) + "','color':'ink'}");
+    }
+
+    @Test
+    void knowsTheWholeIconSet() {
+        // Deprecated icons and logos stay valid; the picker merely does not offer them.
+        assertThat(IconNames.count()).isGreaterThan(7000);
+        assertThat(IconNames.contains("lightbulb-outline")).isTrue();
+        assertThat(IconNames.contains("github")).isTrue();
     }
 
     @Test

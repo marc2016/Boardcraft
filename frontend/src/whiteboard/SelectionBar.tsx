@@ -2,14 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
-  mdiArrowRightThin,
-  mdiArrowTopRightThin,
   mdiContentDuplicate,
   mdiEmoticonHappyOutline,
   mdiFormatSize,
   mdiPaletteOutline,
   mdiSelectionMultiple,
-  mdiSubdirectoryArrowRight,
   mdiTextBoxEditOutline,
   mdiTrashCanOutline,
 } from '@mdi/js'
@@ -34,13 +31,12 @@ import {
   deleteSelection,
   duplicateSelection,
   sendToBack,
-  setRoute,
-  toggleArrowhead,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
+import { HeadPicker, LinePicker } from './LineOptions'
 import { toggleReaction } from './reactions'
 import type { BoardStore } from './store'
 import {
@@ -50,12 +46,11 @@ import {
   REACTION_EMOJI,
   REACTION_NAMES,
   REACTIONS,
-  ROUTE_NAMES,
-  routeOf,
-  isBox,
+  hasText,
   type InkColor,
   type NoteColor,
 } from './model'
+import { IconPalette } from './IconPalette'
 import { ShapePalette } from './ShapePalette'
 
 /** The space kept free around the bar: towards the selection, and towards the islands at the top. */
@@ -138,6 +133,7 @@ export function SelectionBar() {
   const shapes = selected.filter((element) => element.type === 'shape')
   const lines = selected.filter((element) => element.type === 'line')
   const texts = selected.filter((element) => element.type === 'text')
+  const icons = selected.filter((element) => element.type === 'icon')
 
   return (
     <Island
@@ -147,7 +143,20 @@ export function SelectionBar() {
       data-slot="selection-bar"
       style={{ left, top }}
     >
-      {shapes.length === selected.length ? (
+      {icons.length === selected.length ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <IconButton icon={mdiPaletteOutline} name="Colour" />
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            aria-label="Colour of the icon"
+            data-slot="icon-palette"
+          >
+            <IconPalette />
+          </PopoverContent>
+        </Popover>
+      ) : shapes.length === selected.length ? (
         <Popover>
           <PopoverTrigger asChild>
             <IconButton icon={mdiPaletteOutline} name="Colour" />
@@ -188,27 +197,12 @@ export function SelectionBar() {
         </DropdownMenu>
       )}
       {lines.length > 0 && (
-        <IconButton
-          icon={mdiArrowRightThin}
-          name="Arrowhead"
-          pressed={lines.every((line) => line.data.endHead)}
-          onClick={() => toggleArrowhead(store)}
-        />
+        <>
+          <HeadPicker lines={lines} end="start" />
+          <HeadPicker lines={lines} end="end" />
+          <LinePicker lines={lines} />
+        </>
       )}
-      {lines.length > 0 &&
-        (['straight', 'elbow'] as const).map((route) => (
-          <IconButton
-            key={route}
-            icon={
-              route === 'straight'
-                ? mdiArrowTopRightThin
-                : mdiSubdirectoryArrowRight
-            }
-            name={ROUTE_NAMES[route]}
-            pressed={lines.every((line) => routeOf(line) === route)}
-            onClick={() => setRoute(store, route)}
-          />
-        ))}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}
@@ -280,7 +274,7 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
 function TouchActions({ store }: { store: BoardStore }) {
   const selected = store.selected()
   const box =
-    selected.length === 1 && isBox(selected[0]) ? selected[0] : undefined
+    selected.length === 1 && hasText(selected[0]) ? selected[0] : undefined
   return (
     <>
       {box !== undefined && (
