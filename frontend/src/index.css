@@ -328,6 +328,20 @@
         opacity 200ms ease,
         filter 200ms ease;
     }
+
+    /*
+     * The folded corner. Its middle is the middle of the fold line, so a
+     * squeeze across the diagonal turns the flap up off the paper.
+     */
+    & .note-fold-back,
+    & .note-fold-shadow {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition:
+        transform 360ms var(--ease-spring),
+        opacity 200ms ease,
+        filter 200ms ease;
+    }
   }
 
   & [data-type='note'][data-lifted] {
@@ -338,6 +352,22 @@
       transform: translate(3px, 9px) scale(1.04);
       filter: blur(4px);
       opacity: 0.9;
+      transition:
+        transform 150ms ease-out,
+        opacity 150ms ease-out,
+        filter 150ms ease-out;
+    }
+
+    /* Picked up, the folded corner lifts off the paper and casts a softer, longer shadow. */
+    & .note-fold-back {
+      transform: rotate(45deg) scaleX(0.55) rotate(-45deg);
+      transition: transform 150ms ease-out;
+    }
+
+    & .note-fold-shadow {
+      transform: translate(-2px, -2px) scale(1.15);
+      filter: blur(1.5px);
+      opacity: 0.85;
       transition:
         transform 150ms ease-out,
         opacity 150ms ease-out,
@@ -379,7 +409,9 @@
     & [data-type='note'][data-lifted] {
       transform: none;
 
-      & .note-shadow {
+      & .note-shadow,
+      & .note-fold-back,
+      & .note-fold-shadow {
         transform: none;
         filter: none;
         opacity: 1;

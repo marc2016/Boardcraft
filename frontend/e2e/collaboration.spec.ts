@@ -260,10 +260,10 @@ test.describe('two people on one board', () => {
           const samples: number[] = []
           const start = performance.now()
           const tick = () => {
-            const paper = document.querySelector(
+            const paper = document.querySelector<SVGGraphicsElement>(
               '[data-element="n1"] .note-paper',
             )
-            samples.push(Number(paper?.getAttribute('x')))
+            samples.push(paper?.getBBox().x ?? Number.NaN)
             if (performance.now() - start < 1500) {
               requestAnimationFrame(tick)
             } else {
