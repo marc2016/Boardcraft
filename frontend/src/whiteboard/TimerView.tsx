@@ -1,17 +1,15 @@
+import { mdiTimerOutline } from '@mdi/js'
 import { useContext } from 'react'
 
 import type { Rgb } from './contrast'
-import {
-  SHAPE_COLORS,
-  TEXT_COLOR,
-  shapeBackground,
-  type TimerElement,
-} from './model'
+import { TEXT_COLOR, shapeBackground, type TimerElement } from './model'
 import { FONT_FAMILY } from './text'
 import {
   LETTER,
   LiveTimers,
   TIMER_END_COLOR,
+  TIMER_RADIUS,
+  timerAccent,
   timerLayout,
   useTimerReading,
 } from './timerReading'
@@ -26,38 +24,61 @@ function css([r, g, b]: Rgb): string {
   return `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`
 }
 
+/** The grey of a paused timer's chip and bar. */
+const PAUSED_COLOR = '#9ca3af'
+
 /**
- * A timer as SVG: a box in a pale tint of its colour with an outline in that
- * colour, the label at the top and the time large below it. Only the time
- * changes every second, in a part of its own, so that the element stays still.
+ * A timer as SVG: a raised card like a sticky note, in a pale tint of its
+ * colour, with an icon and the label at the top, the time large below it and,
+ * for a started countdown, a bar of the time left. Only the time and the bar
+ * change every second, in parts of their own, so that the element stays still.
  */
 export function TimerBody({ element }: { element: TimerElement }) {
   const store = useContext(LiveTimers)
   const reading = useTimerReading(store, element)
   const { x, y, w, h, color, label } = element.data
   const layout = timerLayout(element, reading.time)
+  const accent = timerAccent(element)
   const ended = reading.status === 'ended'
-  const status =
-    reading.status === 'ended'
-      ? "Time's up"
-      : reading.status === 'paused'
-        ? 'Paused'
-        : null
-  const statusWidth =
-    status === null ? 0 : status.length * layout.labelSize * LETTER * 0.9 + 8
+  const paused = reading.status === 'paused'
+  const status = ended ? "Time's up" : paused ? 'Paused' : null
+  const chipSize = layout.labelSize * 0.72
+  const chipHeight = chipSize * 1.6
+  const chipWidth =
+    status === null ? 0 : status.length * chipSize * LETTER + chipSize * 1.4
+  const { bar } = layout
   return (
     <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={TIMER_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
       <rect
         x={x}
         y={y}
         width={w}
         height={h}
-        rx={10}
+        rx={TIMER_RADIUS}
         fill={css(shapeBackground(color, 20))}
-        stroke={ended ? TIMER_END_COLOR : SHAPE_COLORS[color].stroke}
-        strokeWidth={ended ? 4 : 2}
-        className={ended ? 'timer-ended' : undefined}
       />
+      {layout.iconSize > 0 && (
+        <svg
+          data-slot="timer-icon"
+          x={layout.iconX}
+          y={layout.iconY}
+          width={layout.iconSize}
+          height={layout.iconSize}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d={mdiTimerOutline} fill={ended ? TIMER_END_COLOR : accent} />
+        </svg>
+      )}
       {label.trim() !== '' && (
         <text
           data-slot="timer-label"
@@ -71,24 +92,35 @@ export function TimerBody({ element }: { element: TimerElement }) {
         >
           {cut(
             label.trim(),
-            layout.labelRight - layout.labelX - statusWidth,
+            layout.labelRight -
+              layout.labelX -
+              (status === null ? 0 : chipWidth + 6),
             layout.labelSize,
           )}
         </text>
       )}
       {status !== null && (
-        <text
-          data-slot="timer-status"
-          x={layout.labelRight}
-          y={layout.labelBaseline}
-          textAnchor="end"
-          fontFamily={FONT_FAMILY}
-          fontSize={layout.labelSize * 0.8}
-          fontWeight={600}
-          fill={ended ? TIMER_END_COLOR : '#4b5563'}
-        >
-          {status}
-        </text>
+        <g data-slot="timer-status">
+          <rect
+            x={layout.labelRight - chipWidth}
+            y={layout.labelBaseline - layout.labelSize * 0.45 - chipHeight / 2}
+            width={chipWidth}
+            height={chipHeight}
+            rx={chipHeight / 2}
+            fill={ended ? TIMER_END_COLOR : 'rgb(17 24 39 / 0.08)'}
+          />
+          <text
+            x={layout.labelRight - chipWidth / 2}
+            y={layout.labelBaseline - layout.labelSize * 0.45 + chipSize * 0.36}
+            textAnchor="middle"
+            fontFamily={FONT_FAMILY}
+            fontSize={chipSize}
+            fontWeight={600}
+            fill={ended ? '#ffffff' : '#4b5563'}
+          >
+            {status}
+          </text>
+        </g>
       )}
       <text
         data-slot="timer-time"
@@ -100,11 +132,50 @@ export function TimerBody({ element }: { element: TimerElement }) {
         fontSize={layout.timeSize}
         fontWeight={700}
         fill={ended ? TIMER_END_COLOR : TEXT_COLOR}
-        fillOpacity={reading.status === 'paused' ? 0.55 : undefined}
+        fillOpacity={paused ? 0.55 : undefined}
         style={{ fontVariantNumeric: 'tabular-nums' }}
       >
         {reading.time}
       </text>
+      {reading.progress !== null && bar.w > 0 && (
+        <g
+          data-slot="timer-progress"
+          data-progress={reading.progress.toFixed(3)}
+        >
+          <rect
+            x={bar.x}
+            y={bar.y}
+            width={bar.w}
+            height={bar.h}
+            rx={bar.h / 2}
+            fill={ended ? TIMER_END_COLOR : 'rgb(17 24 39 / 0.08)'}
+          />
+          {!ended && reading.progress > 0 && (
+            <rect
+              x={bar.x}
+              y={bar.y}
+              width={Math.max(bar.h, bar.w * reading.progress)}
+              height={bar.h}
+              rx={bar.h / 2}
+              fill={paused ? PAUSED_COLOR : accent}
+            />
+          )}
+        </g>
+      )}
+      {ended && (
+        <rect
+          data-slot="timer-end"
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={TIMER_RADIUS}
+          fill="none"
+          stroke={TIMER_END_COLOR}
+          strokeWidth={3}
+          className="timer-ended"
+        />
+      )}
     </>
   )
 }

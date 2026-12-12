@@ -22,7 +22,7 @@ An editor SHALL be able to place timer elements on a board. A timer SHALL be a b
 - **THEN** the timer is gone for everybody
 
 ### Requirement: What a timer shows
-A timer SHALL show its label at the top and below it, large and in figures of equal width, the time: the set time of a countdown that was not started, the time left of a started countdown, or the time elapsed of a stopwatch, as `m:ss`, from an hour as `h:mm:ss`. A paused timer SHALL be marked as paused. The box SHALL be drawn in a pale tint of its colour with an outline in that colour, and its text SHALL be dark.
+A timer SHALL show its label at the top and below it, large and in figures of equal width, the time: the set time of a countdown that was not started, the time left of a started countdown, or the time elapsed of a stopwatch, as `m:ss`, from an hour as `h:mm:ss`. A paused timer SHALL be marked as paused. Its text SHALL be dark.
 
 #### Scenario: Countdown not started
 - **WHEN** a countdown set to 10 minutes with the label "Group A" lies on the board
@@ -119,11 +119,11 @@ Starting, pausing, resuming, resetting and adding a minute SHALL NOT be undo ste
 - **THEN** the board's "last worked on" stays as it was
 
 ### Requirement: The end of a countdown element
-When a countdown element reaches its end, it SHALL show `0:00` and "Time's up" in an end colour, and every browser that has the board open and saw it running SHALL play the end sound once, unless the person muted it. The end SHALL be told by the server, so that it is heard also in a tab in the background. With reduced motion the end signal SHALL not pulse. A stopwatch SHALL have no end.
+When a countdown element reaches its end, it SHALL show `0:00` and "Time's up" in the end colour, the same red as the end of the board timer, and every browser that has the board open and saw it running SHALL play the end sound once, unless the person muted it. The end SHALL be told by the server, so that it is heard also in a tab in the background. With reduced motion the end signal SHALL not pulse. A stopwatch SHALL have no end.
 
 #### Scenario: Countdown runs out
 - **WHEN** a countdown element reaches 0:00
-- **THEN** everybody sees "Time's up" on it and hears the end sound once
+- **THEN** everybody sees "Time's up" on it in the end colour, its edge turns red, and everybody hears the end sound once
 
 #### Scenario: Muted
 - **WHEN** a person muted the timer sound and a countdown element runs out
@@ -165,3 +165,32 @@ Besides what it refuses for every element, the server SHALL refuse a timer whose
 #### Scenario: Deleted and brought back
 - **WHEN** an editor deletes a running timer and activates "Undo"
 - **THEN** the timer is back for everybody, showing its set time without running
+
+### Requirement: A timer looks like a board object
+A timer SHALL be drawn as a raised card like a sticky note: without an outline, with a soft shadow, with rounded corners, filled white or in a pale tint of its colour. Its header SHALL show a timer icon in the timer's accent colour before the label; "Paused" and "Time's up" SHALL be shown as a small chip at the end of the header.
+
+#### Scenario: A timer next to a note
+- **WHEN** a white timer lies next to a sticky note
+- **THEN** it has no grey outline and casts a shadow like the note
+
+#### Scenario: Paused chip
+- **WHEN** a timer is paused
+- **THEN** its header shows a "Paused" chip and its time is faded
+
+### Requirement: Progress of a countdown
+A started countdown element SHALL show a slim bar whose filled part is the share of its time that is left: in its accent colour while it runs, grey while it is paused, and full in the end colour once it has ended. A countdown that was not started and a stopwatch SHALL show no bar, nor shall pictures of the board.
+
+#### Scenario: Half the time left
+- **WHEN** a countdown set to 4:00 runs at 2:00
+- **THEN** about half of its bar is filled in its accent colour
+
+#### Scenario: Stopwatch
+- **WHEN** a stopwatch runs
+- **THEN** it shows no bar
+
+### Requirement: Buttons on a timer match the islands
+The buttons on a timer SHALL look like the buttons of the islands: of one height, without their own outline, quiet until pointed at, and the button that starts or resumes the timer filled in the primary colour.
+
+#### Scenario: Set countdown
+- **WHEN** an editor looks at a countdown that was not started
+- **THEN** its start button is filled in the primary colour and its sound button is a quiet icon button of the same height

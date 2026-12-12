@@ -83,6 +83,7 @@ function Controls({ timer }: { timer: TimerElement }) {
         <>
           <Control
             name={`${toggle.name} ${label}`}
+            primary={toggle.action !== 'pause'}
             onClick={() => command(toggle.action)}
           >
             <Icon path={toggle.icon} className="size-4" />
@@ -116,12 +117,15 @@ function Controls({ timer }: { timer: TimerElement }) {
 function Control({
   name,
   pressed,
+  primary = false,
   onClick,
   className,
   children,
 }: {
   name: string
   pressed?: boolean
+  /** The button that starts or resumes the timer, filled like the main action of a dialog. */
+  primary?: boolean
   onClick: () => void
   className?: string
   children: ReactNode
@@ -133,7 +137,10 @@ function Control({
       aria-pressed={pressed}
       title={name}
       className={cn(
-        'pointer-events-auto flex h-6 min-w-6 items-center justify-center rounded-full border border-black/10 bg-white/90 px-1.5 text-xs leading-none font-semibold text-gray-900 shadow-sm outline-none select-none hover:bg-white focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        'pointer-events-auto flex h-7 min-w-7 items-center justify-center rounded-md px-1.5 text-xs leading-none font-semibold outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        primary
+          ? 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90'
+          : 'text-gray-700 hover:bg-black/5 hover:text-gray-900',
         className,
       )}
       onPointerDown={(event) => {

@@ -41,6 +41,7 @@ import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.BoardChanged;
 import app.boardcraft.boards.Boards;
 import app.boardcraft.boards.Role;
+import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.images.BoardImages;
 import app.boardcraft.web.ApiException;
 import app.boardcraft.whiteboard.BoardTimers.BoardTimer;
@@ -110,10 +111,16 @@ public class BoardRooms {
 
     private final Clock clock;
 
+    private final NoteInboxes inboxes;
+
+    private final BoardcraftSettings settings;
+
     BoardRooms(BoardElements elements, ElementReactions reactions, ElementParkings parkings, BoardTimers timers,
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
-            Clock clock, BoardImages images) {
+            Clock clock, BoardImages images, NoteInboxes inboxes, BoardcraftSettings settings) {
+        this.inboxes = inboxes;
+        this.settings = settings;
         this.elementTimers = elementTimers;
         this.images = images;
         this.elements = elements;
@@ -184,10 +191,15 @@ public class BoardRooms {
         /** The runs of timer elements whose end everybody was told of. */
         private final Set<UUID> elementEndsTold = new HashSet<>();
 
-        private Room(UUID boardId, Set<UUID> live, BoardTimer timer, List<ElementTimer> elementTimers, Instant now) {
+        /** When each open note inbox closes, by element, as stored. */
+        private final Map<UUID, Instant> openInboxes = new HashMap<>();
+
+        private Room(UUID boardId, Set<UUID> live, BoardTimer timer, List<ElementTimer> elementTimers,
+                List<NoteInboxes.Open> inboxes, Instant now) {
             this.boardId = boardId;
             this.live = live;
             this.timer = timer;
+            inboxes.forEach((inbox) -> this.openInboxes.put(inbox.elementId(), inbox.closesAt()));
             // A timer that ran out while nobody was here needs no telling: nobody saw it run.
             if (timer != null && timer.countdown().ended(now)) {
                 this.endTold = timer.countdown().run();
@@ -221,8 +233,7 @@ public class BoardRooms {
         // The room's lock is never taken while the map is held, so that leaving
         // (room first, then map) cannot block against joining.
         while (true) {
-            Room room = this.rooms.computeIfAbsent(boardId, (id) -> new Room(id, this.elements.idsOf(id),
-                    this.timers.of(id).orElse(null), this.elementTimers.of(id), this.clock.instant()));
+            Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
             synchronized (room) {
                 if (room.closed) {
                     continue;
@@ -235,6 +246,11 @@ public class BoardRooms {
                 return connection;
             }
         }
+    }
+
+    private Room newRoom(UUID boardId) {
+        return new Room(boardId, this.elements.idsOf(boardId), this.timers.of(boardId).orElse(null),
+                this.elementTimers.of(boardId), this.inboxes.of(boardId), this.clock.instant());
     }
 
     void leave(Connection connection) {
@@ -301,6 +317,7 @@ public class BoardRooms {
                 case "unpark-all" -> unparkAll(room, connection, seq, message);
                 case "timer" -> timer(room, connection, seq, message);
                 case "todo" -> todo(room, connection, seq, message);
+                case "inbox" -> inbox(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
                 default -> refuse(connection, seq, "invalid_message");
             }
@@ -839,6 +856,7 @@ public class BoardRooms {
                 Instant now = this.clock.instant();
                 if (!room.closed) {
                     tellElementTimerEnds(room, now);
+                    closeEndedInboxes(room, now);
                 }
                 if (room.closed || timer == null || !timer.countdown().ended(now)) {
                     continue;
@@ -864,6 +882,158 @@ public class BoardRooms {
         }
     }
 
+    // ---- Note inboxes ------------------------------------------------------------------
+
+    /** How long an inbox can be opened for, in minutes. */
+    static final Set<Integer> INBOX_MINUTES = Set.of(30, 120, 1440);
+
+    /** The most notes an inbox takes in one opening. */
+    static final int MOST_GUEST_NOTES = 300;
+
+    /** Why a note from a guest was not added. */
+    public enum GuestNote {
+        ADDED, CLOSED, FULL, BOARD_FULL
+    }
+
+    /**
+     * Opens a note inbox for guests with a new link, or closes it. Editors and
+     * the owner may. Everybody on the board is told, with the link while open.
+     */
+    private void inbox(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID element = uuid(message.get("element"));
+        JsonNode open = message.get("open");
+        boolean opening = open != null && open.isIntegralNumber() && INBOX_MINUTES.contains(open.intValue());
+        if (element == null || !(opening || (open != null && open.isBoolean() && !open.booleanValue()))) {
+            throw new Refused("invalid_inbox");
+        }
+        synchronized (room) {
+            if (!room.live.contains(element) || !"inbox".equals(this.elements.typeOf(room.boardId, element))) {
+                throw new Refused("invalid_inbox");
+            }
+            if (opening) {
+                NoteInboxes.Open opened = this.inboxes.open(room.boardId, element, connection.accountId,
+                        Duration.ofMinutes(open.intValue()));
+                room.openInboxes.put(element, opened.closesAt());
+                sendToAll(room, inboxMessage(element, opened, connection, seq));
+            }
+            else {
+                this.inboxes.close(room.boardId, List.of(element));
+                room.openInboxes.remove(element);
+                sendToAll(room, inboxMessage(element, null, connection, seq));
+            }
+        }
+    }
+
+    /** Closes the inboxes of the room whose time ran out and tells everybody. The lock is held. */
+    private void closeEndedInboxes(Room room, Instant now) {
+        List<UUID> ended = room.openInboxes.entrySet()
+            .stream()
+            .filter((entry) -> !entry.getValue().isAfter(now))
+            .map(Map.Entry::getKey)
+            .toList();
+        if (ended.isEmpty()) {
+            return;
+        }
+        this.inboxes.close(room.boardId, ended);
+        ended.forEach((element) -> {
+            room.openInboxes.remove(element);
+            sendToAll(room, inboxMessage(element, null, null, null));
+        });
+    }
+
+    /**
+     * Adds a sticky note from a guest to the landing zone of an open inbox: in
+     * the first free cell, the inbox growing by a row when none is free, on top
+     * of everything. Everybody on the board sees it at once. Works also when
+     * nobody has the board open.
+     */
+    public GuestNote addGuestNote(NoteInboxes.Open inbox, String color, String text, String guest) {
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(inbox.boardId(), this::newRoom);
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                try {
+                    return addGuestNote(room, inbox, color, text, guest);
+                }
+                finally {
+                    // A room that was made only for this note is given up again.
+                    if (room.connections.isEmpty()) {
+                        room.closed = true;
+                        this.rooms.remove(inbox.boardId(), room);
+                    }
+                }
+            }
+        }
+    }
+
+    private GuestNote addGuestNote(Room room, NoteInboxes.Open inbox, String color, String text, String guest) {
+        Element element = this.elements.find(room.boardId, inbox.elementId());
+        if (element == null || !"inbox".equals(element.type())) {
+            return GuestNote.CLOSED;
+        }
+        if (room.live.size() + 2 > MAX_ELEMENTS) {
+            return GuestNote.BOARD_FULL;
+        }
+        if (!this.inboxes.receive(inbox.token(), MOST_GUEST_NOTES)) {
+            return this.inboxes.byToken(inbox.token()).isPresent() ? GuestNote.FULL : GuestNote.CLOSED;
+        }
+        ObjectNode data = element.data();
+        InboxGrid.Box box = new InboxGrid.Box(data.get("x").doubleValue(), data.get("y").doubleValue(),
+                data.get("w").doubleValue(), data.get("h").doubleValue());
+        InboxGrid.Box zone = new InboxGrid.Box(box.x(), box.y() + InboxGrid.HEADER, box.w(),
+                box.h() - InboxGrid.HEADER);
+        InboxGrid.Place place = InboxGrid.place(box, this.elements.notesIn(room.boardId, zone));
+        List<Incoming> incoming = new ArrayList<>();
+        if (place.inboxHeight() > box.h()) {
+            ObjectNode taller = data.deepCopy();
+            taller.put("h", place.inboxHeight());
+            incoming.add(new Incoming(element.id(), element.type(), element.z(), taller, false, null));
+        }
+        ObjectNode note = JSON.createObjectNode()
+            .put("x", place.x())
+            .put("y", place.y())
+            .put("w", InboxGrid.CELL)
+            .put("h", InboxGrid.CELL)
+            .put("color", color)
+            .put("text", text);
+        if (guest != null && !guest.isBlank()) {
+            note.put("guest", guest.strip());
+        }
+        incoming.add(ElementCheck.check(JSON.createObjectNode()
+            .put("id", UUID.randomUUID().toString())
+            .put("type", "note")
+            .put("z", this.elements.topZ(room.boardId) + 1)
+            .set("data", note)));
+        List<Element> stored = this.elements.put(room.boardId, null, incoming);
+        stored.forEach((one) -> room.live.add(one.id()));
+        ObjectNode message = message("elements").put("by", "guest");
+        ArrayNode list = message.putArray("elements");
+        stored.forEach((one) -> list.add(json(one)));
+        sendToAll(room, message);
+        return GuestNote.ADDED;
+    }
+
+    /** Whether an inbox is open, with its link and closing time, or closed for null. */
+    private ObjectNode inboxMessage(UUID element, NoteInboxes.Open open, Connection by, Long seq) {
+        ObjectNode message = message("inbox").put("element", element.toString());
+        if (by != null) {
+            message.put("by", by.id);
+        }
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        return open == null ? message.put("open", false) : putInbox(message, open);
+    }
+
+    private ObjectNode putInbox(ObjectNode node, NoteInboxes.Open open) {
+        return node.put("open", true)
+            .put("url", this.settings.link("/g/" + open.token()))
+            .put("closesAt", open.closesAt().toEpochMilli());
+    }
+
     private void delete(Room room, Connection connection, Long seq, JsonNode list) {
         requireEditor(connection);
         List<UUID> ids = ids(list);
@@ -877,7 +1047,15 @@ public class BoardRooms {
                 .toList();
             this.elementTimers.delete(room.boardId, stopped);
             stopped.forEach(room.elementTimers::remove);
+            // An inbox that goes ends its link; brought back by "Undo", it is closed.
+            List<UUID> closed = tombstones.stream()
+                .map(Element::id)
+                .filter(room.openInboxes::containsKey)
+                .toList();
+            this.inboxes.close(room.boardId, closed);
+            closed.forEach(room.openInboxes::remove);
             changed(room, connection, seq, tombstones);
+            closed.forEach((element) -> sendToAll(room, inboxMessage(element, null, null, null)));
         }
     }
 
@@ -1025,6 +1203,7 @@ public class BoardRooms {
         this.elements.purgeTombstones();
         // Timers of boards nobody has open; open boards forget theirs every second.
         this.timers.purge();
+        this.inboxes.purge();
     }
 
     private void recheck(Connection connection) {
@@ -1065,6 +1244,9 @@ public class BoardRooms {
         Instant now = this.clock.instant();
         init.put("now", now.toEpochMilli());
         putTimer(init, room.timer, now);
+        ArrayNode inboxes = init.putArray("inboxes");
+        this.inboxes.of(room.boardId).forEach((inbox) -> inboxes.add(putInbox(JSON.createObjectNode()
+            .put("element", inbox.elementId().toString()), inbox)));
         ArrayNode elementTimers = init.putArray("elementTimers");
         room.elementTimers.values().forEach((timer) -> {
             ObjectNode entry = elementTimers.addObject().put("element", timer.element().toString());

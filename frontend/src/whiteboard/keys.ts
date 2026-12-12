@@ -34,6 +34,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   m: 'mindmap',
   l: 'parking',
   k: 'todo',
+  q: 'inbox',
 }
 
 /** How far an arrow key moves the selection, alone and with Shift. */

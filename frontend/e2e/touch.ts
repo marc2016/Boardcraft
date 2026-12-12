@@ -87,6 +87,17 @@ export async function swipe(page: Page, from: Point, to: Point) {
   await send(page, 'touchEnd', [])
 }
 
+/** One finger put down at one point and moved to another, where it stays on the screen. */
+export async function dragAndHold(page: Page, from: Point, to: Point) {
+  await send(page, 'touchStart', [{ ...from, id: 0 }])
+  await moveFingers(page, [{ ...from, id: 0 }], [{ ...to, id: 0 }])
+}
+
+/** Every finger taken off the screen. */
+export async function liftFingers(page: Page) {
+  await send(page, 'touchEnd', [])
+}
+
 /** Two fingers that start at two points and end at two others. */
 export async function twoFingers(
   page: Page,

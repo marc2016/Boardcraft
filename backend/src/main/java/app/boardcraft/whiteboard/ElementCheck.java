@@ -30,6 +30,12 @@ final class ElementCheck {
 
     static final double MIN_PARKING_HEIGHT = 96;
 
+    /** The longest label of a note inbox. */
+    static final int MAX_INBOX_LABEL = 80;
+
+    /** The longest name a guest signs a note with. */
+    static final int MAX_GUEST_NAME = 40;
+
     /** The most entries a to-do list holds. */
     static final int MAX_TODO_ENTRIES = 200;
 
@@ -119,6 +125,7 @@ final class ElementCheck {
             case "topic" -> topic(data);
             case "parking" -> parking(data);
             case "todo" -> todo(data);
+            case "inbox" -> inbox(data);
             default -> throw invalid();
         };
         JsonNode locked = data.get("locked");
@@ -149,6 +156,14 @@ final class ElementCheck {
         ObjectNode clean = box(data);
         clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
         clean.put("text", string(data.get("text"), MAX_TEXT));
+        // The name of the guest who sent the note from a note inbox, if they gave one.
+        JsonNode guest = data.get("guest");
+        if (guest != null && !guest.isNull()) {
+            String name = oneLine(string(guest, MAX_GUEST_NAME));
+            if (!name.isEmpty()) {
+                clean.put("guest", name);
+            }
+        }
         return clean;
     }
 
@@ -253,6 +268,24 @@ final class ElementCheck {
         clean.put("label", label);
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
+    }
+
+    /** A note inbox: a box with a label, a QR code and a landing zone for notes from guests. */
+    private static ObjectNode inbox(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < InboxGrid.MIN_WIDTH || clean.get("h").doubleValue() < InboxGrid.MIN_HEIGHT) {
+            throw invalid();
+        }
+        clean.put("label", oneLine(string(data.get("label"), MAX_INBOX_LABEL)));
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
+    }
+
+    private static String oneLine(String value) {
+        if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
+            throw invalid();
+        }
+        return value;
     }
 
     /**
