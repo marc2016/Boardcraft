@@ -103,7 +103,9 @@
 
 Tools sit in a bar that snaps to any edge of the window. The sticky note and the
 shape tool open a small flyout to choose from, and a bar at the selection offers
-colour, duplicate, order and delete. The icon tool (`I`) opens a picker with more
+colour, duplicate, order and delete. Shift-click, ⌘-click on a Mac or Ctrl-click on
+Windows and Linux adds an element to the selection or takes it out, and holding the
+same key while dragging a frame adds to it. The icon tool (`I`) opens a picker with more
 than 7,000 Material Design Icons to search, in the 15 colours of shapes. Viewers see everything and can move around,
 but not change the board.
 
