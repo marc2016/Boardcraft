@@ -646,6 +646,31 @@ export function deleteBoardForGood(id: string) {
   return request<void>('DELETE', `/api/boards/trash/${id}`)
 }
 
+/** Which buttons a person keeps in the toolbar of boards; null for the default bar. */
+export async function fetchToolbarLayout() {
+  return (
+    (await request<{ order: string[]; hidden: string[] } | undefined>(
+      'GET',
+      '/api/account/toolbar',
+    )) ?? null
+  )
+}
+
+export function saveToolbarLayout(layout: {
+  order: string[]
+  hidden: string[]
+}) {
+  return request<{ order: string[]; hidden: string[] }>(
+    'PUT',
+    '/api/account/toolbar',
+    { body: layout },
+  )
+}
+
+export function resetToolbarLayout() {
+  return request<void>('DELETE', '/api/account/toolbar')
+}
+
 export function addMember(
   boardId: string,
   email: string,
