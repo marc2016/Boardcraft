@@ -1266,6 +1266,7 @@ describe('the menu of the selection', () => {
     'Duplicate',
     'Bring to front',
     'Send to back',
+    'Connect with arrows',
     'Align left',
     'Align horizontal centres',
     'Align right',
@@ -1474,7 +1475,7 @@ describe('the menu of the selection', () => {
         within(opened).getByRole('menuitem', { name: 'Duplicate' }),
       ).toHaveFocus(),
     )
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: 'Align left' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
 
@@ -1686,7 +1687,9 @@ describe('the keys and the screen reader', () => {
     expect(said()).toHaveTextContent('3 elements selected')
     await userEvent.keyboard('{Shift>}{F10}{/Shift}')
     await screen.findByRole('menu', { name: 'Selection' })
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await userEvent.keyboard(
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}',
+    )
     await waitFor(() => expect(said()).toHaveTextContent('Aligned left'))
 
     key('Delete')
