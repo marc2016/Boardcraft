@@ -439,15 +439,17 @@ export class BoardSync implements ChangeListener {
             this.settle(this.outbox.shift()!)
           }
         }
-        for (const element of message.elements) {
-          const mine = this.isMine(element.id)
-          if (!element.deleted) {
-            store.applyRemote(fromWire(element), mine)
-          } else if (!(own && mine)) {
-            // One's own deletion that was taken back since does not count any more.
-            store.applyRemoteDeletion(element.id)
+        store.receive(() => {
+          for (const element of message.elements) {
+            const mine = this.isMine(element.id)
+            if (!element.deleted) {
+              store.applyRemote(fromWire(element), mine)
+            } else if (!(own && mine)) {
+              // One's own deletion that was taken back since does not count any more.
+              store.applyRemoteDeletion(element.id)
+            }
           }
-        }
+        })
         break
       }
       case 'reactions': {

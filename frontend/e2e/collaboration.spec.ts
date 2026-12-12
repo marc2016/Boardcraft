@@ -116,6 +116,49 @@ test.describe('two people on one board', () => {
     await expect(elements(other, 'note')).toHaveCount(1)
   })
 
+  test('a note the other moves glides into place instead of jumping', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(BOARD, note('n1'))
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    const from = await centreOf(elements(other, 'note'))
+
+    // Ada watches the left edge of the note on every frame while Grace drags it far.
+    const watching = page.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          const samples: number[] = []
+          const start = performance.now()
+          const tick = () => {
+            const paper = document.querySelector(
+              '[data-element="n1"] .note-paper',
+            )
+            samples.push(Number(paper?.getAttribute('x')))
+            if (performance.now() - start < 1500) {
+              requestAnimationFrame(tick)
+            } else {
+              resolve(samples)
+            }
+          }
+          requestAnimationFrame(tick)
+        }),
+    )
+    await drag(other, from, { x: from.x + 400, y: from.y })
+    const samples = await watching
+
+    expect(samples[0]).toBe(0)
+    // Where Grace let go, give or take the snapping to the grid.
+    expect(Math.abs(samples.at(-1)! - 400)).toBeLessThanOrEqual(12)
+    // Never backwards, and never in one big jump.
+    samples.slice(1).forEach((x, index) => {
+      expect(x).toBeGreaterThanOrEqual(samples[index] - 0.5)
+      expect(x - samples[index]).toBeLessThan(150)
+    })
+  })
+
   test('an arrow one docks and makes elbow is docked and elbow for the other', async ({
     page,
     other,
