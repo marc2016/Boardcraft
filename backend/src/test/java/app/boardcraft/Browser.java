@@ -78,6 +78,16 @@ final class Browser {
             .PUT(HttpRequest.BodyPublishers.ofByteArray(body)));
     }
 
+    /** Posts bytes as they are, as the web app does with an image file. */
+    Response postBytes(String path, byte[] body, String contentType) {
+        if (cookie("XSRF-TOKEN").isEmpty()) {
+            get("/api/session");
+        }
+        return send(request(path).header("Content-Type", contentType)
+            .header("X-XSRF-TOKEN", cookie("XSRF-TOKEN").orElseThrow())
+            .POST(HttpRequest.BodyPublishers.ofByteArray(body)));
+    }
+
     /** The body of an answer as bytes, and its status and type. */
     HttpResponse<byte[]> getBytes(String path) {
         try {

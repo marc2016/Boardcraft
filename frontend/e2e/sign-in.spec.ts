@@ -248,6 +248,7 @@ test.describe('administration entry', () => {
       'Recent',
       'Shared with me',
       'Trash',
+      'Templates',
       'Settings',
     ])
   })
@@ -269,6 +270,7 @@ test.describe('administration entry', () => {
         'Recent',
         'Shared with me',
         'Trash',
+        'Templates',
         'Settings',
         'Administration',
       ])

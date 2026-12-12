@@ -16,20 +16,25 @@ import { ConfirmDialog } from '@/boards/ConfirmDialog'
 import { FolderTile, type FolderAction } from '@/boards/FolderTile'
 import { MoveDialog } from '@/boards/MoveDialog'
 import { NameDialog } from '@/boards/NameDialog'
+import { TemplateDetailsDialog } from '@/templates/TemplateDetailsDialog'
 import { Icon } from '@/components/Icon'
 import { TextLink } from '@/components/TextLink'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAction } from '@/lib/useAction'
 import {
   createBoard,
   createFolder,
   deleteBoard,
   deleteFolder,
+  duplicateBoard,
   fileBoard,
+  publishTemplate,
   removeMember,
   renameBoard,
   renameFolder,
+  updateTemplate,
   type Board,
   type Folder,
   type Overview,
@@ -88,6 +93,7 @@ export default function OverviewPage({ view }: { view: View }) {
   const account = useAccount()
   const [query, setQuery] = useState('')
   const [request, setRequest] = useState<Request | null>(null)
+  const duplicating = useAction()
 
   const overview = state.status === 'ready' ? state.overview : null
   const folder =
@@ -193,6 +199,10 @@ export default function OverviewPage({ view }: { view: View }) {
         </div>
       )}
 
+      {duplicating.error && (
+        <Alert variant="destructive">{duplicating.error}</Alert>
+      )}
+
       {folders.length > 0 && (
         <ul
           aria-label="Folders"
@@ -227,7 +237,16 @@ export default function OverviewPage({ view }: { view: View }) {
             <BoardTile
               key={board.id}
               board={board}
-              onAction={(kind, opener) => setRequest({ kind, board, opener })}
+              onAction={(kind, opener) => {
+                if (kind === 'duplicate') {
+                  void duplicating.run(async () => {
+                    await duplicateBoard(board.id)
+                    await reload()
+                  })
+                } else {
+                  setRequest({ kind, board, opener })
+                }
+              }}
             />
           ))}
         </ul>
@@ -268,6 +287,11 @@ export default function OverviewPage({ view }: { view: View }) {
           title="New board"
           initialName="Untitled board"
           submitLabel="Create board"
+          footer={
+            <TextLink to="/templates" className="text-sm">
+              Start from a template
+            </TextLink>
+          }
           opener={request.opener}
           onClose={close}
           onSubmit={async (name) => {
@@ -303,6 +327,35 @@ export default function OverviewPage({ view }: { view: View }) {
             await reload()
           }}
         />
+      )}
+      {request?.kind === 'publish' && (
+        <TemplateDetailsDialog
+          title="Publish as template"
+          explanation="Everybody on this instance can start a board from the template. It shows the board as it is now; later changes reach it only when you update it."
+          initialName={request.board.name}
+          submitLabel="Publish"
+          opener={request.opener}
+          onClose={close}
+          onSubmit={async (name, description) => {
+            await publishTemplate(request.board.id, name, description)
+            await reload()
+          }}
+        />
+      )}
+      {request?.kind === 'update-template' && request.board.templateId && (
+        <ConfirmDialog
+          title={`Update the template of “${request.board.name}”?`}
+          confirmLabel="Update template"
+          tone="default"
+          opener={request.opener}
+          onClose={close}
+          onConfirm={async () => {
+            await updateTemplate(request.board.templateId!)
+          }}
+        >
+          The template then shows the board as it is now. Its name, description
+          and ratings stay. Boards already started from it do not change.
+        </ConfirmDialog>
       )}
       {request?.kind === 'move' && (
         <MoveDialog

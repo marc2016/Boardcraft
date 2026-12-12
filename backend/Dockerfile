@@ -27,8 +27,12 @@ RUN ./mvnw --batch-mode --quiet package -DskipTests "-Drevision=${APP_VERSION}" 
 
 # ---- Runtime ----------------------------------------------------------------
 FROM eclipse-temurin:25-jre
+# The folder for uploaded images belongs to the user, so that a new volume mounted
+# there is writable.
 RUN groupadd --system --gid 10001 boardcraft \
-    && useradd --system --uid 10001 --gid boardcraft --no-create-home --shell /usr/sbin/nologin boardcraft
+    && useradd --system --uid 10001 --gid boardcraft --no-create-home --shell /usr/sbin/nologin boardcraft \
+    && mkdir -p /var/lib/boardcraft/files \
+    && chown -R 10001:10001 /var/lib/boardcraft
 WORKDIR /app
 # Ordered from rarely to frequently changing, so that most layers are reused between releases.
 COPY --from=build /build/extracted/dependencies/ ./

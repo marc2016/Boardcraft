@@ -24,7 +24,7 @@ The timer element (#71) needs the same running state, the same countdown and the
 
 ### 1. The state is stored in the database, one row per board
 
-A table `board_timers` (migration `V7__board_timers.sql`):
+A table `board_timers` (migration `V9__board_timers.sql`):
 
 | Column        | Meaning                                                                          |
 | ------------- | -------------------------------------------------------------------------------- |
@@ -106,4 +106,4 @@ The same job forgets a timer one hour after its end: the row is deleted and ever
 
 ## Migration Plan
 
-`V7__board_timers.sql` adds the table; no existing data changes. Rolling back the code leaves an unused table, which can be dropped by hand. Older browsers that do not know `timer` messages ignore them, so a page that was open during the update keeps working until it reloads.
+`V9__board_timers.sql` adds the table; no existing data changes. Rolling back the code leaves an unused table, which can be dropped by hand. Older browsers that do not know `timer` messages ignore them, so a page that was open during the update keeps working until it reloads.

@@ -102,8 +102,8 @@ else
 fi
 chmod 600 .env
 
-mkdir -p data
-echo "The database will keep its files in $(pwd)/data"
+mkdir -p data files
+echo "The database will keep its files in $(pwd)/data, uploaded images go to $(pwd)/files"
 echo
 
 # Before the first release there is no `latest` image, only `edge`.

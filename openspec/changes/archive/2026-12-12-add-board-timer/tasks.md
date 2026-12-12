@@ -3,7 +3,7 @@
 ## 1. Countdown and storage on the server
 
 - [x] 1.1 Add the record `Countdown` with `start`, `pause`, `resume`, `add`, `remaining` and `ended` and the limits from design.md (5 s to 3 h, "+1 min" up to 3 h left, "+1 min" after the end resumes with one minute); cover it with a plain unit test with a fixed clock, including pause and resume across the end and adding to an ended timer.
-- [x] 1.2 Add the migration `V7__board_timers.sql` with the table from design.md; verify that the backend test suite starts on a fresh database (`./mvnw test`) and that deleting a board or an account behaves as the foreign keys say.
+- [x] 1.2 Add the migration `V9__board_timers.sql` with the table from design.md; verify that the backend test suite starts on a fresh database (`./mvnw test`) and that deleting a board or an account behaves as the foreign keys say.
 - [x] 1.3 Add a repository `BoardTimers` that reads a board's timer with the starter's name, writes it, deletes it, and deletes timers ended more than an hour ago; repository test for each, including a starter whose account is gone.
 
 ## 2. Server messages and the end

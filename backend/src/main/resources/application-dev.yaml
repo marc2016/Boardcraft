@@ -2,3 +2,5 @@
 # browser talks to the Vite dev server, which forwards the API to this server.
 boardcraft:
   base-url: http://localhost:5173
+  # Uploaded images during development, in files/ next to data/ of the database.
+  files-dir: ../files

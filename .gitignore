@@ -6,6 +6,7 @@ node_modules/
 # Local settings, data and logs
 .env
 data/
+files/
 *.log
 
 # IDE and OS files

@@ -5,6 +5,7 @@ import {
   mdiShieldAccountOutline,
   mdiTrashCanOutline,
   mdiViewGridOutline,
+  mdiViewGridPlusOutline,
 } from '@mdi/js'
 
 export type NavigationEntry = {
@@ -34,6 +35,7 @@ export const navigation: NavigationEntry[] = [
   { to: '/recent', label: 'Recent', icon: mdiHistory },
   { to: '/shared', label: 'Shared with me', icon: mdiAccountMultipleOutline },
   { to: '/trash', label: 'Trash', icon: mdiTrashCanOutline },
+  { to: '/templates', label: 'Templates', icon: mdiViewGridPlusOutline },
   { to: '/settings', label: 'Settings', icon: mdiCogOutline },
   {
     to: '/admin',
