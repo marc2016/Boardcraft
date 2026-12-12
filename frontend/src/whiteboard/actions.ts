@@ -266,15 +266,15 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
 
 /**
  * What a connected copy of `source` starts as: the element again without its
- * text, or for an image a sticky note in the colour chosen last, because a
- * second copy of the same picture is rarely what is wanted.
+ * text, or for an image or a timer a sticky note in the colour chosen last,
+ * because a second copy of the same picture or clock is rarely what is wanted.
  */
 export function connectedBlank(
   source: AttachableElement,
   z: number,
   noteColor: NoteColor,
 ): BoxElement {
-  return source.type === 'image'
+  return source.type === 'image' || source.type === 'timer'
     ? newNote({ x: 0, y: 0 }, noteColor, z)
     : blankCopy(source, z)
 }

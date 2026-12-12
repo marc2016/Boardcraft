@@ -7,6 +7,7 @@
 import {
   isAttachable,
   MIN_SIZE,
+  TIMER_MIN_SIZE,
   routeOf,
   TEXT_SIZES,
   type BoardElement,
@@ -111,6 +112,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'shape':
     case 'icon':
     case 'image':
+    case 'timer':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -666,6 +668,7 @@ export function hits(
     case 'text':
     case 'icon':
     case 'image':
+    case 'timer':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
       const { points, width } = element.data
@@ -724,6 +727,7 @@ export function moved<T extends BoardElement>(
     case 'text':
     case 'icon':
     case 'image':
+    case 'timer':
       return {
         ...element,
         data: {
@@ -819,6 +823,17 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE),
           h: Math.max(neat(element.data.h * scaleY), MIN_SIZE),
+        },
+      }
+    case 'timer':
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), TIMER_MIN_SIZE.w),
+          h: Math.max(neat(element.data.h * scaleY), TIMER_MIN_SIZE.h),
         },
       }
     case 'text':

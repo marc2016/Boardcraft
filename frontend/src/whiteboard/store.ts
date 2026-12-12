@@ -15,6 +15,7 @@ import type { Role } from '@/lib/api'
 import type { Countdown } from '@/timer/countdown'
 import { endSound, readTimerSound, storeTimerSound } from '@/timer/endSound'
 import { ServerClock } from '@/timer/serverClock'
+import type { ElementTimer } from '@/timer/elementTimer'
 
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
@@ -215,6 +216,12 @@ export class BoardStore {
   private timerSeenRunning: string | null = null
   /** The run whose end was signalled here. */
   private timerEndSignalled: string | null = null
+  /** How the timer elements run, by element, as the server sent it last. A timer that was reset has none. */
+  elementTimers: ReadonlyMap<string, ElementTimer> = new Map()
+  /** The runs of timer elements that were seen running here: only their end is heard. */
+  private elementRunsSeen = new Set<string>()
+  /** The runs of timer elements whose end was signalled here. */
+  private elementEndsSignalled = new Set<string>()
 
   listener: ChangeListener | null = null
 
@@ -683,6 +690,12 @@ export class BoardStore {
     if (this.keyboardFocus === id) {
       this.keyboardFocus = null
     }
+    // The server forgets how a deleted timer ran; one brought back shows its set time.
+    if (this.elementTimers.has(id)) {
+      const timers = new Map(this.elementTimers)
+      timers.delete(id)
+      this.elementTimers = timers
+    }
   }
 
   // ---- Everything that is not an element ------------------------------------------------
@@ -753,6 +766,67 @@ export class BoardStore {
       this.sound.play()
     }
     this.announce("Time's up")
+  }
+
+  // ---- Timer elements -------------------------------------------------------------
+
+  /** How a timer element runs now, or null when it was reset or is no timer. */
+  elementTimerOf(element: string): ElementTimer | null {
+    return this.elementTimers.get(element) ?? null
+  }
+
+  /** The server sent how all timer elements of the board run, on joining. */
+  setElementTimers(
+    timers: readonly { element: string; timer: ElementTimer }[],
+  ) {
+    const next = new Map<string, ElementTimer>()
+    for (const { element, timer } of timers) {
+      next.set(element, timer)
+      this.seeElementTimer(element, timer)
+    }
+    this.elementTimers = next
+    this.notify()
+  }
+
+  /** The server sent how one timer element runs, or null when it was reset. */
+  setElementTimer(element: string, timer: ElementTimer | null) {
+    const next = new Map(this.elementTimers)
+    if (timer === null) {
+      next.delete(element)
+    } else {
+      next.set(element, timer)
+      this.seeElementTimer(element, timer)
+    }
+    this.elementTimers = next
+    this.notify()
+  }
+
+  private seeElementTimer(element: string, timer: ElementTimer) {
+    if (timer.state === 'ended') {
+      this.elementTimerEnded(element, timer.run)
+      return
+    }
+    this.elementRunsSeen.add(timer.run)
+    // After "+1 min" on its end, it may end once more.
+    this.elementEndsSignalled.delete(timer.run)
+  }
+
+  /**
+   * A timer element ran out, by this browser's own count or the server's word,
+   * whichever came first. As for the board timer, the end is signalled once
+   * per run and only where it was seen running.
+   */
+  elementTimerEnded(element: string, run: string) {
+    if (!this.elementRunsSeen.has(run) || this.elementEndsSignalled.has(run)) {
+      return
+    }
+    this.elementEndsSignalled.add(run)
+    if (this.timerSound) {
+      this.sound.play()
+    }
+    const timer = this.elements.get(element)
+    const label = timer?.type === 'timer' ? timer.data.label.trim() : ''
+    this.announce(label === '' ? "Time's up" : `Time's up: ${label}`)
   }
 
   setTimerSound(on: boolean) {

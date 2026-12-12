@@ -6,6 +6,7 @@
 import { boundsOf, type Scene } from './geometry'
 import {
   COLOR_NAMES,
+  TIMER_MODE_NAMES,
   SHAPE_NAMES,
   type BoardElement,
   type LineElement,
@@ -79,6 +80,12 @@ function name(element: BoardElement, longest: number): string {
       return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'timer':
+      return withText(
+        `${COLOR_NAMES[element.data.color]} ${TIMER_MODE_NAMES[element.data.mode].toLowerCase()}`,
+        element.data.label,
+        longest,
+      )
   }
 }
 

@@ -13,6 +13,8 @@ import type {
   ShapeElement,
   TextData,
   TextElement,
+  TimerData,
+  TimerElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
@@ -125,6 +127,26 @@ export function icon(id: string, data: Partial<IconData> = {}): IconElement {
       h: 48,
       icon: 'lightbulb-outline',
       color: 'ink',
+      ...data,
+    },
+  }
+}
+
+export function timer(id: string, data: Partial<TimerData> = {}): TimerElement {
+  return {
+    id,
+    type: 'timer',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 200,
+      h: 120,
+      label: 'Group A',
+      color: 'white',
+      mode: 'countdown',
+      seconds: 300,
       ...data,
     },
   }

@@ -20,6 +20,7 @@ import {
   type Reactor,
 } from './model'
 import type { BoardStore, BoardTimer, ChangeListener, Person } from './store'
+import type { ElementTimer } from '@/timer/elementTimer'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
 export interface SocketLike {
@@ -67,6 +68,16 @@ type ServerMessage =
       /** The server's time and the board's timer; missing from a server before timers. */
       now?: number
       timer?: BoardTimer | null
+      /** How the timer elements run; missing from a server before timer elements. */
+      elementTimers?: { element: string; timer: ElementTimer }[]
+    }
+  | {
+      type: 'elementTimer'
+      element: string
+      by?: string
+      seq?: number
+      now: number
+      timer: ElementTimer | null
     }
   | {
       type: 'timer'
@@ -109,6 +120,13 @@ const MAX_BATCH = 200
 export type TimerCommand =
   | { action: 'start'; seconds: number }
   | { action: 'pause' | 'resume' | 'add' | 'stop'; run: string }
+
+/** A command for a timer element, naming the run the sender saw, or null for one that was reset. */
+export interface ElementTimerCommand {
+  element: string
+  action: 'start' | 'pause' | 'resume' | 'reset' | 'add'
+  run: string | null
+}
 
 const TIMER_REFUSALS: Record<string, string> = {
   timer_exists: 'A timer is already running.',
@@ -213,6 +231,22 @@ export class BoardSync implements ChangeListener {
     if (!this.ready || this.socket === null) {
       this.store.setTimerNotice(
         'The timer can be controlled again when the board is connected.',
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.timerCommands.add(seq)
+    this.socket.send(JSON.stringify({ type: 'timer', seq, ...command }))
+  }
+
+  /**
+   * Sends a command for a timer element. Like one for the board's timer it is
+   * not kept for later, and is dropped with a word while not connected.
+   */
+  elementTimer(command: ElementTimerCommand) {
+    if (!this.ready || this.socket === null) {
+      this.store.setTimerNotice(
+        'Timers can be controlled again when the board is connected.',
       )
       return
     }
@@ -487,6 +521,7 @@ export class BoardSync implements ChangeListener {
         if (message.timer !== undefined) {
           store.setTimer(message.timer)
         }
+        store.setElementTimers(message.elementTimers ?? [])
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
@@ -604,6 +639,12 @@ export class BoardSync implements ChangeListener {
           this.timerCommands.delete(message.seq)
         }
         store.setTimer(message.timer)
+        break
+      case 'elementTimer':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.timerCommands.delete(message.seq)
+        }
+        store.setElementTimer(message.element, message.timer)
         break
     }
   }

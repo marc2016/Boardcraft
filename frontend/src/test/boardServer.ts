@@ -1,8 +1,14 @@
 import { vi } from 'vitest'
 
 import type { Role } from '@/lib/api'
-import type { Background, BoardElement, Reactor } from '@/whiteboard/model'
+import type {
+  Background,
+  BoardElement,
+  Reactor,
+  TimerData,
+} from '@/whiteboard/model'
 import type { BoardTimer, Person } from '@/whiteboard/store'
+import type { ElementTimer } from '@/timer/elementTimer'
 import type { SocketLike } from '@/whiteboard/sync'
 
 import { ADA } from './server'
@@ -77,6 +83,8 @@ export class FakeBoardServer {
   opened = 0
   /** The board's timer, as the real server would send it. */
   timer: BoardTimer | null = null
+  /** How the timer elements run, by element, as the real server keeps it. */
+  readonly elementTimers = new Map<string, ElementTimer>()
   /** The server's clock; by default the browser's own. */
   now: () => number = () => Date.now()
   private runs = 0
@@ -138,6 +146,10 @@ export class FakeBoardServer {
         reactions: this.reactionsOf(this.live().map((element) => element.id)),
         now: this.now(),
         timer: this.timer,
+        elementTimers: [...this.elementTimers].map(([element, timer]) => ({
+          element,
+          timer,
+        })),
       })
       this.broadcast({ type: 'joined', ...person })
       this.sockets.push(socket)
@@ -280,6 +292,136 @@ export class FakeBoardServer {
     })
   }
 
+  /** Sets how a timer element runs as somebody else would, and tells everybody. */
+  setElementTimer(element: string, timer: ElementTimer | null) {
+    if (timer === null) {
+      this.elementTimers.delete(element)
+    } else {
+      this.elementTimers.set(element, timer)
+    }
+    this.broadcast({ type: 'elementTimer', element, now: this.now(), timer })
+  }
+
+  /** A countdown element ran out: the server tells everybody. */
+  endElementTimer(element: string) {
+    const timer = this.elementTimers.get(element)
+    if (timer?.mode === 'countdown') {
+      this.setElementTimer(element, {
+        ...timer,
+        state: 'ended',
+        endsAt: this.now(),
+        remainingMs: 0,
+      })
+    }
+  }
+
+  private elementTimerCommand(from: FakeSocket, message: Message) {
+    const by = from.person!.id
+    const element = message.element as string
+    const refuse = (code: string) =>
+      this.send(from, { type: 'refused', seq: message.seq, code })
+    if (from.role === 'viewer') {
+      refuse('forbidden')
+      return
+    }
+    const stored = this.elements.get(element)
+    if (stored === undefined || stored.deleted || stored.type !== 'timer') {
+      refuse('invalid_timer')
+      return
+    }
+    const now = this.now()
+    const data = stored.data as TimerData
+    const current = this.elementTimers.get(element) ?? null
+    const ended =
+      current?.mode === 'countdown' &&
+      (current.state === 'ended' ||
+        (current.state === 'running' && current.endsAt! <= now))
+    const stale =
+      message.action === 'start'
+        ? !(current === null || ended) ||
+          (message.run ?? null) !== (current?.run ?? null)
+        : current === null || current.run !== message.run
+    if (stale) {
+      this.send(from, {
+        type: 'elementTimer',
+        element,
+        by,
+        seq: message.seq,
+        now,
+        timer: current,
+      })
+      return
+    }
+    let next: ElementTimer | null = null
+    if (message.action === 'start') {
+      const run = `run-${++this.runs}`
+      if (data.mode === 'stopwatch') {
+        next = { mode: 'stopwatch', run, state: 'running', since: now, elapsedMs: 0 }
+      } else {
+        const ms = data.seconds * 1000
+        next = {
+          mode: 'countdown',
+          run,
+          state: 'running',
+          durationMs: ms,
+          endsAt: now + ms,
+          remainingMs: ms,
+        }
+      }
+    } else if (message.action !== 'reset' && current !== null) {
+      if (current.mode === 'stopwatch') {
+        const counted =
+          current.state === 'running' ? now - current.since! : current.elapsedMs
+        if (message.action === 'add') {
+          refuse('invalid_timer')
+          return
+        }
+        next =
+          message.action === 'pause'
+            ? { ...current, state: 'paused', since: null, elapsedMs: counted }
+            : { ...current, state: 'running', since: now - counted, elapsedMs: counted }
+      } else {
+        const left =
+          current.state === 'running'
+            ? Math.max(0, current.endsAt! - now)
+            : current.state === 'paused'
+              ? current.remainingMs
+              : 0
+        next =
+          message.action === 'pause'
+            ? { ...current, state: 'paused', endsAt: null, remainingMs: left }
+            : message.action === 'resume'
+              ? { ...current, state: 'running', endsAt: now + left, remainingMs: left }
+              : current.state === 'paused'
+                ? {
+                    ...current,
+                    remainingMs: left + 60_000,
+                    durationMs: current.durationMs + 60_000,
+                  }
+                : {
+                    ...current,
+                    state: 'running',
+                    endsAt: now + left + 60_000,
+                    remainingMs: left + 60_000,
+                    durationMs: current.durationMs + 60_000,
+                  }
+      }
+    }
+    if (next === null) {
+      this.elementTimers.delete(element)
+    } else {
+      this.elementTimers.set(element, next)
+    }
+    this.broadcast({
+      type: 'elementTimer',
+      element,
+      by,
+      seq: message.seq,
+      now,
+      timer: next,
+    })
+  }
+
   /** From now on nothing reaches the web app until `release`. */
   hold() {
     this.held ??= []
@@ -358,6 +500,7 @@ export class FakeBoardServer {
           return
         }
         const changed: Stored[] = []
+        const resets: string[] = []
         if (message.type === 'put') {
           for (const element of message.elements as (BoardElement & {
             restore?: boolean
@@ -377,6 +520,17 @@ export class FakeBoardServer {
             const next = { ...rest, version: (stored?.version ?? 0) + 1 }
             this.elements.set(element.id, next)
             changed.push(next)
+            // A new mode or set time resets a timer that runs, as on the real server.
+            if (
+              this.elementTimers.has(element.id) &&
+              (stored?.deleted ||
+                stored?.type !== 'timer' ||
+                element.type !== 'timer' ||
+                (stored.data as TimerData).mode !== element.data.mode ||
+                (stored.data as TimerData).seconds !== element.data.seconds)
+            ) {
+              resets.push(element.id)
+            }
           }
         } else {
           for (const id of message.ids as string[]) {
@@ -385,6 +539,7 @@ export class FakeBoardServer {
               const next = { id, version: stored.version + 1, deleted: true }
               this.elements.set(id, next as Stored)
               changed.push(next as Stored)
+              this.elementTimers.delete(id)
             }
           }
         }
@@ -402,6 +557,9 @@ export class FakeBoardServer {
         )
         if (message.type === 'put' && brought.length > 0) {
           this.broadcast({ type: 'reactions', by, reactions: brought })
+        }
+        for (const element of resets) {
+          this.setElementTimer(element, null)
         }
         break
       }
@@ -465,7 +623,11 @@ export class FakeBoardServer {
         this.send(from, { type: 'pong', now: this.now() })
         break
       case 'timer':
-        this.timerCommand(from, message)
+        if (message.element !== undefined) {
+          this.elementTimerCommand(from, message)
+        } else {
+          this.timerCommand(from, message)
+        }
         break
     }
   }

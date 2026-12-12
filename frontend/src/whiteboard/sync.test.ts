@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FakeBoardServer } from '@/test/boardServer'
-import { note } from '@/test/elements'
+import { note, timer } from '@/test/elements'
 
-import { duplicateSelection } from './actions'
+import { deleteSelection, duplicateSelection } from './actions'
 import { BoardStore } from './store'
 import { BoardSync, type SyncOptions } from './sync'
 
@@ -618,5 +618,138 @@ describe('the board timer', () => {
 
     expect(store.timer?.state).toBe('ended')
     expect(play).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('timer elements', () => {
+  it('arrive with the board and follow every command', () => {
+    server.has(timer('t', { seconds: 120 }))
+    const ada = join('Ada')
+    const grace = join('Grace')
+
+    ada.sync.elementTimer({ element: 't', action: 'start', run: null })
+
+    for (const { store } of [ada, grace]) {
+      expect(store.elementTimerOf('t')).toMatchObject({
+        mode: 'countdown',
+        state: 'running',
+        durationMs: 120_000,
+      })
+    }
+    const run = grace.store.elementTimerOf('t')!.run
+    grace.sync.elementTimer({ element: 't', action: 'pause', run })
+    expect(ada.store.elementTimerOf('t')?.state).toBe('paused')
+    expect(join('Linus').store.elementTimerOf('t')?.state).toBe('paused')
+    ada.sync.elementTimer({ element: 't', action: 'reset', run })
+    expect(grace.store.elementTimerOf('t')).toBeNull()
+  })
+
+  it('run apart from each other and from the board timer', () => {
+    server.has(timer('a'), timer('b', { mode: 'stopwatch' }))
+    const { store, sync } = join()
+
+    sync.timer({ action: 'start', seconds: 600 })
+    sync.elementTimer({ element: 'a', action: 'start', run: null })
+    sync.elementTimer({ element: 'b', action: 'start', run: null })
+
+    expect(store.elementTimerOf('a')?.mode).toBe('countdown')
+    expect(store.elementTimerOf('b')?.mode).toBe('stopwatch')
+    expect(store.timer?.durationMs).toBe(600_000)
+  })
+
+  it('are reset when the set time changes, and the change is undone like any other', () => {
+    server.has(timer('t'))
+    const { store, sync } = join()
+    sync.elementTimer({ element: 't', action: 'start', run: null })
+
+    store.run(() => store.set(timer('t', { x: 50 })))
+    vi.advanceTimersByTime(50)
+    expect(store.elementTimerOf('t')?.state).toBe('running')
+
+    store.run(() => store.set(timer('t', { x: 50, seconds: 600 })))
+    vi.advanceTimersByTime(50)
+    expect(store.elementTimerOf('t')).toBeNull()
+    expect(store.get('t')).toMatchObject({ data: { seconds: 600 } })
+    sync.elementTimer({ element: 't', action: 'start', run: null })
+
+    // Undoing the new time goes back to the old one, which resets the timer again.
+    store.undo()
+    vi.advanceTimersByTime(50)
+    expect(store.get('t')).toMatchObject({ data: { seconds: 300 } })
+    expect(store.elementTimerOf('t')).toBeNull()
+  })
+
+  it('are forgotten with their element', () => {
+    server.has(timer('t'))
+    const { store, sync } = join()
+    sync.elementTimer({ element: 't', action: 'start', run: null })
+
+    store.select(['t'])
+    deleteSelection(store)
+    store.undo()
+
+    expect(store.get('t')).toBeDefined()
+    expect(store.elementTimerOf('t')).toBeNull()
+  })
+
+  it('tell a viewer that only editors control timers', () => {
+    server.has(timer('t'))
+    server.role = 'viewer'
+    const { store, sync } = join()
+
+    sync.elementTimer({ element: 't', action: 'start', run: null })
+
+    expect(store.timerNotice).toBe('Only editors can control the timer.')
+    expect(store.elementTimerOf('t')).toBeNull()
+    expect(store.status).toBe('connected')
+  })
+
+  it('do not keep a command made while reconnecting', () => {
+    server.has(timer('t'))
+    const { store, sync } = join()
+    server.cut()
+
+    sync.elementTimer({ element: 't', action: 'start', run: null })
+    vi.advanceTimersByTime(500)
+    server.accept()
+
+    expect(server.last.sentOf('timer')).toHaveLength(0)
+    expect(store.elementTimerOf('t')).toBeNull()
+    expect(store.timerNotice).toMatch(/when the board is connected/)
+  })
+
+  it('sound their end once per run, whoever tells it first', () => {
+    server.has(timer('a', { label: 'Station 1' }), timer('b'))
+    const { store, sync } = join()
+    const play = vi.fn(() => true)
+    store.sound = { play }
+    store.timerSound = true
+    sync.elementTimer({ element: 'a', action: 'start', run: null })
+    sync.elementTimer({ element: 'b', action: 'start', run: null })
+    const a = store.elementTimerOf('a')!.run
+
+    // The server first for one, the own count first for the other.
+    server.endElementTimer('a')
+    store.elementTimerEnded('a', a)
+    store.elementTimerEnded('b', store.elementTimerOf('b')!.run)
+    server.endElementTimer('b')
+
+    expect(play).toHaveBeenCalledTimes(2)
+    expect(store.elementTimerOf('a')?.state).toBe('ended')
+  })
+
+  it('make no sound for who joins after the end', () => {
+    server.has(timer('t'))
+    const ada = join('Ada')
+    ada.sync.elementTimer({ element: 't', action: 'start', run: null })
+    server.endElementTimer('t')
+    const { store } = join('Grace')
+    const play = vi.fn(() => true)
+    store.sound = { play }
+
+    store.elementTimerEnded('t', store.elementTimerOf('t')!.run)
+
+    expect(store.elementTimerOf('t')?.state).toBe('ended')
+    expect(play).not.toHaveBeenCalled()
   })
 })
