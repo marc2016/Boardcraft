@@ -41,7 +41,7 @@ interface LineData {
 }
 ```
 
-`startHead`/`endHead` keep saying whether an end has a head; the kind says which. "None" in the bar sets the flag to false and keeps the kind, so switching the head back on restores it. Helpers `startKindOf`, `endKindOf`, `dashOf` give the defaults, like `routeOf`.
+`startHead`/`endHead` keep saying whether an end has a head; the kind says which. "None" in the bar sets the flag to false and keeps the kind, so switching the head back on restores it. Helpers `headOf(line, end)` (a kind or `none`) and `dashOf` give the defaults, like `routeOf`.
 
 Alternative considered: turn `startHead`/`endHead` into `HeadKind | 'none'`. Cleaner, but every stored line and every client in the field would read a changed type at once; the additive fields need no migration, and a tab still open on the old version keeps drawing heads (as arrows).
 
@@ -55,14 +55,14 @@ Three named widths, using the same numbers as the pen: thin 2, medium 3 (`STROKE
 
 | Kind      | Drawn as                                          | Stroke ends            |
 | --------- | ------------------------------------------------- | ---------------------- |
-| arrow     | filled triangle, as today                         | inside the head        |
+| arrow     | filled triangle, as today (still a `<polygon>`)    | inside the head        |
 | open      | two strokes from the tip, same angle as arrow     | at the tip             |
 | circle    | filled circle touching the tip                    | at the circle          |
 | diamond   | filled diamond with one corner at the tip         | at the far corner      |
 | bar       | short stroke across the line at the tip           | at the tip             |
 | crowfoot  | three strokes fanning from a point to the tip end | at the tip             |
 
-Heads are always drawn solid, also on a dashed or dotted line, and in the line's colour. The orientation comes from the last segment of the drawn path, which for a curve is the tangent (see below).
+The stroke is cut back along the path (`trimmedPath`), so that it also ends inside a head on a curve. Heads are always drawn solid, also on a dashed or dotted line, and in the line's colour. The orientation comes from the last segment of the drawn path, which for a curve is the tangent (see below).
 
 ### Dashes
 
@@ -78,14 +78,14 @@ Because the result is a polyline like the elbow route, hit testing, the selectio
 
 The single "Arrowhead" button and the two form buttons give way to three controls shown when lines are selected:
 
-- **"Start"** and **"End"**: dropdown menus with None and the six kinds, each with a small drawing of the head; the button's icon shows the current choice (or a neutral icon when the selection is mixed).
+- **"Head at the start"** and **"Head at the end"**: popovers with None and the six kinds, each a button with a small drawing of the head; the button in the bar shows the current choice (a plain line when the selection is mixed). The names are spelled out because "End" would also match "Send to back".
 - **"Line"**: a popover with three rows: style (Solid, Dashed, Dotted), width (Thin, Medium, Thick) and form (Straight, Elbow, Curved). Buttons keep their accessible names ("Straight", "Elbow"), so existing tests find them inside the popover.
 
-The menus follow the pattern of the existing colour dropdown and shape palette popover. Each choice calls one action in `actions.ts` (`setHead(store, end, kind | 'none')`, `setDash`, `setLineWidth`, `setRoute`) built on `changeSelection`, so the change on all selected lines is one undo step and is sent like any other edit.
+The popovers follow the pattern of the shape palette and stay open after a choice, so several can be made in one go. Each choice calls one action in `actions.ts` (`setHead(store, end, kind | 'none')`, `setDash`, `setLineWidth`, `setRoute`) built on `changeSelection`, so the change on all selected lines is one undo step and is sent like any other edit.
 
 ### Remembered on the device
 
-`lineRoute.ts` becomes `lineStyle.ts`, after the model of `penStyle.ts`: one record `{ startHead, startKind, endHead, endKind, dash, width, route }` under `boardcraft.board.line`, each field checked on reading and replaced by its default when unknown. If there is no record yet, the form is read from the old key `boardcraft.board.line-route`, so nobody loses the form they chose. `store.lineStyle` replaces `store.lineRoute`; `newLine()` takes the style. Each action of the bar also stores its field, as `setRoute` already does.
+`lineRoute.ts` becomes `lineStyle.ts`, after the model of `penStyle.ts`: one record `{ start, end, dash, width, route }`, where `start` and `end` are a kind or `none` and `width` is thin, medium or thick, under `boardcraft.board.line`, each field checked on reading and replaced by its default when unknown. If there is no record yet, the form is read from the old key `boardcraft.board.line-route`, so nobody loses the form they chose. `store.lineStyle` replaces `store.lineRoute`; `newLine()` takes the style. Each action of the bar also stores its field, as `setRoute` already does.
 
 ### Server
 

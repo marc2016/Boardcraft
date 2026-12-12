@@ -3,9 +3,11 @@ import { memo } from 'react'
 import {
   arrowHead,
   fromPathKey,
+  headShape,
+  pathLength,
+  trimmedPath,
   strokePath,
   textLayout,
-  type Point,
   type TextLayout,
 } from './geometry'
 import {
@@ -15,7 +17,9 @@ import {
   SHAPE_COLORS,
   STROKE_WIDTH,
   TEXT_COLOR,
+  dashOf,
   fillOpacityOf,
+  headOf,
   shapeTextColor,
   type BoardElement,
   type BoxElement,
@@ -144,18 +148,6 @@ function Box({
   }
 }
 
-/** A point `by` along the segment from `from` towards `to`. */
-function along(from: Point, to: Point, by: number): Point {
-  const length = Math.hypot(to.x - from.x, to.y - from.y)
-  if (length === 0) {
-    return from
-  }
-  return {
-    x: from.x + ((to.x - from.x) / length) * by,
-    y: from.y + ((to.y - from.y) / length) * by,
-  }
-}
-
 /**
  * One element as SVG, in board coordinates. A line is given the points it runs
  * through as a `pathKey`, because they depend on the elements it is attached to.
@@ -228,7 +220,7 @@ export const ElementView = memo(function ElementView({
       )
     }
     case 'line': {
-      const { color, width, startHead, endHead } = element.data
+      const { color, width } = element.data
       const stroke = INK_COLORS[color].stroke
       const points = fromPathKey(path)
       if (points.length < 2) {
@@ -238,32 +230,28 @@ export const ElementView = memo(function ElementView({
       const second = points[1]
       const last = points[points.length - 1]
       const beforeLast = points[points.length - 2]
-      const firstLength = Math.hypot(second.x - first.x, second.y - first.y)
-      const lastLength = Math.hypot(
-        last.x - beforeLast.x,
-        last.y - beforeLast.y,
+      const length = pathLength(points)
+      const startKind = headOf(element, 'start')
+      const endKind = headOf(element, 'end')
+      const startHead =
+        length > 0 && startKind !== 'none'
+          ? headShape(startKind, second, first, width)
+          : null
+      const endHead =
+        length > 0 && endKind !== 'none'
+          ? headShape(endKind, beforeLast, last, width)
+          : null
+      // The stroke ends inside a head, so that it does not blunt the tip.
+      // When the line is short, both heads share it.
+      const share = startHead !== null && endHead !== null ? 2 : 1
+      const drawn = trimmedPath(
+        points,
+        Math.min(length / share, startHead?.inset ?? 0),
+        Math.min(length / share, endHead?.inset ?? 0),
       )
-      const hasLength = points.length > 2 || firstLength > 0
-      // The stroke ends inside an arrowhead, so that it does not blunt the tip.
-      // On a straight line both heads share the one segment.
-      const share = points.length === 2 ? 2 : 1
-      const drawn = points.map((point) => ({ ...point }))
-      if (startHead) {
-        drawn[0] = along(
-          first,
-          second,
-          Math.min(firstLength / share, 4 + width),
-        )
-      }
-      if (endHead) {
-        drawn[drawn.length - 1] = along(
-          last,
-          beforeLast,
-          Math.min(lastLength / share, 4 + width),
-        )
-      }
+      const dash = dashOf(element)
       return (
-        <g data-element={element.id} data-type="line">
+        <g data-element={element.id} data-type="line" data-dash={dash}>
           <path
             d={drawn
               .map(
@@ -274,26 +262,43 @@ export const ElementView = memo(function ElementView({
             fill="none"
             stroke={stroke}
             strokeWidth={width}
+            strokeDasharray={
+              dash === 'dashed'
+                ? `${4 * width} ${3 * width}`
+                : dash === 'dotted'
+                  ? `0 ${2 * width}`
+                  : undefined
+            }
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {hasLength && endHead && (
-            <polygon
-              points={arrowHead(beforeLast, last, width)}
-              fill={stroke}
-              stroke={stroke}
-              strokeWidth={1}
-              strokeLinejoin="round"
-            />
-          )}
-          {hasLength && startHead && (
-            <polygon
-              points={arrowHead(second, first, width)}
-              fill={stroke}
-              stroke={stroke}
-              strokeWidth={1}
-              strokeLinejoin="round"
-            />
+          {[
+            [endHead, endKind, beforeLast, last] as const,
+            [startHead, startKind, second, first] as const,
+          ].map(([head, kind, from, tip]) =>
+            head === null ? null : kind === 'arrow' ? (
+              // The arrow of before keeps its polygon, which tests and old pictures rely on.
+              <polygon
+                key={tip === first ? 'start' : 'end'}
+                data-head={kind}
+                points={arrowHead(from, tip, width)}
+                fill={stroke}
+                stroke={stroke}
+                strokeWidth={1}
+                strokeLinejoin="round"
+              />
+            ) : (
+              <path
+                key={tip === first ? 'start' : 'end'}
+                data-head={kind}
+                d={head.d}
+                fill={head.filled ? stroke : 'none'}
+                stroke={stroke}
+                strokeWidth={head.filled ? 1 : width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ),
           )}
         </g>
       )

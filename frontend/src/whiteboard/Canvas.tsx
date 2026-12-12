@@ -1044,7 +1044,7 @@ export function Canvas() {
         const line = newLine(
           current.from,
           store.get(current.id)?.z ?? store.top(),
-          store.lineRoute,
+          store.lineStyle,
         )
         store.set({
           ...line,

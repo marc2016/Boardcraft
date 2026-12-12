@@ -2,13 +2,10 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
-  mdiArrowRightThin,
-  mdiArrowTopRightThin,
   mdiContentDuplicate,
   mdiEmoticonHappyOutline,
   mdiFormatSize,
   mdiPaletteOutline,
-  mdiSubdirectoryArrowRight,
   mdiTrashCanOutline,
 } from '@mdi/js'
 
@@ -31,13 +28,12 @@ import {
   deleteSelection,
   duplicateSelection,
   sendToBack,
-  setRoute,
-  toggleArrowhead,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
+import { HeadPicker, LinePicker } from './LineOptions'
 import { toggleReaction } from './reactions'
 import type { BoardStore } from './store'
 import {
@@ -47,8 +43,6 @@ import {
   REACTION_EMOJI,
   REACTION_NAMES,
   REACTIONS,
-  ROUTE_NAMES,
-  routeOf,
   type InkColor,
   type NoteColor,
 } from './model'
@@ -183,27 +177,12 @@ export function SelectionBar() {
         </DropdownMenu>
       )}
       {lines.length > 0 && (
-        <IconButton
-          icon={mdiArrowRightThin}
-          name="Arrowhead"
-          pressed={lines.every((line) => line.data.endHead)}
-          onClick={() => toggleArrowhead(store)}
-        />
+        <>
+          <HeadPicker lines={lines} end="start" />
+          <HeadPicker lines={lines} end="end" />
+          <LinePicker lines={lines} />
+        </>
       )}
-      {lines.length > 0 &&
-        (['straight', 'elbow'] as const).map((route) => (
-          <IconButton
-            key={route}
-            icon={
-              route === 'straight'
-                ? mdiArrowTopRightThin
-                : mdiSubdirectoryArrowRight
-            }
-            name={ROUTE_NAMES[route]}
-            pressed={lines.every((line) => routeOf(line) === route)}
-            onClick={() => setRoute(store, route)}
-          />
-        ))}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}

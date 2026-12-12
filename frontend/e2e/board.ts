@@ -104,8 +104,22 @@ export const marker = (page: Page, id: string, side: string) =>
   page.locator(`[data-marker="${side}"][data-marker-of="${id}"]`)
 
 /** The points a line is drawn through, in board coordinates, from its path. */
+/** Opens a popover of the bar at the selection ("Head at the start", "Head at the end" or "Line"), presses a choice in it and closes it. */
+export async function chooseInBar(page: Page, popover: string, choice: string) {
+  await selectionBar(page)
+    .getByRole('button', { name: popover, exact: true })
+    .click()
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: choice, exact: true })
+    .click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
 export async function pathPoints(line: Locator): Promise<Point[]> {
-  const d = (await line.locator('path').getAttribute('d')) ?? ''
+  // The first path is the line; heads other than the arrow follow as paths of their own.
+  const d = (await line.locator('path').first().getAttribute('d')) ?? ''
   return [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((match) => ({
     x: Number(match[1]),
     y: Number(match[2]),

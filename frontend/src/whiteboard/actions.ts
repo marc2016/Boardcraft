@@ -20,9 +20,11 @@ import {
   NOTE_SIZE,
   OPPOSITE,
   SHAPE_SIZE,
-  STROKE_WIDTH,
   TEXT_WIDTH,
   newId,
+  dashOf,
+  headOf,
+  LINE_WIDTHS,
   routeOf,
   withColor,
   type BoardElement,
@@ -30,7 +32,11 @@ import {
   type FillOpacity,
   type InkColor,
   type LineElement,
+  type HeadKind,
+  type LineDash,
+  type LineEndName,
   type LineRoute,
+  type LineWidth,
   type NoteColor,
   type NoteElement,
   type ShapeColor,
@@ -40,6 +46,7 @@ import {
   type TextElement,
   type TextSize,
 } from './model'
+import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
@@ -129,7 +136,7 @@ export function newText(at: Point, z: number, snap?: PlaceSnap): TextElement {
 export function newLine(
   from: LineElement['data']['from'],
   z: number,
-  route: LineRoute = 'straight',
+  style: LineStyle = BEFORE_ANY_CHOICE,
 ): LineElement {
   return {
     id: newId(),
@@ -140,10 +147,13 @@ export function newLine(
       from,
       to: { x: from.x, y: from.y },
       color: 'ink',
-      width: STROKE_WIDTH,
-      startHead: false,
-      endHead: true,
-      route,
+      width: LINE_WIDTHS[style.width],
+      startHead: style.start !== 'none',
+      endHead: style.end !== 'none',
+      ...(style.start !== 'none' && { startKind: style.start }),
+      ...(style.end !== 'none' && { endKind: style.end }),
+      dash: style.dash,
+      route: style.route,
     },
   }
 }
@@ -287,7 +297,7 @@ export function connectedCopy(
     newLine(
       { x: start.x, y: start.y, element: source.id, side },
       copy.z + 1,
-      store.lineRoute,
+      store.lineStyle,
     )
   const arrow: LineElement = {
     ...drawn,
@@ -622,23 +632,66 @@ export function setSelectionOpacity(
   }
 }
 
-export function toggleArrowhead(store: BoardStore) {
-  const endHead = !store
-    .selected()
-    .every((element) => element.type !== 'line' || element.data.endHead)
+/** Gives the selected lines this head at their start or end, or none, and new lines too from now on. */
+export function setHead(
+  store: BoardStore,
+  end: LineEndName,
+  head: HeadKind | 'none',
+) {
+  if (!store.canEdit) {
+    return
+  }
+  store.setLineStyle(end === 'start' ? { start: head } : { end: head })
+  const has = end === 'start' ? 'startHead' : 'endHead'
+  const kind = end === 'start' ? 'startKind' : 'endKind'
   changeSelection(store, (element) =>
-    element.type === 'line' && element.data.endHead !== endHead
-      ? { ...element, data: { ...element.data, endHead } }
+    element.type === 'line' && headOf(element, end) !== head
+      ? {
+          ...element,
+          data: {
+            ...element.data,
+            [has]: head !== 'none',
+            // Without a head the kind stays, so that it comes back with the head.
+            ...(head !== 'none' && { [kind]: head }),
+          },
+        }
       : element,
   )
 }
 
-/** Makes the selected lines straight or elbow, and new lines too from now on. */
+/** Makes the selected lines solid, dashed or dotted, and new lines too from now on. */
+export function setDash(store: BoardStore, dash: LineDash) {
+  if (!store.canEdit) {
+    return
+  }
+  store.setLineStyle({ dash })
+  changeSelection(store, (element) =>
+    element.type === 'line' && dashOf(element) !== dash
+      ? { ...element, data: { ...element.data, dash } }
+      : element,
+  )
+}
+
+/** Makes the selected lines thin, medium or thick, and new lines too from now on. */
+export function setLineWidth(store: BoardStore, width: LineWidth) {
+  if (!store.canEdit) {
+    return
+  }
+  store.setLineStyle({ width })
+  const value = LINE_WIDTHS[width]
+  changeSelection(store, (element) =>
+    element.type === 'line' && element.data.width !== value
+      ? { ...element, data: { ...element.data, width: value } }
+      : element,
+  )
+}
+
+/** Makes the selected lines straight, elbow or curved, and new lines too from now on. */
 export function setRoute(store: BoardStore, route: LineRoute) {
   if (!store.canEdit) {
     return
   }
-  store.setLineRoute(route)
+  store.setLineStyle({ route })
   changeSelection(store, (element) =>
     element.type === 'line' && routeOf(element) !== route
       ? { ...element, data: { ...element.data, route } }

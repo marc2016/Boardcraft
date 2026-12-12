@@ -7,6 +7,7 @@ import {
   boardMenu,
   boxOf,
   canvas,
+  chooseInBar,
   centreOf,
   clickAt,
   contains,
@@ -487,7 +488,7 @@ test.describe('drawing on the board', () => {
       x: origin.x + ((first.x + last.x) / 2) * zoom,
       y: origin.y + ((first.y + last.y) / 2) * zoom,
     })
-    await selectionBar(page).getByRole('button', { name: 'Elbow' }).click()
+    await chooseInBar(page, 'Line', 'Elbow')
     await expect.poll(() => storedLine()?.route).toBe('elbow')
     let points = await pathPoints(arrow)
     expect(points.length).toBeGreaterThan(2)
@@ -501,6 +502,91 @@ test.describe('drawing on the board', () => {
     expect(points.length).toBeGreaterThan(2)
     expect(isOrthogonal(points)).toBe(true)
     expect(await arrowTip(elements(page, 'line'))).toEqual({ x: 460, y: 288 })
+  })
+
+  test('a line gets heads at both ends, a style, a width and a curve, shown on the board and in the next arrow', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has(
+      'b-sprint',
+      note('n1', { x: 0, y: 0, text: 'From' }),
+      shape('s1', { x: 420, y: 236, text: 'To' }),
+      line('l1', {
+        from: { x: 0, y: 0, element: 'n1', side: 'right' },
+        to: { x: 0, y: 0, element: 's1', side: 'top' },
+        width: 3,
+      }),
+    )
+    await openBoard(page)
+    const storedLine = (id: string) =>
+      boardServer.elements('b-sprint').find((e) => e.id === id)?.data as
+        Record<string, unknown> | undefined
+
+    // The straight line runs from (168, 84) to (508, 236); its middle selects it.
+    const lineEl = element(page, 'l1')
+    const points = await pathPoints(lineEl)
+    const zoom = (await boxOf(element(page, 's1'))).width / 176
+    const origin = await boxOf(element(page, 'n1'))
+    await clickAt(page, {
+      x: origin.x + ((points[0].x + points.at(-1)!.x) / 2) * zoom,
+      y: origin.y + ((points[0].y + points.at(-1)!.y) / 2) * zoom,
+    })
+    await expect(selectionBar(page)).toBeVisible()
+
+    await chooseInBar(page, 'Head at the start', 'Circle')
+    await chooseInBar(page, 'Head at the end', "Crow's foot")
+    await chooseInBar(page, 'Line', 'Dotted')
+    await chooseInBar(page, 'Line', 'Thick')
+    await chooseInBar(page, 'Line', 'Curved')
+    await expect
+      .poll(() => storedLine('l1'))
+      .toMatchObject({
+        startHead: true,
+        startKind: 'circle',
+        endHead: true,
+        endKind: 'crowfoot',
+        dash: 'dotted',
+        width: 6,
+        route: 'curved',
+      })
+
+    await expect(lineEl.locator('[data-head="circle"]')).toHaveCount(1)
+    await expect(lineEl.locator('[data-head="crowfoot"]')).toHaveCount(1)
+    await expect(lineEl.locator('path').first()).toHaveAttribute(
+      'stroke-dasharray',
+      '0 12',
+    )
+    // A curve: many points, leaving the note to the right and entering the shape from above.
+    const curve = await pathPoints(lineEl)
+    expect(curve.length).toBeGreaterThan(10)
+    expect(curve[1].x).toBeGreaterThan(curve[0].x)
+    expect(curve.at(-2)!.y).toBeLessThan(curve.at(-1)!.y)
+
+    // The next arrow is drawn the same way, also after a reload.
+    await page.reload()
+    await expect(canvas(page)).toBeVisible()
+    await tool(page, 'Arrow').click()
+    await page.mouse.move(100, 600)
+    await page.mouse.down()
+    await page.mouse.move(200, 650, { steps: 4 })
+    await page.mouse.move(300, 700, { steps: 4 })
+    await page.mouse.up()
+    await expect
+      .poll(
+        () =>
+          boardServer
+            .elements('b-sprint')
+            .find((e) => e.type === 'line' && e.id !== 'l1')?.data,
+      )
+      .toMatchObject({
+        startKind: 'circle',
+        endKind: 'crowfoot',
+        dash: 'dotted',
+        width: 6,
+        route: 'curved',
+      })
   })
 
   test('an arrow from a docking point let go on the empty board brings a copy to type into', async ({

@@ -185,11 +185,54 @@ export interface LineEnd {
   side?: Side
 }
 
-/** A straight line, or one that runs only horizontally and vertically. */
-export type LineRoute = 'straight' | 'elbow'
+/** A straight line, one that runs only horizontally and vertically, or a smooth curve. */
+export type LineRoute = 'straight' | 'elbow' | 'curved'
+export const LINE_ROUTES: readonly LineRoute[] = ['straight', 'elbow', 'curved']
 export const ROUTE_NAMES: Record<LineRoute, string> = {
   straight: 'Straight',
   elbow: 'Elbow',
+  curved: 'Curved',
+}
+
+/** What can sit at an end of a line. Arrow is the filled triangle lines always had. */
+export type HeadKind =
+  'arrow' | 'open' | 'circle' | 'diamond' | 'bar' | 'crowfoot'
+export const HEAD_KINDS: readonly HeadKind[] = [
+  'arrow',
+  'open',
+  'circle',
+  'diamond',
+  'bar',
+  'crowfoot',
+]
+export const HEAD_NAMES: Record<HeadKind, string> = {
+  arrow: 'Arrow',
+  open: 'Open arrow',
+  circle: 'Circle',
+  diamond: 'Diamond',
+  bar: 'Bar',
+  crowfoot: "Crow's foot",
+}
+
+export type LineDash = 'solid' | 'dashed' | 'dotted'
+export const LINE_DASHES: readonly LineDash[] = ['solid', 'dashed', 'dotted']
+export const DASH_NAMES: Record<LineDash, string> = {
+  solid: 'Solid',
+  dashed: 'Dashed',
+  dotted: 'Dotted',
+}
+
+/** The widths a line can be given. Medium is the width lines always had. */
+export type LineWidth = 'thin' | 'medium' | 'thick'
+export const LINE_WIDTHS: Record<LineWidth, number> = {
+  thin: 2,
+  medium: 3,
+  thick: 6,
+}
+export const LINE_WIDTH_NAMES: Record<LineWidth, string> = {
+  thin: 'Thin',
+  medium: 'Medium',
+  thick: 'Thick',
 }
 
 export interface LineData {
@@ -201,10 +244,33 @@ export interface LineData {
   endHead: boolean
   /** Missing on lines stored before lines had a form: they are straight. */
   route?: LineRoute
+  /** The kind of the head at the start, when it has one. Missing: an arrow. */
+  startKind?: HeadKind
+  /** The kind of the head at the end, when it has one. Missing: an arrow. */
+  endKind?: HeadKind
+  /** Missing on lines stored before lines had a style: they are solid. */
+  dash?: LineDash
 }
 
 export function routeOf(line: LineElement): LineRoute {
   return line.data.route ?? 'straight'
+}
+
+export type LineEndName = 'start' | 'end'
+
+/** The head at one end of a line, or `none`. */
+export function headOf(line: LineElement, end: LineEndName): HeadKind | 'none' {
+  return end === 'start'
+    ? line.data.startHead
+      ? (line.data.startKind ?? 'arrow')
+      : 'none'
+    : line.data.endHead
+      ? (line.data.endKind ?? 'arrow')
+      : 'none'
+}
+
+export function dashOf(line: LineElement): LineDash {
+  return line.data.dash ?? 'solid'
 }
 
 export function fillOpacityOf(shape: ShapeElement): FillOpacity {

@@ -121,6 +121,37 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void aStyledCurvedLineKeepsItsHeadsItsStyleAndItsForm() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Diagram");
+        String line = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        Map<String, Object> data = new java.util.HashMap<>();
+        data.put("from", Map.of("x", 0, "y", 0));
+        data.put("to", Map.of("x", 300, "y", 200));
+        data.put("color", "ink");
+        data.put("width", 6);
+        data.put("startHead", true);
+        data.put("endHead", true);
+        data.put("startKind", "bar");
+        data.put("endKind", "crowfoot");
+        data.put("dash", "dashed");
+        data.put("route", "curved");
+        first.put(Map.of("id", line, "type", "line", "z", 1, "data", data));
+        first.next("elements");
+        first.close();
+
+        String init = ada.socket(board).next("init");
+
+        String stored = "$.elements[?(@.id == '" + line + "')].data";
+        assertThat(JsonPath.<List<Object>>read(init, stored + ".width")).containsExactly(6.0);
+        assertThat(JsonPath.<List<String>>read(init, stored + ".startKind")).containsExactly("bar");
+        assertThat(JsonPath.<List<String>>read(init, stored + ".endKind")).containsExactly("crowfoot");
+        assertThat(JsonPath.<List<String>>read(init, stored + ".dash")).containsExactly("dashed");
+        assertThat(JsonPath.<List<String>>read(init, stored + ".route")).containsExactly("curved");
+    }
+
+    @Test
     void aShapeKeepsItsColourAndTheOpacityOfItsBackground() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Areas");
