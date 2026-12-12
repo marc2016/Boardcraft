@@ -92,6 +92,36 @@ class EmailTests extends IntegrationTest {
     }
 
     @Test
+    void anAccountRegisteredWithAPasskeyIsConfirmedBeforeThePasskeySignsIn() throws Exception {
+        SoftwareAuthenticator passkey = new SoftwareAuthenticator(PUBLIC_ADDRESS);
+        Browser browser = browser();
+        Browser.Response options = browser.post("/api/auth/register/passkey/options",
+                Map.of("email", "ada@example.com", "name", "Ada"));
+
+        Browser.Response response = browser.post("/api/auth/register/passkey",
+                Map.of("name", "Laptop", "credential", passkey.create(options.body())));
+
+        assertThat(response.status()).isEqualTo(201);
+        assertThat(response.<Boolean>read("$.confirmationRequired")).isTrue();
+        assertThat(response.<Object>read("$.account")).isNull();
+        assertThat(signedInEmail(browser)).isNull();
+        String token = tokenIn(onlyMessageTo("ada@example.com"));
+        Browser.Response refused = passkeySignIn(browser, passkey);
+        assertThat(refused.status()).isEqualTo(403);
+        assertThat(refused.code()).isEqualTo("email_unconfirmed");
+
+        confirm(token);
+
+        assertThat(passkeySignIn(browser, passkey).status()).isEqualTo(200);
+        assertThat(signedInEmail(browser)).isEqualTo("ada@example.com");
+    }
+
+    private static Browser.Response passkeySignIn(Browser browser, SoftwareAuthenticator passkey) {
+        Browser.Response options = browser.post("/api/auth/passkey/options", null);
+        return browser.post("/api/auth/passkey/sign-in", passkey.get(options.body()));
+    }
+
+    @Test
     void theConfirmationMessageCanBeSentAgainAndTheNewLinkReplacesTheOld() throws Exception {
         register(browser(), "ada@example.com", "Ada");
         String first = tokenIn(onlyMessageTo("ada@example.com"));

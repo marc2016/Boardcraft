@@ -32,6 +32,13 @@ class AuthController {
     record RegisterRequest(String email, String name, String password) {
     }
 
+    record PasskeyRegistrationRequest(String email, String name) {
+    }
+
+    /** The passkey's name and what the browser's dialog produced. */
+    record PasskeyRegisterRequest(String name, JsonNode credential) {
+    }
+
     record RegisterResponse(AccountView account, boolean confirmationRequired) {
     }
 
@@ -73,7 +80,26 @@ class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     RegisterResponse register(@RequestBody RegisterRequest body, HttpServletRequest request,
             HttpServletResponse response) {
-        Registration registration = this.accounts.register(body.email(), body.name(), body.password());
+        return registered(this.accounts.register(body.email(), body.name(), body.password()), request, response);
+    }
+
+    /** First step of registering with a passkey: checks the details and hands out the options. */
+    @PostMapping(path = "/register/passkey/options", produces = MediaType.APPLICATION_JSON_VALUE)
+    String registerPasskeyOptions(@RequestBody PasskeyRegistrationRequest body, HttpServletRequest request) {
+        return this.passkeys.registrationOptions(this.accounts.prepareRegistration(body.email(), body.name()),
+                request);
+    }
+
+    /** Second step of registering with a passkey: creates the account with the passkey. */
+    @PostMapping("/register/passkey")
+    @ResponseStatus(HttpStatus.CREATED)
+    RegisterResponse registerWithPasskey(@RequestBody PasskeyRegisterRequest body, HttpServletRequest request,
+            HttpServletResponse response) {
+        return registered(this.passkeys.registerAccount(body.name(), body.credential(), request), request, response);
+    }
+
+    private RegisterResponse registered(Registration registration, HttpServletRequest request,
+            HttpServletResponse response) {
         if (registration.confirmationRequired()) {
             return new RegisterResponse(null, true);
         }

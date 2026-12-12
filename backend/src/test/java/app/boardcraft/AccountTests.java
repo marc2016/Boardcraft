@@ -225,6 +225,62 @@ class AccountTests extends IntegrationTest {
     }
 
     @Test
+    void thePasswordCanBeRemovedWhileAPasskeyRemains() {
+        SoftwareAuthenticator passkey = new SoftwareAuthenticator("http://localhost:8080");
+        Browser here = signedIn("ada@example.com");
+        Browser.Response options = here.post("/api/account/passkeys/options", null);
+        here.post("/api/account/passkeys", Map.of("name", "Laptop", "credential", passkey.create(options.body())));
+        Browser elsewhere = browser();
+        signIn(elsewhere, "ada@example.com", PASSWORD);
+
+        Browser.Response wrong = here.post("/api/account/password/remove",
+                Map.of("currentPassword", "not the password"));
+        assertThat(wrong.status()).isEqualTo(403);
+        assertThat(wrong.code()).isEqualTo("wrong_password");
+        assertThat(signedInEmail(elsewhere)).isEqualTo("ada@example.com");
+
+        Browser.Response removed = here.post("/api/account/password/remove", Map.of("currentPassword", PASSWORD));
+
+        assertThat(removed.status()).isEqualTo(200);
+        assertThat(removed.<Boolean>read("$.hasPassword")).isFalse();
+        assertThat(signedInEmail(here)).isEqualTo("ada@example.com");
+        assertThat(signedInEmail(elsewhere)).isNull();
+        assertThat(signIn(browser(), "ada@example.com", PASSWORD).status()).isEqualTo(401);
+        Browser withPasskey = browser();
+        Browser.Response requestOptions = withPasskey.post("/api/auth/passkey/options", null);
+        assertThat(withPasskey.post("/api/auth/passkey/sign-in", passkey.get(requestOptions.body())).status())
+            .isEqualTo(200);
+
+        // A password can be set again, without a current one.
+        assertThat(here.post("/api/account/password", Map.of("newPassword", "a brand new password")).status())
+            .isEqualTo(200);
+        assertThat(signIn(browser(), "ada@example.com", "a brand new password").status()).isEqualTo(200);
+    }
+
+    @Test
+    void thePasswordCannotBeRemovedWhenItIsTheOnlyWayToSignIn() {
+        Browser browser = signedIn("ada@example.com");
+
+        Browser.Response refused = browser.post("/api/account/password/remove", Map.of("currentPassword", PASSWORD));
+
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.code()).isEqualTo("last_sign_in_method");
+        assertThat(browser.get("/api/session").<Boolean>read("$.account.hasPassword")).isTrue();
+        assertThat(signIn(browser(), "ada@example.com", PASSWORD).status()).isEqualTo(200);
+    }
+
+    @Test
+    void thePasswordCanBeRemovedWhileTheOidcProviderIsConnected() {
+        Browser browser = signedIn("ada@example.com");
+        this.jdbc.sql("UPDATE accounts SET oidc_subject = 'subject-1' WHERE email = 'ada@example.com'").update();
+
+        Browser.Response removed = browser.post("/api/account/password/remove", Map.of("currentPassword", PASSWORD));
+
+        assertThat(removed.status()).isEqualTo(200);
+        assertThat(removed.<Boolean>read("$.hasPassword")).isFalse();
+    }
+
+    @Test
     void aNewPasswordMustBeLongEnoughToo() {
         Browser browser = signedIn("ada@example.com");
 
