@@ -241,6 +241,23 @@ describe('undo and redo', () => {
     expect(store.selection).toEqual(['a'])
   })
 
+  it('bring back what was moved and deleted in one step where it was before the move', () => {
+    add(note('a', { x: 10, y: 20 }))
+    const before = store.get('a')!
+    store.begin()
+    store.set({
+      ...before,
+      data: { ...before.data, x: 400, y: 300 },
+    } as typeof before)
+    store.removeWithLines(['a'])
+    store.commit()
+    expect(store.get('a')).toBeUndefined()
+    store.undo()
+    expect(store.get('a')).toMatchObject({ data: { x: 10, y: 20 } })
+    store.redo()
+    expect(store.get('a')).toBeUndefined()
+  })
+
   it('forget what could be repeated once something new is done', () => {
     add(note('a'))
     store.undo()

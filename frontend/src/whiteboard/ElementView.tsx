@@ -469,8 +469,9 @@ function ImageBody({
 /**
  * One element as SVG, in board coordinates. A line is given the points it runs
  * through as a `pathKey`, because they depend on the elements it is attached to.
- * How a sticky note moves (popping in, lifted, leaving) is up to the styles in
- * index.css, chosen by the `data-motion`, `data-lifted` and `data-exit` attributes.
+ * How a sticky note moves (popping in, lifted) is up to the styles in
+ * index.css, chosen by the `data-motion` and `data-lifted` attributes. How an
+ * element leaves is drawn by the canvas around it.
  */
 export const ElementView = memo(function ElementView({
   element,
@@ -478,7 +479,7 @@ export const ElementView = memo(function ElementView({
   hideText = false,
   entering = false,
   lifted = false,
-  leaving = null,
+  leaving = false,
   images,
   ink,
   topicDepth = 0,
@@ -493,11 +494,8 @@ export const ElementView = memo(function ElementView({
   entering?: boolean
   /** A sticky note that is being dragged. */
   lifted?: boolean
-  /**
-   * A sticky note that was deleted and is leaving the board this way. It is
-   * not an element any more, so it carries `data-leaving` instead of `data-element`.
-   */
-  leaving?: string | null
+  /** Drawn while it leaves the board: it is no element any more and carries no `data-element`. */
+  leaving?: boolean
   /**
    * For a picture of the board: the files of the images, by image id, as
    * data addresses. Where one is missing, the placeholder is drawn.
@@ -509,11 +507,12 @@ export const ElementView = memo(function ElementView({
   topicDepth?: number
   topicColor?: ShapeColor
 }) {
+  const elementId = leaving ? undefined : element.id
   switch (element.type) {
     case 'topic':
       return (
         <g
-          data-element={element.id}
+          data-element={elementId}
           data-type="topic"
           data-depth={topicDepth}
           data-motion={entering ? 'enter' : undefined}
@@ -529,21 +528,9 @@ export const ElementView = memo(function ElementView({
     case 'note':
     case 'shape':
     case 'text':
-      if (leaving !== null) {
-        return (
-          <g
-            data-leaving={element.id}
-            data-type={element.type}
-            data-motion="exit"
-            data-exit={leaving}
-          >
-            <Box element={element} hideText={hideText} />
-          </g>
-        )
-      }
       return (
         <g
-          data-element={element.id}
+          data-element={elementId}
           data-type={element.type}
           data-motion={entering ? 'enter' : undefined}
           data-lifted={lifted ? '' : undefined}
@@ -554,14 +541,14 @@ export const ElementView = memo(function ElementView({
       )
     case 'todo':
       return (
-        <g data-element={element.id} data-type="todo">
+        <g data-element={elementId} data-type="todo">
           <TodoBody element={element} hideText={hideText} />
         </g>
       )
     case 'icon':
       return (
         <g
-          data-element={element.id}
+          data-element={elementId}
           data-type="icon"
           data-icon={element.data.icon}
         >
@@ -570,14 +557,14 @@ export const ElementView = memo(function ElementView({
       )
     case 'parking':
       return (
-        <g data-element={element.id} data-type="parking">
+        <g data-element={elementId} data-type="parking">
           <ParkingBody element={element} hideText={hideText} />
         </g>
       )
     case 'emoji':
       return (
         <g
-          data-element={element.id}
+          data-element={elementId}
           data-type="emoji"
           data-emoji={element.data.emoji}
         >
@@ -590,7 +577,7 @@ export const ElementView = memo(function ElementView({
           ? imageUrl(element.data.image)
           : (images.get(element.data.image) ?? null)
       return (
-        <g data-element={element.id} data-type="image">
+        <g data-element={elementId} data-type="image">
           <ImageBody element={element} href={href} />
         </g>
       )
@@ -599,7 +586,7 @@ export const ElementView = memo(function ElementView({
       const { points, color, width, highlight } = element.data
       return (
         <path
-          data-element={element.id}
+          data-element={elementId}
           data-type="pen"
           d={strokePath(points)}
           fill="none"
@@ -616,7 +603,7 @@ export const ElementView = memo(function ElementView({
       const stroke = INK_COLORS[color].stroke
       const points = fromPathKey(path)
       if (points.length < 2) {
-        return <g data-element={element.id} data-type="line" />
+        return <g data-element={elementId} data-type="line" />
       }
       const first = points[0]
       const second = points[1]
@@ -643,7 +630,7 @@ export const ElementView = memo(function ElementView({
       )
       const dash = dashOf(element)
       return (
-        <g data-element={element.id} data-type="line" data-dash={dash}>
+        <g data-element={elementId} data-type="line" data-dash={dash}>
           <path
             d={drawn
               .map(

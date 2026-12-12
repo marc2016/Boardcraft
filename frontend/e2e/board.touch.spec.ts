@@ -407,3 +407,41 @@ test.describe('layout', () => {
       .toBeLessThan(2)
   })
 })
+
+test.describe('the bin', () => {
+  const bin = (page: Page) => page.locator('[data-slot="bin"]')
+
+  test('a note dragged into the bin with a finger is deleted, and the bin stays apart from the islands', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { x: -40, y: -40, w: 80, h: 80 }))
+    await openBoard(page)
+    const from = await centreOf(element(page, 'n1'))
+    const start = { x: from.x + 20, y: from.y + 20 }
+    await fingers.down(page, [from])
+    await fingers.move(page, [from], [start])
+    await expect(bin(page)).toBeVisible()
+    await settled(page)
+
+    const box = await boxOf(bin(page))
+    const { width, height } = page.viewportSize()!
+    expect(box.width).toBeGreaterThanOrEqual(44)
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+    for (const island of await page.locator('[data-island]').all()) {
+      expect(overlap(box, await boxOf(island))).toBe(false)
+    }
+
+    const target = await centreOf(bin(page))
+    await fingers.move(page, [start], [target])
+    await expect(bin(page)).toHaveAttribute('data-open', '')
+    await fingers.up(page)
+
+    await expect(element(page, 'n1')).toHaveCount(0)
+    await expect(bin(page)).toHaveCount(0)
+    await expect.poll(() => boardServer.elements('b-sprint')).toEqual([])
+  })
+})

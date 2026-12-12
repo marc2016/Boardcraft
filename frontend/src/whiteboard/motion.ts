@@ -9,7 +9,13 @@
  * keep reading the store, so motion never changes what the board holds.
  */
 
-import { boundsOf, intersects, type Box, type Scene } from './geometry'
+import {
+  boundsOf,
+  intersects,
+  type Box,
+  type Point,
+  type Scene,
+} from './geometry'
 import type { BoardElement } from './model'
 import type { ChangeCause, ElementChange } from './store'
 
@@ -19,21 +25,41 @@ export const GLIDE_MS = 220
 export const ENTER_MS = 320
 /** How long a deleted sticky note takes to leave. Matches `note-exit` in index.css. */
 export const EXIT_MS = 220
+/** How long elements take to fall into the bin. Matches `exit-crumple` and `exit-bin` in index.css. */
+export const BIN_EXIT_MS = 450
+/** How long elements take to fade out when reduced motion is asked for. Matches `exit-fade` in index.css. */
+export const FADE_MS = 150
 /** A change to more elements than this is shown at once, so that big boards stay smooth. */
 export const MAX_ANIMATED = 150
 
 /**
- * How a sticky note leaves the board. Each variant is a keyframe in index.css,
- * chosen with `[data-exit="<variant>"]`. Other ways to leave, such as being
- * crumpled into a bin, add a variant there and choose it with `exitAs` before
- * the note is deleted.
+ * How an element leaves the board. Each variant is a keyframe in index.css,
+ * chosen with `[data-exit="<variant>"]`. A deleted sticky note shrinks away;
+ * other ways to leave, such as being crumpled into the bin, are chosen with
+ * `exitAs` before the elements are deleted, and apply to every kind of element.
+ * Under reduced motion a chosen way to leave becomes a short `fade`.
  */
-export type ExitVariant = 'shrink' | (string & {})
+export type ExitVariant = 'shrink' | 'crumple' | 'bin' | 'fade'
 
-/** A deleted sticky note that is still drawn while it leaves. */
+/** How long each way to leave takes, in milliseconds. */
+export const EXIT_DURATION: Record<ExitVariant, number> = {
+  shrink: EXIT_MS,
+  crumple: BIN_EXIT_MS,
+  bin: BIN_EXIT_MS,
+  fade: FADE_MS,
+}
+
+/** A deleted element that is still drawn while it leaves. */
 export interface Leaving {
   element: BoardElement
   variant: ExitVariant
+  /** The point on the board it heads for, such as the middle of the bin; null where it stays. */
+  toward: Point | null
+}
+
+interface Exit {
+  variant: ExitVariant
+  toward: Point | null
 }
 
 interface Glide {
@@ -154,7 +180,7 @@ export class Motion {
   private glides = new Map<string, Glide>()
   private entering = new Set<string>()
   private leaving = new Map<string, Leaving>()
-  private exits = new Map<string, ExitVariant>()
+  private exits = new Map<string, Exit>()
   private listeners = new Set<() => void>()
   private running = false
   private disposed = false
@@ -227,9 +253,21 @@ export class Motion {
     return [...this.leaving.values()]
   }
 
-  /** The next time these elements are deleted, they leave this way. */
-  exitAs(ids: readonly string[], variant: ExitVariant) {
-    ids.forEach((id) => this.exits.set(id, variant))
+  /**
+   * The next time these elements are deleted, they leave this way, heading
+   * for `toward` if it is given.
+   */
+  exitAs(
+    ids: readonly string[],
+    variant: ExitVariant,
+    toward: Point | null = null,
+  ) {
+    ids.forEach((id) => this.exits.set(id, { variant, toward }))
+  }
+
+  /** Forgets ways to leave that were chosen but not used, as when a drop did not delete. */
+  forgetExits(ids: readonly string[]) {
+    ids.forEach((id) => this.exits.delete(id))
   }
 
   // ---- What the store says --------------------------------------------------------
@@ -246,8 +284,10 @@ export class Motion {
       this.changed()
       return
     }
-    const still = this.reducedMotion() || changes.length > MAX_ANIMATED
-    const view = still ? null : this.visible()
+    const reduced = this.reducedMotion()
+    const many = changes.length > MAX_ANIMATED
+    const still = reduced || many
+    const view = many ? null : this.visible()
     const inView = (element: BoardElement) =>
       view === null || intersects(boundsOf(element, this.scene), view)
 
@@ -261,10 +301,18 @@ export class Motion {
         const shown = this.displayed(before)
         this.glides.delete(id)
         this.entering.delete(id)
-        const variant = this.exits.get(id) ?? 'shrink'
+        const exit = this.exits.get(id)
         this.exits.delete(id)
-        if (!still && before.type === 'note' && inView(shown)) {
-          this.leave(shown, variant)
+        if (many || !inView(shown)) {
+          // Gone at once.
+        } else if (exit !== undefined) {
+          this.leave(
+            shown,
+            reduced ? 'fade' : exit.variant,
+            reduced ? null : exit.toward,
+          )
+        } else if (!reduced && before.type === 'note') {
+          this.leave(shown, 'shrink', null)
         }
       } else if (before !== null && after !== null) {
         const shown = this.displayed(before)
@@ -294,15 +342,19 @@ export class Motion {
     }, ENTER_MS)
   }
 
-  private leave(element: BoardElement, variant: ExitVariant) {
-    const entry = { element, variant }
+  private leave(
+    element: BoardElement,
+    variant: ExitVariant,
+    toward: Point | null,
+  ) {
+    const entry = { element, variant, toward }
     this.leaving.set(element.id, entry)
     this.timer(() => {
       if (this.leaving.get(element.id) === entry) {
         this.leaving.delete(element.id)
         this.changed()
       }
-    }, EXIT_MS)
+    }, EXIT_DURATION[variant])
   }
 
   /** Draws again on every frame while something glides. */
