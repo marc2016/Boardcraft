@@ -614,6 +614,7 @@ describe('editing elements', () => {
     ).toEqual([
       'Colour',
       'React',
+      'Lock',
       'Duplicate',
       'Bring to front',
       'Send to back',
@@ -1180,7 +1181,9 @@ describe('the menu of the selection', () => {
   const items = () =>
     within(menu()!)
       .getAllByRole('menuitem')
-      .map((item) => item.textContent?.replace(/(Ctrl\+D|⌘D|Del|⌫)$/, ''))
+      .map((item) =>
+        item.textContent?.replace(/(Ctrl\+Shift\+L|⇧⌘L|Ctrl\+D|⌘D|Del|⌫)$/, ''),
+      )
   const enabled = (name: string) =>
     within(menu()!)
       .getByRole('menuitem', { name })
@@ -1205,6 +1208,7 @@ describe('the menu of the selection', () => {
     'Align bottom',
     'Distribute horizontally',
     'Distribute vertically',
+    'Lock',
     'Delete',
   ]
 
@@ -1248,6 +1252,7 @@ describe('the menu of the selection', () => {
       'Duplicate',
       'Bring to front',
       'Send to back',
+      'Lock',
       'Delete',
     ])
   })
@@ -4505,5 +4510,77 @@ describe('emoji', () => {
     await openBoard('owner', emoji('e', { emoji: '🫠' }))
     await waitFor(() => expect(drawnEmoji('e')?.getAttribute('d')).toBeTruthy())
     expect(stored('e')?.data).toMatchObject({ emoji: '🫠' })
+  })
+})
+
+describe('locked elements', () => {
+  // A locked shape of 600 by 400 at the origin, with a note on it: the shape's
+  // origin lies at (212, 184) on the screen, the note's middle at (362, 334).
+  const background = () =>
+    shape('bg', { x: 0, y: 0, w: 600, h: 400, locked: true })
+  const onTop = () => ({ ...note('n', { x: 100, y: 100 }), z: 2 })
+  const badge = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-lock-of="${id}"]`)
+
+  it('are selected with a click, offer only what still applies, and show their lock', async () => {
+    await openBoard('owner', background(), onTop())
+
+    click(712, 484)
+
+    const bar = screen.getByRole('toolbar', { name: 'Selection' })
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Unlock', 'Duplicate'])
+    expect(badge('bg')).toHaveAccessibleName('Unlock')
+    expect(document.querySelector('[data-handle]')).toBeNull()
+
+    key('Delete')
+    expect(stored('bg')).toBeDefined()
+  })
+
+  it('are left out by a frame that starts on them and by "Select all"', async () => {
+    await openBoard('owner', background(), onTop())
+
+    drag({ x: 262, y: 234 }, { x: 462, y: 434 })
+    key('Delete')
+    expect(stored('n')).toBeUndefined()
+    expect(stored('bg')?.data).toMatchObject({ x: 0, y: 0 })
+
+    key('z', { ctrlKey: true })
+    key('a', { ctrlKey: true })
+    key('Delete')
+    expect(boardServer.live().map((element) => element.id)).toEqual(['bg'])
+  })
+
+  it('are locked with the keys, kept from typing and deleting, and unlocked with their badge', async () => {
+    await openBoard('owner', note('a', { text: 'Agenda' }))
+
+    click(CENTER.x, CENTER.y)
+    key('L', { ctrlKey: true, shiftKey: true })
+    expect(stored('a')?.data).toMatchObject({ locked: true })
+
+    key('Delete')
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    drag(CENTER, { x: CENTER.x + 100, y: CENTER.y })
+    expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+    expect(stored('a')?.data).toMatchObject({ x: 0, text: 'Agenda' })
+
+    click(CENTER.x, CENTER.y)
+    await userEvent.click(badge('a')!)
+    expect(stored('a')?.data).not.toHaveProperty('locked')
+    expect(document.querySelector('[data-handle]')).not.toBeNull()
+  })
+
+  it('show a viewer their lock but offer no unlocking', async () => {
+    await openBoard('viewer', note('a', { locked: true }))
+
+    click(CENTER.x, CENTER.y)
+
+    expect(badge('a')).toHaveAccessibleName('Locked')
+    expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull()
+    key('L', { ctrlKey: true, shiftKey: true })
+    expect(stored('a')?.data).toMatchObject({ locked: true })
   })
 })

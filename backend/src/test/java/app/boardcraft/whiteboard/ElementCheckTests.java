@@ -460,6 +460,27 @@ class ElementCheckTests {
         refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[" + many + "]}");
     }
 
+    @Test
+    void keepsALockOnEveryTypeAndOnlyWhenItIsTrue() {
+        String[][] elements = {
+            {"note", "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''"},
+            {"shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'blue','fill':true,'text':''"},
+            {"text", "{'x':0,'y':0,'w':200,'color':'ink','size':'m','text':''"},
+            {"pen", "{'points':[0,0,5,5],'color':'red','width':4"},
+            {"line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true"},
+            {"todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[]"},
+        };
+        for (String[] element : elements) {
+            assertThat(check(element[0], element[1] + ",'locked':true}").data().get("locked").booleanValue())
+                .as(element[0]).isTrue();
+            assertThat(check(element[0], element[1] + "}").data().has("locked")).as(element[0]).isFalse();
+            for (String other : new String[] { "false", "'yes'", "1", "null" }) {
+                assertThat(check(element[0], element[1] + ",'locked':" + other + "}").data().has("locked"))
+                    .as(element[0] + " " + other).isFalse();
+            }
+        }
+    }
+
     private static Incoming check(String type, String data) {
         return ElementCheck.check(element(type, data));
     }
