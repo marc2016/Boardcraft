@@ -28,11 +28,11 @@ One floating toolbar SHALL offer the tools select, move the view, sticky note, s
 ## ADDED Requirements
 
 ### Requirement: Timer settings in the bar at the selection
-While one timer is selected, the bar at the selection SHALL offer "Timer settings", a popover with a field for the label, the choice of "Countdown" or "Stopwatch" and, for a countdown, fields for minutes and seconds. Double-clicking a timer or pressing Enter while it is selected SHALL open the same popover. The colour SHALL be chosen in the bar like that of a shape, from the 15 colours of shapes. Viewers get no popover.
+While one timer is selected, the bar at the selection SHALL offer "Timer settings", a popover with a field for the label, the choice of "Countdown" or "Stopwatch" and, for a countdown, fields for minutes and seconds. Double-clicking a timer or pressing Enter while it is selected SHALL open the same popover; its changes take effect on "Save". The colour SHALL be chosen in the bar like that of a shape, from the 15 colours of shapes. Viewers get no popover.
 
 #### Scenario: Opening the settings
 - **WHEN** an editor double-clicks a timer
-- **THEN** the popover opens with the focus in the label field, and the focus returns to the board when it closes
+- **THEN** the popover opens with the focus in the label field, and saving or cancelling closes it
 
 #### Scenario: Set time out of range
 - **WHEN** an editor enters 0 minutes 0 seconds or more than 3 hours as the set time

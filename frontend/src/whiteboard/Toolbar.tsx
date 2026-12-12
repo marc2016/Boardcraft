@@ -166,6 +166,9 @@ export function Toolbar({
       className={cn(
         PLACE[edge],
         upright && 'flex-col',
+        // On a narrow window the buttons give up some width rather than the toolbar leaving it.
+        !upright &&
+          'max-w-[calc(100vw-1.5rem)] [&>button]:min-w-7 [&>button]:shrink',
         drag !== null && 'cursor-grabbing transition-none',
       )}
       style={
