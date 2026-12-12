@@ -401,6 +401,8 @@ export function Canvas() {
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
+  /** A pinch on a Mac trackpad in Safari: the zoom when it began. */
+  const trackpadPinch = useRef<{ zoom: number } | null>(null)
   const [marquee, setMarquee] = useState<Box | null>(null)
   /** The guide lines of what snaps to other elements in the current gesture. */
   const [guides, setGuides] = useState<readonly Guide[]>([])
@@ -846,6 +848,9 @@ export function Canvas() {
       const dx = event.deltaX * unit
       const dy = event.deltaY * unit
       if (event.ctrlKey || event.metaKey) {
+        if (trackpadPinch.current !== null) {
+          return
+        }
         const rect = element.getBoundingClientRect()
         store.zoomAt(
           { x: event.clientX - rect.left, y: event.clientY - rect.top },
@@ -861,15 +866,39 @@ export function Canvas() {
     return () => element.removeEventListener('wheel', onWheel)
   }, [store])
 
-  // Safari zooms the page with two fingers even where touch-action forbids it, through its own gesture events.
+  // Safari zooms the page with two fingers even where touch-action forbids it, through its own
+  // gesture events, so they are always cancelled. A pinch on a Mac trackpad comes only as these
+  // events in Safari (other browsers send it as a wheel with Ctrl), so they zoom the board at the
+  // fingers. On touch screens the fingers' pointers zoom it already, and the events are ignored.
   useEffect(() => {
     const element = surface.current!
-    const stop = (event: Event) => event.preventDefault()
+    type Gesture = Event & { scale: number; clientX: number; clientY: number }
+    const onGesture = (event: Event) => {
+      event.preventDefault()
+      const { scale, clientX, clientY } = event as Gesture
+      if (event.type === 'gestureend') {
+        trackpadPinch.current = null
+        return
+      }
+      if (touches.current.size > 0 || typeof scale !== 'number') {
+        return
+      }
+      if (event.type === 'gesturestart' || trackpadPinch.current === null) {
+        trackpadPinch.current = { zoom: store.view.zoom / (scale || 1) }
+      }
+      if (event.type === 'gesturechange') {
+        const rect = element.getBoundingClientRect()
+        store.zoomAt(
+          { x: clientX - rect.left, y: clientY - rect.top },
+          trackpadPinch.current.zoom * scale,
+        )
+      }
+    }
     const kinds = ['gesturestart', 'gesturechange', 'gestureend']
-    kinds.forEach((kind) => element.addEventListener(kind, stop))
+    kinds.forEach((kind) => element.addEventListener(kind, onGesture))
     return () =>
-      kinds.forEach((kind) => element.removeEventListener(kind, stop))
-  }, [])
+      kinds.forEach((kind) => element.removeEventListener(kind, onGesture))
+  }, [store])
 
   // Holding the space bar turns the pointer into the move tool.
   useEffect(() => {
