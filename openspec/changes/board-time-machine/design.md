@@ -8,7 +8,7 @@ Elements live in `board_elements`, one row per element. `BoardElements.put` repl
 
 **Goals:** a server-side history of element changes that costs little per change, can be shown at any step within a second, and can be restored from.
 
-**Non-Goals:** history of reactions, parkings, timers, name or background; comparing two states side by side; a list of named versions ("save version as …"); history of boards before the deploy; following live changes inside the time machine.
+**Non-Goals:** deleting a board's history on request (could follow later); history of reactions, parkings, timers, name or background; comparing two states side by side; a list of named versions ("save version as …"); history of boards before the deploy; following live changes inside the time machine.
 
 ## Decisions
 
@@ -19,11 +19,11 @@ A step holds, for each element it touched, the element as stored after the chang
 ### 2. Two tables
 
 ```
-board_history_steps (board_id, seq bigint, account_id, at timestamptz, elements jsonb, PRIMARY KEY (board_id, seq))
+board_history_steps (board_id, seq bigint, kind text, account_id, at timestamptz, elements jsonb, PRIMARY KEY (board_id, seq))
 board_history_frames (board_id, seq bigint, at timestamptz, elements jsonb, PRIMARY KEY (board_id, seq))
 ```
 
-`seq` counts the steps of a board, starting at 1. A frame with `seq = n` holds the live elements after step n (the first frame of a board has the `seq` of the step before its first step). Both reference `boards` with `ON DELETE CASCADE`.
+`seq` counts the steps of a board, starting at 1. `kind` is `change` or `gap` (decision 10). A frame with `seq = n` holds the live elements after step n (the first frame of a board has the `seq` of the step before its first step). Both reference `boards` with `ON DELETE CASCADE`.
 
 Alternatives: one table with a kind column (mixes two very different row sizes); storing steps in `board_elements` with versions (changes the hot table and its queries everywhere).
 
@@ -60,6 +60,16 @@ Alternative: a server endpoint `POST …/history/restore?seq=n`. It would be ato
 ### 9. Time machine view
 
 A route `/b/:boardId/history` in the board page renders the existing `Canvas` with a read-only store filled from the replay: no toolbar, no selection, panning and zooming kept. A bottom bar holds the slider (by step, with day marks), Play/Pause, Step back/forward, speed (1×, 4×, 16×; 1× is about three steps per second) and "who, when". The elements of the shown step get a short outline. "Restore this state" sits in the bar for owners and editors and asks for confirmation. Leaving returns to `/b/:boardId`, whose live connection brings the current state.
+
+### 10. Switches: instance and board
+
+The instance switch is a key `board_history` in the existing `instance_settings` table, read through `InstanceSettings` like `registration_open` (missing = on). The board switch is a new column `boards.history boolean NOT NULL DEFAULT true`, changed by the owner through the board settings endpoint (`PATCH /api/boards/{id}`, owner only for this field). `BoardHistory.record` checks both before writing; the room caches the board's flag and the instance flag and refreshes them when either is changed, so the hot path does not read them per change. Copies and templates get the default (on).
+
+Off deletes nothing: the history is only hidden and ages out with the 90-day fold. To keep the replay correct across a pause, a column `boards.history_gap boolean NOT NULL DEFAULT false` is set when history is switched on again (for one board, or with one `UPDATE` for all boards when the administrator switches the instance on). The next `record` on such a board, if it already has steps, first writes a step of kind `gap` holding all live elements and the deleted ones it knows, then clears the flag. The time machine labels a `gap` step as "while history was off". A board without any history simply starts with its frame.
+
+Alternatives: deleting the history when switched off (irreversible, and a mis-click by the owner would lose it; an explicit "Delete history" can be added later); replaying across a pause without a gap step (wrong states).
+
+The history endpoints answer "not found" for a board whose history is off and "history_off" when the instance switch is off; the board page gets both flags with the board so the menu can hide the entry.
 
 ## Risks / Trade-offs
 

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Every accepted change becomes a step
-The server SHALL write every change to a board's elements that it accepts (created, changed, deleted or restored elements, and changes to a to-do list) as one step of the board's history. A step SHALL hold the elements it changed as they are after the change, who made it and when. A change the server refuses SHALL leave no step.
+While history is switched on for the instance and for the board, the server SHALL write every change to a board's elements that it accepts (created, changed, deleted or restored elements, and changes to a to-do list) as one step of the board's history. A step SHALL hold the elements it changed as they are after the change, who made it and when. A change the server refuses SHALL leave no step.
 
 #### Scenario: Adding a note
 - **WHEN** an editor adds a sticky note to a board
@@ -14,6 +14,10 @@ The server SHALL write every change to a board's elements that it accepts (creat
 #### Scenario: Deleting
 - **WHEN** an editor deletes an element
 - **THEN** the history gains one step that marks the element as deleted
+
+#### Scenario: History switched off
+- **WHEN** an editor changes a board whose history is switched off, or while it is switched off for the instance
+- **THEN** the history does not change
 
 #### Scenario: Refused change
 - **WHEN** a viewer's connection sends a change to an element
@@ -116,3 +120,36 @@ An image that an element shows in a kept step SHALL NOT be cleaned up while that
 #### Scenario: Deleted image
 - **WHEN** an editor deletes an image element and the image cleanup runs a day later
 - **THEN** the time machine still shows the image at the steps before the delete
+
+### Requirement: Administrators switch history on and off for the instance
+An administrator SHALL be able to switch board history off and on again for the whole instance. It SHALL be on when an instance is set up and the setting SHALL survive a restart. While it is off, no board SHALL gain steps, nobody SHALL be offered the history or its switch on a board, and requests for a history SHALL be refused. Switching it off SHALL delete nothing.
+
+#### Scenario: Switched off
+- **WHEN** an administrator switches history off
+- **THEN** changes to boards add no steps, the menu of a board offers no "History", and the board settings show no history switch
+
+#### Scenario: Default
+- **WHEN** a Boardcraft instance is set up
+- **THEN** history is on
+
+### Requirement: Owners switch history on and off for a board
+While history is on for the instance, the owner of a board SHALL be able to switch history off and on again for that board in its settings. It SHALL be on for every board until the owner switches it off. While it is off for a board, the board SHALL gain no steps and its history SHALL NOT be offered to anybody. Switching it off SHALL delete nothing; kept steps age out after 90 days as usual.
+
+#### Scenario: Owner switches off
+- **WHEN** the owner switches history off in the settings of a board
+- **THEN** the board's changes add no steps and its menu no longer offers "History"
+
+#### Scenario: Others see the state
+- **WHEN** an editor or a viewer opens the settings of a board
+- **THEN** they see whether history is on, and cannot change it
+
+#### Scenario: Copy
+- **WHEN** an editor duplicates a board whose history is off
+- **THEN** history is on for the copy
+
+### Requirement: A gap in the history is one step
+When history is switched on again for a board, after it was off for the instance or the board, the server SHALL write the board's elements as they are now as one step before the next change, so that the time machine shows everything that happened meanwhile as a single jump marked as such.
+
+#### Scenario: Switched on again
+- **WHEN** history was off for a week and the owner switches it on again and an editor then adds a note
+- **THEN** the time machine shows the state before the pause, then one step marked "while history was off" with all changes of that week, then the new note
