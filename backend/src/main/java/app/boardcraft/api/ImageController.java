@@ -2,6 +2,8 @@ package app.boardcraft.api;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +16,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,6 +43,20 @@ class ImageController {
         // One byte more than allowed is enough to know that it is too much.
         byte[] bytes = request.getInputStream().readNBytes(BoardImages.MAX_SIZE + 1);
         return this.images.upload(boardId, principal.id(), bytes);
+    }
+
+    record CopyRequest(List<UUID> images) {
+    }
+
+    record CopyResponse(Map<UUID, UUID> images) {
+    }
+
+    /** Copies images of other boards to this board, for elements pasted from there. */
+    @PostMapping("/api/boards/{boardId}/images/copies")
+    CopyResponse copy(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID boardId,
+            @RequestBody CopyRequest body) {
+        List<UUID> ids = body.images() == null ? List.of() : body.images();
+        return new CopyResponse(this.images.copyImages(ids, boardId, principal.id()));
     }
 
     @GetMapping("/api/images/{imageId}")

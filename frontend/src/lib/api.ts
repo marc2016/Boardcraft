@@ -555,6 +555,15 @@ export function uploadBoardImage(boardId: string, file: Blob) {
   })
 }
 
+/** Copies images of other boards to this one, for pasted elements; the new id of each, by its old id. */
+export function copyBoardImages(boardId: string, images: readonly string[]) {
+  return request<{ images: Record<string, string> }>(
+    'POST',
+    `/api/boards/${boardId}/images/copies`,
+    { body: { images } },
+  )
+}
+
 /** A video as the server found it from a link: what a video element is made of. */
 export interface ResolvedVideo {
   provider: 'youtube' | 'vimeo'
