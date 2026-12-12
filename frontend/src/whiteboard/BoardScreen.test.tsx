@@ -462,10 +462,11 @@ describe('editing elements', () => {
     await openBoard('owner', note('a'))
 
     click(CENTER.x, CENTER.y)
-    // The handle at the bottom right corner of the frame around the note.
+    // The handle at the bottom right corner of the frame around the note, pressed 3 px beside it:
+    // the corner moves as far as the pointer, without jumping to it first.
     drag({ x: 565, y: 437 }, { x: 665, y: 487 })
 
-    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0, w: 203, h: 153 })
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0, w: 200, h: 150 })
   })
 
   it('selects several elements with Shift and with a frame', async () => {

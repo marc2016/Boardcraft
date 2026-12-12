@@ -85,7 +85,10 @@
   on the rendered page. The app follows the system's wish for less motion and less
   transparency.
 - **Phone to desktop.** The sidebar folds away on narrow screens, and everything
-  works with a keyboard alone.
+  works with a keyboard alone, or with fingers alone: double-tap to edit text,
+  hold a finger on the empty board for "Select all", turn on "Select several"
+  in the bar at the selection instead of holding Shift, and pinch with two
+  fingers. Typed text stays above the on-screen keyboard.
 - **Nothing phones home.** Typeface and icons ship with the app. It makes no
   request to any other service.
 

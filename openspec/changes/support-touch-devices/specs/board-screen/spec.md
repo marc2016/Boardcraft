@@ -18,7 +18,7 @@ On a narrow screen the islands SHALL stay inside the window and leave the canvas
 - **THEN** a sign with the name "Reconnecting…" takes the place of the words and covers no island
 
 #### Scenario: Phone in landscape
-- **WHEN** a board is opened on a phone held in landscape, with a window less than 440 px high
+- **WHEN** a board is opened on a phone held in landscape, with a window less than 400 px high
 - **THEN** no island reaches beyond the window, none covers another, and the toolbar with its flyout fits the height
 
 #### Scenario: Turning the device

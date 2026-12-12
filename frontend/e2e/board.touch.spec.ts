@@ -143,14 +143,14 @@ test.describe('editing text by finger', () => {
 })
 
 test.describe('typing with the on-screen keyboard', () => {
-  test('a note near the bottom is moved above the keyboard, and the islands stay in sight', async ({
+  test('an edited note the keyboard would cover is moved above it, and the islands stay in sight', async ({
     page,
     boardServer,
   }) => {
+    // One note in the middle: the keyboard below covers its lower half.
     boardServer.has(
       'b-sprint',
-      note('top', { x: 0, y: -400, w: 80, h: 80 }),
-      note('low', { x: 0, y: 300, w: 80, h: 80, text: 'Low' }),
+      note('low', { x: -40, y: -40, w: 80, h: 80, text: 'Low' }),
     )
     await openBoard(page)
     const low = element(page, 'low')
@@ -358,5 +358,52 @@ test.describe('layout', () => {
       }
     }
     await expect(canvas(page)).toBeVisible()
+  })
+
+  test('a flyout fits next to the islands', async ({ page }) => {
+    await openBoard(page)
+    await tool(page, 'Shape').tap()
+    const flyout = page.locator('[data-slot="flyout"]')
+    await expect(flyout).toBeVisible()
+    await settled(page)
+    await page.screenshot({})
+    const { width, height } = page.viewportSize()!
+    const boxes = await Promise.all(
+      (await page.locator('[data-island], [data-slot="flyout"]').all()).map(
+        boxOf,
+      ),
+    )
+    for (const [index, a] of boxes.entries()) {
+      expect(a.x).toBeGreaterThanOrEqual(0)
+      expect(a.y).toBeGreaterThanOrEqual(0)
+      expect(a.x + a.width).toBeLessThanOrEqual(width)
+      expect(a.y + a.height).toBeLessThanOrEqual(height)
+      for (const b of boxes.slice(index + 1)) {
+        expect(overlap(a, b)).toBe(false)
+      }
+    }
+  })
+
+  test('turning the device keeps the middle of the view', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { x: -40, y: -40, w: 80, h: 80 }))
+    await openBoard(page)
+    const before = await centreOf(element(page, 'n1'))
+    const { width, height } = page.viewportSize()!
+    const off = { x: before.x - width / 2, y: before.y - height / 2 }
+
+    await page.setViewportSize({ width: height, height: width })
+
+    await expect
+      .poll(async () => {
+        const after = await centreOf(element(page, 'n1'))
+        return Math.max(
+          Math.abs(after.x - height / 2 - off.x),
+          Math.abs(after.y - width / 2 - off.y),
+        )
+      })
+      .toBeLessThan(2)
   })
 })

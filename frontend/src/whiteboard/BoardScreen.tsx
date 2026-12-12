@@ -108,6 +108,18 @@ function Screen({ onGone }: { onGone: () => void }) {
   useBoardKeys(store)
   useBoardPreview(store, boardId)
 
+  // A window that changes its size, as a turned phone does, keeps the middle of the view in the middle.
+  useEffect(() => {
+    let last = { w: window.innerWidth, h: window.innerHeight }
+    const onResize = () => {
+      const next = { w: window.innerWidth, h: window.innerHeight }
+      store.panBy((next.w - last.w) / 2, (next.h - last.h) / 2)
+      last = next
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [store])
+
   // On the board, dragging past an edge neither bounces the page nor reloads it or goes back.
   useEffect(() => {
     const root = document.documentElement

@@ -359,7 +359,8 @@
   [data-slot='dropdown-menu-item'],
   [data-slot='dropdown-menu-radio-item'],
   [data-slot='dropdown-menu-checkbox-item'],
-  [data-slot='button'] {
+  [data-slot='button'],
+  [aria-haspopup='menu']:not([data-slot='selection-menu-anchor']) {
     min-width: 44px;
     min-height: 44px;
   }

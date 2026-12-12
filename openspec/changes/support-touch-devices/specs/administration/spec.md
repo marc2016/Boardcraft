@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Administration on phones and tablets
-On a window narrower than 640 px the administration SHALL show each account as a card with the same details and actions as a row of the list, so that the page does not scroll sideways. In wider windows, including a tablet in either orientation, the list stays a table.
+Where the table of accounts does not fit the width of the page, as on a phone upright or turned, the administration SHALL show each account as a card with the same details and actions as a row of the table, so that the page does not scroll sideways. Where it fits, the list stays a table.
 
 #### Scenario: Phone
 - **WHEN** an administrator opens the administration on a phone

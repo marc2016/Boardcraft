@@ -70,7 +70,6 @@ export async function tap(page: Page, point: Point) {
 /** Two taps at one point, quicker than the board's limit. */
 export async function doubleTap(page: Page, point: Point) {
   await tap(page, point)
-  await page.waitForTimeout(80)
   await tap(page, point)
 }
 

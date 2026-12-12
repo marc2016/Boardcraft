@@ -139,6 +139,11 @@ export async function measureContrast(page: Page): Promise<ContrastResult[]> {
           bottom = Math.min(bottom, rect.bottom)
         }
       }
+      // Nor is what lies outside the window, scrolled away.
+      left = Math.max(left, 0)
+      top = Math.max(top, 0)
+      right = Math.min(right, window.innerWidth)
+      bottom = Math.min(bottom, window.innerHeight)
       if (right - left < 4 || bottom - top < 4) continue
       found.push({
         what: isIcon ? 'icon' : 'text',

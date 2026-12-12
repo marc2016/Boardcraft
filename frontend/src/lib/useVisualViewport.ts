@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 
 export type VisibleArea = { top: number; height: number }
 
@@ -31,4 +31,28 @@ export function useVisualViewport(): VisibleArea {
     .split(' ')
     .map(Number)
   return { top, height }
+}
+
+/**
+ * Keeps the field being typed in visible while an on-screen keyboard opens or
+ * the visible part of the window changes otherwise.
+ */
+export function useFocusedFieldInView() {
+  useEffect(() => {
+    const viewport = window.visualViewport
+    if (!viewport) {
+      return
+    }
+    const onResize = () => {
+      const field = document.activeElement
+      if (
+        field instanceof HTMLElement &&
+        field.matches('input, textarea, select, [contenteditable="true"]')
+      ) {
+        field.scrollIntoView({ block: 'nearest' })
+      }
+    }
+    viewport.addEventListener('resize', onResize)
+    return () => viewport.removeEventListener('resize', onResize)
+  }, [])
 }
