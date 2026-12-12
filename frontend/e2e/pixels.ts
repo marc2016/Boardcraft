@@ -183,3 +183,30 @@ export async function measureContrast(page: Page): Promise<ContrastResult[]> {
     ]
   })
 }
+
+/** The colours of a PNG file, decoded in a page of its own. */
+export async function coloursOfPng(page: Page, bytes: Buffer) {
+  const decoder = await page.context().newPage()
+  try {
+    return await decoder.evaluate(async (png) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${png}`
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, 0, 0)
+      const data = context.getImageData(0, 0, image.width, image.height).data
+      const seen = new Set<number>()
+      for (let i = 0; i < data.length; i += 4) {
+        seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+      }
+      return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255])
+    }, bytes.toString('base64'))
+  } finally {
+    await decoder.close()
+  }
+}
+
+// The picker opens on the tab used last; these tests are about icons.

@@ -13,11 +13,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { icon, image, line, note, pen, shape, text } from '@/test/elements'
+import {
+  emoji,
+  icon,
+  image,
+  line,
+  note,
+  pen,
+  shape,
+  text,
+} from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, refusal, server } from '@/test/server'
 
+import { EMOJI_BASE, forgetEmoji } from './emoji'
+import { EMOJI_CHOICE_KEY } from './emojiChoice'
+import { forgetEmojiIndex } from './emojiSearch'
 import { forgetIcons, ICON_BASE } from './icons'
 import { forgetIconIndex } from './iconSearch'
 import type { BoardElement, LineElement, PenElement } from './model'
@@ -118,7 +130,7 @@ describe('the board screen', () => {
       'Text',
       'Pen',
       'Arrow',
-      'Icon',
+      'Emoji and icons',
       'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -2063,6 +2075,72 @@ describe('reactions', () => {
     expect(chip(/^Heart: 2/)).toBeInTheDocument()
   })
 
+  it('are given with any emoji from the picker, after the quick ones in the order given', async () => {
+    forgetEmojiIndex()
+    server.on('GET', `${EMOJI_BASE}index.json`, {
+      groups: ['Smileys & Emotion', 'Travel & Places'],
+      emoji: [
+        ['👍', 'thumbs up', ['yes'], ['+1'], 0],
+        ['🚀', 'rocket', ['space'], ['rocket'], 1],
+        ['🌮', 'taco', ['food'], ['taco'], 0],
+      ],
+    })
+    await openBoard('owner', note('a'))
+    act(() =>
+      boardServer.react('a', '🌮', { accountId: 'grace', name: 'Grace' }),
+    )
+    click(CENTER.x, CENTER.y)
+    await react('More emoji…')
+    const picker = await screen.findByRole('dialog', {
+      name: 'React with an emoji',
+    })
+    await userEvent.click(
+      await within(picker).findByRole('option', { name: 'Rocket' }),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: 'React with an emoji' }),
+    ).not.toBeInTheDocument()
+    expect(chip(/^🚀: 1, You$/)).toHaveAttribute('aria-pressed', 'true')
+
+    // A picked 👍 is the quick 👍.
+    await react('More emoji…')
+    await userEvent.click(
+      await within(
+        await screen.findByRole('dialog', { name: 'React with an emoji' }),
+      ).findByRole('option', { name: 'Thumbs up' }),
+    )
+    expect(
+      [...document.querySelectorAll('[data-slot="reaction"]')].map((button) =>
+        button.getAttribute('data-emoji'),
+      ),
+    ).toEqual(['thumbs-up', '🌮', '🚀'])
+    expect(boardServer.reactionsOf(['a']).map((r) => r.emoji)).toContain(
+      'thumbs-up',
+    )
+  })
+
+  it('hold at most twenty different emoji on a note', async () => {
+    await openBoard('owner', note('a'))
+    const many = [...'😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙']
+    expect(many).toHaveLength(20)
+    act(() => {
+      for (const emoji of many) {
+        boardServer.react('a', emoji, { accountId: 'grace', name: 'Grace' })
+      }
+    })
+    click(CENTER.x, CENTER.y)
+    await react('Thumbs up')
+    expect(
+      document.querySelector('[data-emoji="thumbs-up"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByText(/already has 20 different reactions/),
+    ).toBeInTheDocument()
+    // Joining one of them still works.
+    await userEvent.click(chip(/^😀: 1/))
+    expect(chip(/^😀: 2, You, Grace$/)).toBeInTheDocument()
+  })
+
   it('show who reacted on hover and on a long press, without reacting', async () => {
     await openBoard('owner', note('a'))
     act(() =>
@@ -2940,6 +3018,8 @@ describe('icons', () => {
   }
 
   beforeEach(() => {
+    // The picker opens on the tab used last; these tests are about icons.
+    localStorage.setItem(EMOJI_CHOICE_KEY, JSON.stringify({ tab: 'icon' }))
     forgetIcons()
     forgetIconIndex()
     server.on('GET', `${ICON_BASE}index.json`, {
@@ -2962,7 +3042,7 @@ describe('icons', () => {
     }
   })
 
-  const picker = () => screen.getByRole('group', { name: 'Icon' })
+  const picker = () => screen.getByRole('group', { name: 'Emoji and icons' })
   const search = () =>
     within(picker()).getByRole('combobox', { name: 'Search icons' })
   const list = () => within(picker()).getByRole('listbox', { name: 'Icons' })
@@ -2979,7 +3059,7 @@ describe('icons', () => {
     await openBoard()
 
     key('i')
-    expect(tool('Icon')).toHaveAttribute('aria-pressed', 'true')
+    expect(tool('Emoji and icons')).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(search()).toHaveFocus())
     await screen.findByRole('option', { name: 'server' })
 
@@ -3046,10 +3126,10 @@ describe('icons', () => {
 
     await userEvent.keyboard('{Escape}')
     expect(
-      screen.queryByRole('group', { name: 'Icon' }),
+      screen.queryByRole('group', { name: 'Emoji and icons' }),
     ).not.toBeInTheDocument()
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
-    expect(tool('Icon')).toHaveFocus()
+    expect(tool('Emoji and icons')).toHaveFocus()
   })
 
   it('places the next icon in the colour chosen in the picker, remembers it and the icons used last', async () => {
@@ -3106,7 +3186,7 @@ describe('icons', () => {
       ]),
     )
     expect(
-      screen.queryByRole('group', { name: 'Icon' }),
+      screen.queryByRole('group', { name: 'Emoji and icons' }),
     ).not.toBeInTheDocument()
   })
 
@@ -3123,12 +3203,12 @@ describe('icons', () => {
     expect(
       within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
         'button',
-        { name: 'Icon' },
+        { name: 'Emoji and icons' },
       ),
     ).not.toBeInTheDocument()
     key('i')
     expect(
-      screen.queryByRole('group', { name: 'Icon' }),
+      screen.queryByRole('group', { name: 'Emoji and icons' }),
     ).not.toBeInTheDocument()
   })
 
@@ -3723,5 +3803,172 @@ describe('ink on sticky notes', () => {
       /^Yellow sticky note with drawing, 1 of 1$/,
     )
     expect(fireEvent.keyDown(canvas(), { key: 'Tab' })).toBe(true)
+  })
+})
+
+describe('emoji', () => {
+  const BODY = '<path fill="#ffcc4d" d="M0 0h36v36H0z"/>'
+
+  beforeEach(() => {
+    forgetEmoji()
+    forgetEmojiIndex()
+    forgetIcons()
+    forgetIconIndex()
+    server.on('GET', `${EMOJI_BASE}index.json`, {
+      groups: ['Smileys & Emotion', 'People & Body', 'Flags'],
+      emoji: [
+        ['😀', 'grinning face', ['happy', 'smile'], ['grinning'], 0],
+        [
+          '👋',
+          'waving hand',
+          ['hello', 'bye'],
+          ['wave'],
+          1,
+          ['👋🏻', '👋🏼', '👋🏽', '👋🏾', '👋🏿'],
+        ],
+        ['🎉', 'party popper', ['party', 'tada'], ['tada'], 0],
+        ['🇩🇪', 'flag: Germany', ['flag'], ['flag_de'], 2],
+      ],
+    })
+    server.on('GET', `${ICON_BASE}index.json`, { categories: [], icons: [] })
+    for (const key of ['1f389', '1f44b-1f3fe', '1f1e9-1f1ea']) {
+      server.on(
+        'GET',
+        `${EMOJI_BASE}${key}.svg`,
+        () =>
+          new Response(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">${BODY}</svg>`,
+          ),
+      )
+    }
+  })
+
+  const picker = () => screen.getByRole('group', { name: 'Emoji and icons' })
+  const search = () =>
+    within(picker()).getByRole('combobox', { name: 'Search emoji' })
+  const list = () => within(picker()).getByRole('listbox', { name: 'Emoji' })
+  const option = (name: string) => within(list()).getByRole('option', { name })
+  const shown = () =>
+    within(list())
+      .getAllByRole('option')
+      .map((element) => element.getAttribute('aria-label'))
+  const drawnEmoji = (id: string) =>
+    document.querySelector(`[data-element="${id}"] svg path`)
+
+  it('opens on the emoji tab the first time and places a chosen emoji with a click', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    expect(
+      within(picker()).getByRole('tab', { name: 'Emoji' }),
+    ).toHaveAttribute('aria-selected', 'true')
+    await screen.findByRole('option', { name: 'Party popper' })
+    await waitFor(() => expect(search()).toHaveFocus())
+
+    await userEvent.type(search(), 'tada')
+    expect(shown()).toEqual(['Party popper'])
+    await userEvent.click(option('Party popper'))
+    click(CENTER.x, CENTER.y)
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'emoji',
+          data: { x: -32, y: -32, w: 64, h: 64, emoji: '🎉' },
+        },
+      ]),
+    )
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    const id = boardServer.live()[0].id
+    await waitFor(() =>
+      expect(drawnEmoji(id)).toHaveAttribute('fill', '#ffcc4d'),
+    )
+  })
+
+  it('finds emoji by shortcode and says when nothing is found', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'Party popper' })
+    await userEvent.type(search(), ':wave')
+    expect(shown()).toEqual(['Waving hand'])
+    await userEvent.clear(search())
+    await userEvent.type(search(), 'zebra')
+    expect(within(picker()).getByText('No emoji found')).toBeInTheDocument()
+  })
+
+  it('places the next emoji in the chosen skin tone and remembers tone, tab and recent emoji', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'Waving hand' })
+    await userEvent.click(
+      within(
+        within(picker()).getByRole('radiogroup', { name: 'Skin tone' }),
+      ).getByRole('radio', { name: 'Medium-dark skin tone' }),
+    )
+    await userEvent.click(option('Waving hand'))
+    click(CENTER.x, CENTER.y)
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        { type: 'emoji', data: { emoji: '👋🏾' } },
+      ]),
+    )
+
+    key('i')
+    await screen.findByText('Recent')
+    expect(shown()[0]).toBe('Waving hand')
+    expect(
+      within(picker()).getByRole('radio', { name: 'Medium-dark skin tone' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    expect(JSON.parse(localStorage.getItem(EMOJI_CHOICE_KEY)!)).toMatchObject({
+      tab: 'emoji',
+      tone: 4,
+      recent: ['👋'],
+    })
+  })
+
+  it('switches to the icons with the tab and keeps the tab for the next time', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'Party popper' })
+    await userEvent.click(within(picker()).getByRole('tab', { name: 'Icons' }))
+    expect(
+      within(picker()).getByRole('combobox', { name: 'Search icons' }),
+    ).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem(EMOJI_CHOICE_KEY)!)).toMatchObject({
+      tab: 'icon',
+    })
+  })
+
+  it('shows the credit of the emoji set', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'Party popper' })
+    expect(
+      within(picker()).getByRole('link', { name: 'Twemoji' }),
+    ).toHaveAttribute('href', 'https://github.com/jdecked/twemoji')
+    expect(
+      within(picker()).getByRole('link', { name: 'CC-BY 4.0' }),
+    ).toBeInTheDocument()
+  })
+
+  it('offers no colour and no text field for an emoji', async () => {
+    await openBoard('owner', emoji('e', { x: -50, y: -50, w: 100, h: 100 }))
+    click(CENTER.x, CENTER.y)
+    await screen.findByRole('toolbar', { name: 'Selection' })
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Selection' })).queryByRole(
+        'button',
+        { name: 'Colour' },
+      ),
+    ).not.toBeInTheDocument()
+    key('Enter')
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('draws an emoji it cannot load as a placeholder and keeps it', async () => {
+    await openBoard('owner', emoji('e', { emoji: '🫠' }))
+    await waitFor(() => expect(drawnEmoji('e')?.getAttribute('d')).toBeTruthy())
+    expect(stored('e')?.data).toMatchObject({ emoji: '🫠' })
   })
 })

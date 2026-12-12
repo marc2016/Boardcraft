@@ -211,6 +211,36 @@ class ElementCheckTests {
     }
 
     @Test
+    void anEmojiIsAnEmojiOfTheShippedSetAndKeptSquare() {
+        Incoming emoji = check("emoji", "{'x':10,'y':20,'w':50,'h':80,'emoji':'👍🏽','color':'red','text':'x'}");
+
+        assertThat(emoji.type()).isEqualTo("emoji");
+        assertThat(emoji.data().toString())
+            .isEqualTo("{\"x\":10.0,\"y\":20.0,\"w\":50.0,\"h\":50.0,\"emoji\":\"👍🏽\"}");
+        assertThat(check("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'🇩🇪'}").data().get("emoji").stringValue())
+            .isEqualTo("🇩🇪");
+    }
+
+    @Test
+    void refusesWhatIsNotOneEmojiOfTheSet() {
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'ab'}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'🎉🎉'}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'❤'}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':''}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':7}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'" + "🎉".repeat(20) + "'}");
+    }
+
+    @Test
+    void knowsTheWholeEmojiSet() {
+        assertThat(EmojiSet.count()).isGreaterThan(3500);
+        assertThat(EmojiSet.contains("❤️")).isTrue();
+        assertThat(EmojiSet.contains("👋🏾")).isTrue();
+        assertThat(EmojiSet.contains("🏽")).isFalse();
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");

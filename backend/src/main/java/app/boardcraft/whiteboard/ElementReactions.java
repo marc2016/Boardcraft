@@ -21,9 +21,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class ElementReactions {
 
-    /** The emoji a person can react with, in the order they are shown. */
+    /**
+     * The six quick reactions, stored by these names, in the order they are
+     * shown. Any other reaction is stored as the emoji itself.
+     */
     public static final List<String> EMOJI = List.of("thumbs-up", "thumbs-down", "heart", "party", "laugh",
             "thinking");
+
+    /** No note holds reactions with more different emoji. */
+    public static final int MAX_DIFFERENT = 20;
 
     private static final Set<String> KNOWN = Set.copyOf(EMOJI);
 
@@ -44,8 +50,21 @@ public class ElementReactions {
         this.clock = clock;
     }
 
+    /** Whether a person can react with this: one of the six names, or an emoji of the shipped set. */
     static boolean known(String emoji) {
-        return KNOWN.contains(emoji);
+        return KNOWN.contains(emoji) || EmojiSet.contains(emoji);
+    }
+
+    /** Whether giving this emoji would take the element past the most different emoji a note holds. */
+    public boolean full(UUID boardId, UUID elementId, String emoji) {
+        Integer others = this.jdbc.sql("""
+                SELECT count(DISTINCT emoji) FROM element_reactions
+                WHERE board_id = ? AND element_id = ? AND emoji <> ?
+                """).params(boardId, elementId, emoji).query(Integer.class).single();
+        Boolean given = this.jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM element_reactions WHERE board_id = ? AND element_id = ? AND emoji = ?)
+                """).params(boardId, elementId, emoji).query(Boolean.class).single();
+        return !given && others >= MAX_DIFFERENT;
     }
 
     /** The reactions to the elements of a board that are not deleted. */
@@ -56,7 +75,8 @@ public class ElementReactions {
                 JOIN board_elements e ON e.board_id = r.board_id AND e.id = r.element_id
                 JOIN accounts a ON a.id = r.account_id
                 WHERE r.board_id = ? AND NOT e.deleted
-                ORDER BY r.element_id, r.emoji, r.created_at, r.account_id
+                ORDER BY r.element_id, min(r.created_at) OVER (PARTITION BY r.element_id, r.emoji), r.emoji,
+                    r.created_at, r.account_id
                 """).param(boardId).query(ElementReactions::row).list());
     }
 
@@ -70,7 +90,8 @@ public class ElementReactions {
                 FROM element_reactions r
                 JOIN accounts a ON a.id = r.account_id
                 WHERE r.board_id = ? AND r.element_id = ANY (?)
-                ORDER BY r.element_id, r.emoji, r.created_at, r.account_id
+                ORDER BY r.element_id, min(r.created_at) OVER (PARTITION BY r.element_id, r.emoji), r.emoji,
+                    r.created_at, r.account_id
                 """).params(boardId, elementIds.toArray(UUID[]::new)).query(ElementReactions::row).list());
     }
 
