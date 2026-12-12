@@ -10,7 +10,7 @@ See proposal.md for why. What exists today:
 - Optional parts (OIDC, SMTP) are records in `BoardcraftProperties`, checked in `BoardcraftSettings` (incomplete configuration fails the start through `InvalidSettingException`), and reported to the web app in `SessionController.SessionView`.
 - The frontend switches on the element type in `model.ts`, `geometry.ts`, `motion.ts`, `reading.ts`, `ElementView.tsx`, `Canvas.tsx` and `actions.ts`. `isBox` means "carries text and lines attach to it".
 - Pictures of the board (`picture.ts`) render `BoardPicture` to a standalone SVG and draw it into a canvas through an `<img>`. Such an SVG cannot load anything from outside; every resource must be inline.
-- The user chose an S3-compatible store over PostgreSQL and a file volume.
+- The user chose an S3-compatible store over PostgreSQL and a file volume, and later named Google Cloud Storage as the planned host. They chose to reach it through its S3-compatible XML API rather than a native GCS backend.
 
 ## Goals / Non-Goals
 
@@ -40,7 +40,7 @@ The read path is global (`/api/images/{id}`) rather than under the board, so tha
 
 ### Two backends behind one interface
 
-`FileStore` has four operations: `put(key, bytes, contentType)`, `open(key)` (stream, or empty when missing), `delete(keys)` and `check()`. `S3FileStore` maps them to `PutObject`, `GetObject`, `DeleteObjects` and `HeadBucket`. `FolderFileStore` writes `<folder>/<key>` through a temporary file in the same folder and an atomic move, so that a half-written file is never served; it deletes files and ignores missing ones. Everything above (`BoardImages`, records, checks, cleanup) is the same for both. Exactly one backend is created from the settings; with none there is no `FileStore` bean and images are off.
+`FileStore` has three operations: `put(key, bytes, contentType)`, `open(key)` (stream, or empty when missing) and `delete(keys)`. `S3FileStore` maps them to `PutObject`, `GetObject` and one `DeleteObject` per key. `FolderFileStore` writes `<folder>/<key>` through a temporary file in the same folder and an atomic move, so that a half-written file is never served; it deletes files and ignores missing ones. Everything above (`BoardImages`, records, checks, cleanup) is the same for both. Exactly one backend is created from the settings; with none there is no `FileStore` bean and images are off.
 
 *Alternative:* bundle a self-hosted S3 server (Garage, RustFS, SeaweedFS) in the compose files and support only S3. Rejected as the default: it adds a third container with its own keys and bucket setup to every installation, while a folder on a volume needs nothing. The compose file for development still offers `adobe/s3mock` behind a profile to try the S3 path.
 
@@ -53,6 +53,12 @@ The folder backend suits a single server instance; several instances behind a lo
 `software.amazon.awssdk:s3` with the `url-connection-client` HTTP client (no Netty, no Apache client), configured with endpoint override, region (default `us-east-1`), static credentials and `forcePathStyle`. It is the reference client, every S3-compatible store tests against it, and Spring Boot needs no extra starter.
 
 *Alternative:* MinIO Java client. Rejected: smaller, but the project behind it reduced its open-source distribution, and it adds OkHttp and Kotlin to the classpath.
+
+### Google Cloud Storage as the planned target
+
+GCS speaks the S3 protocol through its XML API at `https://storage.googleapis.com` with HMAC keys of a service account (`BOARDCRAFT_S3_ENDPOINT=https://storage.googleapis.com`, `BOARDCRAFT_S3_REGION=auto`, access key and secret from the HMAC key). Two things it does not take are avoided for every store: the multi-object delete (`POST ?delete`), replaced by one `DeleteObject` per key, which the cleanup's batches of 500 per hour make cheap enough; and the CRC checksum headers that newer AWS SDKs send by default, turned off with `requestChecksumCalculation` and `responseChecksumValidation` set to `WHEN_REQUIRED`.
+
+*Alternative:* a native GCS backend with Google's client library and the service account of the runtime (no static keys). Not now: it adds a large dependency tree and a third backend. It can be added behind `FileStore` later without changing the specs.
 
 ### Settings
 
@@ -127,7 +133,7 @@ Integration tests use the folder backend with a temporary folder by default, so 
 - [A board backup is no longer only the database] → the README says that `./files` or the bucket must be backed up together with the database.
 - [Folder not writable for the non-root user, e.g. a bind mount created by root] → the start check stops with the folder's name, and the README gives the `chown 10001:10001` fix.
 - [Large photos make the PNG export heavy] → the export is already limited to 8000 px per side; images are drawn at board size, not at their pixel size.
-- [`adobe/s3mock` differs from real stores in corner cases] → the client uses only `PutObject`, `GetObject`, `DeleteObjects` and `HeadBucket`, which it implements fully.
+- [`adobe/s3mock` differs from real stores in corner cases] → the client uses only `PutObject`, `GetObject` and `DeleteObject`, which it implements fully. Before hosting on GCS, run the image tests once against a real bucket with HMAC keys (task 7.3).
 
 ## Migration Plan
 

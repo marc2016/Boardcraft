@@ -42,13 +42,15 @@
 
 - [ ] 6.1 Set `BOARDCRAFT_FILES_DIR` (default `/var/lib/boardcraft/files`, empty turns it off) and mount `./files` in both compose files, create the folder for user 10001 in `backend/Dockerfile`, set `../files` in `application-dev.yaml` and ignore `files/` in `.gitignore`; verify `docker compose --profile app up --build` starts with images available and files appear in `./files`
 - [ ] 6.2 Add the `s3` service (profile `s3`, `adobe/s3mock`, bucket `boardcraft`) to `compose.yaml` and the `BOARDCRAFT_S3_*` variables to both compose files and `.env.example`; verify `docker compose --profile s3 config` succeeds and `deploy/update.sh` lists the new settings when run against an old `.env`
-- [ ] 6.3 Describe images and both kinds of storage in the README (what works today, folder by default, switching to S3 and copying `./files` over, single instance only for the folder, owner fix for the folder, backup of `./files` or the bucket together with the database); verify by reading the rendered section
+- [ ] 6.3 Describe images and both kinds of storage in the README, with Google Cloud Storage (HMAC keys, `https://storage.googleapis.com`, region `auto`) as the documented example for S3 (what works today, folder by default, switching to S3 and copying `./files` over, single instance only for the folder, owner fix for the folder, backup of `./files` or the bucket together with the database); verify by reading the rendered section
 - [ ] 6.4 Create the follow-up issue for SVG images with `status: open` and `area: board`, and verify it is listed in the open issues
 
 ## 7. Integration
 
 - [ ] 7.1 Run the backend tests, `npm run typecheck`, `npm run lint`, `npm test` and `scripts/check-openspec-issues.sh`; verify all pass
 - [ ] 7.2 Run the app with the folder backend and once with the `s3` profile; in Chrome, Firefox and Safari paste a screenshot, drop a file and choose one with the button, connect an image to a note through its docking points, export the board, and verify the images show in a second browser, in the PNG and on the overview tile
+
+- [ ] 7.3 Run `S3ImageTests` once against a Google Cloud Storage bucket with HMAC keys (endpoint `https://storage.googleapis.com`, region `auto`) and verify upload, delivery and cleanup pass
 
 ## Workflow follow-up
 

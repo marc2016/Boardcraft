@@ -3,29 +3,29 @@ package app.boardcraft.images;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Collection;
-import java.util.List;
 import java.util.Optional;
 
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
+import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.Delete;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
-import software.amazon.awssdk.services.s3.model.ObjectIdentifier;
 
 import app.boardcraft.config.BoardcraftSettings;
 
-/** Files as objects in a bucket of an S3-compatible store. */
+/**
+ * Files as objects in a bucket of an S3-compatible store. Only the calls every
+ * such store understands are used, Google Cloud Storage through its XML API
+ * included: no checksums beyond what S3 itself requires, and one delete per
+ * object instead of the batch delete that Google does not offer.
+ */
 final class S3FileStore implements FileStore, AutoCloseable {
-
-    /** The most keys one request may delete. */
-    private static final int DELETE_BATCH = 1000;
 
     private final S3Client client;
 
@@ -40,6 +40,9 @@ final class S3FileStore implements FileStore, AutoCloseable {
             .endpointOverride(settings.endpoint())
             .region(Region.of(settings.region()))
             .forcePathStyle(settings.pathStyle())
+            // Newer checksum headers are not understood by every store, Google's among them.
+            .requestChecksumCalculation(RequestChecksumCalculation.WHEN_REQUIRED)
+            .responseChecksumValidation(ResponseChecksumValidation.WHEN_REQUIRED)
             .credentialsProvider(StaticCredentialsProvider
                 .create(AwsBasicCredentials.create(settings.accessKey(), settings.secretKey())))
             .build();
@@ -71,18 +74,13 @@ final class S3FileStore implements FileStore, AutoCloseable {
 
     @Override
     public void delete(Collection<String> keys) throws IOException {
-        List<String> all = new ArrayList<>(keys);
-        for (int from = 0; from < all.size(); from += DELETE_BATCH) {
-            List<ObjectIdentifier> batch = all.subList(from, Math.min(from + DELETE_BATCH, all.size()))
-                .stream()
-                .map((key) -> ObjectIdentifier.builder().key(key).build())
-                .toList();
+        for (String key : keys) {
             try {
-                this.client.deleteObjects((request) -> request.bucket(this.bucket)
-                    .delete(Delete.builder().objects(batch).quiet(true).build()));
+                // Deleting an object that is not there succeeds.
+                this.client.deleteObject((request) -> request.bucket(this.bucket).key(key));
             }
             catch (SdkException ex) {
-                throw new IOException("The S3 store did not delete files: " + ex.getMessage(), ex);
+                throw new IOException("The S3 store did not delete " + key + ": " + ex.getMessage(), ex);
             }
         }
     }
