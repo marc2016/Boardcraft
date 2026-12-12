@@ -20,7 +20,7 @@ import { ADA, refusal, server } from '@/test/server'
 
 import { forgetIcons, ICON_BASE } from './icons'
 import { forgetIconIndex } from './iconSearch'
-import type { BoardElement, LineElement } from './model'
+import type { BoardElement, LineElement, PenElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
 import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
 
@@ -3425,5 +3425,227 @@ describe('the markers of docking points', () => {
     pointer('pointerMove', CENTER.x + 70, CENTER.y, { pointerType: 'touch' })
 
     expect(document.querySelector('[data-hovered]')).toBeNull()
+  })
+})
+
+describe('ink on sticky notes', () => {
+  /** A note of 200 at the origin. The board opens with its middle in the middle of the window. */
+  const card = () => note('card', { x: 0, y: 0, w: 200, h: 200 })
+  /** Where a point of the board is on the screen while the card is in the middle. */
+  const on = (x: number, y: number, middle = { x: 100, y: 100 }) => ({
+    x: CENTER.x - middle.x + x,
+    y: CENTER.y - middle.y + y,
+  })
+  /** Handwriting on the card. */
+  const word = () => pen('word', { points: [30, 40, 70, 80], note: 'card' })
+  const pointsOf = (id: string) =>
+    (stored(id) as PenElement | undefined)?.data.points
+
+  function write(...points: [number, number][]) {
+    const [first, ...rest] = points.map(([x, y]) => on(x, y))
+    pointer('pointerDown', first.x, first.y)
+    rest.forEach((point) => pointer('pointerMove', point.x, point.y))
+    const last = rest.at(-1) ?? first
+    pointer('pointerUp', last.x, last.y)
+  }
+
+  const said = () =>
+    document.querySelector<HTMLElement>('[data-slot="board-announcer"]')!
+  const ringed = () =>
+    document
+      .querySelector('[data-slot="keyboard-focus"]')
+      ?.getAttribute('data-focus-of') ?? null
+
+  const strokes = () =>
+    boardServer.live().filter((element) => element.type === 'pen')
+
+  it('gives a stroke written on a note to the note', async () => {
+    await openBoard('owner', card())
+
+    key('p')
+    write([30, 40], [70, 80], [110, 50])
+
+    expect(strokes()).toMatchObject([
+      { data: { points: [30, 40, 70, 80, 110, 50], note: 'card' } },
+    ])
+  })
+
+  it('leaves a stroke free that starts beside the note or runs off it', async () => {
+    await openBoard('owner', card())
+
+    key('p')
+    write([-30, 50], [40, 50], [100, 50])
+    write([180, 50], [250, 50], [310, 50], [370, 50])
+
+    expect(strokes()).toHaveLength(2)
+    strokes().forEach((stroke) =>
+      expect(stroke.data).not.toHaveProperty('note'),
+    )
+  })
+
+  it('gives a highlighter stroke on a note to the note', async () => {
+    await openBoard('owner', card())
+
+    await userEvent.click(tool('Pen'))
+    await userEvent.click(screen.getByRole('button', { name: 'Highlighter' }))
+    write([20, 60], [90, 60], [170, 60])
+
+    expect(strokes()).toMatchObject([
+      { data: { highlight: true, note: 'card' } },
+    ])
+  })
+
+  it('moves the ink with a dragged note, and one undo puts both back', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    drag(on(150, 150), on(250, 200))
+
+    expect(stored('card')?.data).toMatchObject({ x: 100, y: 50 })
+    expect(pointsOf('word')).toEqual([130, 90, 170, 130])
+    key('z', { ctrlKey: true })
+    expect(stored('card')?.data).toMatchObject({ x: 0, y: 0 })
+    expect(pointsOf('word')).toEqual([30, 40, 70, 80])
+  })
+
+  it('leaves the ink where it is when the note is made bigger at either side', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    click(on(150, 150).x, on(150, 150).y)
+    drag(on(203, 100), on(303, 100))
+    expect(stored('card')?.data).toMatchObject({ x: 0, w: 300 })
+    expect(pointsOf('word')).toEqual([30, 40, 70, 80])
+
+    drag(on(-3, 100), on(-103, 100))
+    expect(stored('card')?.data).toMatchObject({ x: -100, w: 400 })
+    expect(pointsOf('word')).toEqual([30, 40, 70, 80])
+  })
+
+  it('keeps the ink at the middle of a note resized among several, at its size', async () => {
+    withoutSnapping()
+    const middle = { x: 200, y: 100 }
+    await openBoard(
+      'owner',
+      card(),
+      word(),
+      shape('box', { x: 300, y: 0, w: 100, h: 200 }),
+    )
+
+    // A frame around the card and the shape, then the right edge of both from 400 to 600.
+    drag(on(-20, -20, middle), on(420, 220, middle))
+    drag(on(403, 100, middle), on(603, 100, middle))
+
+    expect(stored('card')?.data).toMatchObject({ x: 0, w: 300 })
+    expect(pointsOf('word')).toEqual([80, 40, 120, 80])
+  })
+
+  it('frees a stroke of a note that is dragged off it on its own', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    click(on(150, 150).x, on(150, 150).y)
+    click(on(50, 60).x, on(50, 60).y)
+    drag(on(50, 60), on(350, 60))
+
+    expect(stored('word')?.data).not.toHaveProperty('note')
+    expect(pointsOf('word')).toEqual([330, 40, 370, 80])
+    expect(stored('card')?.data).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('gives a free stroke dragged onto a note to the note', async () => {
+    withoutSnapping()
+    await openBoard(
+      'owner',
+      card(),
+      pen('loose', { points: [300, 50, 340, 90] }),
+    )
+    // The board opens with the middle of the card and the stroke, which is 4 wide, in the window.
+    const middle = { x: 171, y: 100 }
+
+    drag(on(320, 70, middle), on(120, 70, middle))
+
+    expect(stored('loose')).toMatchObject({
+      data: { points: [100, 50, 140, 90], note: 'card' },
+    })
+  })
+
+  it('draws the ink inside its note, clipped to it, and lifts it with the note', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    const ink = document.querySelector(
+      '[data-element="card"] [data-ink="card"]',
+    )
+    expect(ink?.querySelector('[data-element="word"]')).not.toBeNull()
+    expect(ink?.querySelector('g[clip-path]')).not.toBeNull()
+
+    pointer('pointerDown', on(150, 150).x, on(150, 150).y)
+    pointer('pointerMove', on(200, 180).x, on(200, 180).y)
+    expect(
+      document.querySelector(
+        '[data-element="card"][data-lifted] [data-element="word"]',
+      ),
+    ).not.toBeNull()
+    pointer('pointerUp', on(200, 180).x, on(200, 180).y)
+  })
+
+  it('moves the note when it is grabbed by its handwriting', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    drag(on(50, 60), on(150, 60))
+
+    expect(stored('card')?.data).toMatchObject({ x: 100, y: 0 })
+    expect(pointsOf('word')).toEqual([130, 40, 170, 80])
+  })
+
+  it('selects one stroke with a click on it once the note is selected', async () => {
+    await openBoard('owner', card(), word())
+
+    click(on(50, 60).x, on(50, 60).y)
+    click(on(50, 60).x, on(50, 60).y)
+    key('Delete')
+
+    expect(stored('word')).toBeUndefined()
+    expect(stored('card')).toBeDefined()
+  })
+
+  it('selects nothing where ink is hidden outside its note', async () => {
+    // The stroke runs from 30 to 300, the note ends at 200; the board opens with the middle of both in the window.
+    const middle = { x: 151, y: 100 }
+    await openBoard(
+      'owner',
+      card(),
+      pen('long', { points: [30, 100, 300, 100], note: 'card' }),
+    )
+
+    click(on(250, 100, middle).x, on(250, 100, middle).y)
+    key('Delete')
+
+    expect(stored('long')).toBeDefined()
+    expect(stored('card')).toBeDefined()
+  })
+
+  it('selects a note without its ink by a frame, and says the note has a drawing', async () => {
+    await openBoard('owner', card(), word())
+
+    drag(on(-20, -20), on(220, 220))
+
+    expect(said()).toHaveTextContent(
+      'Yellow sticky note with drawing, selected',
+    )
+  })
+
+  it('goes to the note with Tab and not to its ink', async () => {
+    await openBoard('owner', card(), word())
+    act(() => canvas().focus())
+
+    fireEvent.keyDown(canvas(), { key: 'Tab' })
+    expect(ringed()).toBe('card')
+    expect(said()).toHaveTextContent(
+      /^Yellow sticky note with drawing, 1 of 1$/,
+    )
+    expect(fireEvent.keyDown(canvas(), { key: 'Tab' })).toBe(true)
   })
 })

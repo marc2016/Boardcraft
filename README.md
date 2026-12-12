@@ -45,7 +45,8 @@
 
 - **An infinite canvas.** Sticky notes in six colours, rectangles, ellipses and
   diamonds in fifteen colours with backgrounds you can see through, free text, a
-  pen, and arrows that stay attached to what they connect when it is moved. Arrows dock to the middle of a side, run straight or bend at
+  pen whose writing on a sticky note stays on the note and moves with it, and
+  arrows that stay attached to what they connect when it is moved. Arrows dock to the middle of a side, run straight or bend at
   right angles, and a click on a docking point adds the next element with its
   arrow. Elements snap to the grid and to the edges and centres of other
   elements, with a quiet guide line, and the magnet in the board's island turns

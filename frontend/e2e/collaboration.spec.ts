@@ -117,6 +117,84 @@ test.describe('two people on one board', () => {
     await expect(elements(other, 'note')).toHaveCount(1)
   })
 
+  test('ink on a note moves, is duplicated and is deleted with it for the other, and stays when the note goes while it is drawn', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    await withoutSnapping(other)
+    boardServer.has(BOARD, note('n1'))
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    const inkIn = (on: Page, id: string) =>
+      element(on, id).locator('[data-type="pen"]')
+
+    // Ada writes on the note; Grace sees the writing on it.
+    const card = await boxOf(element(page, 'n1').locator('.note-paper'))
+    const y = card.y + card.height / 2
+    await page.keyboard.press('p')
+    await drag(
+      page,
+      { x: card.x + card.width * 0.2, y },
+      { x: card.x + card.width * 0.8, y },
+    )
+    await expect(inkIn(other, 'n1')).toHaveCount(1)
+
+    // Grace moves the note; Ada sees the writing go along.
+    await other.keyboard.press('v')
+    const theirs = await boxOf(element(other, 'n1').locator('.note-paper'))
+    const grip = {
+      x: theirs.x + theirs.width / 2,
+      y: theirs.y + theirs.height * 0.85,
+    }
+    const before = await boxOf(inkIn(page, 'n1'))
+    await drag(other, grip, { x: grip.x + 200, y: grip.y + 80 })
+    await expect
+      .poll(async () => (await boxOf(inkIn(page, 'n1'))).x - before.x)
+      .toBeCloseTo(200, 0)
+
+    // Grace duplicates it, then deletes the original: Ada sees the copy with writing, and no other.
+    await other.keyboard.press('ControlOrMeta+d')
+    await expect(page.locator('[data-ink] [data-type="pen"]')).toHaveCount(2)
+    const original = await boxOf(element(other, 'n1').locator('.note-paper'))
+    await clickAt(other, {
+      x: original.x + 10,
+      y: original.y + original.height * 0.85,
+    })
+    await other.keyboard.press('Delete')
+    await expect(element(page, 'n1')).toHaveCount(0)
+    await expect(elements(page, 'pen')).toHaveCount(1)
+    await expect(page.locator('[data-ink] [data-type="pen"]')).toHaveCount(1)
+
+    // Ada draws on the copy while Grace deletes it: the stroke stays, free, for both.
+    const copy = page.locator('[data-element][data-type="note"]')
+    const paper = await boxOf(copy.locator('.note-paper'))
+    await page.keyboard.press('p')
+    await page.mouse.move(paper.x + 20, paper.y + paper.height * 0.8)
+    await page.mouse.down()
+    await page.mouse.move(paper.x + 60, paper.y + paper.height * 0.8, {
+      steps: 4,
+    })
+    await clickAt(
+      other,
+      await centreOf(
+        other
+          .locator('[data-element][data-type="note"]')
+          .locator('.note-paper'),
+      ),
+    )
+    await other.keyboard.press('Delete')
+    await expect(copy).toHaveCount(0)
+    await page.mouse.move(paper.x + 100, paper.y + paper.height * 0.8, {
+      steps: 4,
+    })
+    await page.mouse.up()
+    await expect(elements(page, 'pen')).toHaveCount(1)
+    await expect(elements(other, 'pen')).toHaveCount(1)
+    await expect(other.locator('[data-ink]')).toHaveCount(0)
+  })
+
   test('a note the other moves glides into place instead of jumping', async ({
     page,
     other,
