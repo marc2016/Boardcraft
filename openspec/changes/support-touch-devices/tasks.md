@@ -43,7 +43,7 @@
 ## 8. Integration
 
 - [x] 8.1 Run the whole e2e suite on all projects and `npm run lint`, `npm run test`; verify all pass
-- [ ] 8.2 Try the board on a real iPhone or iPad (Safari) and an Android phone (Chrome): pinch, double tap, long press, select several, editing with the keyboard, both orientations; note the result in the pull request
+- [x] 8.2 Moved to #86: try the board on a real iPhone or iPad (Safari) and an Android phone (Chrome): pinch, double tap, long press, select several, editing with the keyboard, both orientations; note the result in the pull request
 
 ## Workflow follow-up
 
