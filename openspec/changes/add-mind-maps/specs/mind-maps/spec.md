@@ -113,7 +113,7 @@ Duplicating a selection SHALL duplicate the selected topics with their branches.
 - **THEN** a copy of "Food" with copies of its children hangs from the same centre below it
 
 ### Requirement: Folding a branch
-A topic with children SHALL show a button where its line leaves it that folds and unfolds its branch; Ctrl+/ (Cmd+/ on a Mac) SHALL do the same for the selected topic. A folded branch SHALL hide all topics below it and SHALL show the number of hidden topics on its button. Folding SHALL be shared with everybody, kept with the board and be one step.
+A topic with children, other than the centre, SHALL show a button where its line leaves it that folds and unfolds its branch; Ctrl+/ (Cmd+/ on a Mac) SHALL do the same for the selected topic. A folded branch SHALL hide all topics below it and SHALL show the number of hidden topics on its button. Folding SHALL be shared with everybody, kept with the board and be one step.
 
 #### Scenario: Folding
 - **WHEN** an editor folds "Food", which holds five topics below it

@@ -119,6 +119,7 @@ describe('the board screen', () => {
       'Pen',
       'Arrow',
       'Icon',
+      'Mind map',
       'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -3647,5 +3648,232 @@ describe('ink on sticky notes', () => {
       /^Yellow sticky note with drawing, 1 of 1$/,
     )
     expect(fireEvent.keyDown(canvas(), { key: 'Tab' })).toBe(true)
+  })
+})
+
+describe('mind maps', () => {
+  /** Where a point of the board is on the screen of an empty board just opened. */
+  const onScreen = (point: { x: number; y: number }) => ({
+    x: CENTER.x + point.x,
+    y: CENTER.y + point.y,
+  })
+  const field = () => screen.findByRole('textbox', { name: 'Text' })
+  const topics = () =>
+    boardServer.live().filter((element) => element.type === 'topic')
+  const topicNamed = (text: string) =>
+    topics().find((element) => element.data.text === text)!
+  const middleOf = (text: string) => {
+    const { x, y, w, h } = topicNamed(text).data as {
+      x: number
+      y: number
+      w: number
+      h: number
+    }
+    return onScreen({ x: x + w / 2, y: y + h / 2 })
+  }
+  const said = () =>
+    document.querySelector('[data-slot="board-announcer"]')?.textContent ?? ''
+
+  /** Starts a map "Trip" with the main topics "Food" (with "Pasta") and "Route", typed with the keys. */
+  async function typeTrip() {
+    await userEvent.click(tool('Mind map'))
+    click(CENTER.x, CENTER.y)
+    await userEvent.type(await field(), 'Trip')
+    await userEvent.keyboard('{Tab}')
+    await userEvent.type(await field(), 'Food')
+    await userEvent.keyboard('{Tab}')
+    await userEvent.type(await field(), 'Pasta')
+    await userEvent.keyboard('{Escape}')
+    click(middleOf('Food').x, middleOf('Food').y)
+    key('Enter')
+    await userEvent.type(await field(), 'Route')
+    await userEvent.keyboard('{Escape}')
+  }
+
+  it('is typed with the keyboard alone and lays itself out', async () => {
+    withoutSnapping()
+    await openBoard()
+
+    await userEvent.click(tool('Mind map'))
+    expect(tool('Mind map')).toHaveAttribute('aria-pressed', 'true')
+    click(CENTER.x, CENTER.y)
+    const centreField = await field()
+    await waitFor(() => expect(centreField).toHaveFocus())
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.type(centreField, 'Trip')
+    await userEvent.keyboard('{Tab}')
+    await userEvent.type(await field(), 'Food')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.type(await field(), 'Route')
+    await userEvent.keyboard('{Escape}')
+
+    const trip = topicNamed('Trip')
+    const food = topicNamed('Food')
+    const route = topicNamed('Route')
+    expect(trip.data.parent).toBeUndefined()
+    expect(food.data.parent).toBe(trip.id)
+    expect(route.data.parent).toBe(trip.id)
+    expect(food.data.color).toBeDefined()
+    expect(route.data.color).toBeDefined()
+    expect(food.data.color).not.toBe(route.data.color)
+    // Both main topics lie beside the centre, one below the other.
+    const box = (element: BoardElement) =>
+      element.data as { x: number; y: number; w: number; h: number }
+    expect(box(food).x).toBeGreaterThan(box(trip).x + box(trip).w)
+    expect(box(route).y).toBeGreaterThanOrEqual(box(food).y + box(food).h)
+    expect(
+      document.querySelectorAll('[data-slot="branch-lines"] path'),
+    ).toHaveLength(2)
+  })
+
+  it('takes back an added topic with its text and the layout in one step', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+    const pastaAt = topicNamed('Pasta').data
+
+    click(middleOf('Food').x, middleOf('Food').y)
+    key('Tab')
+    await userEvent.type(await field(), 'Pizza')
+    await userEvent.keyboard('{Escape}')
+    expect(topicNamed('Pasta').data.y).not.toBe(pastaAt.y)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(topics().map((element) => element.data.text)).not.toContain('Pizza')
+    expect(topicNamed('Pasta').data).toMatchObject({
+      x: pastaAt.x,
+      y: pastaAt.y,
+    })
+  })
+
+  it('replaces the text by typing, walks the tree with the arrow keys and gives Tab back after Escape', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    click(middleOf('Trip').x, middleOf('Trip').y)
+    key('ArrowRight')
+    expect(said()).toMatch(/^Topic “Food”, level 1, 1 child/)
+    key('ArrowRight')
+    expect(said()).toMatch(/^Topic “Pasta”, level 2/)
+    key('ArrowLeft')
+    key('ArrowLeft')
+    expect(said()).toMatch(/^Mind map centre “Trip”/)
+
+    key('ArrowRight')
+    key('W')
+    expect(await field()).toHaveValue('W')
+    await userEvent.type(await field(), 'ine')
+    await userEvent.keyboard('{Escape}')
+    expect(topics().map((element) => element.data.text)).toContain('Wine')
+
+    key('Escape')
+    const count = topics().length
+    key('Tab')
+    expect(topics()).toHaveLength(count)
+  })
+
+  it('folds a branch with its button and unfolds it with the keys', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+    const food = topicNamed('Food')
+
+    const button = () =>
+      document.querySelector(
+        `[data-topic-control="fold"][data-control-of="${food.id}"]`,
+      )
+    const at = button()!.querySelector('circle')!
+    click(Number(at.getAttribute('cx')), Number(at.getAttribute('cy')))
+
+    expect(topicNamed('Food').data.folded).toBe(true)
+    expect(button()).toHaveAttribute('data-count', '1')
+    expect(
+      document.querySelector(`[data-element="${topicNamed('Pasta').id}"]`),
+    ).toBeNull()
+
+    click(middleOf('Food').x, middleOf('Food').y)
+    key('/', { ctrlKey: true })
+    expect(topicNamed('Food').data.folded).toBe(false)
+    expect(
+      document.querySelector(`[data-element="${topicNamed('Pasta').id}"]`),
+    ).not.toBeNull()
+  })
+
+  it('deletes a branch as one step', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    click(middleOf('Food').x, middleOf('Food').y)
+    key('Delete')
+    expect(
+      topics()
+        .map((element) => element.data.text)
+        .sort(),
+    ).toEqual(['Route', 'Trip'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(topics()).toHaveLength(4)
+  })
+
+  it('hangs a dragged branch under the topic it is dropped on', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    drag(middleOf('Pasta'), middleOf('Route'))
+
+    expect(topicNamed('Pasta').data.parent).toBe(topicNamed('Route').id)
+    // It now lies beside "Route", on its side of the centre.
+    expect(topicNamed('Pasta').data.x).not.toBe(topicNamed('Food').data.x)
+  })
+
+  it('moves the whole map with its centre', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+    const before = topicNamed('Pasta').data
+
+    const from = middleOf('Trip')
+    drag(from, { x: from.x + 40, y: from.y + 30 })
+
+    expect(topicNamed('Pasta').data).toMatchObject({
+      x: before.x + 40,
+      y: before.y + 30,
+    })
+  })
+
+  it('grows with a finger by the buttons on a selected topic', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    const at = middleOf('Food')
+    pointer('pointerDown', at.x, at.y, { pointerType: 'touch' })
+    pointer('pointerUp', at.x, at.y, { pointerType: 'touch' })
+    const food = topicNamed('Food')
+    const child = document.querySelector(
+      `[data-topic-control="child"][data-control-of="${food.id}"] circle`,
+    )!
+    expect(Number(child.getAttribute('r')) * 2).toBeGreaterThanOrEqual(28)
+    const x = Number(child.getAttribute('cx'))
+    const y = Number(child.getAttribute('cy'))
+    pointer('pointerDown', x, y, { pointerType: 'touch' })
+    pointer('pointerUp', x, y, { pointerType: 'touch' })
+
+    await userEvent.type(await field(), 'Pizza')
+    await userEvent.keyboard('{Escape}')
+    expect(topicNamed('Pizza').data.parent).toBe(food.id)
+  })
+
+  it('is not offered to people who may only read', async () => {
+    await openBoard('viewer')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Mind map' },
+      ),
+    ).not.toBeInTheDocument()
   })
 })
