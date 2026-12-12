@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { shape } from '@/test/elements'
+import { icon, shape } from '@/test/elements'
 
 import { colorDistance, contrast, rgbOf } from './contrast'
 import {
   COLOR_NAMES,
   FILL_OPACITIES,
+  ICON_COLORS,
   INK_COLORS,
   SHAPE_COLORS,
   colorsFor,
@@ -132,5 +133,42 @@ describe('the fields of the palette', () => {
         rgbOf(SHAPE_COLORS.yellow.stroke),
       ),
     ).toBeLessThan(0.08)
+  })
+})
+
+describe('the colours of icons', () => {
+  it('are the fifteen colours of shapes', () => {
+    expect(colorsFor('icon')).toEqual(SHAPE_COLOR_NAMES)
+    expect(Object.keys(ICON_COLORS)).toEqual(SHAPE_COLOR_NAMES)
+  })
+
+  it('stand out against the white board, all but white', () => {
+    for (const color of SHAPE_COLOR_NAMES.filter((name) => name !== 'white')) {
+      expect(
+        contrast(rgbOf(ICON_COLORS[color]), rgbOf('#ffffff')),
+        color,
+      ).toBeGreaterThanOrEqual(3)
+    }
+    expect(ICON_COLORS.white).toBe('#ffffff')
+  })
+
+  it('draw the seven ink colours as a line does, the others as the outline of a shape', () => {
+    for (const color of Object.keys(
+      INK_COLORS,
+    ) as (keyof typeof INK_COLORS)[]) {
+      expect(ICON_COLORS[color]).toBe(INK_COLORS[color].stroke)
+    }
+    expect(ICON_COLORS.teal).toBe(SHAPE_COLORS.teal.stroke)
+    // Yellow is the one that has to be darkened a little.
+    expect(ICON_COLORS.yellow).not.toBe(SHAPE_COLORS.yellow.stroke)
+  })
+
+  it('can be given to an icon, but not those of notes', () => {
+    const element = icon('i')
+    expect(withColor(element, 'magenta').data).toMatchObject({
+      color: 'magenta',
+    })
+    expect(withColor(element, 'yellow').data).toMatchObject({ color: 'yellow' })
+    expect(withColor(element, 'turquoise')).toBe(element)
   })
 })

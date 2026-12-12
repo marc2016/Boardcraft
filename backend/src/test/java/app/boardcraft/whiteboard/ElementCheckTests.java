@@ -128,6 +128,43 @@ class ElementCheckTests {
     }
 
     @Test
+    void anIconIsAKnownIconInAShapeColour() {
+        Incoming icon = check("icon",
+                "{'x':10,'y':20,'w':48,'h':48,'icon':'rocket-launch','color':'magenta','text':'x','fill':true}");
+
+        assertThat(icon.type()).isEqualTo("icon");
+        assertThat(icon.data().toString()).isEqualTo(
+                "{\"x\":10.0,\"y\":20.0,\"w\":48.0,\"h\":48.0,\"icon\":\"rocket-launch\",\"color\":\"magenta\"}");
+    }
+
+    @Test
+    void anIconIsKeptSquare() {
+        Incoming icon = check("icon", "{'x':0,'y':0,'w':40,'h':60,'icon':'server','color':'ink'}");
+
+        assertThat(icon.data().get("w").doubleValue()).isEqualTo(40);
+        assertThat(icon.data().get("h").doubleValue()).isEqualTo(40);
+    }
+
+    @Test
+    void refusesAnUnknownIconOrColour() {
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'no-such-icon','color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'turquoise'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'yellow-note'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':7,'color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'icon':'server','color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'" + "a".repeat(100) + "','color':'ink'}");
+    }
+
+    @Test
+    void knowsTheWholeIconSet() {
+        // Deprecated icons and logos stay valid; the picker merely does not offer them.
+        assertThat(IconNames.count()).isGreaterThan(7000);
+        assertThat(IconNames.contains("lightbulb-outline")).isTrue();
+        assertThat(IconNames.contains("github")).isTrue();
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");

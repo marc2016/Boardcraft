@@ -52,6 +52,7 @@ import {
   type InkColor,
   type NoteColor,
 } from './model'
+import { IconPalette } from './IconPalette'
 import { ShapePalette } from './ShapePalette'
 
 /** The space kept free around the bar: towards the selection, and towards the islands at the top. */
@@ -133,6 +134,7 @@ export function SelectionBar() {
   const shapes = selected.filter((element) => element.type === 'shape')
   const lines = selected.filter((element) => element.type === 'line')
   const texts = selected.filter((element) => element.type === 'text')
+  const icons = selected.filter((element) => element.type === 'icon')
 
   return (
     <Island
@@ -142,7 +144,20 @@ export function SelectionBar() {
       data-slot="selection-bar"
       style={{ left, top }}
     >
-      {shapes.length === selected.length ? (
+      {icons.length === selected.length ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <IconButton icon={mdiPaletteOutline} name="Colour" />
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            aria-label="Colour of the icon"
+            data-slot="icon-palette"
+          >
+            <IconPalette />
+          </PopoverContent>
+        </Popover>
+      ) : shapes.length === selected.length ? (
         <Popover>
           <PopoverTrigger asChild>
             <IconButton icon={mdiPaletteOutline} name="Colour" />

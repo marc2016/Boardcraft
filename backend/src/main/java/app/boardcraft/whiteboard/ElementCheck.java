@@ -79,6 +79,7 @@ final class ElementCheck {
             case "text" -> text(data);
             case "pen" -> pen(data);
             case "line" -> line(data);
+            case "icon" -> icon(data);
             case "image" -> image(data);
             default -> throw invalid();
         };
@@ -129,6 +130,24 @@ final class ElementCheck {
             throw invalid();
         }
         return percent;
+    }
+
+    /** An icon of the shipped set in one of the shape colours, always square: its height is its width. */
+    private static ObjectNode icon(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        double side = size(data.get("w"));
+        size(data.get("h"));
+        clean.put("w", side);
+        clean.put("h", side);
+        String name = string(data.get("icon"), IconNames.MAX_LENGTH);
+        if (!IconNames.contains(name)) {
+            throw invalid();
+        }
+        clean.put("icon", name);
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
     }
 
     /** A picture: its box, the uploaded image it shows and the name of the file it came from. */

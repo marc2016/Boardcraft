@@ -13,11 +13,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { image, line, note, pen, shape, text } from '@/test/elements'
+import { icon, image, line, note, pen, shape, text } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, refusal, server } from '@/test/server'
 
+import { forgetIcons, ICON_BASE } from './icons'
+import { forgetIconIndex } from './iconSearch'
 import type { BoardElement, LineElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
 import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
@@ -116,6 +118,7 @@ describe('the board screen', () => {
       'Text',
       'Pen',
       'Arrow',
+      'Icon',
       'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -2380,6 +2383,276 @@ describe('snapping', () => {
     )
     expect(document.querySelector('[data-element="b"]')).toBeTruthy()
     expect(guides()).toHaveLength(0)
+  })
+})
+
+describe('icons', () => {
+  const PATHS: Record<string, string> = {
+    server: 'M1,1H23V23H1Z',
+    'lightbulb-outline': 'M12,2A7,7 0 0,1 19,9Z',
+    'weather-sunny': 'M3,3Z',
+  }
+
+  beforeEach(() => {
+    forgetIcons()
+    forgetIconIndex()
+    server.on('GET', `${ICON_BASE}index.json`, {
+      categories: ['Weather', 'Device / Tech'],
+      icons: [
+        ['lightbulb-outline', ['idea'], []],
+        ['server', ['host'], [1]],
+        ['weather-sunny', ['sun'], [0]],
+      ],
+    })
+    for (const [name, path] of Object.entries(PATHS)) {
+      server.on(
+        'GET',
+        `${ICON_BASE}${name}.svg`,
+        () =>
+          new Response(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${path}" /></svg>`,
+          ),
+      )
+    }
+  })
+
+  const picker = () => screen.getByRole('group', { name: 'Icon' })
+  const search = () =>
+    within(picker()).getByRole('combobox', { name: 'Search icons' })
+  const list = () => within(picker()).getByRole('listbox', { name: 'Icons' })
+  const option = (name: string) => within(list()).getByRole('option', { name })
+  const shown = () =>
+    within(list())
+      .getAllByRole('option')
+      .map((element) => element.getAttribute('aria-label'))
+  const drawn = (id: string) =>
+    document.querySelector(`[data-element="${id}"] svg path`)
+
+  it('opens the picker with I, searches it, and places the chosen icon with a click', async () => {
+    withoutSnapping()
+    await openBoard()
+
+    key('i')
+    expect(tool('Icon')).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(search()).toHaveFocus())
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.type(search(), 'host')
+    expect(shown()).toEqual(['server'])
+
+    await userEvent.click(option('server'))
+    expect(option('server')).toHaveAttribute('aria-selected', 'true')
+    click(CENTER.x, CENTER.y)
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'icon',
+          data: { x: -24, y: -24, w: 48, h: 48, icon: 'server', color: 'ink' },
+        },
+      ]),
+    )
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    const id = boardServer.live()[0].id
+    await waitFor(() => expect(drawn(id)).toHaveAttribute('d', PATHS.server))
+    expect(drawn(id)).toHaveAttribute('fill', '#111827')
+  })
+
+  it('finds icons by category and says when nothing is found', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.type(search(), 'weather')
+    expect(shown()).toEqual(['weather sunny'])
+
+    await userEvent.clear(search())
+    await userEvent.type(search(), 'zebra')
+    expect(within(picker()).getByText('No icon found')).toBeInTheDocument()
+    expect(boardServer.live()).toEqual([])
+  })
+
+  it('shows the icons of a category', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    await userEvent.selectOptions(
+      within(picker()).getByRole('combobox', { name: 'Category' }),
+      'Device / Tech',
+    )
+    expect(shown()).toEqual(['server'])
+  })
+
+  it('works with the keyboard and gives the focus back to the tool on Escape', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    await waitFor(() => expect(search()).toHaveFocus())
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(search()).toHaveAttribute(
+      'aria-activedescendant',
+      option('server').id,
+    )
+    await userEvent.keyboard('{Enter}')
+    expect(option('server')).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    expect(tool('Icon')).toHaveFocus()
+  })
+
+  it('places the next icon in the colour chosen in the picker, remembers it and the icons used last', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.click(
+      within(
+        within(picker()).getByRole('radiogroup', {
+          name: 'Colour of the icon',
+        }),
+      ).getByRole('radio', { name: 'Blue' }),
+    )
+    await userEvent.click(option('server'))
+    click(CENTER.x, CENTER.y)
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        { type: 'icon', data: { icon: 'server', color: 'blue' } },
+      ]),
+    )
+
+    key('i')
+    await screen.findByText('Recent')
+    expect(shown()).toEqual([
+      'server',
+      'lightbulb outline',
+      'server',
+      'weather sunny',
+    ])
+    expect(
+      within(picker()).getByRole('radio', { name: 'Blue' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('places an icon where it is dragged from the picker', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    const sunny = await screen.findByRole('option', { name: 'weather sunny' })
+
+    fireEvent.pointerDown(sunny, { clientX: 500, clientY: 700, pointerId: 1 })
+    fireEvent.pointerMove(sunny, { clientX: 520, clientY: 500, pointerId: 1 })
+    expect(document.querySelector('[data-slot="drag-ghost"]')).not.toBeNull()
+    fireEvent.pointerUp(sunny, { clientX: 712, clientY: 284, pointerId: 1 })
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'icon',
+          data: { icon: 'weather-sunny', x: 176, y: -124 },
+        },
+      ]),
+    )
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does nothing on a click before an icon is chosen', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    click(CENTER.x, CENTER.y)
+    expect(boardServer.live()).toEqual([])
+  })
+
+  it('is not offered to a viewer', async () => {
+    await openBoard('viewer')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Icon' },
+      ),
+    ).not.toBeInTheDocument()
+    key('i')
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('draws an icon it does not know as a placeholder and keeps it', async () => {
+    await openBoard('owner', icon('i', { icon: 'no-such-icon', color: 'red' }))
+    await waitFor(() => expect(drawn('i')?.getAttribute('d')).toBeTruthy())
+    expect(drawn('i')).toHaveAttribute('fill', '#dc2626')
+    expect(stored('i')?.data).toMatchObject({ icon: 'no-such-icon' })
+  })
+
+  it('opens no text field on an icon', async () => {
+    await openBoard('owner', icon('i', { x: 0, y: 0, w: 100, h: 100 }))
+    click(CENTER.x, CENTER.y)
+    key('Enter')
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('colours the selected icons from their own palette, in one step', async () => {
+    await openBoard(
+      'owner',
+      icon('a', { x: 0, y: 0, w: 100, h: 100, color: 'purple' }),
+      icon('b', { x: 200, y: 0, color: 'green' }),
+    )
+    key('a', { ctrlKey: true })
+    const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Colour' }))
+    const palette = screen.getByRole('dialog', { name: 'Colour of the icon' })
+    expect(within(palette).getAllByRole('radio')).toHaveLength(15)
+    // Two colours: none is marked.
+    expect(
+      within(palette).queryByRole('radio', { checked: true }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(palette).queryByRole('radio', { name: 'No fill' }),
+    ).not.toBeInTheDocument()
+    expect(within(palette).queryByRole('slider')).not.toBeInTheDocument()
+
+    await userEvent.click(within(palette).getByRole('radio', { name: 'Teal' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'teal' })
+    expect(stored('b')?.data).toMatchObject({ color: 'teal' })
+    expect(
+      within(palette).getByRole('radio', { name: 'Teal' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    // The palette stays open after a choice.
+    expect(
+      screen.getByRole('dialog', { name: 'Colour of the icon' }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'purple' })
+    expect(stored('b')?.data).toMatchObject({ color: 'green' })
+  })
+
+  it('offers the seven ink colours for icons together with an arrow', async () => {
+    await openBoard(
+      'owner',
+      icon('a', { x: 0, y: 0, w: 100, h: 100 }),
+      line('l', { from: { x: 0, y: 200 }, to: { x: 100, y: 200 } }),
+    )
+    key('a', { ctrlKey: true })
+    await userEvent.click(
+      within(screen.getByRole('toolbar', { name: 'Selection' })).getByRole(
+        'button',
+        { name: 'Colour' },
+      ),
+    )
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(7)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Green' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'green' })
+    expect(stored('l')?.data).toMatchObject({ color: 'green' })
   })
 })
 
