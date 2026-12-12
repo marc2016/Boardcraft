@@ -1094,3 +1094,78 @@ describe('the keys going from element to element', () => {
     expect(store.announcement).toBe('Deleted 3 elements')
   })
 })
+
+describe('what changed and why', () => {
+  let reports: { cause: string; changes: string[] }[]
+
+  beforeEach(() => {
+    reports = []
+    store.onChange((changes, cause) =>
+      reports.push({
+        cause,
+        changes: changes.map(
+          (change) =>
+            `${change.id}:${change.before === null ? '-' : 'b'}${change.after === null ? '-' : 'a'}`,
+        ),
+      }),
+    )
+  })
+
+  it('reports the gestures of the person as they happen', () => {
+    add(note('a'))
+    store.run(() => store.set(note('a', { x: 10 })))
+    store.run(() => store.remove('a'))
+    expect(reports).toEqual([
+      { cause: 'gesture', changes: ['a:-a'] },
+      { cause: 'gesture', changes: ['a:ba'] },
+      { cause: 'gesture', changes: ['a:b-'] },
+    ])
+  })
+
+  it('reports what a step that is given up puts back', () => {
+    add(note('a'))
+    store.begin()
+    store.set(note('a', { x: 10 }))
+    reports = []
+    store.cancel()
+    expect(reports).toEqual([{ cause: 'gesture', changes: ['a:ba'] }])
+    expect(store.get('a')?.data).toMatchObject({ x: 0 })
+  })
+
+  it('reports undo and redo together', () => {
+    add(note('a'), note('b'))
+    store.run(() => {
+      store.set(note('a', { x: 10 }))
+      store.remove('b')
+    })
+    reports = []
+    store.undo()
+    expect(reports).toEqual([{ cause: 'history', changes: ['a:ba', 'b:-a'] }])
+    reports = []
+    store.redo()
+    expect(reports).toEqual([{ cause: 'history', changes: ['a:ba', 'b:b-'] }])
+  })
+
+  it('reports what arrived in one message together', () => {
+    add(note('a'))
+    reports = []
+    store.receive(() => {
+      store.applyRemote({ ...note('a', { x: 70 }), version: 2 }, false)
+      store.applyRemote(note('b'), false)
+      store.applyRemoteDeletion('c')
+    })
+    expect(reports).toEqual([{ cause: 'remote', changes: ['a:ba', 'b:-a'] }])
+  })
+
+  it('does not report what the person is changing themselves', () => {
+    add(note('a'))
+    reports = []
+    store.applyRemote({ ...note('a', { x: 70 }), version: 2 }, true)
+    expect(reports).toEqual([])
+  })
+
+  it('reports a fresh state of the board as loaded', () => {
+    store.reset([note('a')], new Set(), new Set())
+    expect(reports).toEqual([{ cause: 'load', changes: [] }])
+  })
+})

@@ -74,6 +74,7 @@ function Box({
       return (
         <>
           <rect
+            className="note-shadow"
             x={x + 1}
             y={y + 3}
             width={w - 2}
@@ -88,6 +89,7 @@ function Box({
             height={h}
             rx={5}
             fill={NOTE_COLORS[color]}
+            className="note-paper"
           />
           {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
         </>
@@ -157,24 +159,55 @@ function along(from: Point, to: Point, by: number): Point {
 /**
  * One element as SVG, in board coordinates. A line is given the points it runs
  * through as a `pathKey`, because they depend on the elements it is attached to.
+ * How a sticky note moves (popping in, lifted, leaving) is up to the styles in
+ * index.css, chosen by the `data-motion`, `data-lifted` and `data-exit` attributes.
  */
 export const ElementView = memo(function ElementView({
   element,
   path = '',
   hideText = false,
+  entering = false,
+  lifted = false,
+  leaving = null,
 }: {
   element: BoardElement
   /** The points of a line, from `pathKey`. */
   path?: string
   /** While the text is being typed, a text field shows it in its place. */
   hideText?: boolean
+  /** A sticky note that has just been placed. */
+  entering?: boolean
+  /** A sticky note that is being dragged. */
+  lifted?: boolean
+  /**
+   * A sticky note that was deleted and is leaving the board this way. It is
+   * not an element any more, so it carries `data-leaving` instead of `data-element`.
+   */
+  leaving?: string | null
 }) {
   switch (element.type) {
     case 'note':
     case 'shape':
     case 'text':
+      if (leaving !== null) {
+        return (
+          <g
+            data-leaving={element.id}
+            data-type={element.type}
+            data-motion="exit"
+            data-exit={leaving}
+          >
+            <Box element={element} hideText={hideText} />
+          </g>
+        )
+      }
       return (
-        <g data-element={element.id} data-type={element.type}>
+        <g
+          data-element={element.id}
+          data-type={element.type}
+          data-motion={entering ? 'enter' : undefined}
+          data-lifted={lifted ? '' : undefined}
+        >
           <Box element={element} hideText={hideText} />
         </g>
       )

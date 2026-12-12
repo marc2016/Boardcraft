@@ -70,11 +70,23 @@ export type Status =
   | 'signed-out'
 
 /** What a step did to one element. Null stands for "not there". */
-interface Change {
+export interface ElementChange {
   id: string
   before: BoardElement | null
   after: BoardElement | null
 }
+type Change = ElementChange
+
+/**
+ * Where a change to elements came from: the person's own gesture or action,
+ * their undo or redo, somebody else, or the state of the board after connecting.
+ */
+export type ChangeCause = 'gesture' | 'history' | 'remote' | 'load'
+
+export type ElementsListener = (
+  changes: readonly ElementChange[],
+  cause: ChangeCause,
+) => void
 
 /** A reaction of the person given (`on`) or taken back: one step of its own in the history. */
 interface ReactionStep {
@@ -110,6 +122,9 @@ export class BoardStore {
   private elements = new Map<string, BoardElement>()
   private ordered: BoardElement[] | null = null
   private listeners = new Set<() => void>()
+  private elementsListeners = new Set<ElementsListener>()
+  /** Remote changes that arrived together, reported as one once they are all in. */
+  private received: ElementChange[] | null = null
   private undoStack: HistoryEntry[] = []
   private redoStack: HistoryEntry[] = []
   /** Per note and emoji, the people who gave it, the first first. */
@@ -172,6 +187,44 @@ export class BoardStore {
   }
 
   getRevision = () => this.revision
+
+  /**
+   * Told what happened to which elements and why, for what only draws them,
+   * such as motion. Changes made together are reported together.
+   */
+  onChange = (listener: ElementsListener) => {
+    this.elementsListeners.add(listener)
+    return () => {
+      this.elementsListeners.delete(listener)
+    }
+  }
+
+  private report(changes: readonly ElementChange[], cause: ChangeCause) {
+    if (cause === 'remote' && this.received !== null) {
+      this.received.push(...changes)
+      return
+    }
+    if (changes.length === 0 && cause !== 'load') {
+      return
+    }
+    this.elementsListeners.forEach((listener) => listener(changes, cause))
+  }
+
+  /** Runs what arrived from the server in one message, so that it is reported as one change. */
+  receive(apply: () => void) {
+    if (this.received !== null) {
+      apply()
+      return
+    }
+    this.received = []
+    try {
+      apply()
+    } finally {
+      const changes = this.received
+      this.received = null
+      this.report(changes, 'remote')
+    }
+  }
 
   get = (id: string): BoardElement | undefined => this.elements.get(id)
 
@@ -303,9 +356,11 @@ export class BoardStore {
       return
     }
     this.touch(element.id)
+    const before = this.elements.get(element.id) ?? null
     this.elements.set(element.id, element)
     this.ordered = null
     this.changedHere(element.id, false)
+    this.report([{ id: element.id, before, after: element }], 'gesture')
     this.notify()
   }
 
@@ -314,10 +369,12 @@ export class BoardStore {
       return
     }
     this.touch(id)
+    const before = this.elements.get(id) ?? null
     this.elements.delete(id)
     this.ordered = null
     this.forget(id)
     this.changedHere(id, false)
+    this.report([{ id, before, after: null }], 'gesture')
     this.notify()
   }
 
@@ -368,10 +425,12 @@ export class BoardStore {
     if (this.step === null) {
       return
     }
+    const undone: ElementChange[] = []
     for (const [id, before] of this.step) {
       if (this.goneInStep.has(id)) {
         continue
       }
+      undone.push({ id, before: this.elements.get(id) ?? null, after: before })
       if (before === null) {
         this.elements.delete(id)
         this.forget(id)
@@ -384,6 +443,7 @@ export class BoardStore {
     this.goneInStep.clear()
     this.ordered = null
     this.listener?.committed()
+    this.report(undone, 'gesture')
     this.notify()
   }
 
@@ -457,6 +517,7 @@ export class BoardStore {
       return
     }
     const touched: string[] = []
+    const done: ElementChange[] = []
     for (const change of changes) {
       const { from, to } = direction(change)
       const current = this.elements.get(change.id)
@@ -465,21 +526,22 @@ export class BoardStore {
           this.elements.delete(change.id)
           this.forget(change.id)
           this.changedHere(change.id, false)
+          done.push({ id: change.id, before: current, after: null })
         }
       } else if (from === null || current !== undefined) {
         // The version is the server's business: keep the one that is known.
-        this.elements.set(change.id, {
-          ...to,
-          version: current?.version ?? to.version,
-        })
+        const after = { ...to, version: current?.version ?? to.version }
+        this.elements.set(change.id, after)
         this.changedHere(change.id, from === null)
         touched.push(change.id)
+        done.push({ id: change.id, before: current ?? null, after })
       }
     }
     this.ordered = null
     this.selection = touched.filter((id) => this.elements.has(id))
     this.listener?.selected(this.selection)
     this.listener?.committed()
+    this.report(done, 'history')
     this.notify()
   }
 
@@ -512,6 +574,7 @@ export class BoardStore {
       this.editing = null
     }
     this.loaded = true
+    this.report([], 'load')
     this.notify()
   }
 
@@ -533,6 +596,10 @@ export class BoardStore {
     }
     this.elements.set(element.id, element)
     this.ordered = null
+    this.report(
+      [{ id: element.id, before: current ?? null, after: element }],
+      'remote',
+    )
     this.notify()
   }
 
@@ -542,7 +609,9 @@ export class BoardStore {
       this.goneInStep.add(id)
     }
     const wasEditing = this.editing === id
-    if (this.elements.delete(id)) {
+    const before = this.elements.get(id)
+    if (before !== undefined && this.elements.delete(id)) {
+      this.report([{ id, before, after: null }], 'remote')
       this.ordered = null
       this.forget(id)
       if (wasEditing) {

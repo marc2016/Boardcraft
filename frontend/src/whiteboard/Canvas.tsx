@@ -2,6 +2,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
@@ -45,8 +46,10 @@ import {
   union,
   type Box,
   type Point,
+  type Scene,
 } from './geometry'
 import {
+  inOrder,
   isBox,
   MIN_SIZE,
   newId,
@@ -60,6 +63,7 @@ import {
   type PenElement,
   type Side,
 } from './model'
+import { Motion, type ExitVariant } from './motion'
 import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -143,6 +147,8 @@ type Gesture =
   /** Tools that act where the pointer is let go without having been dragged. */
   | { kind: 'click'; startScreen: Point }
   | { kind: 'none' }
+
+const NONE: ReadonlySet<string> = new Set()
 
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
@@ -304,6 +310,26 @@ export function Canvas() {
   /** The note, shape or text under a mouse or a pen, whose markers are shown. */
   const [hovered, setHovered] = useState<string | null>(null)
   const [spaceHeld, setSpaceHeld] = useState(false)
+  /** Sticky notes that are being dragged: they are drawn lifted. */
+  const [lifted, setLifted] = useState<ReadonlySet<string>>(NONE)
+  const [motion] = useState(() => new Motion({ scene: store.scene }))
+  useEffect(() => {
+    // Only what is on screen moves.
+    motion.setVisible(() => {
+      const element = surface.current
+      if (element === null) {
+        return null
+      }
+      const corner = store.toBoard({ x: 0, y: 0 })
+      return {
+        ...corner,
+        w: element.clientWidth / store.view.zoom,
+        h: element.clientHeight / store.view.zoom,
+      }
+    })
+    return store.onChange(motion.handle)
+  }, [store, motion])
+  useSyncExternalStore(motion.subscribe, motion.getRevision)
   /** Whether the board itself has the focus, which the element reached with Tab shows only then. */
   const [focused, setFocused] = useState(false)
   /** A finger held on an element, which opens the menu of the selection unless it moves or lifts first. */
@@ -730,6 +756,7 @@ export function Canvas() {
         store.cancel()
         gesture.current = null
         setMarquee(null)
+        setLifted(NONE)
         setGuides([])
         clearTarget()
         const [a, b] = [...touches.current.values()]
@@ -873,6 +900,13 @@ export function Canvas() {
             current.originals.map((element) => element.id),
           )
           store.begin()
+          setLifted(
+            new Set(
+              current.originals
+                .filter((element) => element.type === 'note')
+                .map((element) => element.id),
+            ),
+          )
         }
         let dx = point.x - current.start.x
         let dy = point.y - current.start.y
@@ -1044,6 +1078,7 @@ export function Canvas() {
     }
     gesture.current = null
     setMarquee(null)
+    setLifted(NONE)
     setGuides([])
     clearTarget()
     const screen = at(event)
@@ -1143,6 +1178,7 @@ export function Canvas() {
       store.cancel()
     }
     setMarquee(null)
+    setLifted(NONE)
     setGuides([])
     clearTarget()
     store.setBusy(false)
@@ -1185,6 +1221,23 @@ export function Canvas() {
         ? []
         : markerElements()
 
+  // What is drawn: every element where it is on its way, and the sticky notes still leaving.
+  const shownScene: Scene = (id) => {
+    const element = store.get(id)
+    return element === undefined ? undefined : motion.displayed(element)
+  }
+  const leavingNow = motion.leavingElements()
+  const drawn: { element: BoardElement; leaving: ExitVariant | null }[] = (
+    leavingNow.length === 0
+      ? store.all()
+      : inOrder([...store.all(), ...leavingNow.map((entry) => entry.element)])
+  ).map((element) => {
+    const entry = leavingNow.find((other) => other.element === element)
+    return entry !== undefined
+      ? { element, leaving: entry.variant }
+      : { element: motion.displayed(element), leaving: null }
+  })
+
   return (
     <div className="absolute inset-0 overflow-hidden">
       <div
@@ -1217,13 +1270,24 @@ export function Canvas() {
         <svg className="block size-full" aria-hidden="true">
           <Background store={store} />
           <g transform={`translate(${x} ${y}) scale(${zoom})`}>
-            {store.all().map((element) => {
+            {drawn.map(({ element, leaving }) => {
+              if (leaving !== null) {
+                return (
+                  <ElementView
+                    key={`${element.id}:leaving`}
+                    element={element}
+                    leaving={leaving}
+                  />
+                )
+              }
               if (element.type !== 'line') {
                 return (
                   <ElementView
                     key={element.id}
                     element={element}
                     hideText={store.editing === element.id}
+                    entering={motion.isEntering(element.id)}
+                    lifted={lifted.has(element.id)}
                   />
                 )
               }
@@ -1231,7 +1295,7 @@ export function Canvas() {
                 <ElementView
                   key={element.id}
                   element={element}
-                  path={pathKey(linePath(element, store.scene))}
+                  path={pathKey(linePath(element, shownScene))}
                 />
               )
             })}
