@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 
 import {
+  arrowTip,
   boardMenu,
   boxOf,
   canvas,
@@ -13,9 +14,12 @@ import {
   element,
   elements,
   history,
+  isOrthogonal,
+  marker,
   middle,
   openBoard,
   overlap,
+  pathPoints,
   people,
   selectionBar,
   textField,
@@ -356,7 +360,7 @@ test.describe('drawing on the board', () => {
     await expect(arrow).toHaveCount(1)
     await expect(arrow.locator('polygon')).toHaveCount(1)
     // It runs between the borders of the two, not from middle to middle.
-    const before = await boxOf(arrow.locator('line'))
+    const before = await boxOf(arrow.locator('path'))
     const target = await boxOf(element(page, 's1'))
     expect(before.x + before.width).toBeLessThanOrEqual(target.x + 2)
     await expect
@@ -373,10 +377,150 @@ test.describe('drawing on the board', () => {
     await page.keyboard.press('Escape')
     await drag(page, to, { x: to.x, y: to.y + 200 })
 
-    const after = await boxOf(arrow.locator('line'))
+    const after = await boxOf(arrow.locator('path'))
     expect(after.height).toBeGreaterThan(before.height + 100)
     const moved = await boxOf(element(page, 's1'))
     expect(moved.y).toBeCloseTo(target.y + 200, 0)
+  })
+
+  test('an arrow from a docking point docks at a side, bends at right angles and stays so after a reload', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { x: 0, y: 0, text: 'From' }),
+      shape('s1', { x: 420, y: 36, text: 'To' }),
+    )
+    await openBoard(page)
+    const storedLine = () =>
+      boardServer.elements('b-sprint').find((e) => e.type === 'line')?.data as
+        | {
+            from: { element?: string; side?: string }
+            to: { element?: string; side?: string }
+            route?: string
+          }
+        | undefined
+
+    // Over the note its markers appear; from the right one an arrow is dragged
+    // onto the left marker of the shape, which is marked as the end comes near.
+    await page.mouse.move(...xy(await centreOf(element(page, 'n1'))))
+    await expect(marker(page, 'n1', 'right')).toBeVisible()
+    const start = await centreOf(marker(page, 'n1', 'right'))
+    const shapeBox = await boxOf(element(page, 's1'))
+    const end = { x: shapeBox.x - 20, y: shapeBox.y + shapeBox.height / 2 }
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move((start.x + end.x) / 2, start.y, { steps: 4 })
+    await page.mouse.move(end.x, end.y, { steps: 4 })
+    await expect(page.locator('[data-marked]')).toHaveAttribute(
+      'data-marker-of',
+      's1',
+    )
+    await page.mouse.up()
+
+    await expect
+      .poll(() => [storedLine()?.from, storedLine()?.to])
+      .toEqual([
+        expect.objectContaining({ element: 'n1', side: 'right' }),
+        expect.objectContaining({ element: 's1', side: 'left' }),
+      ])
+    const arrow = elements(page, 'line')
+    await expect(arrow).toHaveCount(1)
+    await expect(selectionBar(page)).toBeVisible()
+
+    // Moved down, the shape keeps the arrow at the middle of its left side.
+    await page.keyboard.press('Escape')
+    const to = await centreOf(element(page, 's1'))
+    await drag(page, to, { x: to.x + 40, y: to.y + 200 })
+    await expect.poll(async () => arrowTip(arrow)).toEqual({ x: 460, y: 288 })
+
+    // As an elbow arrow it runs only horizontally and vertically.
+    const [first, last] = [
+      (await pathPoints(arrow))[0],
+      (await pathPoints(arrow)).at(-1)!,
+    ]
+    const zoom = (await boxOf(element(page, 's1'))).width / 176
+    const origin = await boxOf(element(page, 'n1'))
+    await clickAt(page, {
+      x: origin.x + ((first.x + last.x) / 2) * zoom,
+      y: origin.y + ((first.y + last.y) / 2) * zoom,
+    })
+    await selectionBar(page).getByRole('button', { name: 'Elbow' }).click()
+    await expect.poll(() => storedLine()?.route).toBe('elbow')
+    let points = await pathPoints(arrow)
+    expect(points.length).toBeGreaterThan(2)
+    expect(isOrthogonal(points)).toBe(true)
+
+    // After a reload it is the same.
+    await page.reload()
+    await expect(canvas(page)).toBeVisible()
+    await expect(elements(page, 'line')).toHaveCount(1)
+    points = await pathPoints(elements(page, 'line'))
+    expect(points.length).toBeGreaterThan(2)
+    expect(isOrthogonal(points)).toBe(true)
+    expect(await arrowTip(elements(page, 'line'))).toEqual({ x: 460, y: 288 })
+  })
+
+  test('an arrow from a docking point let go on the empty board brings a copy to type into', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', shape('s1', { color: 'blue', fill: true }))
+    await openBoard(page)
+
+    await page.mouse.move(...xy(await centreOf(element(page, 's1'))))
+    const start = await centreOf(marker(page, 's1', 'bottom'))
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(start.x, start.y + 60, { steps: 4 })
+    await page.mouse.move(start.x, start.y + 160, { steps: 4 })
+    await expect(page.locator('[data-slot="copy-outline"]')).toBeVisible()
+    await page.mouse.up()
+
+    await expect(textField(page)).toBeFocused()
+    await page.keyboard.type('Next')
+    await page.keyboard.press('Escape')
+
+    await expect(elements(page, 'shape')).toHaveCount(2)
+    const copy = elements(page, 'shape').filter({ hasText: 'Next' })
+    await expect(copy).toHaveCount(1)
+    const copyBox = await boxOf(copy)
+    const sourceBox = await boxOf(element(page, 's1'))
+    expect(copyBox.width).toBeCloseTo(sourceBox.width, 0)
+    expect(copyBox.y).toBeGreaterThan(sourceBox.y + sourceBox.height)
+    await expect
+      .poll(() => {
+        const stored = boardServer
+          .elements('b-sprint')
+          .find((e) => e.type === 'line')?.data as
+          { to: { side?: string } } | undefined
+        return stored?.to.side
+      })
+      .toBe('top')
+  })
+
+  test('a click on a docking point twice brings two copies that do not lie on each other', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { text: 'Start' }))
+    await openBoard(page)
+    const source = await centreOf(element(page, 'n1'))
+
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.move(source.x, source.y)
+      await clickAt(page, await centreOf(marker(page, 'n1', 'right')))
+      await expect(textField(page)).toBeFocused()
+      await page.keyboard.press('Escape')
+    }
+
+    await expect(elements(page, 'note')).toHaveCount(3)
+    await expect(elements(page, 'line')).toHaveCount(2)
+    const [first, second] = await Promise.all(
+      (await elements(page, 'note').all()).slice(1).map((copy) => boxOf(copy)),
+    )
+    expect(overlap(first, second)).toBe(false)
   })
 
   test('undo and redo take back and repeat the last step', async ({ page }) => {
@@ -483,6 +627,33 @@ test.describe('picture of the board', () => {
 
     expect(file.suggestedFilename()).toBe('Sprint planning.png')
     const bytes = await readFile(await file.path())
+    expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
+    expect(bytes.length).toBeGreaterThan(2_000)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('a docked elbow arrow is part of the exported image', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'Idea' }),
+      shape('s1', { x: 300, y: 240 }),
+      line('l1', {
+        from: { x: 0, y: 0, element: 'n1', side: 'right' },
+        to: { x: 0, y: 0, element: 's1', side: 'left' },
+        route: 'elbow',
+      }),
+    )
+    await openBoard(page)
+    expect(isOrthogonal(await pathPoints(element(page, 'l1')))).toBe(true)
+
+    await boardMenu(page).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Export as image' }).click()
+    const bytes = await readFile(await (await download).path())
+
     expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
     expect(bytes.length).toBeGreaterThan(2_000)
     await expect(page.getByRole('alert')).toHaveCount(0)
@@ -727,3 +898,7 @@ test.describe('board screen on a narrow screen', () => {
     await expect(elements(page, 'note')).toContainText('Idea')
   })
 })
+
+function xy(point: { x: number; y: number }): [number, number] {
+  return [point.x, point.y]
+}

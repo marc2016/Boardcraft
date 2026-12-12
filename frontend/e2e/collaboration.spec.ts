@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import {
+  arrowTip,
   boxOf,
   canvas,
   centreOf,
@@ -10,13 +11,16 @@ import {
   element,
   elements,
   history,
+  isOrthogonal,
+  marker,
   openBoard,
+  pathPoints,
   people,
   selectionBar,
   textField,
   tool,
 } from './board'
-import { note } from './boardServer'
+import { note, shape } from './boardServer'
 import { ada, expect, grace, mockBackend, test as base } from './fixtures'
 
 const BOARD = 'b-roadmap'
@@ -107,6 +111,40 @@ test.describe('two people on one board', () => {
     await history(page).getByRole('button', { name: 'Undo' }).click()
     await expect(elements(page, 'note')).toHaveCount(1)
     await expect(elements(other, 'note')).toHaveCount(1)
+  })
+
+  test('an arrow one docks and makes elbow is docked and elbow for the other', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(
+      BOARD,
+      note('n1', { x: 0, y: 0, text: 'From' }),
+      shape('s1', { x: 420, y: 200, text: 'To' }),
+    )
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await page.mouse.move(...xy(await centreOf(element(page, 'n1'))))
+    const start = await centreOf(marker(page, 'n1', 'right'))
+    const target = await boxOf(element(page, 's1'))
+    await drag(page, start, {
+      x: target.x - 20,
+      y: target.y + target.height / 2,
+    })
+    await expect(selectionBar(page)).toBeVisible()
+    await selectionBar(page).getByRole('button', { name: 'Elbow' }).click()
+
+    const theirs = elements(other, 'line')
+    await expect(theirs).toHaveCount(1)
+    await expect
+      .poll(async () => isOrthogonal(await pathPoints(theirs)))
+      .toBe(true)
+    expect((await pathPoints(theirs)).length).toBeGreaterThan(2)
+    // It meets the middle of the shape's left side and leaves the note's right side.
+    expect(await arrowTip(theirs)).toEqual({ x: 420, y: 252 })
+    expect((await pathPoints(theirs))[0]).toEqual({ x: 176, y: 88 })
   })
 
   test('each sees the pointer of the other with the name beside it', async ({
@@ -291,3 +329,7 @@ test.describe('two people on one board', () => {
     await expect(names(other)).toHaveText(['GHGrace Hopper (you)'])
   })
 })
+
+function xy(point: { x: number; y: number }): [number, number] {
+  return [point.x, point.y]
+}

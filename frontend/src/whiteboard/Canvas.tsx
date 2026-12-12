@@ -8,16 +8,37 @@ import {
 
 import { cn } from '@/lib/utils'
 
-import { newLine, newShape, newText, placeNote, placeShape } from './actions'
+import {
+  blankCopy,
+  connectedCopy,
+  newLine,
+  newShape,
+  newText,
+  placedAt,
+  placeNote,
+  placeShape,
+} from './actions'
 import { useBoard } from './BoardContext'
+import {
+  dockableSelection,
+  DOCK_REACH,
+  markerAt,
+  markerPoint,
+  MARKER_OFFSET,
+  MARKER_REACH,
+  MARKER_RADIUS,
+} from './docking'
 import { ElementView } from './ElementView'
 import {
   boundsOf,
+  dockPoint,
   boxFrom,
   elementAt,
   grownToFitText,
   intersects,
   lineEnds,
+  linePath,
+  pathKey,
   moved,
   resized,
   union,
@@ -30,9 +51,12 @@ import {
   newId,
   PERSON_COLORS,
   STROKE_WIDTH,
+  SIDES,
   type BoardElement,
+  type BoxElement,
   type LineEnd,
   type PenElement,
+  type Side,
 } from './model'
 import { RemoteCursors } from './RemoteCursors'
 import type { BoardStore } from './store'
@@ -81,7 +105,14 @@ type Gesture =
   | { kind: 'marquee'; start: Point; base: readonly string[] }
   | { kind: 'shape'; startScreen: Point; start: Point; id: string | null }
   | { kind: 'pen'; element: PenElement }
-  | { kind: 'arrow'; startScreen: Point; from: LineEnd; id: string | null }
+  | {
+      kind: 'arrow'
+      startScreen: Point
+      from: LineEnd
+      id: string | null
+      /** Pressed on the marker of a docking point: a click or an end on the empty board makes a connected copy. */
+      fromMarker: { element: string; side: Side } | null
+    }
   /** Tools that act where the pointer is let go without having been dragged. */
   | { kind: 'click'; startScreen: Point }
   | { kind: 'none' }
@@ -201,6 +232,12 @@ export function Canvas() {
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
   const [marquee, setMarquee] = useState<Box | null>(null)
   const [target, setTarget] = useState<string | null>(null)
+  /** The docking point of the target an end would dock at. */
+  const [targetSide, setTargetSide] = useState<Side | null>(null)
+  /** Where a connected copy would go if the end were let go now. */
+  const [ghost, setGhost] = useState<BoxElement | null>(null)
+  /** The note, shape or text under a mouse or a pen, whose markers are shown. */
+  const [hovered, setHovered] = useState<string | null>(null)
   const [spaceHeld, setSpaceHeld] = useState(false)
 
   const { x, y, zoom } = store.view
@@ -221,13 +258,164 @@ export function Canvas() {
     )
   }
 
-  /** An end of a line at the pointer: attached to the note, shape or text there, free otherwise. */
-  function endAt(point: Point, other: LineEnd): LineEnd {
+  /** The elements whose markers can be pressed: the one under the pointer, and the one selected. */
+  function markerElements(): BoxElement[] {
+    if (!store.canEdit || (store.tool !== 'select' && store.tool !== 'arrow')) {
+      return []
+    }
+    const shown: BoxElement[] = []
+    const under = hovered !== null ? store.get(hovered) : undefined
+    if (under !== undefined && isBox(under)) {
+      shown.push(under)
+    }
+    const selected = dockableSelection(store)
+    if (selected !== undefined && selected.id !== under?.id) {
+      shown.push(selected)
+    }
+    return shown
+  }
+
+  /** The marker under a point of the screen, if the pointer is on one. */
+  function markerUnder(
+    screen: Point,
+  ): { element: BoxElement; side: Side } | undefined {
+    for (const element of markerElements()) {
+      const side = markerAt(element, screen, store.scene, (point) =>
+        store.toScreen(point),
+      )
+      if (side !== undefined) {
+        return { element, side }
+      }
+    }
+    return undefined
+  }
+
+  /** An arrow that starts docked at a marker. */
+  function arrowFromMarker(
+    screen: Point,
+    marker: { element: BoxElement; side: Side },
+  ): Gesture {
+    const dock = dockPoint(marker.element, marker.side, store.scene)
+    return {
+      kind: 'arrow',
+      startScreen: screen,
+      from: {
+        x: dock.x,
+        y: dock.y,
+        element: marker.element.id,
+        side: marker.side,
+      },
+      id: null,
+      fromMarker: { element: marker.element.id, side: marker.side },
+    }
+  }
+
+  /**
+   * The docking point near a point of the screen: within reach of its marker
+   * or of the middle of its side, the nearest of all, the topmost on a tie.
+   */
+  function dockNear(
+    screen: Point,
+    except?: string,
+  ): { element: BoxElement; side: Side } | undefined {
+    const toScreen = (point: Point) => store.toScreen(point)
+    const all = store.all()
+    let nearest: { element: BoxElement; side: Side } | undefined
+    let nearestDistance = Infinity
+    for (let i = all.length - 1; i >= 0; i--) {
+      const element = all[i]
+      if (!isBox(element) || element.id === except) {
+        continue
+      }
+      for (const side of SIDES) {
+        const marker = markerPoint(element, side, store.scene, toScreen)
+        const middle = toScreen(dockPoint(element, side, store.scene))
+        const distanceToIt = Math.min(
+          distance(screen, marker),
+          distance(screen, middle),
+        )
+        if (distanceToIt <= DOCK_REACH && distanceToIt < nearestDistance) {
+          nearest = { element, side }
+          nearestDistance = distanceToIt
+        }
+      }
+    }
+    return nearest
+  }
+
+  /**
+   * An end of a line at the pointer: docked at a docking point near it,
+   * attached loosely to the note, shape or text under it, or free. A free end
+   * of an arrow from a marker shows where its connected copy would go.
+   */
+  function endAt(
+    point: Point,
+    screen: Point,
+    other: LineEnd,
+    copyOf: { element: string; side: Side } | null = null,
+  ): LineEnd {
+    const dock = dockNear(screen, other.element)
+    if (dock !== undefined) {
+      setTarget(dock.element.id)
+      setTargetSide(dock.side)
+      setGhost(null)
+      const at = dockPoint(dock.element, dock.side, store.scene)
+      return { x: at.x, y: at.y, element: dock.element.id, side: dock.side }
+    }
+    setTargetSide(null)
     const under = boxUnder(point, other.element)
     setTarget(under?.id ?? null)
-    return under !== undefined
-      ? { x: point.x, y: point.y, element: under.id }
-      : { x: point.x, y: point.y }
+    if (under !== undefined) {
+      setGhost(null)
+      return { x: point.x, y: point.y, element: under.id }
+    }
+    const source = copyOf !== null ? store.get(copyOf.element) : undefined
+    setGhost(
+      copyOf !== null && source !== undefined && isBox(source)
+        ? placedAt(blankCopy(source, 0), copyOf.side, point, store)
+        : null,
+    )
+    return { x: point.x, y: point.y }
+  }
+
+  /** Remembers the note, shape or text under a mouse or a pen, so that its markers are shown. */
+  function hover(event: ReactPointerEvent, screen: Point, point: Point) {
+    if (
+      event.pointerType === 'touch' ||
+      spaceHeld ||
+      !store.canEdit ||
+      (store.tool !== 'select' && store.tool !== 'arrow')
+    ) {
+      setHovered(null)
+      return
+    }
+    const under = boxUnder(point)
+    if (under !== undefined) {
+      setHovered(under.id)
+      return
+    }
+    // Off the element, it stays hovered as long as the pointer can still reach its markers.
+    const current = hovered !== null ? store.get(hovered) : undefined
+    if (current !== undefined && isBox(current)) {
+      const box = store.boxToScreen(boundsOf(current, store.scene))
+      const reach = MARKER_OFFSET + MARKER_REACH
+      if (
+        screen.x >= box.x - reach &&
+        screen.x <= box.x + box.w + reach &&
+        screen.y >= box.y - reach &&
+        screen.y <= box.y + box.h + reach
+      ) {
+        return
+      }
+    }
+    setHovered(null)
+  }
+
+  /** The end of placing an end: nothing is marked any more. */
+  function clearTarget() {
+    setTarget(null)
+    setTargetSide(null)
+    setGhost(null)
   }
 
   // The wheel moves the view, or zooms it with Ctrl or ⌘ (which is also what a
@@ -310,6 +498,12 @@ export function Canvas() {
         }
       }
     }
+    if (store.canEdit) {
+      const marker = markerUnder(screen)
+      if (marker !== undefined) {
+        return arrowFromMarker(screen, marker)
+      }
+    }
     const hit = elementAt(
       store.all(),
       point,
@@ -360,7 +554,7 @@ export function Canvas() {
         store.cancel()
         gesture.current = null
         setMarquee(null)
-        setTarget(null)
+        clearTarget()
         const [a, b] = [...touches.current.values()]
         pinch.current = {
           distance: Math.max(distance(a, b), 1),
@@ -413,6 +607,11 @@ export function Canvas() {
           break
         }
         case 'arrow': {
+          const marker = markerUnder(screen)
+          if (marker !== undefined) {
+            gesture.current = arrowFromMarker(screen, marker)
+            break
+          }
           const under = boxUnder(point)
           gesture.current = {
             kind: 'arrow',
@@ -422,11 +621,13 @@ export function Canvas() {
                 ? { x: point.x, y: point.y, element: under.id }
                 : { x: point.x, y: point.y },
             id: null,
+            fromMarker: null,
           }
           break
         }
       }
     }
+    setHovered(null)
     store.setBusy(true)
   }
 
@@ -458,6 +659,7 @@ export function Canvas() {
 
     const current = gesture.current
     if (current === null) {
+      hover(event, screen, point)
       return
     }
     switch (current.kind) {
@@ -505,7 +707,10 @@ export function Canvas() {
         const other = current.which === 'from' ? line.data.to : line.data.from
         store.set({
           ...line,
-          data: { ...line.data, [current.which]: endAt(point, other) },
+          data: {
+            ...line.data,
+            [current.which]: endAt(point, screen, other),
+          },
         })
         break
       }
@@ -572,11 +777,15 @@ export function Canvas() {
         const line = newLine(
           current.from,
           store.get(current.id)?.z ?? store.top(),
+          store.lineRoute,
         )
         store.set({
           ...line,
           id: current.id,
-          data: { ...line.data, to: endAt(point, current.from) },
+          data: {
+            ...line.data,
+            to: endAt(point, screen, current.from, current.fromMarker),
+          },
         })
         break
       }
@@ -601,7 +810,7 @@ export function Canvas() {
     }
     gesture.current = null
     setMarquee(null)
-    setTarget(null)
+    clearTarget()
     const screen = at(event)
     const point = store.toBoard(screen)
     switch (current.kind) {
@@ -630,13 +839,38 @@ export function Canvas() {
       case 'pen':
         store.commit()
         break
-      case 'arrow':
-        if (current.id !== null) {
-          store.commit()
-          store.select([current.id])
-          store.setTool('select')
+      case 'arrow': {
+        const source =
+          current.fromMarker !== null
+            ? store.get(current.fromMarker.element)
+            : undefined
+        const side = current.fromMarker?.side
+        const copyFrom =
+          source !== undefined && isBox(source) && side !== undefined
+            ? { source, side }
+            : null
+        if (current.id === null) {
+          // A click on a marker: a connected copy beside the element.
+          if (copyFrom !== null) {
+            connectedCopy(store, copyFrom.source, copyFrom.side, null)
+          }
+          break
         }
+        const line = store.get(current.id)
+        if (
+          copyFrom !== null &&
+          line?.type === 'line' &&
+          line.data.to.element === undefined
+        ) {
+          // Let go on the empty board: the copy goes where the pointer is, and typing ends the step.
+          connectedCopy(store, copyFrom.source, copyFrom.side, point, line)
+          break
+        }
+        store.commit()
+        store.select([current.id])
+        store.setTool('select')
         break
+      }
       case 'click':
         if (distance(screen, current.startScreen) < DRAG_THRESHOLD * 2) {
           if (store.tool === 'note') {
@@ -667,7 +901,7 @@ export function Canvas() {
       store.cancel()
     }
     setMarquee(null)
-    setTarget(null)
+    clearTarget()
     store.setBusy(false)
   }
 
@@ -698,6 +932,13 @@ export function Canvas() {
   const selectionBox =
     selection.box !== null ? store.boxToScreen(selection.box) : null
   const targetElement = target !== null ? store.get(target) : undefined
+  // While an end is placed, the target shows its markers; otherwise the hovered and the selected element do.
+  const markersOf: BoxElement[] =
+    targetElement !== undefined && isBox(targetElement)
+      ? [targetElement]
+      : store.busy
+        ? []
+        : markerElements()
 
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -718,6 +959,11 @@ export function Canvas() {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
+        onPointerLeave={() => {
+          if (gesture.current === null) {
+            setHovered(null)
+          }
+        }}
         onDoubleClick={onDoubleClick}
         onContextMenu={(event) => event.preventDefault()}
       >
@@ -734,15 +980,11 @@ export function Canvas() {
                   />
                 )
               }
-              const [from, to] = lineEnds(element, store.scene)
               return (
                 <ElementView
                   key={element.id}
                   element={element}
-                  x1={from.x}
-                  y1={from.y}
-                  x2={to.x}
-                  y2={to.y}
+                  path={pathKey(linePath(element, store.scene))}
                 />
               )
             })}
@@ -847,6 +1089,30 @@ export function Canvas() {
                 />
               )
             })}
+          {markersOf.flatMap((element) =>
+            SIDES.map((side) => {
+              const point = markerPoint(element, side, store.scene, (board) =>
+                store.toScreen(board),
+              )
+              const marked = element.id === target && side === targetSide
+              return (
+                <circle
+                  key={`${element.id}-${side}`}
+                  data-marker={side}
+                  data-marker-of={element.id}
+                  data-marked={marked ? '' : undefined}
+                  cx={point.x}
+                  cy={point.y}
+                  r={marked ? MARKER_RADIUS + 2 : MARKER_RADIUS}
+                  fill={marked ? undefined : '#ffffff'}
+                  className={cn('stroke-primary', marked && 'fill-primary')}
+                  strokeWidth={1.5}
+                  style={{ cursor: 'crosshair' }}
+                />
+              )
+            }),
+          )}
+          {ghost !== null && <GhostOutline element={ghost} store={store} />}
           {targetElement !== undefined &&
             (() => {
               const box = store.boxToScreen(
@@ -893,6 +1159,48 @@ export function Canvas() {
       />
       <RemoteCursors />
     </div>
+  )
+}
+
+/** The dashed outline of where a connected copy would go, in pixels of the screen. */
+function GhostOutline({
+  element,
+  store,
+}: {
+  element: BoxElement
+  store: BoardStore
+}) {
+  const box = store.boxToScreen(boundsOf(element, store.scene))
+  const look = {
+    'data-slot': 'copy-outline',
+    fill: 'none',
+    className: 'stroke-primary',
+    strokeWidth: 1.5,
+    strokeDasharray: '6 4',
+  }
+  if (element.type === 'shape' && element.data.shape === 'ellipse') {
+    return (
+      <ellipse
+        {...look}
+        cx={box.x + box.w / 2}
+        cy={box.y + box.h / 2}
+        rx={box.w / 2}
+        ry={box.h / 2}
+      />
+    )
+  }
+  if (element.type === 'shape' && element.data.shape === 'diamond') {
+    const cx = box.x + box.w / 2
+    const cy = box.y + box.h / 2
+    return (
+      <polygon
+        {...look}
+        points={`${cx},${box.y} ${box.x + box.w},${cy} ${cx},${box.y + box.h} ${box.x},${cy}`}
+      />
+    )
+  }
+  return (
+    <rect {...look} x={box.x} y={box.y} width={box.w} height={box.h} rx={4} />
   )
 }
 

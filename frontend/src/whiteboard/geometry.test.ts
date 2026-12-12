@@ -7,11 +7,14 @@ import {
   boundsOf,
   boxFrom,
   detachedFrom,
+  dockPoint,
+  elbowRoute,
   elementAt,
   grownToFitText,
   hits,
   intersects,
   lineEnds,
+  linePath,
   moved,
   normalized,
   outlinePoint,
@@ -19,6 +22,8 @@ import {
   strokePath,
   textLayout,
   union,
+  type Point,
+  type RouteEnd,
   type Scene,
 } from './geometry'
 import { inOrder, withColor, type BoardElement } from './model'
@@ -170,6 +175,245 @@ describe('attached lines', () => {
     expect(detached.data.to).toEqual({ x: 300, y: 50 })
     expect(detached.data.from).toEqual(arrow.data.from)
     expect(detachedFrom(arrow, new Set(['other']), sceneOf(a, b))).toBe(arrow)
+  })
+})
+
+describe('docking points', () => {
+  it('are the middles of the sides of a rectangle', () => {
+    const box = shape('s', { x: 10, y: 20, w: 100, h: 60 })
+    expect(dockPoint(box, 'top', nothing)).toEqual({ x: 60, y: 20 })
+    expect(dockPoint(box, 'right', nothing)).toEqual({ x: 110, y: 50 })
+    expect(dockPoint(box, 'bottom', nothing)).toEqual({ x: 60, y: 80 })
+    expect(dockPoint(box, 'left', nothing)).toEqual({ x: 10, y: 50 })
+  })
+
+  it('are the tips of an ellipse and a diamond, on their outline', () => {
+    for (const kind of ['ellipse', 'diamond'] as const) {
+      const round = shape('s', { shape: kind, w: 100, h: 60 })
+      const right = dockPoint(round, 'right', nothing)
+      expect(right).toEqual({ x: 100, y: 30 })
+      expect(outlinePoint(round, { x: 500, y: 30 }, nothing)).toEqual(right)
+      expect(dockPoint(round, 'top', nothing)).toEqual({ x: 50, y: 0 })
+    }
+  })
+
+  it('of a text take its height from its lines', () => {
+    const words = text('t', { w: 200, text: 'One\nTwo\nThree' })
+    const height = textLayout(words).box.h
+    expect(dockPoint(words, 'bottom', nothing)).toEqual({ x: 100, y: height })
+    expect(dockPoint(words, 'left', nothing)).toEqual({ x: 0, y: height / 2 })
+  })
+})
+
+describe('docked lines', () => {
+  const a = note('a')
+  const b = note('b', { x: 300 })
+  const docked = line('l', {
+    from: { x: 0, y: 0, element: 'a', side: 'top' },
+    to: { x: 0, y: 0, element: 'b', side: 'left' },
+  })
+
+  it('stay at the middle of their side wherever the elements go', () => {
+    expect(lineEnds(docked, sceneOf(a, b))).toEqual([
+      { x: 50, y: 0 },
+      { x: 300, y: 50 },
+    ])
+    expect(lineEnds(docked, sceneOf(a, moved(b, 0, -400)))[0]).toEqual({
+      x: 50,
+      y: 0,
+    })
+  })
+
+  it('follow a resize to the new middle of their side', () => {
+    const wider = resized(
+      b,
+      { x: 300, y: 0, w: 100, h: 100 },
+      { x: 300, y: 0, w: 100, h: 300 },
+      nothing,
+    )
+    expect(lineEnds(docked, sceneOf(a, wider))[1]).toEqual({ x: 300, y: 150 })
+  })
+
+  it('give a loose end their docking point to aim at', () => {
+    const half = line('l', {
+      from: { x: 0, y: 0, element: 'a' },
+      to: { x: 0, y: 0, element: 'b', side: 'bottom' },
+    })
+    const [from, to] = lineEnds(half, sceneOf(a, moved(b, 0, 50)))
+    expect(to).toEqual({ x: 350, y: 150 })
+    // Aimed at (350, 150) from the centre (50, 50): the right side, a third of the way down.
+    expect(from.x).toBe(100)
+    expect(from.y).toBeCloseTo(50 + 50 / 3)
+  })
+
+  it('without a form are straight, with loose ends as before', () => {
+    const old = line('l', {
+      from: { x: 0, y: 0, element: 'a' },
+      to: { x: 0, y: 0, element: 'b' },
+    })
+    expect(linePath(old, sceneOf(a, b))).toEqual([
+      { x: 100, y: 50 },
+      { x: 300, y: 50 },
+    ])
+  })
+})
+
+function isOrthogonal(path: Point[]): boolean {
+  return path.every(
+    (point, index) =>
+      index === 0 ||
+      point.x === path[index - 1].x ||
+      point.y === path[index - 1].y,
+  )
+}
+
+/** Whether a segment runs through the inside of a box grown by 12. */
+function runsThrough(
+  path: Point[],
+  box: { x: number; y: number; w: number; h: number },
+) {
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]
+    const b = path[i]
+    if (
+      Math.min(a.x, b.x) < box.x + box.w + 12 &&
+      Math.max(a.x, b.x) > box.x - 12 &&
+      Math.min(a.y, b.y) < box.y + box.h + 12 &&
+      Math.max(a.y, b.y) > box.y - 12 &&
+      // The stubs at the ends leave the box on purpose.
+      i !== 1 &&
+      i !== path.length - 1
+    ) {
+      return true
+    }
+  }
+  return false
+}
+
+describe('elbow routes', () => {
+  const boxA = { x: 0, y: 0, w: 100, h: 100 }
+  const end = (point: Point, side?: RouteEnd['side'], box = boxA): RouteEnd =>
+    side === undefined ? { point } : { point, side, box }
+
+  it('run straight between facing sides that line up', () => {
+    const boxB = { x: 300, y: 0, w: 100, h: 100 }
+    expect(
+      elbowRoute(
+        end({ x: 100, y: 50 }, 'right'),
+        end({ x: 300, y: 50 }, 'left', boxB),
+      ),
+    ).toEqual([
+      { x: 100, y: 50 },
+      { x: 300, y: 50 },
+    ])
+  })
+
+  it('turn twice through the middle between facing sides', () => {
+    const boxB = { x: 300, y: 200, w: 100, h: 100 }
+    expect(
+      elbowRoute(
+        end({ x: 100, y: 50 }, 'right'),
+        end({ x: 300, y: 250 }, 'left', boxB),
+      ),
+    ).toEqual([
+      { x: 100, y: 50 },
+      { x: 200, y: 50 },
+      { x: 200, y: 250 },
+      { x: 300, y: 250 },
+    ])
+  })
+
+  it('turn once between sides at right angles', () => {
+    const boxB = { x: 300, y: 200, w: 100, h: 100 }
+    expect(
+      elbowRoute(
+        end({ x: 100, y: 50 }, 'right'),
+        end({ x: 350, y: 200 }, 'top', boxB),
+      ),
+    ).toEqual([
+      { x: 100, y: 50 },
+      { x: 350, y: 50 },
+      { x: 350, y: 200 },
+    ])
+  })
+
+  it('come round into the same side', () => {
+    const boxB = { x: 300, y: 200, w: 100, h: 100 }
+    const path = elbowRoute(
+      end({ x: 100, y: 50 }, 'right'),
+      end({ x: 400, y: 250 }, 'right', boxB),
+    )
+    expect(path[path.length - 2]).toEqual({ x: 424, y: 250 })
+    expect(isOrthogonal(path)).toBe(true)
+    expect(runsThrough(path, boxA) || runsThrough(path, boxB)).toBe(false)
+  })
+
+  it('go round their own element when the other end lies behind it', () => {
+    const path = elbowRoute(
+      end({ x: 100, y: 50 }, 'right'),
+      end({ x: -200, y: 50 }),
+    )
+    expect(path[1]).toEqual({ x: 124, y: 50 })
+    expect(isOrthogonal(path)).toBe(true)
+    expect(runsThrough(path, boxA)).toBe(false)
+    expect(path[path.length - 1]).toEqual({ x: -200, y: 50 })
+  })
+
+  it('turn once towards a free end', () => {
+    expect(
+      elbowRoute(end({ x: 50, y: 100 }, 'bottom'), end({ x: 300, y: 300 })),
+    ).toEqual([
+      { x: 50, y: 100 },
+      { x: 50, y: 300 },
+      { x: 300, y: 300 },
+    ])
+  })
+
+  it('fall back on the middle when the elements overlap', () => {
+    const boxB = { x: 50, y: 50, w: 100, h: 100 }
+    const path = elbowRoute(
+      end({ x: 100, y: 50 }, 'right'),
+      end({ x: 50, y: 100 }, 'left', boxB),
+    )
+    expect(isOrthogonal(path)).toBe(true)
+    expect(path[0]).toEqual({ x: 100, y: 50 })
+    expect(path[path.length - 1]).toEqual({ x: 50, y: 100 })
+  })
+})
+
+describe('elbow lines', () => {
+  const a = note('a')
+  const b = note('b', { x: 300, y: 200 })
+  const elbow = line('l', {
+    from: { x: 0, y: 0, element: 'a', side: 'right' },
+    to: { x: 0, y: 0, element: 'b', side: 'left' },
+    route: 'elbow',
+    width: 2,
+  })
+  const scene = sceneOf(a, b)
+
+  it('have bounds around every segment', () => {
+    expect(boundsOf(elbow, scene)).toEqual({ x: 100, y: 50, w: 200, h: 200 })
+  })
+
+  it('are hit on their segments and not in the empty corner', () => {
+    expect(hits(elbow, { x: 200, y: 150 }, 4, scene)).toBe(true)
+    expect(hits(elbow, { x: 150, y: 50 }, 4, scene)).toBe(true)
+    expect(hits(elbow, { x: 150, y: 200 }, 4, scene)).toBe(false)
+  })
+
+  it('leave a loose element from the side that faces the other end', () => {
+    const loose = line('l', {
+      from: { x: 0, y: 0, element: 'a' },
+      to: { x: 50, y: 500 },
+      route: 'elbow',
+    })
+    expect(linePath(loose, sceneOf(a))[0]).toEqual({ x: 50, y: 100 })
+  })
+
+  it('get a free end at their last point when their element is deleted', () => {
+    const detached = detachedFrom(elbow, new Set(['b']), scene)
+    expect(detached.data.to).toEqual({ x: 300, y: 250 })
   })
 })
 

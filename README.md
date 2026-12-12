@@ -45,8 +45,10 @@
 
 - **An infinite canvas.** Sticky notes in six colours, rectangles, ellipses and
   diamonds, free text, a pen, and arrows that stay attached to what they connect
-  when it is moved. Move the view with the wheel, the space bar or two fingers, and
-  zoom at the pointer.
+  when it is moved. Arrows dock to the middle of a side, run straight or bend at
+  right angles, and a click on a docking point adds the next element with its
+  arrow. Move the view with the wheel, the space bar or two fingers, and zoom at
+  the pointer.
 - **Together, live.** Everybody on a board sees every change at once, the pointers
   of the others with their names, and what each of them has selected. A lost
   connection is said, work goes on, and it arrives when the connection is back.

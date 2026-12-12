@@ -18,8 +18,10 @@ import {
   type Background,
   type BoardElement,
   type NoteColor,
+  type LineRoute,
   type ShapeKind,
 } from './model'
+import { readLineRoute, storeLineRoute } from './lineRoute'
 
 export type Tool =
   'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow'
@@ -90,8 +92,12 @@ export class BoardStore {
   tool: Tool = 'select'
   noteColor: NoteColor = 'yellow'
   shapeKind: ShapeKind = 'rectangle'
+  /** The form of the next line, as the person chose it last on this device. */
+  lineRoute: LineRoute = readLineRoute()
   /** The element whose text is being typed. */
   editing: string | null = null
+  /** Elements made together with a new text, which go when it is left empty. */
+  private companions: readonly string[] = []
   busy = false
   /** Counts the person's own changes; the preview picture is made anew after them. */
   changes = 0
@@ -508,12 +514,24 @@ export class BoardStore {
     this.notify()
   }
 
+  setLineRoute(route: LineRoute) {
+    this.lineRoute = route
+    storeLineRoute(route)
+    this.notify()
+  }
+
   /**
    * Opens the text of an element for typing. Everything typed until
    * `stopEditing` is one step. With `create` the element is made in that same
    * step, so that a text left empty leaves nothing behind, not even history.
+   * `companions` were made in the same step, such as the arrow to a connected
+   * copy, and go together with a text that is left empty.
    */
-  startEditing(id: string, create?: BoardElement) {
+  startEditing(
+    id: string,
+    create?: BoardElement,
+    companions: readonly string[] = [],
+  ) {
     this.stopEditing()
     if (!this.canEdit) {
       return
@@ -527,6 +545,7 @@ export class BoardStore {
       return
     }
     this.editing = id
+    this.companions = companions
     this.notify()
   }
 
@@ -538,8 +557,10 @@ export class BoardStore {
     const element = this.elements.get(id)
     if (element?.type === 'text' && element.data.text.trim() === '') {
       this.remove(id)
+      this.companions.forEach((companion) => this.remove(companion))
     }
     this.editing = null
+    this.companions = []
     this.commit()
   }
 

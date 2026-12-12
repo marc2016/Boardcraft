@@ -1,5 +1,5 @@
 import { ElementView } from './ElementView'
-import { lineEnds, type Box } from './geometry'
+import { linePath, pathKey, type Box } from './geometry'
 import type { BoardStore } from './store'
 
 /** A piece of the board as SVG: `box` is what it shows, `width` and `height` its size in pixels. */
@@ -66,15 +66,11 @@ export function BoardPicture({
         if (element.type !== 'line') {
           return <ElementView key={element.id} element={element} />
         }
-        const [from, to] = lineEnds(element, store.scene)
         return (
           <ElementView
             key={element.id}
             element={element}
-            x1={from.x}
-            y1={from.y}
-            x2={to.x}
-            y2={to.y}
+            path={pathKey(linePath(element, store.scene))}
           />
         )
       })}

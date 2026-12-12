@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { line, note, text } from '@/test/elements'
+import { line, note, shape, text } from '@/test/elements'
 
-import type { LineElement } from './model'
+import { blankCopy, connectedCopy, duplicateSelection } from './actions'
+import { boundsOf, intersects } from './geometry'
+import type { BoxElement, LineElement } from './model'
 import { BoardStore, type ChangeListener } from './store'
 
 let store: BoardStore
@@ -85,6 +87,43 @@ describe('steps', () => {
     store.undo()
     expect((store.get('l') as LineElement).data.to.element).toBe('b')
     expect(store.get('b')).toBeDefined()
+  })
+
+  it('set a docked end free without its side when its element is removed', () => {
+    add(
+      note('a'),
+      note('b', { x: 300 }),
+      line('l', {
+        from: { x: 0, y: 0, element: 'a', side: 'right' },
+        to: { x: 0, y: 0, element: 'b', side: 'top' },
+      }),
+    )
+    store.run(() => store.removeWithLines(['b']))
+    const left = store.get('l') as LineElement
+    expect(left.data.to).toEqual({ x: 350, y: 0 })
+    expect(left.data.from).toEqual({ x: 0, y: 0, element: 'a', side: 'right' })
+  })
+
+  it('dock the copy of a line between copied elements at the same sides', () => {
+    add(
+      note('a'),
+      note('b', { x: 300 }),
+      line('l', {
+        from: { x: 0, y: 0, element: 'a', side: 'right' },
+        to: { x: 0, y: 0, element: 'b', side: 'left' },
+        route: 'elbow',
+      }),
+    )
+    store.select(['a', 'b', 'l'])
+    duplicateSelection(store)
+    const copies = store.selected()
+    const copy = copies.find((element) => element.type === 'line')!
+    const [copyOfA, copyOfB] = copies.filter(
+      (element) => element.type === 'note',
+    )
+    expect(copy.data.from).toMatchObject({ element: copyOfA.id, side: 'right' })
+    expect(copy.data.to).toMatchObject({ element: copyOfB.id, side: 'left' })
+    expect(copy.data.route).toBe('elbow')
   })
 })
 
@@ -381,5 +420,143 @@ describe('selection and people', () => {
     store.personLeft('c2')
     expect(store.people).toEqual([ada])
     expect(store.cursors.has('c2')).toBe(false)
+  })
+})
+
+describe('a connected copy', () => {
+  /** The elements the last step made besides those given. */
+  function made(...known: string[]) {
+    return store.all().filter((element) => !known.includes(element.id))
+  }
+
+  it('is the same kind of element without its text', () => {
+    const sources: BoxElement[] = [
+      note('n', { color: 'pink', w: 120, h: 90, text: 'Note' }),
+      shape('s', {
+        shape: 'diamond',
+        color: 'blue',
+        fill: true,
+        text: 'Shape',
+      }),
+      text('t', { size: 'l', color: 'red', w: 240, text: 'Text' }),
+    ]
+    for (const source of sources) {
+      const copy = blankCopy(source, 9)
+      expect(copy.id).not.toBe(source.id)
+      expect(copy.z).toBe(9)
+      expect(copy.data).toEqual({ ...source.data, text: '' })
+    }
+  })
+
+  it('lies with its opposite side where the arrow was let go, docked there', () => {
+    const source = shape('a', { color: 'blue', fill: true })
+    add(source)
+    connectedCopy(store, source, 'right', { x: 300, y: 50 })
+    const [copy, arrow] = [
+      made('a').find((element) => element.type === 'shape')!,
+      made('a').find((element) => element.type === 'line') as LineElement,
+    ]
+    expect(copy.data).toMatchObject({
+      x: 300,
+      y: 0,
+      w: 100,
+      h: 100,
+      color: 'blue',
+      fill: true,
+      text: '',
+    })
+    expect(arrow.data.from).toMatchObject({ element: 'a', side: 'right' })
+    expect(arrow.data.to).toEqual({
+      x: 300,
+      y: 50,
+      element: copy.id,
+      side: 'left',
+    })
+    expect(store.selection).toEqual([copy.id])
+    expect(store.editing).toBe(copy.id)
+  })
+
+  it('lies beside the side that was clicked, centred on it', () => {
+    const cases = [
+      ['right', { x: 180, y: 0 }],
+      ['left', { x: -180, y: 0 }],
+      ['bottom', { x: 0, y: 180 }],
+      ['top', { x: 0, y: -180 }],
+    ] as const
+    for (const [side, place] of cases) {
+      store = new BoardStore()
+      store.setRole('editor')
+      const source = note('a')
+      add(source)
+      connectedCopy(store, source, side, null)
+      expect(
+        made('a').find((element) => element.type === 'note')!.data,
+      ).toMatchObject(place)
+    }
+  })
+
+  it('moves on past a copy that is already there', () => {
+    const source = note('a')
+    add(source)
+    connectedCopy(store, source, 'right', null)
+    store.stopEditing()
+    connectedCopy(store, source, 'right', null)
+    store.stopEditing()
+    const copies = made('a').filter((element) => element.type === 'note')
+    expect(copies.map((copy) => copy.data)).toEqual([
+      expect.objectContaining({ x: 180, y: 0 }),
+      expect.objectContaining({ x: 180, y: 140 }),
+    ])
+    expect(
+      intersects(
+        boundsOf(copies[0], store.scene),
+        boundsOf(copies[1], store.scene),
+      ),
+    ).toBe(false)
+    const arrows = made('a').filter(
+      (element) => element.type === 'line',
+    ) as LineElement[]
+    expect(arrows.map((arrow) => arrow.data.from.element)).toEqual(['a', 'a'])
+  })
+
+  it('goes away with its arrow in one step', () => {
+    const source = note('a')
+    add(source)
+    connectedCopy(store, source, 'bottom', null)
+    store.stopEditing()
+    expect(store.all()).toHaveLength(3)
+    store.undo()
+    expect(store.all().map((element) => element.id)).toEqual(['a'])
+  })
+
+  it('of a text leaves neither elements nor history behind when it stays empty', () => {
+    const source = text('t', { text: 'Start' })
+    add(source)
+    connectedCopy(store, source, 'right', null)
+    expect(store.all()).toHaveLength(3)
+    store.stopEditing()
+    expect(store.all().map((element) => element.id)).toEqual(['t'])
+    // The only step left is the one that added the source.
+    store.undo()
+    expect(store.get('t')).toBeUndefined()
+    expect(store.canUndo).toBe(false)
+  })
+
+  it('keeps the arrow drawn so far, with its id', () => {
+    const source = note('a')
+    add(source)
+    store.begin()
+    const drawn = line('l', {
+      from: { x: 100, y: 50, element: 'a', side: 'right' },
+      to: { x: 400, y: 50 },
+    })
+    store.set(drawn)
+    connectedCopy(store, source, 'right', { x: 400, y: 50 }, drawn)
+    store.stopEditing()
+    expect((store.get('l') as LineElement).data.to.element).toBe(
+      store.selection[0],
+    )
+    store.undo()
+    expect(store.all().map((element) => element.id)).toEqual(['a'])
   })
 })

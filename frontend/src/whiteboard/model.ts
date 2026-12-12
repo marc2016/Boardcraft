@@ -100,15 +100,34 @@ export interface PenData {
   width: number
 }
 
+/** The four sides of a note, a shape or a text, each with a docking point at its middle. */
+export type Side = 'top' | 'right' | 'bottom' | 'left'
+export const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left']
+export const OPPOSITE: Record<Side, Side> = {
+  top: 'bottom',
+  right: 'left',
+  bottom: 'top',
+  left: 'right',
+}
+
 /**
  * An end of a line. With `element` it is attached to that element and follows
  * it; `x` and `y` then hold where it was drawn last, for the day the element is
- * gone.
+ * gone. With `side` as well it is docked at the middle of that side; without,
+ * it meets the outline wherever the line crosses it.
  */
 export interface LineEnd {
   x: number
   y: number
   element?: string
+  side?: Side
+}
+
+/** A straight line, or one that runs only horizontally and vertically. */
+export type LineRoute = 'straight' | 'elbow'
+export const ROUTE_NAMES: Record<LineRoute, string> = {
+  straight: 'Straight',
+  elbow: 'Elbow',
 }
 
 export interface LineData {
@@ -118,6 +137,12 @@ export interface LineData {
   width: number
   startHead: boolean
   endHead: boolean
+  /** Missing on lines stored before lines had a form: they are straight. */
+  route?: LineRoute
+}
+
+export function routeOf(line: LineElement): LineRoute {
+  return line.data.route ?? 'straight'
 }
 
 interface Common {

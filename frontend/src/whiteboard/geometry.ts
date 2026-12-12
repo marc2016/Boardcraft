@@ -7,11 +7,13 @@
 import {
   isBox,
   MIN_SIZE,
+  routeOf,
   TEXT_SIZES,
   type BoardElement,
   type BoxElement,
   type LineElement,
   type LineEnd,
+  type Side,
 } from './model'
 import { linesHeight, wrapText } from './text'
 
@@ -138,13 +140,12 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
       }
     }
     case 'line': {
-      const [from, to] = lineEnds(element, scene)
-      return {
-        x: Math.min(from.x, to.x),
-        y: Math.min(from.y, to.y),
-        w: Math.abs(to.x - from.x),
-        h: Math.abs(to.y - from.y),
-      }
+      const path = linePath(element, scene)
+      const xs = path.map((point) => point.x)
+      const ys = path.map((point) => point.y)
+      const x = Math.min(...xs)
+      const y = Math.min(...ys)
+      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
     }
   }
 }
@@ -232,19 +233,308 @@ export function outlinePoint(
   return { x: center.x + dx * scale, y: center.y + dy * scale }
 }
 
-/** The two points a line is drawn between. */
-export function lineEnds(line: LineElement, scene: Scene): [Point, Point] {
+/** Which way is out of each side. */
+export const SIDE_NORMAL: Record<Side, Point> = {
+  top: { x: 0, y: -1 },
+  right: { x: 1, y: 0 },
+  bottom: { x: 0, y: 1 },
+  left: { x: -1, y: 0 },
+}
+
+/** The docking point of a side: its middle, which lies on the outline of every kind of element. */
+export function dockPoint(
+  element: BoxElement,
+  side: Side,
+  scene: Scene,
+): Point {
+  const box = boundsOf(element, scene)
+  const center = centerOf(box)
+  switch (side) {
+    case 'top':
+      return { x: center.x, y: box.y }
+    case 'right':
+      return { x: box.x + box.w, y: center.y }
+    case 'bottom':
+      return { x: center.x, y: box.y + box.h }
+    case 'left':
+      return { x: box.x, y: center.y }
+  }
+}
+
+/** The side a line from the centre of the element towards `toward` leaves through. */
+export function facingSide(
+  element: BoxElement,
+  toward: Point,
+  scene: Scene,
+): Side {
+  const box = boundsOf(element, scene)
+  const center = centerOf(box)
+  const dx = (toward.x - center.x) / Math.max(box.w / 2, 1e-9)
+  const dy = (toward.y - center.y) / Math.max(box.h / 2, 1e-9)
+  if (Math.abs(dx) >= Math.abs(dy)) {
+    return dx >= 0 ? 'right' : 'left'
+  }
+  return dy >= 0 ? 'bottom' : 'top'
+}
+
+/** Where an end of a line lies, which way it leaves its element, and the element's bounds. */
+export interface RouteEnd {
+  point: Point
+  side?: Side
+  box?: Box
+}
+
+/** Where the other end of a line aims at: its docking point, the centre of its element, or its place. */
+function aimOf(
+  end: LineEnd,
+  element: BoxElement | undefined,
+  scene: Scene,
+): Point {
+  if (element === undefined) {
+    return { x: end.x, y: end.y }
+  }
+  return end.side !== undefined
+    ? dockPoint(element, end.side, scene)
+    : centerOf(boundsOf(element, scene))
+}
+
+function routeEnd(
+  end: LineEnd,
+  element: BoxElement | undefined,
+  otherAim: Point,
+  elbow: boolean,
+  scene: Scene,
+): RouteEnd {
+  if (element === undefined) {
+    return { point: { x: end.x, y: end.y } }
+  }
+  const box = boundsOf(element, scene)
+  if (end.side !== undefined || elbow) {
+    const side = end.side ?? facingSide(element, otherAim, scene)
+    return { point: dockPoint(element, side, scene), side, box }
+  }
+  return { point: outlinePoint(element, otherAim, scene), box }
+}
+
+/** The ends of a line as the route between them needs them. */
+export function routeEnds(
+  line: LineElement,
+  scene: Scene,
+): [RouteEnd, RouteEnd] {
   const { from, to } = line.data
   const fromElement = attached(from, scene)
   const toElement = attached(to, scene)
-  const aim = (end: LineEnd, element: BoxElement | undefined): Point =>
-    element ? centerOf(boundsOf(element, scene)) : { x: end.x, y: end.y }
-  const fromAim = aim(from, fromElement)
-  const toAim = aim(to, toElement)
+  const elbow = routeOf(line) === 'elbow'
+  const fromAim = aimOf(from, fromElement, scene)
+  const toAim = aimOf(to, toElement, scene)
   return [
-    fromElement ? outlinePoint(fromElement, toAim, scene) : fromAim,
-    toElement ? outlinePoint(toElement, fromAim, scene) : toAim,
+    routeEnd(from, fromElement, toAim, elbow, scene),
+    routeEnd(to, toElement, fromAim, elbow, scene),
   ]
+}
+
+/** The points a line runs through: its two ends for a straight line, every corner as well for an elbow line. */
+export function linePath(line: LineElement, scene: Scene): Point[] {
+  const [from, to] = routeEnds(line, scene)
+  return routeOf(line) === 'elbow'
+    ? elbowRoute(from, to)
+    : [from.point, to.point]
+}
+
+/** The two points a line is drawn between. */
+export function lineEnds(line: LineElement, scene: Scene): [Point, Point] {
+  const path = linePath(line, scene)
+  return [path[0], path[path.length - 1]]
+}
+
+/** A line's path as a string of numbers, which `ElementView` can compare cheaply. */
+export function pathKey(points: readonly Point[]): string {
+  return points.map((point) => `${point.x} ${point.y}`).join(' ')
+}
+
+export function fromPathKey(key: string): Point[] {
+  const numbers = key.split(' ').map(Number)
+  const points: Point[] = []
+  for (let i = 0; i + 1 < numbers.length; i += 2) {
+    points.push({ x: numbers[i], y: numbers[i + 1] })
+  }
+  return points
+}
+
+// ---- Elbow routes -----------------------------------------------------------------
+
+/** How far an elbow line runs straight out of a side before it may turn. */
+export const ELBOW_STUB = 24
+/** How much room an elbow line leaves around the elements at its ends. */
+const ELBOW_MARGIN = 12
+/** How far beyond both elements a line that goes around them runs. */
+const ELBOW_AROUND = 24
+
+function samePoint(a: Point, b: Point): boolean {
+  return Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6
+}
+
+/** The path without repeated points and without points in the middle of a straight run. */
+function merged(points: readonly Point[]): Point[] {
+  const result: Point[] = []
+  for (const point of points) {
+    if (result.length > 0 && samePoint(result[result.length - 1], point)) {
+      continue
+    }
+    if (result.length >= 2) {
+      const a = result[result.length - 2]
+      const b = result[result.length - 1]
+      const inRow =
+        (Math.abs(a.x - b.x) < 1e-6 && Math.abs(b.x - point.x) < 1e-6) ||
+        (Math.abs(a.y - b.y) < 1e-6 && Math.abs(b.y - point.y) < 1e-6)
+      if (inRow) {
+        result[result.length - 1] = point
+        continue
+      }
+    }
+    result.push(point)
+  }
+  return result
+}
+
+function direction(a: Point, b: Point): Point {
+  return { x: Math.sign(b.x - a.x), y: Math.sign(b.y - a.y) }
+}
+
+/** Whether a horizontal or vertical segment runs through the inside of a box. */
+function crosses(a: Point, b: Point, box: Box): boolean {
+  const minX = Math.min(a.x, b.x)
+  const maxX = Math.max(a.x, b.x)
+  const minY = Math.min(a.y, b.y)
+  const maxY = Math.max(a.y, b.y)
+  return (
+    minX < box.x + box.w && maxX > box.x && minY < box.y + box.h && maxY > box.y
+  )
+}
+
+/** The box with `by` more on every side. */
+export function grown(box: Box, by: number): Box {
+  return { x: box.x - by, y: box.y - by, w: box.w + 2 * by, h: box.h + 2 * by }
+}
+
+function lengthOf(points: readonly Point[]): number {
+  let length = 0
+  for (let i = 1; i < points.length; i++) {
+    length +=
+      Math.abs(points[i].x - points[i - 1].x) +
+      Math.abs(points[i].y - points[i - 1].y)
+  }
+  return length
+}
+
+/**
+ * The route of an elbow line: out of each docked side by a stub, then joined
+ * by horizontal and vertical segments. Of a few candidates the one with the
+ * fewest bends wins, then the shortest, as long as it neither runs through the
+ * elements at its ends nor turns back against a stub.
+ */
+export function elbowRoute(start: RouteEnd, end: RouteEnd): Point[] {
+  const stubOf = (routeEnd: RouteEnd): Point =>
+    routeEnd.side === undefined
+      ? routeEnd.point
+      : {
+          x: routeEnd.point.x + SIDE_NORMAL[routeEnd.side].x * ELBOW_STUB,
+          y: routeEnd.point.y + SIDE_NORMAL[routeEnd.side].y * ELBOW_STUB,
+        }
+  const s = stubOf(start)
+  const e = stubOf(end)
+  const boxes = [start.box, end.box].filter((box) => box !== undefined)
+  const top = Math.min(s.y, e.y, ...boxes.map((box) => box.y)) - ELBOW_AROUND
+  const bottom =
+    Math.max(s.y, e.y, ...boxes.map((box) => box.y + box.h)) + ELBOW_AROUND
+  const left = Math.min(s.x, e.x, ...boxes.map((box) => box.x)) - ELBOW_AROUND
+  const right =
+    Math.max(s.x, e.x, ...boxes.map((box) => box.x + box.w)) + ELBOW_AROUND
+  const midX = (s.x + e.x) / 2
+  const midY = (s.y + e.y) / 2
+  const middles: Point[][] = [
+    [
+      { x: midX, y: s.y },
+      { x: midX, y: e.y },
+    ],
+    [
+      { x: s.x, y: midY },
+      { x: e.x, y: midY },
+    ],
+    [{ x: e.x, y: s.y }],
+    [{ x: s.x, y: e.y }],
+    [
+      { x: s.x, y: top },
+      { x: e.x, y: top },
+    ],
+    [
+      { x: right, y: s.y },
+      { x: right, y: e.y },
+    ],
+    [
+      { x: s.x, y: bottom },
+      { x: e.x, y: bottom },
+    ],
+    [
+      { x: left, y: s.y },
+      { x: left, y: e.y },
+    ],
+  ]
+  const obstacles = boxes.map((box) => grown(box, ELBOW_MARGIN))
+  const full = (middle: Point[]) =>
+    merged([start.point, s, ...middle, e, end.point])
+
+  const valid = (middle: Point[]): boolean => {
+    const inner = merged([s, ...middle, e])
+    for (let i = 1; i < inner.length; i++) {
+      if (obstacles.some((box) => crosses(inner[i - 1], inner[i], box))) {
+        return false
+      }
+    }
+    if (inner.length >= 2) {
+      if (start.side !== undefined) {
+        const out = SIDE_NORMAL[start.side]
+        const first = direction(inner[0], inner[1])
+        if (first.x === -out.x && first.y === -out.y) {
+          return false
+        }
+      }
+      if (end.side !== undefined) {
+        const out = SIDE_NORMAL[end.side]
+        const last = direction(inner[inner.length - 2], inner[inner.length - 1])
+        if (last.x === out.x && last.y === out.y) {
+          return false
+        }
+      }
+    }
+    return true
+  }
+
+  let best: Point[] | null = null
+  let bestBends = Infinity
+  let bestLength = Infinity
+  for (const middle of middles) {
+    if (!valid(middle)) {
+      continue
+    }
+    const path = full(middle)
+    const bends = path.length - 2
+    const length = lengthOf(path)
+    if (
+      bends < bestBends ||
+      (bends === bestBends && length < bestLength - 1e-6)
+    ) {
+      best = path
+      bestBends = bends
+      bestLength = length
+    }
+  }
+  if (best !== null) {
+    return best
+  }
+  const horizontal =
+    start.side === undefined || start.side === 'left' || start.side === 'right'
+  return full(horizontal ? middles[0] : middles[1])
 }
 
 /**
@@ -333,10 +623,14 @@ export function hits(
       return false
     }
     case 'line': {
-      const [from, to] = lineEnds(element, scene)
-      return (
-        distanceToSegment(point, from, to) <= element.data.width / 2 + tolerance
-      )
+      const path = linePath(element, scene)
+      const reach = element.data.width / 2 + tolerance
+      for (let i = 1; i < path.length; i++) {
+        if (distanceToSegment(point, path[i - 1], path[i]) <= reach) {
+          return true
+        }
+      }
+      return false
     }
   }
 }

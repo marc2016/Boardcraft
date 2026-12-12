@@ -96,6 +96,31 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void aDockedElbowLineKeepsItsSidesAndItsForm() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Flow");
+        String start = UUID.randomUUID().toString();
+        String end = UUID.randomUUID().toString();
+        String line = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        first.put(note(start, 1, "Start"), note(end, 2, "End"),
+                Map.of("id", line, "type", "line", "z", 3, "data",
+                        Map.of("from", Map.of("x", 260, "y", 160, "element", start, "side", "right"),
+                                "to", Map.of("x", 400, "y", 160, "element", end, "side", "left"),
+                                "color", "ink", "width", 3, "startHead", false, "endHead", true,
+                                "route", "elbow")));
+        first.next("elements");
+        first.close();
+
+        String init = ada.socket(board).next("init");
+
+        String stored = "$.elements[?(@.id == '" + line + "')].data";
+        assertThat(JsonPath.<List<String>>read(init, stored + ".from.side")).containsExactly("right");
+        assertThat(JsonPath.<List<String>>read(init, stored + ".to.side")).containsExactly("left");
+        assertThat(JsonPath.<List<String>>read(init, stored + ".route")).containsExactly("elbow");
+    }
+
+    @Test
     void aDeletedElementStaysDeletedUnlessItIsRestored() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

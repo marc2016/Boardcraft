@@ -90,3 +90,33 @@ export function overlap(
     b.y < a.y + a.height
   )
 }
+
+/** The marker of a docking point of an element. */
+export const marker = (page: Page, id: string, side: string) =>
+  page.locator(`[data-marker="${side}"][data-marker-of="${id}"]`)
+
+/** The points a line is drawn through, in board coordinates, from its path. */
+export async function pathPoints(line: Locator): Promise<Point[]> {
+  const d = (await line.locator('path').getAttribute('d')) ?? ''
+  return [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((match) => ({
+    x: Number(match[1]),
+    y: Number(match[2]),
+  }))
+}
+
+/** Whether every segment of a path runs horizontally or vertically. */
+export function isOrthogonal(points: Point[]): boolean {
+  return points.every(
+    (point, index) =>
+      index === 0 ||
+      Math.abs(point.x - points[index - 1].x) < 0.01 ||
+      Math.abs(point.y - points[index - 1].y) < 0.01,
+  )
+}
+
+/** The tip of the arrowhead at the end of a line, in board coordinates. */
+export async function arrowTip(line: Locator): Promise<Point> {
+  const points = (await line.locator('polygon').first().getAttribute('points'))!
+  const [x, y] = points.split(' ')[0].split(',').map(Number)
+  return { x, y }
+}

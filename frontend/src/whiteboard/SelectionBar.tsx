@@ -3,10 +3,12 @@ import {
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
   mdiArrowRightThin,
+  mdiArrowTopRightThin,
   mdiContentDuplicate,
   mdiFormatColorFill,
   mdiFormatSize,
   mdiPaletteOutline,
+  mdiSubdirectoryArrowRight,
   mdiTrashCanOutline,
 } from '@mdi/js'
 
@@ -24,22 +26,28 @@ import {
   deleteSelection,
   duplicateSelection,
   sendToBack,
+  setRoute,
   toggleArrowhead,
   toggleFill,
 } from './actions'
 import { useBoard } from './BoardContext'
+import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
 import {
   COLOR_NAMES,
   INK_COLORS,
   NOTE_COLORS,
+  ROUTE_NAMES,
+  routeOf,
   type InkColor,
   type NoteColor,
 } from './model'
 
 /** The space kept free around the bar: towards the selection, and towards the islands at the top. */
 const GAP = 12
+/** The space towards a selection that shows the markers of its docking points, which stay free. */
+const GAP_WITH_MARKERS = 36
 const TOP_ISLANDS = 64
 const EDGE = 8
 
@@ -77,10 +85,11 @@ export function SelectionBar() {
     return null
   }
   const box = store.boxToScreen(bounds)
+  const gap = dockableSelection(store) !== undefined ? GAP_WITH_MARKERS : GAP
   const maxLeft = Math.max(EDGE, window.innerWidth - size.w - EDGE)
   const left = Math.min(maxLeft, Math.max(EDGE, box.x + box.w / 2 - size.w / 2))
-  const above = box.y - GAP - size.h
-  const below = box.y + box.h + GAP
+  const above = box.y - gap - size.h
+  const below = box.y + box.h + gap
   const top =
     above >= TOP_ISLANDS
       ? above
@@ -146,6 +155,20 @@ export function SelectionBar() {
           onClick={() => toggleArrowhead(store)}
         />
       )}
+      {lines.length > 0 &&
+        (['straight', 'elbow'] as const).map((route) => (
+          <IconButton
+            key={route}
+            icon={
+              route === 'straight'
+                ? mdiArrowTopRightThin
+                : mdiSubdirectoryArrowRight
+            }
+            name={ROUTE_NAMES[route]}
+            pressed={lines.every((line) => routeOf(line) === route)}
+            onClick={() => setRoute(store, route)}
+          />
+        ))}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}

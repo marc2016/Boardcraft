@@ -3,21 +3,37 @@
  * placing elements, and everything the bar at the selection and the keys offer.
  */
 
-import { boundsOf, grownToFitText, moved, union, type Point } from './geometry'
 import {
+  boundsOf,
+  dockPoint,
+  grown,
+  grownToFitText,
+  intersects,
+  moved,
+  SIDE_NORMAL,
+  union,
+  type Point,
+} from './geometry'
+import {
+  isBox,
   NOTE_SIZE,
+  OPPOSITE,
   SHAPE_SIZE,
   STROKE_WIDTH,
   TEXT_WIDTH,
   newId,
+  routeOf,
   withColor,
   type BoardElement,
+  type BoxElement,
   type InkColor,
   type LineElement,
+  type LineRoute,
   type NoteColor,
   type NoteElement,
   type ShapeElement,
   type ShapeKind,
+  type Side,
   type TextElement,
   type TextSize,
 } from './model'
@@ -81,6 +97,7 @@ export function newText(at: Point, z: number): TextElement {
 export function newLine(
   from: LineElement['data']['from'],
   z: number,
+  route: LineRoute = 'straight',
 ): LineElement {
   return {
     id: newId(),
@@ -94,6 +111,7 @@ export function newLine(
       width: STROKE_WIDTH,
       startHead: false,
       endHead: true,
+      route,
     },
   }
 }
@@ -127,6 +145,119 @@ export function placeShape(store: BoardStore, center: Point, kind: ShapeKind) {
   )
   store.run(() => store.set(shape))
   store.select([shape.id])
+  store.setTool('select')
+}
+
+// ---- Connected copies -----------------------------------------------------------------
+
+/** How far beside an element a copy from a click lies. */
+const BESIDE = 80
+/** The room a copy from a click keeps from other elements. */
+const ROOM = 12
+/** The space between a copy and the one it moves on past. */
+const MOVE_ON_GAP = 40
+const MOVE_ON_TRIES = 20
+
+/** The element again, without its text: the same kind, colour and size. */
+export function blankCopy<T extends BoxElement>(element: T, z: number): T {
+  return {
+    ...element,
+    id: newId(),
+    z,
+    version: 0,
+    data: { ...element.data, text: '' },
+  }
+}
+
+/** The copy moved so that the middle of the side opposite `side` lies at `at`. */
+export function placedAt<T extends BoxElement>(
+  copy: T,
+  side: Side,
+  at: Point,
+  store: BoardStore,
+): T {
+  const dock = dockPoint(copy, OPPOSITE[side], store.scene)
+  return moved(copy, at.x - dock.x, at.y - dock.y)
+}
+
+/**
+ * The copy beside the side of its source. Where that place is taken, it moves
+ * on below (for left and right) or to the right (for top and bottom).
+ */
+function besideSource<T extends BoxElement>(
+  copy: T,
+  source: BoxElement,
+  side: Side,
+  store: BoardStore,
+): T {
+  const dock = dockPoint(source, side, store.scene)
+  const out = SIDE_NORMAL[side]
+  let placed = placedAt(
+    copy,
+    side,
+    { x: dock.x + out.x * BESIDE, y: dock.y + out.y * BESIDE },
+    store,
+  )
+  const others = store
+    .all()
+    .filter(isBox)
+    .map((element) => boundsOf(element, store.scene))
+  for (let i = 0; i < MOVE_ON_TRIES; i++) {
+    const bounds = boundsOf(placed, store.scene)
+    const room = grown(bounds, ROOM)
+    if (!others.some((other) => intersects(other, room))) {
+      break
+    }
+    placed =
+      side === 'left' || side === 'right'
+        ? moved(placed, 0, bounds.h + MOVE_ON_GAP)
+        : moved(placed, bounds.w + MOVE_ON_GAP, 0)
+  }
+  return placed
+}
+
+/**
+ * Places an empty copy of `source` at the end of an arrow from its `side`, the
+ * arrow docked at the copy's opposite side, and opens the copy for typing.
+ * With `at` the copy lies there, as after a drag; without, it lies beside the
+ * source, as after a click. `line` is the arrow drawn so far, if there is one.
+ * Everything up to the end of typing is one step.
+ */
+export function connectedCopy(
+  store: BoardStore,
+  source: BoxElement,
+  side: Side,
+  at: Point | null,
+  line?: LineElement,
+) {
+  if (!store.canEdit) {
+    return
+  }
+  const blank = blankCopy(source, store.top())
+  const copy =
+    at === null
+      ? besideSource(blank, source, side, store)
+      : placedAt(blank, side, at, store)
+  const opposite = OPPOSITE[side]
+  const end = dockPoint(copy, opposite, store.scene)
+  const start = dockPoint(source, side, store.scene)
+  const drawn =
+    line ??
+    newLine(
+      { x: start.x, y: start.y, element: source.id, side },
+      copy.z + 1,
+      store.lineRoute,
+    )
+  const arrow: LineElement = {
+    ...drawn,
+    data: {
+      ...drawn.data,
+      to: { x: end.x, y: end.y, element: copy.id, side: opposite },
+    },
+  }
+  store.startEditing(copy.id, copy, [arrow.id])
+  store.set(arrow)
+  store.select([copy.id])
   store.setTool('select')
 }
 
@@ -243,6 +374,19 @@ export function toggleArrowhead(store: BoardStore) {
   changeSelection(store, (element) =>
     element.type === 'line' && element.data.endHead !== endHead
       ? { ...element, data: { ...element.data, endHead } }
+      : element,
+  )
+}
+
+/** Makes the selected lines straight or elbow, and new lines too from now on. */
+export function setRoute(store: BoardStore, route: LineRoute) {
+  if (!store.canEdit) {
+    return
+  }
+  store.setLineRoute(route)
+  changeSelection(store, (element) =>
+    element.type === 'line' && routeOf(element) !== route
+      ? { ...element, data: { ...element.data, route } }
       : element,
   )
 }

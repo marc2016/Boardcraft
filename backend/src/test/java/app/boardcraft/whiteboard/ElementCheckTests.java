@@ -44,6 +44,35 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheSideOfADockedEndAndTheFormOfALine() {
+        Incoming line = check("line", "{'from':{'x':0,'y':0,'element':'" + ID + "','side':'right'},"
+                + "'to':{'x':50,'y':50,'side':'left'},'color':'ink','width':2,'startHead':false,'endHead':true,"
+                + "'route':'elbow'}");
+
+        assertThat(line.data().get("from").get("side").stringValue()).isEqualTo("right");
+        assertThat(line.data().get("to").has("side")).isFalse();
+        assertThat(line.data().get("route").stringValue()).isEqualTo("elbow");
+    }
+
+    @Test
+    void aLineWithoutAFormIsStraight() {
+        Incoming line = check("line",
+                "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true}");
+
+        assertThat(line.data().get("route").stringValue()).isEqualTo("straight");
+    }
+
+    @Test
+    void refusesAnUnknownSideOrForm() {
+        refused("line", "{'from':{'x':0,'y':0,'element':'" + ID + "','side':'middle'},'to':{'x':5,'y':5},"
+                + "'color':'ink','width':2,'startHead':false,'endHead':true}");
+        refused("line", "{'from':{'x':0,'y':0,'element':'" + ID + "','side':3},'to':{'x':5,'y':5},"
+                + "'color':'ink','width':2,'startHead':false,'endHead':true}");
+        refused("line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},"
+                + "'color':'ink','width':2,'startHead':false,'endHead':true,'route':'curved'}");
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");

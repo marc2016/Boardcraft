@@ -32,6 +32,10 @@ final class ElementCheck {
 
     private static final Set<String> TEXT_SIZES = Set.of("s", "m", "l");
 
+    private static final Set<String> SIDES = Set.of("top", "right", "bottom", "left");
+
+    private static final Set<String> ROUTES = Set.of("straight", "elbow");
+
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     /** An element as a browser wants it to be. {@code restore} brings a deleted element back. */
@@ -116,10 +120,16 @@ final class ElementCheck {
         clean.put("width", strokeWidth(data.get("width")));
         clean.put("startHead", bool(data.get("startHead")));
         clean.put("endHead", bool(data.get("endHead")));
+        JsonNode route = data.get("route");
+        clean.put("route", route == null || route.isNull() ? "straight" : oneOf(route, ROUTES));
         return clean;
     }
 
-    /** An end of a line: a place, and the element it is attached to if it is attached. */
+    /**
+     * An end of a line: a place, and the element it is attached to if it is
+     * attached, with the side it is docked to if it is docked. A side without
+     * an element means nothing and is dropped.
+     */
     private static ObjectNode end(JsonNode end) {
         if (end == null || !end.isObject()) {
             throw invalid();
@@ -127,9 +137,14 @@ final class ElementCheck {
         ObjectNode clean = NODES.objectNode();
         clean.put("x", number(end.get("x"), MAX_COORDINATE));
         clean.put("y", number(end.get("y"), MAX_COORDINATE));
+        JsonNode side = end.get("side");
+        String checkedSide = side == null || side.isNull() ? null : oneOf(side, SIDES);
         JsonNode element = end.get("element");
         if (element != null && !element.isNull()) {
             clean.put("element", id(element).toString());
+            if (checkedSide != null) {
+                clean.put("side", checkedSide);
+            }
         }
         return clean;
     }

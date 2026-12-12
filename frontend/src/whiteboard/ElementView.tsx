@@ -1,6 +1,13 @@
 import { memo } from 'react'
 
-import { arrowHead, strokePath, textLayout, type TextLayout } from './geometry'
+import {
+  arrowHead,
+  fromPathKey,
+  strokePath,
+  textLayout,
+  type Point,
+  type TextLayout,
+} from './geometry'
 import {
   INK_COLORS,
   NOTE_COLORS,
@@ -127,23 +134,30 @@ function Box({
   }
 }
 
+/** A point `by` along the segment from `from` towards `to`. */
+function along(from: Point, to: Point, by: number): Point {
+  const length = Math.hypot(to.x - from.x, to.y - from.y)
+  if (length === 0) {
+    return from
+  }
+  return {
+    x: from.x + ((to.x - from.x) / length) * by,
+    y: from.y + ((to.y - from.y) / length) * by,
+  }
+}
+
 /**
- * One element as SVG, in board coordinates. A line is given the two points it
- * is drawn between, because they depend on the elements it is attached to.
+ * One element as SVG, in board coordinates. A line is given the points it runs
+ * through as a `pathKey`, because they depend on the elements it is attached to.
  */
 export const ElementView = memo(function ElementView({
   element,
-  x1 = 0,
-  y1 = 0,
-  x2 = 0,
-  y2 = 0,
+  path = '',
   hideText = false,
 }: {
   element: BoardElement
-  x1?: number
-  y1?: number
-  x2?: number
-  y2?: number
+  /** The points of a line, from `pathKey`. */
+  path?: string
   /** While the text is being typed, a text field shows it in its place. */
   hideText?: boolean
 }) {
@@ -174,28 +188,56 @@ export const ElementView = memo(function ElementView({
     case 'line': {
       const { color, width, startHead, endHead } = element.data
       const stroke = INK_COLORS[color].stroke
-      const from = { x: x1, y: y1 }
-      const to = { x: x2, y: y2 }
-      const length = Math.hypot(x2 - x1, y2 - y1)
-      const hasLength = length > 0
+      const points = fromPathKey(path)
+      if (points.length < 2) {
+        return <g data-element={element.id} data-type="line" />
+      }
+      const first = points[0]
+      const second = points[1]
+      const last = points[points.length - 1]
+      const beforeLast = points[points.length - 2]
+      const firstLength = Math.hypot(second.x - first.x, second.y - first.y)
+      const lastLength = Math.hypot(
+        last.x - beforeLast.x,
+        last.y - beforeLast.y,
+      )
+      const hasLength = points.length > 2 || firstLength > 0
       // The stroke ends inside an arrowhead, so that it does not blunt the tip.
-      const inset = Math.min(length / 2, 4 + width)
-      const ux = hasLength ? (x2 - x1) / length : 0
-      const uy = hasLength ? (y2 - y1) / length : 0
+      // On a straight line both heads share the one segment.
+      const share = points.length === 2 ? 2 : 1
+      const drawn = points.map((point) => ({ ...point }))
+      if (startHead) {
+        drawn[0] = along(
+          first,
+          second,
+          Math.min(firstLength / share, 4 + width),
+        )
+      }
+      if (endHead) {
+        drawn[drawn.length - 1] = along(
+          last,
+          beforeLast,
+          Math.min(lastLength / share, 4 + width),
+        )
+      }
       return (
         <g data-element={element.id} data-type="line">
-          <line
-            x1={startHead ? x1 + ux * inset : x1}
-            y1={startHead ? y1 + uy * inset : y1}
-            x2={endHead ? x2 - ux * inset : x2}
-            y2={endHead ? y2 - uy * inset : y2}
+          <path
+            d={drawn
+              .map(
+                (point, index) =>
+                  `${index === 0 ? 'M' : 'L'}${point.x} ${point.y}`,
+              )
+              .join('')}
+            fill="none"
             stroke={stroke}
             strokeWidth={width}
             strokeLinecap="round"
+            strokeLinejoin="round"
           />
           {hasLength && endHead && (
             <polygon
-              points={arrowHead(from, to, width)}
+              points={arrowHead(beforeLast, last, width)}
               fill={stroke}
               stroke={stroke}
               strokeWidth={1}
@@ -204,7 +246,7 @@ export const ElementView = memo(function ElementView({
           )}
           {hasLength && startHead && (
             <polygon
-              points={arrowHead(to, from, width)}
+              points={arrowHead(second, first, width)}
               fill={stroke}
               stroke={stroke}
               strokeWidth={1}

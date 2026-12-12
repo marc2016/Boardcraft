@@ -66,11 +66,19 @@ Choosing the sticky-note tool or the shape tool SHALL open a small flyout next t
 - **THEN** the shape is placed where it is dropped
 
 ### Requirement: Bar at the selection
-While elements are selected and not being moved, a small bar next to the selection SHALL offer colour, duplicate, bring to front, send to back and delete. Where it applies to what is selected it SHALL also offer filling a shape, the arrowhead of a line and the size of a text.
+While elements are selected and not being moved, a small bar next to the selection SHALL offer colour, duplicate, bring to front, send to back and delete. Where it applies to what is selected it SHALL also offer filling a shape, the arrowhead of a line, the form of a line (straight or elbow) and the size of a text. The bar SHALL not cover the markers of the docking points of the selection.
 
 #### Scenario: Bar appears
 - **WHEN** an editor selects an element
 - **THEN** the bar appears next to it and stays inside the window
+
+#### Scenario: Form of a line
+- **WHEN** an editor selects an arrow
+- **THEN** the bar offers "Straight" and "Elbow" with the arrow's form marked as chosen, and both can be reached with the keyboard and have a name
+
+#### Scenario: Bar keeps clear of the markers
+- **WHEN** an editor selects a single shape and the bar lies above it
+- **THEN** the top marker of the shape stays visible and can be dragged
 
 ### Requirement: History and zoom island
 The history and zoom island SHALL offer undo, redo, zoom out, the zoom level and zoom in. Undo and redo are unavailable when there is nothing to undo or redo. Its place is the bottom left corner; in a window narrower than 1024 px with the toolbar at the bottom it lies below the board's island at the top left instead, so that the toolbar and its flyout have the bottom to themselves.

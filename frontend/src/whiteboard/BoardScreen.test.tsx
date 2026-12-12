@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { line, note } from '@/test/elements'
+import { line, note, shape } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, server } from '@/test/server'
@@ -450,6 +450,67 @@ describe('editing elements', () => {
     expect(stored('a')?.data).toMatchObject({ x: 1, y: 10 })
   })
 
+  it('makes selected lines elbow, takes it back as one step, and draws the next arrow elbow too', async () => {
+    // The lines span 200 by 100 around the middle: board (x, y) lies at (412 + x, 334 + y).
+    await openBoard(
+      'owner',
+      line('l1', { from: { x: 0, y: 0 }, to: { x: 200, y: 0 } }),
+      line('l2', {
+        from: { x: 0, y: 100 },
+        to: { x: 200, y: 100 },
+        route: 'straight',
+      }),
+    )
+
+    click(512, 334)
+    click(512, 434, { shiftKey: true })
+    const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+    const straight = within(bar()).getByRole('button', { name: 'Straight' })
+    expect(straight).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(bar()).getByRole('button', { name: 'Elbow' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+
+    // Both are reached with the keyboard, right after the arrowhead.
+    within(bar()).getByRole('button', { name: 'Arrowhead' }).focus()
+    await userEvent.tab()
+    expect(straight).toHaveFocus()
+    await userEvent.tab()
+    expect(within(bar()).getByRole('button', { name: 'Elbow' })).toHaveFocus()
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Elbow' }))
+    expect((stored('l1') as LineElement).data.route).toBe('elbow')
+    expect((stored('l2') as LineElement).data.route).toBe('elbow')
+    expect(
+      within(bar()).getByRole('button', { name: 'Elbow' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect((stored('l1') as LineElement).data.route).toBeUndefined()
+    expect((stored('l2') as LineElement).data.route).toBe('straight')
+
+    key('Escape')
+    key('a')
+    drag({ x: 300, y: 600 }, { x: 500, y: 650 })
+    const drawn = boardServer
+      .live()
+      .find(
+        (element) => element.id !== 'l1' && element.id !== 'l2',
+      ) as LineElement
+    expect(drawn.data.route).toBe('elbow')
+  })
+
+  it('keeps the bar further away while the selection shows its docking points', async () => {
+    // The note lies from (462, 334) to (562, 434); jsdom gives the bar its assumed height of 46.
+    await openBoard('owner', note('a'))
+
+    click(CENTER.x, CENTER.y)
+
+    expect(screen.getByRole('toolbar', { name: 'Selection' })).toHaveStyle({
+      top: `${334 - 36 - 46}px`,
+    })
+  })
+
   it('duplicates with Ctrl+D', async () => {
     await openBoard('owner', note('a'))
 
@@ -799,5 +860,300 @@ describe('the connection', () => {
       }),
     ).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+  })
+})
+
+describe('docking points', () => {
+  // A lone note lies from (462, 334) to (562, 434); its markers lie 20 px
+  // outside the middles of its sides.
+  const MARKERS = {
+    top: { x: 512, y: 314 },
+    right: { x: 582, y: 384 },
+    bottom: { x: 512, y: 454 },
+    left: { x: 442, y: 384 },
+  }
+  const markers = (id: string) =>
+    document.querySelectorAll(`[data-marker-of="${id}"]`)
+
+  function move(x: number, y: number, more: object = {}) {
+    pointer('pointerMove', x, y, more)
+  }
+
+  it('are shown around an element under the pointer and while it is the only one selected', async () => {
+    await openBoard('owner', note('a'))
+    expect(markers('a')).toHaveLength(0)
+
+    move(CENTER.x, CENTER.y)
+    const shown = [...markers('a')].map((marker) => [
+      marker.getAttribute('data-marker'),
+      Number(marker.getAttribute('cx')),
+      Number(marker.getAttribute('cy')),
+    ])
+    expect(shown).toEqual([
+      ['top', 512, 314],
+      ['right', 582, 384],
+      ['bottom', 512, 454],
+      ['left', 442, 384],
+    ])
+
+    // The markers outside the note can still be reached ...
+    move(MARKERS.right.x, MARKERS.right.y)
+    expect(markers('a')).toHaveLength(4)
+    // ... and further away they go.
+    move(700, 384)
+    expect(markers('a')).toHaveLength(0)
+
+    click(CENTER.x, CENTER.y)
+    move(800, 600)
+    expect(markers('a')).toHaveLength(4)
+  })
+
+  it('do not lie on the resize handles of a selected element', async () => {
+    await openBoard('owner', note('a'))
+
+    click(CENTER.x, CENTER.y)
+
+    const handles = [...document.querySelectorAll('rect[data-handle]')].map(
+      (handle) => ({
+        x: Number(handle.getAttribute('x')) + 4.5,
+        y: Number(handle.getAttribute('y')) + 4.5,
+      }),
+    )
+    expect(handles).toHaveLength(8)
+    for (const marker of markers('a')) {
+      const x = Number(marker.getAttribute('cx'))
+      const y = Number(marker.getAttribute('cy'))
+      for (const handle of handles) {
+        // A handle is hit within 9 px, a marker within 10.
+        expect(Math.hypot(handle.x - x, handle.y - y)).toBeGreaterThan(9 + 5)
+      }
+    }
+  })
+
+  it('are not shown to viewers', async () => {
+    await openBoard('viewer', note('a'))
+    move(CENTER.x, CENTER.y)
+    click(CENTER.x, CENTER.y)
+    expect(markers('a')).toHaveLength(0)
+  })
+
+  it('are not shown for several selected elements, nor while something moves', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    click(362, 384)
+    click(662, 384, { shiftKey: true })
+    move(512, 600)
+    expect(document.querySelectorAll('[data-marker]')).toHaveLength(0)
+
+    move(362, 384)
+    expect(markers('a')).toHaveLength(4)
+    pointer('pointerDown', 362, 384)
+    pointer('pointerMove', 400, 400)
+    expect(document.querySelectorAll('[data-marker]')).toHaveLength(0)
+    pointer('pointerUp', 400, 400)
+  })
+
+  it('start an arrow with the select tool, docked at the middle of the side', async () => {
+    // "a" lies from (312, 334) to (412, 434), "b" from (612, 334) to (712, 434).
+    await openBoard('owner', note('a'), shape('b', { x: 300 }))
+
+    move(362, 384)
+    drag({ x: 432, y: 384 }, { x: 662, y: 384 })
+
+    const arrow = boardServer
+      .live()
+      .find((element) => element.type === 'line') as LineElement
+    expect(arrow.data.from).toEqual({
+      x: 100,
+      y: 50,
+      element: 'a',
+      side: 'right',
+    })
+    expect(arrow.data.to.element).toBe('b')
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0 })
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      document.querySelector(`[data-element="${arrow.id}"]`),
+    ).toBeInTheDocument()
+    // The new arrow is selected: its two end handles are shown.
+    expect(document.querySelectorAll('circle[data-handle]')).toHaveLength(2)
+
+    key('z', { ctrlKey: true })
+    expect(boardServer.live().some((element) => element.type === 'line')).toBe(
+      false,
+    )
+  })
+
+  it('dock an end let go on a marker, attach it loosely elsewhere on the element, and leave it free on the board', async () => {
+    await openBoard(
+      'owner',
+      note('a'),
+      note('b', { x: 300 }),
+      note('c', { x: 0, y: 300 }),
+    )
+    // Everything spans 400 by 400: board (x, y) lies at (312 + x, 184 + y).
+    const lines = () =>
+      boardServer
+        .live()
+        .filter((element) => element.type === 'line') as LineElement[]
+
+    key('a')
+    // From inside "c" to just outside "b"'s left side, on its marker.
+    pointer('pointerDown', 362, 534)
+    pointer('pointerMove', 500, 300)
+    pointer('pointerMove', 592, 234)
+    const marked = document.querySelector('[data-marked]')
+    expect(marked).toHaveAttribute('data-marker', 'left')
+    expect(marked).toHaveAttribute('data-marker-of', 'b')
+    expect(document.querySelector('[data-slot="attach-target"]')).toBeTruthy()
+    pointer('pointerUp', 592, 234)
+    expect(lines()[0].data.to).toEqual({
+      x: 300,
+      y: 50,
+      element: 'b',
+      side: 'left',
+    })
+    expect(lines()[0].data.from).toMatchObject({ element: 'c' })
+    expect(lines()[0].data.from.side).toBeUndefined()
+
+    // Into the middle of "b": loosely attached.
+    key('a')
+    drag({ x: 362, y: 534 }, { x: 662, y: 234 })
+    expect(lines()[1].data.to).toEqual({ x: 350, y: 50, element: 'b' })
+
+    // Onto the empty board, from inside "c": free.
+    key('a')
+    drag({ x: 362, y: 534 }, { x: 650, y: 560 })
+    expect(lines()[2].data.to).toEqual({ x: 338, y: 376 })
+    expect(boardServer.live()).toHaveLength(6)
+  })
+
+  it('take the end of a selected arrow when it is dragged onto a marker', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }), {
+      ...line('l', {
+        from: { x: 0, y: 0, element: 'a' },
+        to: { x: 0, y: 0, element: 'b' },
+      }),
+      z: 2,
+    })
+    // "b" lies from (612, 334) to (712, 434); the arrow ends at its left side, (612, 384).
+
+    click(512, 384)
+    drag({ x: 612, y: 384 }, { x: 662, y: 314 })
+
+    expect((stored('l') as LineElement).data.to).toEqual({
+      x: 350,
+      y: 0,
+      element: 'b',
+      side: 'top',
+    })
+  })
+})
+
+describe('connected copies', () => {
+  const lines = () =>
+    boardServer
+      .live()
+      .filter((element) => element.type === 'line') as LineElement[]
+
+  it('appear where an arrow from a marker is let go on the empty board, ready for typing', async () => {
+    await openBoard('owner', shape('a', { color: 'blue', fill: true }))
+
+    pointer('pointerMove', CENTER.x, CENTER.y)
+    pointer('pointerDown', 582, 384)
+    pointer('pointerMove', 650, 384)
+    pointer('pointerMove', 762, 404)
+    const outline = document.querySelector('[data-slot="copy-outline"]')
+    expect(outline).toHaveAttribute('x', '762')
+    expect(outline).toHaveAttribute('y', '354')
+    pointer('pointerUp', 762, 404)
+    expect(document.querySelector('[data-slot="copy-outline"]')).toBeNull()
+
+    // The copy is open for typing; it reaches the server when typing ends.
+    await userEvent.type(await screen.findByRole('textbox'), 'Next')
+    fireEvent.blur(screen.getByRole('textbox'))
+
+    const copy = boardServer
+      .live()
+      .find((element) => element.type === 'shape' && element.id !== 'a')!
+    expect(copy.data).toMatchObject({
+      x: 300,
+      y: 20,
+      w: 100,
+      h: 100,
+      color: 'blue',
+      fill: true,
+      text: 'Next',
+    })
+    expect(lines()[0].data.to).toEqual({
+      x: 300,
+      y: 70,
+      element: copy.id,
+      side: 'left',
+    })
+
+    // Copy, arrow and text are one step.
+    key('z', { ctrlKey: true })
+    expect(boardServer.live().map((element) => element.id)).toEqual(['a'])
+  })
+
+  it('show no outline while the end is over an element', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    pointer('pointerMove', 362, 384)
+    pointer('pointerDown', 432, 384)
+    pointer('pointerMove', 450, 500)
+    expect(document.querySelector('[data-slot="copy-outline"]')).toBeTruthy()
+    pointer('pointerMove', 662, 384)
+    expect(document.querySelector('[data-slot="copy-outline"]')).toBeNull()
+    pointer('pointerUp', 662, 384)
+    expect(boardServer.live()).toHaveLength(3)
+  })
+
+  it('appear below an element when its bottom marker is clicked', async () => {
+    await openBoard('owner', note('a', { color: 'green' }))
+
+    pointer('pointerMove', CENTER.x, CENTER.y)
+    click(512, 454)
+    fireEvent.blur(await screen.findByRole('textbox'))
+
+    const copy = boardServer
+      .live()
+      .find((element) => element.type === 'note' && element.id !== 'a')!
+    expect(copy.data).toMatchObject({
+      x: 0,
+      y: 180,
+      w: 100,
+      h: 100,
+      color: 'green',
+    })
+    expect(lines()[0].data.from).toMatchObject({ element: 'a', side: 'bottom' })
+    expect(lines()[0].data.to).toMatchObject({ element: copy.id, side: 'top' })
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('appear with a tap on a marker of the selected element on a touch screen', async () => {
+    await openBoard('owner', note('a'))
+
+    click(CENTER.x, CENTER.y, { pointerType: 'touch' })
+    click(582, 384, { pointerType: 'touch' })
+    fireEvent.blur(await screen.findByRole('textbox'))
+
+    expect(
+      boardServer.live().filter((element) => element.type === 'note'),
+    ).toHaveLength(2)
+    expect(lines()[0].data.from).toMatchObject({ element: 'a', side: 'right' })
+  })
+
+  it('come with the arrow tool too, which then gives way to "Select"', async () => {
+    await openBoard('owner', note('a'))
+
+    key('a')
+    pointer('pointerMove', CENTER.x, CENTER.y)
+    click(442, 384)
+    fireEvent.blur(await screen.findByRole('textbox'))
+
+    expect(boardServer.live()).toHaveLength(3)
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
   })
 })
