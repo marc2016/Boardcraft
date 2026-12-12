@@ -20,6 +20,7 @@ import {
   type LineEnd,
   type Side,
 } from './model'
+import { getStroke } from 'perfect-freehand'
 import { topicFontSize, topicPadding } from './mindmap'
 import { linesHeight, textWidth, wrapText } from './text'
 import { INBOX_MIN } from './inbox'
@@ -262,7 +263,8 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
         h: todoLayout(element.data).h,
       }
     case 'pen': {
-      const { points, width } = element.data
+      const { points } = element.data
+      const width = inkWidth(element.data)
       let minX = Infinity
       let minY = Infinity
       let maxX = -Infinity
@@ -833,8 +835,8 @@ export function hits(
         tolerance / 2,
       )
     case 'pen': {
-      const { points, width } = element.data
-      const reach = width / 2 + tolerance
+      const { points } = element.data
+      const reach = inkWidth(element.data) / 2 + tolerance
       if (points.length === 2) {
         return Math.hypot(point.x - points[0], point.y - points[1]) <= reach
       }
@@ -1181,6 +1183,68 @@ export function strokePath(points: readonly number[]): string {
   }
   path += `L${points[points.length - 2]} ${points[points.length - 1]}`
   return path
+}
+
+/**
+ * How much a stylus's pressure thins and thickens a stroke: a light touch draws
+ * 1 − this times the chosen width, full pressure 1 + this times, and a middle
+ * pressure exactly the chosen width.
+ */
+export const PRESSURE_THINNING = 0.6
+
+/** Whether a stroke follows a stylus's pressure, with one pressure for each point. */
+export function hasPressures(data: {
+  points: readonly number[]
+  pressures?: readonly number[]
+}): boolean {
+  return (
+    data.pressures !== undefined &&
+    data.pressures.length * 2 === data.points.length
+  )
+}
+
+/** The widest a stroke can be drawn: its width, or more where a stylus pressed hard. */
+export function inkWidth(data: {
+  points: readonly number[]
+  width: number
+  pressures?: readonly number[]
+}): number {
+  return hasPressures(data) ? data.width * (1 + PRESSURE_THINNING) : data.width
+}
+
+/**
+ * The outline of a stroke drawn with pressure, as a path to fill: wider where the
+ * stylus pressed harder. It depends on the stroke alone, so everybody sees the same.
+ */
+export function strokeOutline(
+  points: readonly number[],
+  pressures: readonly number[],
+  width: number,
+): string {
+  const input: [number, number, number][] = []
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    input.push([points[i], points[i + 1], pressures[i / 2] ?? 0.5])
+  }
+  const outline = getStroke(input, {
+    size: width,
+    thinning: PRESSURE_THINNING,
+    smoothing: 0.5,
+    streamline: 0.25,
+    easing: (pressure) => pressure,
+    simulatePressure: false,
+    last: true,
+  })
+  if (outline.length === 0) {
+    return ''
+  }
+  const at = (value: number) => Math.round(value * 100) / 100
+  let path = `M${at(outline[0][0])} ${at(outline[0][1])}Q`
+  for (let i = 0; i < outline.length; i++) {
+    const [x, y] = outline[i]
+    const [nextX, nextY] = outline[(i + 1) % outline.length]
+    path += `${at(x)} ${at(y)} ${at((x + nextX) / 2)} ${at((y + nextY) / 2)} `
+  }
+  return `${path.trimEnd()}Z`
 }
 
 /** The point halfway along a path, measured along it. */
