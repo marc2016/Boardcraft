@@ -1,8 +1,15 @@
 import { useEffect, useRef } from 'react'
 
-import { typeLabel, typeText } from './actions'
+import { typeLabel, typeLineLabel, typeText } from './actions'
 import { useBoard } from './BoardContext'
-import { textLayout } from './geometry'
+import {
+  labelOnPath,
+  linePath,
+  LINE_LABEL_BACKGROUND,
+  LINE_LABEL_PADDING,
+  LINE_LABEL_SIZE,
+  textLayout,
+} from './geometry'
 import { topicLook } from './mindmap'
 import { addChild, addSibling } from './mindmapActions'
 import {
@@ -13,7 +20,9 @@ import {
   hasText,
   isLabelled,
   shapeTextColor,
+  LINE_LABEL_MAX,
   type LabelledElement,
+  type LineElement,
   type TextBoxElement,
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
@@ -29,6 +38,9 @@ export function TextEditor({ onDone }: { onDone: () => void }) {
   const element = store.editing !== null ? store.get(store.editing) : undefined
   if (isLabelled(element)) {
     return <LabelField key={element.id} element={element} onDone={onDone} />
+  }
+  if (element?.type === 'line') {
+    return <LineLabelField key={element.id} element={element} onDone={onDone} />
   }
   if (element === undefined || !hasText(element)) {
     return null
@@ -120,6 +132,81 @@ function Field({
 }
 
 /** The one-line field over the label of a parking lot or a note inbox while it is typed. */
+/** Room for one more line, and for a label still empty: what a line of the field holds at least. */
+const EMPTY_LABEL_WIDTH = 48
+
+/**
+ * The text field at the middle of a line while its label is typed: centred where
+ * the label is drawn, in its size and colour, on the colour of the board.
+ */
+function LineLabelField({
+  element,
+  onDone,
+}: {
+  element: LineElement
+  onDone: () => void
+}) {
+  const { store } = useBoard()
+  const field = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const textarea = field.current!
+    textarea.focus({ preventScroll: true })
+    textarea.select()
+  }, [])
+
+  const { zoom } = store.view
+  const text = element.data.label ?? ''
+  const layout = labelOnPath(linePath(element, store.scene), text || ' ')!
+  const width = Math.max(layout.box.w, EMPTY_LABEL_WIDTH) + LINE_LABEL_SIZE
+  const height = layout.box.h
+  const origin = store.toScreen({
+    x: layout.center.x - width / 2,
+    y: layout.center.y - height / 2,
+  })
+
+  return (
+    <textarea
+      ref={field}
+      aria-label="Label"
+      value={text}
+      rows={1}
+      maxLength={LINE_LABEL_MAX}
+      spellCheck={false}
+      onChange={(event) => typeLineLabel(store, event.target.value)}
+      onBlur={() => store.stopEditing()}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' ||
+          (event.key === 'Enter' &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing)
+        ) {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          onDone()
+        }
+      }}
+      className="absolute m-0 resize-none overflow-hidden rounded border-0 outline-none"
+      style={{
+        left: origin.x,
+        top: origin.y,
+        width: width * zoom,
+        height: height * zoom,
+        padding: `${LINE_LABEL_PADDING * zoom}px 0`,
+        fontFamily: FONT_FAMILY,
+        fontSize: LINE_LABEL_SIZE * zoom,
+        lineHeight: LINE_HEIGHT,
+        textAlign: 'center',
+        whiteSpace: 'pre',
+        color: INK_COLORS[element.data.color].stroke,
+        background: LINE_LABEL_BACKGROUND,
+      }}
+    />
+  )
+}
+
 function LabelField({
   element,
   onDone,

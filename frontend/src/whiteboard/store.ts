@@ -1446,6 +1446,11 @@ export class BoardStore {
       this.remove(id)
       this.companions.forEach((companion) => this.remove(companion))
     }
+    // A label of nothing but spaces is no label.
+    if (element?.type === 'line' && element.data.label?.trim() === '') {
+      const { label: _blank, ...data } = element.data
+      this.set({ ...element, data })
+    }
     this.editing = null
     this.companions = []
     this.commit()

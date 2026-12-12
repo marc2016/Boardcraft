@@ -22,7 +22,7 @@ import {
   tool,
   withoutSnapping,
 } from './board'
-import { note, shape } from './boardServer'
+import { line, note, shape } from './boardServer'
 import { ada, expect, grace, mockBackend, test as base } from './fixtures'
 
 const BOARD = 'b-roadmap'
@@ -347,6 +347,27 @@ test.describe('two people on one board', () => {
     // It meets the middle of the shape's left side and leaves the note's right side.
     expect(await arrowTip(theirs)).toEqual({ x: 420, y: 252 })
     expect((await pathPoints(theirs))[0]).toEqual({ x: 176, y: 88 })
+  })
+
+  test('a label one types on an arrow appears for the other as it is typed', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(BOARD, line('l1', { to: { x: 300, y: 0 } }))
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await page.mouse.dblclick(
+      ...xy(await centreOf(element(page, 'l1').locator('path'))),
+    )
+    await page
+      .getByRole('textbox', { name: 'Label' })
+      .pressSequentially('calls')
+
+    await expect(element(other, 'l1').locator('[data-label]')).toHaveText(
+      'calls',
+    )
   })
 
   test('a colour and an opacity one gives a shape appear for the other', async ({

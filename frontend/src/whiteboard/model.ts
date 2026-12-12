@@ -468,7 +468,12 @@ export interface LineData extends Lockable {
   endKind?: HeadKind
   /** Missing on lines stored before lines had a style: they are solid. */
   dash?: LineDash
+  /** Words at the middle of the line. Missing when the line has none, never empty. */
+  label?: string
 }
+
+/** The longest label of a line, as the server allows it. */
+export const LINE_LABEL_MAX = 200
 
 export function routeOf(line: LineElement): LineRoute {
   return line.data.route ?? 'straight'
@@ -615,9 +620,9 @@ export function isLabelled(
   return element?.type === 'parking' || element?.type === 'inbox'
 }
 
-/** Elements whose words are typed in place: text boxes, and the label of a parking lot or an inbox. */
+/** Elements whose words are typed in place: text boxes, and the label of a parking lot, an inbox or a line. */
 export function isEditable(element: BoardElement): boolean {
-  return hasText(element) || isLabelled(element)
+  return hasText(element) || isLabelled(element) || element.type === 'line'
 }
 
 /** Elements that are square and carry no text: icons and emoji. */
