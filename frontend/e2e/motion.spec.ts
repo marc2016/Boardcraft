@@ -1,5 +1,16 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
+import {
+  canvas,
+  centreOf,
+  clickAt,
+  elements,
+  history,
+  middle,
+  openBoard,
+  type Point,
+} from './board'
+import { line, note } from './boardServer'
 import {
   colours,
   css,
@@ -255,6 +266,179 @@ test.describe('reduced motion is respected', () => {
       const dialog = page.getByRole('dialog', { name: 'Navigation' })
       await expect(dialog).toBeVisible()
       expect(await css(dialog, 'animation-name')).toBe('none')
+    })
+  })
+})
+
+/** Samples a value on every frame for a while, starting now. */
+function sampleFrames(page: Page, read: string, ms: number): Promise<number[]> {
+  return page.evaluate(
+    ({ read, ms }) =>
+      new Promise<number[]>((resolve) => {
+        // A function from the test, run in the page on every frame.
+        const value = new Function(`return (${read})`) as () => number
+        const samples: number[] = []
+        const start = performance.now()
+        const tick = () => {
+          samples.push(value())
+          if (performance.now() - start < ms) {
+            requestAnimationFrame(tick)
+          } else {
+            resolve(samples)
+          }
+        }
+        requestAnimationFrame(tick)
+      }),
+    { read, ms },
+  )
+}
+
+/** The largest jump between two frames that follow each other. */
+function largestStep(samples: number[]): number {
+  return Math.max(
+    0,
+    ...samples.slice(1).map((value, index) => Math.abs(value - samples[index])),
+  )
+}
+
+async function pressAndMove(page: Page, from: Point, to: Point) {
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(to.x, to.y, { steps: 6 })
+}
+
+const paper = (locator: Locator) => locator.locator('.note-paper')
+
+test.describe('sticky notes move like paper', () => {
+  test('a placed note pops in and is ready for typing at once', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const animations = await recordAnimations(page)
+
+    await page.keyboard.press('n')
+    await clickAt(page, middle(page))
+
+    await expect(elements(page, 'note')).toHaveCount(1)
+    await expect(page.getByRole('textbox', { name: 'Text' })).toBeFocused()
+    await expect.poll(animations).toContain('note-enter')
+  })
+
+  test('a deleted note shrinks away and is no element while it leaves', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    const animations = await recordAnimations(page)
+
+    await clickAt(page, await centreOf(elements(page, 'note')))
+    await page.keyboard.press('Delete')
+
+    await expect(elements(page)).toHaveCount(0)
+    await expect.poll(animations).toContain('note-exit-shrink')
+    await expect(page.locator('[data-leaving="n1"]')).toHaveCount(0)
+  })
+
+  test('a dragged note lifts and tilts, and settles flat where it is let go', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    const theNote = elements(page, 'note')
+    const from = await centreOf(theNote)
+
+    await pressAndMove(page, from, { x: from.x + 200, y: from.y + 40 })
+
+    await expect(theNote).toHaveAttribute('data-lifted', '')
+    await expect
+      .poll(async () => (await transformOf(theNote)).rotation)
+      .toBeCloseTo(-2, 1)
+    expect(await css(theNote.locator('.note-shadow'), 'filter')).toContain(
+      'blur',
+    )
+
+    await page.mouse.up()
+
+    await expect(theNote).not.toHaveAttribute('data-lifted')
+    await expect.poll(async () => css(theNote, 'transform')).toBe('none')
+    expect((await centreOf(paper(theNote))).x).toBeCloseTo(from.x + 200, 0)
+  })
+
+  test('undo glides the note back and an attached arrow follows it', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1'),
+      line('l1', {
+        from: { x: 176, y: 88, element: 'n1', side: 'right' },
+        to: { x: 500, y: 88 },
+      }),
+    )
+    await openBoard(page)
+    const theNote = elements(page, 'note')
+    const from = await centreOf(theNote)
+    await pressAndMove(page, from, { x: from.x, y: from.y + 300 })
+    await page.mouse.up()
+    await page.waitForTimeout(400)
+
+    const noteTop = `Number(document.querySelector('[data-element="n1"] .note-paper').getAttribute('y'))`
+    // How far the start of the arrow is from the middle of the note's right side, in board units.
+    const offset = `(() => {
+      const paper = document.querySelector('[data-element="n1"] .note-paper')
+      const d = document.querySelector('[data-element="l1"] path').getAttribute('d')
+      const start = Number(d.slice(1).split(/[ L]/)[1])
+      return start - (Number(paper.getAttribute('y')) + Number(paper.getAttribute('height')) / 2)
+    })()`
+
+    const [tops, offsets] = await Promise.all([
+      sampleFrames(page, noteTop, 500),
+      sampleFrames(page, offset, 500),
+      history(page).getByRole('button', { name: 'Undo' }).click(),
+    ])
+
+    // On its way back over several frames, not in one jump.
+    expect(tops[0]).toBeCloseTo(300, 0)
+    expect(tops.at(-1)).toBe(0)
+    expect(tops.filter((y) => y > 20 && y < 280).length).toBeGreaterThan(2)
+    expect(largestStep(tops)).toBeLessThan(150)
+    // The arrow stays at the middle of the note's right side all along.
+    expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1)
+  })
+
+  test.describe('with reduced motion', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+    })
+
+    test('notes appear, lift and leave without moving', async ({
+      page,
+      boardServer,
+    }) => {
+      boardServer.has('b-sprint', note('n1'))
+      await openBoard(page)
+      const animations = await recordAnimations(page)
+      const theNote = elements(page, 'note')
+
+      const from = await centreOf(theNote)
+      await pressAndMove(page, from, { x: from.x + 200, y: from.y })
+      await expect(theNote).toHaveAttribute('data-lifted', '')
+      expect(await css(theNote, 'transform')).toBe('none')
+      await page.mouse.up()
+
+      await page.keyboard.press('Delete')
+      await expect(elements(page)).toHaveCount(0)
+      await expect(page.locator('[data-leaving]')).toHaveCount(0)
+
+      await page.keyboard.press('n')
+      await clickAt(page, middle(page))
+      await expect(elements(page, 'note')).toHaveCount(1)
+
+      expect(await animations()).toEqual([])
+      await expect(canvas(page)).toBeVisible()
     })
   })
 })

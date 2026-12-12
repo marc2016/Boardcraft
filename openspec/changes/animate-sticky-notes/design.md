@@ -27,9 +27,9 @@ See proposal.md for the why. Today:
 
 ### 1. The store says where a change came from; a motion layer decides what moves
 
-The store gets a second, light notification: `onChange(listener)` with a list of `{ before, after, cause }`, where `cause` is `gesture`, `history` or `remote`, and `before` or `after` is `undefined` for an added or removed element. `reset` reports `load` and is never animated. The store itself keeps no animation state.
+The store gets a second, light notification: `onChange(listener)` with a list of `{ id, before, after }` and one `cause` for the whole list: `gesture`, `history` or `remote`; `before` or `after` is `null` for an added or removed element. `reset` reports `load` and is never animated. What arrives in one message from the server is wrapped in `store.receive(...)` by `sync.ts`, so that it is reported as one change and the 150-element limit counts per message. The store itself keeps no animation state.
 
-A new module `whiteboard/motion.ts` (plain TypeScript, like the store) listens to it and keeps, per element that is animating, a short-lived track: start geometry, target geometry, start time, kind (`enter`, `exit`, `glide`). It drives one `requestAnimationFrame` loop while any track is running and stops when none is.
+A new module `whiteboard/motion.ts` (plain TypeScript, like the store) is created by `Canvas` and listens to it and keeps, per element that is animating, a short-lived track: start geometry, target geometry, start time, kind (`enter`, `exit`, `glide`). It drives one `requestAnimationFrame` loop while any track is running and stops when none is.
 
 *Alternative:* CSS transitions on a `transform` per element. Rejected for gliding because notes are drawn at absolute `x, y`, and because attached lines are computed from the scene: a CSS-only glide would leave arrows pointing at the target while the note is still on its way. CSS stays in use where nothing depends on the geometry (enter, exit, lift, colour).
 
@@ -43,15 +43,15 @@ Gestures (`cause: gesture`) never start a glide; if one runs for that element, i
 
 ### 3. Enter and exit with CSS keyframes on a wrapper group
 
-`ElementView` wraps a note in a `<g>` that gets `transform-box: fill-box; transform-origin: center`. Entering adds `data-motion="enter"` for one run of a `note-enter` keyframe (scale 0.85 → 1.04 → 1, with `--ease-spring`, 320 ms). Exiting keeps the removed element in the motion layer as a ghost, drawn with `data-motion="exit"` (`note-exit`: scale to 0.6 and fade, 220 ms, ease-in), with `pointer-events: none`, then drops it on `animationend` or after a timeout as a fallback.
+`ElementView` wraps a note in a `<g>` that gets `transform-box: fill-box; transform-origin: center`. Entering adds `data-motion="enter"` for one run of a `note-enter` keyframe (scale 0.85 → 1.04 → 1, with `--ease-spring`, 320 ms). Exiting keeps the removed element in the motion layer as a ghost, drawn with `data-motion="exit"`, `data-exit="shrink"` (`note-exit-shrink`: scale to 0.6 and fade, 220 ms, ease-in) and `pointer-events: none`, then drops it after the duration. A ghost carries `data-leaving` instead of `data-element`, so that it is no element for anything that looks for elements.
 
-The exit animation is a named variant: `exit(id, variant = 'shrink')`. #44 adds its own variant (crumple, fall into the bin) without touching how ghosts are kept.
+The exit animation is a named variant: `motion.exitAs(ids, variant)` before the deletion, default `shrink`. #44 adds its own variant (a keyframe chosen with `[data-exit="<variant>"]`, such as crumple) without touching how ghosts are kept.
 
 *Alternative:* a React animation library. Rejected: one more dependency for three keyframes; the project uses CSS and `tw-animate-css` so far.
 
 ### 4. Lift is a class during the move gesture
 
-While a `move` gesture in `Canvas` has started, the moved note ids are in a set the canvas passes down; their wrapper gets `data-lifted`, which switches to a stronger shadow rect and `rotate(-2deg) scale(1.02)` with a 150 ms transition. On release the attribute goes away and the transition back uses `--ease-spring`, giving the settle. The tilt is around the note's centre, so the stored position is untouched. Others never see a lift: they only receive positions.
+While a `move` gesture in `Canvas` has started, the moved note ids are in a set the canvas passes down; their wrapper gets `data-lifted`, which moves and blurs the shadow rect and sets `rotate(-2deg) scale(1.03)` with a 150 ms transition. On release the attribute goes away and the transition back uses `--ease-spring`, giving the settle. The tilt is around the note's centre, so the stored position is untouched. Others never see a lift: they only receive positions.
 
 ### 5. Colour fades with a CSS transition on `fill`
 

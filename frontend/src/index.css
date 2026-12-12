@@ -202,6 +202,108 @@
   }
 }
 
+/*
+ * Sticky notes on the board behave like paper: a new note pops in, a dragged
+ * one lifts and tilts and settles when let go, a deleted one shrinks away, and
+ * colours fade. The attributes are set by `ElementView`; gliding to a new place
+ * is done in `whiteboard/motion.ts`, whose durations match the ones here.
+ */
+@keyframes note-enter {
+  0% {
+    opacity: 0;
+    transform: scale(0.82) rotate(-3deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04) rotate(0.6deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes note-exit-shrink {
+  to {
+    opacity: 0;
+    transform: scale(0.6) rotate(4deg);
+  }
+}
+
+[data-board-canvas] {
+  & [data-type] {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  & [data-element] :is(rect, ellipse, polygon, path, text) {
+    transition:
+      fill 200ms ease,
+      stroke 200ms ease;
+  }
+
+  & [data-type='note'] {
+    transition: transform 360ms var(--ease-spring);
+
+    & .note-shadow {
+      transform-box: fill-box;
+      transform-origin: center;
+      transition:
+        transform 360ms var(--ease-spring),
+        opacity 200ms ease,
+        filter 200ms ease;
+    }
+  }
+
+  & [data-type='note'][data-lifted] {
+    transform: rotate(-2deg) scale(1.03);
+    transition: transform 150ms ease-out;
+
+    & .note-shadow {
+      transform: translate(3px, 9px) scale(1.04);
+      filter: blur(4px);
+      opacity: 0.9;
+      transition:
+        transform 150ms ease-out,
+        opacity 150ms ease-out,
+        filter 150ms ease-out;
+    }
+  }
+
+  & [data-motion='enter'] {
+    animation: note-enter 320ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+
+  & [data-motion='exit'] {
+    pointer-events: none;
+  }
+
+  & [data-exit='shrink'] {
+    animation: note-exit-shrink 220ms ease-in forwards;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    & [data-type],
+    & [data-type] * {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    & [data-type='note'][data-lifted] {
+      transform: none;
+
+      & .note-shadow {
+        transform: none;
+        filter: none;
+        opacity: 1;
+      }
+    }
+
+    & [data-motion='exit'] {
+      opacity: 0;
+    }
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
