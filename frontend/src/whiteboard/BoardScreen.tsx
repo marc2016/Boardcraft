@@ -39,6 +39,7 @@ import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { CommentsPanel } from './CommentsPanel'
 import { PdfDialog } from './PdfDialog'
 import { printBoard } from './pdf'
 import { TimerDialog } from './TimerDialog'
@@ -488,6 +489,9 @@ function Screen({ onGone }: { onGone: () => void }) {
       <FollowFrame />
       {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
+      <CommentsPanel
+        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+      />
       <Toolbar
         edge={edge}
         fixed={cramped}
