@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router'
 import { useAccount } from '@/auth/AuthContext'
 import { Icon } from '@/components/Icon'
 import { Logo } from '@/components/Logo'
+import { useBoardDrop } from '@/boards/boardDrag'
 import { cn } from '@/lib/utils'
 
 import { AccountMenu } from './AccountMenu'
@@ -42,20 +43,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <ul className="flex flex-col gap-1">
           {entries.map((entry) => (
             <li key={entry.to}>
-              <Link
-                to={entry.to}
-                onClick={onNavigate}
-                aria-current={isCurrent(entry, pathname) ? 'page' : undefined}
-                className={cn(
-                  'pressable flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium outline-none focus-ring',
-                  isCurrent(entry, pathname)
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                )}
-              >
-                <Icon path={entry.icon} className="size-5" />
-                {entry.label}
-              </Link>
+              <EntryLink
+                entry={entry}
+                current={isCurrent(entry, pathname)}
+                onNavigate={onNavigate}
+              />
             </li>
           ))}
         </ul>
@@ -64,5 +56,37 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <AccountMenu />
       </div>
     </>
+  )
+}
+
+/** An entry of the navigation; "All boards" takes boards dragged out of a folder. */
+function EntryLink({
+  entry,
+  current,
+  onNavigate,
+}: {
+  entry: NavigationEntry
+  current: boolean
+  onNavigate?: () => void
+}) {
+  const drop = useBoardDrop(null)
+  return (
+    <Link
+      to={entry.to}
+      onClick={onNavigate}
+      aria-current={current ? 'page' : undefined}
+      {...(entry.to === '/' ? drop.props : {})}
+      data-drop-target={drop.over || undefined}
+      className={cn(
+        drop.over && 'ring-2 ring-primary',
+        'pressable flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium outline-none focus-ring',
+        current
+          ? 'bg-primary text-primary-foreground'
+          : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+      )}
+    >
+      <Icon path={entry.icon} className="size-5" />
+      {entry.label}
+    </Link>
   )
 }
