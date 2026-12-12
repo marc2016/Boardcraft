@@ -15,6 +15,7 @@ import {
   mdiEllipseOutline,
   mdiFormatListChecks,
   mdiEmoticonHappyOutline,
+  mdiEraser,
   mdiFormatText,
   mdiGraphOutline,
   mdiHandBackRightOutline,
@@ -84,6 +85,7 @@ const TOOLS: readonly {
   { tool: 'shape', name: 'Shape', shortcut: 'S', icon: mdiShapeOutline },
   { tool: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
+  { tool: 'eraser', name: 'Eraser', shortcut: 'E', icon: mdiEraser },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
   {
     tool: 'icon',
@@ -219,6 +221,9 @@ export function Toolbar({
       className={cn(
         PLACE[edge],
         upright && 'flex-col',
+        // At the side of a low window the buttons give up some height, to stay clear of the corners.
+        upright &&
+          'max-h-[calc(100vh-10rem)] [&>button]:min-h-7 [&>button]:shrink',
         // On a narrow window the buttons give up some width rather than the toolbar leaving it.
         !upright &&
           'max-w-[calc(100vw-1.5rem)] [&>button]:min-w-7 [&>button]:shrink',

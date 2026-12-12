@@ -24,6 +24,7 @@ A stroke is one `pen` element: `points` (x and y in turn, board coordinates), `c
 - Candidates are the pen strokes whose bounds meet the eraser's segment, skipping locked strokes and strokes whose note is locked. Hidden strokes (folded mind maps etc.) are skipped like everything the board does not show.
 - Elements created in the same drag are erased like any other, so going back and forth works.
 - The selection drops erased strokes.
+- Unlike other gestures, this step deletes elements while it is open, and the server passes the deletion back before the step ends. The store must not take that echo for somebody else's deletion (which would keep the original out of the undo step); an element the step already removed is left as the step's own removal.
 
 ### Feedback
 

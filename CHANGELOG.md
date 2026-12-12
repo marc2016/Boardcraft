@@ -6,6 +6,12 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+### Boards
+
+- An eraser (key `E`) rubs out the parts of pen strokes it passes over and leaves
+  the rest as strokes of their own; one drag is one step for undo. The eraser end
+  of a stylus erases too, where the browser reports it.
+
 ### Running it
 
 - `backup.sh` writes the database and the uploaded images into one archive while

@@ -703,6 +703,8 @@ export const PEN_WIDTH_NAMES: Record<PenWidth, string> = {
   bold: 'Bold',
   highlighter: 'Highlighter',
 }
+/** The most points one stroke may have; the server refuses more. */
+export const MAX_PEN_POINTS = 5_000
 /** How much of its colour a highlighter stroke shows; the rest lets through what lies below. */
 export const HIGHLIGHT_OPACITY = 0.35
 /** No element is made smaller than this, on either side. */

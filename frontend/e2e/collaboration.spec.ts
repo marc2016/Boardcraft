@@ -195,6 +195,34 @@ test.describe('two people on one board', () => {
     await expect(other.locator('[data-ink]')).toHaveCount(0)
   })
 
+  test('the eraser cuts a stroke for both, and one undo brings it back', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    const strokes = (on: Page) => elements(on, 'pen')
+
+    // Ada draws a long stroke.
+    const start = { x: 500, y: 650 }
+    const end = { x: 900, y: 650 }
+    await page.keyboard.press('p')
+    await drag(page, start, end)
+    await expect(strokes(other)).toHaveCount(1)
+
+    // Ada rubs across its middle: two strokes remain, also for Grace.
+    await page.keyboard.press('e')
+    await expect(tool(page, 'Eraser')).toHaveAttribute('aria-pressed', 'true')
+    await drag(page, { x: 700, y: 600 }, { x: 700, y: 700 })
+    await expect(strokes(page)).toHaveCount(2)
+    await expect(strokes(other)).toHaveCount(2)
+
+    // One undo makes it one stroke again, for both.
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(strokes(page)).toHaveCount(1)
+    await expect(strokes(other)).toHaveCount(1)
+  })
+
   test('ticks of a to-do list from both arrive, and a move does not take one back', async ({
     page,
     other,
