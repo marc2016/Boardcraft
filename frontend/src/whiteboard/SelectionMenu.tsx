@@ -41,6 +41,7 @@ import {
 } from './actions'
 import { selectedLot } from './parking'
 import { useBoard } from './BoardContext'
+import { onApple } from './platform'
 
 const ALIGNMENTS: { edge: AlignEdge; name: string; icon: string }[] = [
   { edge: 'left', name: 'Align left', icon: mdiAlignHorizontalLeft },
@@ -71,11 +72,6 @@ const DISTRIBUTIONS: { axis: Axis; name: string; icon: string }[] = [
     icon: mdiDistributeVerticalCenter,
   },
 ]
-
-/** Apple keyboards name the keys differently. */
-function onApple(): boolean {
-  return /Mac|iPhone|iPad/.test(navigator.userAgent)
-}
 
 /**
  * The menu of the selection, which a right click, a long press or the context-menu key opens where
