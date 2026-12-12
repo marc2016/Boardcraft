@@ -13,6 +13,8 @@ import type {
   ShapeElement,
   TextData,
   TextElement,
+  TopicData,
+  TopicElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
@@ -125,6 +127,27 @@ export function icon(id: string, data: Partial<IconData> = {}): IconElement {
       h: 48,
       icon: 'lightbulb-outline',
       color: 'ink',
+      ...data,
+    },
+  }
+}
+
+/** A topic of a mind map: 100 by 30 at the origin, a centre unless it names a parent. */
+export function topic(id: string, data: Partial<TopicData> = {}): TopicElement {
+  return {
+    id,
+    type: 'topic',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 30,
+      text: id,
+      side: 'right',
+      order: 0,
+      folded: false,
       ...data,
     },
   }

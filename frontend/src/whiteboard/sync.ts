@@ -452,7 +452,7 @@ export class BoardSync implements ChangeListener {
         for (const id of [...this.pending.keys(), ...this.dirty.keys()]) {
           ;(store.get(id) !== undefined ? keep : deletedHere).add(id)
         }
-        for (const element of store.all()) {
+        for (const element of store.everything()) {
           if (store.isInStep(element.id)) {
             keep.add(element.id)
           }

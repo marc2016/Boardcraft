@@ -211,6 +211,39 @@ class ElementCheckTests {
     }
 
     @Test
+    void acceptsATopicOfAMindMap() {
+        Incoming topic = check("topic", "{'x':10,'y':20,'w':120,'h':32,'text':'Food','side':'left','order':1.5,"
+                + "'folded':true,'color':'teal','parent':'5f0c6f3e-8d0e-4c51-9b55-0c4c1f6f2a11','fill':true}");
+
+        assertThat(topic.type()).isEqualTo("topic");
+        assertThat(topic.data().toString()).isEqualTo("{\"x\":10.0,\"y\":20.0,\"w\":120.0,\"h\":32.0,"
+                + "\"text\":\"Food\",\"side\":\"left\",\"order\":1.5,\"folded\":true,\"color\":\"teal\","
+                + "\"parent\":\"5f0c6f3e-8d0e-4c51-9b55-0c4c1f6f2a11\"}");
+    }
+
+    @Test
+    void aCentreTopicHasNoParentAndNoColourNeeded() {
+        Incoming topic = check("topic", "{'x':0,'y':0,'w':80,'h':40,'text':'','side':'right','order':0}");
+
+        assertThat(topic.data().has("parent")).isFalse();
+        assertThat(topic.data().has("color")).isFalse();
+        assertThat(topic.data().get("folded").booleanValue()).isFalse();
+    }
+
+    @Test
+    void refusesATopicWithAWrongField() {
+        String box = "'x':0,'y':0,'w':80,'h':40,'text':'a'";
+        refused("topic", "{" + box + ",'side':'up','order':0}");
+        refused("topic", "{" + box + ",'order':0}");
+        refused("topic", "{" + box + ",'side':'left'}");
+        refused("topic", "{" + box + ",'side':'left','order':'first'}");
+        refused("topic", "{" + box + ",'side':'left','order':1e300}");
+        refused("topic", "{" + box + ",'side':'left','order':0,'color':'yellow-note'}");
+        refused("topic", "{" + box + ",'side':'left','order':0,'parent':'not-an-id'}");
+        refused("topic", "{" + box + ",'side':'left','order':0,'folded':'yes'}");
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");

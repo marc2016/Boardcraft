@@ -2,16 +2,16 @@
 
 ## 1. Topics in the model and on the server
 
-- [ ] 1.1 Add `TopicData` and `TopicElement` to `frontend/src/whiteboard/model.ts` (type `topic`, `parent`, `side`, `order`, `folded`, optional `color`); make topics text boxes that lines attach to (`hasText`, `isBox`, `isAttachable`), give them the shape colours in `colorsFor`, and verify with `npm run typecheck` and the model tests in `model.test.ts`
-- [ ] 1.2 Accept topics in `ElementCheck.java` (box, text, side, order, folded, optional colour, optional parent id unchecked for existence) and verify with new cases in `ElementCheckTests.java`: a valid topic, a centre without parent, an unknown side, a non-finite order, a parent that is not an id, unknown fields dropped
-- [ ] 1.3 Read topics in `sync.ts` like other elements and verify in `sync.test.ts` that a topic sent by the server arrives in the store unchanged
+- [x] 1.1 Add `TopicData` and `TopicElement` to `frontend/src/whiteboard/model.ts` (type `topic`, `parent`, `side`, `order`, `folded`, optional `color`); make topics text boxes that lines attach to (`hasText`, `isBox`, `isAttachable`), give them the shape colours in `colorsFor`, and verify with `npm run typecheck` and the model tests in `model.test.ts`
+- [x] 1.2 Accept topics in `ElementCheck.java` (box, text, side, order, folded, optional colour, optional parent id unchecked for existence) and verify with new cases in `ElementCheckTests.java`: a valid topic, a centre without parent, an unknown side, a non-finite order, a parent that is not an id, unknown fields dropped
+- [x] 1.3 Read topics in `sync.ts` like other elements and verify in `sync.test.ts` that a topic sent by the server arrives in the store unchanged
 
 ## 2. The tree and the layout
 
-- [ ] 2.1 Create `frontend/src/whiteboard/mindmap.ts` with the tree of a map: parent, children in order (ties by id), centre, depth, main topic and branch colour of a topic, treating a missing parent and a cycle (smallest id becomes centre) as a centre; verify with `mindmap.test.ts`
-- [ ] 2.2 Add `layout(topics)` as designed (sides, subtree heights, folded branches count as one box, centre stays) and verify in `mindmap.test.ts` that no two visible topics overlap for generated maps, that it is independent of the order of the input, and that folding closes the gap
-- [ ] 2.3 Add order and colour helpers (insert between siblings, side for a new main topic, first unused branch colour) and the moves of the arrow keys along the tree; verify with `mindmap.test.ts`
-- [ ] 2.4 Add the topic size from its text (largest widths 240 px and 320 px for the centre, measured with `text.ts`) and verify in `mindmap.test.ts` that a short word gives a narrow topic and a long text wraps
+- [x] 2.1 Create `frontend/src/whiteboard/mindmap.ts` with the tree of a map: parent, children in order (ties by id), centre, depth, main topic and branch colour of a topic, treating a missing parent and a cycle (smallest id becomes centre) as a centre; verify with `mindmap.test.ts`
+- [x] 2.2 Add `layout(topics)` as designed (sides, subtree heights, folded branches count as one box, centre stays) and verify in `mindmap.test.ts` that no two visible topics overlap for generated maps, that it is independent of the order of the input, and that folding closes the gap
+- [x] 2.3 Add order and colour helpers (insert between siblings, side for a new main topic, first unused branch colour) and the moves of the arrow keys along the tree; verify with `mindmap.test.ts`
+- [x] 2.4 Add the topic size from its text (largest widths 240 px and 320 px for the centre, measured with `text.ts`) and verify in `mindmap.test.ts` that a short word gives a narrow topic and a long text wraps
 
 ## 3. Drawing topics, lines and folding
 

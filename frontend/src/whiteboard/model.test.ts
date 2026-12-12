@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { icon, shape } from '@/test/elements'
+import { icon, shape, topic } from '@/test/elements'
 
 import { colorDistance, contrast, rgbOf } from './contrast'
 import {
@@ -11,6 +11,10 @@ import {
   SHAPE_COLORS,
   colorsFor,
   fillOpacityOf,
+  hasText,
+  isAttachable,
+  isBox,
+  isTopic,
   paletteEdge,
   shapeBackground,
   shapeTextColor,
@@ -170,5 +174,17 @@ describe('the colours of icons', () => {
     })
     expect(withColor(element, 'yellow').data).toMatchObject({ color: 'yellow' })
     expect(withColor(element, 'turquoise')).toBe(element)
+  })
+})
+
+describe('topics of a mind map', () => {
+  it('carry text, take lines and the colours of shapes', () => {
+    const centre = topic('trip')
+    expect(isTopic(centre)).toBe(true)
+    expect(hasText(centre)).toBe(true)
+    expect(isBox(centre)).toBe(true)
+    expect(isAttachable(centre)).toBe(true)
+    expect(colorsFor('topic')).toEqual(Object.keys(SHAPE_COLORS))
+    expect(withColor(centre, 'teal')).toMatchObject({ data: { color: 'teal' } })
   })
 })
