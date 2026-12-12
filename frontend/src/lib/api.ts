@@ -363,6 +363,34 @@ export function fetchAccounts(signal?: AbortSignal) {
   return request<AccountRow[]>('GET', '/api/admin/accounts', { signal })
 }
 
+/** One thing an administrator did. Names are as they were at the time. */
+export interface AdminLogEntry {
+  id: number
+  at: string
+  actorId: string | null
+  actorName: string
+  action:
+    | 'disabled'
+    | 'enabled'
+    | 'made_admin'
+    | 'removed_admin'
+    | 'reset_link'
+    | 'deleted'
+    | 'settings'
+  targetId: string | null
+  targetName: string | null
+  details: Record<string, unknown>
+}
+
+/** The log, newest first: entries older than `before` (an id), or the newest. */
+export function fetchAdminLog(before?: number, signal?: AbortSignal) {
+  return request<AdminLogEntry[]>(
+    'GET',
+    `/api/admin/log?limit=50${before === undefined ? '' : `&before=${before}`}`,
+    { signal },
+  )
+}
+
 export function createPasswordResetLink(accountId: string) {
   return request<ResetLink>(
     'POST',
@@ -553,6 +581,15 @@ export function uploadBoardImage(boardId: string, file: Blob) {
   return request<UploadedImage>('POST', `/api/boards/${boardId}/images`, {
     raw: file,
   })
+}
+
+/** Copies images of other boards to this one, for pasted elements; the new id of each, by its old id. */
+export function copyBoardImages(boardId: string, images: readonly string[]) {
+  return request<{ images: Record<string, string> }>(
+    'POST',
+    `/api/boards/${boardId}/images/copies`,
+    { body: { images } },
+  )
 }
 
 /** A video as the server found it from a link: what a video element is made of. */

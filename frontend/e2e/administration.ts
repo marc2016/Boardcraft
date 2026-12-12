@@ -56,6 +56,32 @@ export async function mockAdministration(page: Page) {
   const changes: string[] = []
 
   let settings = { registrationOpen: true, noteSize: 144 }
+  await page.route(/\/api\/admin\/log(\?.*)?$/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 2,
+          at: '2026-12-12T20:00:00Z',
+          actorId: 'admin',
+          actorName: 'Ada Lovelace (ada@example.com)',
+          action: 'deleted',
+          targetId: 'grace',
+          targetName: 'Grace Hopper (grace@example.com)',
+          details: { boards: 2, choice: 'transfer' },
+        },
+        {
+          id: 1,
+          at: '2026-12-12T19:00:00Z',
+          actorId: 'admin',
+          actorName: 'Ada Lovelace (ada@example.com)',
+          action: 'settings',
+          targetId: null,
+          targetName: null,
+          details: { registrationOpen: false },
+        },
+      ],
+    }),
+  )
   await page.route('**/api/admin/settings', (route) => {
     const request = route.request()
     if (request.method() === 'PUT') {

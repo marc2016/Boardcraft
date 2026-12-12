@@ -202,6 +202,18 @@ export interface ChangeListener {
   /** A step is complete: what is waiting should go out now. */
   committed(): void
   selected(ids: readonly string[]): void
+  /** The part of the board the person sees changed. */
+  viewChanged?(view: SharedView): void
+  /** The person started or stopped following someone's view. */
+  follows?(id: string, on: boolean): void
+}
+
+/** The part of the board a person sees: its middle and its size, in board units. */
+export interface SharedView {
+  x: number
+  y: number
+  w: number
+  h: number
 }
 
 export class BoardStore {
@@ -302,6 +314,12 @@ export class BoardStore {
   me: Person | null = null
   people: readonly Person[] = []
   cursors: ReadonlyMap<string, Cursor> = new Map()
+  /** What the others see, by connection, as far as they told. */
+  views: ReadonlyMap<string, SharedView> = new Map()
+  /** The connection whose view this person follows, or null. */
+  following: string | null = null
+  /** The connections that follow this person's view. */
+  followers: ReadonlySet<string> = new Set()
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
@@ -1541,12 +1559,104 @@ export class BoardStore {
     }
   }
 
-  setView(view: View) {
+  setView(view: View, { followed = false }: { followed?: boolean } = {}) {
+    // Moving the view oneself ends following someone else's.
+    if (!followed && this.following !== null) {
+      this.stopFollowing()
+    }
     this.view = {
       ...view,
       zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom)),
     }
+    this.listener?.viewChanged?.(this.sharedView())
     this.notify()
+  }
+
+  /** The part of the board this person sees, as the others are told. */
+  sharedView(): SharedView {
+    const w = window.innerWidth / this.view.zoom
+    const h = window.innerHeight / this.view.zoom
+    const corner = this.toBoard({ x: 0, y: 0 })
+    return { x: corner.x + w / 2, y: corner.y + h / 2, w, h }
+  }
+
+  /** Starts following the view of the person on connection `id`. */
+  follow(id: string) {
+    if (id === this.me?.id || !this.people.some((person) => person.id === id)) {
+      return
+    }
+    if (this.following !== null && this.following !== id) {
+      this.listener?.follows?.(this.following, false)
+    }
+    this.following = id
+    this.listener?.follows?.(id, true)
+    const known = this.views.get(id)
+    if (known !== undefined) {
+      this.showView(known)
+    }
+    this.notify()
+  }
+
+  stopFollowing() {
+    if (this.following === null) {
+      return
+    }
+    const id = this.following
+    this.following = null
+    this.listener?.follows?.(id, false)
+    const name = this.people.find((person) => person.id === id)?.name
+    if (name !== undefined) {
+      this.announce(`Stopped following ${name}.`)
+    }
+    this.notify()
+  }
+
+  /** Someone told what they see. */
+  viewOf(id: string, view: SharedView) {
+    const views = new Map(this.views)
+    views.set(id, view)
+    this.views = views
+    if (this.following === id) {
+      this.showView(view)
+    }
+  }
+
+  /** Someone started or stopped following this person. */
+  followedBy(id: string, on: boolean) {
+    const followers = new Set(this.followers)
+    if (on) {
+      followers.add(id)
+    } else {
+      followers.delete(id)
+    }
+    this.followers = followers
+    const name = this.people.find((person) => person.id === id)?.name
+    if (on) {
+      this.listener?.viewChanged?.(this.sharedView())
+      if (name !== undefined) {
+        this.announce(`${name} follows your view.`)
+      }
+    }
+    this.notify()
+  }
+
+  /** Shows what someone else sees: the same middle, zoomed so that all of it fits. */
+  private showView(view: SharedView) {
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(
+        MIN_ZOOM,
+        Math.min(window.innerWidth / view.w, window.innerHeight / view.h),
+      ),
+    )
+    this.setView(
+      {
+        zoom,
+        x: window.innerWidth / 2 - view.x * zoom,
+        y: window.innerHeight / 2 - view.y * zoom,
+      },
+      { followed: true },
+    )
   }
 
   panBy(dx: number, dy: number) {
@@ -1619,7 +1729,18 @@ export class BoardStore {
   }
 
   personLeft(id: string) {
+    if (this.following === id) {
+      this.stopFollowing()
+    }
     this.people = this.people.filter((person) => person.id !== id)
+    const views = new Map(this.views)
+    views.delete(id)
+    this.views = views
+    if (this.followers.has(id)) {
+      const followers = new Set(this.followers)
+      followers.delete(id)
+      this.followers = followers
+    }
     // What they moved and did not store goes back to how it is stored.
     const theirs = this.moved.get(id)
     this.moved.delete(id)

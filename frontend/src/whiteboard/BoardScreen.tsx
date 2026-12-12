@@ -24,7 +24,16 @@ import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
 import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
+import { FollowFrame } from './FollowFrame'
 import { HistoryIsland } from './HistoryIsland'
+import {
+  ELEMENTS_TYPE,
+  copiedSelection,
+  cutSelection,
+  pasteElements,
+  plainTextOf,
+  readCopied,
+} from './clipboard'
 import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
@@ -45,6 +54,24 @@ import { VideoDialog } from './VideoDialog'
 import { pastedVideoLink, placeVideo } from './videos'
 
 /** Whether something takes typed text, where pasting belongs to it. */
+/** Where pasted elements go: where the pointer was last, if that is in view, else the middle of the window. */
+function pasteTarget(store: BoardStore) {
+  const pointer = store.lastPointer
+  if (pointer !== null) {
+    const corner = store.toBoard({ x: 0, y: 0 })
+    const far = store.toBoard({ x: window.innerWidth, y: window.innerHeight })
+    if (
+      pointer.x >= corner.x &&
+      pointer.x <= far.x &&
+      pointer.y >= corner.y &&
+      pointer.y <= far.y
+    ) {
+      return pointer
+    }
+  }
+  return viewCenter(store)
+}
+
 function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -264,15 +291,21 @@ function Screen({ onGone }: { onGone: () => void }) {
   // An image in the clipboard goes onto the board, unless a text is being typed; so does a link to a video.
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      if (
-        !(canPlaceImages || canPlaceVideos) ||
-        store.editing !== null ||
-        typing(event.target)
-      ) {
+      if (store.editing !== null || typing(event.target)) {
         return
       }
       const data = event.clipboardData
       if (data === null) {
+        return
+      }
+      // Elements copied on a board, this one or another.
+      const copied = readCopied(data.getData(ELEMENTS_TYPE))
+      if (copied !== null) {
+        event.preventDefault()
+        void pasteElements(store, boardId, copied, pasteTarget(store))
+        return
+      }
+      if (!(canPlaceImages || canPlaceVideos)) {
         return
       }
       const link = canPlaceVideos ? pastedVideoLink(data) : null
@@ -303,6 +336,45 @@ function Screen({ onGone }: { onGone: () => void }) {
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
   })
+
+  // Copy and cut put the selected elements on the clipboard, for this board or another.
+  useEffect(() => {
+    function onCopy(event: ClipboardEvent, cut: boolean) {
+      if (
+        store.editing !== null ||
+        typing(event.target) ||
+        event.clipboardData === null ||
+        // Text marked on the page is copied as text.
+        (window.getSelection()?.toString() ?? '') !== ''
+      ) {
+        return
+      }
+      const copied = copiedSelection(store, boardId)
+      if (copied === null) {
+        return
+      }
+      event.preventDefault()
+      event.clipboardData.setData(ELEMENTS_TYPE, JSON.stringify(copied))
+      event.clipboardData.setData('text/plain', plainTextOf(copied.elements))
+      if (cut && store.canEdit) {
+        cutSelection(store)
+      } else {
+        store.announce(
+          copied.elements.length === 1
+            ? 'Copied 1 element.'
+            : `Copied ${copied.elements.length} elements.`,
+        )
+      }
+    }
+    const onCopyEvent = (event: ClipboardEvent) => onCopy(event, false)
+    const onCutEvent = (event: ClipboardEvent) => onCopy(event, true)
+    document.addEventListener('copy', onCopyEvent)
+    document.addEventListener('cut', onCutEvent)
+    return () => {
+      document.removeEventListener('copy', onCopyEvent)
+      document.removeEventListener('cut', onCutEvent)
+    }
+  }, [store, boardId])
 
   function onDragOver(event: DragEvent) {
     if (canPlaceImages && event.dataTransfer.types.includes('Files')) {
@@ -404,6 +476,7 @@ function Screen({ onGone }: { onGone: () => void }) {
         onShare={(opener) => setDialog({ kind: 'settings', opener })}
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
+      <FollowFrame />
       {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <Toolbar

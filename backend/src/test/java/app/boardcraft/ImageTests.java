@@ -178,6 +178,37 @@ class ImageTests extends IntegrationTest {
     }
 
     @Test
+    void imagesOfOtherBoardsAreCopiedForPasting() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String from = createBoard(ada, "From");
+        String to = shared(ada, "grace@example.com", "editor");
+        String mine = upload(ada, from);
+        String already = upload(ada, to);
+
+        Browser.Response copied = ada.post("/api/boards/" + to + "/images/copies",
+                Map.of("images", List.of(mine, already)));
+
+        assertThat(copied.status()).isEqualTo(200);
+        String copy = copied.read("$.images['" + mine + "']");
+        assertThat(copy).isNotEqualTo(mine);
+        assertThat(copied.<String>read("$.images['" + already + "']")).isEqualTo(already);
+        assertThat(grace.getBytes("/api/images/" + copy).body()).isEqualTo(ada.getBytes("/api/images/" + mine).body());
+        Socket tab = ada.socket(to);
+        tab.next("init");
+        tab.put(imageElement(UUID.randomUUID().toString(), copy, "pasted.png"));
+        assertThat(tab.next("elements")).isNotNull();
+
+        // Grace may edit the target, but cannot see Ada's other board.
+        Browser.Response refused = grace.post("/api/boards/" + to + "/images/copies",
+                Map.of("images", List.of(mine)));
+        assertThat(refused.status()).isEqualTo(404);
+        // Nobody copies onto a board they cannot edit.
+        assertThat(grace.post("/api/boards/" + from + "/images/copies", Map.of("images", List.of(already)))
+            .status()).isEqualTo(404);
+    }
+
+    @Test
     void anImageNeverPlacedIsRemovedAfterADay() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Pictures");

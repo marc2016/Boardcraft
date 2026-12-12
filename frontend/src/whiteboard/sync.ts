@@ -31,6 +31,7 @@ import type {
   ChangeListener,
   OwnParking,
   Person,
+  SharedView,
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
 import type { TodoOp } from './todo'
@@ -135,6 +136,8 @@ type ServerMessage =
   | ({ type: 'joined' } & Person)
   | { type: 'left'; id: string }
   | { type: 'cursor'; id: string; x: number; y: number }
+  | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
+  | { type: 'followed'; by: string; on: boolean }
   | { type: 'selection'; id: string; ids: string[] }
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
@@ -239,6 +242,9 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  private viewTimer: ReturnType<typeof setTimeout> | undefined
+  private view: SharedView | null = null
+  private viewSentAt = 0
   private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
@@ -273,6 +279,7 @@ export class BoardSync implements ChangeListener {
     clearTimeout(this.typedTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.cursorTimer)
+    clearTimeout(this.viewTimer)
     clearInterval(this.pingTimer)
     if (this.store.listener === this) {
       this.store.listener = null
@@ -524,6 +531,31 @@ export class BoardSync implements ChangeListener {
     } else {
       this.cursorTimer ??= setTimeout(() => this.sendCursor(), wait)
     }
+  }
+
+  /** What the person sees. Sent at most 20 times a second, the last one always. */
+  viewChanged(view: SharedView) {
+    this.view = view
+    const wait = this.viewSentAt + SEND_EVERY - Date.now()
+    if (wait <= 0) {
+      this.sendView()
+    } else {
+      this.viewTimer ??= setTimeout(() => this.sendView(), wait)
+    }
+  }
+
+  private sendView() {
+    clearTimeout(this.viewTimer)
+    this.viewTimer = undefined
+    if (this.view !== null) {
+      this.viewSentAt = Date.now()
+      this.sendNow({ type: 'view', ...this.view })
+      this.view = null
+    }
+  }
+
+  follows(id: string, on: boolean) {
+    this.sendNow({ type: 'follow', id, on })
   }
 
   private sendCursor() {
@@ -952,6 +984,17 @@ export class BoardSync implements ChangeListener {
         break
       case 'selection':
         store.remoteSelected(message.id, message.ids)
+        break
+      case 'view':
+        store.viewOf(message.id, {
+          x: message.x,
+          y: message.y,
+          w: message.w,
+          h: message.h,
+        })
+        break
+      case 'followed':
+        store.followedBy(message.by, message.on)
         break
       case 'board':
         store.setBoard(message.name, message.background)

@@ -397,6 +397,36 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void viewsArePassedOnAndFollowingIsToldToTheOneFollowed() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "viewer");
+        Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
+        Socket gracesTab = grace.socket(board);
+        String gracesId = JsonPath.read(gracesTab.next("init"), "$.you.id");
+        adasTab.next("joined");
+
+        adasTab.send("view", Map.of("x", 10.5, "y", -20, "w", 1440, "h", 900));
+        String view = gracesTab.next("view");
+        assertThat(JsonPath.<String>read(view, "$.id")).isEqualTo(adasId);
+        assertThat(JsonPath.<Double>read(view, "$.x")).isEqualTo(10.5);
+        assertThat(JsonPath.<Double>read(view, "$.w")).isEqualTo(1440.0);
+        assertThat(adasTab.receives("view", A_MOMENT)).isFalse();
+
+        // Nonsense is dropped.
+        adasTab.send("view", Map.of("x", 0, "y", 0, "w", -1, "h", 900));
+        assertThat(gracesTab.receives("view", A_MOMENT)).isFalse();
+
+        gracesTab.send("follow", Map.of("id", adasId, "on", true));
+        String followed = adasTab.next("followed");
+        assertThat(JsonPath.<String>read(followed, "$.by")).isEqualTo(gracesId);
+        assertThat(JsonPath.<Boolean>read(followed, "$.on")).isTrue();
+        gracesTab.send("follow", Map.of("id", "somebody else", "on", true));
+        assertThat(adasTab.receives("followed", A_MOMENT)).isFalse();
+    }
+
+    @Test
     void movesDuringAGesturePassOnAndAreNotStored() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

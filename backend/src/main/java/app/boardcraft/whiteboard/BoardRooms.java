@@ -322,6 +322,8 @@ public class BoardRooms {
                 case "delete" -> delete(room, connection, seq, message.get("ids"));
                 case "move" -> move(room, connection, message.get("elements"));
                 case "cursor" -> cursor(room, connection, message);
+                case "view" -> view(room, connection, message);
+                case "follow" -> follow(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
                 case "park" -> park(room, connection, seq, message);
@@ -1214,6 +1216,47 @@ public class BoardRooms {
         }
         sendToOthers(room, connection,
                 message("cursor").put("id", connection.id).put("x", x.doubleValue()).put("y", y.doubleValue()));
+    }
+
+    /** The largest side of a shared view, in board units: far beyond any zoom the web app allows. */
+    private static final double MAX_VIEW_SIDE = 1e7;
+
+    /**
+     * The part of the board a person sees: its middle and its size in board units.
+     * Passed on to the others, so that they can follow it.
+     */
+    private void view(Room room, Connection connection, JsonNode message) {
+        double[] values = new double[4];
+        String[] names = { "x", "y", "w", "h" };
+        for (int i = 0; i < names.length; i++) {
+            JsonNode value = message.get(names[i]);
+            if (value == null || !value.isNumber() || !Double.isFinite(value.doubleValue())) {
+                return;
+            }
+            values[i] = value.doubleValue();
+        }
+        if (values[2] <= 0 || values[3] <= 0 || values[2] > MAX_VIEW_SIDE || values[3] > MAX_VIEW_SIDE) {
+            return;
+        }
+        sendToOthers(room, connection, message("view").put("id", connection.id)
+            .put("x", values[0])
+            .put("y", values[1])
+            .put("w", values[2])
+            .put("h", values[3]));
+    }
+
+    /** Tells a person that someone started or stopped following their view. */
+    private void follow(Room room, Connection connection, JsonNode message) {
+        String target = string(message.get("id"));
+        JsonNode on = message.get("on");
+        if (on == null || !on.isBoolean()) {
+            return;
+        }
+        room.connections.stream()
+            .filter((other) -> other != connection && other.id.equals(target))
+            .findFirst()
+            .ifPresent((other) -> send(other,
+                    message("followed").put("by", connection.id).put("on", on.booleanValue())));
     }
 
     private void selection(Room room, Connection connection, JsonNode list) {

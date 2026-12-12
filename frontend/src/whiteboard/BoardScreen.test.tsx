@@ -1723,6 +1723,47 @@ describe('other people on the board', () => {
     ).toEqual(['Ada Lovelace (you)', 'Grace Hopper'])
   })
 
+  it('can be followed: the view moves with theirs until the person moves it or stops', async () => {
+    await openBoard('owner', note('a'))
+    const grace = joins('grace', 'Grace Hopper')
+    const mine = boardServer.sockets[0]
+    const graceId = grace.person!.id
+
+    act(() => {
+      grace.send(
+        JSON.stringify({ type: 'view', x: 2000, y: 1000, w: 512, h: 384 }),
+      )
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Follow Grace Hopper' }),
+    )
+
+    expect(mine.sentOf('follow')).toEqual([
+      { type: 'follow', id: graceId, on: true },
+    ])
+    expect(
+      screen.getByRole('button', { name: 'Follow Grace Hopper' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Following Grace Hopper')).toBeInTheDocument()
+    // Twice the zoom: Grace sees a quarter of what fits here. The view goes out throttled.
+    await waitFor(() =>
+      expect(mine.sentOf('view').at(-1)).toMatchObject({
+        x: 2000,
+        y: 1000,
+        w: 512,
+        h: 384,
+      }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(screen.queryByText('Following Grace Hopper')).toBeNull()
+    expect(mine.sentOf('follow').at(-1)).toEqual({
+      type: 'follow',
+      id: graceId,
+      on: false,
+    })
+  })
+
   it('show their pointer with their name and what they selected', async () => {
     await openBoard('owner', note('a'))
     const grace = joins('grace', 'Grace Hopper')
@@ -3651,7 +3692,7 @@ describe('images', () => {
       ),
     ).not.toBeInTheDocument()
     fireEvent.paste(document.body, {
-      clipboardData: { files: [png()], items: [] },
+      clipboardData: { getData: () => '', files: [png()], items: [] },
     })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
@@ -3665,6 +3706,7 @@ describe('images', () => {
 
     fireEvent.paste(document.body, {
       clipboardData: {
+        getData: () => '',
         files: [],
         items: [{ kind: 'file', type: 'image/png', getAsFile: () => png('') }],
       },
@@ -3683,7 +3725,11 @@ describe('images', () => {
     await openBoard()
 
     fireEvent.paste(document.body, {
-      clipboardData: { files: [png('a.png'), png('b.png')], items: [] },
+      clipboardData: {
+        getData: () => '',
+        files: [png('a.png'), png('b.png')],
+        items: [],
+      },
     })
 
     await waitFor(() => expect(placedImages()).toHaveLength(2))
@@ -3700,7 +3746,9 @@ describe('images', () => {
     fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
     const field = await screen.findByRole('textbox')
 
-    fireEvent.paste(field, { clipboardData: { files: [png()], items: [] } })
+    fireEvent.paste(field, {
+      clipboardData: { getData: () => '', files: [png()], items: [] },
+    })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
     expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
@@ -3714,6 +3762,7 @@ describe('images', () => {
 
     fireEvent.paste(document.body, {
       clipboardData: {
+        getData: () => '',
         files: [],
         items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }],
       },
