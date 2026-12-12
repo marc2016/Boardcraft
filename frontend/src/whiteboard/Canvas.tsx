@@ -123,6 +123,7 @@ import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { TimerControls } from './TimerControls'
 import { LockBadges } from './LockBadges'
+import { CommentBadges } from './CommentBadges'
 import { VideoPlayers } from './VideoPlayers'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
@@ -2610,6 +2611,7 @@ export function Canvas() {
       <TimerControls />
       <VideoPlayers />
       <LockBadges hovered={hovered} />
+      <CommentBadges />
       <ParkingLots />
       <InboxOverlays />
       <RemoteCursors />

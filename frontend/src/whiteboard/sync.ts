@@ -17,8 +17,10 @@ import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
 import type { InboxDuration } from './inbox'
+import { COMMENT_REFUSALS, type BoardComment } from './comments'
 import {
   isReaction,
+  newId,
   type Background,
   type BoardElement,
   type Parked,
@@ -92,6 +94,8 @@ type ServerMessage =
       people: Person[]
       /** Missing from a server before reactions. */
       reactions?: WireReaction[]
+      /** Missing from a server before comments. */
+      comments?: BoardComment[]
       /** Missing from a server before parking lots. */
       parkings?: WireLot[]
       /** The server's time and the board's timer; missing from a server before timers. */
@@ -129,6 +133,13 @@ type ServerMessage =
       timer: BoardTimer | null
     }
   | { type: 'reactions'; by: string; seq?: number; reactions: WireReaction[] }
+  | {
+      type: 'comments'
+      by: string
+      seq?: number
+      elements: string[]
+      comments: BoardComment[]
+    }
   | { type: 'parking'; by: string; seq?: number; lots: WireLot[] }
   | { type: 'parkings'; parkings: WireLot[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
@@ -252,6 +263,8 @@ export class BoardSync implements ChangeListener {
   private videoCommands = new Set<number>()
   /** The seqs of inbox commands on their way, to tell their refusal from that of a change. */
   private inboxCommands = new Set<number>()
+  /** Comments written or deleted whose answer has not come yet. */
+  private commentCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
   private pingsSent: number[] = []
 
@@ -377,6 +390,31 @@ export class BoardSync implements ChangeListener {
     const seq = ++this.seq
     this.inboxCommands.add(seq)
     this.socket.send(JSON.stringify({ type: 'inbox', seq, element, open }))
+  }
+
+  /** Writes a comment on an element. @return whether it went out */
+  comment(element: string, text: string): boolean {
+    return this.sendComment({ type: 'comment', element, id: newId(), text })
+  }
+
+  /** Deletes a comment. @return whether it went out */
+  uncomment(id: string): boolean {
+    return this.sendComment({ type: 'uncomment', id })
+  }
+
+  private sendComment(command: object): boolean {
+    if (!this.ready || this.socket === null) {
+      this.store.announce(
+        'Comments can be written and deleted when the board is connected.',
+      )
+      return false
+    }
+    // What waits for its turn goes first, so that a comment never overtakes its element.
+    this.flush()
+    const seq = ++this.seq
+    this.commentCommands.add(seq)
+    this.socket.send(JSON.stringify({ ...command, seq }))
+    return true
   }
 
   reacted(element: string, emoji: Reaction, on: boolean) {
@@ -726,6 +764,7 @@ export class BoardSync implements ChangeListener {
     this.ready = false
     this.timerCommands.clear()
     this.inboxCommands.clear()
+    this.commentCommands.clear()
     this.pingsSent = []
     this.socket = null
     clearInterval(this.pingTimer)
@@ -783,6 +822,7 @@ export class BoardSync implements ChangeListener {
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(message.you, message.people)
         store.reset(message.elements.map(fromWire), keep, deletedHere)
+        store.resetComments(message.comments ?? [])
         store.resetReactions(
           (message.reactions ?? []).flatMap((reaction) =>
             isReaction(reaction.emoji)
@@ -879,6 +919,12 @@ export class BoardSync implements ChangeListener {
           }
         })
         break
+      case 'comments':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.commentCommands.delete(message.seq)
+        }
+        store.applyComments(message.elements, message.comments)
+        break
       case 'reactions': {
         if (message.by === store.me?.id && message.seq !== undefined) {
           while (this.outbox.length > 0 && this.outbox[0].seq <= message.seq) {
@@ -943,6 +989,15 @@ export class BoardSync implements ChangeListener {
         ) {
           // Not a change of the board either: the video stays as the server last said.
           store.setTimerNotice('The video could not be controlled.')
+          break
+        }
+        if (
+          message.seq !== undefined &&
+          this.commentCommands.delete(message.seq)
+        ) {
+          store.announce(
+            COMMENT_REFUSALS[message.code] ?? 'The comment could not be saved.',
+          )
           break
         }
         if (
