@@ -87,9 +87,17 @@ async function commandsOf(page: Page): Promise<string[]> {
       )
 }
 
+/** Where the player of the page is, in seconds, or -1 while it has not loaded yet. */
 async function timeOf(page: Page): Promise<number> {
-  const text = await playerFrame(page)!.locator('#state').textContent()
-  return Number(text!.split(' ')[1])
+  const frame = playerFrame(page)
+  if (frame === undefined) {
+    return -1
+  }
+  const text = await frame
+    .locator('#state')
+    .textContent({ timeout: 1000 })
+    .catch(() => null)
+  return text === null ? -1 : Number(text.split(' ')[1])
 }
 
 const players = (page: Page) => page.locator('iframe[data-player-of]')
