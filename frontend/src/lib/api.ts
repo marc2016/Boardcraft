@@ -18,6 +18,8 @@ export interface Account {
   admin: boolean
   hasPassword: boolean
   oidcConnected: boolean
+  /** The address of the profile picture, or null without one. */
+  picture: string | null
 }
 
 /** Who is signed in, if anyone, and which optional parts this instance offers. */
@@ -509,6 +511,8 @@ export interface Member {
   /** Only the owner of the board learns the addresses. */
   email: string | null
   role: Role
+  /** The address of their profile picture, or null without one. */
+  picture?: string | null
 }
 
 export interface InviteLink {
@@ -646,6 +650,20 @@ export function deleteBoardForGood(id: string) {
   return request<void>('DELETE', `/api/boards/trash/${id}`)
 }
 
+/** Where the board can be downloaded as a file that can be imported again. */
+export function boardFileAddress(boardId: string) {
+  return `/api/boards/${boardId}/export`
+}
+
+/** A new board from a file exported from Boardcraft, and how many of its elements were left out. */
+export function importBoard(file: File) {
+  return request<{ board: Board; skipped: number }>(
+    'POST',
+    '/api/boards/import',
+    { raw: new Blob([file], { type: 'application/zip' }) },
+  )
+}
+
 /** Which buttons a person keeps in the toolbar of boards; null for the default bar. */
 export async function fetchToolbarLayout() {
   return (
@@ -669,6 +687,15 @@ export function saveToolbarLayout(layout: {
 
 export function resetToolbarLayout() {
   return request<void>('DELETE', '/api/account/toolbar')
+}
+
+/** Sets the profile picture, already cropped to a square. */
+export function setProfilePicture(picture: Blob) {
+  return request<Account>('PUT', '/api/account/picture', { raw: picture })
+}
+
+export function removeProfilePicture() {
+  return request<Account>('DELETE', '/api/account/picture')
 }
 
 export function addMember(

@@ -969,6 +969,7 @@ export class BoardSync implements ChangeListener {
           id: message.id,
           accountId: message.accountId,
           name: message.name,
+          picture: message.picture ?? null,
           color: message.color,
         })
         break

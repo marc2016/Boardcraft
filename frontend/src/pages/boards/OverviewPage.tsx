@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   mdiChevronRight,
   mdiFolderPlusOutline,
   mdiMagnify,
   mdiPlus,
+  mdiTrayArrowUp,
 } from '@mdi/js'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 
 import { useAccount } from '@/auth/AuthContext'
 import type { BoardAction } from '@/boards/BoardMenu'
@@ -32,6 +33,7 @@ import {
   deleteFolder,
   duplicateBoard,
   fileBoard,
+  importBoard,
   publishTemplate,
   removeMember,
   renameBoard,
@@ -96,7 +98,27 @@ export default function OverviewPage({ view }: { view: View }) {
   const [query, setQuery] = useState('')
   const [request, setRequest] = useState<Request | null>(null)
   const duplicating = useAction()
+  const importing = useAction()
+  // A board imported with elements left out, until the person has read why.
+  const [imported, setImported] = useState<{
+    board: Board
+    skipped: number
+  } | null>(null)
+  const importInput = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
   const backToTop = useBoardDrop(null)
+
+  function importFile(file: File) {
+    void importing.run(async () => {
+      const { board, skipped } = await importBoard(file)
+      await reload()
+      if (skipped === 0) {
+        navigate(`/b/${board.id}`)
+      } else {
+        setImported({ board, skipped })
+      }
+    })
+  }
 
   const overview = state.status === 'ready' ? state.overview : null
   const folder =
@@ -175,6 +197,33 @@ export default function OverviewPage({ view }: { view: View }) {
           />
         </div>
         {view === 'all' && (
+          <>
+            <Button
+              variant="outline"
+              disabled={importing.pending}
+              aria-busy={importing.pending || undefined}
+              onClick={() => importInput.current?.click()}
+            >
+              <Icon path={mdiTrayArrowUp} />
+              Import board
+            </Button>
+            <input
+              ref={importInput}
+              type="file"
+              accept=".boardcraft,application/zip"
+              hidden
+              data-slot="board-file-input"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (file) {
+                  importFile(file)
+                }
+              }}
+            />
+          </>
+        )}
+        {view === 'all' && (
           <Button
             variant="outline"
             onClick={(event) =>
@@ -211,6 +260,19 @@ export default function OverviewPage({ view }: { view: View }) {
         </div>
       )}
 
+      {importing.error && (
+        <Alert variant="destructive">{importing.error}</Alert>
+      )}
+      {imported && (
+        <Alert>
+          “{imported.board.name}” was imported.{' '}
+          {imported.skipped === 1
+            ? '1 element was'
+            : `${imported.skipped} elements were`}{' '}
+          left out because this version of Boardcraft does not know them.{' '}
+          <TextLink to={`/b/${imported.board.id}`}>Open the board</TextLink>
+        </Alert>
+      )}
       {duplicating.error && (
         <Alert variant="destructive">{duplicating.error}</Alert>
       )}

@@ -32,6 +32,7 @@ export const ada = {
   admin: false,
   hasPassword: true,
   oidcConnected: false,
+  picture: null as string | null,
 }
 
 export const grace = {
