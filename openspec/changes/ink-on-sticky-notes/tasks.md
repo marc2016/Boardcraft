@@ -38,9 +38,9 @@
 
 ## 7. Live and integration checks
 
-- [ ] 7.1 Add a `sync.test.ts` or e2e `collaboration.spec.ts` check that another person sees a note's ink move, be duplicated and be deleted with the note, and that a stroke whose note was deleted meanwhile shows as a free stroke; verify it passes
-- [ ] 7.2 Mention in the README, next to the pen, that writing on a sticky note stays on the note; verify the sentence is there
-- [ ] 7.3 Run `scripts/check-openspec-issues.sh`, the frontend unit tests, lint and type check, and the backend tests; verify all pass
+- [x] 7.1 Add a `sync.test.ts` or e2e `collaboration.spec.ts` check that another person sees a note's ink move, be duplicated and be deleted with the note, and that a stroke whose note was deleted meanwhile shows as a free stroke; verify it passes
+- [x] 7.2 Mention in the README, next to the pen, that writing on a sticky note stays on the note; verify the sentence is there
+- [x] 7.3 Run `scripts/check-openspec-issues.sh`, the frontend unit tests, lint and type check, and the backend tests; verify all pass
 
 ## Workflow follow-up
 
