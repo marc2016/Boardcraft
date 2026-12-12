@@ -459,6 +459,21 @@ final class ElementCheck {
         // A highlighter stroke is drawn see-through. Strokes from before it existed have no flag.
         JsonNode highlight = data.get("highlight");
         clean.put("highlight", highlight != null && !highlight.isNull() && bool(highlight));
+        // How hard a stylus pressed at each point, from 0 to 1. Strokes of a mouse or a finger have none.
+        JsonNode pressures = data.get("pressures");
+        if (pressures != null && !pressures.isNull()) {
+            if (!pressures.isArray() || pressures.size() * 2 != points.size()) {
+                throw invalid();
+            }
+            ArrayNode cleanPressures = clean.putArray("pressures");
+            for (JsonNode pressure : pressures) {
+                double value = number(pressure, 1);
+                if (value < 0) {
+                    throw invalid();
+                }
+                cleanPressures.add(value);
+            }
+        }
         // The sticky note the stroke was drawn on. Whether it exists is not checked, as for the
         // ends of lines: a deletion and a new stroke can cross, and a stroke without its note is free.
         JsonNode note = data.get("note");

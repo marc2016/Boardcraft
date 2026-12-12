@@ -7,6 +7,8 @@ import {
   headShape,
   pathLength,
   trimmedPath,
+  hasPressures,
+  strokeOutline,
   strokePath,
   textLayout,
   type TextLayout,
@@ -767,7 +769,19 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     case 'pen': {
-      const { points, color, width, highlight } = element.data
+      const { points, color, width, highlight, pressures } = element.data
+      if (pressures !== undefined && hasPressures(element.data)) {
+        return (
+          <path
+            data-element={elementId}
+            data-type="pen"
+            data-pressure=""
+            d={strokeOutline(points, pressures, width)}
+            fill={INK_COLORS[color].stroke}
+            fillOpacity={highlight === true ? HIGHLIGHT_OPACITY : undefined}
+          />
+        )
+      }
       return (
         <path
           data-element={elementId}

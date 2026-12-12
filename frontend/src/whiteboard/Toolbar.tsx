@@ -17,6 +17,7 @@ import {
   mdiEmoticonHappyOutline,
   mdiFormatText,
   mdiGraphOutline,
+  mdiHandBackRightOffOutline,
   mdiHandBackRightOutline,
   mdiFilmstrip,
   mdiImageOutline,
@@ -448,35 +449,56 @@ export function Toolbar({
             ))}
           </div>
           <IslandDivider vertical={!upright} />
-          <div
-            role="group"
-            aria-label="Width of the pen"
-            className={cn('flex gap-0.5', upright && 'flex-col')}
-          >
-            {(Object.keys(PEN_WIDTHS) as PenWidth[]).map((width) => (
-              <Choice
-                key={width}
-                name={PEN_WIDTH_NAMES[width]}
-                chosen={store.penStyle.width === width}
-                onChoose={() => store.setPenStyle({ width })}
-              >
-                <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                  <line
-                    x1="4"
-                    y1="16"
-                    x2="16"
-                    y2="4"
-                    stroke={INK_COLORS[store.penStyle.color].stroke}
-                    strokeOpacity={
-                      width === 'highlighter' ? HIGHLIGHT_OPACITY : undefined
-                    }
-                    // A little thinner than drawn, so that the widest still fits.
-                    strokeWidth={Math.min(PEN_WIDTHS[width], 8)}
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </Choice>
-            ))}
+          {/* The widths, and the switch for a stylus beside them, so that the flyout keeps two rows. */}
+          <div className={cn('flex gap-0.5', upright && 'flex-col')}>
+            <div
+              role="group"
+              aria-label="Width of the pen"
+              className={cn('flex gap-0.5', upright && 'flex-col')}
+            >
+              {(Object.keys(PEN_WIDTHS) as PenWidth[]).map((width) => (
+                <Choice
+                  key={width}
+                  name={PEN_WIDTH_NAMES[width]}
+                  chosen={store.penStyle.width === width}
+                  onChoose={() => store.setPenStyle({ width })}
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="size-5"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1="4"
+                      y1="16"
+                      x2="16"
+                      y2="4"
+                      stroke={INK_COLORS[store.penStyle.color].stroke}
+                      strokeOpacity={
+                        width === 'highlighter' ? HIGHLIGHT_OPACITY : undefined
+                      }
+                      // A little thinner than drawn, so that the widest still fits.
+                      strokeWidth={Math.min(PEN_WIDTHS[width], 8)}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </Choice>
+              ))}
+            </div>
+            {store.stylus.seen && (
+              <>
+                <IslandDivider vertical={upright} />
+                <Choice
+                  name="Only the stylus draws"
+                  chosen={store.stylus.onlyStylus}
+                  onChoose={() =>
+                    store.setStylus({ onlyStylus: !store.stylus.onlyStylus })
+                  }
+                >
+                  <Icon path={mdiHandBackRightOffOutline} className="size-5" />
+                </Choice>
+              </>
+            )}
           </div>
         </Flyout>
       )}

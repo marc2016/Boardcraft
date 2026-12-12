@@ -81,6 +81,21 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheStylusPressuresOfAStroke() {
+        assertThat(check("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4,'pressures':[0,0.5,1]}").data()
+            .get("pressures")
+            .toString()).isEqualTo("[0.0,0.5,1.0]");
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4}").data().has("pressures")).isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':null}").data()
+            .has("pressures")).isFalse();
+        refused("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4,'pressures':[0.5,0.5]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,1.5]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,-0.1]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,'hard']}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':0.5}");
+    }
+
+    @Test
     void aLineWithoutAFormIsStraight() {
         Incoming line = check("line",
                 "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true}");
