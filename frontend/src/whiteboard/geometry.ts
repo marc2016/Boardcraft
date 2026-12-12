@@ -5,14 +5,15 @@
  */
 
 import {
-  isBox,
+  isAttachable,
   MIN_SIZE,
   routeOf,
   TEXT_SIZES,
   type BoardElement,
-  type BoxElement,
   type HeadKind,
+  type AttachableElement,
   type LineElement,
+  type TextBoxElement,
   type LineEnd,
   type Side,
 } from './model'
@@ -48,7 +49,7 @@ export interface TextLayout {
 }
 
 /** Round shapes leave less room for text than their bounds suggest: this share of each side. */
-function textShare(element: BoxElement): number {
+function textShare(element: TextBoxElement): number {
   if (element.type !== 'shape') {
     return 1
   }
@@ -59,7 +60,7 @@ function textShare(element: BoxElement): number {
       : 1
 }
 
-function textArea(element: BoxElement): Box {
+function textArea(element: TextBoxElement): Box {
   const { x, y, w } = element.data
   if (element.type === 'text') {
     return { x, y, w, h: 0 }
@@ -76,7 +77,7 @@ function textArea(element: BoxElement): Box {
   }
 }
 
-export function textLayout(element: BoxElement): TextLayout {
+export function textLayout(element: TextBoxElement): TextLayout {
   const fontSize =
     element.type === 'text' ? TEXT_SIZES[element.data.size] : ELEMENT_FONT_SIZE
   const box = textArea(element)
@@ -108,6 +109,8 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
   switch (element.type) {
     case 'note':
     case 'shape':
+    case 'icon':
+    case 'image':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -196,14 +199,14 @@ function contains(box: Box, point: Point, margin = 0): boolean {
 // ---- Lines and what they are attached to ---------------------------------------------
 
 /** The element an end is attached to, if it is attached and the element is there. */
-function attached(end: LineEnd, scene: Scene): BoxElement | undefined {
+function attached(end: LineEnd, scene: Scene): AttachableElement | undefined {
   const element = end.element !== undefined ? scene(end.element) : undefined
-  return element !== undefined && isBox(element) ? element : undefined
+  return element !== undefined && isAttachable(element) ? element : undefined
 }
 
 /** Where a line from the centre of the element towards `toward` crosses the element's outline. */
 export function outlinePoint(
-  element: BoxElement,
+  element: AttachableElement,
   toward: Point,
   scene: Scene,
 ): Point {
@@ -244,7 +247,7 @@ export const SIDE_NORMAL: Record<Side, Point> = {
 
 /** The docking point of a side: its middle, which lies on the outline of every kind of element. */
 export function dockPoint(
-  element: BoxElement,
+  element: AttachableElement,
   side: Side,
   scene: Scene,
 ): Point {
@@ -264,7 +267,7 @@ export function dockPoint(
 
 /** The side a line from the centre of the element towards `toward` leaves through. */
 export function facingSide(
-  element: BoxElement,
+  element: AttachableElement,
   toward: Point,
   scene: Scene,
 ): Side {
@@ -288,7 +291,7 @@ export interface RouteEnd {
 /** Where the other end of a line aims at: its docking point, the centre of its element, or its place. */
 function aimOf(
   end: LineEnd,
-  element: BoxElement | undefined,
+  element: AttachableElement | undefined,
   scene: Scene,
 ): Point {
   if (element === undefined) {
@@ -301,7 +304,7 @@ function aimOf(
 
 function routeEnd(
   end: LineEnd,
-  element: BoxElement | undefined,
+  element: AttachableElement | undefined,
   otherAim: Point,
   elbow: boolean,
   scene: Scene,
@@ -661,6 +664,8 @@ export function hits(
     case 'note':
     case 'shape':
     case 'text':
+    case 'icon':
+    case 'image':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
       const { points, width } = element.data
@@ -717,6 +722,8 @@ export function moved<T extends BoardElement>(
     case 'note':
     case 'shape':
     case 'text':
+    case 'icon':
+    case 'image':
       return {
         ...element,
         data: {
@@ -765,6 +772,25 @@ export function normalized(box: Box): Box {
   }
 }
 
+/**
+ * The box of a drag at a corner handle (such as `nw`) made as wide and high as `from` is in proportion:
+ * the side that grew or shrank more leads, and the corner across stays put.
+ */
+export function inProportion(from: Box, handle: string, to: Box): Box {
+  if (handle.length !== 2 || from.w <= 0 || from.h <= 0) {
+    return to
+  }
+  const scale = Math.max(to.w / from.w, to.h / from.h)
+  const w = Math.max(from.w * scale, MIN_SIZE)
+  const h = Math.max(from.h * scale, MIN_SIZE)
+  return {
+    x: handle.includes('w') ? from.x + from.w - w : from.x,
+    y: handle.includes('n') ? from.y + from.h - h : from.y,
+    w,
+    h,
+  }
+}
+
 /** Hundredths are finer than anything shown and spare the numbers their rounding tails. */
 function neat(value: number): number {
   return Math.round(value * 100) / 100
@@ -784,6 +810,7 @@ export function resized<T extends BoardElement>(
   switch (element.type) {
     case 'note':
     case 'shape':
+    case 'image':
       return {
         ...element,
         data: {
@@ -804,6 +831,37 @@ export function resized<T extends BoardElement>(
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE * 2),
         },
       }
+    case 'icon': {
+      // Always square. Alone it follows the larger factor, so that a side
+      // handle works too; among others it keeps its centre in its place in the
+      // selection and follows the smaller factor.
+      const { x, y, w } = element.data
+      const alone =
+        Math.abs(from.x - x) < 0.01 &&
+        Math.abs(from.y - y) < 0.01 &&
+        Math.abs(from.w - w) < 0.01 &&
+        Math.abs(from.h - element.data.h) < 0.01
+      if (alone) {
+        const side = Math.max(neat(w * Math.max(scaleX, scaleY)), MIN_SIZE)
+        return {
+          ...element,
+          data: { ...element.data, x: mapX(x), y: mapY(y), w: side, h: side },
+        }
+      }
+      const side = Math.max(neat(w * Math.min(scaleX, scaleY)), MIN_SIZE)
+      const centerX = to.x + (x + w / 2 - from.x) * scaleX
+      const centerY = to.y + (y + element.data.h / 2 - from.y) * scaleY
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: neat(centerX - side / 2),
+          y: neat(centerY - side / 2),
+          w: side,
+          h: side,
+        },
+      }
+    }
     case 'pen':
       return {
         ...element,

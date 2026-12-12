@@ -1,4 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mdiMagnet, mdiMagnetOn } from '@mdi/js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,11 +13,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { line, note, pen, shape, text } from '@/test/elements'
+import { icon, image, line, note, pen, shape, text } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
-import { ADA, server } from '@/test/server'
+import { ADA, refusal, server } from '@/test/server'
 
+import { forgetIcons, ICON_BASE } from './icons'
+import { forgetIconIndex } from './iconSearch'
 import type { BoardElement, LineElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
 import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
@@ -109,6 +118,8 @@ describe('the board screen', () => {
       'Text',
       'Pen',
       'Arrow',
+      'Icon',
+      'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     const history = screen.getByRole('toolbar', { name: 'History and zoom' })
@@ -2471,5 +2482,577 @@ describe('snapping', () => {
     )
     expect(document.querySelector('[data-element="b"]')).toBeTruthy()
     expect(guides()).toHaveLength(0)
+  })
+})
+
+describe('icons', () => {
+  const PATHS: Record<string, string> = {
+    server: 'M1,1H23V23H1Z',
+    'lightbulb-outline': 'M12,2A7,7 0 0,1 19,9Z',
+    'weather-sunny': 'M3,3Z',
+  }
+
+  beforeEach(() => {
+    forgetIcons()
+    forgetIconIndex()
+    server.on('GET', `${ICON_BASE}index.json`, {
+      categories: ['Weather', 'Device / Tech'],
+      icons: [
+        ['lightbulb-outline', ['idea'], []],
+        ['server', ['host'], [1]],
+        ['weather-sunny', ['sun'], [0]],
+      ],
+    })
+    for (const [name, path] of Object.entries(PATHS)) {
+      server.on(
+        'GET',
+        `${ICON_BASE}${name}.svg`,
+        () =>
+          new Response(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${path}" /></svg>`,
+          ),
+      )
+    }
+  })
+
+  const picker = () => screen.getByRole('group', { name: 'Icon' })
+  const search = () =>
+    within(picker()).getByRole('combobox', { name: 'Search icons' })
+  const list = () => within(picker()).getByRole('listbox', { name: 'Icons' })
+  const option = (name: string) => within(list()).getByRole('option', { name })
+  const shown = () =>
+    within(list())
+      .getAllByRole('option')
+      .map((element) => element.getAttribute('aria-label'))
+  const drawn = (id: string) =>
+    document.querySelector(`[data-element="${id}"] svg path`)
+
+  it('opens the picker with I, searches it, and places the chosen icon with a click', async () => {
+    withoutSnapping()
+    await openBoard()
+
+    key('i')
+    expect(tool('Icon')).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(search()).toHaveFocus())
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.type(search(), 'host')
+    expect(shown()).toEqual(['server'])
+
+    await userEvent.click(option('server'))
+    expect(option('server')).toHaveAttribute('aria-selected', 'true')
+    click(CENTER.x, CENTER.y)
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'icon',
+          data: { x: -24, y: -24, w: 48, h: 48, icon: 'server', color: 'ink' },
+        },
+      ]),
+    )
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    const id = boardServer.live()[0].id
+    await waitFor(() => expect(drawn(id)).toHaveAttribute('d', PATHS.server))
+    expect(drawn(id)).toHaveAttribute('fill', '#111827')
+  })
+
+  it('finds icons by category and says when nothing is found', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.type(search(), 'weather')
+    expect(shown()).toEqual(['weather sunny'])
+
+    await userEvent.clear(search())
+    await userEvent.type(search(), 'zebra')
+    expect(within(picker()).getByText('No icon found')).toBeInTheDocument()
+    expect(boardServer.live()).toEqual([])
+  })
+
+  it('shows the icons of a category', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    await userEvent.selectOptions(
+      within(picker()).getByRole('combobox', { name: 'Category' }),
+      'Device / Tech',
+    )
+    expect(shown()).toEqual(['server'])
+  })
+
+  it('works with the keyboard and gives the focus back to the tool on Escape', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    await waitFor(() => expect(search()).toHaveFocus())
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(search()).toHaveAttribute(
+      'aria-activedescendant',
+      option('server').id,
+    )
+    await userEvent.keyboard('{Enter}')
+    expect(option('server')).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    expect(tool('Icon')).toHaveFocus()
+  })
+
+  it('places the next icon in the colour chosen in the picker, remembers it and the icons used last', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.click(
+      within(
+        within(picker()).getByRole('radiogroup', {
+          name: 'Colour of the icon',
+        }),
+      ).getByRole('radio', { name: 'Blue' }),
+    )
+    await userEvent.click(option('server'))
+    click(CENTER.x, CENTER.y)
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        { type: 'icon', data: { icon: 'server', color: 'blue' } },
+      ]),
+    )
+
+    key('i')
+    await screen.findByText('Recent')
+    expect(shown()).toEqual([
+      'server',
+      'lightbulb outline',
+      'server',
+      'weather sunny',
+    ])
+    expect(
+      within(picker()).getByRole('radio', { name: 'Blue' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('places an icon where it is dragged from the picker', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    const sunny = await screen.findByRole('option', { name: 'weather sunny' })
+
+    fireEvent.pointerDown(sunny, { clientX: 500, clientY: 700, pointerId: 1 })
+    fireEvent.pointerMove(sunny, { clientX: 520, clientY: 500, pointerId: 1 })
+    expect(document.querySelector('[data-slot="drag-ghost"]')).not.toBeNull()
+    fireEvent.pointerUp(sunny, { clientX: 712, clientY: 284, pointerId: 1 })
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'icon',
+          data: { icon: 'weather-sunny', x: 176, y: -124 },
+        },
+      ]),
+    )
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does nothing on a click before an icon is chosen', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    click(CENTER.x, CENTER.y)
+    expect(boardServer.live()).toEqual([])
+  })
+
+  it('is not offered to a viewer', async () => {
+    await openBoard('viewer')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Icon' },
+      ),
+    ).not.toBeInTheDocument()
+    key('i')
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('draws an icon it does not know as a placeholder and keeps it', async () => {
+    await openBoard('owner', icon('i', { icon: 'no-such-icon', color: 'red' }))
+    await waitFor(() => expect(drawn('i')?.getAttribute('d')).toBeTruthy())
+    expect(drawn('i')).toHaveAttribute('fill', '#dc2626')
+    expect(stored('i')?.data).toMatchObject({ icon: 'no-such-icon' })
+  })
+
+  it('opens no text field on an icon', async () => {
+    await openBoard('owner', icon('i', { x: 0, y: 0, w: 100, h: 100 }))
+    click(CENTER.x, CENTER.y)
+    key('Enter')
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('colours the selected icons from their own palette, in one step', async () => {
+    await openBoard(
+      'owner',
+      icon('a', { x: 0, y: 0, w: 100, h: 100, color: 'purple' }),
+      icon('b', { x: 200, y: 0, color: 'green' }),
+    )
+    key('a', { ctrlKey: true })
+    const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Colour' }))
+    const palette = screen.getByRole('dialog', { name: 'Colour of the icon' })
+    expect(within(palette).getAllByRole('radio')).toHaveLength(15)
+    // Two colours: none is marked.
+    expect(
+      within(palette).queryByRole('radio', { checked: true }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(palette).queryByRole('radio', { name: 'No fill' }),
+    ).not.toBeInTheDocument()
+    expect(within(palette).queryByRole('slider')).not.toBeInTheDocument()
+
+    await userEvent.click(within(palette).getByRole('radio', { name: 'Teal' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'teal' })
+    expect(stored('b')?.data).toMatchObject({ color: 'teal' })
+    expect(
+      within(palette).getByRole('radio', { name: 'Teal' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    // The palette stays open after a choice.
+    expect(
+      screen.getByRole('dialog', { name: 'Colour of the icon' }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'purple' })
+    expect(stored('b')?.data).toMatchObject({ color: 'green' })
+  })
+
+  it('offers the seven ink colours for icons together with an arrow', async () => {
+    await openBoard(
+      'owner',
+      icon('a', { x: 0, y: 0, w: 100, h: 100 }),
+      line('l', { from: { x: 0, y: 200 }, to: { x: 100, y: 200 } }),
+    )
+    key('a', { ctrlKey: true })
+    await userEvent.click(
+      within(screen.getByRole('toolbar', { name: 'Selection' })).getByRole(
+        'button',
+        { name: 'Colour' },
+      ),
+    )
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(7)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Green' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'green' })
+    expect(stored('l')?.data).toMatchObject({ color: 'green' })
+  })
+})
+
+describe('images', () => {
+  /** The server takes every upload, as an image of 800 by 600 unless said otherwise. */
+  function acceptUploads(width = 800, height = 600) {
+    let count = 0
+    server.on('POST', '/api/boards/b-sprint/images', () => {
+      count += 1
+      return {
+        id: `uploaded-${count}`,
+        contentType: 'image/png',
+        width,
+        height,
+      }
+    })
+  }
+
+  const png = (name = 'photo.png') =>
+    new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' })
+
+  const placedImages = () =>
+    boardServer.live().filter((element) => element.type === 'image')
+
+  it('puts a chosen file in the middle of the view, selected', async () => {
+    acceptUploads(4000, 3000)
+    await openBoard()
+
+    const input = document.querySelector<HTMLInputElement>(
+      'input[data-slot="image-input"]',
+    )!
+    await userEvent.upload(input, png('holiday.png'))
+
+    await waitFor(() => expect(placedImages()).toHaveLength(1))
+    const placed = placedImages()[0] as BoardElement & { type: 'image' }
+    expect(placed.data).toMatchObject({ w: 640, h: 480, name: 'holiday.png' })
+    expect(placed.data.image).toBe('uploaded-1')
+    // An empty board has its origin in the middle of the window.
+    expect(placed.data.x + placed.data.w / 2).toBe(0)
+    expect(placed.data.y + placed.data.h / 2).toBe(0)
+    expect(
+      document.querySelector(`[data-element="${placed.id}"] image`),
+    ).toHaveAttribute('href', '/api/images/uploaded-1')
+    expect(screen.getByText('Image placed')).toBeInTheDocument()
+  })
+
+  it('tells why a file was refused and puts nothing on the board', async () => {
+    server.on('POST', '/api/boards/b-sprint/images', () =>
+      refusal(413, 'image_too_large', 'Too large.'),
+    )
+    await openBoard()
+
+    await userEvent.upload(
+      document.querySelector<HTMLInputElement>(
+        'input[data-slot="image-input"]',
+      )!,
+      png(),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The image is larger than 10 MB.',
+    )
+    expect(placedImages()).toHaveLength(0)
+  })
+
+  it('offers no images to viewers or without storage', async () => {
+    await openBoard('viewer')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Image' },
+      ),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers no images when the instance has no storage for them', async () => {
+    server.session = { ...server.session, images: false }
+    acceptUploads()
+    await openBoard()
+
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Image' },
+      ),
+    ).not.toBeInTheDocument()
+    fireEvent.paste(document.body, {
+      clipboardData: { files: [png()], items: [] },
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
+      0,
+    )
+  })
+
+  it('places a pasted screenshot', async () => {
+    acceptUploads(300, 200)
+    await openBoard()
+
+    fireEvent.paste(document.body, {
+      clipboardData: {
+        files: [],
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => png('') }],
+      },
+    })
+
+    await waitFor(() => expect(placedImages()).toHaveLength(1))
+    expect(placedImages()[0].data).toMatchObject({
+      w: 300,
+      h: 200,
+      name: 'Pasted image',
+    })
+  })
+
+  it('places two pasted files side by side', async () => {
+    acceptUploads(100, 100)
+    await openBoard()
+
+    fireEvent.paste(document.body, {
+      clipboardData: { files: [png('a.png'), png('b.png')], items: [] },
+    })
+
+    await waitFor(() => expect(placedImages()).toHaveLength(2))
+    const [first, second] = placedImages().map(
+      (element) => element.data as { x: number; y: number },
+    )
+    expect(first.y).toBe(second.y)
+    expect(Math.abs(second.x - first.x)).toBe(124)
+  })
+
+  it('leaves pasting to the text while a note is being written', async () => {
+    acceptUploads()
+    await openBoard('owner', note('a'))
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    const field = await screen.findByRole('textbox')
+
+    fireEvent.paste(field, { clipboardData: { files: [png()], items: [] } })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
+      0,
+    )
+  })
+
+  it('does nothing when the clipboard holds no image', async () => {
+    acceptUploads()
+    await openBoard()
+
+    fireEvent.paste(document.body, {
+      clipboardData: {
+        files: [],
+        items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }],
+      },
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
+      0,
+    )
+  })
+
+  it('places dropped files where they are let go', async () => {
+    acceptUploads(100, 50)
+    withoutSnapping()
+    await openBoard()
+
+    // jsdom gives drag events no position of their own.
+    const drop = createEvent.drop(screen.getByRole('main'), {
+      dataTransfer: { files: [png()], types: ['Files'] },
+    })
+    Object.defineProperties(drop, {
+      clientX: { value: CENTER.x + 200 },
+      clientY: { value: CENTER.y + 100 },
+    })
+    fireEvent(screen.getByRole('main'), drop)
+
+    await waitFor(() => expect(placedImages()).toHaveLength(1))
+    expect(placedImages()[0].data).toMatchObject({
+      x: 150,
+      y: 75,
+      w: 100,
+      h: 50,
+    })
+  })
+
+  it('shows a placeholder where the file cannot be loaded', async () => {
+    await openBoard('owner', image('p'))
+    const picture = document.querySelector('[data-element="p"] image')!
+
+    fireEvent.error(picture)
+
+    expect(document.querySelector('[data-element="p"] image')).toBeNull()
+    expect(
+      document.querySelector(
+        '[data-element="p"] [data-slot="image-placeholder"]',
+      ),
+    ).not.toBeNull()
+  })
+
+  it('keeps its proportions at a corner and stretches at a side', async () => {
+    withoutSnapping()
+    await openBoard('owner', image('p', { w: 200, h: 100 }))
+    // The image lies from (412, 334) to (612, 434).
+    click(CENTER.x, CENTER.y)
+
+    drag({ x: 612, y: 434 }, { x: 712, y: 444 })
+    expect(stored('p')?.data).toMatchObject({ x: 0, y: 0, w: 300, h: 150 })
+
+    // The right side now lies at 712; dragging it stretches only the width.
+    drag({ x: 712, y: 384 + 25 }, { x: 762, y: 384 + 25 })
+    expect(stored('p')?.data).toMatchObject({ w: 350, h: 150 })
+  })
+
+  it('is announced with the name of its file', async () => {
+    await openBoard('owner', image('p', { name: 'roadmap.png' }))
+
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Content of the board' }),
+      ).getByText('Image “roadmap.png”'),
+    ).toBeInTheDocument()
+  })
+
+  it('takes arrows at its docking points', async () => {
+    withoutSnapping()
+    await openBoard(
+      'owner',
+      image('p', { x: 0, y: 0 }),
+      note('n', { x: 300, y: 0 }),
+    )
+    // Both together are centred: the image lies from (312, 334) to (412, 434),
+    // the note from (612, 334) to (712, 434). Markers lie 20 px outside.
+    pointer('pointerMove', 362, 384, { pointerType: 'mouse' })
+    expect(document.querySelectorAll('[data-marker-of="p"]')).toHaveLength(4)
+
+    drag({ x: 432, y: 384 }, { x: 592, y: 384 })
+
+    const arrow = boardServer.live().find((element) => element.type === 'line')!
+    expect(arrow.data).toMatchObject({
+      from: { element: 'p', side: 'right' },
+      to: { element: 'n', side: 'left' },
+    })
+  })
+
+  it('adds a connected sticky note from a marker of an image', async () => {
+    await openBoard('owner', image('p'))
+    pointer('pointerMove', CENTER.x, CENTER.y, { pointerType: 'mouse' })
+
+    click(CENTER.x + 70, CENTER.y, { pointerType: 'mouse' })
+    fireEvent.blur(await screen.findByRole('textbox'))
+
+    const added = boardServer.live().find((element) => element.type === 'note')
+    expect(added).toBeDefined()
+    const arrow = boardServer.live().find((element) => element.type === 'line')!
+    expect(arrow.data).toMatchObject({
+      from: { element: 'p', side: 'right' },
+      to: { element: added!.id, side: 'left' },
+    })
+  })
+})
+
+describe('the markers of docking points', () => {
+  const marker = (id: string, side: string) =>
+    document.querySelector(`[data-marker-of="${id}"][data-marker="${side}"]`)
+
+  it('make the one under the pointer stand out', async () => {
+    await openBoard('owner', shape('a'))
+    pointer('pointerMove', CENTER.x, CENTER.y, { pointerType: 'mouse' })
+    // The right marker lies 20 px outside the middle of the right side.
+    pointer('pointerMove', CENTER.x + 70, CENTER.y, { pointerType: 'mouse' })
+
+    expect(marker('a', 'right')).toHaveAttribute('data-hovered')
+    expect(marker('a', 'right')).toHaveAttribute('r', '7')
+    for (const side of ['top', 'bottom', 'left']) {
+      expect(marker('a', side)).not.toHaveAttribute('data-hovered')
+    }
+
+    pointer('pointerMove', CENTER.x + 10, CENTER.y, { pointerType: 'mouse' })
+    expect(marker('a', 'right')).not.toHaveAttribute('data-hovered')
+    expect(marker('a', 'right')).toHaveAttribute('r', '5')
+    expect(document.querySelectorAll('[data-marker-of="a"]')).toHaveLength(4)
+  })
+
+  it('stand out the same way on notes and images', async () => {
+    await openBoard('owner', note('n'), image('p', { x: 300 }))
+    // Centred together: the note from (312, 334), the image from (612, 334).
+    pointer('pointerMove', 362, 384, { pointerType: 'mouse' })
+    pointer('pointerMove', 362, 314, { pointerType: 'mouse' })
+    expect(marker('n', 'top')).toHaveAttribute('data-hovered')
+
+    pointer('pointerMove', 662, 384, { pointerType: 'mouse' })
+    pointer('pointerMove', 662, 454, { pointerType: 'mouse' })
+    expect(marker('p', 'bottom')).toHaveAttribute('data-hovered')
+  })
+
+  it('do not react to a touch', async () => {
+    await openBoard('owner', shape('a'))
+    click(CENTER.x, CENTER.y, { pointerType: 'touch' })
+
+    pointer('pointerMove', CENTER.x + 70, CENTER.y, { pointerType: 'touch' })
+
+    expect(document.querySelector('[data-hovered]')).toBeNull()
   })
 })

@@ -12,7 +12,7 @@ import {
 import { focusOnClose } from '@/lib/focus'
 import { useAction } from '@/lib/useAction'
 
-/** Asks before something is taken away. It is shown as long as it is rendered. */
+/** Asks before something is taken away or replaced. It is shown as long as it is rendered. */
 export function ConfirmDialog({
   title,
   children,
@@ -20,6 +20,7 @@ export function ConfirmDialog({
   onConfirm,
   onClose,
   opener,
+  tone = 'destructive',
 }: {
   title: string
   /** What will happen, in a sentence or two. */
@@ -29,6 +30,8 @@ export function ConfirmDialog({
   onConfirm: () => Promise<void>
   onClose: () => void
   opener?: HTMLElement | null
+  /** Whether confirming takes something away, which the button then shows. */
+  tone?: 'destructive' | 'default'
 }) {
   const { pending, error, run } = useAction()
 
@@ -49,7 +52,7 @@ export function ConfirmDialog({
           <DialogClose asChild>
             <Button variant="ghost">Cancel</Button>
           </DialogClose>
-          <Button variant="destructive" disabled={pending} onClick={confirm}>
+          <Button variant={tone} disabled={pending} onClick={confirm}>
             {confirmLabel}
           </Button>
         </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { line, note, pen, shape, text } from '@/test/elements'
+import { icon, image, line, note, pen, shape, text } from '@/test/elements'
 
 import {
   arrowHead,
@@ -14,6 +14,7 @@ import {
   grownToFitText,
   headShape,
   hits,
+  inProportion,
   intersects,
   lineEnds,
   linePath,
@@ -644,6 +645,37 @@ describe('resizing', () => {
     ).toEqual([0, 0, 200, 50])
   })
 
+  it('keeps an icon square when its right side is dragged', () => {
+    const alone = icon('i', { x: 10, y: 20, w: 48, h: 48 })
+    const box = { x: 10, y: 20, w: 48, h: 48 }
+    expect(resized(alone, box, { ...box, w: 96 }, nothing).data).toMatchObject({
+      x: 10,
+      y: 20,
+      w: 96,
+      h: 96,
+    })
+    expect(
+      resized(alone, box, { x: 10, y: 20, w: 60, h: 80 }, nothing).data,
+    ).toMatchObject({ w: 80, h: 80 })
+  })
+
+  it('keeps an icon square and in its place inside a larger selection', () => {
+    // A selection of a shape (0..100) and an icon (50..100), made twice as wide.
+    const inside = icon('i', { x: 50, y: 50, w: 50, h: 50 })
+    const stretched = resized(inside, from, to, nothing).data
+    expect(stretched.w).toBe(stretched.h)
+    expect(stretched.w).toBe(25)
+    // Its centre (75, 75) is mapped like any point: to (150, 37.5).
+    expect(stretched.x + stretched.w / 2).toBeCloseTo(150)
+    expect(stretched.y + stretched.h / 2).toBeCloseTo(37.5)
+  })
+
+  it('never makes an icon smaller than the smallest size', () => {
+    const box = { x: 0, y: 0, w: 48, h: 48 }
+    const tiny = resized(icon('i'), box, { x: 0, y: 0, w: 2, h: 2 }, nothing)
+    expect(tiny.data).toMatchObject({ w: 12, h: 12 })
+  })
+
   it('moves the free ends of a line and leaves attached ends alone', () => {
     const a = note('n', { x: -200, y: 0 })
     const arrow = line('a', {
@@ -653,6 +685,32 @@ describe('resizing', () => {
     const stretched = resized(arrow, from, to, sceneOf(a))
     expect(stretched.data.from).toEqual(arrow.data.from)
     expect(stretched.data.to).toEqual({ x: 200, y: 50 })
+  })
+})
+
+describe('icons', () => {
+  it('are hit anywhere in their box and moved like boxes', () => {
+    const element = icon('i', { x: 0, y: 0, w: 48, h: 48 })
+    expect(hits(element, { x: 24, y: 24 }, 0, nothing)).toBe(true)
+    expect(hits(element, { x: 60, y: 24 }, 0, nothing)).toBe(false)
+    expect(boundsOf(element, nothing)).toEqual({ x: 0, y: 0, w: 48, h: 48 })
+    expect(moved(element, 5, 6).data).toMatchObject({ x: 5, y: 6 })
+  })
+
+  it('have docking points in the middle of their sides, which arrows follow', () => {
+    const element = icon('i', { x: 100, y: 0, w: 48, h: 48 })
+    expect(dockPoint(element, 'left', nothing)).toEqual({ x: 100, y: 24 })
+    const arrow = line('a', {
+      from: { x: 0, y: 24 },
+      to: { x: 100, y: 24, element: 'i', side: 'left' },
+    })
+    const larger = resized(
+      element,
+      { x: 100, y: 0, w: 48, h: 48 },
+      { x: 100, y: 0, w: 96, h: 96 },
+      nothing,
+    )
+    expect(lineEnds(arrow, sceneOf(larger))[1]).toEqual({ x: 100, y: 48 })
   })
 })
 
@@ -723,5 +781,57 @@ describe('the model', () => {
     const same = note('a')
     expect(withColor(same, 'ink')).toBe(same)
     expect(withColor(pen('p'), 'red').data).toMatchObject({ color: 'red' })
+  })
+})
+
+describe('images', () => {
+  it('have the bounds of their box and move and resize like a note', () => {
+    const picture = image('p', { x: 10, y: 20, w: 200, h: 100 })
+    expect(boundsOf(picture, nothing)).toEqual({ x: 10, y: 20, w: 200, h: 100 })
+    expect(hits(picture, { x: 100, y: 60 }, 0, nothing)).toBe(true)
+    expect(moved(picture, 5, 5).data).toMatchObject({ x: 15, y: 25 })
+    expect(
+      resized(
+        picture,
+        { x: 10, y: 20, w: 200, h: 100 },
+        { x: 10, y: 20, w: 400, h: 200 },
+        nothing,
+      ).data,
+    ).toMatchObject({ w: 400, h: 200, image: 'img-p' })
+  })
+
+  it('take docked and loose ends of lines', () => {
+    const picture = image('p', { x: 0, y: 0, w: 200, h: 100 })
+    expect(dockPoint(picture, 'right', nothing)).toEqual({ x: 200, y: 50 })
+    expect(outlinePoint(picture, { x: 100, y: 500 }, nothing)).toEqual({
+      x: 100,
+      y: 100,
+    })
+    const arrow = line('l', {
+      from: { x: 0, y: 0, element: 'p', side: 'bottom' },
+      to: { x: 100, y: 300 },
+    })
+    expect(lineEnds(arrow, sceneOf(picture))[0]).toEqual({ x: 100, y: 100 })
+  })
+
+  it('keep their proportions at a corner', () => {
+    const from = { x: 0, y: 0, w: 200, h: 100 }
+    expect(inProportion(from, 'se', { x: 0, y: 0, w: 300, h: 110 })).toEqual({
+      x: 0,
+      y: 0,
+      w: 300,
+      h: 150,
+    })
+    expect(
+      inProportion(from, 'nw', { x: 100, y: -20, w: 100, h: 120 }),
+    ).toEqual({ x: -40, y: -20, w: 240, h: 120 })
+    // At a side, the drag stays as it was.
+    const stretched = { x: 0, y: 0, w: 300, h: 100 }
+    expect(inProportion(from, 'e', stretched)).toBe(stretched)
+  })
+
+  it('take no colour', () => {
+    const picture = image('p')
+    expect(withColor(picture, 'red')).toBe(picture)
   })
 })

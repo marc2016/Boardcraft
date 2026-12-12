@@ -10,9 +10,12 @@ import { cn } from '@/lib/utils'
  */
 export function BoardPreview({
   board,
+  url = boardPreviewUrl,
   className,
 }: {
   board?: Pick<Board, 'id' | 'previewVersion'>
+  /** Where the picture is; boards by default, templates bring their own. */
+  url?: (board: Pick<Board, 'id' | 'previewVersion'>) => string
   className?: string
 }) {
   // A picture that cannot be loaded gives way to the placeholder.
@@ -33,7 +36,7 @@ export function BoardPreview({
         )}
       >
         <img
-          src={boardPreviewUrl(board)}
+          src={url(board)}
           alt=""
           loading="lazy"
           draggable={false}

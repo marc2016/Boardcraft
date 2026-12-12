@@ -27,7 +27,7 @@ A board SHALL be a surface without edges. The user SHALL be able to move the vie
 
 ### Requirement: Elements
 
-A user with the role editor or owner SHALL be able to create sticky notes in six colours, the shapes rectangle, ellipse and diamond, text, freehand strokes, and lines with or without arrowheads. Sticky notes and shapes SHALL carry text that wraps inside them.
+A user with the role editor or owner SHALL be able to create sticky notes in six colours, the shapes rectangle, ellipse and diamond, text, freehand strokes, lines with or without arrowheads, and icons. Sticky notes and shapes SHALL carry text that wraps inside them.
 
 #### Scenario: Placing a sticky note
 
@@ -48,6 +48,10 @@ A user with the role editor or owner SHALL be able to create sticky notes in six
 
 - **WHEN** an editor draws with the pen tool
 - **THEN** a smooth stroke follows the pointer
+
+#### Scenario: Placing an icon from the picker
+- **WHEN** an editor chooses an icon in the picker of the icon tool and clicks on the board, or drags the icon from the picker onto the board
+- **THEN** the icon appears in the colour chosen in the picker where it was clicked or dropped
 
 #### Scenario: Editing text
 
@@ -162,12 +166,16 @@ A board SHALL have one of two backgrounds, the drafting-board grid or a plain wh
 
 ### Requirement: Export as image
 
-A member SHALL be able to download a board as a PNG image that shows all its elements on its background.
+A member SHALL be able to download a board as a PNG image that shows all its elements on its background. Icons SHALL appear in it in their colour, and a picture SHALL not be made before the drawings of all icons on the board are loaded.
 
 #### Scenario: Export
 
 - **WHEN** a member chooses "Export as image"
 - **THEN** a PNG named after the board is downloaded that shows all elements, with text in the app's typeface
+
+#### Scenario: Export with icons
+- **WHEN** a member exports a board with a red icon that nobody has looked at in this browser yet
+- **THEN** the PNG shows the icon in red, and the same holds for the preview on the overview
 
 #### Scenario: Empty board
 
@@ -235,12 +243,20 @@ The server SHALL store every element of a board and SHALL refuse what is not a v
 
 ### Requirement: Docking points on elements
 
-Every sticky note, shape and text SHALL have four docking points: the middles of its top, right, bottom and left sides. Their markers SHALL be shown to an editor just outside these places while the pointer is over the element and while the element is the only one selected. They are not shown to viewers, to several selected elements, or while something is being moved or resized.
+Every sticky note, shape, text and icon SHALL have four docking points: the middles of its top, right, bottom and left sides. Their markers SHALL be shown to an editor just outside these places while the pointer is over the element and while the element is the only one selected. They are not shown to viewers, to several selected elements, or while something is being moved or resized.
 
 #### Scenario: Hovering an element
 
 - **WHEN** an editor with the select tool or the arrow tool moves the pointer over a shape
 - **THEN** four markers appear just outside the middle of its four sides, and they go away when the pointer leaves the shape and its markers
+
+#### Scenario: Hovering an icon
+- **WHEN** an editor with the select tool moves the pointer over an icon
+- **THEN** four markers appear just outside the middle of the four sides of its box
+
+#### Scenario: Arrow docked at an icon
+- **WHEN** an arrow is docked at the left side of an icon and the icon is made larger
+- **THEN** the arrow meets the middle of the new left side of the icon's box
 
 #### Scenario: Selected element on a touch screen
 
@@ -283,7 +299,7 @@ An editor SHALL be able to draw an arrow by dragging from a marker of a docking 
 
 ### Requirement: Connected copy from a docking point
 
-When an arrow drawn from a docking point is let go on the empty board, or a marker is clicked without dragging, a new element of the same kind SHALL be placed at the end of the arrow: the same type, shape, colour, fill, opacity and size as the element the arrow starts from, without text. The arrow SHALL be docked at the copy's opposite side. The copy SHALL be selected with its text ready for typing, and all of it SHALL be one step.
+When an arrow drawn from a docking point is let go on the empty board, or a marker is clicked without dragging, a new element of the same kind SHALL be placed at the end of the arrow: the same type, shape, icon, colour, fill, opacity and size as the element the arrow starts from, without text. The arrow SHALL be docked at the copy's opposite side. The copy SHALL be selected, with its text ready for typing where it can carry text, and all of it SHALL be one step.
 
 #### Scenario: Dragging to the empty board
 
@@ -294,6 +310,10 @@ When an arrow drawn from a docking point is let go on the empty board, or a mark
 
 - **WHEN** an editor clicks the right marker of a magenta shape at 40 % without dragging
 - **THEN** the copy is a magenta shape at 40 %
+
+#### Scenario: Copy of an icon
+- **WHEN** an editor clicks the right marker of an orange "server" icon of 64 × 64 without dragging
+- **THEN** an orange "server" icon of 64 × 64 appears to its right, connected by an arrow, and is selected without a text editor
 
 #### Scenario: Where the copy will be
 
@@ -658,6 +678,82 @@ An editor SHALL be able to distribute three or more selected elements horizontal
 - **WHEN** only two elements are selected
 - **THEN** distributing is not available
 
+### Requirement: Icons on a board
+An editor SHALL be able to place icons from the Material Design Icons on a board. An icon SHALL be a square element that shows one icon of the set the app ships, in one colour, without text and without background. It SHALL be selected, moved, duplicated, ordered, deleted, undone and shared with everybody on the board like any other element. Wherever the board cannot draw an icon's name, it SHALL show a placeholder of the same size and keep the element as it is.
+
+#### Scenario: Placing an icon
+- **WHEN** an editor chooses the icon "lightbulb-outline" in the picker and clicks on the board
+- **THEN** a black lightbulb icon of 48 × 48 appears centred at that place, is selected, and everybody who has the board open sees it
+
+#### Scenario: Selecting an icon by its box
+- **WHEN** an editor clicks inside the box of an icon, between the lines of its drawing
+- **THEN** the icon is selected
+
+#### Scenario: No text on an icon
+- **WHEN** an editor double-clicks an icon or presses Enter while it is selected
+- **THEN** no text editor opens and the icon stays as it is
+
+#### Scenario: Duplicate and undo
+- **WHEN** an editor duplicates a red icon and then activates "Undo"
+- **THEN** a red copy of the same icon appears beside it, and "Undo" takes the copy away again
+
+#### Scenario: Unknown icon
+- **WHEN** a board holds an icon whose name the app no longer ships
+- **THEN** a placeholder is drawn in its box, it can still be moved, recoloured and deleted, and its name is kept
+
+### Requirement: Resizing an icon keeps it square
+An icon SHALL keep equal width and height. Resizing it from any handle SHALL change both together; resizing a selection with icons in it SHALL keep each icon square and in its place relative to the selection. No icon SHALL be smaller than the smallest size of any element.
+
+#### Scenario: Dragging a side handle
+- **WHEN** an editor drags the right handle of a 48 × 48 icon 48 units to the right
+- **THEN** the icon is 96 × 96
+
+#### Scenario: Icon in a larger selection
+- **WHEN** an editor resizes a selection of a shape and an icon to twice its width but the same height
+- **THEN** the shape becomes twice as wide, and the icon stays square and keeps its place in the selection
+
+### Requirement: Colours of icons
+An icon SHALL take one of the 15 colours of shapes. Black, grey, red, orange, green, blue and purple SHALL draw it in the colour of a line of that name. The other colours but white SHALL draw it in the outline colour of a shape of that name, darkened only as far as needed for a contrast of 3:1 against the white board. White SHALL draw it white.
+
+#### Scenario: Colouring an icon
+- **WHEN** an editor selects an icon and chooses "Teal" from its palette
+- **THEN** the icon is drawn in teal, the same teal as the outline of a teal shape, for everybody who has the board open
+
+#### Scenario: Same colour as a line
+- **WHEN** a blue icon and a blue arrow are on the board
+- **THEN** both are drawn in the same blue
+
+#### Scenario: Yellow icon on the board
+- **WHEN** a yellow icon lies on the white board
+- **THEN** it is drawn in a yellow that stands out against the board with a contrast of at least 3:1
+
+#### Scenario: White icon on a dark shape
+- **WHEN** a white icon lies on a black filled rectangle
+- **THEN** the icon is drawn white and can be seen on the rectangle
+
+#### Scenario: Icons together with other elements
+- **WHEN** an editor selects an icon and an arrow and chooses "Green" from the seven colours offered for them
+- **THEN** both become green
+
+### Requirement: Icons are checked and stored by the server
+Besides what it refuses for every element, the server SHALL refuse an icon whose name is not in the icon set the app ships, or whose colour is not one of the 15 colours of icons. It SHALL store an icon with its height equal to its width, and SHALL keep accepting names of icons that are later marked as deprecated.
+
+#### Scenario: Coloured icon survives closing
+- **WHEN** a person places a magenta "rocket-launch" icon, closes the board and opens it again
+- **THEN** the icon is a magenta rocket of the same size at the same place
+
+#### Scenario: Unknown icon name
+- **WHEN** a connection sends an icon named "no-such-icon"
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Unknown colour of an icon
+- **WHEN** a connection sends an icon in a colour that is no colour of icons, such as "turquoise"
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Icon that is not square
+- **WHEN** a connection sends an icon 40 wide and 60 high
+- **THEN** the server stores it 40 wide and 40 high
+
 ### Requirement: Sticky notes appear and disappear with motion
 
 A sticky note that is added to an open board SHALL pop in, growing from slightly smaller than its size with a small overshoot, within about a third of a second. A sticky note that is removed SHALL shrink away within about a quarter of a second. This SHALL hold for notes placed or deleted by the person, by undo or redo, and by others. Elements present when the board opens SHALL be shown at once.
@@ -876,3 +972,159 @@ The server SHALL store the kind of each head and the line style of a line, and S
 
 - **WHEN** a board holds lines that were stored before lines had kinds of heads or a style
 - **THEN** they are drawn solid, in their width, with filled arrows where they had heads
+
+### Requirement: Images on a board
+When images are available, an editor SHALL be able to put an image on a board by choosing a file with the "Image" button of the toolbar, by dropping image files onto the board, or by pasting an image from the clipboard. The image SHALL appear at its proportions, no larger than 640 on its longer side, and SHALL be selected. Viewers and instances without images SHALL not be offered this.
+
+#### Scenario: Choosing a file
+- **WHEN** an editor activates "Image" in the toolbar and chooses a PNG
+- **THEN** the image appears in the middle of the view at its proportions and is selected
+
+#### Scenario: Dropping files
+- **WHEN** an editor drops two image files onto the board
+- **THEN** both appear where they were dropped, side by side, and are selected
+
+#### Scenario: Large image
+- **WHEN** an editor puts a photo of 4000 by 3000 pixels on the board
+- **THEN** it appears 640 wide and 480 high
+
+#### Scenario: Refused file
+- **WHEN** an editor chooses a file that the server refuses as too large or of an unsupported format
+- **THEN** nothing is put on the board and the editor is told why
+
+#### Scenario: Images not available
+- **WHEN** image storage is not configured, or the person is a viewer
+- **THEN** the toolbar has no "Image" button, and dropping or pasting images does nothing
+
+### Requirement: Working with an image
+An image SHALL be selected, moved, duplicated, reordered, deleted and undone like the other elements. Dragging a corner of a single selected image SHALL keep its proportions; dragging a side SHALL stretch it. An image SHALL have no text and no colour. Where its file cannot be shown, a placeholder SHALL stand in its place.
+
+#### Scenario: Resizing at a corner
+- **WHEN** an editor drags a corner handle of a selected image
+- **THEN** the image grows or shrinks and keeps its proportions
+
+#### Scenario: Duplicating
+- **WHEN** an editor duplicates an image
+- **THEN** a copy showing the same picture appears beside it
+
+#### Scenario: File missing
+- **WHEN** an image element refers to a file that cannot be loaded
+- **THEN** the board shows a placeholder of the same size in its place
+
+#### Scenario: Screen reader
+- **WHEN** a person moves to an image with the keyboard
+- **THEN** it is announced as an image with the name of its file
+
+### Requirement: Pasting images from the clipboard
+When images are available, an editor SHALL be able to paste an image from the clipboard onto the board with Ctrl+V or ⌘V, or with "Paste" from the browser's menu. Image data, such as a screenshot, and copied image files SHALL both be accepted. The image SHALL be placed as one chosen with the "Image" button: in the middle of the view, at its proportions, selected. While a text is being edited, pasting SHALL go into the text as before.
+
+#### Scenario: Screenshot
+- **WHEN** an editor takes a screenshot to the clipboard and presses Ctrl+V or ⌘V on the board
+- **THEN** the screenshot appears in the middle of the view at its proportions and is selected
+
+#### Scenario: Copied image file
+- **WHEN** an editor copies a JPEG file in the file manager and pastes it on the board
+- **THEN** the picture appears in the middle of the view and is selected
+
+#### Scenario: Image copied in the browser
+- **WHEN** an editor uses "Copy image" on a picture in another tab and pastes it on the board
+- **THEN** the picture appears in the middle of the view and is selected
+
+#### Scenario: Several images
+- **WHEN** an editor pastes two copied image files at once
+- **THEN** both appear side by side in the middle of the view and are selected
+
+#### Scenario: While typing text
+- **WHEN** an editor is typing the text of a sticky note and pastes
+- **THEN** the pasted text goes into the note, and no image is placed
+
+#### Scenario: Clipboard without an image
+- **WHEN** an editor pastes while the clipboard holds no image
+- **THEN** nothing is put on the board
+
+#### Scenario: Viewer
+- **WHEN** a viewer pastes an image on the board
+- **THEN** nothing is put on the board
+
+### Requirement: Docking points on images
+Every image SHALL have the four docking points of the other elements, at the middles of its top, right, bottom and left sides, shown and used as on a shape: arrows SHALL be drawn from them with the select and the arrow tool, end on them docked, and stay docked while the image is moved or resized. Lines let go elsewhere on an image SHALL attach loosely to its outline.
+
+#### Scenario: Markers on an image
+- **WHEN** an editor with the select tool moves the pointer over an image
+- **THEN** four markers appear just outside the middle of its four sides
+
+#### Scenario: Arrow from an image
+- **WHEN** an editor drags from the right marker of an image onto the left marker of a sticky note
+- **THEN** an arrow connects the middle of the image's right side with the middle of the note's left side
+
+#### Scenario: Arrow to an image
+- **WHEN** an editor drags from the bottom marker of a shape onto the top marker of an image and then moves and resizes the image
+- **THEN** the arrow stays docked at the middle of the image's top side
+
+#### Scenario: Loosely attached
+- **WHEN** an editor draws an arrow and lets its end go in the middle of an image
+- **THEN** the end meets the image's outline on the way towards the other end, and follows the image when it is moved
+
+#### Scenario: Image deleted
+- **WHEN** an image that an arrow is docked to is deleted
+- **THEN** the arrow remains and that end becomes free where it was
+
+### Requirement: Connected element from an image
+When an arrow drawn from a docking point of an image is let go on the empty board, or a marker of an image is clicked without dragging, a sticky note of the standard size in the colour chosen last SHALL be placed at the end of the arrow instead of a copy of the image, placed and connected as a connected copy is, with its text ready for typing, as one step.
+
+#### Scenario: Click on a marker of an image
+- **WHEN** an editor clicks the right marker of an image without dragging
+- **THEN** a sticky note appears to the right of the image at a fixed distance, an arrow connects the middle of the image's right side with the middle of the note's left side, and the note's text can be typed at once
+
+#### Scenario: Dragging to the empty board
+- **WHEN** an editor drags from the bottom marker of an image and lets go on the empty board
+- **THEN** a sticky note appears with the middle of its top side where the pointer was let go, and the arrow is docked there
+
+### Requirement: Hovered docking point stands out
+On every element that has docking points, the marker under the pointer SHALL stand out from the other markers before anything is pressed: it SHALL grow and be filled with the accent colour, so that the editor sees which point a drag or a click will use. It SHALL return to normal when the pointer leaves it. With reduced motion, the change SHALL happen without animation.
+
+#### Scenario: Pointer over a marker
+- **WHEN** an editor moves the pointer over the right marker of a shape
+- **THEN** that marker grows and is filled with the accent colour, and the other three markers stay as they are
+
+#### Scenario: Pointer leaves the marker
+- **WHEN** the pointer moves from the marker back onto the shape
+- **THEN** the marker returns to its normal size and look, and all four markers stay shown
+
+#### Scenario: Every kind of element
+- **WHEN** an editor moves the pointer over a marker of a sticky note, a text or an image
+- **THEN** that marker stands out in the same way
+
+#### Scenario: Reduced motion
+- **WHEN** the system asks for reduced motion and an editor moves the pointer over a marker
+- **THEN** the marker stands out at once, without growing gradually
+
+#### Scenario: Touch screen
+- **WHEN** an editor uses a touch screen, where there is no pointer to hover
+- **THEN** the markers look as before
+
+### Requirement: Image elements are checked by the server
+The server SHALL accept an image element only with a position, a width and a height within the limits of other elements, a file name of at most 255 characters, and a reference to an image that was uploaded for the same board. Otherwise it SHALL refuse the element as invalid and store nothing.
+
+#### Scenario: Image survives closing
+- **WHEN** a person puts an image on a board, closes the board and opens it again
+- **THEN** the image is there at the same place and size
+
+#### Scenario: Image of another board
+- **WHEN** a connection sends an image element that refers to an image uploaded for another board
+- **THEN** the server answers with a refusal and stores nothing
+
+#### Scenario: Unknown image
+- **WHEN** a connection sends an image element that refers to no uploaded image
+- **THEN** the server answers with a refusal and stores nothing
+
+### Requirement: Exported pictures show images
+The PNG export and the preview tile of a board SHALL show its images. An image whose file cannot be loaded SHALL appear as its placeholder.
+
+#### Scenario: Export with an image
+- **WHEN** a member exports a board that holds an image
+- **THEN** the downloaded PNG shows the picture at its place and size
+
+#### Scenario: Preview with an image
+- **WHEN** an editor puts an image on a board and returns to the overview
+- **THEN** the tile of the board shows the picture

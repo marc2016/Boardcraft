@@ -14,12 +14,15 @@ import app.boardcraft.web.ApiException;
 
 import static app.boardcraft.boards.Sql.timestamp;
 
-/** Creating, renaming, filing and deleting boards. */
+/** Creating, duplicating, renaming, filing and deleting boards. */
 @Service
 public class Boards {
 
     /** How long a deleted board stays in the trash. */
     public static final Duration TRASH_RETENTION = Duration.ofDays(30);
+
+    /** What the name of a duplicated board starts with. */
+    private static final String COPY_PREFIX = "Copy of ";
 
     private final JdbcClient jdbc;
 
@@ -29,17 +32,48 @@ public class Boards {
 
     private final ApplicationEventPublisher events;
 
-    Boards(JdbcClient jdbc, BoardAccess access, Clock clock, ApplicationEventPublisher events) {
+    private final BoardCopies copies;
+
+    Boards(JdbcClient jdbc, BoardAccess access, Clock clock, ApplicationEventPublisher events, BoardCopies copies) {
         this.jdbc = jdbc;
         this.access = access;
         this.clock = clock;
         this.events = events;
+        this.copies = copies;
     }
 
     @Transactional
     public Board create(UUID accountId, String name, String folderId) {
         String cleanName = Sql.name(name);
         UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
+        return insert(accountId, cleanName, folder);
+    }
+
+    /**
+     * Makes a copy of the board for the person, owned by them alone, in the folder
+     * where they filed the original.
+     */
+    @Transactional
+    public Board duplicate(UUID boardId, UUID accountId) {
+        Board original = this.access.require(boardId, accountId, Role.EDITOR);
+        String name = COPY_PREFIX + original.name();
+        if (name.length() > 100) {
+            name = name.substring(0, 100).strip();
+        }
+        Board copy = insert(accountId, name, original.folderId());
+        this.copies.copy(boardId, copy.id(), accountId);
+        return this.access.require(copy.id(), accountId, Role.OWNER);
+    }
+
+    /** Starts a board of the person's own from the content of another board, such as a template's snapshot. */
+    @Transactional
+    public Board createFrom(UUID sourceBoardId, UUID accountId, String name) {
+        Board board = insert(accountId, Sql.name(name), null);
+        this.copies.copy(sourceBoardId, board.id(), accountId);
+        return this.access.require(board.id(), accountId, Role.OWNER);
+    }
+
+    private Board insert(UUID accountId, String cleanName, UUID folder) {
         UUID id = UUID.randomUUID();
         Instant now = this.clock.instant();
         this.jdbc.sql("""

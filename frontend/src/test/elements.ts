@@ -1,4 +1,8 @@
 import type {
+  IconData,
+  IconElement,
+  ImageData,
+  ImageElement,
   LineData,
   LineElement,
   NoteData,
@@ -12,6 +16,24 @@ import type {
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
+
+export function image(id: string, data: Partial<ImageData> = {}): ImageElement {
+  return {
+    id,
+    type: 'image',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 100,
+      image: `img-${id}`,
+      name: 'photo.png',
+      ...data,
+    },
+  }
+}
 
 export function note(id: string, data: Partial<NoteData> = {}): NoteElement {
   return {
@@ -85,6 +107,24 @@ export function line(id: string, data: Partial<LineData> = {}): LineElement {
       width: 2,
       startHead: false,
       endHead: true,
+      ...data,
+    },
+  }
+}
+
+export function icon(id: string, data: Partial<IconData> = {}): IconElement {
+  return {
+    id,
+    type: 'icon',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 48,
+      h: 48,
+      icon: 'lightbulb-outline',
+      color: 'ink',
       ...data,
     },
   }

@@ -161,6 +161,43 @@ class ElementCheckTests {
     }
 
     @Test
+    void anIconIsAKnownIconInAShapeColour() {
+        Incoming icon = check("icon",
+                "{'x':10,'y':20,'w':48,'h':48,'icon':'rocket-launch','color':'magenta','text':'x','fill':true}");
+
+        assertThat(icon.type()).isEqualTo("icon");
+        assertThat(icon.data().toString()).isEqualTo(
+                "{\"x\":10.0,\"y\":20.0,\"w\":48.0,\"h\":48.0,\"icon\":\"rocket-launch\",\"color\":\"magenta\"}");
+    }
+
+    @Test
+    void anIconIsKeptSquare() {
+        Incoming icon = check("icon", "{'x':0,'y':0,'w':40,'h':60,'icon':'server','color':'ink'}");
+
+        assertThat(icon.data().get("w").doubleValue()).isEqualTo(40);
+        assertThat(icon.data().get("h").doubleValue()).isEqualTo(40);
+    }
+
+    @Test
+    void refusesAnUnknownIconOrColour() {
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'no-such-icon','color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'turquoise'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'yellow-note'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':7,'color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'icon':'server','color':'ink'}");
+        refused("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'" + "a".repeat(100) + "','color':'ink'}");
+    }
+
+    @Test
+    void knowsTheWholeIconSet() {
+        // Deprecated icons and logos stay valid; the picker merely does not offer them.
+        assertThat(IconNames.count()).isGreaterThan(7000);
+        assertThat(IconNames.contains("lightbulb-outline")).isTrue();
+        assertThat(IconNames.contains("github")).isTrue();
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");
@@ -220,6 +257,27 @@ class ElementCheckTests {
         assertThatThrownBy(() -> ElementCheck.check(withoutOrder)).isInstanceOf(Refused.class);
         assertThatThrownBy(() -> ElementCheck.check(JSON.readTree("[1]"))).isInstanceOf(Refused.class);
         assertThatThrownBy(() -> ElementCheck.check(null)).isInstanceOf(Refused.class);
+    }
+
+    @Test
+    void keepsTheImageAndTheFileNameOfAnImage() {
+        Incoming image = check("image", "{'x':1,'y':2,'w':320,'h':240,'image':'" + ID + "','name':'photo.png',"
+                + "'color':'red'}");
+        assertThat(image.data().get("image").stringValue()).isEqualTo(ID);
+        assertThat(image.data().get("name").stringValue()).isEqualTo("photo.png");
+        assertThat(image.data().has("color")).isFalse();
+        assertThat(ElementCheck.imageOf(image)).hasToString(ID);
+        assertThat(ElementCheck.imageOf(check("note", "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':''}")))
+            .isNull();
+    }
+
+    @Test
+    void refusesAnImageWithoutAProperImageOrName() {
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'name':'photo.png'}");
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'image':'42','name':'photo.png'}");
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'image':'" + ID + "'}");
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'image':'" + ID + "','name':'" + "x".repeat(256) + "'}");
+        refused("image", "{'x':1,'y':2,'w':0,'h':240,'image':'" + ID + "','name':'photo.png'}");
     }
 
     private static Incoming check(String type, String data) {

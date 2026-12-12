@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { Field } from '@/components/Field'
 import { Alert } from '@/components/ui/alert'
@@ -23,6 +23,7 @@ export function NameDialog({
   onSubmit,
   onClose,
   opener,
+  footer,
 }: {
   title: string
   initialName?: string
@@ -31,6 +32,8 @@ export function NameDialog({
   onSubmit: (name: string) => Promise<void>
   onClose: () => void
   opener?: HTMLElement | null
+  /** Shown beside the buttons, for example a link to another way. */
+  footer?: ReactNode
 }) {
   const [name, setName] = useState(initialName)
   const { pending, error, run } = useAction()
@@ -62,7 +65,8 @@ export function NameDialog({
             autoFocus
             autoComplete="off"
           />
-          <div className="flex justify-end gap-2">
+          <div className="flex items-center justify-end gap-2">
+            {footer && <div className="mr-auto">{footer}</div>}
             <DialogClose asChild>
               <Button type="button" variant="ghost">
                 Cancel
