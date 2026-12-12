@@ -49,7 +49,7 @@ describe('registration page', () => {
       await screen.findByRole('navigation', { name: 'Main' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Account: Ada Lovelace' }),
+      screen.getByRole('button', { name: 'Ada Lovelace, account' }),
     ).toBeInTheDocument()
     expect(server.requests('POST', '/api/auth/register')[0].body).toEqual({
       email: ADA.email,

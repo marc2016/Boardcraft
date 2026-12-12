@@ -56,6 +56,7 @@ export function PeopleIsland({
     <Island className="top-3 right-3 gap-2 pl-2">
       <span
         role="status"
+        data-slot="connection-status"
         title={reconnecting && narrow ? 'Reconnecting…' : undefined}
         className="flex items-center text-sm font-medium text-muted-foreground empty:hidden"
       >

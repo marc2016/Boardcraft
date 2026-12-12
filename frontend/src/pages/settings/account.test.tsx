@@ -77,7 +77,7 @@ describe('profile', () => {
       await profile.findByText('Your name has been saved.'),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Account: Ada King' }),
+      screen.getByRole('button', { name: 'Ada King, account' }),
     ).toBeInTheDocument()
     expect(server.requests('PATCH', '/api/account')[0].body).toEqual({
       name: 'Ada King',

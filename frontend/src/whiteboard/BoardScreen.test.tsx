@@ -1,16 +1,18 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { mdiMagnet, mdiMagnetOn } from '@mdi/js'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { line, note, shape } from '@/test/elements'
+import { line, note, shape, text } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, server } from '@/test/server'
 
 import type { BoardElement, LineElement } from './model'
+import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
 import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
 
 // The window of the tests is 1024 by 768. A board is opened with everything on
@@ -33,7 +35,9 @@ async function openBoard(role: Role = 'owner', ...elements: BoardElement[]) {
   )
 }
 
-const canvas = () => screen.getByRole('application', { name: 'Board' })
+// Hidden too: an open menu hides the board from assistive technology, but the pointer still reaches it.
+const canvas = () =>
+  screen.getByRole('application', { name: 'Board', hidden: true })
 const tool = (name: string) =>
   within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', {
     name,
@@ -68,6 +72,12 @@ function drag(from: { x: number; y: number }, to: { x: number; y: number }) {
 
 function key(name: string, more: object = {}) {
   fireEvent.keyDown(canvas(), { key: name, ...more })
+}
+
+/** Leaves snapping out, for tests of where exactly the pointer puts things. */
+function withoutSnapping() {
+  localStorage.setItem(SNAP_GRID_KEY, 'off')
+  localStorage.setItem(SNAP_ELEMENTS_KEY, 'off')
 }
 
 /** What the server has of an element. */
@@ -190,6 +200,7 @@ describe('the board screen', () => {
 
 describe('creating elements', () => {
   it('places a sticky note in the chosen colour and lets it be typed at once', async () => {
+    withoutSnapping()
     await openBoard()
 
     await userEvent.click(tool('Sticky note'))
@@ -219,6 +230,7 @@ describe('creating elements', () => {
   })
 
   it('places a note where a colour is dragged from the flyout', async () => {
+    withoutSnapping()
     await openBoard()
     await userEvent.click(tool('Sticky note'))
     const green = screen.getByRole('button', { name: 'Green' })
@@ -237,6 +249,7 @@ describe('creating elements', () => {
   })
 
   it('draws a shape across the dragged area', async () => {
+    withoutSnapping()
     await openBoard()
 
     key('s')
@@ -257,6 +270,7 @@ describe('creating elements', () => {
   })
 
   it('places a shape of the standard size with a click', async () => {
+    withoutSnapping()
     await openBoard()
 
     key('s')
@@ -268,6 +282,7 @@ describe('creating elements', () => {
   })
 
   it('writes text where the board is clicked', async () => {
+    withoutSnapping()
     await openBoard()
 
     key('t')
@@ -346,6 +361,7 @@ describe('creating elements', () => {
 
 describe('editing elements', () => {
   it('moves an element, takes the move back and repeats it', async () => {
+    withoutSnapping()
     await openBoard('owner', note('a'))
 
     drag(CENTER, { x: CENTER.x + 100, y: CENTER.y + 30 })
@@ -359,6 +375,7 @@ describe('editing elements', () => {
   })
 
   it('resizes an element by a handle', async () => {
+    withoutSnapping()
     await openBoard('owner', note('a'))
 
     click(CENTER.x, CENTER.y)
@@ -718,6 +735,560 @@ describe('the menu of the board', () => {
   })
 })
 
+describe('the snapping button', () => {
+  const snapping = () => screen.getByRole('button', { name: 'Snapping' })
+  const magnet = () => snapping().querySelector('path')?.getAttribute('d')
+
+  it('has both switches on at first, and turning one off is remembered and keeps the menu open', async () => {
+    await openBoard('editor', note('a'))
+
+    expect(magnet()).toBe(mdiMagnetOn)
+    expect(snapping()).toHaveAccessibleDescription(
+      'Snaps to the grid and to elements',
+    )
+    await userEvent.click(snapping())
+    const menu = await screen.findByRole('menu')
+    const grid = within(menu).getByRole('menuitemcheckbox', {
+      name: 'Snap to grid',
+    })
+    const elements = within(menu).getByRole('menuitemcheckbox', {
+      name: 'Snap to elements',
+    })
+    expect(grid).toBeChecked()
+    expect(elements).toBeChecked()
+    expect(grid).not.toHaveAccessibleDescription()
+
+    await userEvent.click(grid)
+
+    expect(screen.getByRole('menu')).toBe(menu)
+    expect(grid).not.toBeChecked()
+    expect(elements).toBeChecked()
+    expect(localStorage.getItem(SNAP_GRID_KEY)).toBe('off')
+    expect(localStorage.getItem(SNAP_ELEMENTS_KEY)).toBeNull()
+
+    await userEvent.keyboard('{Escape}')
+    expect(magnet()).toBe(mdiMagnetOn)
+    expect(snapping()).toHaveAccessibleDescription('Snaps to elements only')
+    drag(CENTER, { x: CENTER.x + 37, y: CENTER.y + 5 })
+    expect(stored('a')?.data).toMatchObject({ x: 37, y: 5 })
+  })
+
+  it('no longer looks switched on when both switches are off', async () => {
+    await openBoard('editor')
+
+    await userEvent.click(snapping())
+    await userEvent.click(
+      await screen.findByRole('menuitemcheckbox', { name: 'Snap to grid' }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitemcheckbox', { name: 'Snap to elements' }),
+    )
+    await userEvent.keyboard('{Escape}')
+
+    expect(magnet()).toBe(mdiMagnet)
+    expect(snapping()).toHaveAttribute('data-snapping', 'off')
+    expect(snapping()).toHaveAccessibleDescription('Off')
+    expect(localStorage.getItem(SNAP_ELEMENTS_KEY)).toBe('off')
+  })
+
+  it('reads the switches the device remembers', async () => {
+    localStorage.setItem(SNAP_ELEMENTS_KEY, 'off')
+    await openBoard('editor')
+
+    await userEvent.click(snapping())
+
+    expect(
+      await screen.findByRole('menuitemcheckbox', { name: 'Snap to grid' }),
+    ).toBeChecked()
+    expect(
+      screen.getByRole('menuitemcheckbox', { name: 'Snap to elements' }),
+    ).not.toBeChecked()
+  })
+
+  it('says on a plain board that it shows no grid, and keeps the switch as it is', async () => {
+    await openBoard('editor')
+    act(() => boardServer.rename('Sprint planning', 'plain'))
+
+    await userEvent.click(snapping())
+
+    const grid = await screen.findByRole('menuitemcheckbox', {
+      name: 'Snap to grid',
+    })
+    expect(grid).toBeChecked()
+    expect(grid).toHaveAccessibleDescription('This board shows no grid.')
+  })
+
+  it('is not there for a viewer', async () => {
+    await openBoard('viewer', note('a'))
+
+    expect(
+      screen.queryByRole('button', { name: 'Snapping' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('works with the keyboard', async () => {
+    await openBoard('editor')
+
+    for (
+      let tries = 0;
+      tries < 10 && document.activeElement !== snapping();
+      tries++
+    ) {
+      await userEvent.tab()
+    }
+    expect(snapping()).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    const grid = await screen.findByRole('menuitemcheckbox', {
+      name: 'Snap to grid',
+    })
+    const elements = screen.getByRole('menuitemcheckbox', {
+      name: 'Snap to elements',
+    })
+    await waitFor(() => expect(grid).toHaveFocus())
+
+    await userEvent.keyboard(' ')
+    expect(grid).not.toBeChecked()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(elements).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(elements).not.toBeChecked()
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() =>
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument(),
+    )
+    expect(snapping()).toHaveFocus()
+  })
+})
+
+describe('the menu of the selection', () => {
+  // Three notes in a row, a, b and c, with b in the middle of the window.
+  const row = () => [
+    note('a', { x: -200 }),
+    note('b', { y: 40 }),
+    note('c', { x: 200, y: 80 }),
+  ]
+  // The middles of a, b and c on the screen, for the row above: the board's box runs from -200, 0 to 300, 180.
+  const A = { x: 312, y: 344 }
+  const B = { x: 512, y: 384 }
+  const C = { x: 712, y: 424 }
+
+  function rightClick(x: number, y: number) {
+    pointer('pointerDown', x, y, { button: 2 })
+    fireEvent.contextMenu(canvas(), { clientX: x, clientY: y, button: 2 })
+    pointer('pointerUp', x, y, { button: 2 })
+  }
+
+  const menu = () => screen.queryByRole('menu', { name: 'Selection' })
+  const items = () =>
+    within(menu()!)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent?.replace(/(Ctrl\+D|⌘D|Del|⌫)$/, ''))
+  const enabled = (name: string) =>
+    within(menu()!)
+      .getByRole('menuitem', { name })
+      .getAttribute('aria-disabled') !== 'true'
+  /** The width of the frame around the selection, which tells what is selected. */
+  const frame = () =>
+    Number(
+      document
+        .querySelector('[data-slot="selection-frame"]')
+        ?.getAttribute('width') ?? 0,
+    )
+
+  const EVERYTHING = [
+    'Duplicate',
+    'Bring to front',
+    'Send to back',
+    'Align left',
+    'Align horizontal centres',
+    'Align right',
+    'Align top',
+    'Align vertical centres',
+    'Align bottom',
+    'Distribute horizontally',
+    'Distribute vertically',
+    'Delete',
+  ]
+
+  it('offers everything for three selected elements, which stay selected', async () => {
+    await openBoard('editor', ...row())
+    key('a', { ctrlKey: true })
+    expect(frame()).toBe(506)
+
+    rightClick(A.x, A.y)
+
+    expect(await screen.findByRole('menu', { name: 'Selection' })).toBeVisible()
+    expect(items()).toEqual(EVERYTHING)
+    expect(EVERYTHING.every(enabled)).toBe(true)
+    expect(frame()).toBe(506)
+  })
+
+  it('offers the alignments for two elements, and the distributions only as unavailable', async () => {
+    await openBoard('editor', ...row())
+    click(A.x, A.y)
+    click(B.x, B.y, { shiftKey: true })
+
+    rightClick(B.x, B.y)
+
+    await screen.findByRole('menu', { name: 'Selection' })
+    expect(items()).toEqual(EVERYTHING)
+    expect(enabled('Align vertical centres')).toBe(true)
+    expect(enabled('Distribute horizontally')).toBe(false)
+    expect(enabled('Distribute vertically')).toBe(false)
+  })
+
+  it('selects an element that was not selected alone, and offers no alignments for it', async () => {
+    await openBoard('editor', ...row())
+    click(A.x, A.y)
+    click(B.x, B.y, { shiftKey: true })
+
+    rightClick(C.x, C.y)
+
+    await screen.findByRole('menu', { name: 'Selection' })
+    expect(frame()).toBe(106)
+    expect(items()).toEqual([
+      'Duplicate',
+      'Bring to front',
+      'Send to back',
+      'Delete',
+    ])
+  })
+
+  it('leaves out an attached arrow when it counts the elements', async () => {
+    await openBoard(
+      'editor',
+      shape('s', { x: -200 }),
+      note('n', { x: 200 }),
+      line('arrow', {
+        from: { x: -100, y: 50, element: 's', side: 'right' },
+        to: { x: 200, y: 50, element: 'n', side: 'left' },
+      }),
+    )
+    key('a', { ctrlKey: true })
+
+    rightClick(312, 384)
+
+    await screen.findByRole('menu', { name: 'Selection' })
+    expect(enabled('Align top')).toBe(true)
+    expect(enabled('Distribute horizontally')).toBe(false)
+  })
+
+  it('clears the selection on the empty board and opens nothing', async () => {
+    await openBoard('editor', ...row())
+    key('a', { ctrlKey: true })
+
+    const shown = fireEvent.contextMenu(canvas(), {
+      clientX: 512,
+      clientY: 700,
+      button: 2,
+    })
+
+    expect(shown).toBe(false)
+    expect(frame()).toBe(0)
+    expect(menu()).not.toBeInTheDocument()
+  })
+
+  it('is not there for a viewer', async () => {
+    await openBoard('viewer', ...row())
+
+    const shown = fireEvent.contextMenu(canvas(), {
+      clientX: B.x,
+      clientY: B.y,
+      button: 2,
+    })
+
+    expect(shown).toBe(false)
+    expect(menu()).not.toBeInTheDocument()
+  })
+
+  it('aligns from the menu, closes it and keeps the selection', async () => {
+    await openBoard('editor', ...row())
+    key('a', { ctrlKey: true })
+
+    rightClick(B.x, B.y)
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Align top' }),
+    )
+
+    await waitFor(() => expect(menu()).not.toBeInTheDocument())
+    expect(['a', 'b', 'c'].map((id) => stored(id)?.data)).toMatchObject([
+      { x: -200, y: 0 },
+      { x: 0, y: 0 },
+      { x: 200, y: 0 },
+    ])
+    expect(frame()).toBe(506)
+    expect(canvas()).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('c')?.data).toMatchObject({ y: 80 })
+  })
+
+  it('opens with a long press, without moving what the finger holds', async () => {
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', B.x, B.y, { pointerType: 'touch' })
+    pointer('pointerMove', B.x + 2, B.y + 1, { pointerType: 'touch' })
+    expect(await screen.findByRole('menu', { name: 'Selection' })).toBeVisible()
+    pointer('pointerMove', B.x + 30, B.y, { pointerType: 'touch' })
+    pointer('pointerUp', B.x + 30, B.y, { pointerType: 'touch' })
+
+    expect(frame()).toBe(106)
+    expect(stored('b')?.data).toMatchObject({ x: 0, y: 40 })
+    expect(menu()).toBeInTheDocument()
+  })
+
+  it('does not open when the finger moves before the time is up', async () => {
+    withoutSnapping()
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', B.x, B.y, { pointerType: 'touch' })
+    pointer('pointerMove', B.x + 30, B.y, { pointerType: 'touch' })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    pointer('pointerUp', B.x + 30, B.y, { pointerType: 'touch' })
+
+    expect(menu()).not.toBeInTheDocument()
+    expect(stored('b')?.data).toMatchObject({ x: 30, y: 40 })
+  })
+
+  it('opens with Shift+F10 at the selection, and works with the keys', async () => {
+    await openBoard('editor', ...row())
+    canvas().focus()
+    key('a', { ctrlKey: true })
+
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+
+    const opened = await screen.findByRole('menu', { name: 'Selection' })
+    const anchor = document.querySelector<HTMLElement>(
+      '[data-slot="selection-menu-anchor"]',
+    )!
+    expect([anchor.style.left, anchor.style.top]).toEqual(['512px', '384px'])
+    await waitFor(() =>
+      expect(
+        within(opened).getByRole('menuitem', { name: 'Duplicate' }),
+      ).toHaveFocus(),
+    )
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+    expect(screen.getByRole('menuitem', { name: 'Align left' })).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+
+    await waitFor(() => expect(menu()).not.toBeInTheDocument())
+    expect(stored('b')?.data).toMatchObject({ x: -200, y: 40 })
+    expect(canvas()).toHaveFocus()
+
+    key('ContextMenu')
+    await screen.findByRole('menu', { name: 'Selection' })
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(menu()).not.toBeInTheDocument())
+    expect(canvas()).toHaveFocus()
+  })
+
+  it('does not open from the keys without a selection', async () => {
+    await openBoard('editor', ...row())
+    canvas().focus()
+
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+
+    expect(menu()).not.toBeInTheDocument()
+  })
+})
+
+describe('the keys and the screen reader', () => {
+  // Three notes in reading order, a, b and c, with b in the middle of the window.
+  const row = () => [
+    note('a', { x: -200, text: 'Plan' }),
+    note('b', { y: 40, text: 'Build' }),
+    note('c', { x: 200, y: 80, text: 'Ship' }),
+  ]
+  // The middle of a on the screen: the board's box runs from -200, 0 to 300, 180.
+  const A = { x: 312, y: 344 }
+
+  const said = () =>
+    document.querySelector<HTMLElement>('[data-slot="board-announcer"]')!
+  const ring = () =>
+    document.querySelector<SVGGElement>('[data-slot="keyboard-focus"]')
+  const ringed = () => ring()?.getAttribute('data-focus-of') ?? null
+  /** The left edge of the frame around the selection, which tells what is selected. */
+  const framed = () =>
+    document
+      .querySelector('[data-slot="selection-frame"]')
+      ?.getAttribute('x') ?? null
+  /** Whether the board lets Tab do what it does elsewhere. */
+  const tab = (more: object = {}) =>
+    fireEvent.keyDown(canvas(), { key: 'Tab', ...more })
+
+  it('goes from element to element with Tab, and Space selects', async () => {
+    await openBoard('editor', ...row())
+    act(() => canvas().focus())
+
+    expect(tab()).toBe(false)
+    expect(ringed()).toBe('a')
+    expect(said()).toHaveTextContent('Yellow sticky note “Plan”, 1 of 3')
+    expect(framed()).toBeNull()
+
+    key(' ')
+    expect(framed()).toBe('259')
+    expect(said()).toHaveTextContent(/^Selected$/)
+
+    tab()
+    tab()
+    expect(ringed()).toBe('c')
+    expect(said()).toHaveTextContent(/^Yellow sticky note “Ship”, 3 of 3$/)
+    key(' ')
+    expect(said()).toHaveTextContent('Selected, 2 elements in all')
+
+    expect(tab({ shiftKey: true })).toBe(false)
+    expect(ringed()).toBe('b')
+    tab({ shiftKey: true })
+    expect(said()).toHaveTextContent(
+      'Yellow sticky note “Plan”, 1 of 3, selected',
+    )
+    key(' ')
+    expect(said()).toHaveTextContent('Not selected, 1 element remains selected')
+    expect(framed()).toBe('659')
+  })
+
+  it('lets Tab go on past the last element, and Shift+Tab before the first', async () => {
+    await openBoard('editor', ...row())
+    act(() => canvas().focus())
+
+    tab()
+    expect(tab({ shiftKey: true })).toBe(false)
+    expect(ringed()).toBeNull()
+    expect(tab({ shiftKey: true })).toBe(true)
+
+    tab()
+    tab()
+    tab()
+    expect(ringed()).toBe('c')
+    expect(tab()).toBe(true)
+    expect(ringed()).toBeNull()
+  })
+
+  it('edits the text of the element reached with Tab while nothing else is selected', async () => {
+    await openBoard('editor', ...row())
+    act(() => canvas().focus())
+    tab()
+    tab()
+
+    key('Enter')
+
+    expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveValue(
+      'Build',
+    )
+  })
+
+  it('shows the ring while the board has the focus, and the pointer takes over', async () => {
+    await openBoard('editor', ...row())
+    act(() => canvas().focus())
+    tab()
+    expect(ringed()).toBe('a')
+    expect(
+      [...ring()!.querySelectorAll('rect')].map((rect) =>
+        rect.getAttribute('stroke'),
+      ),
+    ).toEqual(['#ffffff', '#111827'])
+
+    act(() => canvas().blur())
+    expect(ringed()).toBeNull()
+    act(() => canvas().focus())
+    expect(ringed()).toBe('a')
+
+    click(900, 700)
+    expect(ringed()).toBeNull()
+    tab()
+    expect(ringed()).toBe('a')
+    key('Escape')
+    expect(ringed()).toBeNull()
+  })
+
+  it('brings an element reached with Tab into view', async () => {
+    withoutSnapping()
+    await openBoard('editor', note('a'), note('b', { x: 600 }))
+    key('h')
+    drag(CENTER, { x: CENTER.x + 400, y: CENTER.y })
+    key('Escape')
+    act(() => canvas().focus())
+
+    tab()
+    tab()
+
+    const frame = ring()!.querySelector('rect')!
+    const middle = (start: string, size: string) =>
+      Number(frame.getAttribute(start)) + Number(frame.getAttribute(size)) / 2
+    expect(middle('x', 'width')).toBe(CENTER.x)
+    expect(middle('y', 'height')).toBe(CENTER.y)
+  })
+
+  it('reads everything on the board as a list in reading order', async () => {
+    await openBoard(
+      'viewer',
+      note('b', { y: 300, color: 'green', text: 'Build' }),
+      line('l', {
+        from: { x: 50, y: 100, element: 'a', side: 'bottom' },
+        to: { x: 50, y: 300, element: 'b', side: 'top' },
+      }),
+      note('a', { text: 'Plan' }),
+    )
+
+    const content = screen.getByRole('region', { name: 'Content of the board' })
+    expect(
+      within(content)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      'Yellow sticky note “Plan”',
+      'Arrow from Yellow sticky note “Plan” to Green sticky note “Build”',
+      'Green sticky note “Build”',
+    ])
+  })
+
+  it('says when nothing is on the board, and reads what comes', async () => {
+    await openBoard('editor')
+    const content = screen.getByRole('region', { name: 'Content of the board' })
+    expect(content).toHaveTextContent('Nothing is on this board yet.')
+
+    key('n')
+    click(CENTER.x, CENTER.y)
+    await userEvent.keyboard('Idea{Escape}')
+
+    expect(within(content).getByRole('listitem')).toHaveTextContent(
+      'Yellow sticky note “Idea”',
+    )
+  })
+
+  it('says what is selected once a gesture is over, and what the menu did', async () => {
+    withoutSnapping()
+    await openBoard('editor', ...row())
+
+    click(A.x, A.y)
+    expect(said()).toHaveTextContent('Yellow sticky note “Plan”, selected')
+
+    // A frame drawn around a and b says nothing until it is let go.
+    pointer('pointerDown', 200, 200)
+    pointer('pointerMove', 400, 300)
+    pointer('pointerMove', 620, 450)
+    expect(said()).toHaveTextContent('Yellow sticky note “Plan”, selected')
+    pointer('pointerUp', 620, 450)
+    expect(said()).toHaveTextContent('2 elements selected')
+
+    key('Escape')
+    expect(said()).toHaveTextContent('Nothing selected')
+
+    act(() => canvas().focus())
+    key('a', { ctrlKey: true })
+    expect(said()).toHaveTextContent('3 elements selected')
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}')
+    await screen.findByRole('menu', { name: 'Selection' })
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await waitFor(() => expect(said()).toHaveTextContent('Aligned left'))
+
+    key('Delete')
+    expect(said()).toHaveTextContent('Deleted 3 elements')
+  })
+})
+
 describe('other people on the board', () => {
   function joins(accountId: string, name: string) {
     boardServer.next = { accountId, name }
@@ -816,16 +1387,19 @@ describe('other people on the board', () => {
 
 describe('the connection', () => {
   it('says that it is reconnecting and keeps what is done meanwhile', async () => {
+    withoutSnapping()
     await openBoard('owner', note('a'))
 
     act(() => boardServer.cut())
-    expect(screen.getByRole('status')).toHaveTextContent('Reconnecting…')
+    const status = () =>
+      document.querySelector<HTMLElement>('[data-slot="connection-status"]')!
+    expect(status()).toHaveRole('status')
+    expect(status()).toHaveTextContent('Reconnecting…')
     drag(CENTER, { x: CENTER.x + 100, y: CENTER.y })
 
-    await waitFor(
-      () => expect(screen.getByRole('status')).toBeEmptyDOMElement(),
-      { timeout: 3_000 },
-    )
+    await waitFor(() => expect(status()).toBeEmptyDOMElement(), {
+      timeout: 3_000,
+    })
     expect(stored('a')?.data).toMatchObject({ x: 100 })
   })
 
@@ -1155,5 +1729,464 @@ describe('connected copies', () => {
 
     expect(boardServer.live()).toHaveLength(3)
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('colours of shapes', () => {
+  const rectOf = (id: string) =>
+    document.querySelector(`[data-element="${id}"] rect`)!
+  const textOf = (id: string) =>
+    document.querySelector(`[data-element="${id}"] text`)!
+  const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+  const palette = () =>
+    screen.getByRole('dialog', { name: 'Colour of the shape' })
+  const field = (name: string) => within(palette()).getByRole('radio', { name })
+  const slider = () =>
+    within(palette()).getByRole('slider', { name: 'Opacity' })
+
+  async function openPalette() {
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Colour' }))
+    return palette()
+  }
+
+  it('draws the background at its opacity and the outline opaque', async () => {
+    await openBoard(
+      'owner',
+      shape('a', { color: 'blue', fill: true, fillOpacity: 40 }),
+      shape('b', { x: 200, color: 'blue', fill: true, fillOpacity: undefined }),
+      shape('c', { x: 400, color: 'blue', fill: false }),
+    )
+
+    expect(rectOf('a')).toHaveAttribute('fill', '#60a5fa')
+    expect(rectOf('a')).toHaveAttribute('fill-opacity', '0.4')
+    expect(rectOf('a')).toHaveAttribute('stroke', '#2563eb')
+    expect(rectOf('a')).not.toHaveAttribute('stroke-opacity')
+    // Stored before shapes had an opacity: the pale step, the old outline.
+    expect(rectOf('b')).toHaveAttribute('fill-opacity', '0.2')
+    expect(rectOf('b')).toHaveAttribute('stroke', '#2563eb')
+    expect(rectOf('c')).toHaveAttribute('fill', 'none')
+  })
+
+  it('writes white on a dark background, also while typing', async () => {
+    await openBoard(
+      'owner',
+      shape('a', { color: 'ink', fill: true, fillOpacity: 100, text: 'Dark' }),
+    )
+    expect(textOf('a')).toHaveAttribute('fill', '#ffffff')
+
+    click(CENTER.x, CENTER.y)
+    key('Enter')
+    const field = await screen.findByRole('textbox')
+    expect(field).toHaveStyle({ color: 'rgb(255, 255, 255)' })
+  })
+
+  it('offers a palette with no fill and fifteen colours instead of a fill button', async () => {
+    await openBoard(
+      'owner',
+      shape('a', { color: 'blue', fill: true, fillOpacity: 60 }),
+    )
+    click(CENTER.x, CENTER.y)
+
+    expect(
+      within(bar()).queryByRole('button', { name: 'Filled' }),
+    ).not.toBeInTheDocument()
+    await openPalette()
+    const names = within(palette())
+      .getAllByRole('radio')
+      .map((radio) => radio.getAttribute('aria-label'))
+    expect(names).toEqual([
+      'No fill',
+      'White',
+      'Grey',
+      'Black',
+      'Red',
+      'Orange',
+      'Yellow',
+      'Brown',
+      'Lime',
+      'Green',
+      'Teal',
+      'Cyan',
+      'Blue',
+      'Purple',
+      'Magenta',
+      'Pink',
+    ])
+    expect(field('Blue')).toHaveAttribute('aria-checked', 'true')
+    expect(slider()).toHaveAttribute('aria-valuenow', '60')
+    expect(slider()).toHaveAttribute('aria-valuetext', '60 %')
+    expect(within(palette()).getByText('60 %')).toBeInTheDocument()
+
+    // A colour fills the shape and the palette stays open.
+    await userEvent.click(field('Orange'))
+    expect(stored('a')?.data).toMatchObject({
+      color: 'orange',
+      fill: true,
+      fillOpacity: 60,
+    })
+    expect(field('Orange')).toHaveAttribute('aria-checked', 'true')
+
+    // No fill marks itself and leaves nothing for the slider to do.
+    await userEvent.click(field('No fill'))
+    expect(stored('a')?.data).toMatchObject({ fill: false, fillOpacity: 60 })
+    expect(field('No fill')).toHaveAttribute('aria-checked', 'true')
+    expect(slider()).toHaveAttribute('data-disabled')
+
+    // Pressing the chosen field again keeps it chosen.
+    await userEvent.click(field('No fill'))
+    expect(field('No fill')).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('fills a new shape at full opacity', async () => {
+    await openBoard('owner')
+
+    key('s')
+    drag({ x: 400, y: 300 }, { x: 600, y: 420 })
+    await openPalette()
+    await userEvent.click(field('Green'))
+
+    const drawn = boardServer.live()[0]
+    expect(drawn.data).toMatchObject({
+      color: 'green',
+      fill: true,
+      fillOpacity: 100,
+    })
+  })
+
+  it('sets the opacity of shapes with different ones, one step per key', async () => {
+    // The shapes lie side by side: a from (362, 334), b from (562, 334).
+    await openBoard(
+      'owner',
+      shape('a', { color: 'red', fill: true, fillOpacity: 40 }),
+      shape('b', { x: 200, color: 'red', fill: true, fillOpacity: 80 }),
+    )
+    click(412, 384)
+    click(612, 384, { shiftKey: true })
+    await openPalette()
+
+    expect(slider()).toHaveAttribute('aria-valuenow', '80')
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' })
+    await waitFor(() =>
+      expect(stored('a')?.data).toMatchObject({ fillOpacity: 60 }),
+    )
+    expect(stored('b')?.data).toMatchObject({ fillOpacity: 60 })
+    fireEvent.keyDown(slider(), { key: 'ArrowLeft' })
+    await waitFor(() =>
+      expect(stored('a')?.data).toMatchObject({ fillOpacity: 40 }),
+    )
+
+    // The arrow keys belong to the slider: the shapes stay where they are.
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0 })
+    expect(stored('b')?.data).toMatchObject({ x: 200, y: 0 })
+
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    await userEvent.click(undo)
+    expect(stored('a')?.data).toMatchObject({ fillOpacity: 60 })
+    await userEvent.click(undo)
+    expect(stored('a')?.data).toMatchObject({ fillOpacity: 40 })
+    expect(stored('b')?.data).toMatchObject({ fillOpacity: 80 })
+  })
+
+  it('keeps a drag of the slider in one step', async () => {
+    await openBoard(
+      'owner',
+      shape('a', { color: 'blue', fill: true, fillOpacity: 100 }),
+    )
+    click(CENTER.x, CENTER.y)
+    await openPalette()
+    const track = palette().querySelector<HTMLElement>('[data-slot="slider"]')!
+    track.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        right: 100,
+        top: 0,
+        bottom: 20,
+        width: 100,
+        height: 20,
+        x: 0,
+        y: 0,
+      }) as DOMRect
+    const captured = vi
+      .spyOn(Element.prototype, 'hasPointerCapture')
+      .mockReturnValue(true)
+    const capture = vi
+      .spyOn(Element.prototype, 'setPointerCapture')
+      .mockImplementation(() => {})
+    const release = vi
+      .spyOn(Element.prototype, 'releasePointerCapture')
+      .mockImplementation(() => {})
+
+    fireEvent.pointerDown(track, { pointerId: 7, button: 0, clientX: 100 })
+    fireEvent.pointerMove(track, { pointerId: 7, clientX: 52 })
+    fireEvent.pointerMove(track, { pointerId: 7, clientX: 0 })
+    fireEvent.pointerUp(track, { pointerId: 7, clientX: 0 })
+    captured.mockRestore()
+    capture.mockRestore()
+    release.mockRestore()
+
+    expect(stored('a')?.data).toMatchObject({ fillOpacity: 20 })
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('a')?.data).toMatchObject({ fillOpacity: 100 })
+  })
+
+  it('can be opened, used and closed with the keyboard alone', async () => {
+    await openBoard(
+      'owner',
+      shape('a', { color: 'blue', fill: true, fillOpacity: 60 }),
+    )
+    click(CENTER.x, CENTER.y)
+    const colour = within(bar()).getByRole('button', { name: 'Colour' })
+    colour.focus()
+
+    await userEvent.keyboard('{Enter}')
+    expect(field('Blue')).toHaveFocus()
+    // As in any group of radio buttons, the arrow keys choose as they go, also
+    // when the key is let go before the focus has moved.
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() => expect(field('Purple')).toHaveFocus())
+    expect(field('Purple')).toBeChecked()
+    expect(stored('a')?.data).toMatchObject({ color: 'purple', fill: true })
+    await userEvent.keyboard('{ArrowRight>}')
+    await waitFor(() => expect(field('Magenta')).toHaveFocus())
+    await userEvent.keyboard('{/ArrowRight}')
+    expect(stored('a')?.data).toMatchObject({ color: 'magenta', fill: true })
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0 })
+    await userEvent.tab()
+    expect(slider()).toHaveFocus()
+    await userEvent.keyboard('{ArrowRight}')
+    await waitFor(() =>
+      expect(stored('a')?.data).toMatchObject({ fillOpacity: 80 }),
+    )
+    await userEvent.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('dialog', { name: 'Colour of the shape' }),
+    ).not.toBeInTheDocument()
+    expect(colour).toHaveFocus()
+    expect(stored('a')).toBeDefined()
+  })
+
+  it('keeps the seven colours for shapes together with other elements', async () => {
+    await openBoard(
+      'owner',
+      shape('a', { color: 'blue', fill: true, fillOpacity: 40 }),
+      line('l', { from: { x: 0, y: 200 }, to: { x: 100, y: 200 } }),
+    )
+    // Everything spans 100 by 200 around the middle: board (x, y) lies at (462 + x, 284 + y).
+    click(512, 334)
+    click(512, 484, { shiftKey: true })
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Colour' }))
+    const items = screen
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent)
+    expect(items).toEqual([
+      'Black',
+      'Grey',
+      'Red',
+      'Orange',
+      'Green',
+      'Blue',
+      'Purple',
+    ])
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Red' }))
+    expect(stored('a')?.data).toMatchObject({
+      color: 'red',
+      fill: true,
+      fillOpacity: 40,
+    })
+    expect(stored('l')?.data).toMatchObject({ color: 'red' })
+  })
+})
+
+describe('snapping', () => {
+  const guides = () => document.querySelectorAll('[data-slot="snap-guide"]')
+
+  /** A drag that holds Alt, or not, on every move. */
+  function dragWith(
+    from: { x: number; y: number },
+    to: { x: number; y: number },
+    more: object = {},
+  ) {
+    pointer('pointerDown', from.x, from.y, more)
+    pointer('pointerMove', (from.x + to.x) / 2, (from.y + to.y) / 2, more)
+    pointer('pointerMove', to.x, to.y, more)
+    pointer('pointerUp', to.x, to.y, more)
+  }
+
+  it('puts a note dragged near a grid crossing onto it, as one step', async () => {
+    await openBoard('owner', note('a'))
+
+    drag(CENTER, { x: CENTER.x + 58, y: CENTER.y + 29 })
+    expect(stored('a')?.data).toMatchObject({ x: 48, y: 24 })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0 })
+  })
+
+  it('leaves the grid out on a plain board', async () => {
+    boardServer.background = 'plain'
+    await openBoard('owner', note('a'))
+    drag(CENTER, { x: CENTER.x + 58, y: CENTER.y + 29 })
+    expect(stored('a')?.data).toMatchObject({ x: 58, y: 29 })
+  })
+
+  it('leaves the grid out when "Snap to grid" is off', async () => {
+    localStorage.setItem(SNAP_GRID_KEY, 'off')
+    await openBoard('owner', note('a'))
+    drag(CENTER, { x: CENTER.x + 58, y: CENTER.y + 29 })
+    expect(stored('a')?.data).toMatchObject({ x: 58, y: 29 })
+  })
+
+  it('leaves everything out while Alt is held', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+    // a lies from (312, 334), b from (612, 334).
+    dragWith({ x: 662, y: 384 }, { x: 672, y: 389 }, { altKey: true })
+    expect(stored('b')?.data).toMatchObject({ x: 310, y: 5 })
+    expect(guides()).toHaveLength(0)
+  })
+
+  it('lines a note up with the top edge of another and shows a guide while dragging', async () => {
+    localStorage.setItem(SNAP_GRID_KEY, 'off')
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    pointer('pointerDown', 662, 384)
+    pointer('pointerMove', 667, 386)
+    pointer('pointerMove', 672, 389)
+    expect(guides()).toHaveLength(1)
+    pointer('pointerUp', 672, 389)
+
+    expect(stored('b')?.data).toMatchObject({ x: 310, y: 0 })
+    expect(guides()).toHaveLength(0)
+  })
+
+  it('moves several elements as one box that snaps', async () => {
+    await openBoard(
+      'owner',
+      note('a'),
+      note('b', { x: 150, y: 10 }),
+      shape('c', { x: 40, y: 150 }),
+    )
+    key('a', { ctrlKey: true })
+    // Everything spans 250 by 250: board (x, y) lies at (387 + x, 259 + y).
+    drag({ x: 437, y: 309 }, { x: 447, y: 314 })
+
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0 })
+    expect(stored('b')?.data).toMatchObject({ x: 150, y: 10 })
+    expect(stored('c')?.data).toMatchObject({ x: 40, y: 150 })
+
+    drag({ x: 437, y: 309 }, { x: 457, y: 329 })
+    expect(stored('a')?.data).toMatchObject({ x: 24, y: 24 })
+    expect(stored('b')?.data).toMatchObject({ x: 174, y: 34 })
+    expect(stored('c')?.data).toMatchObject({ x: 64, y: 174 })
+  })
+
+  it('puts the dragged edge of a resize on the grid and keeps the other edge', async () => {
+    await openBoard('owner', note('a'))
+    click(CENTER.x, CENTER.y)
+
+    // The right handle sits on the frame, 3 pixels right of the edge at board x 100.
+    drag({ x: 565, y: 384 }, { x: 575, y: 390 })
+
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0, w: 120, h: 100 })
+  })
+
+  it('lines the bottom edge of a resize up with a neighbour', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300, h: 160 }))
+    // Everything spans 400 by 160: board (x, y) lies at (312 + x, 304 + y).
+    click(362, 354)
+
+    pointer('pointerDown', 362, 407)
+    pointer('pointerMove', 362, 440)
+    pointer('pointerMove', 362, 459)
+    expect(guides()).toHaveLength(1)
+    pointer('pointerUp', 362, 459)
+
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0, w: 100, h: 160 })
+  })
+
+  it('snaps only the width of a text', async () => {
+    await openBoard('owner', text('t', { w: 200 }))
+    click(CENTER.x, CENTER.y)
+    const before = stored('t')!.data
+
+    // The right handle of the text, which spans board x 0 to 200 from screen x 412.
+    drag({ x: 615, y: CENTER.y }, { x: 625, y: CENTER.y + 9 })
+
+    expect(stored('t')?.data).toMatchObject({ x: 0, w: 216 })
+    expect(stored('t')?.data).toMatchObject({ y: (before as { y: number }).y })
+  })
+
+  it('places a note, a shape and a text with a click onto the nearest grid crossing', async () => {
+    await openBoard()
+
+    key('n')
+    // Centred on board (10, 20), the note's corner would lie at (-74, -64).
+    click(CENTER.x + 10, CENTER.y + 20)
+    fireEvent.blur(await screen.findByRole('textbox'))
+    key('s')
+    click(CENTER.x + 400, CENTER.y + 5)
+    key('t')
+    click(CENTER.x - 290, CENTER.y + 150)
+    await userEvent.type(await screen.findByRole('textbox'), 'Hi')
+    fireEvent.blur(screen.getByRole('textbox'))
+
+    const [placedNote, placedShape, placedText] = boardServer.live()
+    expect(placedNote.data).toMatchObject({ x: -72, y: -72 })
+    // A rectangle of 176 by 104 centred on (400, 5) would start at (312, -47).
+    expect(placedShape.data).toMatchObject({ x: 312, y: -48 })
+    expect(placedText.data).toMatchObject({ x: -288, y: 144 })
+  })
+
+  it('draws a rectangle between the grid crossings near where it was dragged', async () => {
+    await openBoard()
+
+    key('s')
+    drag({ x: 517, y: 381 }, { x: 702, y: 482 })
+
+    expect(boardServer.live()).toMatchObject([
+      { type: 'shape', data: { x: 0, y: 0, w: 192, h: 96 } },
+    ])
+  })
+
+  it('draws a guide from the shape to the note, along the note top edge on the screen', async () => {
+    await openBoard(
+      'owner',
+      note('n', { x: 300, y: 0 }),
+      shape('s', { x: 0, y: 40 }),
+    )
+    // Everything spans 400 by 140: board (x, y) lies at (312 + x, 314 + y).
+
+    pointer('pointerDown', 362, 404)
+    pointer('pointerMove', 362, 380)
+    pointer('pointerMove', 362, 367)
+    const [guide] = guides()
+    expect(guide).toHaveAttribute('y1', '314.5')
+    expect(guide).toHaveAttribute('y2', '314.5')
+    expect(guide).toHaveAttribute('x1', '312')
+    expect(guide).toHaveAttribute('x2', '712')
+    pointer('pointerUp', 362, 367)
+
+    expect(stored('s')?.data).toMatchObject({ y: 0 })
+    expect(guides()).toHaveLength(0)
+  })
+
+  it('draws no guide for the grid, nor for what another person moves', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    pointer('pointerDown', 362, 384)
+    pointer('pointerMove', 400, 400)
+    pointer('pointerMove', 440, 470)
+    expect(guides()).toHaveLength(0)
+    pointer('pointerUp', 440, 470)
+
+    act(() =>
+      boardServer.broadcast({
+        type: 'elements',
+        by: 'someone-else',
+        elements: [{ ...note('b', { x: 0, y: 3 }), version: 9 }],
+      }),
+    )
+    expect(document.querySelector('[data-element="b"]')).toBeTruthy()
+    expect(guides()).toHaveLength(0)
   })
 })

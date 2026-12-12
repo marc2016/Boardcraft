@@ -121,6 +121,26 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void aShapeKeepsItsColourAndTheOpacityOfItsBackground() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Areas");
+        String shape = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        first.put(Map.of("id", shape, "type", "shape", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 200, "h", 120, "shape", "rectangle", "color", "magenta", "fill", true,
+                        "fillOpacity", 40, "text", "")));
+        first.next("elements");
+        first.close();
+
+        String init = ada.socket(board).next("init");
+
+        String stored = "$.elements[?(@.id == '" + shape + "')].data";
+        assertThat(JsonPath.<List<String>>read(init, stored + ".color")).containsExactly("magenta");
+        assertThat(JsonPath.<List<Boolean>>read(init, stored + ".fill")).containsExactly(true);
+        assertThat(JsonPath.<List<Integer>>read(init, stored + ".fillOpacity")).containsExactly(40);
+    }
+
+    @Test
     void aDeletedElementStaysDeletedUnlessItIsRestored() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

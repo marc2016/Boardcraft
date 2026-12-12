@@ -16,13 +16,15 @@ export function AuthFrame({
 }) {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-6 px-4 py-8">
-      <Logo />
+      <header>
+        <Logo />
+      </header>
       <main className="w-full max-w-sm">
         <Card>
           <CardContent>{children}</CardContent>
         </Card>
       </main>
-      {footer}
+      {footer !== undefined && <footer>{footer}</footer>}
     </div>
   )
 }

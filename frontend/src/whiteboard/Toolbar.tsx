@@ -24,7 +24,7 @@ import { createPortal } from 'react-dom'
 import { Icon } from '@/components/Icon'
 import { cn } from '@/lib/utils'
 
-import { placeNote, placeShape } from './actions'
+import { gridPlacement, placeNote, placeShape } from './actions'
 import { useBoard } from './BoardContext'
 import { IconButton, Island, IslandDivider } from './Island'
 import {
@@ -166,7 +166,7 @@ export function Toolbar({
             aria-label="Move toolbar"
             title="Drag to another edge, or use the arrow keys"
             className={cn(
-              'flex cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+              'flex cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-ring',
               upright ? 'h-5 w-9' : 'h-9 w-5',
             )}
             onPointerDown={onHandleDown}
@@ -200,7 +200,12 @@ export function Toolbar({
               onChoose={() => store.setNoteColor(color)}
               onDrop={(point) => {
                 store.setNoteColor(color)
-                placeNote(store, store.toBoard(point), color)
+                placeNote(
+                  store,
+                  store.toBoard(point),
+                  color,
+                  gridPlacement(store),
+                )
               }}
               ghost={
                 <span
@@ -227,7 +232,12 @@ export function Toolbar({
               onChoose={() => store.setShapeKind(kind)}
               onDrop={(point) => {
                 store.setShapeKind(kind)
-                placeShape(store, store.toBoard(point), kind)
+                placeShape(
+                  store,
+                  store.toBoard(point),
+                  kind,
+                  gridPlacement(store),
+                )
               }}
               ghost={<Icon path={SHAPE_ICONS[kind]} className="size-12" />}
             >
@@ -307,7 +317,7 @@ function Choice({
         aria-label={name}
         aria-pressed={chosen}
         title={name}
-        className="pressable flex size-9 touch-none items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_2px_var(--primary)]"
+        className="pressable flex size-9 touch-none items-center justify-center rounded-md outline-none hover:bg-accent focus-ring aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_2px_var(--primary)]"
         onClick={onChoose}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId)

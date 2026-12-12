@@ -8,6 +8,7 @@ import {
   settled,
   sidebar,
   test,
+  expectFocusRing,
 } from './fixtures'
 
 const card = (page: Page) => page.locator('[data-slot="card"]')
@@ -17,7 +18,7 @@ const password = (page: Page) => page.getByLabel('Password')
 const signInButton = (page: Page) =>
   page.getByRole('button', { name: 'Sign in', exact: true })
 const accountButton = (page: Page) =>
-  page.getByRole('button', { name: 'Account: Ada Lovelace' })
+  page.getByRole('button', { name: 'Ada Lovelace, account' })
 
 test.describe('pages before sign-in', () => {
   test.use({ account: 'none' })
@@ -121,7 +122,7 @@ test.describe('pages before sign-in', () => {
     ).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(password(page)).toBeFocused()
-    await expect(password(page)).not.toHaveCSS('box-shadow', 'none')
+    await expectFocusRing(password(page))
     await page.keyboard.type('correct horse battery')
     await page.keyboard.press('Enter')
 
@@ -164,9 +165,13 @@ test.describe('account in the sidebar', () => {
 
     await expect(accountButton(page)).toBeVisible()
     await expect(accountButton(page)).toContainText('Ada Lovelace')
-    await expect(
-      accountButton(page).locator('[data-slot="avatar"]'),
-    ).toHaveText('AL')
+    const avatar = accountButton(page).locator('[data-slot="avatar"]')
+    await expect(avatar).toHaveAttribute('data-initials', 'AL')
+    expect(
+      await avatar.evaluate(
+        (element) => getComputedStyle(element, '::before').content,
+      ),
+    ).toBe('"AL"')
     const sidebarBox = (await sidebar(page).boundingBox())!
     const accountBox = (await accountButton(page).boundingBox())!
     const navigationBox = (await mainNavigation(page).boundingBox())!

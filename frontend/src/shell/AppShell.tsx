@@ -49,10 +49,7 @@ function NarrowNavigation() {
             <Icon path={mdiMenu} className="size-5" />
           </Button>
         </Dialog.Trigger>
-        <Link
-          to="/"
-          className="rounded-md px-2 py-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
+        <Link to="/" className="rounded-md px-2 py-1 outline-none focus-ring">
           <Logo />
         </Link>
       </header>

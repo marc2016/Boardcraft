@@ -22,6 +22,12 @@ import {
   type ShapeKind,
 } from './model'
 import { readLineRoute, storeLineRoute } from './lineRoute'
+import {
+  readSnapping,
+  SNAP_ELEMENTS_KEY,
+  SNAP_GRID_KEY,
+  storeSnapping,
+} from './snapping'
 
 export type Tool =
   'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow'
@@ -94,11 +100,21 @@ export class BoardStore {
   shapeKind: ShapeKind = 'rectangle'
   /** The form of the next line, as the person chose it last on this device. */
   lineRoute: LineRoute = readLineRoute()
+  /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
+  snapToGrid = readSnapping(SNAP_GRID_KEY)
+  snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
   /** The element whose text is being typed. */
   editing: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
   private companions: readonly string[] = []
   busy = false
+  /** Where the menu of the selection is open, in pixels of the window, or null while it is closed. */
+  menuAt: Point | null = null
+  /** The element the keys have reached on the board, one at a time with Tab, or null. */
+  keyboardFocus: string | null = null
+  /** The last thing to be said to people who use a screen reader, and how often something was said. */
+  announcement = ''
+  announcements = 0
   /** Counts the person's own changes; the preview picture is made anew after them. */
   changes = 0
   role: Role = 'viewer'
@@ -479,6 +495,9 @@ export class BoardStore {
     if (this.editing === id) {
       this.editing = null
     }
+    if (this.keyboardFocus === id) {
+      this.keyboardFocus = null
+    }
   }
 
   // ---- Everything that is not an element ------------------------------------------------
@@ -493,6 +512,22 @@ export class BoardStore {
     }
     this.selection = next
     this.listener?.selected(next)
+    this.notify()
+  }
+
+  /** Moves the focus of the keys to an element, or takes it off the elements (null). */
+  setKeyboardFocus(id: string | null) {
+    const next = id !== null && this.elements.has(id) ? id : null
+    if (next !== this.keyboardFocus) {
+      this.keyboardFocus = next
+      this.notify()
+    }
+  }
+
+  /** Says something to people who use a screen reader, even what was said before. */
+  announce(text: string) {
+    this.announcement = text
+    this.announcements++
     this.notify()
   }
 
@@ -517,6 +552,18 @@ export class BoardStore {
   setLineRoute(route: LineRoute) {
     this.lineRoute = route
     storeLineRoute(route)
+    this.notify()
+  }
+
+  setSnapToGrid(on: boolean) {
+    this.snapToGrid = on
+    storeSnapping(SNAP_GRID_KEY, on)
+    this.notify()
+  }
+
+  setSnapToElements(on: boolean) {
+    this.snapToElements = on
+    storeSnapping(SNAP_ELEMENTS_KEY, on)
     this.notify()
   }
 
@@ -565,6 +612,18 @@ export class BoardStore {
   }
 
   /** A gesture with the pointer is under way: the bar at the selection steps aside. */
+  openMenu(at: Point) {
+    this.menuAt = at
+    this.notify()
+  }
+
+  closeMenu() {
+    if (this.menuAt !== null) {
+      this.menuAt = null
+      this.notify()
+    }
+  }
+
   setBusy(busy: boolean) {
     if (this.busy !== busy) {
       this.busy = busy
