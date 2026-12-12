@@ -10,7 +10,7 @@ import {
   grownToFitText,
   intersects,
   moved,
-  SIDE_NORMAL,
+  sideNormal,
   union,
   type Box,
   type Point,
@@ -509,7 +509,7 @@ function besideSource<T extends BoxElement>(
   store: BoardStore,
 ): T {
   const dock = dockPoint(source, side, store.scene)
-  const out = SIDE_NORMAL[side]
+  const out = sideNormal(source, side)
   let placed = placedAt(
     copy,
     side,

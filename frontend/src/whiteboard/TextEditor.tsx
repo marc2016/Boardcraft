@@ -9,6 +9,9 @@ import {
   LINE_LABEL_PADDING,
   LINE_LABEL_SIZE,
   textLayout,
+  centerOf,
+  frameOf,
+  rotationOf,
 } from './geometry'
 import { topicLook } from './mindmap'
 import { addChild, addSibling } from './mindmapActions'
@@ -72,6 +75,9 @@ function Field({
     x: layout.box.x,
     y: centered ? layout.box.y + (layout.box.h - height) / 2 : layout.box.y,
   })
+  // A turned element is typed in a field turned the same way around its centre.
+  const degrees = rotationOf(element)
+  const pivot = store.toScreen(centerOf(frameOf(element, store.scene)))
 
   return (
     <textarea
@@ -111,6 +117,11 @@ function Field({
       style={{
         left: origin.x,
         top: origin.y,
+        transform: degrees !== 0 ? `rotate(${degrees}deg)` : undefined,
+        transformOrigin:
+          degrees !== 0
+            ? `${pivot.x - origin.x}px ${pivot.y - origin.y}px`
+            : undefined,
         width: layout.box.w * zoom,
         // One line more than there is, so that a line just begun has room.
         height: (height + layout.fontSize * LINE_HEIGHT) * zoom,

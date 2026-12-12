@@ -12,7 +12,9 @@ import {
   mdiContentDuplicate,
   mdiDistributeHorizontalCenter,
   mdiDistributeVerticalCenter,
+  mdiFormatRotate90,
   mdiGroup,
+  mdiRestore,
   mdiUngroup,
   mdiLock,
   mdiLockOpenVariant,
@@ -54,6 +56,12 @@ import {
   ungroupSelection,
 } from './groups'
 import { selectedLot } from './parking'
+import {
+  canRotate,
+  rotateSelection,
+  selectionTurned,
+  straightenSelection,
+} from './rotation'
 import { useBoard } from './BoardContext'
 import { onApple } from './platform'
 
@@ -245,6 +253,22 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               {name}
             </Item>
           ))}
+        </>
+      )}
+      {canRotate(store) && (
+        <>
+          <DropdownMenuSeparator />
+          <Item
+            icon={mdiFormatRotate90}
+            onSelect={() => rotateSelection(store, 90)}
+          >
+            Rotate 90°
+          </Item>
+          {selectionTurned(store) && (
+            <Item icon={mdiRestore} onSelect={() => straightenSelection(store)}>
+              Straighten
+            </Item>
+          )}
         </>
       )}
       {(canGroup(store) || canUngroup(store)) && (

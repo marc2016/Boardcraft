@@ -15,6 +15,7 @@ import {
   LINE_LABEL_PADDING,
   LINE_LABEL_SIZE,
 } from './geometry'
+import { turnOf } from './rotation'
 import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
 import { lookOf } from './mindmap'
@@ -638,7 +639,9 @@ export const ElementView = memo(function ElementView({
           data-motion={entering ? 'enter' : undefined}
           data-lifted={lifted ? '' : undefined}
         >
-          <Box element={element} hideText={hideText} />
+          <g transform={turnOf(element)}>
+            <Box element={element} hideText={hideText} />
+          </g>
           {ink}
         </g>
       )
@@ -655,7 +658,9 @@ export const ElementView = memo(function ElementView({
           data-type="icon"
           data-icon={element.data.icon}
         >
-          <Icon element={element} />
+          <g transform={turnOf(element)}>
+            <Icon element={element} />
+          </g>
         </g>
       )
     case 'parking':
@@ -677,7 +682,9 @@ export const ElementView = memo(function ElementView({
           data-type="emoji"
           data-emoji={element.data.emoji}
         >
-          <Emoji element={element} />
+          <g transform={turnOf(element)}>
+            <Emoji element={element} />
+          </g>
         </g>
       )
     case 'image': {
@@ -687,7 +694,9 @@ export const ElementView = memo(function ElementView({
           : (images.get(element.data.image) ?? null)
       return (
         <g data-element={elementId} data-type="image">
-          <ImageBody element={element} href={href} />
+          <g transform={turnOf(element)}>
+            <ImageBody element={element} href={href} />
+          </g>
         </g>
       )
     }
@@ -876,7 +885,10 @@ export function NoteInk({
   return (
     <g data-ink={note.id}>
       <clipPath id={id}>
-        <path d={notePaper(x, y, w, h, foldSize(w, h))} />
+        <path
+          d={notePaper(x, y, w, h, foldSize(w, h))}
+          transform={turnOf(note)}
+        />
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
