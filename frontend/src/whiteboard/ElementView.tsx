@@ -9,6 +9,7 @@ import {
   type TextLayout,
 } from './geometry'
 import {
+  HIGHLIGHT_OPACITY,
   INK_COLORS,
   NOTE_COLORS,
   STROKE_WIDTH,
@@ -171,7 +172,7 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     case 'pen': {
-      const { points, color, width } = element.data
+      const { points, color, width, highlight } = element.data
       return (
         <path
           data-element={element.id}
@@ -179,6 +180,7 @@ export const ElementView = memo(function ElementView({
           d={strokePath(points)}
           fill="none"
           stroke={INK_COLORS[color].stroke}
+          strokeOpacity={highlight === true ? HIGHLIGHT_OPACITY : undefined}
           strokeWidth={width}
           strokeLinecap="round"
           strokeLinejoin="round"

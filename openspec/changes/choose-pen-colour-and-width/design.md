@@ -23,21 +23,21 @@ The toolbar already has two flyouts (sticky-note colour, shape kind) built from 
 
 **Width presets instead of a slider.** Fine 2, medium 3, bold 6, highlighter 16. Medium equals today's `STROKE_WIDTH`, so the default look does not change. Presets fit the flyout of square choices, are easy to hit on touch, and keep a board consistent. A slider was considered and left out: it needs a different control in the flyout and gives little in a whiteboard.
 
-**Highlighter as a flag on the stroke, not as a width or a new element type.** `PenData` gets an optional `highlight: boolean`. Its width is stored as 16 like any width, so the existing width check holds. A flag makes the see-through look explicit for every client instead of guessing it from the width; a new element type would duplicate selection, hit testing and export for no gain. The server treats a missing flag as `false`, refuses anything other than a boolean, and passes `true` on. Strokes without the flag are therefore unchanged.
+**Highlighter as a flag on the stroke, not as a width or a new element type.** `PenData` gets an optional `highlight: boolean`. Its width is stored as 16 like any width, so the existing width check holds. A flag makes the see-through look explicit for every client instead of guessing it from the width; a new element type would duplicate selection, hit testing and export for no gain. The server treats a missing flag as `false`, refuses anything other than a boolean, and stores the flag on every stroke it checks. Strokes without the flag are therefore unchanged.
 
 **See-through by stroke opacity.** A highlighter path is drawn with `strokeOpacity` about 0.35 and keeps round caps and joins, so that the stroke reads as one band. Overlap within one path does not darken, because opacity applies to the whole path. A blend mode (`multiply`) was considered and rejected: it is not reliably kept by the SVG-to-PNG export. Highlighter strokes are drawn at their order like any element; they are not pushed below other elements, so they cover what was there with a tint, which is what a marker on paper does.
 
-**What the flyout holds.** One `Flyout` with two groups: the seven colour swatches, a divider, then fine, medium, bold and highlighter, each drawn as a line of that width in the chosen colour. On a horizontal toolbar the groups sit side by side; on a vertical one they stack. The highlighter is mutually exclusive with the three widths and keeps the chosen colour.
+**What the flyout holds.** One `Flyout` with two groups: the seven colour swatches, a divider, then fine, medium, bold and highlighter, each drawn as a line of that width in the chosen colour. On a horizontal toolbar the colours form one row and the widths a second row below; beside a vertical toolbar they form two columns. A single row of eleven was too wide for a phone. The highlighter is mutually exclusive with the three widths and keeps the chosen colour.
 
 **Choice without dragging.** `Choice` currently requires `onDrop`. It becomes optional; without it the button only chooses and does not start a drag ghost, since dropping a pen colour onto the board places nothing.
 
-**Stored choice.** A module `penStyle.ts` beside `lineRoute.ts` with key `boardcraft.board.pen`, holding `{ color, width }` where width is `'fine' | 'medium' | 'bold' | 'highlighter'`. Unknown or broken values fall back to black and medium; without storage the choice holds until the page closes. The store gets `penColor`, `penWidth` and setters that write through, like `setLineRoute`.
+**Stored choice.** A module `penStyle.ts` beside `lineRoute.ts` with key `boardcraft.board.pen`, holding `{ color, width }` where width is `'fine' | 'medium' | 'bold' | 'highlighter'`. Unknown or broken values fall back to black and medium; without storage the choice holds until the page closes. The store gets `penStyle` and one setter `setPenStyle` that takes either part and writes through, like `setLineRoute`.
 
 ## Risks / Trade-offs
 
 - [An older client that is still open drops the `highlight` flag when it changes such a stroke (for example moves it), turning it into a solid wide stroke.] → Clients reload after a deploy; the window is short and the stroke stays in place, only less see-through.
 - [A black highlighter at 0.35 opacity reads as grey.] → Acceptable; the colour list stays the same for pen and highlighter to keep the flyout simple.
-- [The vertical flyout gets tall with eleven choices.] → Two groups side by side in the vertical layout keep it at seven rows.
+- [The flyout gets long with eleven choices.] → Two rows, or two columns beside an upright toolbar, keep it at seven choices in either direction; end-to-end tests check it fits at every edge and on a phone.
 
 ## Migration Plan
 

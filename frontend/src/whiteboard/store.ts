@@ -22,6 +22,7 @@ import {
   type ShapeKind,
 } from './model'
 import { readLineRoute, storeLineRoute } from './lineRoute'
+import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 
 export type Tool =
   'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow'
@@ -94,6 +95,8 @@ export class BoardStore {
   shapeKind: ShapeKind = 'rectangle'
   /** The form of the next line, as the person chose it last on this device. */
   lineRoute: LineRoute = readLineRoute()
+  /** The colour and width of the next stroke, as the person chose them last on this device. */
+  penStyle: PenStyle = readPenStyle()
   /** The element whose text is being typed. */
   editing: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
@@ -511,6 +514,12 @@ export class BoardStore {
 
   setShapeKind(kind: ShapeKind) {
     this.shapeKind = kind
+    this.notify()
+  }
+
+  setPenStyle(change: Partial<PenStyle>) {
+    this.penStyle = { ...this.penStyle, ...change }
+    storePenStyle(this.penStyle)
     this.notify()
   }
 

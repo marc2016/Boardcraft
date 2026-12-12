@@ -29,9 +29,15 @@ import { useBoard } from './BoardContext'
 import { IconButton, Island, IslandDivider } from './Island'
 import {
   COLOR_NAMES,
+  HIGHLIGHT_OPACITY,
+  INK_COLORS,
   NOTE_COLORS,
+  PEN_WIDTH_NAMES,
+  PEN_WIDTHS,
   SHAPE_NAMES,
+  type InkColor,
   type NoteColor,
+  type PenWidth,
   type ShapeKind,
 } from './model'
 import type { Tool } from './store'
@@ -236,6 +242,66 @@ export function Toolbar({
           ))}
         </Flyout>
       )}
+      {store.tool === 'pen' && drag === null && (
+        <Flyout
+          edge={edge}
+          label="Pen"
+          // The colours and the widths in two rows, or two columns beside an
+          // upright toolbar, so that the flyout stays narrow on a phone.
+          className={upright ? 'flex-row' : 'flex-col'}
+        >
+          <div
+            role="group"
+            aria-label="Colour of the pen"
+            className={cn('flex gap-0.5', upright && 'flex-col')}
+          >
+            {(Object.keys(INK_COLORS) as InkColor[]).map((color) => (
+              <Choice
+                key={color}
+                name={COLOR_NAMES[color]}
+                chosen={store.penStyle.color === color}
+                onChoose={() => store.setPenStyle({ color })}
+              >
+                <span
+                  className="block size-5 rounded-full border border-black/15"
+                  style={{ backgroundColor: INK_COLORS[color].stroke }}
+                />
+              </Choice>
+            ))}
+          </div>
+          <IslandDivider vertical={!upright} />
+          <div
+            role="group"
+            aria-label="Width of the pen"
+            className={cn('flex gap-0.5', upright && 'flex-col')}
+          >
+            {(Object.keys(PEN_WIDTHS) as PenWidth[]).map((width) => (
+              <Choice
+                key={width}
+                name={PEN_WIDTH_NAMES[width]}
+                chosen={store.penStyle.width === width}
+                onChoose={() => store.setPenStyle({ width })}
+              >
+                <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
+                  <line
+                    x1="4"
+                    y1="16"
+                    x2="16"
+                    y2="4"
+                    stroke={INK_COLORS[store.penStyle.color].stroke}
+                    strokeOpacity={
+                      width === 'highlighter' ? HIGHLIGHT_OPACITY : undefined
+                    }
+                    // A little thinner than drawn, so that the widest still fits.
+                    strokeWidth={Math.min(PEN_WIDTHS[width], 8)}
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </Choice>
+            ))}
+          </div>
+        </Flyout>
+      )}
     </Island>
   )
 }
@@ -244,10 +310,12 @@ export function Toolbar({
 function Flyout({
   edge,
   label,
+  className,
   children,
 }: {
   edge: Edge
   label: string
+  className?: string
   children: React.ReactNode
 }) {
   return (
@@ -258,6 +326,7 @@ function Flyout({
       className={cn(
         'surface surface-raised absolute flex gap-0.5 p-1',
         FLYOUT_PLACE[edge],
+        className,
       )}
     >
       {children}
@@ -267,7 +336,8 @@ function Flyout({
 
 /**
  * One choice in a flyout. Activating it chooses it for the next element;
- * dragging it onto the board places the element where it is let go.
+ * where there is something to place, dragging it onto the board places the
+ * element where it is let go.
  */
 function Choice({
   name,
@@ -280,9 +350,10 @@ function Choice({
   name: string
   chosen: boolean
   onChoose: () => void
-  onDrop: (point: { x: number; y: number }) => void
+  /** Without it, the choice cannot be dragged. */
+  onDrop?: (point: { x: number; y: number }) => void
   /** What follows the pointer while dragging. */
-  ghost: React.ReactNode
+  ghost?: React.ReactNode
   children: React.ReactNode
 }) {
   const start = useRef<{ x: number; y: number } | null>(null)
@@ -293,7 +364,7 @@ function Choice({
       const under = document.elementFromPoint(event.clientX, event.clientY)
       // Let go over the toolbar or another island, the drag is given up.
       if (under?.closest('[data-island]') == null) {
-        onDrop({ x: event.clientX, y: event.clientY })
+        onDrop?.({ x: event.clientX, y: event.clientY })
       }
     }
     start.current = null
@@ -315,6 +386,7 @@ function Choice({
         }}
         onPointerMove={(event) => {
           if (
+            onDrop !== undefined &&
             start.current !== null &&
             (dragged !== null ||
               Math.hypot(

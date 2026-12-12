@@ -98,6 +98,8 @@ export interface PenData {
   points: number[]
   color: InkColor
   width: number
+  /** Drawn see-through, as with a highlighter. Strokes from before it existed have no flag. */
+  highlight?: boolean
 }
 
 /** The four sides of a note, a shape or a text, each with a docking point at its middle. */
@@ -183,6 +185,23 @@ export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
 }
 export const TEXT_WIDTH = 260
 export const STROKE_WIDTH = 3
+
+/** The widths the pen can draw in. Medium is the width strokes always had. */
+export type PenWidth = 'fine' | 'medium' | 'bold' | 'highlighter'
+export const PEN_WIDTHS: Record<PenWidth, number> = {
+  fine: 2,
+  medium: STROKE_WIDTH,
+  bold: 6,
+  highlighter: 16,
+}
+export const PEN_WIDTH_NAMES: Record<PenWidth, string> = {
+  fine: 'Fine',
+  medium: 'Medium',
+  bold: 'Bold',
+  highlighter: 'Highlighter',
+}
+/** How much of its colour a highlighter stroke shows; the rest lets through what lies below. */
+export const HIGHLIGHT_OPACITY = 0.35
 /** No element is made smaller than this, on either side. */
 export const MIN_SIZE = 12
 

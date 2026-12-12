@@ -55,6 +55,19 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsWhetherAStrokeIsAHighlighter() {
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'orange','width':16,'highlight':true}")
+            .data()
+            .get("highlight")
+            .booleanValue()).isTrue();
+        // Strokes from before the highlighter are normal strokes.
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4}").data().get("highlight").booleanValue())
+            .isFalse();
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'highlight':'yes'}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'highlight':1}");
+    }
+
+    @Test
     void aLineWithoutAFormIsStraight() {
         Incoming line = check("line",
                 "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true}");

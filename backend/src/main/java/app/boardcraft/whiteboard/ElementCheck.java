@@ -109,6 +109,9 @@ final class ElementCheck {
         }
         clean.put("color", oneOf(data.get("color"), INK_COLOURS));
         clean.put("width", strokeWidth(data.get("width")));
+        // A highlighter stroke is drawn see-through. Strokes from before it existed have no flag.
+        JsonNode highlight = data.get("highlight");
+        clean.put("highlight", highlight != null && !highlight.isNull() && bool(highlight));
         return clean;
     }
 

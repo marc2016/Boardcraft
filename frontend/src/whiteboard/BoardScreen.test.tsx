@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { line, note, shape } from '@/test/elements'
+import { line, note, pen, shape } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, server } from '@/test/server'
@@ -304,6 +304,89 @@ describe('creating elements', () => {
       data: { points: [-12, -84, 18, -64, 48, -44] },
     })
     expect(tool('Pen')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('draws with the colour and width chosen in the pen flyout', async () => {
+    await openBoard()
+
+    await userEvent.click(tool('Pen'))
+    const flyout = screen.getByRole('group', { name: 'Pen' })
+    const colours = within(flyout).getByRole('group', {
+      name: 'Colour of the pen',
+    })
+    const widths = within(flyout).getByRole('group', {
+      name: 'Width of the pen',
+    })
+    expect(within(colours).getAllByRole('button')).toHaveLength(7)
+    expect(
+      within(widths)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Fine', 'Medium', 'Bold', 'Highlighter'])
+    expect(
+      within(colours).getByRole('button', { name: 'Black' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(widths).getByRole('button', { name: 'Medium' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(within(colours).getByRole('button', { name: 'Red' }))
+    await userEvent.click(within(widths).getByRole('button', { name: 'Bold' }))
+    expect(
+      within(colours).getByRole('button', { name: 'Red' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(widths).getByRole('button', { name: 'Bold' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    drag({ x: 500, y: 300 }, { x: 560, y: 340 })
+
+    expect(boardServer.live()).toMatchObject([
+      { type: 'pen', data: { color: 'red', width: 6 } },
+    ])
+    expect(boardServer.live()[0].data).not.toHaveProperty('highlight')
+
+    await userEvent.click(tool('Select'))
+    expect(screen.queryByRole('group', { name: 'Pen' })).not.toBeInTheDocument()
+  })
+
+  it('draws black and medium before anything was chosen', async () => {
+    await openBoard()
+
+    key('p')
+    drag({ x: 500, y: 300 }, { x: 560, y: 340 })
+
+    expect(boardServer.live()).toMatchObject([
+      { type: 'pen', data: { color: 'ink', width: 3 } },
+    ])
+  })
+
+  it('draws see-through with the highlighter', async () => {
+    await openBoard()
+
+    await userEvent.click(tool('Pen'))
+    await userEvent.click(screen.getByRole('button', { name: 'Orange' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Highlighter' }))
+    drag({ x: 500, y: 300 }, { x: 560, y: 340 })
+
+    const [stroke] = boardServer.live()
+    expect(stroke).toMatchObject({
+      type: 'pen',
+      data: { color: 'orange', width: 16, highlight: true },
+    })
+    const path = document.querySelector(`[data-element="${stroke.id}"]`)
+    expect(path).toHaveAttribute('stroke-opacity', '0.35')
+  })
+
+  it('draws strokes without the flag solid', async () => {
+    await openBoard('owner', pen('old'), pen('marked', { highlight: true }))
+
+    expect(document.querySelector('[data-element="old"]')).not.toHaveAttribute(
+      'stroke-opacity',
+    )
+    expect(document.querySelector('[data-element="marked"]')).toHaveAttribute(
+      'stroke-opacity',
+      '0.35',
+    )
   })
 
   it('attaches an arrow to the elements it is drawn between', async () => {
