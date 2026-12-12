@@ -12,10 +12,35 @@ Each task is one issue. Its state is shown by labels:
 | ------------ | --------------------------------------------------- |
 | Open         | Label `status: open`, nobody assigned               |
 | In progress  | Label `status: in progress`, the person assigned    |
+| In review    | Label `status: in review`, set when a PR that closes it opens |
 | Done         | Issue closed, normally by the pull request          |
 
 Every issue also has one area label: `area: release`, `area: board` or `area: around`.
 Bugs additionally get `bug`.
+
+### The project board
+
+The workflow [`Issue status`](.github/workflows/issue-status.yml) keeps the Status field
+of the GitHub Projects board in step with the labels: Todo, In Progress, In Review and
+Done. The labels lead and the board follows, so change the label, not the card; a card
+moved by hand goes back on the next change of its issue. New issues are added to the
+board on their own. A pull request that says `Closes #<n>` sets `status: in review` while
+it is open and not a draft, and sets `status: in progress` again if it is closed without
+merging.
+
+One-time setup by the board's owner:
+
+1. Add an option `In Review` to the board's Status field (next to Todo, In Progress
+   and Done).
+2. Create a token that may read and write Projects (fine-grained: account permission
+   Projects, read and write; classic: scope `project`) and store it as the repository
+   secret `PROJECT_TOKEN`.
+3. Store the board's address, such as `https://github.com/users/marc2016/projects/1`,
+   as the repository variable `PROJECT_URL`.
+4. Start the workflow `Issue status` by hand once, to put every issue on the board.
+
+Without the secret or the variable the labels are still kept, and each run says what
+is missing.
 
 ## Rules for agents
 
@@ -25,7 +50,7 @@ them only for questions, reviews and other work that changes nothing.
 1. **Look before you start.** Search the open issues for the task:
    `gh api -X GET search/issues -f q='repo:marc2016/boardcraft is:issue is:open <words>'`
    or list them with `gh api 'repos/marc2016/boardcraft/issues?state=open&per_page=100'`.
-2. **If someone already works on it** (label `status: in progress`), stop and tell the
+2. **If someone already works on it** (label `status: in progress` or `status: in review`), stop and tell the
    user who is assigned and which branch or pull request is linked. Do not work on it
    in parallel unless the user says so.
 3. **If no issue exists, create one** with a short English title, a sentence or two on

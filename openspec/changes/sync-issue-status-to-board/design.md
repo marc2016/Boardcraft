@@ -23,7 +23,7 @@ The script derives the status from the issue alone (closed, then labels) and wri
 The review state becomes a label like the others, set by the pull-request part of the workflow. The issue list and the board then say the same thing, and the status rule stays a lookup of labels. Alternative: ask GitHub on every update whether an open pull request closes the issue. Rejected as slower and invisible in the issue list.
 
 ### One workflow, one script
-`.github/workflows/issue-status.yml` reacts to `issues` (opened, closed, reopened, labeled, unlabeled), `pull_request_target` (opened, reopened, ready_for_review, closed) and `workflow_dispatch`. It runs `scripts/sync-issue-status.sh` with `gh`. `pull_request_target` is used so the label change also works for pull requests from forks; the workflow never checks out the pull request's code, only the default branch, so no untrusted code runs with the token.
+`.github/workflows/issue-status.yml` reacts to `issues` (opened, closed, reopened, labeled, unlabeled), `pull_request_target` (opened, reopened, edited, ready_for_review, converted_to_draft, closed) and `workflow_dispatch`. It runs `scripts/sync-issue-status.sh` with `gh`. `pull_request_target` is used so the label change also works for pull requests from forks; the workflow never checks out the pull request's code, only the default branch, so no untrusted code runs with the token.
 
 Label changes that the workflow makes with `GITHUB_TOKEN` do not start other workflow runs. The pull-request job therefore updates the board itself right after it changes the labels, instead of relying on the `labeled` event.
 

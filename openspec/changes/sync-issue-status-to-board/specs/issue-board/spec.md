@@ -29,7 +29,7 @@ An issue that is not yet on the project board SHALL be added to it when its stat
 - **THEN** it appears on the board as Todo
 
 ### Requirement: Pull requests move issues into review
-When a pull request whose description says `Closes #<n>` (or `Fixes` or `Resolves`) is opened, reopened or marked ready for review, each named issue of this repository SHALL get the label `status: in review` in place of the other `status:` labels, and show as In Review. When such a pull request is closed without being merged, each named issue that is still open SHALL go back to `status: in progress`. Draft pull requests SHALL NOT move an issue into review.
+When a pull request whose description says `Closes #<n>` (or `Fixes` or `Resolves`) is opened, reopened, edited or marked ready for review, each named issue of this repository SHALL get the label `status: in review` in place of the other `status:` labels, and show as In Review. When such a pull request is closed without being merged or turned back into a draft, each named issue that is still open SHALL go back to `status: in progress`. Draft pull requests SHALL NOT move an issue into review.
 
 #### Scenario: Pull request opened
 - **WHEN** a pull request saying `Closes #35` is opened and is not a draft
@@ -47,8 +47,8 @@ The owner SHALL be able to start the status update by hand for all issues of the
 - **THEN** every issue is on the board with the status its state and labels call for
 
 ### Requirement: Missing setup does not break the repository
-If the token or the board address is not configured, the status update SHALL end successfully with a notice that names what is missing, and SHALL change no labels. If the board's Status field lacks one of the needed options, the update SHALL fail and name the missing option.
+If the token or the board address is not configured, the status update SHALL leave the board alone and end successfully with a notice that names what is missing; the labels SHALL still be kept as described above. If the board's Status field lacks one of the needed options, the update SHALL fail and name the missing option.
 
 #### Scenario: No token
 - **WHEN** an issue is labelled while the secret `PROJECT_TOKEN` is not set
-- **THEN** the workflow run succeeds and its summary says that `PROJECT_TOKEN` is missing
+- **THEN** the workflow run succeeds and its summary says that `PROJECT_TOKEN` is not set
