@@ -94,6 +94,7 @@ import {
   type SnapOptions,
   type SnapTarget,
 } from './snapping'
+import { togglesSelection } from './platform'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 import { entryBoxAt, todoFocusAt } from './todo'
@@ -853,7 +854,8 @@ export function Canvas() {
       store.selection[0] === inkNote.id
         ? under!.id
         : null
-    const adding = event.shiftKey || store.multiSelect
+    const adding =
+      event.shiftKey || togglesSelection(event) || store.multiSelect
     if (hit === undefined) {
       const base = adding ? [...store.selection] : []
       store.select(base)
@@ -1370,6 +1372,7 @@ export function Canvas() {
         if (
           store.multiSelect &&
           !event.shiftKey &&
+          !togglesSelection(event) &&
           distance(screen, store.toScreen(current.start)) < DRAG_THRESHOLD * 2
         ) {
           store.select([])
