@@ -11,6 +11,7 @@ import {
   textLayout,
   type TextLayout,
 } from './geometry'
+import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
 import {
   HIGHLIGHT_OPACITY,
@@ -26,6 +27,7 @@ import {
   imageUrl,
   shapeTextColor,
   type BoardElement,
+  type EmojiElement,
   type IconElement,
   type ImageElement,
   type NoteElement,
@@ -160,6 +162,38 @@ function Box({
  * drawing is on its way only the box is there; an icon the app does not know
  * is shown as a placeholder in the icon's colour.
  */
+function Emoji({ element }: { element: EmojiElement }) {
+  const { x, y, w, h, emoji } = element.data
+  const body = useEmojiBody(emoji)
+  return (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill="transparent" />
+      {body === 'missing' ? (
+        <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
+          <path
+            d={mdiHelpBoxOutline}
+            fill={INK_COLORS.ink.stroke}
+            fillOpacity={0.5}
+          />
+        </svg>
+      ) : (
+        body !== undefined && (
+          // The body comes from the app's own emoji files, looked up by a
+          // checked key (see `emoji.ts`), never from what a person typed.
+          <svg
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            viewBox={EMOJI_VIEWBOX}
+            dangerouslySetInnerHTML={{ __html: body }}
+          />
+        )
+      )}
+    </>
+  )
+}
+
 function Icon({ element }: { element: IconElement }) {
   const { x, y, w, h, icon, color } = element.data
   const path = useIconPath(icon)
@@ -313,6 +347,16 @@ export const ElementView = memo(function ElementView({
           data-icon={element.data.icon}
         >
           <Icon element={element} />
+        </g>
+      )
+    case 'emoji':
+      return (
+        <g
+          data-element={element.id}
+          data-type="emoji"
+          data-emoji={element.data.emoji}
+        >
+          <Emoji element={element} />
         </g>
       )
     case 'image': {

@@ -180,6 +180,16 @@ export interface IconData {
   color: ShapeColor
 }
 
+/** An emoji of the shipped set, always square. */
+export interface EmojiData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** The emoji itself, fully qualified, such as `👍🏽` or `🇩🇪`. */
+  emoji: string
+}
+
 export interface PenData {
   /** x and y in turn. */
   points: number[]
@@ -354,6 +364,7 @@ export type TextElement = Common & { type: 'text'; data: TextData }
 export type PenElement = Common & { type: 'pen'; data: PenData }
 export type LineElement = Common & { type: 'line'; data: LineData }
 export type IconElement = Common & { type: 'icon'; data: IconData }
+export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type BoardElement =
   | NoteElement
@@ -362,6 +373,7 @@ export type BoardElement =
   | PenElement
   | LineElement
   | IconElement
+  | EmojiElement
   | ImageElement
 export type ElementType = BoardElement['type']
 
@@ -376,14 +388,11 @@ export function hasText(element: BoardElement): element is TextBoxElement {
   )
 }
 
-/**
- * Elements that are square and carry no text. Today these are icons; emoji
- * (#67) are meant to join them.
- */
-export type GlyphElement = IconElement
+/** Elements that are square and carry no text: icons and emoji. */
+export type GlyphElement = IconElement | EmojiElement
 
 export function isGlyph(element: BoardElement): element is GlyphElement {
-  return element.type === 'icon'
+  return element.type === 'icon' || element.type === 'emoji'
 }
 
 /** Elements with four sides, each with a docking point, that a line can be attached to. */
@@ -413,6 +422,8 @@ export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
 export const TEXT_WIDTH = 260
 /** The side of a new icon. */
 export const ICON_SIZE = 48
+/** The side of a new emoji: a little larger than an icon, as emoji carry detail. */
+export const EMOJI_SIZE = 64
 export const STROKE_WIDTH = 3
 
 /** The widths the pen can draw in. Medium is the width strokes always had. */
@@ -445,13 +456,13 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   )
 }
 
-/** The colour names an element of this type can take: none for an image. */
+/** The colour names an element of this type can take: none for an image or an emoji. */
 export function colorsFor(type: ElementType): readonly string[] {
   return type === 'note'
     ? Object.keys(NOTE_COLORS)
     : type === 'shape' || type === 'icon'
       ? Object.keys(SHAPE_COLORS)
-      : type === 'image'
+      : type === 'image' || type === 'emoji'
         ? []
         : Object.keys(INK_COLORS)
 }

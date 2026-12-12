@@ -42,6 +42,7 @@ import type { BoardStore } from './store'
 import {
   COLOR_NAMES,
   INK_COLORS,
+  colorsFor,
   NOTE_COLORS,
   REACTION_EMOJI,
   REACTION_NAMES,
@@ -125,9 +126,14 @@ export function SelectionBar() {
     )
   }
 
+  // Images and emoji have no colour: the palette is for the rest, and is not
+  // offered when nothing else is selected.
+  const colorable = selected.filter(
+    (element) => colorsFor(element.type).length > 0,
+  )
   const notes = selected.filter((element) => element.type === 'note')
   const colors: readonly (NoteColor | InkColor)[] =
-    notes.length === selected.length
+    notes.length === colorable.length
       ? (Object.keys(NOTE_COLORS) as NoteColor[])
       : (Object.keys(INK_COLORS) as InkColor[])
   const shapes = selected.filter((element) => element.type === 'shape')
@@ -143,7 +149,7 @@ export function SelectionBar() {
       data-slot="selection-bar"
       style={{ left, top }}
     >
-      {icons.length === selected.length ? (
+      {colorable.length === 0 ? null : icons.length === colorable.length ? (
         <Popover>
           <PopoverTrigger asChild>
             <IconButton icon={mdiPaletteOutline} name="Colour" />
@@ -156,7 +162,7 @@ export function SelectionBar() {
             <IconPalette />
           </PopoverContent>
         </Popover>
-      ) : shapes.length === selected.length ? (
+      ) : shapes.length === colorable.length ? (
         <Popover>
           <PopoverTrigger asChild>
             <IconButton icon={mdiPaletteOutline} name="Colour" />
@@ -185,7 +191,7 @@ export function SelectionBar() {
                   className="size-4 rounded-sm border border-black/15"
                   style={{
                     backgroundColor:
-                      color in NOTE_COLORS && notes.length === selected.length
+                      color in NOTE_COLORS && notes.length === colorable.length
                         ? NOTE_COLORS[color as NoteColor]
                         : INK_COLORS[color as InkColor].stroke,
                   }}
