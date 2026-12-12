@@ -3,7 +3,13 @@ import { useEffect, useRef } from 'react'
 import { typeText } from './actions'
 import { useBoard } from './BoardContext'
 import { textLayout } from './geometry'
-import { INK_COLORS, TEXT_COLOR, isBox, type BoxElement } from './model'
+import {
+  INK_COLORS,
+  TEXT_COLOR,
+  isBox,
+  shapeTextColor,
+  type BoxElement,
+} from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
 /**
@@ -75,7 +81,9 @@ function Field({
         color:
           element.type === 'text'
             ? INK_COLORS[element.data.color].stroke
-            : TEXT_COLOR,
+            : element.type === 'shape'
+              ? shapeTextColor(element)
+              : TEXT_COLOR,
       }}
     />
   )

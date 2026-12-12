@@ -4,6 +4,8 @@
  * with what the server sent can rely on identity.
  */
 
+import { contrast, overWhite, rgbOf, standingOut, type Rgb } from './contrast'
+
 export const NOTE_COLORS = {
   yellow: '#fde68a',
   orange: '#fed7aa',
@@ -14,19 +16,67 @@ export const NOTE_COLORS = {
 } as const
 export type NoteColor = keyof typeof NOTE_COLORS
 
-/** Colours for strokes, shapes and text: the stroke itself and a light tint to fill a shape with. */
+/** Colours for lines, strokes and text. */
 export const INK_COLORS = {
-  ink: { stroke: '#111827', tint: '#e5e7eb' },
-  grey: { stroke: '#6b7280', tint: '#f3f4f6' },
-  red: { stroke: '#dc2626', tint: '#fee2e2' },
-  orange: { stroke: '#ea580c', tint: '#ffedd5' },
-  green: { stroke: '#16a34a', tint: '#dcfce7' },
-  blue: { stroke: '#2563eb', tint: '#dbeafe' },
-  purple: { stroke: '#7c3aed', tint: '#ede9fe' },
+  ink: { stroke: '#111827' },
+  grey: { stroke: '#6b7280' },
+  red: { stroke: '#dc2626' },
+  orange: { stroke: '#ea580c' },
+  green: { stroke: '#16a34a' },
+  blue: { stroke: '#2563eb' },
+  purple: { stroke: '#7c3aed' },
 } as const
 export type InkColor = keyof typeof INK_COLORS
 
-export const COLOR_NAMES: Record<NoteColor | InkColor, string> = {
+/**
+ * The colours of a shape, in the order of the palette: a background and an
+ * outline that is darker, or for black the same. The seven ink colours keep
+ * their outline, so that a blue shape and a blue line are the same blue.
+ */
+export const SHAPE_COLORS = {
+  white: { stroke: '#9ca3af', fill: '#ffffff' },
+  grey: { stroke: INK_COLORS.grey.stroke, fill: '#9ca3af' },
+  ink: { stroke: INK_COLORS.ink.stroke, fill: '#111827' },
+  red: { stroke: INK_COLORS.red.stroke, fill: '#f87171' },
+  orange: { stroke: INK_COLORS.orange.stroke, fill: '#fb923c' },
+  yellow: { stroke: '#ca8a04', fill: '#facc15' },
+  brown: { stroke: '#7c4a24', fill: '#b8875f' },
+  lime: { stroke: '#65a30d', fill: '#a3e635' },
+  green: { stroke: INK_COLORS.green.stroke, fill: '#4ade80' },
+  teal: { stroke: '#0d9488', fill: '#2dd4bf' },
+  cyan: { stroke: '#0891b2', fill: '#67e8f9' },
+  blue: { stroke: INK_COLORS.blue.stroke, fill: '#60a5fa' },
+  purple: { stroke: INK_COLORS.purple.stroke, fill: '#a78bfa' },
+  magenta: { stroke: '#c026d3', fill: '#e879f9' },
+  pink: { stroke: '#db2777', fill: '#f472b6' },
+} as const
+export type ShapeColor = keyof typeof SHAPE_COLORS
+
+/** What the palette of shapes lies on: white, or nearly so behind glass. */
+const PALETTE_BACKGROUND = '#ffffff'
+/** The pale edge of the field without fill. */
+const NO_FILL_EDGE = '#c4c5c9'
+
+/**
+ * The edge of a field in the palette, for a colour or for no fill (null): the
+ * outline of the colour, darkened where it is too pale to make out the field
+ * against the palette, as a part of a control needs (3:1).
+ */
+export function paletteEdge(color: ShapeColor | null): string {
+  return standingOut(
+    color === null ? NO_FILL_EDGE : SHAPE_COLORS[color].stroke,
+    PALETTE_BACKGROUND,
+    3,
+  )
+}
+
+/** How opaque the background of a shape can be, in percent. */
+export const FILL_OPACITIES = [20, 40, 60, 80, 100] as const
+export type FillOpacity = (typeof FILL_OPACITIES)[number]
+/** The opacity of shapes stored before shapes had one: at it, the backgrounds look like the pale tints they had. */
+export const DEFAULT_FILL_OPACITY: FillOpacity = 20
+
+export const COLOR_NAMES: Record<NoteColor | InkColor | ShapeColor, string> = {
   yellow: 'Yellow',
   orange: 'Orange',
   pink: 'Pink',
@@ -36,6 +86,12 @@ export const COLOR_NAMES: Record<NoteColor | InkColor, string> = {
   ink: 'Black',
   grey: 'Grey',
   red: 'Red',
+  white: 'White',
+  brown: 'Brown',
+  lime: 'Lime',
+  teal: 'Teal',
+  cyan: 'Cyan',
+  magenta: 'Magenta',
 }
 
 /** The colours of the people on a board. White text on each of them is readable. */
@@ -50,8 +106,10 @@ export const PERSON_COLORS = [
   '#4d7c0f',
 ] as const
 
-/** The colour of everything written on an element. */
+/** The colour of everything written on an element, unless its background is too dark for it. */
 export const TEXT_COLOR = '#111827'
+/** The colour of text on a dark background. */
+export const LIGHT_TEXT_COLOR = '#ffffff'
 
 export type ShapeKind = 'rectangle' | 'ellipse' | 'diamond'
 export const SHAPE_NAMES: Record<ShapeKind, string> = {
@@ -78,8 +136,10 @@ export interface ShapeData {
   w: number
   h: number
   shape: ShapeKind
-  color: InkColor
+  color: ShapeColor
   fill: boolean
+  /** Missing on shapes stored before shapes had it: they are at 20 %. */
+  fillOpacity?: FillOpacity
   text: string
 }
 
@@ -145,6 +205,27 @@ export function routeOf(line: LineElement): LineRoute {
   return line.data.route ?? 'straight'
 }
 
+export function fillOpacityOf(shape: ShapeElement): FillOpacity {
+  return shape.data.fillOpacity ?? DEFAULT_FILL_OPACITY
+}
+
+/** The background of a filled shape as it looks on the board, which is always light. */
+export function shapeBackground(color: ShapeColor, opacity: FillOpacity): Rgb {
+  return overWhite(rgbOf(SHAPE_COLORS[color].fill), opacity / 100)
+}
+
+/** Dark or white, whichever reads better on the shape's background at its opacity. */
+export function shapeTextColor(shape: ShapeElement): string {
+  if (!shape.data.fill) {
+    return TEXT_COLOR
+  }
+  const background = shapeBackground(shape.data.color, fillOpacityOf(shape))
+  return contrast(rgbOf(LIGHT_TEXT_COLOR), background) >
+    contrast(rgbOf(TEXT_COLOR), background)
+    ? LIGHT_TEXT_COLOR
+    : TEXT_COLOR
+}
+
 interface Common {
   id: string
   /** The order on the board: higher lies above lower. */
@@ -199,7 +280,11 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 
 /** The colour names an element of this type can take. */
 export function colorsFor(type: ElementType): readonly string[] {
-  return type === 'note' ? Object.keys(NOTE_COLORS) : Object.keys(INK_COLORS)
+  return type === 'note'
+    ? Object.keys(NOTE_COLORS)
+    : type === 'shape'
+      ? Object.keys(SHAPE_COLORS)
+      : Object.keys(INK_COLORS)
 }
 
 export function withColor(element: BoardElement, color: string): BoardElement {

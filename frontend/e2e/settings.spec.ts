@@ -8,6 +8,7 @@ import {
   mainNavigation,
   storedGlassChoice,
   test,
+  expectFocusRing,
 } from './fixtures'
 
 const card = (page: import('@playwright/test').Page) =>
@@ -117,7 +118,7 @@ test.describe('settings page', () => {
     const control = glassSwitch(page)
 
     await control.focus()
-    await expect(control).not.toHaveCSS('box-shadow', 'none')
+    await expectFocusRing(control)
     await page.keyboard.press('Space')
     await expect(control).toHaveAttribute('aria-checked', 'false')
     await page.keyboard.press('Enter')

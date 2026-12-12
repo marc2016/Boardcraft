@@ -148,6 +148,7 @@ for (const screen of screens) {
             h: 1200,
             color: 'ink',
             fill: true,
+            fillOpacity: 100,
           }),
           pen('strokes', {
             points: [-700, -420, 700, -420, 700, 420, -700, 420, -700, -400],
@@ -168,6 +169,65 @@ for (const screen of screens) {
           page.getByRole('group', { name: 'Colour of the sticky note' }),
         ).toBeVisible()
         await expectReadable(page, 8)
+      })
+
+      test('the palette of a shape over the board', async ({
+        page,
+        boardServer,
+      }) => {
+        boardServer.has(
+          'b-roadmap',
+          shape('s1', { x: -88, y: -60, color: 'blue', fill: true }),
+          pen('strokes', {
+            points: [-700, -420, 700, -420, 700, 420, -700, 420, -700, -400],
+            width: 12,
+          }),
+        )
+        await openBoard(page, 'b-roadmap')
+        await look.prepare(page)
+        await clickAt(page, await centreOf(element(page, 's1')))
+        await selectionBar(page).getByRole('button', { name: 'Colour' }).click()
+        await expect(
+          page.getByRole('dialog', { name: 'Colour of the shape' }),
+        ).toBeVisible()
+
+        await expectReadable(page, 4)
+      })
+
+      test('the snapping menu and the menu of the selection over the board', async ({
+        page,
+        boardServer,
+      }) => {
+        boardServer.has(
+          'b-roadmap',
+          note('n1', { x: -160, y: -50, text: 'One' }),
+          note('n2', { x: -50, y: -20, color: 'pink', text: 'Two' }),
+          note('n3', { x: 60, y: -50, color: 'blue', text: 'Three' }),
+          pen('strokes', {
+            points: [-700, -420, 700, -420, 700, 420, -700, 420, -700, -400],
+            width: 12,
+          }),
+        )
+        await openBoard(page, 'b-roadmap')
+        await look.prepare(page)
+        // On a plain board, the menu also says that the board shows no grid.
+        await boardMenu(page).click()
+        await page.getByRole('menuitemradio', { name: 'Plain' }).click()
+        await page.getByRole('button', { name: 'Snapping' }).click()
+        await expect(page.getByText('This board shows no grid.')).toBeVisible()
+
+        await expectReadable(page, 3)
+
+        await page.keyboard.press('Escape')
+        await expect(page.getByRole('menu')).toHaveCount(0)
+        await page.keyboard.press('ControlOrMeta+a')
+        const at = await centreOf(element(page, 'n1'))
+        await page.mouse.click(at.x, at.y, { button: 'right' })
+        await expect(
+          page.getByRole('menuitem', { name: 'Distribute vertically' }),
+        ).toBeVisible()
+
+        await expectReadable(page, 12)
       })
 
       test('menu of a board and the state of the connection', async ({
@@ -243,7 +303,7 @@ for (const screen of screens) {
         if (screen.viewport.width < 768) {
           await page.getByRole('button', { name: 'Open navigation' }).click()
         }
-        await page.getByRole('button', { name: /^Account:/ }).click()
+        await page.getByRole('button', { name: /, account$/ }).click()
         await expect(
           page.getByRole('menuitem', { name: 'Sign out' }),
         ).toBeVisible()

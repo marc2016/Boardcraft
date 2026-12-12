@@ -6,7 +6,6 @@ import {
   mdiArrowTopRightThin,
   mdiContentDuplicate,
   mdiEmoticonHappyOutline,
-  mdiFormatColorFill,
   mdiFormatSize,
   mdiPaletteOutline,
   mdiSubdirectoryArrowRight,
@@ -19,6 +18,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 
 import {
   bringToFront,
@@ -29,7 +33,6 @@ import {
   sendToBack,
   setRoute,
   toggleArrowhead,
-  toggleFill,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { dockableSelection } from './docking'
@@ -49,6 +52,7 @@ import {
   type InkColor,
   type NoteColor,
 } from './model'
+import { ShapePalette } from './ShapePalette'
 
 /** The space kept free around the bar: towards the selection, and towards the islands at the top. */
 const GAP = 12
@@ -138,38 +142,45 @@ export function SelectionBar() {
       data-slot="selection-bar"
       style={{ left, top }}
     >
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <IconButton icon={mdiPaletteOutline} name="Colour" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {colors.map((color) => (
-            <DropdownMenuItem
-              key={color}
-              onSelect={() => colorSelection(store, color)}
-            >
-              <span
-                aria-hidden="true"
-                className="size-4 rounded-sm border border-black/15"
-                style={{
-                  backgroundColor:
-                    color in NOTE_COLORS && notes.length === selected.length
-                      ? NOTE_COLORS[color as NoteColor]
-                      : INK_COLORS[color as InkColor].stroke,
-                }}
-              />
-              {COLOR_NAMES[color]}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {shapes.length > 0 && (
-        <IconButton
-          icon={mdiFormatColorFill}
-          name="Filled"
-          pressed={shapes.every((shape) => shape.data.fill)}
-          onClick={() => toggleFill(store)}
-        />
+      {shapes.length === selected.length ? (
+        <Popover>
+          <PopoverTrigger asChild>
+            <IconButton icon={mdiPaletteOutline} name="Colour" />
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            aria-label="Colour of the shape"
+            data-slot="shape-palette"
+          >
+            <ShapePalette />
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton icon={mdiPaletteOutline} name="Colour" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {colors.map((color) => (
+              <DropdownMenuItem
+                key={color}
+                onSelect={() => colorSelection(store, color)}
+              >
+                <span
+                  aria-hidden="true"
+                  className="size-4 rounded-sm border border-black/15"
+                  style={{
+                    backgroundColor:
+                      color in NOTE_COLORS && notes.length === selected.length
+                        ? NOTE_COLORS[color as NoteColor]
+                        : INK_COLORS[color as InkColor].stroke,
+                  }}
+                />
+                {COLOR_NAMES[color]}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
       )}
       {lines.length > 0 && (
         <IconButton

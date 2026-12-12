@@ -28,6 +28,16 @@ final class ElementCheck {
 
     private static final Set<String> INK_COLOURS = Set.of("ink", "grey", "red", "orange", "green", "blue", "purple");
 
+    /** The colours of a shape: the seven ink colours and eight more, each a background and an outline. */
+    private static final Set<String> SHAPE_COLOURS = Set.of("white", "grey", "ink", "red", "orange", "yellow", "brown",
+            "lime", "green", "teal", "cyan", "blue", "purple", "magenta", "pink");
+
+    /** How opaque the background of a shape can be, in percent. */
+    private static final Set<Integer> FILL_OPACITIES = Set.of(20, 40, 60, 80, 100);
+
+    /** The opacity of shapes sent without one: those stored before shapes had it, whose pale tint it matches. */
+    static final int DEFAULT_FILL_OPACITY = 20;
+
     private static final Set<String> SHAPES = Set.of("rectangle", "ellipse", "diamond");
 
     private static final Set<String> TEXT_SIZES = Set.of("s", "m", "l");
@@ -98,10 +108,24 @@ final class ElementCheck {
     private static ObjectNode shape(JsonNode data) {
         ObjectNode clean = box(data);
         clean.put("shape", oneOf(data.get("shape"), SHAPES));
-        clean.put("color", oneOf(data.get("color"), INK_COLOURS));
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         clean.put("fill", bool(data.get("fill")));
+        clean.put("fillOpacity", fillOpacity(data.get("fillOpacity")));
         clean.put("text", string(data.get("text"), MAX_TEXT));
         return clean;
+    }
+
+    /** One of the five steps; a shape sent without one gets the step that matches how shapes looked before. */
+    private static int fillOpacity(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return DEFAULT_FILL_OPACITY;
+        }
+        double value = number(node, 100);
+        int percent = (int) value;
+        if (percent != value || !FILL_OPACITIES.contains(percent)) {
+            throw invalid();
+        }
+        return percent;
     }
 
     private static ObjectNode text(JsonNode data) {

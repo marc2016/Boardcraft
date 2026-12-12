@@ -44,7 +44,7 @@ export function BoardMenu({
         ref={trigger}
         aria-label={`Menu of ${board.name}`}
         className={cn(
-          'pressable inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-white data-[state=open]:text-foreground',
+          'pressable inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-ring data-[state=open]:bg-white data-[state=open]:text-foreground',
           className,
         )}
       >

@@ -11,8 +11,11 @@ import {
 import {
   INK_COLORS,
   NOTE_COLORS,
+  SHAPE_COLORS,
   STROKE_WIDTH,
   TEXT_COLOR,
+  fillOpacityOf,
+  shapeTextColor,
   type BoardElement,
   type BoxElement,
 } from './model'
@@ -91,9 +94,11 @@ function Box({
     }
     case 'shape': {
       const { x, y, w, h, shape, color, fill } = element.data
+      // Only the background can be seen through; the outline stays opaque.
       const paint = {
-        fill: fill ? INK_COLORS[color].tint : 'none',
-        stroke: INK_COLORS[color].stroke,
+        fill: fill ? SHAPE_COLORS[color].fill : 'none',
+        fillOpacity: fill ? fillOpacityOf(element) / 100 : undefined,
+        stroke: SHAPE_COLORS[color].stroke,
         strokeWidth: STROKE_WIDTH,
         strokeLinejoin: 'round' as const,
       }
@@ -117,7 +122,9 @@ function Box({
               {...paint}
             />
           )}
-          {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
+          {layout && (
+            <Lines layout={layout} centered color={shapeTextColor(element)} />
+          )}
         </>
       )
     }
