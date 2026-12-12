@@ -25,6 +25,11 @@ A board SHALL be a surface without edges. The user SHALL be able to move the vie
 - **WHEN** a user activates "Zoom in", "Zoom out" or the zoom level
 - **THEN** the view zooms one step in or out around its centre, or returns to 100 %
 
+#### Scenario: Pinch on a Mac trackpad in Safari
+
+- **WHEN** a user pinches on a MacBook trackpad over the board in Safari
+- **THEN** the board zooms at the fingers, and the page itself keeps its scale
+
 ### Requirement: Elements
 
 A user with the role editor or owner SHALL be able to create sticky notes in six colours, the shapes rectangle, ellipse and diamond, text, freehand strokes, lines with or without arrowheads, icons and emoji. Sticky notes and shapes SHALL carry text that wraps inside them.
