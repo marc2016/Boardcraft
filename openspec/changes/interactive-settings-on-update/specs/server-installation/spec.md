@@ -17,6 +17,21 @@ The update script SHALL fetch the current `compose.yaml`, keep the one it replac
 - **WHEN** the script is run with `--keep-compose`
 - **THEN** it leaves `compose.yaml` as it is
 
+### Requirement: Setup asks where to install
+The setup script SHALL ask whether to install into the current folder or into a subfolder of it, naming the full path of the current folder, and for a subfolder SHALL ask its name, offering `boardcraft`. The current folder SHALL be the default when it already holds `compose.yaml` or `.env`, and the subfolder otherwise.
+
+#### Scenario: Install into the current folder
+- **WHEN** the person chooses the current folder
+- **THEN** `compose.yaml`, `.env`, `update.sh` and `data` are created in the current folder
+
+#### Scenario: Install into a subfolder
+- **WHEN** the person chooses a subfolder and accepts the offered name
+- **THEN** the files are created in `./boardcraft`, which is created if needed
+
+#### Scenario: Run again in an installation
+- **WHEN** the setup script runs in a folder that already holds `compose.yaml` and `.env`
+- **THEN** the current folder is offered as the default
+
 ### Requirement: Setup puts the update script into the installation folder
 The setup script SHALL ask for the settings, write them to `.env` and put `update.sh` next to `compose.yaml` and `.env`. If `update.sh` cannot be downloaded, it SHALL say so and how to fetch it later, and go on with the setup.
 

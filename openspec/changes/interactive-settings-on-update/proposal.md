@@ -8,6 +8,7 @@ Issue: #34
 
 ## What Changes
 
+- `install.sh` asks whether to install into the current folder or into a subfolder (name offered: `boardcraft`), instead of a single question for a folder name.
 - `install.sh` keeps asking for the settings and putting `update.sh` into the installation folder; if that download fails it now warns instead of going on silently.
 - `update.sh` works on the folder it is run in when that folder holds `compose.yaml` and `.env`, also when the script lies elsewhere or comes through `curl ... | sh`; otherwise on its own folder as today.
 - When `update.sh` runs in a terminal, it compares `.env` with the current `.env.example` and asks about each difference:
@@ -33,5 +34,5 @@ None.
 
 - `deploy/update.sh`: the comparison and the questions; the rollback of a version switch.
 - `README.md`: the section on updating.
-- `deploy/install.sh`: a warning when `update.sh` cannot be downloaded.
+- `deploy/install.sh`: the question where to install, and a warning when `update.sh` cannot be downloaded.
 - No change to the images, `compose.yaml` or `.env.example`.

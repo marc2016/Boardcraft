@@ -8,7 +8,8 @@
 
 - [ ] 2.1 Use the current folder when it holds `compose.yaml` and `.env`, else the script's folder; read answers from `/dev/tty` when the script comes through a pipe. Verify with `scripts/update-test.sh`: run from the installation folder with the script elsewhere, run by full path from another folder, run as `sh < update.sh`, run in an empty folder (stops, nothing changed).
 
-- [ ] 2.2 `install.sh`: warn and name the fetch command when `update.sh` cannot be downloaded. Verify with `scripts/update-test.sh` running `install.sh` with scripted answers against the local source, once with and once without `update.sh` there.
+- [ ] 2.2 `install.sh`: ask "this folder or a subfolder" (naming the full path), then the subfolder's name; default to this folder when it holds `compose.yaml` or `.env`. Verify with `scripts/update-test.sh` running `install.sh` with scripted answers: both choices, and a re-run in an installation.
+- [ ] 2.3 `install.sh`: warn and name the fetch command when `update.sh` cannot be downloaded. Verify with `scripts/update-test.sh` running `install.sh` with scripted answers against the local source, once with and once without `update.sh` there.
 
 ## 3. Comparing `.env` with the template
 
