@@ -42,15 +42,16 @@ A new module `frontend/src/whiteboard/ink.ts` holds the rules, so that gestures 
 - `noteOf(stroke, scene)`: the note a stroke belongs to, if the note exists. Unknown or missing notes give `undefined`.
 - `inkOf(noteId, elements)`: the strokes of a note, in their order.
 - `owningNote(stroke, elements, scene, start?)`: the note a stroke should belong to by the rule in the spec. More than half of the points inside the note's box. For a new stroke, `start` also requires that the topmost element at the start point is the note or a stroke that belongs to it. Among several notes the topmost wins.
-- `withInk(ids, store)`: the ids together with the ink of every note among them, without duplicates. Used where a selection is acted on as a whole.
+- `withInk(elements, all, scene)`: the elements together with the ink of every note among them, without duplicates. Used where a selection is acted on as a whole.
+- `visibleAt(ordered, point, tolerance, scene)`: the topmost element at a point as it is drawn, with ink hit only inside its note.
 
 ### The ink is carried along in the store's step, by explicit calls
 
-Every place that moves notes calls one helper, `carryInk(store, before, after)` in `ink.ts`, after it sets a note. It moves the note's strokes by the change of the note's position and is told what kind of change it was:
+Every place that moves notes sets them through one helper, `setCarrying(store, next)` in `ink.ts`. It sets the element and, when it is a note whose middle moved, moves the note's strokes by that shift, at their size:
 
-- Move, nudge, align, distribute: the strokes move by the note's `dx`/`dy`. Strokes that are in the moved selection themselves are skipped, so they move once.
-- Resizing the single note at its own handles: nothing is carried, so the ink stays where it is on the board.
-- Resizing as part of several elements: the strokes move by the shift of the note's middle and are not scaled. The note's strokes are left out of the elements that `resized()` is applied to.
+- Move, nudge, align, distribute: the middle moves as far as the note, so the ink keeps its place on the note. Strokes that are moved along with their note are taken out of the moved elements first (`withoutCarried`), so they move once.
+- Resizing as part of several elements: the ink moves with the note's middle and is not scaled.
+- Resizing the single note at its own handles: the note is set with `store.set`, without the helper, so the ink stays where it is on the board.
 
 Alternative: `BoardStore.set` could move the ink of every note whose `x`/`y` changes. Rejected: it cannot tell a move from a resize at the left or top handle, where the position changes but the ink must stay. It would also move ink when a remote change, an undo or a load sets a note, and those already carry the strokes' own changes. Explicit calls in the few movers are easy to test, and a test per mover guards against a mover that is missed.
 

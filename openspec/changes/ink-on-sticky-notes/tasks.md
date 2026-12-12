@@ -8,9 +8,9 @@
 
 ## 2. Rules for ink on notes
 
-- [ ] 2.1 Create `frontend/src/whiteboard/ink.ts` with `noteOf`, `inkOf`, `owningNote` (more than half of the points inside, start point on the note or its ink when given, topmost note wins) and `withInk`; verify `ink.test.ts` covers writing inside a note, running off it, starting beside it, a shape over the note, two overlapping notes, a missing note and strokes from before
-- [ ] 2.2 Add `carryInk(store, before, after, mode)` for moving (by the note's shift, skipping strokes that are moved themselves) and for resizing as part of several elements (by the shift of the note's middle, unscaled); verify `ink.test.ts` tests for both modes and that a single-note resize leaves strokes untouched
-- [ ] 2.3 Add `drawOrder(elements, scene)`: free elements in `inOrder` order, each stroke of an existing note right after the note in its own `z` order; verify `ink.test.ts` tests for a note brought to the front over its ink, a shape in front of the note and a stroke whose note is gone
+- [x] 2.1 Create `frontend/src/whiteboard/ink.ts` with `noteOf`, `inkOf`, `owningNote` (more than half of the points inside, start point on the note or its ink when given, topmost note wins) and `withInk`; verify `ink.test.ts` covers writing inside a note, running off it, starting beside it, a shape over the note, two overlapping notes, a missing note and strokes from before
+- [x] 2.2 Add `setCarrying(store, next)`, which moves a note's ink by the shift of the note's middle, unscaled (for moving and for resizing as part of several elements), and `withoutCarried` for strokes moved along with their note; verify `ink.test.ts` tests for both modes and that a single-note resize leaves strokes untouched
+- [x] 2.3 Add `drawOrder(elements, scene)`: free elements in `inOrder` order, each stroke of an existing note right after the note in its own `z` order; verify `ink.test.ts` tests for a note brought to the front over its ink, a shape in front of the note and a stroke whose note is gone
 
 ## 3. Drawing a stroke onto a note
 
@@ -19,7 +19,7 @@
 
 ## 4. Moving, resizing, duplicating, deleting
 
-- [ ] 4.1 Call `carryInk` in the move gesture in `Canvas.tsx` and in `nudgeSelection`, `alignSelection` and `distributeSelection` in `actions.ts`; verify tests per mover in `actions.test.ts` and `BoardScreen.test.tsx` that the ink keeps its place on the note, is moved once when strokes are selected as well, and that one undo puts note and ink back together
+- [ ] 4.1 Use `setCarrying` (and `withoutCarried`) in the move gesture in `Canvas.tsx` and in `nudgeSelection`, `alignSelection` and `distributeSelection` in `actions.ts`; verify tests per mover in `actions.test.ts` and `BoardScreen.test.tsx` that the ink keeps its place on the note, is moved once when strokes are selected as well, and that one undo puts note and ink back together
 - [ ] 4.2 In the resize gesture, leave the ink untouched when the note is resized alone, and carry it by the note's middle, unscaled, when the note is one of several resized elements; verify `BoardScreen.test.tsx` tests for dragging the right and the left edge of a note and for resizing a note together with a shape
 - [ ] 4.3 Widen `duplicateSelection` with `withInk` and map the copied strokes' `note` to the copy's id; verify an `actions.test.ts` test that the copy's ink belongs to the copy and moving the copy leaves the original's ink in place
 - [ ] 4.4 Widen `deleteSelection` with `withInk`; verify an `actions.test.ts` test that deleting a note deletes its ink in one step, and that one undo brings both back with the reference intact
