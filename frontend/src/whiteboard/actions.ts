@@ -10,7 +10,7 @@ import {
   grownToFitText,
   intersects,
   moved,
-  SIDE_NORMAL,
+  sideNormal,
   union,
   type Box,
   type Point,
@@ -76,6 +76,7 @@ import {
 } from './ink'
 import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
 import { copiedTopics, relayoutAround, typeTopicText } from './mindmapActions'
+import { regrouped } from './groups'
 import { newParking } from './parking'
 import { INBOX_SIZE, newInbox } from './inbox'
 import { describeElement, readingOrder } from './reading'
@@ -450,23 +451,20 @@ const ROOM = 12
 const MOVE_ON_GAP = 40
 const MOVE_ON_TRIES = 20
 
-/** The element again, without its text: the same kind, colour and size. */
+/** The element again, without its text: the same kind, colour and size, upright and in no group. */
 export function blankCopy<T extends BoxElement>(element: T, z: number): T {
-  return {
-    ...element,
-    id: newId(),
-    z,
-    version: 0,
-    data: withLock(
-      {
-        ...element,
-        data: hasText(element)
-          ? { ...element.data, text: '' }
-          : { ...element.data },
-      },
-      false,
-    ).data,
-  } as T
+  const data = withLock(
+    {
+      ...element,
+      data: hasText(element)
+        ? { ...element.data, text: '' }
+        : { ...element.data },
+    },
+    false,
+  ).data
+  delete data.group
+  delete data.rotation
+  return { ...element, id: newId(), z, version: 0, data } as T
 }
 
 /**
@@ -511,7 +509,7 @@ function besideSource<T extends BoxElement>(
   store: BoardStore,
 ): T {
   const dock = dockPoint(source, side, store.scene)
-  const out = SIDE_NORMAL[side]
+  const out = sideNormal(source, side)
   let placed = placedAt(
     copy,
     side,
@@ -657,7 +655,10 @@ export function duplicateSelection(store: BoardStore) {
         }
       : copy
   })
-  const copies = copiedTopics(forest, originals, made as BoardElement[], ids)
+  // Copied groups form groups of their own.
+  const copies = regrouped(
+    copiedTopics(forest, originals, made as BoardElement[], ids),
+  )
   // A copied note takes its reactions along. The server copies them; until it
   // says so, they are shown here.
   originals.forEach((element) => {

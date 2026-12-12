@@ -7,6 +7,8 @@
 
 import {
   boundsOf,
+  frameOf,
+  intoFrame,
   elementAt,
   moved,
   type Box,
@@ -82,12 +84,17 @@ function inside(box: Box, x: number, y: number): boolean {
 
 /** Whether more than half of the stroke's points lie inside the note. */
 function mostlyInside(stroke: PenElement, note: NoteElement): boolean {
-  const box = boundsOf(note, () => undefined)
+  const box = frameOf(note, () => undefined)
   const { points } = stroke.data
   const total = points.length / 2
   let count = 0
   for (let i = 0; i + 1 < points.length; i += 2) {
-    if (inside(box, points[i], points[i + 1])) {
+    const point = intoFrame(
+      note,
+      { x: points[i], y: points[i + 1] },
+      () => undefined,
+    )
+    if (inside(box, point.x, point.y)) {
       count++
     }
   }
@@ -117,7 +124,12 @@ export function visibleAt(
       }
       const note = noteOf(element, scene)
       return (
-        note === undefined || inside(boundsOf(note, scene), point.x, point.y)
+        note === undefined ||
+        inside(
+          frameOf(note, scene),
+          intoFrame(note, point, scene).x,
+          intoFrame(note, point, scene).y,
+        )
       )
     },
   )

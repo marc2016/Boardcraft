@@ -125,9 +125,112 @@ export function grownToFitText<T extends BoardElement>(element: T): T {
   return { ...element, data: { ...element.data, h: Math.ceil(needed) } }
 }
 
+// ---- Rotation ---------------------------------------------------------------------
+
+/** The types that can be turned. */
+export function isRotatable(element: BoardElement): boolean {
+  return (
+    element.type === 'note' ||
+    element.type === 'shape' ||
+    element.type === 'text' ||
+    element.type === 'icon' ||
+    element.type === 'emoji' ||
+    element.type === 'image'
+  )
+}
+
+/** The angle the element is turned by, in degrees clockwise; 0 for upright elements and types that do not turn. */
+export function rotationOf(element: BoardElement): number {
+  const rotation = element.data.rotation
+  return isRotatable(element) &&
+    typeof rotation === 'number' &&
+    Number.isFinite(rotation)
+    ? rotation
+    : 0
+}
+
+/** The point turned by `degrees` clockwise around `center`. */
+export function turned(point: Point, center: Point, degrees: number): Point {
+  if (degrees === 0) {
+    return point
+  }
+  const angle = (degrees * Math.PI) / 180
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const dx = point.x - center.x
+  const dy = point.y - center.y
+  return {
+    x: center.x + dx * cos - dy * sin,
+    y: center.y + dx * sin + dy * cos,
+  }
+}
+
+/** The point on the board in the element's own upright frame: turned back around its centre. */
+export function intoFrame(
+  element: BoardElement,
+  point: Point,
+  scene: Scene,
+): Point {
+  const degrees = rotationOf(element)
+  return degrees === 0
+    ? point
+    : turned(point, centerOf(frameOf(element, scene)), -degrees)
+}
+
+/** The point of the element's upright frame where it lies on the board. */
+export function outOfFrame(
+  element: BoardElement,
+  point: Point,
+  scene: Scene,
+): Point {
+  const degrees = rotationOf(element)
+  return degrees === 0
+    ? point
+    : turned(point, centerOf(frameOf(element, scene)), degrees)
+}
+
+/** The corners of the element's frame where they lie on the board, clockwise from the top left. */
+export function cornersOf(element: BoardElement, scene: Scene): Point[] {
+  const box = frameOf(element, scene)
+  return [
+    { x: box.x, y: box.y },
+    { x: box.x + box.w, y: box.y },
+    { x: box.x + box.w, y: box.y + box.h },
+    { x: box.x, y: box.y + box.h },
+  ].map((corner) => outOfFrame(element, corner, scene))
+}
+
+/** Which way is out of a side of the element on the board, turned with it. */
+export function sideNormal(element: BoardElement, side: Side): Point {
+  return turned(SIDE_NORMAL[side], { x: 0, y: 0 }, rotationOf(element))
+}
+
+/** The side of the board that a side of the element faces most, turned with it. */
+export function facingOnBoard(element: BoardElement, side: Side): Side {
+  const normal = sideNormal(element, side)
+  if (Math.abs(normal.x) > Math.abs(normal.y)) {
+    return normal.x > 0 ? 'right' : 'left'
+  }
+  return normal.y > 0 ? 'bottom' : 'top'
+}
+
 // ---- Bounds -----------------------------------------------------------------------
 
+/** The box around the element: for a turned element, around its turned corners. */
 export function boundsOf(element: BoardElement, scene: Scene): Box {
+  if (rotationOf(element) === 0) {
+    return frameOf(element, scene)
+  }
+  const corners = cornersOf(element, scene)
+  const xs = corners.map((corner) => corner.x)
+  const ys = corners.map((corner) => corner.y)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+}
+
+/** The element's own box, upright: what it is turned around and resized in. The same as the bounds for an upright element. */
+export function frameOf(element: BoardElement, scene: Scene): Box {
   switch (element.type) {
     case 'note':
     case 'shape':
@@ -221,7 +324,7 @@ export function boxFrom(a: Point, b: Point): Box {
   }
 }
 
-function centerOf(box: Box): Point {
+export function centerOf(box: Box): Point {
   return { x: box.x + box.w / 2, y: box.y + box.h / 2 }
 }
 
@@ -248,10 +351,12 @@ export function outlinePoint(
   toward: Point,
   scene: Scene,
 ): Point {
-  const box = boundsOf(element, scene)
+  // A turned element is met in its own frame.
+  const box = frameOf(element, scene)
   const center = centerOf(box)
-  const dx = toward.x - center.x
-  const dy = toward.y - center.y
+  const aim = intoFrame(element, toward, scene)
+  const dx = aim.x - center.x
+  const dy = aim.y - center.y
   if ((dx === 0 && dy === 0) || box.w === 0 || box.h === 0) {
     return center
   }
@@ -272,7 +377,11 @@ export function outlinePoint(
   if (scale >= 1) {
     return center
   }
-  return { x: center.x + dx * scale, y: center.y + dy * scale }
+  return outOfFrame(
+    element,
+    { x: center.x + dx * scale, y: center.y + dy * scale },
+    scene,
+  )
 }
 
 /** Which way is out of each side. */
@@ -289,18 +398,21 @@ export function dockPoint(
   side: Side,
   scene: Scene,
 ): Point {
-  const box = boundsOf(element, scene)
+  const box = frameOf(element, scene)
   const center = centerOf(box)
-  switch (side) {
-    case 'top':
-      return { x: center.x, y: box.y }
-    case 'right':
-      return { x: box.x + box.w, y: center.y }
-    case 'bottom':
-      return { x: center.x, y: box.y + box.h }
-    case 'left':
-      return { x: box.x, y: center.y }
+  const point = (): Point => {
+    switch (side) {
+      case 'top':
+        return { x: center.x, y: box.y }
+      case 'right':
+        return { x: box.x + box.w, y: center.y }
+      case 'bottom':
+        return { x: center.x, y: box.y + box.h }
+      case 'left':
+        return { x: box.x, y: center.y }
+    }
   }
+  return outOfFrame(element, point(), scene)
 }
 
 /** The side a line from the centre of the element towards `toward` leaves through. */
@@ -309,10 +421,11 @@ export function facingSide(
   toward: Point,
   scene: Scene,
 ): Side {
-  const box = boundsOf(element, scene)
+  const box = frameOf(element, scene)
   const center = centerOf(box)
-  const dx = (toward.x - center.x) / Math.max(box.w / 2, 1e-9)
-  const dy = (toward.y - center.y) / Math.max(box.h / 2, 1e-9)
+  const aim = intoFrame(element, toward, scene)
+  const dx = (aim.x - center.x) / Math.max(box.w / 2, 1e-9)
+  const dy = (aim.y - center.y) / Math.max(box.h / 2, 1e-9)
   if (Math.abs(dx) >= Math.abs(dy)) {
     return dx >= 0 ? 'right' : 'left'
   }
@@ -353,7 +466,12 @@ function routeEnd(
   const box = boundsOf(element, scene)
   if (end.side !== undefined || elbow) {
     const side = end.side ?? facingSide(element, otherAim, scene)
-    return { point: dockPoint(element, side, scene), side, box }
+    // A route leaves along the board's axes: a turned side leaves the way it faces most.
+    return {
+      point: dockPoint(element, side, scene),
+      side: facingOnBoard(element, side),
+      box,
+    }
   }
   return { point: outlinePoint(element, otherAim, scene), box }
 }
@@ -711,7 +829,11 @@ export function hits(
     case 'parking':
     case 'inbox':
     case 'todo':
-      return contains(boundsOf(element, scene), point, tolerance / 2)
+      return contains(
+        frameOf(element, scene),
+        intoFrame(element, point, scene),
+        tolerance / 2,
+      )
     case 'pen': {
       const { points } = element.data
       const reach = inkWidth(element.data) / 2 + tolerance
@@ -813,6 +935,24 @@ export function moved<T extends BoardElement>(
   }
 }
 
+/** The element turned to `degrees`, kept within one turn; upright without the field. Only for types that turn. */
+export function withRotation<T extends BoardElement>(
+  element: T,
+  degrees: number,
+): T {
+  const angle = (((Math.round(degrees * 100) / 100) % 360) + 360) % 360
+  if (!isRotatable(element) || rotationOf(element) === angle) {
+    return element
+  }
+  const data = { ...element.data }
+  if (angle === 0) {
+    delete data.rotation
+  } else {
+    data.rotation = angle
+  }
+  return { ...element, data } as T
+}
+
 /** A box with at least the smallest size, whichever way it was dragged. */
 export function normalized(box: Box): Box {
   const w = Math.max(Math.abs(box.w), MIN_SIZE)
@@ -860,6 +1000,24 @@ export function resized<T extends BoardElement>(
   const scaleY = from.h > 0 ? to.h / from.h : 1
   const mapX = (x: number) => neat(to.x + (x - from.x) * scaleX)
   const mapY = (y: number) => neat(to.y + (y - from.y) * scaleY)
+  const degrees = rotationOf(element)
+  if (degrees !== 0) {
+    // A turned element keeps its shape among others: it grows evenly, and its centre keeps its place.
+    const frame = frameOf(element, scene)
+    const center = centerOf(frame)
+    const scale = Math.min(scaleX, scaleY)
+    const upright = resized(
+      withRotation(element, 0),
+      frame,
+      { x: frame.x, y: frame.y, w: frame.w * scale, h: frame.h * scale },
+      scene,
+    )
+    const grown = centerOf(frameOf(upright, scene))
+    return withRotation(
+      moved(upright, mapX(center.x) - grown.x, mapY(center.y) - grown.y),
+      degrees,
+    )
+  }
   switch (element.type) {
     case 'note':
     case 'shape':

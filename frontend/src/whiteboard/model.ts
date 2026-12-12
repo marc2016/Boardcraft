@@ -157,6 +157,14 @@ export const TEXT_SIZES: Record<TextSize, number> = { s: 16, m: 24, l: 36 }
  */
 export interface Lockable {
   locked?: true
+  /** The group the element belongs to: the id its members share. Missing on ungrouped elements; see `groups.ts`. */
+  group?: string
+  /**
+   * The angle the element is turned by around the centre of its box, in
+   * degrees clockwise, from 0 up to 360. Only notes, shapes, free text, icons,
+   * emoji and images are turned; missing on upright elements. See `rotation.ts`.
+   */
+  rotation?: number
 }
 
 export interface NoteData extends Lockable {
