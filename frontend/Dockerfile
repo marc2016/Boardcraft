@@ -14,7 +14,11 @@ WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . ./
-RUN npm run build
+# Which build this is, the same values the server image gets. The web app reports
+# them as its own and in /version.json.
+ARG APP_VERSION=0.0.0-dev
+ARG GIT_COMMIT=unknown
+RUN BOARDCRAFT_VERSION="${APP_VERSION}" BOARDCRAFT_COMMIT="${GIT_COMMIT}" npm run build
 
 # ---- Runtime ----------------------------------------------------------------
 # Runs as a non-root user and listens on port 8080.
