@@ -293,6 +293,7 @@ public class BoardRooms {
             switch (string(message.get("type"))) {
                 case "put" -> put(room, connection, seq, message.get("elements"));
                 case "delete" -> delete(room, connection, seq, message.get("ids"));
+                case "move" -> move(room, connection, message.get("elements"));
                 case "cursor" -> cursor(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
@@ -365,6 +366,50 @@ public class BoardRooms {
     }
 
     /**
+     * Elements as they are during somebody's gesture: passed on to the others,
+     * not stored. The stored change follows when the gesture ends. Only
+     * elements that are on the board are passed on, and nothing at all from a
+     * viewer; neither is refused, since a lost move does no harm.
+     */
+    private void move(Room room, Connection connection, JsonNode list) {
+        if (!connection.role.atLeast(Role.EDITOR)) {
+            return;
+        }
+        if (list == null || !list.isArray() || list.isEmpty() || list.size() > MAX_BATCH) {
+            throw new Refused("invalid_message");
+        }
+        List<Incoming> incoming = new ArrayList<>();
+        Set<UUID> shown = new HashSet<>();
+        for (int i = 0; i < list.size(); i++) {
+            Incoming element = ElementCheck.check(list.get(i));
+            incoming.add(element);
+            UUID image = ElementCheck.imageOf(element);
+            if (image != null) {
+                shown.add(image);
+            }
+        }
+        if (!shown.isEmpty() && !this.images.foreign(room.boardId, shown).isEmpty()) {
+            throw new Refused("invalid_element");
+        }
+        ObjectNode message = message("move").put("by", connection.id);
+        ArrayNode elements = message.putArray("elements");
+        synchronized (room) {
+            for (Incoming element : incoming) {
+                if (room.live.contains(element.id())) {
+                    ObjectNode node = elements.addObject()
+                        .put("id", element.id().toString())
+                        .put("type", element.type())
+                        .put("z", element.z());
+                    node.set("data", element.data());
+                }
+            }
+        }
+        if (!elements.isEmpty()) {
+            sendToOthers(room, connection, message);
+        }
+    }
+
+    /**
      * A to-do list on the board that is stored again as a whole keeps the
      * entries it has: they change only one at a time, through {@code todo}, so
      * that a move or a new colour never takes back somebody's tick. A new list
@@ -430,13 +475,22 @@ public class BoardRooms {
                 created.add(element.id());
             }
         });
+        Map<UUID, UUID> copies = new HashMap<>();
         for (Incoming element : incoming) {
             UUID source = element.copyOf();
-            if (source != null && created.contains(element.id()) && room.live.contains(source)
-                    && "note".equals(this.elements.typeOf(room.boardId, source))) {
-                this.reactions.copy(room.boardId, source, element.id());
+            if (source != null && created.contains(element.id()) && room.live.contains(source)) {
+                copies.put(element.id(), source);
             }
         }
+        if (copies.isEmpty()) {
+            return;
+        }
+        Set<UUID> notes = this.elements.notesOf(room.boardId, new HashSet<>(copies.values()));
+        copies.forEach((copy, source) -> {
+            if (notes.contains(source)) {
+                this.reactions.copy(room.boardId, source, copy);
+            }
+        });
     }
 
     /**

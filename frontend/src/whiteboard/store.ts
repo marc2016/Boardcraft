@@ -184,7 +184,11 @@ export interface ChangeListener {
   unparkedAll?(element: string): void
   /** The person changed one entry of a to-do list. */
   changedTodo?(element: string, op: TodoOp): void
-  changed(id: string, restore: boolean): void
+  /**
+   * The person changed an element. `created` says that it was not there
+   * before this change, so that it can be stored before it is moved.
+   */
+  changed(id: string, restore: boolean, created?: boolean): void
   /** A step is complete: what is waiting should go out now. */
   committed(): void
   selected(ids: readonly string[]): void
@@ -199,6 +203,11 @@ export class BoardStore {
   private hiddenCache: ReadonlySet<string> = new Set()
   private listeners = new Set<() => void>()
   private elementsListeners = new Set<ElementsListener>()
+  /**
+   * Elements shown as others move them during a gesture, by person: how each
+   * was stored before, to go back to if that person leaves before storing it.
+   */
+  private moved = new Map<string, Map<string, BoardElement>>()
   /** Remote changes that arrived together, reported as one once they are all in. */
   private received: ElementChange[] | null = null
   private undoStack: HistoryEntry[] = []
@@ -528,7 +537,7 @@ export class BoardStore {
     const before = this.elements.get(element.id) ?? null
     this.elements.set(element.id, element)
     this.ordered = null
-    this.changedHere(element.id, false)
+    this.changedHere(element.id, false, before === null)
     this.report([{ id: element.id, before, after: element }], 'gesture')
     this.notify()
   }
@@ -623,9 +632,9 @@ export class BoardStore {
     this.commit()
   }
 
-  private changedHere(id: string, restore: boolean) {
+  private changedHere(id: string, restore: boolean, created = false) {
     this.changes++
-    this.listener?.changed(id, restore)
+    this.listener?.changed(id, restore, created)
   }
 
   private touch(id: string) {
@@ -634,6 +643,8 @@ export class BoardStore {
     }
     if (!this.step.has(id)) {
       this.step.set(id, this.elements.get(id) ?? null)
+      // The person's own change counts from here on, not what somebody showed of theirs.
+      this.forgetMoved(id)
     }
   }
 
@@ -752,6 +763,7 @@ export class BoardStore {
       }
     }
     this.elements = next
+    this.moved.clear()
     this.ordered = null
     this.selection = this.selection.filter((id) => next.has(id))
     if (this.editing !== null && !next.has(this.editing)) {
@@ -769,6 +781,8 @@ export class BoardStore {
    * version that is known, for the server's answer to one's own change.
    */
   applyRemote(element: BoardElement, mine: boolean, sameVersion = false) {
+    // From now on what is stored counts, not what somebody showed of their gesture.
+    this.forgetMoved(element.id)
     const current = this.elements.get(element.id)
     if (
       current !== undefined &&
@@ -793,8 +807,49 @@ export class BoardStore {
     this.notify()
   }
 
+  /**
+   * An element as another person has it during a gesture, not stored yet. It
+   * is shown like a stored change, keeping the version that is known, unless
+   * the person has a change of their own to it under way (`mine`).
+   */
+  applyMove(by: string, element: BoardElement, mine: boolean) {
+    const current = this.elements.get(element.id)
+    if (current === undefined || mine || this.isInStep(element.id)) {
+      return
+    }
+    let theirs = this.moved.get(by)
+    if (theirs === undefined) {
+      theirs = new Map()
+      this.moved.set(by, theirs)
+    }
+    if (!theirs.has(element.id)) {
+      // Somebody else may have moved it before: what was stored stays what was stored.
+      let stored = current
+      for (const [other, elements] of this.moved) {
+        const before = elements.get(element.id)
+        if (other !== by && before !== undefined) {
+          stored = before
+          elements.delete(element.id)
+        }
+      }
+      theirs.set(element.id, stored)
+    }
+    const next = { ...element, version: current.version } as BoardElement
+    this.elements.set(element.id, next)
+    this.ordered = null
+    this.report([{ id: element.id, before: current, after: next }], 'remote')
+    this.notify()
+  }
+
+  private forgetMoved(id: string) {
+    for (const elements of this.moved.values()) {
+      elements.delete(id)
+    }
+  }
+
   /** Somebody deleted the element. That counts whatever the person is doing with it. */
   applyRemoteDeletion(id: string) {
+    this.forgetMoved(id)
     if (this.step?.has(id)) {
       this.goneInStep.add(id)
     }
@@ -1298,6 +1353,24 @@ export class BoardStore {
 
   personLeft(id: string) {
     this.people = this.people.filter((person) => person.id !== id)
+    // What they moved and did not store goes back to how it is stored.
+    const theirs = this.moved.get(id)
+    this.moved.delete(id)
+    if (theirs !== undefined) {
+      const back: ElementChange[] = []
+      for (const [elementId, stored] of theirs) {
+        const current = this.elements.get(elementId)
+        if (current !== undefined && !this.isInStep(elementId)) {
+          const after = { ...stored, version: current.version } as BoardElement
+          this.elements.set(elementId, after)
+          back.push({ id: elementId, before: current, after })
+        }
+      }
+      if (back.length > 0) {
+        this.ordered = null
+        this.report(back, 'remote')
+      }
+    }
     const cursors = new Map(this.cursors)
     cursors.delete(id)
     this.cursors = cursors

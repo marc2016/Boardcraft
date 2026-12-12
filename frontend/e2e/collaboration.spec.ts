@@ -286,6 +286,35 @@ test.describe('two people on one board', () => {
     })
   })
 
+  test('a drag is seen while it happens and stored once when it ends', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    boardServer.has(BOARD, note('n1'))
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    const from = await centreOf(elements(other, 'note'))
+    const paperX = () =>
+      page
+        .locator('[data-element="n1"] .note-paper')
+        .evaluate((paper) => Number(paper.getAttribute('x')))
+    const before = boardServer.traffic(BOARD)
+
+    await other.mouse.move(from.x, from.y)
+    await other.mouse.down()
+    await other.mouse.move(from.x + 300, from.y, { steps: 10 })
+    // Grace still holds the note: Ada sees it moved, and nothing was stored.
+    await expect.poll(paperX).toBeGreaterThan(200)
+    expect(boardServer.traffic(BOARD).stored).toBe(before.stored)
+    expect(boardServer.traffic(BOARD).moves).toBeGreaterThan(before.moves)
+
+    await other.mouse.up()
+    await expect
+      .poll(() => boardServer.traffic(BOARD).stored)
+      .toBe(before.stored + 1)
+  })
+
   test('an arrow one docks and makes elbow is docked and elbow for the other', async ({
     page,
     other,
