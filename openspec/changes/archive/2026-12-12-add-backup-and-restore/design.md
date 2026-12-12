@@ -36,7 +36,7 @@ Images are in a bucket when `.env` sets `BOARDCRAFT_FILES_DIR` to an empty value
 
 Restoring a dump on top of a newer schema leaves tables that the dump does not know. The restore therefore stops `server` and `frontend`, starts `postgres` alone, drops and creates the database (`dropdb --force`, `createdb`, as `POSTGRES_USER`, which is the superuser of the official image) and feeds the dump to `psql -v ON_ERROR_STOP=1`. Then it replaces the images and runs `docker compose up -d --wait`. The server's migrations bring an older dump up to the running version; a dump from a newer version is refused by the server at start, which the README states.
 
-`.env` in the archive is not restored; the restore says where to find it (`tar -xzf <archive> .env`). A new server gets its own password at setup, and the dump goes into whatever database that password belongs to.
+`.env` in the archive is not restored; the restore says where to find it (`tar -xzOf <archive> .env` prints it). A new server gets its own password at setup, and the dump goes into whatever database that password belongs to.
 
 ### Confirmation
 

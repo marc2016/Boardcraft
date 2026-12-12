@@ -9,7 +9,7 @@
 #
 # All settings come from `.env`; nothing has to be changed in this file.
 # The database keeps its files in ./data, uploaded images are in ./files, both
-# next to this file. Back up both together.
+# next to this file. Back up both together with backup.sh, restore with restore.sh.
 #
 # Boardcraft then answers on the port set in `.env` (8080 by default). Put your
 # reverse proxy with TLS in front of it; only the frontend is published, the

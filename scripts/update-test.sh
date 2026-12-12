@@ -61,7 +61,8 @@ answering() {
 
 source="$work/source"
 mkdir -p "$source"
-cp "$repository/deploy/compose.yaml" "$repository/deploy/update.sh" "$source/"
+cp "$repository/deploy/compose.yaml" "$repository/deploy/update.sh" \
+  "$repository/deploy/backup.sh" "$repository/deploy/restore.sh" "$source/"
 sed 's/^#BOARDCRAFT_OIDC_NAME=/BOARDCRAFT_OIDC_NAME=/' "$repository/deploy/.env.example" >"$source/.env.example"
 printf '\n# A setting only the test knows.\nBOARDCRAFT_TEST_REQUIRED=default-value\n' >>"$source/.env.example"
 
@@ -109,6 +110,9 @@ expect_line "$work/out" "  BOARDCRAFT_OIDC_NAME: commented out, but required now
 expect_line "$work/out" "  BOARDCRAFT_OLD_SETTING: no longer used"
 expect_line "$DOCKER_LOG" "docker compose pull"
 expect_line "$DOCKER_LOG" "docker compose up -d --wait --remove-orphans"
+expect_line "$work/out" "backup.sh was added"
+expect_line "$work/out" "restore.sh was added"
+[ -x "$folder/backup.sh" ] && [ -x "$folder/restore.sh" ] || fail "backup.sh and restore.sh were not added"
 
 echo "update.sh --no-questions in a terminal asks nothing"
 printf '' >"$work/answers"
@@ -151,6 +155,7 @@ echo "update.sh asks nothing the second time"
 printf '' >"$work/answers"
 in_terminal "$work/answers" "cd '$folder' && sh '$source/update.sh'" >"$work/out"
 expect_line "$work/out" ".env is current"
+expect_no_line "$work/out" "backup.sh was"
 expect_no_line "$work/out" "Value for"
 
 echo "update.sh leaves .env as it was when the changes are declined"
@@ -211,10 +216,12 @@ mkdir -p "$folder"
 # Place, subfolder, version, port, address, password, start.
 printf '%s\n' "2" "" "" "" "" "" "n" >"$work/answers"
 answering "$work/answers" "cd '$folder' && sh '$repository/deploy/install.sh'" >"$work/out" 2>&1 || fail "install.sh failed: $(cat "$work/out")"
-for file in compose.yaml .env update.sh data; do
+for file in compose.yaml .env update.sh backup.sh restore.sh data; do
   [ -e "$folder/boardcraft/$file" ] || fail "boardcraft/$file is missing"
 done
-[ -x "$folder/boardcraft/update.sh" ] || fail "update.sh is not executable"
+for file in update.sh backup.sh restore.sh; do
+  [ -x "$folder/boardcraft/$file" ] || fail "$file is not executable"
+done
 expect_line "$work/out" "  1) in this folder: $folder"
 
 echo "install.sh again in the installation offers this folder"
