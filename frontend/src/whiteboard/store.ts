@@ -32,6 +32,8 @@ import {
   type Reactor,
   type ShapeColor,
   type ShapeKind,
+  isLocked,
+  onlyTheLock,
 } from './model'
 import { readLineStyle, storeLineStyle, type LineStyle } from './lineStyle'
 import { forestOf, hiddenIds, type Forest } from './mindmap'
@@ -535,9 +537,23 @@ export class BoardStore {
     return this.step !== null
   }
 
-  /** Creates the element or replaces it. Only inside a step, only for editors. */
-  set(element: BoardElement) {
+  /**
+   * Creates the element or replaces it. Only inside a step, only for editors.
+   * A locked element takes only its unlocking or a change of nothing but its
+   * lock; `layout` lets through what follows from other elements, such as the
+   * place of a topic in its map or the free end of a line whose element is gone.
+   */
+  set(element: BoardElement, options: { layout?: boolean } = {}) {
     if (!this.canEdit || this.goneInStep.has(element.id)) {
+      return
+    }
+    const current = this.elements.get(element.id)
+    if (
+      current !== undefined &&
+      isLocked(current) &&
+      options.layout !== true &&
+      !onlyTheLock(current, element)
+    ) {
       return
     }
     this.touch(element.id)
@@ -549,8 +565,10 @@ export class BoardStore {
     this.notify()
   }
 
+  /** Removes the element. Only inside a step, only for editors, never a locked one. */
   remove(id: string) {
-    if (!this.canEdit || !this.elements.has(id)) {
+    const current = this.elements.get(id)
+    if (!this.canEdit || current === undefined || isLocked(current)) {
       return
     }
     this.touch(id)
@@ -573,7 +591,7 @@ export class BoardStore {
       if (element.type === 'line' && !going.has(element.id)) {
         const detached = detachedFrom(element, going, this.scene)
         if (detached !== element) {
-          this.set(detached)
+          this.set(detached, { layout: true })
         }
       }
     }
@@ -692,14 +710,43 @@ export class BoardStore {
       return
     }
     source.pop()
-    target.push(changes)
+    if (!isTodoStep(changes) && !isReactionStep(changes)) {
+      // An element locked since is left as it is, unless the change is its lock.
+      const open = changes.filter((change) => {
+        const current = this.elements.get(change.id)
+        const { to } = direction(change)
+        return (
+          current === undefined ||
+          !isLocked(current) ||
+          (to !== null && onlyTheLock(current, to))
+        )
+      })
+      if (open.length === 0) {
+        this.notify()
+        return
+      }
+      if (open.length < changes.length) {
+        target.push(open)
+        this.replayElements(open, direction)
+        return
+      }
+    }
     if (isTodoStep(changes)) {
       // Undo sends the change that takes it back, redo the change again. On a list that is gone nothing happens.
       const { element, op, inverse } = changes.todo
-      this.applyTodo(element, source === this.undoStack ? inverse : op)
+      const wanted = source === this.undoStack ? inverse : op
+      const list = this.elements.get(element)
+      if (list !== undefined && isLocked(list) && wanted.op !== 'done') {
+        // A list locked since keeps its entries; the step is gone.
+        this.notify()
+        return
+      }
+      target.push(changes)
+      this.applyTodo(element, wanted)
       this.notify()
       return
     }
+    target.push(changes)
     if (isReactionStep(changes)) {
       // Undo takes it back, redo gives it again. On a note that is gone nothing happens.
       const { element, emoji, on } = changes.reaction
@@ -710,6 +757,16 @@ export class BoardStore {
       this.notify()
       return
     }
+    this.replayElements(changes, direction)
+  }
+
+  private replayElements(
+    changes: Change[],
+    direction: (change: Change) => {
+      from: BoardElement | null
+      to: BoardElement | null
+    },
+  ) {
     const touched: string[] = []
     const done: ElementChange[] = []
     for (const change of changes) {
@@ -976,7 +1033,11 @@ export class BoardStore {
 
   /** Opens the settings of a timer in the bar at the selection, or closes them for null. */
   setTimerSettings(id: string | null) {
-    if (id !== null && (!this.canEdit || this.get(id)?.type !== 'timer')) {
+    const timer = id !== null ? this.get(id) : undefined
+    if (
+      id !== null &&
+      (!this.canEdit || timer?.type !== 'timer' || isLocked(timer))
+    ) {
       return
     }
     this.timerSettingsFor = id
@@ -1198,7 +1259,11 @@ export class BoardStore {
     companions: readonly string[] = [],
   ) {
     this.stopEditing()
-    if (!this.canEdit) {
+    const current = this.elements.get(id)
+    if (
+      !this.canEdit ||
+      (create === undefined && current !== undefined && isLocked(current))
+    ) {
       return
     }
     this.begin()
@@ -1221,7 +1286,8 @@ export class BoardStore {
    */
   startEditingTodo(id: string, focus: string | null = null) {
     this.stopEditing()
-    if (!this.canEdit || this.elements.get(id)?.type !== 'todo') {
+    const list = this.elements.get(id)
+    if (!this.canEdit || list?.type !== 'todo' || isLocked(list)) {
       return
     }
     this.editing = id
@@ -1235,7 +1301,12 @@ export class BoardStore {
    */
   changeTodo(id: string, op: TodoOp, record = true) {
     const list = this.elements.get(id)
-    if (!this.canEdit || list?.type !== 'todo') {
+    // A locked list can still be ticked, but not written.
+    if (
+      !this.canEdit ||
+      list?.type !== 'todo' ||
+      (isLocked(list) && op.op !== 'done')
+    ) {
       return
     }
     const inverse = inverseOf(list.data.entries, op)

@@ -18,6 +18,8 @@ import {
 } from './geometry'
 import {
   hasText,
+  isLocked,
+  withLock,
   isAttachable,
   EMOJI_SIZE,
   ICON_SIZE,
@@ -434,10 +436,16 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
     id: newId(),
     z,
     version: 0,
-    data: hasText(element)
-      ? { ...element.data, text: '' }
-      : { ...element.data },
-  }
+    data: withLock(
+      {
+        ...element,
+        data: hasText(element)
+          ? { ...element.data, text: '' }
+          : { ...element.data },
+      },
+      false,
+    ).data,
+  } as T
 }
 
 /**
@@ -568,11 +576,15 @@ export function deleteSelection(store: BoardStore) {
   if (!store.canEdit || store.selection.length === 0) {
     return
   }
-  const ids = [...store.selection]
-  // The ink of a note goes with it, and the branch of a topic.
-  const going = withInk(store.selected(), store.everything(), store.scene).map(
-    (element) => element.id,
-  )
+  // Locked elements stay; the ink of a note goes with it, and the branch of a topic.
+  const ids = unlocked(store.selected()).map((element) => element.id)
+  if (ids.length === 0) {
+    store.announce('Locked')
+    return
+  }
+  const going = unlocked(
+    withInk(unlocked(store.selected()), store.everything(), store.scene),
+  ).map((element) => element.id)
   const forest = store.forest()
   store.run(() => {
     store.removeWithLines(going)
@@ -600,7 +612,7 @@ export function duplicateSelection(store: BoardStore) {
   const top = store.top()
   const made = originals.map((element, index) => {
     const copy = {
-      ...moved(element, COPY_OFFSET, COPY_OFFSET),
+      ...withLock(moved(element, COPY_OFFSET, COPY_OFFSET), false),
       id: ids.get(element.id)!,
       z: top + index,
       version: 0,
@@ -648,7 +660,7 @@ function inBoardOrder(store: BoardStore): BoardElement[] {
 }
 
 export function bringToFront(store: BoardStore) {
-  const selected = inBoardOrder(store)
+  const selected = unlocked(inBoardOrder(store))
   if (!store.canEdit || selected.length === 0) {
     return
   }
@@ -661,7 +673,7 @@ export function bringToFront(store: BoardStore) {
 }
 
 export function sendToBack(store: BoardStore) {
-  const selected = inBoardOrder(store)
+  const selected = unlocked(inBoardOrder(store))
   if (!store.canEdit || selected.length === 0) {
     return
   }
@@ -787,7 +799,7 @@ function extent(box: Box, axis: Axis): { start: number; size: number } {
 /** Puts two or more selected elements on one edge or centre line, each moving along one axis only, as one step. */
 export function alignSelection(store: BoardStore, edge: AlignEdge) {
   const elements = withoutCarried(
-    participants(store.selected(), store.scene),
+    participants(unlocked(store.selected()), store.scene),
     store.scene,
   )
   if (!store.canEdit || elements.length < 2) {
@@ -828,7 +840,7 @@ export function alignSelection(store: BoardStore, edge: AlignEdge) {
  */
 export function distributeSelection(store: BoardStore, axis: Axis) {
   const elements = withoutCarried(
-    participants(store.selected(), store.scene),
+    participants(unlocked(store.selected()), store.scene),
     store.scene,
   )
   if (!store.canEdit || elements.length < 3) {
@@ -1023,6 +1035,7 @@ export function defaultNoteSize(store: BoardStore) {
   const side = store.instanceNoteSize
   changeSelection(store, (element) =>
     element.type === 'note' &&
+    element.data.locked !== true &&
     (element.data.w !== side || element.data.h !== side)
       ? grownToFitText({
           ...element,
@@ -1049,7 +1062,7 @@ export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
   }
   // The ink of a moved note goes with the note, not on its own; topics other than a centre keep their place in the map.
   const elements = withoutCarried(
-    participants(store.selected(), store.scene),
+    participants(unlocked(store.selected()), store.scene),
     store.scene,
   )
   store.run(() => {
@@ -1058,8 +1071,58 @@ export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
   })
 }
 
+/** Selects every element that is not locked. */
 export function selectAll(store: BoardStore) {
-  store.select(store.all().map((element) => element.id))
+  store.select(
+    store
+      .all()
+      .filter((element) => !isLocked(element))
+      .map((element) => element.id),
+  )
+}
+
+/** The elements that are not locked. */
+export function unlocked<T extends BoardElement>(elements: readonly T[]): T[] {
+  return elements.filter((element) => !isLocked(element))
+}
+
+/**
+ * Whether the selection is locked as a whole: then it offers "Unlock",
+ * otherwise "Lock", which locks the rest of a mixed selection.
+ */
+export function selectionLocked(store: BoardStore): boolean {
+  const selected = store.selected()
+  return selected.length > 0 && selected.every(isLocked)
+}
+
+/**
+ * Locks the selected elements, or unlocks them, as one step. The ink of a
+ * note shares its lock, so that it does not stay behind or move without it.
+ */
+export function lockSelection(store: BoardStore, on: boolean) {
+  const selected = store.selected()
+  if (!store.canEdit || selected.length === 0) {
+    return
+  }
+  const ids = new Set(store.selection)
+  // The ink of a note, but not the branch of a topic: each topic is locked on its own.
+  const elements = withInk(selected, store.everything(), store.scene).filter(
+    (element) => ids.has(element.id) || element.type === 'pen',
+  )
+  store.run(() => {
+    for (const element of elements) {
+      const changed = withLock(element, on)
+      if (changed !== element) {
+        store.set(changed)
+      }
+    }
+  })
+  store.announce(on ? 'Locked' : 'Unlocked')
+}
+
+/** Locks or unlocks the selection, whichever it is not as a whole: the shortcut and the badge. */
+export function toggleLockSelection(store: BoardStore) {
+  lockSelection(store, !selectionLocked(store))
 }
 
 /** Sets the text of the element that is open for typing. */

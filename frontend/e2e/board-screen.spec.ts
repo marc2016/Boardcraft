@@ -251,7 +251,7 @@ test.describe('toolbar', () => {
     const placed = elements(page, 'note')
     await expect(placed).toHaveCount(1)
     expect(contains(await boxOf(placed), drop)).toBe(true)
-    await expect(placed.locator('rect').last()).toHaveAttribute(
+    await expect(placed.locator('.note-paper')).toHaveAttribute(
       'fill',
       '#fbcfe8',
     )
@@ -279,7 +279,7 @@ test.describe('toolbar', () => {
     await clickAt(page, { x: 400, y: 300 })
     const placed = elements(page, 'note')
     await expect(placed).toHaveCount(1)
-    await expect(placed.locator('rect').last()).toHaveAttribute(
+    await expect(placed.locator('.note-paper')).toHaveAttribute(
       'fill',
       '#bfdbfe',
     )
@@ -929,7 +929,7 @@ test.describe('drawing on the board', () => {
     ).toBe(false)
     await selectionBar(page).getByRole('button', { name: 'Colour' }).click()
     await page.getByRole('menuitem', { name: 'Green' }).click()
-    await expect(element(page, 'n1').locator('rect').last()).toHaveAttribute(
+    await expect(element(page, 'n1').locator('.note-paper')).toHaveAttribute(
       'fill',
       '#bbf7d0',
     )

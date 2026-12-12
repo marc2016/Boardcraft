@@ -121,6 +121,11 @@ final class ElementCheck {
             case "todo" -> todo(data);
             default -> throw invalid();
         };
+        JsonNode locked = data.get("locked");
+        if (locked != null && locked.isBoolean() && locked.booleanValue()) {
+            // Every type can be locked; only true is kept, so that an unlocked element carries no field.
+            clean.put("locked", true);
+        }
         JsonNode restore = element.get("restore");
         UUID copyOf = type.equals("note") ? optionalId(element.get("copyOf")) : null;
         return new Incoming(id, type, z, clean, restore != null && restore.isBoolean() && restore.booleanValue(),
