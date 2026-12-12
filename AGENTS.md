@@ -8,12 +8,12 @@ at once who works on what, independent of branches.
 
 Each task is one issue. Its state is shown by labels:
 
-| State        | How it shows                                        |
-| ------------ | --------------------------------------------------- |
-| Open         | Label `status: open`, nobody assigned               |
-| In progress  | Label `status: in progress`, the person assigned    |
-| In review    | Label `status: in review`, set when a PR that closes it opens |
-| Done         | Issue closed, normally by the pull request          |
+| State       | How it shows                                                  |
+| ----------- | ------------------------------------------------------------- |
+| Open        | Label `status: open`, nobody assigned                         |
+| In progress | Label `status: in progress`, the person assigned              |
+| In review   | Label `status: in review`, set when a PR that closes it opens |
+| Done        | Issue closed, normally by the pull request                    |
 
 Every issue also has one area label: `area: release`, `area: board` or `area: around`.
 Bugs additionally get `bug`.
@@ -56,7 +56,8 @@ them only for questions, reviews and other work that changes nothing.
    user who is assigned and which branch or pull request is linked. Do not work on it
    in parallel unless the user says so.
 3. **If no issue exists, create one** with a short English title, a sentence or two on
-   what and why, an area label and `status: open`.
+   what and why, an area label and `status: open`. People filing in the browser use the
+   _Task_ or _Bug_ form, which sets `status: open`; they add the area label afterwards.
 4. **Mark it as in progress** when you start: replace `status: open` with
    `status: in progress`, assign the user, and comment with the branch you work on.
    The user's GitHub login is the one the session acts as: `gh api user --jq .login`.
@@ -78,13 +79,51 @@ Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every 
 belongs to an issue. The issue says who works on what; the change holds the proposal,
 the design and the tasks.
 
-| OpenSpec step                     | What happens to the issue                               |
-| --------------------------------- | ------------------------------------------------------- |
-| Before `openspec-propose`         | Find or create the issue (steps 1 to 3 above)           |
-| `openspec-propose`                | Set `status: in progress`, assign the user, comment with the change name and the branch |
-| Proposal                          | Names the issue as `#<n>` at the top                    |
-| `openspec-apply-change`           | Commits reference `#<n>`                                |
-| `openspec-archive-change` and PR  | The pull request says `Closes #<n>`; the merge closes it |
+| OpenSpec step                    | What happens to the issue                                                                           |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Before `openspec-propose`        | Find or create the issue (steps 1 to 3 above)                                                       |
+| `openspec-propose`               | Set `status: in progress`, assign the user, comment with a link to the change folder and the branch |
+| Proposal                         | Names the issue as `Issue: #<n>` in its first ten lines; CI checks it                               |
+| `openspec-apply-change`          | Commits reference `#<n>`                                                                            |
+| `openspec-archive-change` and PR | The pull request says `Closes #<n>`; the merge closes it                                            |
 
 One issue is one change. If a proposal turns out to cover several issues, name all of
 them in the proposal and close each in the pull request.
+
+### How the two point to each other
+
+| Direction       | Where                                      | Form                                                   |
+| --------------- | ------------------------------------------ | ------------------------------------------------------ |
+| Change → issue  | `proposal.md`, within its first ten lines  | `Issue: #<n>`, several as `Issue: #<n>, #<m>`          |
+| Issue → change  | Comment on the issue at `openspec-propose` | Link to the change folder on its branch, see below     |
+| Issue → archive | Pull request description                   | `Closes #<n>` (or `Fixes`, `Resolves`) for every issue |
+
+The comment at `openspec-propose` links the folder, so that the issue leads to the plan
+while the work is still open:
+
+```bash
+gh api repos/marc2016/boardcraft/issues/<n>/comments -f body='Started as the OpenSpec change [`<name>`](https://github.com/marc2016/boardcraft/tree/<branch>/openspec/changes/<name>) on branch `<branch>`.'
+```
+
+After the merge, the issue shows the pull request that closed it, and that pull request
+holds the archived change under `openspec/changes/archive/`.
+
+### The check
+
+The `OpenSpec` workflow ([`.github/workflows/openspec.yml`](.github/workflows/openspec.yml))
+runs [`scripts/check-openspec-issues.sh`](scripts/check-openspec-issues.sh) on every push
+and pull request, and again when a pull request description is edited. It fails when
+
+- an active change in `openspec/changes/` names no issue in the first ten lines of its
+  proposal, or names a number that is not an issue of the repository,
+- a pull request archives a change and its description does not close that change's
+  issues.
+
+Changes archived before this convention have no issue and are not checked. Run the same
+check locally before pushing:
+
+```bash
+scripts/check-openspec-issues.sh                      # active changes, issues looked up with gh
+scripts/check-openspec-issues.sh --offline            # without looking the issues up
+scripts/check-openspec-issues.sh --base origin/main --body-file pr-body.md   # as on a pull request
+```
