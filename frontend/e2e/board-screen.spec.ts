@@ -285,6 +285,89 @@ test.describe('toolbar', () => {
     )
   })
 
+  test('new notes take the size of the instance', async ({
+    page,
+    boardServer,
+  }) => {
+    const details = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/boards/b-sprint' &&
+        response.request().method() === 'GET',
+    )
+    await openBoard(page)
+    const board = (await (await details).json()) as Record<string, unknown>
+    await tool(page, 'Sticky note').click()
+    await clickAt(page, middle(page))
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(1)
+    expect(boardServer.elements('b-sprint')[0].data).toMatchObject({
+      w: 144,
+      h: 144,
+    })
+
+    // An administrator sets new notes to 120 while the board is open.
+    await page.route('**/api/boards/b-sprint', (route) =>
+      route.fulfill({ json: { ...board, noteSize: 120 } }),
+    )
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    const at = middle(page)
+    await clickAt(page, { x: at.x - 300, y: at.y })
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(2)
+    expect(boardServer.elements('b-sprint')[1].data).toMatchObject({
+      w: 120,
+      h: 120,
+    })
+  })
+
+  test('new notes take the size a note was resized to, until "Default size"', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    await clickAt(page, await centreOf(element(page, 'n1')))
+    const handle = await centreOf(page.locator('[data-handle="se"]'))
+    await page.mouse.move(handle.x, handle.y)
+    await page.mouse.down()
+    await page.mouse.move(handle.x + 40, handle.y - 50, { steps: 6 })
+    await page.mouse.up()
+    await expect
+      .poll(() => boardServer.elements('b-sprint')[0].data?.h)
+      .toBeLessThan(150)
+    const { w, h } = boardServer.elements('b-sprint')[0].data as {
+      w: number
+      h: number
+    }
+    expect(w).toBeGreaterThan(200)
+
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    const at = middle(page)
+    await clickAt(page, { x: at.x - 300, y: at.y + 150 })
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(2)
+    const placed = boardServer.elements('b-sprint')[1]
+    expect(placed.data).toMatchObject({ w, h })
+
+    await page.keyboard.press('Escape')
+    await clickAt(page, await centreOf(element(page, placed.id)))
+    await selectionBar(page)
+      .getByRole('button', { name: 'Default size' })
+      .click()
+    await expect
+      .poll(() => boardServer.elements('b-sprint')[1].data)
+      .toMatchObject({ w: 144, h: 144 })
+
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    await clickAt(page, { x: at.x + 300, y: at.y + 150 })
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(3)
+    expect(boardServer.elements('b-sprint')[2].data).toMatchObject({
+      w: 144,
+      h: 144,
+    })
+  })
+
   test('the flyout stays open while several notes are dragged out, until it is closed', async ({
     page,
   }) => {

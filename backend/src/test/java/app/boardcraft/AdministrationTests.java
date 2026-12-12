@@ -155,6 +155,34 @@ class AdministrationTests extends IntegrationTest {
         assertThat(register(browser(), "late@example.com", "Late").status()).isEqualTo(201);
     }
 
+    @Test
+    void theSizeOfNewStickyNotesIsSetForTheInstanceAndComesWithTheBoard() {
+        Browser admin = signedIn("admin@example.com");
+        Browser user = signedIn("user@example.com");
+        String board = user.post("/api/boards", Map.of("name", "Notes")).read("$.id");
+        assertThat(admin.get("/api/admin/settings").<Integer>read("$.noteSize")).isEqualTo(144);
+        assertThat(user.get("/api/boards/" + board).<Integer>read("$.noteSize")).isEqualTo(144);
+
+        Browser.Response changed = admin.put("/api/admin/settings", Map.of("noteSize", 120));
+
+        assertThat(changed.<Integer>read("$.noteSize")).isEqualTo(120);
+        assertThat(changed.<Boolean>read("$.registrationOpen")).isTrue();
+        assertThat(user.get("/api/boards/" + board).<Integer>read("$.noteSize")).isEqualTo(120);
+        assertThat(user.put("/api/admin/settings", Map.of("noteSize", 192)).status()).isEqualTo(403);
+    }
+
+    @Test
+    void aSizeOfNewStickyNotesOffTheGridOrOutOfRangeIsRefused() {
+        Browser admin = signedIn("admin@example.com");
+
+        for (int size : new int[] { 100, 72, 312 }) {
+            Browser.Response refused = admin.put("/api/admin/settings", Map.of("noteSize", size));
+            assertThat(refused.status()).isEqualTo(400);
+            assertThat(refused.code()).isEqualTo("invalid_note_size");
+        }
+        assertThat(admin.get("/api/admin/settings").<Integer>read("$.noteSize")).isEqualTo(144);
+    }
+
     private String resetToken(Browser admin, String email) {
         String url = admin.post("/api/admin/accounts/" + idOf(email) + "/password-reset-link", null).read("$.url");
         return url.substring(url.indexOf("token=") + "token=".length());

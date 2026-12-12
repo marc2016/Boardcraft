@@ -55,9 +55,15 @@ export async function mockAdministration(page: Page) {
   ]
   const changes: string[] = []
 
-  await page.route('**/api/admin/settings', (route) =>
-    route.fulfill({ json: { registrationOpen: true } }),
-  )
+  let settings = { registrationOpen: true, noteSize: 144 }
+  await page.route('**/api/admin/settings', (route) => {
+    const request = route.request()
+    if (request.method() === 'PUT') {
+      changes.push(`PUT settings ${request.postData()}`)
+      settings = { ...settings, ...(request.postDataJSON() as object) }
+    }
+    return route.fulfill({ json: settings })
+  })
   await page.route(/\/api\/admin\/accounts(\/.*)?$/, (route) => {
     const request = route.request()
     const method = request.method()

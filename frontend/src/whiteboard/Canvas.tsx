@@ -213,6 +213,20 @@ function isCentre(element: BoardElement, forest: Forest): boolean {
   return forest.get(element.id)?.depth === 0
 }
 
+/** After a single sticky note was resized, new notes on this device take its size. */
+function rememberNoteSize(
+  store: BoardStore,
+  originals: readonly BoardElement[],
+) {
+  if (originals.length !== 1 || originals[0].type !== 'note') {
+    return
+  }
+  const note = store.get(originals[0].id)
+  if (note?.type === 'note') {
+    store.rememberNoteSize({ w: note.data.w, h: note.data.h })
+  }
+}
+
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
@@ -770,7 +784,7 @@ export function Canvas() {
     setGhost(
       copyOf !== null && source !== undefined && isAttachable(source)
         ? placedAt(
-            connectedBlank(source, 0, store.noteColor),
+            connectedBlank(source, 0, store.noteColor, store.newNoteSize()),
             copyOf.side,
             point,
             store,
@@ -1593,6 +1607,11 @@ export function Canvas() {
         }
         break
       case 'resize':
+        if (current.started) {
+          store.commit()
+          rememberNoteSize(store, current.originals)
+        }
+        break
       case 'end':
         if (current.started) {
           store.commit()

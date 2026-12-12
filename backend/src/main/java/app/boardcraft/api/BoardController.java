@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.api.BoardViews.BoardDetails;
 import app.boardcraft.api.BoardViews.BoardView;
 import app.boardcraft.api.BoardViews.FolderView;
@@ -75,8 +76,11 @@ class BoardController {
 
     private final BoardPreviews previews;
 
+    private final InstanceSettings instanceSettings;
+
     BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links,
-            BoardPreviews previews) {
+            BoardPreviews previews, InstanceSettings instanceSettings) {
+        this.instanceSettings = instanceSettings;
         this.access = access;
         this.boards = boards;
         this.folders = folders;
@@ -107,7 +111,7 @@ class BoardController {
     BoardDetails details(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
         return BoardDetails.of(board, this.members.of(id),
-                board.role() == Role.OWNER ? this.links.of(id) : List.of());
+                board.role() == Role.OWNER ? this.links.of(id) : List.of(), this.instanceSettings.noteSize());
     }
 
     @PatchMapping("/{id}")
