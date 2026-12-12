@@ -162,6 +162,18 @@ export interface PenData {
   highlight?: boolean
 }
 
+/** A picture uploaded for the board. It shows the image at its box, stretched to it. */
+export interface ImageData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** The id of the uploaded image. */
+  image: string
+  /** The name of the file it came from, for screen readers. */
+  name: string
+}
+
 /** The four sides of a note, a shape or a text, each with a docking point at its middle. */
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left']
@@ -241,8 +253,14 @@ export type ShapeElement = Common & { type: 'shape'; data: ShapeData }
 export type TextElement = Common & { type: 'text'; data: TextData }
 export type PenElement = Common & { type: 'pen'; data: PenData }
 export type LineElement = Common & { type: 'line'; data: LineData }
+export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type BoardElement =
-  NoteElement | ShapeElement | TextElement | PenElement | LineElement
+  | NoteElement
+  | ShapeElement
+  | TextElement
+  | PenElement
+  | LineElement
+  | ImageElement
 export type ElementType = BoardElement['type']
 
 /** Elements that carry text and that a line can be attached to. */
@@ -254,6 +272,15 @@ export function isBox(element: BoardElement): element is BoxElement {
     element.type === 'shape' ||
     element.type === 'text'
   )
+}
+
+/** Elements that lines attach and dock to: those with text, and images. */
+export type AttachableElement = BoxElement | ImageElement
+
+export function isAttachable(
+  element: BoardElement,
+): element is AttachableElement {
+  return isBox(element) || element.type === 'image'
 }
 
 export type Background = 'grid' | 'plain'
@@ -297,13 +324,23 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   )
 }
 
-/** The colour names an element of this type can take. */
+/** The colour names an element of this type can take: none for an image. */
 export function colorsFor(type: ElementType): readonly string[] {
   return type === 'note'
     ? Object.keys(NOTE_COLORS)
     : type === 'shape'
       ? Object.keys(SHAPE_COLORS)
-      : Object.keys(INK_COLORS)
+      : type === 'image'
+        ? []
+        : Object.keys(INK_COLORS)
+}
+
+/** No image is placed larger than this on its longer side. */
+export const IMAGE_MAX_SIZE = 640
+
+/** Where the file of an uploaded image is. */
+export function imageUrl(image: string): string {
+  return `/api/images/${image}`
 }
 
 export function withColor(element: BoardElement, color: string): BoardElement {

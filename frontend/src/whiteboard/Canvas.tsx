@@ -10,7 +10,7 @@ import {
 import { cn } from '@/lib/utils'
 
 import {
-  blankCopy,
+  connectedBlank,
   connectedCopy,
   gridPlacement,
   newLine,
@@ -37,6 +37,7 @@ import {
   boxFrom,
   elementAt,
   grownToFitText,
+  inProportion,
   intersects,
   lineEnds,
   linePath,
@@ -50,6 +51,7 @@ import {
 } from './geometry'
 import {
   inOrder,
+  isAttachable,
   isBox,
   MIN_SIZE,
   newId,
@@ -58,6 +60,7 @@ import {
   SIDES,
   TEXT_COLOR,
   type BoardElement,
+  type AttachableElement,
   type BoxElement,
   type LineEnd,
   type PenElement,
@@ -316,6 +319,8 @@ export function Canvas() {
   const [ghost, setGhost] = useState<BoxElement | null>(null)
   /** The note, shape or text under a mouse or a pen, whose markers are shown. */
   const [hovered, setHovered] = useState<string | null>(null)
+  /** The marker under a mouse or a pen before anything is pressed, as `<element id>-<side>`: it stands out. */
+  const [hoveredMarker, setHoveredMarker] = useState<string | null>(null)
   const [spaceHeld, setSpaceHeld] = useState(false)
   /** Sticky notes that are being dragged: they are drawn lifted. */
   const [lifted, setLifted] = useState<ReadonlySet<string>>(NONE)
@@ -363,7 +368,7 @@ export function Canvas() {
       point,
       HIT_TOLERANCE / store.view.zoom,
       store.scene,
-      (element) => isBox(element) && element.id !== except,
+      (element) => isAttachable(element) && element.id !== except,
     )
   }
 
@@ -389,13 +394,13 @@ export function Canvas() {
   }
 
   /** The elements whose markers can be pressed: the one under the pointer, and the one selected. */
-  function markerElements(): BoxElement[] {
+  function markerElements(): AttachableElement[] {
     if (!store.canEdit || (store.tool !== 'select' && store.tool !== 'arrow')) {
       return []
     }
-    const shown: BoxElement[] = []
+    const shown: AttachableElement[] = []
     const under = hovered !== null ? store.get(hovered) : undefined
-    if (under !== undefined && isBox(under)) {
+    if (under !== undefined && isAttachable(under)) {
       shown.push(under)
     }
     const selected = dockableSelection(store)
@@ -409,7 +414,7 @@ export function Canvas() {
   function markerUnder(
     screen: Point,
     reach = MARKER_REACH,
-  ): { element: BoxElement; side: Side } | undefined {
+  ): { element: AttachableElement; side: Side } | undefined {
     for (const element of markerElements()) {
       const side = markerAt(
         element,
@@ -428,7 +433,7 @@ export function Canvas() {
   /** An arrow that starts docked at a marker. */
   function arrowFromMarker(
     screen: Point,
-    marker: { element: BoxElement; side: Side },
+    marker: { element: AttachableElement; side: Side },
   ): Gesture {
     const dock = dockPoint(marker.element, marker.side, store.scene)
     return {
@@ -452,14 +457,14 @@ export function Canvas() {
   function dockNear(
     screen: Point,
     except?: string,
-  ): { element: BoxElement; side: Side } | undefined {
+  ): { element: AttachableElement; side: Side } | undefined {
     const toScreen = (point: Point) => store.toScreen(point)
     const all = store.all()
-    let nearest: { element: BoxElement; side: Side } | undefined
+    let nearest: { element: AttachableElement; side: Side } | undefined
     let nearestDistance = Infinity
     for (let i = all.length - 1; i >= 0; i--) {
       const element = all[i]
-      if (!isBox(element) || element.id === except) {
+      if (!isAttachable(element) || element.id === except) {
         continue
       }
       for (const side of SIDES) {
@@ -506,22 +511,48 @@ export function Canvas() {
     }
     const source = copyOf !== null ? store.get(copyOf.element) : undefined
     setGhost(
-      copyOf !== null && source !== undefined && isBox(source)
-        ? placedAt(blankCopy(source, 0), copyOf.side, point, store)
+      copyOf !== null && source !== undefined && isAttachable(source)
+        ? placedAt(
+            connectedBlank(source, 0, store.noteColor),
+            copyOf.side,
+            point,
+            store,
+          )
         : null,
     )
     return { x: point.x, y: point.y }
   }
 
   /** Remembers the note, shape or text under a mouse or a pen, so that its markers are shown. */
+  function unhover() {
+    setHovered(null)
+    setHoveredMarker(null)
+  }
+
   function hover(event: ReactPointerEvent, screen: Point, point: Point) {
+    hoverMarker(event, screen)
+    hoverElement(event, screen, point)
+  }
+
+  /** Marks the marker under a mouse or a pen. There is no hovering on a touch screen. */
+  function hoverMarker(event: ReactPointerEvent, screen: Point) {
+    const marker =
+      event.pointerType === 'touch' || spaceHeld
+        ? undefined
+        : markerUnder(screen)
+    setHoveredMarker(
+      marker === undefined ? null : `${marker.element.id}-${marker.side}`,
+    )
+  }
+
+  function hoverElement(event: ReactPointerEvent, screen: Point, point: Point) {
     if (
       event.pointerType === 'touch' ||
       spaceHeld ||
       !store.canEdit ||
       (store.tool !== 'select' && store.tool !== 'arrow')
     ) {
-      setHovered(null)
+      unhover()
       return
     }
     const under = boxUnder(point)
@@ -531,7 +562,7 @@ export function Canvas() {
     }
     // Off the element, it stays hovered as long as the pointer can still reach its markers.
     const current = hovered !== null ? store.get(hovered) : undefined
-    if (current !== undefined && isBox(current)) {
+    if (current !== undefined && isAttachable(current)) {
       const box = store.boxToScreen(boundsOf(current, store.scene))
       const reach = MARKER_OFFSET + MARKER_REACH
       if (
@@ -543,7 +574,7 @@ export function Canvas() {
         return
       }
     }
-    setHovered(null)
+    unhover()
   }
 
   /** The end of placing an end: nothing is marked any more. */
@@ -896,7 +927,7 @@ export function Canvas() {
         }
       }
     }
-    setHovered(null)
+    unhover()
     store.setBusy(true)
   }
 
@@ -1001,7 +1032,13 @@ export function Canvas() {
           snapOptions(event),
         )
         setGuides(snapped.guides)
-        const to = dragged(current.from, current.handle, snapped.point)
+        const free = dragged(current.from, current.handle, snapped.point)
+        // A single image keeps its proportions at a corner; at a side it stretches.
+        const to =
+          current.originals.length === 1 &&
+          current.originals[0].type === 'image'
+            ? inProportion(current.from, current.handle, free)
+            : free
         for (const original of current.originals) {
           store.set(
             grownToFitText(resized(original, current.from, to, store.scene)),
@@ -1183,7 +1220,7 @@ export function Canvas() {
             : undefined
         const side = current.fromMarker?.side
         const copyFrom =
-          source !== undefined && isBox(source) && side !== undefined
+          source !== undefined && isAttachable(source) && side !== undefined
             ? { source, side }
             : null
         if (current.id === null) {
@@ -1321,8 +1358,8 @@ export function Canvas() {
   const keyboardFocus =
     store.keyboardFocus !== null ? store.get(store.keyboardFocus) : undefined
   // While an end is placed, the target shows its markers; otherwise the hovered and the selected element do.
-  const markersOf: BoxElement[] =
-    targetElement !== undefined && isBox(targetElement)
+  const markersOf: AttachableElement[] =
+    targetElement !== undefined && isAttachable(targetElement)
       ? [targetElement]
       : store.busy
         ? []
@@ -1366,7 +1403,7 @@ export function Canvas() {
         onPointerCancel={onPointerCancel}
         onPointerLeave={() => {
           if (gesture.current === null) {
-            setHovered(null)
+            unhover()
           }
         }}
         onDoubleClick={onDoubleClick}
@@ -1531,17 +1568,27 @@ export function Canvas() {
                 store.toScreen(board),
               )
               const marked = element.id === target && side === targetSide
+              // Before anything is pressed, the marker under the pointer looks as the one an end will dock to.
+              const markerHovered =
+                !marked &&
+                !store.busy &&
+                hoveredMarker === `${element.id}-${side}`
+              const standsOut = marked || markerHovered
               return (
                 <circle
                   key={`${element.id}-${side}`}
                   data-marker={side}
                   data-marker-of={element.id}
                   data-marked={marked ? '' : undefined}
+                  data-hovered={markerHovered ? '' : undefined}
                   cx={point.x}
                   cy={point.y}
-                  r={marked ? MARKER_RADIUS + 2 : MARKER_RADIUS}
-                  fill={marked ? undefined : '#ffffff'}
-                  className={cn('stroke-primary', marked && 'fill-primary')}
+                  r={standsOut ? MARKER_RADIUS + 2 : MARKER_RADIUS}
+                  fill={standsOut ? undefined : '#ffffff'}
+                  className={cn(
+                    'dock-marker stroke-primary',
+                    standsOut && 'fill-primary',
+                  )}
                   strokeWidth={1.5}
                   style={{ cursor: 'crosshair' }}
                 />

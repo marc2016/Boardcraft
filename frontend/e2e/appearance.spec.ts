@@ -127,9 +127,10 @@ test.describe('glass look', () => {
       const box = (await sidebar(page).boundingBox())!
       const inside = await distinctColours(page, {
         x: box.x + 20,
-        y: box.y + 300,
+        // Below the navigation entries, above the account at the bottom.
+        y: box.y + 360,
         width: box.width - 40,
-        height: 300,
+        height: 240,
       })
       expect(inside).toEqual([[255, 255, 255]])
     })

@@ -23,17 +23,21 @@ final class BoardViews {
         }
     }
 
-    /** {@code previewVersion} changes with the preview picture and is null while there is none. */
+    /**
+     * {@code previewVersion} changes with the preview picture and is null while there is none.
+     * {@code templateId} is the template the person published from the board, or null.
+     */
     record BoardView(String id, String name, String role, PersonView owner, String folderId, int memberCount,
             Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
-            String background, Long previewVersion) {
+            String background, Long previewVersion, String templateId) {
 
         static BoardView of(Board board) {
             return new BoardView(board.id().toString(), board.name(), board.role().key(),
                     PersonView.of(board.owner()), board.folderId() != null ? board.folderId().toString() : null,
                     board.memberCount(), board.createdAt(), board.lastEditedAt(),
                     PersonView.of(board.lastEditedBy()), board.lastOpenedByMeAt(), board.background(),
-                    board.previewUpdatedAt() != null ? board.previewUpdatedAt().toEpochMilli() : null);
+                    board.previewUpdatedAt() != null ? board.previewUpdatedAt().toEpochMilli() : null,
+                    board.templateId() != null ? board.templateId().toString() : null);
         }
     }
 

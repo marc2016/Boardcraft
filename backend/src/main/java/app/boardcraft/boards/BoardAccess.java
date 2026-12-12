@@ -29,7 +29,9 @@ public class BoardAccess {
                    owner.id AS owner_id, owner.display_name AS owner_name,
                    editor.id AS editor_id, editor.display_name AS editor_name,
                    opener.id AS opener_id, opener.display_name AS opener_name,
-                   (SELECT count(*) FROM board_members c WHERE c.board_id = b.id) AS member_count
+                   (SELECT count(*) FROM board_members c WHERE c.board_id = b.id) AS member_count,
+                   (SELECT t.id FROM templates t
+                    WHERE t.source_board_id = b.id AND t.author_id = m.account_id AND m.role = 'owner') AS template_id
             FROM boards b
             JOIN board_members m ON m.board_id = b.id AND m.account_id = ?
             JOIN board_members o ON o.board_id = b.id AND o.role = 'owner'
@@ -91,7 +93,8 @@ public class BoardAccess {
                 person(rs, "owner"), rs.getObject("folder_id", UUID.class), rs.getInt("member_count"),
                 instant(rs, "created_at"), instant(rs, "last_edited_at"), person(rs, "editor"),
                 instant(rs, "last_opened_at"), person(rs, "opener"), instant(rs, "my_last_opened_at"),
-                instant(rs, "deleted_at"), rs.getString("background"), instant(rs, "preview_updated_at"));
+                instant(rs, "deleted_at"), rs.getString("background"), instant(rs, "preview_updated_at"),
+                rs.getObject("template_id", UUID.class));
     }
 
     private static Person person(ResultSet rs, String prefix) throws SQLException {

@@ -8,7 +8,8 @@
 #   4. Open Boardcraft and register: the first account becomes the administrator.
 #
 # All settings come from `.env`; nothing has to be changed in this file.
-# The database keeps its files in ./data, next to this file.
+# The database keeps its files in ./data, uploaded images are in ./files, both
+# next to this file. Back up both together.
 #
 # Boardcraft then answers on the port set in `.env` (8080 by default). Put your
 # reverse proxy with TLS in front of it; only the frontend is published, the
@@ -31,6 +32,15 @@ services:
       timeout: 3s
       retries: 10
 
+  # Hands ./files to the server's user (10001) before the server starts, so that a
+  # folder created by Docker or by root is writable. Runs once and exits.
+  files:
+    image: busybox:1.37
+    command: ["chown", "10001:10001", "/files"]
+    volumes:
+      - ./files:/files
+    restart: "no"
+
   # The API, the health endpoint and the database migrations.
   server:
     image: ghcr.io/marc2016/boardcraft-server:${BOARDCRAFT_VERSION:-latest}
@@ -52,7 +62,20 @@ services:
       BOARDCRAFT_SMTP_PASSWORD: ${BOARDCRAFT_SMTP_PASSWORD:-}
       BOARDCRAFT_SMTP_SECURITY: ${BOARDCRAFT_SMTP_SECURITY:-}
       BOARDCRAFT_MAIL_FROM: ${BOARDCRAFT_MAIL_FROM:-}
+      # Uploaded images: in ./files next to this file unless BOARDCRAFT_FILES_DIR is
+      # set to an empty value in .env, for example to use an S3 store instead.
+      BOARDCRAFT_FILES_DIR: ${BOARDCRAFT_FILES_DIR-/var/lib/boardcraft/files}
+      BOARDCRAFT_S3_ENDPOINT: ${BOARDCRAFT_S3_ENDPOINT:-}
+      BOARDCRAFT_S3_REGION: ${BOARDCRAFT_S3_REGION:-}
+      BOARDCRAFT_S3_BUCKET: ${BOARDCRAFT_S3_BUCKET:-}
+      BOARDCRAFT_S3_ACCESS_KEY: ${BOARDCRAFT_S3_ACCESS_KEY:-}
+      BOARDCRAFT_S3_SECRET_KEY: ${BOARDCRAFT_S3_SECRET_KEY:-}
+      BOARDCRAFT_S3_PATH_STYLE: ${BOARDCRAFT_S3_PATH_STYLE:-}
+    volumes:
+      - ./files:/var/lib/boardcraft/files
     depends_on:
+      files:
+        condition: service_completed_successfully
       postgres:
         condition: service_healthy
 

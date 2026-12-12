@@ -273,4 +273,70 @@ class BoardTests extends IntegrationTest {
         assertThat(ada.get("/api/boards/trash").<List<String>>read("$[*].id")).containsExactly(deletedLate);
         assertThat(ada.get("/api/boards").<List<String>>read("$.boards[*].id")).containsExactly(kept);
     }
+
+    @Test
+    void ownerAndEditorsDuplicateABoardIntoABoardOfTheirOwn() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser viewer = signedIn("viewer@example.com");
+        String original = createBoard(ada, "Sprint planning");
+        ada.post("/api/boards/" + original + "/members", Map.of("email", "grace@example.com", "role", "editor"));
+        ada.post("/api/boards/" + original + "/members", Map.of("email", "viewer@example.com", "role", "viewer"));
+        ada.post("/api/boards/" + original + "/invite-links", Map.of("role", "viewer"));
+        ada.patch("/api/boards/" + original, Map.of("background", "plain"));
+        UUID note = UUID.randomUUID();
+        insertElement(original, note, false);
+        insertElement(original, UUID.randomUUID(), true);
+        this.jdbc.sql("""
+                INSERT INTO element_reactions (board_id, element_id, emoji, account_id, created_at)
+                VALUES (?::uuid, ?, 'heart', ?::uuid, now())
+                """).params(original, note, idOf("ada@example.com")).update();
+        String folder = grace.post("/api/folders", Map.of("name", "Clients")).read("$.id");
+        grace.put("/api/boards/" + original + "/folder", Map.of("folderId", folder));
+
+        Browser.Response copy = grace.post("/api/boards/" + original + "/duplicate", Map.of());
+
+        assertThat(copy.status()).isEqualTo(201);
+        String copyId = copy.read("$.id");
+        assertThat(copy.<String>read("$.name")).isEqualTo("Copy of Sprint planning");
+        assertThat(copy.<String>read("$.role")).isEqualTo("owner");
+        assertThat(copy.<Integer>read("$.memberCount")).isEqualTo(1);
+        assertThat(copy.<String>read("$.folderId")).isEqualTo(folder);
+        assertThat(copy.<String>read("$.background")).isEqualTo("plain");
+        // Only the live element is copied, without its reactions; nobody else sees the copy.
+        assertThat(this.jdbc.sql("SELECT id FROM board_elements WHERE board_id = ?::uuid").param(copyId)
+            .query(UUID.class).list()).containsExactly(note);
+        assertThat(this.jdbc.sql("SELECT count(*) FROM element_reactions WHERE board_id = ?::uuid").param(copyId)
+            .query(Integer.class).single()).isZero();
+        assertThat(grace.get("/api/boards/" + copyId).<List<Object>>read("$.inviteLinks")).isEmpty();
+        assertThat(ada.get("/api/boards/" + copyId).status()).isEqualTo(404);
+        assertThat(ada.get("/api/boards").<List<String>>read("$.boards[*].id")).containsExactly(original);
+
+        // The copy is independent of the original.
+        this.jdbc.sql("DELETE FROM board_elements WHERE board_id = ?::uuid").param(copyId).update();
+        assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements WHERE board_id = ?::uuid AND NOT deleted")
+            .param(original).query(Integer.class).single()).isEqualTo(1);
+
+        assertThat(viewer.post("/api/boards/" + original + "/duplicate", Map.of()).status()).isEqualTo(403);
+        assertThat(signedIn("stranger@example.com").post("/api/boards/" + original + "/duplicate", Map.of())
+            .status()).isEqualTo(404);
+        assertThat(ada.post("/api/boards/" + original + "/duplicate", Map.of()).status()).isEqualTo(201);
+    }
+
+    @Test
+    void theNameOfACopyIsShortenedToAHundredCharacters() {
+        Browser ada = signedIn("ada@example.com");
+        String original = createBoard(ada, "x".repeat(100));
+
+        String name = ada.post("/api/boards/" + original + "/duplicate", Map.of()).read("$.name");
+
+        assertThat(name).startsWith("Copy of ").hasSize(100);
+    }
+
+    private void insertElement(String boardId, UUID id, boolean deleted) {
+        this.jdbc.sql("""
+                INSERT INTO board_elements (board_id, id, type, z, data, version, deleted, updated_at)
+                VALUES (?::uuid, ?, 'note', 1, '{"text":"Hi"}'::jsonb, 7, ?, now())
+                """).params(boardId, id, deleted).update();
+    }
 }

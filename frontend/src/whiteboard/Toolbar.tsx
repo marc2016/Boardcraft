@@ -12,6 +12,7 @@ import {
   mdiEllipseOutline,
   mdiFormatText,
   mdiHandBackRightOutline,
+  mdiImageOutline,
   mdiNoteOutline,
   mdiPencilOutline,
   mdiRectangleOutline,
@@ -97,12 +98,19 @@ export function Toolbar({
   edge,
   fixed,
   onMove,
+  onImages,
+  uploading = false,
 }: {
   edge: Edge
   /** Where there is too little room, the toolbar cannot be moved. */
   fixed: boolean
   onMove: (edge: Edge) => void
+  /** Takes the image files the person chose. Without it, there is no "Image" button. */
+  onImages?: (files: File[]) => void
+  /** Images are being uploaded. */
+  uploading?: boolean
 }) {
+  const fileInput = useRef<HTMLInputElement>(null)
   const { store } = useBoard()
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
   const dragStart = useRef<{ x: number; y: number } | null>(null)
@@ -196,6 +204,33 @@ export function Toolbar({
           onClick={() => store.setTool(tool)}
         />
       ))}
+      {onImages !== undefined && (
+        <>
+          <IconButton
+            icon={mdiImageOutline}
+            name="Image"
+            aria-busy={uploading || undefined}
+            className={cn(uploading && 'animate-pulse')}
+            onClick={() => fileInput.current?.click()}
+          />
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            multiple
+            hidden
+            data-slot="image-input"
+            onChange={(event) => {
+              const files = [...(event.currentTarget.files ?? [])]
+              // The same file can be chosen again next time.
+              event.currentTarget.value = ''
+              if (files.length > 0) {
+                onImages(files)
+              }
+            }}
+          />
+        </>
+      )}
       {store.tool === 'note' && drag === null && (
         <Flyout edge={edge} label="Colour of the sticky note">
           {(Object.keys(NOTE_COLORS) as NoteColor[]).map((color) => (

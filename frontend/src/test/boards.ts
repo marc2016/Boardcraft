@@ -17,6 +17,7 @@ export function board(changes: Partial<Board> = {}): Board {
     lastOpenedByMeAt: null,
     background: 'grid',
     previewVersion: null,
+    templateId: null,
     ...changes,
   }
 }

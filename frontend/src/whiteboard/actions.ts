@@ -16,7 +16,7 @@ import {
   type Point,
 } from './geometry'
 import {
-  isBox,
+  isAttachable,
   NOTE_SIZE,
   OPPOSITE,
   SHAPE_SIZE,
@@ -25,6 +25,7 @@ import {
   newId,
   routeOf,
   withColor,
+  type AttachableElement,
   type BoardElement,
   type BoxElement,
   type FillOpacity,
@@ -210,6 +211,21 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
   }
 }
 
+/**
+ * What a connected copy of `source` starts as: the element again without its
+ * text, or for an image a sticky note in the colour chosen last, because a
+ * second copy of the same picture is rarely what is wanted.
+ */
+export function connectedBlank(
+  source: AttachableElement,
+  z: number,
+  noteColor: NoteColor,
+): BoxElement {
+  return source.type === 'image'
+    ? newNote({ x: 0, y: 0 }, noteColor, z)
+    : blankCopy(source, z)
+}
+
 /** The copy moved so that the middle of the side opposite `side` lies at `at`. */
 export function placedAt<T extends BoxElement>(
   copy: T,
@@ -227,7 +243,7 @@ export function placedAt<T extends BoxElement>(
  */
 function besideSource<T extends BoxElement>(
   copy: T,
-  source: BoxElement,
+  source: AttachableElement,
   side: Side,
   store: BoardStore,
 ): T {
@@ -241,7 +257,7 @@ function besideSource<T extends BoxElement>(
   )
   const others = store
     .all()
-    .filter(isBox)
+    .filter(isAttachable)
     .map((element) => boundsOf(element, store.scene))
   for (let i = 0; i < MOVE_ON_TRIES; i++) {
     const bounds = boundsOf(placed, store.scene)
@@ -266,7 +282,7 @@ function besideSource<T extends BoxElement>(
  */
 export function connectedCopy(
   store: BoardStore,
-  source: BoxElement,
+  source: AttachableElement,
   side: Side,
   at: Point | null,
   line?: LineElement,
@@ -274,7 +290,7 @@ export function connectedCopy(
   if (!store.canEdit) {
     return
   }
-  const blank = blankCopy(source, store.top())
+  const blank = connectedBlank(source, store.top(), store.noteColor)
   const copy =
     at === null
       ? besideSource(blank, source, side, store)

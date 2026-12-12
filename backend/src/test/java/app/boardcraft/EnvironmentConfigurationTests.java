@@ -2,17 +2,21 @@ package app.boardcraft;
 
 import java.io.IOException;
 import java.net.ServerSocket;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -141,7 +145,9 @@ class EnvironmentConfigurationTests {
         for (String name : List.of("BOARDCRAFT_OIDC_ISSUER", "BOARDCRAFT_OIDC_CLIENT_ID",
                 "BOARDCRAFT_OIDC_CLIENT_SECRET", "BOARDCRAFT_OIDC_NAME", "BOARDCRAFT_SMTP_HOST",
                 "BOARDCRAFT_SMTP_PORT", "BOARDCRAFT_SMTP_USERNAME", "BOARDCRAFT_SMTP_PASSWORD",
-                "BOARDCRAFT_SMTP_SECURITY", "BOARDCRAFT_MAIL_FROM")) {
+                "BOARDCRAFT_SMTP_SECURITY", "BOARDCRAFT_MAIL_FROM", "BOARDCRAFT_FILES_DIR", "BOARDCRAFT_S3_ENDPOINT",
+                "BOARDCRAFT_S3_REGION", "BOARDCRAFT_S3_BUCKET", "BOARDCRAFT_S3_ACCESS_KEY", "BOARDCRAFT_S3_SECRET_KEY",
+                "BOARDCRAFT_S3_PATH_STYLE")) {
             variables.put(name, "");
         }
         try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
@@ -149,6 +155,7 @@ class EnvironmentConfigurationTests {
 
             assertThat(session.<Object>read("$.oidc")).isNull();
             assertThat(session.<Boolean>read("$.emailDelivery")).isFalse();
+            assertThat(session.<Boolean>read("$.images")).isFalse();
         }
     }
 
@@ -228,6 +235,96 @@ class EnvironmentConfigurationTests {
 
         assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
         assertThat(output).contains("APPLICATION FAILED TO START").contains("BOARDCRAFT_SMTP_SECURITY");
+    }
+
+    // ---- Storage for images -------------------------------------------------------
+
+    @Test
+    void keepsImagesInTheFolderGivenByEnvironmentVariable(@TempDir Path folder) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        Path files = folder.resolve("files");
+        variables.put("BOARDCRAFT_FILES_DIR", files.toString());
+        try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+            forgetAccounts(context);
+            Browser ada = new Browser(TestApplication.port(context));
+            assertThat(ada.get("/api/session").<Boolean>read("$.images")).isTrue();
+            ada.post("/api/auth/register",
+                    Map.of("email", "files@example.com", "name", "Ada", "password", "correct horse battery"));
+            String board = ada.post("/api/boards", Map.of("name", "Pictures")).read("$.id");
+
+            assertThat(ada.postBytes("/api/boards/" + board + "/images", Images.png(4, 4), "image/png").status())
+                .isEqualTo(201);
+            assertThat(files.resolve("boards").resolve(board).resolve("images")).isDirectoryContaining(
+                    (file) -> !file.getFileName().toString().startsWith("."));
+        }
+    }
+
+    @Test
+    void keepsImagesInTheS3StoreGivenByEnvironmentVariables() {
+        try (GenericContainer<?> s3 = S3ImageTests.s3Mock()) {
+            s3.start();
+            Map<String, Object> variables = TestApplication.environmentFor(postgres);
+            variables.put("BOARDCRAFT_FILES_DIR", "");
+            variables.put("BOARDCRAFT_S3_ENDPOINT", "http://" + s3.getHost() + ":" + s3.getMappedPort(9090));
+            variables.put("BOARDCRAFT_S3_BUCKET", "boardcraft");
+            variables.put("BOARDCRAFT_S3_ACCESS_KEY", "key");
+            variables.put("BOARDCRAFT_S3_SECRET_KEY", "secret");
+            variables.put("BOARDCRAFT_S3_PATH_STYLE", "");
+            try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+                assertThat(new Browser(TestApplication.port(context)).get("/api/session").<Boolean>read("$.images"))
+                    .isTrue();
+            }
+        }
+    }
+
+    @Test
+    void startsWhileTheS3StoreIsNotReachable() throws IOException {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_S3_ENDPOINT", "http://localhost:" + findFreePort());
+        variables.put("BOARDCRAFT_S3_BUCKET", "boardcraft");
+        variables.put("BOARDCRAFT_S3_ACCESS_KEY", "key");
+        variables.put("BOARDCRAFT_S3_SECRET_KEY", "secret");
+        try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
+            int port = TestApplication.port(context);
+            assertThat(new Browser(port).get("/api/session").<Boolean>read("$.images")).isTrue();
+            assertThat(Http.get(port, "/actuator/health").statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void failsToStartWithAnIncompleteS3Configuration(CapturedOutput output) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_S3_ENDPOINT", "https://s3.example.com");
+        variables.put("BOARDCRAFT_S3_ACCESS_KEY", "key");
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START")
+            .contains("BOARDCRAFT_S3_BUCKET and BOARDCRAFT_S3_SECRET_KEY");
+    }
+
+    @Test
+    void failsToStartWithBothAFolderAndAnS3Store(@TempDir Path folder, CapturedOutput output) {
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_FILES_DIR", folder.toString());
+        variables.put("BOARDCRAFT_S3_ENDPOINT", "https://s3.example.com");
+        variables.put("BOARDCRAFT_S3_BUCKET", "boardcraft");
+        variables.put("BOARDCRAFT_S3_ACCESS_KEY", "key");
+        variables.put("BOARDCRAFT_S3_SECRET_KEY", "secret");
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START").contains("only one kind of storage");
+    }
+
+    @Test
+    void failsToStartWithAFolderItCannotWriteTo(@TempDir Path folder, CapturedOutput output) throws IOException {
+        Path file = Files.writeString(folder.resolve("not-a-folder"), "");
+        Map<String, Object> variables = TestApplication.environmentFor(postgres);
+        variables.put("BOARDCRAFT_FILES_DIR", file.resolve("files").toString());
+
+        assertThatThrownBy(() -> TestApplication.start(variables)).isInstanceOf(Exception.class);
+        assertThat(output).contains("APPLICATION FAILED TO START")
+            .contains("BOARDCRAFT_FILES_DIR")
+            .contains(file.resolve("files").toString());
     }
 
     private static int findFreePort() throws IOException {
