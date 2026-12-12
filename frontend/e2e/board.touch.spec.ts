@@ -16,7 +16,7 @@ import {
   tool,
   withoutSnapping,
 } from './board'
-import { note, shape, type BoardServer } from './boardServer'
+import { line, note, shape, type BoardServer } from './boardServer'
 import { css, expect, settled, test } from './fixtures'
 import {
   doubleTap,
@@ -122,6 +122,22 @@ test.describe('editing text by finger', () => {
 
     await expect(textField(page)).toBeFocused()
     await expect(textField(page)).toHaveValue('Hello')
+  })
+
+  test('a double tap on an arrow edits its label', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', line('l1', { to: { x: 200, y: 0 } }))
+    await openBoard(page)
+
+    await doubleTap(page, await centreOf(element(page, 'l1').locator('path')))
+    const field = page.getByRole('textbox', { name: 'Label' })
+    await expect(field).toBeFocused()
+    await field.pressSequentially('yes')
+    await field.blur()
+
+    await expect(element(page, 'l1').locator('[data-label]')).toHaveText('yes')
   })
 
   test('two slow taps only select the note', async ({ page, boardServer }) => {

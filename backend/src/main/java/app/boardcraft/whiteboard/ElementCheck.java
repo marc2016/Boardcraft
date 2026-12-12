@@ -32,6 +32,9 @@ final class ElementCheck {
 
     static final double MIN_PARKING_HEIGHT = 96;
 
+    /** The longest label of a line. */
+    static final int MAX_LINE_LABEL = 200;
+
     /** The longest label of a note inbox. */
     static final int MAX_INBOX_LABEL = 80;
 
@@ -478,6 +481,14 @@ final class ElementCheck {
         clean.put("startKind", oneOrDefault(data.get("startKind"), HEAD_KINDS, "arrow"));
         clean.put("endKind", oneOrDefault(data.get("endKind"), HEAD_KINDS, "arrow"));
         clean.put("dash", oneOrDefault(data.get("dash"), DASHES, "solid"));
+        // A line without words has no label at all, as lines from before labels.
+        JsonNode label = data.get("label");
+        if (label != null && !label.isNull()) {
+            String text = string(label, MAX_LINE_LABEL);
+            if (!text.isEmpty()) {
+                clean.put("label", text);
+            }
+        }
         return clean;
     }
 

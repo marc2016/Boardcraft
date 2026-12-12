@@ -63,6 +63,7 @@ import {
   TIMER_SECONDS,
   TIMER_SIZE,
   type TimerElement,
+  LINE_LABEL_MAX,
 } from './model'
 import { newTodoData } from './todo'
 import {
@@ -1170,6 +1171,20 @@ export function typeLabel(store: BoardStore, label: string) {
       label: label.replace(/[\r\n]+/g, ' ').slice(0, most),
     },
   } as BoardElement)
+}
+
+/** Types the label of the line being edited: an empty label is no label. */
+export function typeLineLabel(store: BoardStore, label: string) {
+  const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element?.type !== 'line') {
+    return
+  }
+  const { label: _old, ...rest } = element.data
+  const text = label.replace(/\r\n?/g, '\n').slice(0, LINE_LABEL_MAX)
+  store.set({
+    ...element,
+    data: text === '' ? rest : { ...rest, label: text },
+  })
 }
 
 export function typeText(store: BoardStore, text: string) {

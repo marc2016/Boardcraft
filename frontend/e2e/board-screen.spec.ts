@@ -741,6 +741,87 @@ test.describe('drawing on the board', () => {
     expect(await arrowTip(elements(page, 'line'))).toEqual({ x: 460, y: 288 })
   })
 
+  test('an arrow gets a label at its middle that follows it and stays after a reload', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has(
+      'b-sprint',
+      note('n1', { x: 0, y: 0, text: 'From' }),
+      shape('s1', { x: 420, y: 36, text: 'To' }),
+      {
+        ...line('l1', {
+          from: { x: 0, y: 0, element: 'n1', side: 'right' },
+          to: { x: 0, y: 0, element: 's1', side: 'left' },
+        }),
+        z: 3,
+      },
+    )
+    await openBoard(page)
+    const arrow = element(page, 'l1')
+    const label = arrow.locator('[data-label]')
+    /** The middle of the label's background and of the arrow, in board units. */
+    const labelMiddle = async () => {
+      const rect = label.locator('rect')
+      const [x, y, w, h] = await Promise.all(
+        ['x', 'y', 'width', 'height'].map(async (name) =>
+          Number(await rect.getAttribute(name)),
+        ),
+      )
+      return { x: Math.round(x + w / 2), y: Math.round(y + h / 2) }
+    }
+    const arrowMiddle = async () => {
+      // The stroke stops inside the arrowhead: the end of the arrow is its tip.
+      const [first, last] = [
+        (await pathPoints(arrow))[0],
+        await arrowTip(arrow),
+      ]
+      return {
+        x: Math.round((first.x + last.x) / 2),
+        y: Math.round((first.y + last.y) / 2),
+      }
+    }
+
+    await page.mouse.dblclick(...xy(await centreOf(arrow.locator('path'))))
+    const field = page.getByRole('textbox', { name: 'Label' })
+    await expect(field).toBeFocused()
+    await field.pressSequentially('yes')
+    await page.keyboard.press('Enter')
+
+    await expect(field).toBeHidden()
+    await expect(label).toHaveText('yes')
+    await expect
+      .poll(
+        () =>
+          boardServer.elements('b-sprint').find((e) => e.id === 'l1')?.data
+            ?.label,
+      )
+      .toBe('yes')
+    expect(await labelMiddle()).toEqual(await arrowMiddle())
+
+    // The shape moves down: the label stays at the middle of the arrow.
+    await page.keyboard.press('Escape')
+    const to = await centreOf(element(page, 's1'))
+    await drag(page, to, { x: to.x, y: to.y + 200 })
+    await expect
+      .poll(async () => (await labelMiddle()).y)
+      .toBe((await arrowMiddle()).y)
+    expect(await labelMiddle()).toEqual(await arrowMiddle())
+
+    // A click on the label selects the arrow.
+    await page.keyboard.press('Escape')
+    await clickAt(page, await centreOf(label))
+    await expect(selectionBar(page)).toBeVisible()
+    await expect(
+      selectionBar(page).getByRole('button', { name: 'Edit label' }),
+    ).toBeVisible()
+
+    await page.reload()
+    await expect(canvas(page)).toBeVisible()
+    await expect(element(page, 'l1').locator('[data-label]')).toHaveText('yes')
+  })
+
   test('a line gets heads at both ends, a style, a width and a curve, shown on the board and in the next arrow', async ({
     page,
     boardServer,

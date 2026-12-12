@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { line, note, pen, shape, todo } from '@/test/elements'
 
 import { BoardPicture } from './BoardPicture'
-import { NOTE_BACK_COLORS } from './model'
+import { INK_COLORS, NOTE_BACK_COLORS } from './model'
 import { foldSize, notePaper } from './note'
 import { BoardStore } from './store'
 
@@ -45,6 +45,40 @@ describe('the picture of a board', () => {
     expect(stroke).toHaveAttribute('stroke-width', '6')
     // A curve, not a straight stroke from end to end.
     expect(stroke.getAttribute('d')!.match(/L/g)!.length).toBeGreaterThan(10)
+  })
+
+  it('shows the label of a line at its middle, in its colour', () => {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() =>
+      store.set(
+        line('l', {
+          from: { x: 0, y: 0 },
+          to: { x: 200, y: 0 },
+          color: 'red',
+          label: 'yes\nno',
+        }),
+      ),
+    )
+
+    const { container } = render(
+      <BoardPicture
+        store={store}
+        box={{ x: -20, y: -40, w: 240, h: 80 }}
+        width={240}
+        height={80}
+        styles=""
+      />,
+    )
+
+    const label = container.querySelector('[data-element="l"] [data-label]')!
+    expect(label.textContent).toBe('yesno')
+    expect(label.querySelectorAll('tspan')).toHaveLength(2)
+    expect(label.querySelector('tspan')).toHaveAttribute('x', '100')
+    expect(label.querySelector('text')).toHaveAttribute(
+      'fill',
+      INK_COLORS.red.stroke,
+    )
   })
 
   it('draws the ink of a note right above it, clipped to it, as the board does', () => {

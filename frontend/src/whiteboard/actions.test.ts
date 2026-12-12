@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { note } from '@/test/elements'
+import { line, note } from '@/test/elements'
 
-import { panIntoView } from './actions'
+import { panIntoView, typeLineLabel } from './actions'
+import { readLineStyle } from './lineStyle'
+import { LINE_LABEL_MAX, type LineElement } from './model'
 import { BoardStore } from './store'
 
 function storeWith(...elements: ReturnType<typeof note>[]) {
@@ -44,5 +46,39 @@ describe('panIntoView', () => {
     panIntoView(store, 'n', 64, 400)
 
     expect(store.view.y).toBe(-200)
+  })
+})
+
+describe('typing the label of a line', () => {
+  function editing() {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() => store.set(line('l')))
+    store.startEditing('l')
+    return store
+  }
+
+  it('keeps line breaks, and no more than the server takes', () => {
+    const store = editing()
+    typeLineLabel(store, 'yes\r\nno')
+    expect(store.get('l')?.data).toMatchObject({ label: 'yes\nno' })
+    typeLineLabel(store, 'a'.repeat(LINE_LABEL_MAX + 5))
+    expect((store.get('l') as LineElement).data.label).toHaveLength(
+      LINE_LABEL_MAX,
+    )
+  })
+
+  it('removes the label when it is emptied', () => {
+    const store = editing()
+    typeLineLabel(store, 'yes')
+    typeLineLabel(store, '')
+    expect(store.get('l')?.data).not.toHaveProperty('label')
+  })
+
+  it('does not carry a label to the next line', () => {
+    const store = editing()
+    typeLineLabel(store, 'yes')
+    store.stopEditing()
+    expect(readLineStyle()).not.toHaveProperty('label')
   })
 })

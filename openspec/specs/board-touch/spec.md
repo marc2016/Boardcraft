@@ -18,7 +18,7 @@ On a touch screen, two fingers SHALL move and zoom the view in every tool and an
 - **THEN** the started stroke is dropped and the two fingers move the view
 
 ### Requirement: Double tap edits text
-A double tap on a sticky note, a shape or a text with the select tool SHALL start editing its text, as a double click does. Two taps count as a double tap when they hit the same element within 300 ms and lie no more than 24 px apart.
+A double tap on a sticky note, a shape or a text with the select tool SHALL start editing its text, as a double click does. A double tap on a line or its label SHALL start editing the line's label. Two taps count as a double tap when they hit the same element within 300 ms and lie no more than 24 px apart.
 
 #### Scenario: Double tap on a note
 - **WHEN** an editor taps a sticky note twice quickly
@@ -27,6 +27,10 @@ A double tap on a sticky note, a shape or a text with the select tool SHALL star
 #### Scenario: Two slow taps
 - **WHEN** an editor taps a note, waits a second and taps it again
 - **THEN** the note stays selected and its text is not being edited
+
+#### Scenario: Double tap on an arrow
+- **WHEN** an editor taps an arrow twice quickly
+- **THEN** the arrow is selected, its label is being edited and the on-screen keyboard opens
 
 ### Requirement: Selecting several elements without a keyboard
 On a touch screen an editor SHALL be able to select several elements without Shift: a "Select several" switch lets each tap add an element to the selection or take it out. One finger dragged over the empty board SHALL draw a selection frame.

@@ -1883,7 +1883,19 @@ export function Canvas() {
         onBlur={() => setFocused(false)}
       >
         <LiveTimers.Provider value={store}>
-          <svg className="block size-full" aria-hidden="true">
+          <svg
+            className="block size-full"
+            aria-hidden="true"
+            style={
+              {
+                // The labels of lines lie on the colour of the board.
+                '--line-label-paper':
+                  store.background === 'plain'
+                    ? '#ffffff'
+                    : 'var(--background)',
+              } as CSSProperties
+            }
+          >
             <Background store={store} />
             <g transform={`translate(${x} ${y}) scale(${zoom})`}>
               {drawn.map(({ element, leaving, ink }) => {

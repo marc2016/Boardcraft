@@ -111,7 +111,11 @@ function name(element: BoardElement, longest: number): string {
     case 'pen':
       return `${COLOR_NAMES[element.data.color]} drawing`
     case 'line':
-      return element.data.startHead || element.data.endHead ? 'Arrow' : 'Line'
+      return withText(
+        element.data.startHead || element.data.endHead ? 'Arrow' : 'Line',
+        element.data.label ?? '',
+        longest,
+      )
     case 'icon':
       return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
     case 'emoji':
