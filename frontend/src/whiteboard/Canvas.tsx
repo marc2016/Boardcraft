@@ -460,7 +460,6 @@ export function Canvas() {
   /** When a finger last left the board: a double click the browser makes of two taps comes after. */
   const lastTouchUp = useRef(-Infinity)
   /** Whether the last pointer on the board was a finger: topics then show buttons to add topics. */
-  const [touchUsed, setTouchUsed] = useState(false)
 
   const { x, y, zoom } = store.view
   const selection = selectionOf(store)
@@ -599,7 +598,7 @@ export function Canvas() {
     return element === undefined ? undefined : motion.displayed(element)
   }
 
-  /** The fold buttons, and on touch screens the buttons to add topics, as they are drawn now. */
+  /** The fold buttons and the buttons to add topics, as they are drawn now. */
   function controlsNow(forest: Forest = store.forest()): TopicControl[] {
     if (store.tool !== 'select') {
       return []
@@ -612,7 +611,6 @@ export function Canvas() {
       {
         canEdit: store.canEdit,
         selected: selectedTopic(store)?.id,
-        touch: touchUsed,
       },
     )
   }
@@ -1103,7 +1101,6 @@ export function Canvas() {
     store.setKeyboardFocus(null)
     const screen = at(event)
     const point = store.toBoard(screen)
-    setTouchUsed(event.pointerType === 'touch')
 
     if (event.pointerType === 'touch') {
       touches.current.set(event.pointerId, screen)

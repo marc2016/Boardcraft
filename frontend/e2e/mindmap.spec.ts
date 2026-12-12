@@ -96,4 +96,44 @@ test.describe('mind maps', () => {
       .toBeCloseTo(pizzaBefore.x - 100, 0)
     await page.screenshot({ path: 'test-results/mind-map-moved.png' })
   })
+
+  test('grow deeper levels with the buttons of a selected topic, with a mouse', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page, BOARD)
+
+    await page.keyboard.press('m')
+    await clickAt(page, { x: 720, y: 450 })
+    await page.keyboard.type('Trip')
+    await page.keyboard.press('Escape')
+
+    // The centre offers a child only; a level below it offers a child and a sibling.
+    await clickAt(page, await centreOf(topic(page, 'Trip')))
+    const child = page.locator('[data-topic-control="child"]')
+    await expect(child).toHaveCount(1)
+    await expect(page.locator('[data-topic-control="sibling"]')).toHaveCount(0)
+    await expect(child.locator('title')).toHaveText('Add a subtopic (Tab)')
+    await clickAt(page, await centreOf(child.locator('circle')))
+    await page.keyboard.type('Food')
+    await page.keyboard.press('Escape')
+
+    await clickAt(page, await centreOf(topic(page, 'Food')))
+    await expect(page.locator('[data-topic-control="sibling"]')).toHaveCount(1)
+    await clickAt(page, await centreOf(child.locator('circle')))
+    await page.keyboard.type('Pasta')
+    await page.keyboard.press('Escape')
+
+    await clickAt(page, await centreOf(topic(page, 'Pasta')))
+    await clickAt(page, await centreOf(child.locator('circle')))
+    await page.keyboard.type('Penne')
+    await page.keyboard.press('Escape')
+
+    await expect(elements(page, 'topic')).toHaveCount(4)
+    await expect(page.locator('[data-slot="branch-lines"] path')).toHaveCount(3)
+    const penne = await boxOf(topic(page, 'Penne'))
+    const pasta = await boxOf(topic(page, 'Pasta'))
+    expect(penne.x).toBeGreaterThan(pasta.x + pasta.width - 1)
+    await page.screenshot({ path: 'test-results/mind-map-buttons.png' })
+  })
 })

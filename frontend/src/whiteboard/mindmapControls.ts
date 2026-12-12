@@ -67,15 +67,15 @@ const ADD_RADIUS = 14
 
 /**
  * The controls shown on topics: a fold button on every shown topic with
- * children apart from centres, and, with `touch`, buttons to add a child and a
- * sibling on the one selected topic.
+ * children apart from centres, and, for editors, buttons to add a child and a
+ * sibling on the one selected topic, for a mouse as for a finger.
  */
 export function topicControls(
   forest: Forest,
   shown: Scene,
   visible: (id: string) => boolean,
   toScreen: (point: Point) => Point,
-  options: { canEdit: boolean; selected: string | undefined; touch: boolean },
+  options: { canEdit: boolean; selected: string | undefined },
 ): TopicControl[] {
   const controls: TopicControl[] = []
   for (const node of forest.values()) {
@@ -114,7 +114,6 @@ export function topicControls(
     options.selected === undefined ? undefined : forest.get(options.selected)
   const topic = selected && shown(selected.topic.id)
   if (
-    options.touch &&
     options.canEdit &&
     selected !== undefined &&
     topic?.type === 'topic' &&
