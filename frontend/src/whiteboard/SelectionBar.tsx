@@ -8,7 +8,9 @@ import {
   mdiEmoticonHappyOutline,
   mdiFormatSize,
   mdiPaletteOutline,
+  mdiSelectionMultiple,
   mdiSubdirectoryArrowRight,
+  mdiTextBoxEditOutline,
   mdiTrashCanOutline,
 } from '@mdi/js'
 
@@ -23,6 +25,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useCoarsePointer } from '@/lib/useMediaQuery'
 
 import {
   bringToFront,
@@ -49,6 +52,7 @@ import {
   REACTIONS,
   ROUTE_NAMES,
   routeOf,
+  isBox,
   type InkColor,
   type NoteColor,
 } from './model'
@@ -69,6 +73,7 @@ export function SelectionBar() {
   const { store } = useBoard()
   const bar = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 280, h: 46 })
+  const coarse = useCoarsePointer()
   const selected = store.selected()
   const note =
     selected.length === 1 && selected[0].type === 'note' ? selected[0] : null
@@ -90,7 +95,7 @@ export function SelectionBar() {
           : known,
       )
     }
-  }, [shown, kinds, store.canEdit])
+  }, [shown, kinds, store.canEdit, coarse])
 
   const bounds = union(
     selected.map((element) => boundsOf(element, store.scene)),
@@ -212,6 +217,7 @@ export function SelectionBar() {
         />
       )}
       {note !== null && <ReactMenu store={store} note={note.id} />}
+      {coarse && <TouchActions store={store} />}
       <IslandDivider />
       <IconButton
         icon={mdiContentDuplicate}
@@ -264,5 +270,32 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * What a mouse does with a double click and Shift, as buttons for fingers: editing the text of the
+ * one element selected, and picking several elements with taps.
+ */
+function TouchActions({ store }: { store: BoardStore }) {
+  const selected = store.selected()
+  const box =
+    selected.length === 1 && isBox(selected[0]) ? selected[0] : undefined
+  return (
+    <>
+      {box !== undefined && (
+        <IconButton
+          icon={mdiTextBoxEditOutline}
+          name="Edit text"
+          onClick={() => store.startEditing(box.id)}
+        />
+      )}
+      <IconButton
+        icon={mdiSelectionMultiple}
+        name="Select several"
+        pressed={store.multiSelect}
+        onClick={() => store.setMultiSelect(!store.multiSelect)}
+      />
+    </>
   )
 }

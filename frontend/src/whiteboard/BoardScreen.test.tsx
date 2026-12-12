@@ -2374,3 +2374,180 @@ describe('snapping', () => {
     expect(guides()).toHaveLength(0)
   })
 })
+
+describe('the board by finger', () => {
+  // Three notes in a row as in the menu tests: their middles lie at A, B and C.
+  const row = () => [
+    note('a', { x: -200 }),
+    note('b', { y: 40 }),
+    note('c', { x: 200, y: 80 }),
+  ]
+  const A = { x: 312, y: 344 }
+  const B = { x: 512, y: 384 }
+  const C = { x: 712, y: 424 }
+  const EMPTY = { x: 512, y: 200 }
+  const touch = { pointerType: 'touch' }
+  const tap = (point: { x: number; y: number }) =>
+    click(point.x, point.y, touch)
+  const said = () =>
+    document.querySelector('[data-slot="board-announcer"]')?.textContent ?? ''
+  const bar = () => screen.queryByRole('toolbar', { name: 'Selection' })
+
+  it('starts editing with two quick taps on a note', async () => {
+    await openBoard('editor', ...row())
+
+    tap(B)
+    tap(B)
+
+    expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveFocus()
+  })
+
+  it('only selects with two slow taps, or two taps on different notes', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] })
+    try {
+      await openBoard('editor', ...row())
+      tap(B)
+      vi.advanceTimersByTime(400)
+      tap(B)
+      expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+
+      vi.advanceTimersByTime(400)
+      tap(A)
+      tap(C)
+      expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+      expect(said()).toMatch(/sticky note, selected/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves the double click a browser makes of two taps to the taps', async () => {
+    await openBoard('editor', ...row())
+
+    tap(B)
+    fireEvent.doubleClick(canvas(), { clientX: A.x, clientY: A.y })
+
+    expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+  })
+
+  it('adds and takes out with taps while "Select several" is on, and ends with the selection', async () => {
+    setMediaQuery('(pointer: coarse)', true)
+    await openBoard('editor', ...row())
+    tap(A)
+    const several = () =>
+      within(bar()!).getByRole('button', { name: 'Select several' })
+
+    await userEvent.click(several())
+    expect(several()).toHaveAttribute('aria-pressed', 'true')
+    tap(B)
+    tap(C)
+    expect(said()).toMatch(/^3 elements selected/)
+    tap(B)
+    expect(said()).toMatch(/^2 elements selected/)
+
+    tap(EMPTY)
+    expect(bar()).toBeNull()
+    tap(A)
+    expect(several()).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('offers the touch buttons only where the pointer is coarse', async () => {
+    await openBoard('editor', ...row())
+    tap(B)
+
+    expect(
+      within(bar()!).queryByRole('button', { name: 'Select several' }),
+    ).toBeNull()
+    expect(
+      within(bar()!).queryByRole('button', { name: 'Edit text' }),
+    ).toBeNull()
+  })
+
+  it('edits the selected note with "Edit text"', async () => {
+    setMediaQuery('(pointer: coarse)', true)
+    await openBoard('editor', ...row())
+    tap(B)
+
+    await userEvent.click(
+      within(bar()!).getByRole('button', { name: 'Edit text' }),
+    )
+
+    expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveFocus()
+  })
+
+  it('opens the menu of the board with a long press on the empty board', async () => {
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', EMPTY.x, EMPTY.y, touch)
+    const opened = await screen.findByRole('menu', { name: 'Board' })
+    pointer('pointerUp', EMPTY.x, EMPTY.y, touch)
+    await userEvent.click(
+      within(opened).getByRole('menuitem', { name: 'Select all' }),
+    )
+
+    expect(said()).toMatch(/^3 elements selected/)
+  })
+
+  it('turns on picking several from the menu of the board', async () => {
+    setMediaQuery('(pointer: coarse)', true)
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', EMPTY.x, EMPTY.y, touch)
+    const opened = await screen.findByRole('menu', { name: 'Board' })
+    pointer('pointerUp', EMPTY.x, EMPTY.y, touch)
+    await userEvent.click(
+      within(opened).getByRole('menuitem', { name: 'Select several' }),
+    )
+    tap(A)
+    tap(C)
+
+    expect(said()).toMatch(/^2 elements selected/)
+  })
+
+  it('draws a frame instead when the finger moves first', async () => {
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', 250, 250, touch)
+    pointer('pointerMove', 600, 500, touch)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    pointer('pointerUp', 600, 500, touch)
+
+    expect(screen.queryByRole('menu', { name: 'Board' })).toBeNull()
+    expect(said()).toMatch(/^2 elements selected/)
+  })
+
+  it('opens no menu of the board for viewers', async () => {
+    await openBoard('viewer', ...row())
+
+    pointer('pointerDown', EMPTY.x, EMPTY.y, touch)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    pointer('pointerUp', EMPTY.x, EMPTY.y, touch)
+
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('resizes from a handle a finger misses by 18 px, without a jump', async () => {
+    withoutSnapping()
+    await openBoard('editor', note('n', { w: 100, h: 100 }))
+    tap({ x: 512, y: 384 })
+    // The note runs from 462, 334 to 562, 434: its corner handle lies at 562, 434.
+    const from = { x: 575, y: 446 }
+
+    pointer('pointerDown', from.x, from.y, touch)
+    pointer('pointerMove', from.x + 20, from.y + 10, touch)
+    pointer('pointerMove', from.x + 40, from.y + 20, touch)
+    pointer('pointerUp', from.x + 40, from.y + 20, touch)
+
+    expect(stored('n')?.data).toMatchObject({ x: 0, y: 0, w: 140, h: 120 })
+  })
+
+  it('reaches a handle only within the reach of a mouse for a mouse', async () => {
+    withoutSnapping()
+    await openBoard('editor', note('n', { w: 100, h: 100 }))
+    click(512, 384)
+
+    drag({ x: 575, y: 446 }, { x: 615, y: 466 })
+
+    expect(stored('n')?.data).toMatchObject({ w: 100, h: 100 })
+  })
+})

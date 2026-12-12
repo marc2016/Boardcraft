@@ -1169,3 +1169,31 @@ describe('what changed and why', () => {
     expect(reports).toEqual([{ cause: 'load', changes: [] }])
   })
 })
+
+describe('picking several elements', () => {
+  it('stays on while something is selected and ends with the selection', () => {
+    add(note('a'), note('b'))
+    store.select(['a'])
+    store.setMultiSelect(true)
+    store.select(['a', 'b'])
+    expect(store.multiSelect).toBe(true)
+
+    store.select([])
+    expect(store.multiSelect).toBe(false)
+  })
+
+  it('is not for viewers', () => {
+    store.setRole('viewer')
+    store.setMultiSelect(true)
+    expect(store.multiSelect).toBe(false)
+  })
+})
+
+describe('the menu', () => {
+  it('opens as the menu of the selection or of the board', () => {
+    store.openMenu({ x: 1, y: 2 })
+    expect(store.menuKind).toBe('selection')
+    store.openMenu({ x: 1, y: 2 }, 'board')
+    expect(store.menuKind).toBe('board')
+  })
+})

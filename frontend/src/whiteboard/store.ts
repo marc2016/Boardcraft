@@ -157,6 +157,10 @@ export class BoardStore {
   busy = false
   /** Where the menu of the selection is open, in pixels of the window, or null while it is closed. */
   menuAt: Point | null = null
+  /** Which menu is open there: the one of the selection, or the one of the empty board. */
+  menuKind: 'selection' | 'board' = 'selection'
+  /** Whether a tap adds an element to the selection or takes it out, as Shift does: for fingers without a keyboard. */
+  multiSelect = false
   /** The element the keys have reached on the board, one at a time with Tab, or null. */
   keyboardFocus: string | null = null
   /** The last thing to be said to people who use a screen reader, and how often something was said. */
@@ -655,8 +659,20 @@ export class BoardStore {
       return
     }
     this.selection = next
+    if (next.length === 0) {
+      // Picking several ends with the selection.
+      this.multiSelect = false
+    }
     this.listener?.selected(next)
     this.notify()
+  }
+
+  setMultiSelect(on: boolean) {
+    const next = on && this.canEdit
+    if (this.multiSelect !== next) {
+      this.multiSelect = next
+      this.notify()
+    }
   }
 
   /** Moves the focus of the keys to an element, or takes it off the elements (null). */
@@ -762,8 +778,9 @@ export class BoardStore {
   }
 
   /** A gesture with the pointer is under way: the bar at the selection steps aside. */
-  openMenu(at: Point) {
+  openMenu(at: Point, kind: 'selection' | 'board' = 'selection') {
     this.menuAt = at
+    this.menuKind = kind
     this.notify()
   }
 

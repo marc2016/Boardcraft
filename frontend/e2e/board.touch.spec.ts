@@ -1,0 +1,299 @@
+import type { Page } from '@playwright/test'
+
+import {
+  boxOf,
+  canvas,
+  centreOf,
+  element,
+  elements,
+  history,
+  marker,
+  middle,
+  openBoard,
+  overlap,
+  selectionBar,
+  textField,
+  tool,
+  withoutSnapping,
+} from './board'
+import { note, shape, type BoardServer } from './boardServer'
+import { expect, settled, test } from './fixtures'
+import { doubleTap, fingers, longPress, pinch, swipe, tap } from './touch'
+
+/** Everything on the board screen here runs with fingers on an emulated phone or tablet. */
+
+const zoomLevel = (page: Page) =>
+  history(page).getByRole('button', { name: /^Zoom \d+ %/ })
+const said = (page: Page) => page.locator('[data-slot="board-announcer"]')
+const selectSeveral = (page: Page) =>
+  selectionBar(page).getByRole('button', { name: 'Select several' })
+
+/** Three notes in a row from the middle of the window, small enough for a phone. */
+function threeNotes(boardServer: BoardServer) {
+  boardServer.has(
+    'b-sprint',
+    note('n1', { x: -150, y: 0, w: 80, h: 80 }),
+    note('n2', { x: -40, y: 0, w: 80, h: 80 }),
+    note('n3', { x: 70, y: 0, w: 80, h: 80 }),
+  )
+}
+
+test.describe('moving and zooming with two fingers', () => {
+  test('a tap selects a note and a pinch zooms the view', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { text: 'Tap me' }))
+    await openBoard(page)
+
+    await tap(page, await centreOf(element(page, 'n1')))
+    await expect(selectionBar(page)).toBeVisible()
+
+    await pinch(page, middle(page), 2)
+    await expect(zoomLevel(page)).not.toHaveAccessibleName(/^Zoom 100 %/)
+  })
+
+  test('a pinch over a note zooms and leaves the note where it is', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { x: -88, y: -88 }))
+    await openBoard(page)
+
+    await pinch(page, middle(page), 1.8)
+
+    await expect(zoomLevel(page)).not.toHaveAccessibleName(/^Zoom 100 %/)
+    const stored = boardServer.elements('b-sprint')[0]
+    expect(stored.data).toMatchObject({ x: -88, y: -88 })
+    expect(stored.version).toBe(1)
+  })
+
+  test('a second finger while drawing drops the stroke and moves the view', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await tool(page, 'Pen').tap()
+    const { x, y } = middle(page)
+
+    await fingers.down(page, [{ x, y }])
+    await fingers.move(page, [{ x, y }], [{ x: x + 40, y }])
+    await fingers.down(page, [
+      { x: x + 40, y },
+      { x: x + 40, y: y + 100 },
+    ])
+    await fingers.move(
+      page,
+      [
+        { x: x + 40, y },
+        { x: x + 40, y: y + 100 },
+      ],
+      [
+        { x: x + 40, y: y - 60 },
+        { x: x + 40, y: y + 40 },
+      ],
+    )
+    await fingers.up(page)
+
+    await expect(elements(page, 'pen')).toHaveCount(0)
+    await expect(
+      history(page).getByRole('button', { name: 'Undo' }),
+    ).toBeDisabled()
+  })
+})
+
+test.describe('editing text by finger', () => {
+  test('a double tap on a note edits its text', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { text: 'Hello' }))
+    await openBoard(page)
+
+    await doubleTap(page, await centreOf(element(page, 'n1')))
+
+    await expect(textField(page)).toBeFocused()
+    await expect(textField(page)).toHaveValue('Hello')
+  })
+
+  test('two slow taps only select the note', async ({ page, boardServer }) => {
+    boardServer.has('b-sprint', note('n1', { text: 'Hello' }))
+    await openBoard(page)
+    const centre = await centreOf(element(page, 'n1'))
+
+    await tap(page, centre)
+    await page.waitForTimeout(600)
+    await tap(page, centre)
+
+    await expect(selectionBar(page)).toBeVisible()
+    await expect(textField(page)).toHaveCount(0)
+  })
+
+  test('"Edit text" in the bar edits the selected note', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { text: 'Hello' }))
+    await openBoard(page)
+
+    await tap(page, await centreOf(element(page, 'n1')))
+    await selectionBar(page).getByRole('button', { name: 'Edit text' }).tap()
+
+    await expect(textField(page)).toBeFocused()
+  })
+})
+
+test.describe('selecting several elements by finger', () => {
+  test('"Select several" adds and takes out with taps, and ends with the selection', async ({
+    page,
+    boardServer,
+  }) => {
+    threeNotes(boardServer)
+    await openBoard(page)
+
+    await tap(page, await centreOf(element(page, 'n1')))
+    await selectSeveral(page).tap()
+    await expect(selectSeveral(page)).toHaveAttribute('aria-pressed', 'true')
+    await tap(page, await centreOf(element(page, 'n2')))
+    await tap(page, await centreOf(element(page, 'n3')))
+    await expect(said(page)).toHaveText(/^3 elements selected\s*$/)
+
+    await tap(page, await centreOf(element(page, 'n2')))
+    await expect(said(page)).toHaveText(/^2 elements selected\s*$/)
+
+    const { x, y } = middle(page)
+    await tap(page, { x, y: y - 120 })
+    await expect(selectionBar(page)).toHaveCount(0)
+
+    await tap(page, await centreOf(element(page, 'n1')))
+    await expect(selectSeveral(page)).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  test('a long press on the empty board offers "Select all"', async ({
+    page,
+    boardServer,
+  }) => {
+    threeNotes(boardServer)
+    await openBoard(page)
+    const { x, y } = middle(page)
+
+    await longPress(page, { x, y: y - 120 })
+    const menu = page.getByRole('menu', { name: 'Board' })
+    await expect(menu).toBeVisible()
+    await menu.getByRole('menuitem', { name: 'Select all' }).tap()
+
+    await expect(said(page)).toHaveText(/^3 elements selected\s*$/)
+  })
+
+  test('a frame dragged with one finger selects what it covers', async ({
+    page,
+    boardServer,
+  }) => {
+    threeNotes(boardServer)
+    await openBoard(page)
+    const { x, y } = middle(page)
+
+    await swipe(page, { x: x - 170, y: y - 30 }, { x: x + 50, y: y + 100 })
+
+    await expect(said(page)).toHaveText(/^2 elements selected\s*$/)
+  })
+
+  test('a viewer gets no menu from a long press', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-budget', note('n1'))
+    await openBoard(page, 'b-budget')
+    const { x, y } = middle(page)
+
+    await longPress(page, { x, y: y - 120 })
+
+    await expect(page.getByRole('menu')).toHaveCount(0)
+  })
+})
+
+test.describe('targets for fingers', () => {
+  test('every control on the board screen is at least 44 px', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { w: 80, h: 80 }))
+    await openBoard(page)
+    await tap(page, await centreOf(element(page, 'n1')))
+    await expect(selectionBar(page)).toBeVisible()
+
+    const buttons = await page.locator('[data-island] button:visible').all()
+    expect(buttons.length).toBeGreaterThan(10)
+    for (const button of buttons) {
+      const box = await boxOf(button)
+      expect(
+        box.width,
+        (await button.getAttribute('aria-label')) ?? '',
+      ).toBeGreaterThanOrEqual(43.5)
+      expect(
+        box.height,
+        (await button.getAttribute('aria-label')) ?? '',
+      ).toBeGreaterThanOrEqual(43.5)
+    }
+  })
+
+  test('a finger near a corner handle resizes the shape', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has(
+      'b-sprint',
+      shape('s1', { x: -100, y: -60, w: 200, h: 120 }),
+    )
+    await openBoard(page)
+    await tap(page, await centreOf(element(page, 's1')))
+    const box = await boxOf(element(page, 's1'))
+    const corner = { x: box.x + box.width, y: box.y + box.height }
+
+    // 18 px away from the corner, diagonally.
+    const from = { x: corner.x + 13, y: corner.y + 12 }
+    await swipe(page, from, { x: from.x + 40, y: from.y + 30 })
+
+    await expect
+      .poll(() => boardServer.elements('b-sprint')[0].data)
+      .toMatchObject({ x: -100, y: -60, w: 240, h: 150 })
+  })
+
+  test('the markers of a tapped shape show without hover and draw an arrow', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', shape('s1', { x: -150, y: -40, w: 100, h: 80 }))
+    await openBoard(page)
+
+    await tap(page, await centreOf(element(page, 's1')))
+    const right = marker(page, 's1', 'right')
+    await expect(right).toBeVisible()
+    const from = await centreOf(right)
+    await swipe(page, from, { x: from.x + 120, y: from.y })
+
+    await expect(elements(page, 'line')).toHaveCount(1)
+  })
+})
+
+test.describe('layout', () => {
+  test('the islands stay inside the window and apart', async ({ page }) => {
+    await openBoard(page)
+    await settled(page)
+    const { width, height } = page.viewportSize()!
+    const boxes = await Promise.all(
+      (await page.locator('[data-island]').all()).map(boxOf),
+    )
+    expect(boxes.length).toBeGreaterThanOrEqual(4)
+    for (const [index, a] of boxes.entries()) {
+      expect(a.x).toBeGreaterThanOrEqual(0)
+      expect(a.y).toBeGreaterThanOrEqual(0)
+      expect(a.x + a.width).toBeLessThanOrEqual(width)
+      expect(a.y + a.height).toBeLessThanOrEqual(height)
+      for (const b of boxes.slice(index + 1)) {
+        expect(overlap(a, b)).toBe(false)
+      }
+    }
+    await expect(canvas(page)).toBeVisible()
+  })
+})
