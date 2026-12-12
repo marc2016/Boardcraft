@@ -52,6 +52,9 @@ interface Room {
   timers: Map<string, ElementTimer>
   /** Per parking lot, who is parked in it, the first first. */
   parkings: Map<string, Parked[]>
+  /** How many elements were stored and how many moves were passed on. */
+  stored: number
+  moves: number
 }
 
 interface Parked {
@@ -88,6 +91,8 @@ export class BoardServer {
         connections: [],
         timers: new Map(),
         parkings: new Map(),
+        stored: 0,
+        moves: 0,
       }
       this.rooms.set(boardId, room)
     }
@@ -95,6 +100,12 @@ export class BoardServer {
   }
 
   /** Puts elements on a board as if they had always been there. */
+  /** How many elements the board stored and how many moves it passed on since it was opened. */
+  traffic(boardId: string): { stored: number; moves: number } {
+    const room = this.room(boardId)
+    return { stored: room.stored, moves: room.moves }
+  }
+
   has(boardId: string, ...elements: StoredElement[]) {
     for (const element of elements) {
       this.room(boardId).elements.set(element.id, { ...element })
@@ -281,6 +292,7 @@ export class BoardServer {
                 : rest
             const next = { ...kept, version: (stored?.version ?? 0) + 1 }
             room.elements.set(element.id, next)
+            room.stored++
             changed.push(next)
           }
         } else {
@@ -385,6 +397,21 @@ export class BoardServer {
         send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
         break
       }
+      case 'move':
+        // Passed on and not stored, only what is on the board, nothing of a viewer.
+        if (from.role !== 'viewer') {
+          const elements = (message.elements as StoredElement[]).filter(
+            (element) => {
+              const stored = room.elements.get(element.id)
+              return stored !== undefined && !stored.deleted
+            },
+          )
+          if (elements.length > 0) {
+            room.moves++
+            broadcast(room, { type: 'move', by, elements }, from)
+          }
+        }
+        break
       case 'cursor':
         broadcast(
           room,

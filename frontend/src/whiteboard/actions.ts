@@ -167,6 +167,7 @@ export function placeIcon(
   store: BoardStore,
   center: Point,
   snap?: PlaceSnap,
+  from: PlacedFrom = 'board',
 ): boolean {
   const name = store.iconName
   if (!store.canEdit || name === null) {
@@ -175,8 +176,7 @@ export function placeIcon(
   const icon = newIcon(center, name, store.iconChoice.color, store.top(), snap)
   store.run(() => store.set(icon))
   store.usedIcon(name)
-  store.select([icon.id])
-  store.setTool('select')
+  afterPlacing(store, icon.id, from)
   return true
 }
 
@@ -204,6 +204,7 @@ export function placeEmoji(
   store: BoardStore,
   center: Point,
   snap?: PlaceSnap,
+  from: PlacedFrom = 'board',
 ): boolean {
   const chosen = store.emojiChosen
   if (!store.canEdit || chosen === null) {
@@ -212,8 +213,7 @@ export function placeEmoji(
   const element = newEmoji(center, chosen.emoji, store.top(), snap)
   store.run(() => store.set(element))
   store.usedEmoji(chosen.base)
-  store.select([element.id])
-  store.setTool('select')
+  afterPlacing(store, element.id, from)
   return true
 }
 
@@ -311,21 +311,41 @@ export function newLine(
   }
 }
 
-/** Puts a sticky note on the board and opens it for typing. */
+/**
+ * Where an element is placed from: a click or tap on the board with the tool,
+ * or a drag out of the tool's flyout. From a flyout the tool and with it the
+ * flyout stay, and the new element is not selected, so that the next one can
+ * be dragged out at once.
+ */
+export type PlacedFrom = 'board' | 'flyout'
+
+/** After placing: selects the element and puts the tool down, unless it came from a flyout. */
+function afterPlacing(store: BoardStore, id: string, from: PlacedFrom) {
+  if (from === 'flyout') {
+    store.select([])
+    return
+  }
+  store.select([id])
+  store.setTool('select')
+}
+
+/** Puts a sticky note on the board and opens it for typing (not when dragged out of the flyout). */
 export function placeNote(
   store: BoardStore,
   center: Point,
   color: NoteColor,
   snap?: PlaceSnap,
+  from: PlacedFrom = 'board',
 ) {
   if (!store.canEdit) {
     return
   }
   const note = newNote(center, color, store.top(), snap)
   store.run(() => store.set(note))
-  store.select([note.id])
-  store.setTool('select')
-  store.startEditing(note.id)
+  afterPlacing(store, note.id, from)
+  if (from === 'board') {
+    store.startEditing(note.id)
+  }
 }
 
 /** Puts a parking lot of the standard size on the board, its middle at the point. */
@@ -375,6 +395,7 @@ export function placeShape(
   center: Point,
   kind: ShapeKind,
   snap?: PlaceSnap,
+  from: PlacedFrom = 'board',
 ) {
   if (!store.canEdit) {
     return
@@ -389,8 +410,7 @@ export function placeShape(
     store.top(),
   )
   store.run(() => store.set(shape))
-  store.select([shape.id])
-  store.setTool('select')
+  afterPlacing(store, shape.id, from)
 }
 
 // ---- Connected copies -----------------------------------------------------------------

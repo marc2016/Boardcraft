@@ -103,7 +103,7 @@ export function useIconSource(shown: boolean): PickerSource {
       choose,
       drop(name, point) {
         store.setIconName(name)
-        placeIcon(store, store.toBoard(point), gridPlacement(store))
+        placeIcon(store, store.toBoard(point), gridPlacement(store), 'flyout')
       },
       footer: (
         <IconColors

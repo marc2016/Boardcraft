@@ -795,6 +795,20 @@ export class FakeBoardServer {
         })
         break
       }
+      case 'move':
+        // Passed on and not stored, only what is on the board, nothing of a viewer.
+        if (from.role !== 'viewer') {
+          const elements = (message.elements as BoardElement[]).filter(
+            (element) => {
+              const stored = this.elements.get(element.id)
+              return stored !== undefined && !stored.deleted
+            },
+          )
+          if (elements.length > 0) {
+            this.broadcast({ type: 'move', by, elements }, from)
+          }
+        }
+        break
       case 'cursor':
         this.broadcast(
           { type: 'cursor', id: by, x: message.x, y: message.y },

@@ -14,6 +14,7 @@ export function useDragOut(
   const [dragged, setDragged] = useState<{ x: number; y: number } | null>(null)
 
   const handlers = {
+    ref: holdTouch,
     onPointerDown(event: ReactPointerEvent<HTMLElement>) {
       event.currentTarget.setPointerCapture(event.pointerId)
       start.current = { x: event.clientX, y: event.clientY }
@@ -64,4 +65,24 @@ export function useDragOut(
     )
 
   return { handlers, ghostView }
+}
+
+/**
+ * Keeps the browser from turning a drag with a finger into a fling. A choice
+ * stays in its flyout after it has been dragged out, and without this the
+ * browser spends the next tap, on the tool or another choice, on stopping
+ * that fling instead of pressing it. React listens to touchmove passively,
+ * so this is done by hand.
+ */
+function holdTouch(element: HTMLElement | null) {
+  if (element === null) {
+    return
+  }
+  const hold = (event: TouchEvent) => {
+    if (event.cancelable) {
+      event.preventDefault()
+    }
+  }
+  element.addEventListener('touchmove', hold, { passive: false })
+  return () => element.removeEventListener('touchmove', hold)
 }

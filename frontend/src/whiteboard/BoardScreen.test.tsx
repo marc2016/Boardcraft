@@ -3326,7 +3326,7 @@ describe('icons', () => {
     ).toHaveAttribute('aria-checked', 'true')
   })
 
-  it('places an icon where it is dragged from the picker', async () => {
+  it('places an icon where it is dragged from the picker, which stays open', async () => {
     withoutSnapping()
     await openBoard()
     key('i')
@@ -3346,8 +3346,8 @@ describe('icons', () => {
       ]),
     )
     expect(
-      screen.queryByRole('group', { name: 'Emoji and icons' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('group', { name: 'Emoji and icons' }),
+    ).toBeInTheDocument()
   })
 
   it('does nothing on a click before an icon is chosen', async () => {

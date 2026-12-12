@@ -191,6 +191,33 @@ test.describe('icons on the board', () => {
     expect(after.height).toBeCloseTo(after.width, 0)
   })
 
+  test('icons dragged from the picker are placed one after another while it stays open', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page)
+    await page.keyboard.press('i')
+    await search(page).fill('server')
+    for (const [index, dx] of [-400, -250].entries()) {
+      const cell = await centreOf(option(page, 'server'))
+      const target = { x: middle(page).x + dx, y: middle(page).y - 150 }
+      await page.mouse.move(cell.x, cell.y)
+      await page.mouse.down()
+      await page.mouse.move(target.x, target.y, { steps: 8 })
+      await page.mouse.up()
+      await expect(elements(page, 'icon')).toHaveCount(index + 1)
+      await expect(picker(page)).toBeVisible()
+    }
+    await expect(search(page)).toHaveValue('server')
+    await expect
+      .poll(() => boardServer.elements('b-sprint').map((e) => e.data?.icon))
+      .toEqual(['server', 'server'])
+
+    await tool(page, 'Emoji and icons').click()
+    await expect(picker(page)).toHaveCount(0)
+  })
+
   test('an icon is part of the exported image, in its colour', async ({
     page,
     boardServer,
