@@ -8,6 +8,8 @@
 
 - [ ] 2.1 Use the current folder when it holds `compose.yaml` and `.env`, else the script's folder; read answers from `/dev/tty` when the script comes through a pipe. Verify with `scripts/update-test.sh`: run from the installation folder with the script elsewhere, run by full path from another folder, run as `sh < update.sh`, run in an empty folder (stops, nothing changed).
 
+- [ ] 2.2 `install.sh`: warn and name the fetch command when `update.sh` cannot be downloaded. Verify with `scripts/update-test.sh` running `install.sh` with scripted answers against the local source, once with and once without `update.sh` there.
+
 ## 3. Comparing `.env` with the template
 
 - [ ] 3.1 Parse `.env.example` into records (name, required or optional, example value, description) and find new, became-required and unused settings. Verify with `scripts/update-test.sh`: a `.env` without the SMTP block, one with a commented-out setting the template requires, one with a setting the template does not know.

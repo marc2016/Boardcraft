@@ -17,6 +17,17 @@ The update script SHALL fetch the current `compose.yaml`, keep the one it replac
 - **WHEN** the script is run with `--keep-compose`
 - **THEN** it leaves `compose.yaml` as it is
 
+### Requirement: Setup puts the update script into the installation folder
+The setup script SHALL ask for the settings, write them to `.env` and put `update.sh` next to `compose.yaml` and `.env`. If `update.sh` cannot be downloaded, it SHALL say so and how to fetch it later, and go on with the setup.
+
+#### Scenario: Setup
+- **WHEN** the setup script finishes
+- **THEN** the installation folder holds `compose.yaml`, `.env` and an executable `update.sh`
+
+#### Scenario: Update script not downloadable
+- **WHEN** `update.sh` cannot be downloaded during setup
+- **THEN** the setup script warns, names the command to fetch it later, and completes the rest of the setup
+
 ### Requirement: Update runs in the installation folder
 The update script SHALL work on the folder it is run in when that folder holds `compose.yaml` and `.env`, wherever the script itself lies, and otherwise on the folder the script lies in. It SHALL also work when it arrives on standard input (`curl ... | sh`). When neither folder holds both files, it SHALL stop without changing anything and say so.
 
