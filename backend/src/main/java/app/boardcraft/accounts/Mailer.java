@@ -44,7 +44,7 @@ public class Mailer {
         return this.sender != null;
     }
 
-    void send(String to, String subject, String text) {
+    public void send(String to, String subject, String text) {
         if (!enabled()) {
             throw new IllegalStateException("Email delivery is not configured");
         }
