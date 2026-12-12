@@ -14,6 +14,7 @@ import {
   mdiPlus,
   mdiResize,
   mdiSelectionMultiple,
+  mdiTagTextOutline,
   mdiTextBoxEditOutline,
   mdiTrashCanOutline,
 } from '@mdi/js'
@@ -246,6 +247,13 @@ export function SelectionBar() {
           <HeadPicker lines={lines} end="start" />
           <HeadPicker lines={lines} end="end" />
           <LinePicker lines={lines} />
+          {lines.length === 1 && selected.length === 1 && (
+            <IconButton
+              icon={mdiTagTextOutline}
+              name="Edit label"
+              onClick={() => store.startEditing(lines[0].id)}
+            />
+          )}
         </>
       )}
       {timer !== null && <TimerSettings timer={timer} />}

@@ -10,6 +10,10 @@ import {
   strokePath,
   textLayout,
   type TextLayout,
+  labelOnPath,
+  LINE_LABEL_BACKGROUND,
+  LINE_LABEL_PADDING,
+  LINE_LABEL_SIZE,
 } from './geometry'
 import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
@@ -671,6 +675,7 @@ export const ElementView = memo(function ElementView({
         Math.min(length / share, endHead?.inset ?? 0),
       )
       const dash = dashOf(element)
+      const label = hideText ? null : labelOnPath(points, element.data.label)
       return (
         <g data-element={elementId} data-type="line" data-dash={dash}>
           <path
@@ -720,6 +725,40 @@ export const ElementView = memo(function ElementView({
                 strokeLinejoin="round"
               />
             ),
+          )}
+          {label !== null && (
+            <g data-label="">
+              <rect
+                x={label.box.x}
+                y={label.box.y}
+                width={label.box.w}
+                height={label.box.h}
+                rx={4}
+                fill={LINE_LABEL_BACKGROUND}
+              />
+              <text
+                fontFamily={FONT_FAMILY}
+                fontSize={LINE_LABEL_SIZE}
+                fill={stroke}
+                textAnchor="middle"
+                style={{ whiteSpace: 'pre' }}
+              >
+                {label.lines.map((row, index) => (
+                  <tspan
+                    key={index}
+                    x={label.center.x}
+                    y={
+                      label.box.y +
+                      LINE_LABEL_PADDING +
+                      index * LINE_LABEL_SIZE * LINE_HEIGHT +
+                      LINE_LABEL_SIZE * BASELINE
+                    }
+                  >
+                    {row}
+                  </tspan>
+                ))}
+              </text>
+            </g>
           )}
         </g>
       )

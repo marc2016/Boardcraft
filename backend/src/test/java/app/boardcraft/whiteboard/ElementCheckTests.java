@@ -132,6 +132,21 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheLabelOfALine() {
+        String line = "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':3,'startHead':false,"
+                + "'endHead':true";
+
+        assertThat(check("line", line + ",'label':'yes\\nno'}").data().get("label").stringValue())
+            .isEqualTo("yes\nno");
+        assertThat(check("line", line + "}").data().has("label")).isFalse();
+        assertThat(check("line", line + ",'label':''}").data().has("label")).isFalse();
+        assertThat(check("line", line + ",'label':'" + "a".repeat(200) + "'}").data().get("label").stringValue())
+            .hasSize(200);
+        refused("line", line + ",'label':'" + "a".repeat(201) + "'}");
+        refused("line", line + ",'label':7}");
+    }
+
+    @Test
     void aShapeTakesTheColoursOfShapesAndAnOpacity() {
         Incoming shape = check("shape",
                 "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'magenta','fill':true,'fillOpacity':60,"

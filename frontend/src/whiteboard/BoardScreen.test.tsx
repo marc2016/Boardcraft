@@ -857,6 +857,66 @@ describe('editing elements', () => {
     expect(stored('a')?.data).toMatchObject({ text: 'Old' })
   })
 
+  it('labels a line in place after a double click, Enter or "Edit label"', async () => {
+    // Alone on the board, the middle of the line lies at the middle of the screen.
+    await openBoard('owner', line('l', { to: { x: 200, y: 0 } }))
+
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    const field = await screen.findByRole('textbox', { name: 'Label' })
+    expect(field).toHaveValue('')
+    await userEvent.type(field, 'yes{Shift>}{Enter}{/Shift}no{Enter}')
+    expect(stored('l')?.data).toMatchObject({ label: 'yes\nno' })
+    expect(
+      screen.queryByRole('textbox', { name: 'Label' }),
+    ).not.toBeInTheDocument()
+    expect(
+      document.querySelector('[data-element="l"] [data-label]')?.textContent,
+    ).toBe('yesno')
+
+    // Typing is one step.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('l')?.data).not.toHaveProperty('label')
+    await userEvent.click(screen.getByRole('button', { name: 'Redo' }))
+
+    key('Enter')
+    const again = await screen.findByRole('textbox', { name: 'Label' })
+    expect(again).toHaveValue('yes\nno')
+    await userEvent.clear(again)
+    await userEvent.type(again, '   ')
+    await userEvent.keyboard('{Escape}')
+    // A label of nothing is no label, and leaves no background behind.
+    expect(stored('l')?.data).not.toHaveProperty('label')
+    expect(document.querySelector('[data-label]')).toBeNull()
+
+    click(CENTER.x, CENTER.y)
+    await userEvent.click(screen.getByRole('button', { name: 'Edit label' }))
+    expect(await screen.findByRole('textbox', { name: 'Label' })).toHaveFocus()
+  })
+
+  it('selects a line by its label', async () => {
+    await openBoard(
+      'owner',
+      line('l', { to: { x: 200, y: 0 }, label: 'a long label' }),
+    )
+
+    // Above the stroke of the line, inside the label's background.
+    click(CENTER.x, CENTER.y - 9)
+
+    expect(
+      screen.getByRole('toolbar', { name: 'Selection' }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not label a locked line', async () => {
+    await openBoard('owner', line('l', { to: { x: 200, y: 0 }, locked: true }))
+
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Label' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('does not take keys that are typed into a text for its own', async () => {
     await openBoard('owner', note('a'))
 
