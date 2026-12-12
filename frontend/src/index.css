@@ -326,6 +326,17 @@
   }
 }
 
+/* The marker of a docking point grows and fills when the pointer comes onto it. */
+.dock-marker {
+  transition:
+    r 120ms ease-out,
+    fill 120ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

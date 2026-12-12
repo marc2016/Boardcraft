@@ -1,5 +1,5 @@
-import { mdiHelpBoxOutline } from '@mdi/js'
-import { memo } from 'react'
+import { mdiHelpBoxOutline, mdiImageOutline } from '@mdi/js'
+import { memo, useState } from 'react'
 
 import {
   arrowHead,
@@ -19,9 +19,11 @@ import {
   STROKE_WIDTH,
   TEXT_COLOR,
   fillOpacityOf,
+  imageUrl,
   shapeTextColor,
   type BoardElement,
   type IconElement,
+  type ImageElement,
   type TextBoxElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
@@ -172,6 +174,67 @@ function Icon({ element }: { element: IconElement }) {
   )
 }
 
+/** The light frame with an icon that stands in for a picture while it loads, or where it cannot be loaded. */
+function ImagePlaceholder({ element }: { element: ImageElement }) {
+  const { x, y, w, h } = element.data
+  const icon = Math.min(48, w * 0.4, h * 0.4)
+  return (
+    <g data-slot="image-placeholder">
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={4}
+        fill="#e5e7eb"
+        stroke="#9ca3af"
+        strokeWidth={1}
+      />
+      <svg
+        x={x + (w - icon) / 2}
+        y={y + (h - icon) / 2}
+        width={icon}
+        height={icon}
+        viewBox="0 0 24 24"
+      >
+        <path d={mdiImageOutline} fill="#6b7280" />
+      </svg>
+    </g>
+  )
+}
+
+/**
+ * A picture over its placeholder. `href` is where the file is: its address
+ * on the board, or the file itself inside a picture of the board, which
+ * cannot load anything. Without it the placeholder stays.
+ */
+function ImageBody({
+  element,
+  href,
+}: {
+  element: ImageElement
+  href: string | null
+}) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const { x, y, w, h } = element.data
+  return (
+    <>
+      <ImagePlaceholder element={element} />
+      {href !== null && failed !== href && (
+        <image
+          href={href}
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          preserveAspectRatio="none"
+          onError={() => setFailed(href)}
+        />
+      )}
+    </>
+  )
+}
+
 /** A point `by` along the segment from `from` towards `to`. */
 function along(from: Point, to: Point, by: number): Point {
   const length = Math.hypot(to.x - from.x, to.y - from.y)
@@ -197,6 +260,7 @@ export const ElementView = memo(function ElementView({
   entering = false,
   lifted = false,
   leaving = null,
+  images,
 }: {
   element: BoardElement
   /** The points of a line, from `pathKey`. */
@@ -212,6 +276,11 @@ export const ElementView = memo(function ElementView({
    * not an element any more, so it carries `data-leaving` instead of `data-element`.
    */
   leaving?: string | null
+  /**
+   * For a picture of the board: the files of the images, by image id, as
+   * data addresses. Where one is missing, the placeholder is drawn.
+   */
+  images?: ReadonlyMap<string, string>
 }) {
   switch (element.type) {
     case 'note':
@@ -249,6 +318,17 @@ export const ElementView = memo(function ElementView({
           <Icon element={element} />
         </g>
       )
+    case 'image': {
+      const href =
+        images === undefined
+          ? imageUrl(element.data.image)
+          : (images.get(element.data.image) ?? null)
+      return (
+        <g data-element={element.id} data-type="image">
+          <ImageBody element={element} href={href} />
+        </g>
+      )
+    }
     case 'pen': {
       const { points, color, width, highlight } = element.data
       return (

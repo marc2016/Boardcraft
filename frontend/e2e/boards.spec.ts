@@ -238,8 +238,10 @@ test.describe('board menu', () => {
     await menuOf(page, 'Sprint planning').click()
     await expect(page.getByRole('menuitem')).toHaveText([
       'Rename',
+      'Duplicate',
       'Move to folder',
       'Settings',
+      'Publish as template',
       'Delete',
     ])
     await page.keyboard.press('Escape')
@@ -285,6 +287,10 @@ test.describe('board menu', () => {
     await page.keyboard.press('Enter')
     await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
     // The menu moves the focus a moment after the key, so each step is awaited.
+    await page.keyboard.press('ArrowDown')
+    await expect(
+      page.getByRole('menuitem', { name: 'Duplicate' }),
+    ).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(
       page.getByRole('menuitem', { name: 'Move to folder' }),

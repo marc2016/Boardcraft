@@ -41,11 +41,11 @@ The sidebar SHALL show the Boardcraft logo at its top: the mark, in which two st
 - **THEN** the start page is shown
 
 ### Requirement: Navigation entries
-The sidebar SHALL list the web app's navigation entries, each with an icon and a label: the board views "All boards", "Recent", "Shared with me" and "Trash", then "Settings" and, only for administrators, "Administration". The entry of the page being shown SHALL be marked as the current one, both visibly and for assistive technology.
+The sidebar SHALL list the web app's navigation entries, each with an icon and a label: the board views "All boards", "Recent", "Shared with me" and "Trash", then "Templates", then "Settings" and, only for administrators, "Administration". The entry of the page being shown SHALL be marked as the current one, both visibly and for assistive technology.
 
 #### Scenario: Entries are listed
 - **WHEN** a signed-in user who is not an administrator opens the web app
-- **THEN** the sidebar lists "All boards", "Recent", "Shared with me", "Trash" and "Settings", and no entry "Administration"
+- **THEN** the sidebar lists "All boards", "Recent", "Shared with me", "Trash", "Templates" and "Settings", and no entry "Administration"
 
 #### Scenario: Entries for an administrator
 - **WHEN** an administrator opens the web app
@@ -59,6 +59,10 @@ The sidebar SHALL list the web app's navigation entries, each with an icon and a
 #### Scenario: Inside a folder
 - **WHEN** a user has opened a folder
 - **THEN** the entry "All boards" is marked as the current one
+
+#### Scenario: Templates page
+- **WHEN** a user is on the templates page
+- **THEN** the entry "Templates" is marked as the current one
 
 ### Requirement: Settings page
 The web app SHALL provide a settings page at an address of its own, reachable from the "Settings" entry. It SHALL contain the sections "Profile" (display name and email address), "Password", "Passkeys" and "Appearance" with the control for the glass look, a section for the OIDC provider when one is configured, and a section "About" with the product name and the running version.

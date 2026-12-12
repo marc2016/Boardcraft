@@ -75,6 +75,7 @@ class FakeServer {
       registrationOpen: true,
       oidc: null,
       emailDelivery: false,
+      images: true,
     }
     this.on('GET', '/api/session', () => {
       document.cookie = `XSRF-TOKEN=${CSRF_TOKEN}; path=/`

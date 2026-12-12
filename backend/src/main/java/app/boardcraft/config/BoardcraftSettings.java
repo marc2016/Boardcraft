@@ -2,6 +2,7 @@ package app.boardcraft.config;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -11,7 +12,7 @@ import java.util.Optional;
  * The checked settings of an instance. Optional parts are present only when they
  * are configured completely; a setting with an empty value counts as not given.
  */
-public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp> smtp) {
+public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp> smtp, Optional<Files> files) {
 
     public record Oidc(String issuer, String clientId, String clientSecret, String name) {
     }
@@ -31,6 +32,25 @@ public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp
             SmtpSecurity security, String from) {
     }
 
+    /** Where uploaded files are kept: one of the two, never both. */
+    public sealed interface Files permits Folder, S3 {
+    }
+
+    /** A folder of the server's own file system. */
+    public record Folder(Path path) implements Files {
+    }
+
+    /** A bucket of an S3-compatible object store. */
+    public record S3(URI endpoint, String region, String bucket, String accessKey, String secretKey,
+            boolean pathStyle) implements Files {
+
+        @Override
+        public String toString() {
+            // Never the secret key in a log line.
+            return "S3[endpoint=" + this.endpoint + ", region=" + this.region + ", bucket=" + this.bucket + "]";
+        }
+    }
+
     /** Whether the instance is reached over HTTPS, which decides whether cookies are restricted to it. */
     public boolean secure() {
         return "https".equals(this.baseUrl.getScheme());
@@ -48,7 +68,7 @@ public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp
 
     public static BoardcraftSettings from(BoardcraftProperties properties) {
         return new BoardcraftSettings(baseUrl(properties.baseUrl()), oidc(properties.oidc()),
-                smtp(properties.smtp(), properties.mailFrom()));
+                smtp(properties.smtp(), properties.mailFrom()), files(properties.filesDir(), properties.s3()));
     }
 
     private static URI baseUrl(String value) {
@@ -128,6 +148,69 @@ public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp
         int port = smtp.port() != null ? smtp.port() : (security == SmtpSecurity.TLS ? 465 : 587);
         return Optional.of(new Smtp(smtp.host().strip(), port, optional(smtp.username()), optional(smtp.password()),
                 security, from.strip()));
+    }
+
+    private static Optional<Files> files(String folder, BoardcraftProperties.S3 s3) {
+        Optional<S3> bucket = s3(s3);
+        if (isBlank(folder)) {
+            return bucket.map(Files.class::cast);
+        }
+        if (bucket.isPresent()) {
+            throw new InvalidSettingException("BOARDCRAFT_FILES_DIR and BOARDCRAFT_S3_ENDPOINT",
+                    "are both set, but only one kind of storage for files can be used. Set BOARDCRAFT_FILES_DIR "
+                            + "to an empty value to keep files in the S3 store, or remove the BOARDCRAFT_S3_ settings");
+        }
+        Path path;
+        try {
+            path = Path.of(folder.strip()).toAbsolutePath().normalize();
+        }
+        catch (RuntimeException ex) {
+            throw new InvalidSettingException("BOARDCRAFT_FILES_DIR", "is not a valid folder: " + folder);
+        }
+        return Optional.of(new Folder(path));
+    }
+
+    private static Optional<S3> s3(BoardcraftProperties.S3 s3) {
+        if (s3 == null) {
+            return Optional.empty();
+        }
+        List<String> missing = new ArrayList<>();
+        if (isBlank(s3.endpoint())) {
+            missing.add("BOARDCRAFT_S3_ENDPOINT");
+        }
+        if (isBlank(s3.bucket())) {
+            missing.add("BOARDCRAFT_S3_BUCKET");
+        }
+        if (isBlank(s3.accessKey())) {
+            missing.add("BOARDCRAFT_S3_ACCESS_KEY");
+        }
+        if (isBlank(s3.secretKey())) {
+            missing.add("BOARDCRAFT_S3_SECRET_KEY");
+        }
+        if (missing.size() == 4) {
+            return Optional.empty();
+        }
+        if (!missing.isEmpty()) {
+            throw new InvalidSettingException(String.join(" and ", missing),
+                    "must be set as well: the S3 store needs BOARDCRAFT_S3_ENDPOINT, BOARDCRAFT_S3_BUCKET, "
+                            + "BOARDCRAFT_S3_ACCESS_KEY and BOARDCRAFT_S3_SECRET_KEY, or none of them");
+        }
+        URI endpoint;
+        try {
+            endpoint = new URI(s3.endpoint().strip());
+        }
+        catch (URISyntaxException ex) {
+            throw new InvalidSettingException("BOARDCRAFT_S3_ENDPOINT", "is not a valid address: " + s3.endpoint());
+        }
+        if (!("http".equals(endpoint.getScheme()) || "https".equals(endpoint.getScheme()))
+                || isBlank(endpoint.getHost())) {
+            throw new InvalidSettingException("BOARDCRAFT_S3_ENDPOINT",
+                    "must start with http:// or https:// and name a host, but is: " + s3.endpoint());
+        }
+        String region = isBlank(s3.region()) ? "us-east-1" : s3.region().strip();
+        boolean pathStyle = s3.pathStyle() == null || s3.pathStyle();
+        return Optional.of(new S3(endpoint, region, s3.bucket().strip(), s3.accessKey().strip(), s3.secretKey(),
+                pathStyle));
     }
 
     private static Optional<String> optional(String value) {

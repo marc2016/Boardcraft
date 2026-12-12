@@ -40,6 +40,7 @@ import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.BoardChanged;
 import app.boardcraft.boards.Boards;
 import app.boardcraft.boards.Role;
+import app.boardcraft.images.BoardImages;
 import app.boardcraft.web.ApiException;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
 
@@ -76,6 +77,8 @@ public class BoardRooms {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private final BoardImages images;
+
     private final Map<UUID, Room> rooms = new ConcurrentHashMap<>();
 
     private final BoardElements elements;
@@ -95,7 +98,8 @@ public class BoardRooms {
     private final Clock clock;
 
     BoardRooms(BoardElements elements, ElementReactions reactions, BoardAccess access, Boards boards, AccountRepository accounts,
-            AccountSessions sessions, JdbcClient jdbc, Clock clock) {
+            AccountSessions sessions, JdbcClient jdbc, Clock clock, BoardImages images) {
+        this.images = images;
         this.elements = elements;
         this.reactions = reactions;
         this.access = access;
@@ -267,6 +271,17 @@ public class BoardRooms {
         List<Incoming> incoming = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             incoming.add(ElementCheck.check(list.get(i)));
+        }
+        // An image element shows only an image that was uploaded for this board.
+        Set<UUID> shown = new HashSet<>();
+        incoming.forEach((element) -> {
+            UUID image = ElementCheck.imageOf(element);
+            if (image != null) {
+                shown.add(image);
+            }
+        });
+        if (!this.images.foreign(room.boardId, shown).isEmpty()) {
+            throw new Refused("invalid_element");
         }
         synchronized (room) {
             long added = incoming.stream().map(Incoming::id).distinct().filter((id) -> !room.live.contains(id)).count();

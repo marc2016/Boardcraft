@@ -226,6 +226,27 @@ class ElementCheckTests {
         assertThatThrownBy(() -> ElementCheck.check(null)).isInstanceOf(Refused.class);
     }
 
+    @Test
+    void keepsTheImageAndTheFileNameOfAnImage() {
+        Incoming image = check("image", "{'x':1,'y':2,'w':320,'h':240,'image':'" + ID + "','name':'photo.png',"
+                + "'color':'red'}");
+        assertThat(image.data().get("image").stringValue()).isEqualTo(ID);
+        assertThat(image.data().get("name").stringValue()).isEqualTo("photo.png");
+        assertThat(image.data().has("color")).isFalse();
+        assertThat(ElementCheck.imageOf(image)).hasToString(ID);
+        assertThat(ElementCheck.imageOf(check("note", "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':''}")))
+            .isNull();
+    }
+
+    @Test
+    void refusesAnImageWithoutAProperImageOrName() {
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'name':'photo.png'}");
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'image':'42','name':'photo.png'}");
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'image':'" + ID + "'}");
+        refused("image", "{'x':1,'y':2,'w':320,'h':240,'image':'" + ID + "','name':'" + "x".repeat(256) + "'}");
+        refused("image", "{'x':1,'y':2,'w':0,'h':240,'image':'" + ID + "','name':'photo.png'}");
+    }
+
     private static Incoming check(String type, String data) {
         return ElementCheck.check(element(type, data));
     }

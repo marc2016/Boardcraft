@@ -52,6 +52,12 @@
   either off. Right-click a selection, or hold a finger on it, to align it or
   space it evenly. Move the view with the wheel, the space bar or two fingers,
   and zoom at the pointer.
+- **Images on the board.** Paste a screenshot, drop image files on the board or
+  choose them with the toolbar button (PNG, JPEG, GIF and WebP up to 10 MB). Images
+  keep their proportions, connect to other elements through their docking points
+  and show in the exported PNG. They are kept in a folder next to the database or in
+  an S3-compatible object store such as Google Cloud Storage, see
+  [Images and uploaded files](#images-and-uploaded-files).
 - **Together, live.** Everybody on a board sees every change at once, the pointers
   of the others with their names, and what each of them has selected. A lost
   connection is said, work goes on, and it arrives when the connection is back.
@@ -258,7 +264,12 @@ optional: without it the values in [`.env.example`](.env.example) apply. Copy th
 file to `.env` to change them; `.env` is not committed.
 
 The development database keeps its files in `./data`, which is not committed
-either. Delete that folder to start with an empty database.
+either. Delete that folder to start with an empty database. Uploaded images go to
+`./files`, also not committed, both with `./mvnw spring-boot:run` and with the
+`app` profile. To try the S3 store instead, start the stand-in S3 server with
+`docker compose --profile s3 up -d s3` and set the S3 settings from `.env.example`
+(endpoint `http://localhost:9090`, or `http://s3:9090` for the `app` profile, bucket
+`boardcraft`, any keys) together with an empty `BOARDCRAFT_FILES_DIR=`.
 
 ### Checks
 
@@ -507,6 +518,55 @@ network. If your proxy reaches Boardcraft from a public address, name it in
 `SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES` on the server container (a regular
 expression matching the proxy's address); otherwise all visitors count as one client.
 
+### Images and uploaded files
+
+Images placed on boards are files of their own, not rows in the database. The server
+keeps them in one of two places, chosen by settings in `.env`:
+
+- **A folder (the default).** `compose.yaml` keeps them in `./files` next to it and
+  hands that folder to the server's user before the server starts. Nothing to set
+  up. This suits a single server; several server containers would each see only
+  their own folder.
+- **An S3-compatible object store.** Set the endpoint, the bucket and both keys, and
+  set `BOARDCRAFT_FILES_DIR=` to an empty value so that the folder is off. Setting
+  both is refused at start, so that nobody wonders where the files went. The bucket
+  must exist; the server only needs to read, write and delete objects in it.
+
+For **Google Cloud Storage**, use its S3 interface with an HMAC key:
+
+1. Create a bucket (uniform access, not public) and a service account with the role
+   *Storage Object User* on that bucket.
+2. Under *Cloud Storage → Settings → Interoperability*, create an HMAC key for the
+   service account.
+3. Put these lines in `.env` and restart with `docker compose up -d`:
+
+   ```bash
+   BOARDCRAFT_FILES_DIR=
+   BOARDCRAFT_S3_ENDPOINT=https://storage.googleapis.com
+   BOARDCRAFT_S3_REGION=auto
+   BOARDCRAFT_S3_BUCKET=boardcraft-images
+   BOARDCRAFT_S3_ACCESS_KEY=GOOG1E...
+   BOARDCRAFT_S3_SECRET_KEY=...
+   ```
+
+Other stores (Amazon S3, Cloudflare R2, MinIO, Garage) work the same way with their
+own endpoint and region. `BOARDCRAFT_S3_PATH_STYLE` is `true` by default, which every
+store understands.
+
+**Moving from the folder to a bucket.** Copy `./files` into the bucket keeping the
+paths, for example `rclone copy ./files gcs:boardcraft-images`, then change the
+settings as above and restart.
+
+**Backups.** A backup of Boardcraft is the database together with `./files` (or the
+bucket). Images that no board uses any more are removed after a day.
+
+**If the server stops because it "cannot create or write to" the folder.** The folder belongs to
+another user, for example when you mount your own folder. The server runs as user
+`10001`: `sudo chown -R 10001:10001 files` fixes it.
+
+When no storage is configured at all (your own compose file without these
+settings), Boardcraft runs as before and the image button is hidden.
+
 ### Running the containers yourself
 
 If you do not use the Compose file, these are the settings of each container.
@@ -520,6 +580,8 @@ Server (`boardcraft-server`), listens on port 8080:
 | `SPRING_DATASOURCE_PASSWORD` | Database password                                   | none    |
 | `SERVER_PORT`                | HTTP port inside the container                      | `8080`  |
 | `BOARDCRAFT_BASE_URL`        | Address under which browsers reach Boardcraft       | `http://localhost:8080` |
+| `BOARDCRAFT_FILES_DIR`       | Folder for uploaded images, writable for user 10001 | none (images off) |
+| `BOARDCRAFT_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PATH_STYLE` | S3-compatible store for uploaded images instead of the folder, see [Images and uploaded files](#images-and-uploaded-files) | none, region `us-east-1`, path style `true` |
 
 The settings for single sign-on and email under
 [Accounts and sign-in](#accounts-and-sign-in) are variables of the server container

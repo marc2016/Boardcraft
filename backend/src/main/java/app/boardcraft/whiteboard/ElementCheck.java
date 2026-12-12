@@ -19,6 +19,8 @@ final class ElementCheck {
 
     static final int MAX_POINTS = 5_000;
 
+    static final int MAX_FILE_NAME = 255;
+
     /** Elements live on a board of this half-width around its origin. */
     private static final double MAX_COORDINATE = 10_000_000;
 
@@ -78,6 +80,7 @@ final class ElementCheck {
             case "pen" -> pen(data);
             case "line" -> line(data);
             case "icon" -> icon(data);
+            case "image" -> image(data);
             default -> throw invalid();
         };
         JsonNode restore = element.get("restore");
@@ -145,6 +148,19 @@ final class ElementCheck {
         clean.put("icon", name);
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
+    }
+
+    /** A picture: its box, the uploaded image it shows and the name of the file it came from. */
+    private static ObjectNode image(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("image", id(data.get("image")).toString());
+        clean.put("name", string(data.get("name"), MAX_FILE_NAME));
+        return clean;
+    }
+
+    /** The image an image element shows, or null for other elements. */
+    static UUID imageOf(Incoming element) {
+        return element.type().equals("image") ? UUID.fromString(element.data().get("image").stringValue()) : null;
     }
 
     private static ObjectNode text(JsonNode data) {

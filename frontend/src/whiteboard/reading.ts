@@ -77,6 +77,8 @@ function name(element: BoardElement, longest: number): string {
       return element.data.startHead || element.data.endHead ? 'Arrow' : 'Line'
     case 'icon':
       return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
+    case 'image':
+      return withText('Image', element.data.name, longest)
   }
 }
 

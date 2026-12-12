@@ -5,7 +5,7 @@
  */
 
 import { dockPoint, SIDE_NORMAL, type Point, type Scene } from './geometry'
-import { isBox, SIDES, type BoxElement, type Side } from './model'
+import { isAttachable, SIDES, type AttachableElement, type Side } from './model'
 import type { BoardStore } from './store'
 
 /** How far outside the middle of a side its marker lies, in pixels of the screen. */
@@ -16,18 +16,20 @@ export const MARKER_REACH = 10
 /** How close an end has to be let go to a marker or the middle of a side to dock there. */
 export const DOCK_REACH = 16
 
-/** The note, shape or text whose markers the selection shows: the only one selected. */
-export function dockableSelection(store: BoardStore): BoxElement | undefined {
+/** The element whose markers the selection shows: the only one selected. */
+export function dockableSelection(
+  store: BoardStore,
+): AttachableElement | undefined {
   if (!store.canEdit || store.selection.length !== 1) {
     return undefined
   }
   const element = store.get(store.selection[0])
-  return element !== undefined && isBox(element) ? element : undefined
+  return element !== undefined && isAttachable(element) ? element : undefined
 }
 
 /** Where the marker of a side lies on the screen. */
 export function markerPoint(
-  element: BoxElement,
+  element: AttachableElement,
   side: Side,
   scene: Scene,
   toScreen: (point: Point) => Point,
@@ -41,7 +43,7 @@ export function markerPoint(
 
 /** The side whose marker is within `reach` of a point on the screen, the nearest if several are. */
 export function markerAt(
-  element: BoxElement,
+  element: AttachableElement,
   screen: Point,
   scene: Scene,
   toScreen: (point: Point) => Point,

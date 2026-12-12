@@ -14,6 +14,7 @@ import latin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff
 import { BoardPicture } from './BoardPicture'
 import { loadIcons } from './icons'
 import { boundsOf, union, type Box } from './geometry'
+import { imageUrl } from './model'
 import type { BoardStore } from './store'
 
 const TYPEFACES = [
@@ -42,9 +43,20 @@ function asDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
     reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(new Error('The typeface could not be read.'))
+    reader.onerror = () => reject(new Error('The file could not be read.'))
     reader.readAsDataURL(blob)
   })
+}
+
+/** Bytes as a data address of their type. */
+function dataUrl(type: string, bytes: ArrayBuffer): string {
+  const all = new Uint8Array(bytes)
+  let binary = ''
+  // In pieces, since a whole photo is too many arguments for one call.
+  for (let i = 0; i < all.length; i += 0x8000) {
+    binary += String.fromCharCode(...all.subarray(i, i + 0x8000))
+  }
+  return `data:${type};base64,${btoa(binary)}`
 }
 
 /** The style rules that carry the app's typeface inside a picture. Without them the picture falls back on the system's. */
@@ -82,6 +94,39 @@ export function iconsOf(store: BoardStore): Promise<void> {
   )
 }
 
+/**
+ * The files of the images on the board, as data addresses by image id. An
+ * image that cannot be loaded is left out, and its placeholder is drawn.
+ */
+export async function embeddedImages(
+  store: BoardStore,
+): Promise<Map<string, string>> {
+  const ids = new Set<string>()
+  for (const element of store.all()) {
+    if (element.type === 'image') {
+      ids.add(element.data.image)
+    }
+  }
+  const found = await Promise.all(
+    [...ids].map(async (id): Promise<[string, string] | null> => {
+      try {
+        const response = await fetch(imageUrl(id), {
+          credentials: 'same-origin',
+        })
+        if (!response.ok) {
+          return null
+        }
+        const type =
+          response.headers.get('Content-Type') ?? 'application/octet-stream'
+        return [id, dataUrl(type, await response.arrayBuffer())]
+      } catch {
+        return null
+      }
+    }),
+  )
+  return new Map(found.filter((entry) => entry !== null))
+}
+
 /** The picture as the text of an SVG file. */
 export function pictureSvg(
   store: BoardStore,
@@ -89,12 +134,20 @@ export function pictureSvg(
   width: number,
   height: number,
   styles: string,
+  images: ReadonlyMap<string, string> = new Map(),
 ): string {
   const host = document.createElement('div')
   const root = createRoot(host)
   flushSync(() =>
     root.render(
-      createElement(BoardPicture, { store, box, width, height, styles }),
+      createElement(BoardPicture, {
+        store,
+        box,
+        width,
+        height,
+        styles,
+        images,
+      }),
     ),
   )
   const svg = new XMLSerializer().serializeToString(host.firstElementChild!)
@@ -179,12 +232,23 @@ export function fileName(boardName: string): string {
 
 /** Downloads the board as a PNG named after it. */
 export async function exportBoard(store: BoardStore): Promise<void> {
-  const [styles] = await Promise.all([embeddedTypeface(), iconsOf(store)])
+  const [styles, images] = await Promise.all([
+    embeddedTypeface(),
+    embeddedImages(store),
+    iconsOf(store),
+  ])
   const frame = exportFrame(store)
   if (frame === null) {
     return
   }
-  const svg = pictureSvg(store, frame.box, frame.width, frame.height, styles)
+  const svg = pictureSvg(
+    store,
+    frame.box,
+    frame.width,
+    frame.height,
+    styles,
+    images,
+  )
   const image = await png(svg, frame.width, frame.height)
   const url = URL.createObjectURL(image)
   const link = document.createElement('a')
@@ -198,13 +262,18 @@ export async function exportBoard(store: BoardStore): Promise<void> {
 
 /** The preview picture for the overview, or null if it came out larger than the server takes. */
 export async function previewOf(store: BoardStore): Promise<Blob | null> {
-  const [styles] = await Promise.all([embeddedTypeface(), iconsOf(store)])
+  const [styles, images] = await Promise.all([
+    embeddedTypeface(),
+    embeddedImages(store),
+    iconsOf(store),
+  ])
   const svg = pictureSvg(
     store,
     previewFrame(store),
     PREVIEW_WIDTH,
     PREVIEW_HEIGHT,
     styles,
+    images,
   )
   const image = await png(svg, PREVIEW_WIDTH, PREVIEW_HEIGHT)
   return image.size <= PREVIEW_LIMIT ? image : null

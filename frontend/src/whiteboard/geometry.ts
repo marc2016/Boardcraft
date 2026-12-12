@@ -5,12 +5,12 @@
  */
 
 import {
-  isBox,
+  isAttachable,
   MIN_SIZE,
   routeOf,
   TEXT_SIZES,
   type BoardElement,
-  type BoxElement,
+  type AttachableElement,
   type LineElement,
   type TextBoxElement,
   type LineEnd,
@@ -109,6 +109,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'note':
     case 'shape':
     case 'icon':
+    case 'image':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -197,14 +198,14 @@ function contains(box: Box, point: Point, margin = 0): boolean {
 // ---- Lines and what they are attached to ---------------------------------------------
 
 /** The element an end is attached to, if it is attached and the element is there. */
-function attached(end: LineEnd, scene: Scene): BoxElement | undefined {
+function attached(end: LineEnd, scene: Scene): AttachableElement | undefined {
   const element = end.element !== undefined ? scene(end.element) : undefined
-  return element !== undefined && isBox(element) ? element : undefined
+  return element !== undefined && isAttachable(element) ? element : undefined
 }
 
 /** Where a line from the centre of the element towards `toward` crosses the element's outline. */
 export function outlinePoint(
-  element: BoxElement,
+  element: AttachableElement,
   toward: Point,
   scene: Scene,
 ): Point {
@@ -245,7 +246,7 @@ export const SIDE_NORMAL: Record<Side, Point> = {
 
 /** The docking point of a side: its middle, which lies on the outline of every kind of element. */
 export function dockPoint(
-  element: BoxElement,
+  element: AttachableElement,
   side: Side,
   scene: Scene,
 ): Point {
@@ -265,7 +266,7 @@ export function dockPoint(
 
 /** The side a line from the centre of the element towards `toward` leaves through. */
 export function facingSide(
-  element: BoxElement,
+  element: AttachableElement,
   toward: Point,
   scene: Scene,
 ): Side {
@@ -289,7 +290,7 @@ export interface RouteEnd {
 /** Where the other end of a line aims at: its docking point, the centre of its element, or its place. */
 function aimOf(
   end: LineEnd,
-  element: BoxElement | undefined,
+  element: AttachableElement | undefined,
   scene: Scene,
 ): Point {
   if (element === undefined) {
@@ -302,7 +303,7 @@ function aimOf(
 
 function routeEnd(
   end: LineEnd,
-  element: BoxElement | undefined,
+  element: AttachableElement | undefined,
   otherAim: Point,
   elbow: boolean,
   scene: Scene,
@@ -609,6 +610,7 @@ export function hits(
     case 'shape':
     case 'text':
     case 'icon':
+    case 'image':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
       const { points, width } = element.data
@@ -666,6 +668,7 @@ export function moved<T extends BoardElement>(
     case 'shape':
     case 'text':
     case 'icon':
+    case 'image':
       return {
         ...element,
         data: {
@@ -714,6 +717,25 @@ export function normalized(box: Box): Box {
   }
 }
 
+/**
+ * The box of a drag at a corner handle (such as `nw`) made as wide and high as `from` is in proportion:
+ * the side that grew or shrank more leads, and the corner across stays put.
+ */
+export function inProportion(from: Box, handle: string, to: Box): Box {
+  if (handle.length !== 2 || from.w <= 0 || from.h <= 0) {
+    return to
+  }
+  const scale = Math.max(to.w / from.w, to.h / from.h)
+  const w = Math.max(from.w * scale, MIN_SIZE)
+  const h = Math.max(from.h * scale, MIN_SIZE)
+  return {
+    x: handle.includes('w') ? from.x + from.w - w : from.x,
+    y: handle.includes('n') ? from.y + from.h - h : from.y,
+    w,
+    h,
+  }
+}
+
 /** Hundredths are finer than anything shown and spare the numbers their rounding tails. */
 function neat(value: number): number {
   return Math.round(value * 100) / 100
@@ -733,6 +755,7 @@ export function resized<T extends BoardElement>(
   switch (element.type) {
     case 'note':
     case 'shape':
+    case 'image':
       return {
         ...element,
         data: {
