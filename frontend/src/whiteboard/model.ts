@@ -208,6 +208,30 @@ export interface ImageData {
   name: string
 }
 
+/** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
+export interface TodoEntry {
+  id: string
+  text: string
+  done: boolean
+}
+
+/**
+ * A to-do list. Its height follows from its title and entries at its width,
+ * as that of free text. The entries change one at a time (see `todo.ts`), so
+ * that changes of different entries by different people never overwrite each
+ * other; the server keeps them when the list is stored again as a whole.
+ */
+export interface TodoData {
+  x: number
+  y: number
+  w: number
+  color: NoteColor
+  title: string
+  /** Whether done entries are hidden, for everybody. */
+  hideDone: boolean
+  entries: TodoEntry[]
+}
+
 /** The four sides of a note, a shape or a text, each with a docking point at its middle. */
 export type Side = 'top' | 'right' | 'bottom' | 'left'
 export const SIDES: readonly Side[] = ['top', 'right', 'bottom', 'left']
@@ -355,6 +379,7 @@ export type PenElement = Common & { type: 'pen'; data: PenData }
 export type LineElement = Common & { type: 'line'; data: LineData }
 export type IconElement = Common & { type: 'icon'; data: IconData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
+export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -363,6 +388,7 @@ export type BoardElement =
   | LineElement
   | IconElement
   | ImageElement
+  | TodoElement
 export type ElementType = BoardElement['type']
 
 /** Elements that carry text. */
@@ -393,13 +419,13 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), and images. */
-export type AttachableElement = BoxElement | ImageElement
+/** Elements that lines attach and dock to: boxes (with text, and icons), images and to-do lists. */
+export type AttachableElement = BoxElement | ImageElement | TodoElement
 
 export function isAttachable(
   element: BoardElement,
 ): element is AttachableElement {
-  return isBox(element) || element.type === 'image'
+  return isBox(element) || element.type === 'image' || element.type === 'todo'
 }
 
 export type Background = 'grid' | 'plain'
@@ -411,6 +437,14 @@ export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   diamond: { w: 152, h: 152 },
 }
 export const TEXT_WIDTH = 260
+/** The width of a new to-do list. */
+export const TODO_WIDTH = 260
+/** The most entries a to-do list holds, as the server allows. */
+export const MAX_TODO_ENTRIES = 200
+/** The longest text of an entry, as the server allows. */
+export const MAX_TODO_TEXT = 1_000
+/** The longest title of a to-do list, as the server allows. */
+export const MAX_TODO_TITLE = 200
 /** The side of a new icon. */
 export const ICON_SIZE = 48
 export const STROKE_WIDTH = 3
@@ -447,7 +481,7 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 
 /** The colour names an element of this type can take: none for an image. */
 export function colorsFor(type: ElementType): readonly string[] {
-  return type === 'note'
+  return type === 'note' || type === 'todo'
     ? Object.keys(NOTE_COLORS)
     : type === 'shape' || type === 'icon'
       ? Object.keys(SHAPE_COLORS)

@@ -4,6 +4,8 @@ import {
   mdiArrangeSendToBack,
   mdiContentDuplicate,
   mdiEmoticonHappyOutline,
+  mdiEyeOffOutline,
+  mdiEyeOutline,
   mdiFormatSize,
   mdiPaletteOutline,
   mdiSelectionMultiple,
@@ -28,6 +30,7 @@ import {
   bringToFront,
   colorSelection,
   cycleTextSize,
+  setDoneHidden,
   deleteSelection,
   duplicateSelection,
   sendToBack,
@@ -125,7 +128,13 @@ export function SelectionBar() {
     )
   }
 
-  const notes = selected.filter((element) => element.type === 'note')
+  // To-do lists take the colours of sticky notes.
+  const notes = selected.filter(
+    (element) => element.type === 'note' || element.type === 'todo',
+  )
+  const todos = selected.filter((element) => element.type === 'todo')
+  const allDoneHidden =
+    todos.length > 0 && todos.every((element) => element.data.hideDone)
   const colors: readonly (NoteColor | InkColor)[] =
     notes.length === selected.length
       ? (Object.keys(NOTE_COLORS) as NoteColor[])
@@ -208,6 +217,13 @@ export function SelectionBar() {
           icon={mdiFormatSize}
           name="Text size"
           onClick={() => cycleTextSize(store)}
+        />
+      )}
+      {todos.length > 0 && (
+        <IconButton
+          icon={allDoneHidden ? mdiEyeOutline : mdiEyeOffOutline}
+          name={allDoneHidden ? 'Show done' : 'Hide done'}
+          onClick={() => setDoneHidden(store, !allDoneHidden)}
         />
       )}
       {note !== null && <ReactMenu store={store} note={note.id} />}

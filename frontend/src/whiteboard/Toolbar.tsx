@@ -12,6 +12,7 @@ import {
   mdiDragHorizontal,
   mdiDragVertical,
   mdiEllipseOutline,
+  mdiFormatListChecks,
   mdiFormatText,
   mdiHandBackRightOutline,
   mdiImageOutline,
@@ -70,6 +71,12 @@ const TOOLS: readonly {
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
   { tool: 'icon', name: 'Icon', shortcut: 'I', icon: mdiStarFourPointsOutline },
+  {
+    tool: 'todo',
+    name: 'To-do list',
+    shortcut: 'L',
+    icon: mdiFormatListChecks,
+  },
 ]
 
 /** The picker and its list of icons are loaded when the icon tool is chosen first. */

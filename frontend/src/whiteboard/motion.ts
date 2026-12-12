@@ -75,6 +75,7 @@ export function geometryOf(element: BoardElement): number[] {
     case 'image':
       return [element.data.x, element.data.y, element.data.w, element.data.h]
     case 'text':
+    case 'todo':
       return [element.data.x, element.data.y, element.data.w]
     case 'pen':
       return element.data.points
@@ -99,10 +100,11 @@ function withGeometry(element: BoardElement, g: number[]): BoardElement {
         data: { ...element.data, x: g[0], y: g[1], w: g[2], h: g[3] },
       } as BoardElement
     case 'text':
+    case 'todo':
       return {
         ...element,
         data: { ...element.data, x: g[0], y: g[1], w: g[2] },
-      }
+      } as BoardElement
     case 'pen':
       return { ...element, data: { ...element.data, points: g } }
     case 'line':

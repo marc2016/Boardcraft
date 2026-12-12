@@ -13,6 +13,8 @@ import type {
   ShapeElement,
   TextData,
   TextElement,
+  TodoData,
+  TodoElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
@@ -125,6 +127,34 @@ export function icon(id: string, data: Partial<IconData> = {}): IconElement {
       h: 48,
       icon: 'lightbulb-outline',
       color: 'ink',
+      ...data,
+    },
+  }
+}
+
+/** A to-do list with the entries given as texts, `[x]` in front for done; their ids are `e1`, `e2` and so on. */
+export function todo(
+  id: string,
+  entries: readonly string[] = [],
+  data: Partial<TodoData> = {},
+): TodoElement {
+  return {
+    id,
+    type: 'todo',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 240,
+      color: 'yellow',
+      title: '',
+      hideDone: false,
+      entries: entries.map((text, index) => ({
+        id: `e${index + 1}`,
+        text: text.replace(/^\[x\] /, ''),
+        done: text.startsWith('[x] '),
+      })),
       ...data,
     },
   }

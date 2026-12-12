@@ -18,6 +18,7 @@ import {
   type Side,
 } from './model'
 import { linesHeight, wrapText } from './text'
+import { todoLayout } from './todo'
 
 export interface Point {
   x: number
@@ -38,6 +39,8 @@ export type Scene = (id: string) => BoardElement | undefined
 export const TEXT_PADDING = 12
 /** The font size of text on notes and in shapes. */
 export const ELEMENT_FONT_SIZE = 16
+/** No to-do list is made narrower than this. */
+export const TODO_MIN_WIDTH = 120
 
 // ---- Text on elements -------------------------------------------------------------
 
@@ -123,6 +126,13 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
         y: element.data.y,
         w: element.data.w,
         h: textLayout(element).box.h,
+      }
+    case 'todo':
+      return {
+        x: element.data.x,
+        y: element.data.y,
+        w: element.data.w,
+        h: todoLayout(element.data).h,
       }
     case 'pen': {
       const { points, width } = element.data
@@ -666,6 +676,7 @@ export function hits(
     case 'text':
     case 'icon':
     case 'image':
+    case 'todo':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
       const { points, width } = element.data
@@ -724,6 +735,7 @@ export function moved<T extends BoardElement>(
     case 'text':
     case 'icon':
     case 'image':
+    case 'todo':
       return {
         ...element,
         data: {
@@ -829,6 +841,16 @@ export function resized<T extends BoardElement>(
           x: mapX(element.data.x),
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE * 2),
+        },
+      }
+    case 'todo':
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), TODO_MIN_WIDTH),
         },
       }
     case 'icon': {
