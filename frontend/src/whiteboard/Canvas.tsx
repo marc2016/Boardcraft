@@ -30,6 +30,7 @@ import {
 import { useBoard } from './BoardContext'
 import { Bin } from './Bin'
 import { BIN_FINGER_REACH, onBin } from './binArea'
+import { settleStacks, stackPlaces } from './stacks'
 import {
   dockableSelection,
   DOCK_REACH,
@@ -1885,6 +1886,12 @@ export function Canvas() {
             lastTap.current = null
             break
           }
+          // Notes let go on a note are piled on it; notes pulled off a stack leave it.
+          settleStacks(
+            store,
+            current.originals.map((element) => element.id),
+            point,
+          )
           // A stroke moved on its own belongs to the note it now lies in, or to none.
           settleStrokes(store, strokeIds(current.originals))
           // A branch dragged alone is hung where it was let go; every moved map is laid out again.
@@ -2161,6 +2168,7 @@ export function Canvas() {
     return element === undefined ? undefined : motion.displayed(element)
   }
   const leavingNow = motion.leavingElements()
+  const stacks = stackPlaces(store.all())
   // The ink of a note is drawn right above it, in its group; a stroke whose note is gone is free.
   const drawn: {
     element: BoardElement
@@ -2289,6 +2297,7 @@ export function Canvas() {
                       hideText={store.editing === element.id}
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
+                      stack={stacks.get(element.id)}
                       ink={
                         element.type === 'note' && ink.length > 0 ? (
                           <NoteInk note={element} idPrefix="ink-">
