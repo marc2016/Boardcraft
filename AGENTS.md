@@ -1,0 +1,48 @@
+# Working on Boardcraft
+
+Two people work on Boardcraft, each with their own AI agent. The to-do list is kept in
+[GitHub Issues](https://github.com/marc2016/boardcraft/issues), so that everyone sees
+at once who works on what, independent of branches.
+
+## The to-do list
+
+Each task is one issue. Its state is shown by labels:
+
+| State        | How it shows                                        |
+| ------------ | --------------------------------------------------- |
+| Open         | Label `status: open`, nobody assigned               |
+| In progress  | Label `status: in progress`, the person assigned    |
+| Done         | Issue closed, normally by the pull request          |
+
+Every issue also has one area label: `area: release`, `area: board` or `area: around`.
+Bugs additionally get `bug`.
+
+## Rules for agents
+
+Follow these steps for every task that changes the code or the documentation. Skip
+them only for questions, reviews and other work that changes nothing.
+
+1. **Look before you start.** Search the open issues for the task:
+   `gh api -X GET search/issues -f q='repo:marc2016/boardcraft is:issue is:open <words>'`
+   or list them with `gh api 'repos/marc2016/boardcraft/issues?state=open&per_page=100'`.
+2. **If someone already works on it** (label `status: in progress`), stop and tell the
+   user who is assigned and which branch or pull request is linked. Do not work on it
+   in parallel unless the user says so.
+3. **If no issue exists, create one** with a short English title, a sentence or two on
+   what and why, an area label and `status: open`.
+4. **Mark it as in progress** when you start: replace `status: open` with
+   `status: in progress`, assign the user, and comment with the branch you work on.
+   ```bash
+   gh api -X DELETE 'repos/marc2016/boardcraft/issues/<n>/labels/status:%20open'
+   gh api repos/marc2016/boardcraft/issues/<n>/labels -f 'labels[]=status: in progress'
+   gh api repos/marc2016/boardcraft/issues/<n>/assignees -f 'assignees[]=<login>'
+   ```
+5. **Link the work.** Commit messages and the pull request reference the issue, and the
+   pull request says `Closes #<n>`, so that the merge closes it.
+6. **If you stop without finishing**, leave a comment with what is done and what is
+   missing, and set the label back to `status: open` if nobody continues.
+7. **New ideas** that come up along the way become new issues with `status: open`,
+   instead of being done on the side.
+
+Larger tasks are planned as an OpenSpec change in [`openspec/`](openspec/). The issue
+links to the change, and the change's proposal names the issue.

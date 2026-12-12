@@ -158,41 +158,11 @@ They live in [`openspec/`](openspec/) next to the code.
 
 ### To do
 
-Nothing on this list is planned in detail yet. The order inside a group is roughly
-the order of importance.
-
-**Before running it for a team**
-
-- [ ] Publish the first release, `v0.1.0`. Until then there is no `latest` image.
-- [x] Let an administrator disable and delete accounts.
-- [x] Let an administrator grant and revoke the administrator role.
-- [x] Transfer a board to another owner.
-- [ ] Test in Firefox and Safari. So far only Chromium has been tested.
-- [ ] A script and instructions for backing up and restoring the data.
-- [ ] Browser tests that run against the real server. The end-to-end tests use a
-      mocked API.
-
-**On the board**
-
-- [ ] Images on a board.
-- [ ] Grouping and rotating elements.
-- [ ] A history of versions of a board.
-- [ ] Duplicating a board, and templates.
-- [ ] Merging what two people type into the same text. Today one of them wins.
-- [ ] Comments and reactions.
-- [ ] Drawing arrows with the keyboard.
-
-**Around it**
-
-- [ ] Guests who join through a link without an account.
-- [ ] A dark scheme.
-- [ ] Translations. The interface is English only.
-- [ ] More than one single sign-on provider, two-factor sign-in with one-time codes,
-      and profile pictures.
-- [ ] An email when someone is added to a board.
-- [ ] Shared folders, and folders inside folders.
-- [ ] Several server instances. Today the rooms of the boards live in the memory of
-      one process.
+What is still missing is kept as
+[GitHub Issues](https://github.com/marc2016/boardcraft/issues). The labels show the
+state (`status: open`, `status: in progress`) and the area (`area: release`,
+`area: board`, `area: around`). How the two of us and our agents keep it up to date
+is described in [`AGENTS.md`](AGENTS.md).
 
 ## Try it
 
