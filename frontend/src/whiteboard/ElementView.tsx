@@ -529,11 +529,13 @@ function VideoBody({
           {title.trim() === '' ? VIDEO_PROVIDER_NAMES[provider] : title}
         </text>
       </svg>
-      <circle cx={cx} cy={cy} r={radius} fill="#000000" fillOpacity={0.6} />
-      <path
-        d={`M ${cx - radius * 0.3} ${cy - radius * 0.42} L ${cx + radius * 0.45} ${cy} L ${cx - radius * 0.3} ${cy + radius * 0.42} Z`}
-        fill="#ffffff"
-      />
+      <g data-slot="video-play">
+        <circle cx={cx} cy={cy} r={radius} fill="#000000" fillOpacity={0.6} />
+        <path
+          d={`M ${cx - radius * 0.3} ${cy - radius * 0.42} L ${cx + radius * 0.45} ${cy} L ${cx - radius * 0.3} ${cy + radius * 0.42} Z`}
+          fill="#ffffff"
+        />
+      </g>
     </>
   )
 }

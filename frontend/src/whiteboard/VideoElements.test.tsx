@@ -263,8 +263,11 @@ describe('video elements', () => {
     expect(
       screen.queryByRole('button', { name: /^Play / }),
     ).not.toBeInTheDocument()
-    // The picture still shows.
+    // The picture still shows, without the play symbol.
     expect(document.querySelector('[data-type="video"] image')).not.toBeNull()
+    expect(
+      screen.getByRole('application', { name: 'Board', hidden: true }),
+    ).toHaveAttribute('data-videos', 'off')
   })
 
   it('are not offered to viewers to add', async () => {

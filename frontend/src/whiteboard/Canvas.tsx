@@ -1759,6 +1759,8 @@ export function Canvas() {
         ref={surface}
         data-board-canvas=""
         data-tool={store.tool}
+        // Without videos, a video shows its picture and nothing that looks like it plays.
+        data-videos={store.videosEnabled ? undefined : 'off'}
         role="application"
         aria-label="Board"
         aria-describedby="board-canvas-description"

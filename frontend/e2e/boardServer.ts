@@ -50,11 +50,20 @@ interface Room {
   elements: Map<string, StoredElement>
   connections: Connection[]
   timers: Map<string, ElementTimer>
+  /** Where the videos played for everybody are, by element. */
+  videos: Map<string, Playback>
   /** Per parking lot, who is parked in it, the first first. */
   parkings: Map<string, Parked[]>
   /** How many elements were stored and how many moves were passed on. */
   stored: number
   moves: number
+}
+
+/** Where a video played for everybody is, as the real server sends it. */
+interface Playback {
+  state: 'playing' | 'paused'
+  positionMs: number
+  since: number
 }
 
 interface Parked {
@@ -90,6 +99,7 @@ export class BoardServer {
         elements: new Map(),
         connections: [],
         timers: new Map(),
+        videos: new Map(),
         parkings: new Map(),
         stored: 0,
         moves: 0,
@@ -193,6 +203,10 @@ export class BoardServer {
         elementTimers: [...room.timers].map(([element, timer]) => ({
           element,
           timer,
+        })),
+        elementVideos: [...room.videos].map(([element, playback]) => ({
+          element,
+          playback,
         })),
         parkings: [...room.parkings]
           .filter(
@@ -428,7 +442,49 @@ export class BoardServer {
       case 'timer':
         this.timerCommand(room, from, message)
         break
+      case 'video':
+        this.videoCommand(room, from, message)
+        break
     }
+  }
+
+  /** Where a video of a board is for everybody, or undefined when it does not play for everybody. */
+  playback(boardId: string, element: string): Playback | undefined {
+    return this.room(boardId).videos.get(element)
+  }
+
+  /** Commands for videos played for everybody, as the real server takes them. */
+  private videoCommand(room: Room, from: Connection, message: Message) {
+    const element = message.element as string
+    const stored = room.elements.get(element)
+    if (from.role === 'viewer') {
+      send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+      return
+    }
+    if (stored?.type !== 'video' || stored.data?.together !== true) {
+      send(from, { type: 'refused', seq: message.seq, code: 'invalid_video' })
+      return
+    }
+    const now = Date.now()
+    const playback: Playback = {
+      state:
+        message.action === 'play'
+          ? 'playing'
+          : message.action === 'pause'
+            ? 'paused'
+            : (room.videos.get(element)?.state ?? 'paused'),
+      positionMs: Number(message.at),
+      since: now,
+    }
+    room.videos.set(element, playback)
+    broadcast(room, {
+      type: 'elementVideo',
+      element,
+      by: from.person.id,
+      seq: message.seq,
+      now,
+      playback,
+    })
   }
 
   /** Commands for timer elements, as the real server takes them, without the checks of stale runs. */
@@ -685,6 +741,32 @@ export function timer(
       color: 'white',
       mode: 'countdown',
       seconds: 300,
+      ...data,
+    },
+  }
+}
+
+export function video(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'video',
+    z: 1,
+    version: 1,
+    data: {
+      x: -240,
+      y: -135,
+      w: 480,
+      h: 270,
+      provider: 'youtube',
+      video: 'dQw4w9WgXcQ',
+      hash: null,
+      start: 0,
+      title: 'A song',
+      image: null,
+      together: false,
       ...data,
     },
   }

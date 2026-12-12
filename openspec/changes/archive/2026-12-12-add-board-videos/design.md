@@ -45,7 +45,7 @@ The box keeps 16:9 when a corner is dragged (like an image at a corner); a side 
 
 1. Parse the link in the server (pure `VideoLinks.parse`, unit-tested with every accepted form): hosts `youtube.com`, `www.`/`m.`/`music.youtube.com`, `youtu.be`, `youtube-nocookie.com`, paths `watch?v=`, `shorts/`, `embed/`, `live/`; `vimeo.com/<id>`, `vimeo.com/<id>/<hash>`, `player.vimeo.com/video/<id>?h=<hash>`; start from `t=`/`start=` (`90`, `1m30s`) or Vimeo `#t=`. The browser has the same parser (`videoLinks.ts`) only to decide whether a paste is a video link; the server's result is what counts.
 2. oEmbed: `https://www.youtube.com/oembed?url=…&format=json`, `https://vimeo.com/api/oembed.json?url=…`, built from the parsed id, with Java's `HttpClient`, 5 s timeout, no redirects to other hosts. 401/403/404 → `video_unavailable`. Network error or 5xx → go on without title and picture.
-3. Picture: fetch `thumbnail_url` only if its host is `i.ytimg.com` or `i.vimeocdn.com` (no server-side request to arbitrary hosts), at most 2 MB, and store it through `BoardImages` as an uploaded image of the board (format checked by content as for uploads). For YouTube ask for `hqdefault.jpg` (always 480 × 360, letterboxed) and prefer `maxresdefault.jpg` when it exists. Without image storage the answer has `image: null`.
+3. Picture: fetch `thumbnail_url` only if its host is `i.ytimg.com` or `i.vimeocdn.com` (no server-side request to arbitrary hosts), at most 2 MB, and store it through `BoardImages` as an uploaded image of the board (format checked by content as for uploads). The picture is the one oEmbed names (for YouTube `hqdefault.jpg`, 480 × 360); the board shows it cut to fill the box. Without image storage the answer has `image: null`. The endpoints and picture hosts are settings with these defaults (`boardcraft.videos.*`), so that tests can point them at a local fake.
 
 The browser then places the element with the answer, as an ordinary `put`. A picture that is never placed is removed by the existing cleanup after a day.
 
@@ -81,7 +81,7 @@ The SVG element under it still draws the frame (title, provider, close button), 
 
 Commands are not undo steps, do not call `changed()` and are not in the outbox of `BoardSync`: one made while disconnected is dropped with a notice, as for timers. In `put`, an incoming video whose stored version had `together: true` and now has `false`, or another `provider`/`video`, drops its playback and sends `playback: null`; `delete` drops it silently. Duplicates and templates copy element data only, so copies never play.
 
-**Following:** every browser that has the board open mounts the player of a video with a playback, with the provider's controls off where the provider allows it (YouTube `controls=0`; Vimeo honours `controls=0` only for some uploader plans, otherwise its controls stay visible and local changes are corrected at once). It talks to the player through the YouTube IFrame API and Vimeo's player.js, both loaded from the provider only at that moment, behind one small `VideoPlayer` interface. Every 2 s and on each message it compares the player's time with `positionMs + (serverNow − since)` and seeks when they differ by more than 1.5 s; pause and play are applied at once. If starting with sound is blocked (`play()` rejected or YouTube stays unstarted), it mutes, starts and shows "Turn sound on". Past the video's end the player shows its end; no server state is needed for that.
+**Following:** every browser that has the board open mounts the player of a video with a playback, with the provider's controls off where the provider allows it (YouTube `controls=0`; Vimeo honours `controls=0` only for some uploader plans, otherwise its controls stay visible and local changes are corrected at once). It talks to the player through the messages both players understand (`postMessage`: YouTube's `listening`/`command`/`infoDelivery`, Vimeo's `method`/`event`), in `EmbeddedPlayer`, without loading any script of the providers into the board. Every second and on each message it compares the player's time with `positionMs + (serverNow − since)` and seeks when they differ by more than 1.5 s; pause and play are applied at once. If starting with sound is blocked (`play()` rejected or YouTube stays unstarted), it mutes, starts and shows "Turn sound on". Past the video's end the player shows its end; no server state is needed for that.
 
 **Controls:** `VideoControls`, like `TimerControls`, a row in the frame of each video played for everybody: play/pause, position bar with the time, and for everybody a local volume and mute. Editors get the active controls; viewers get only volume. Dragging the position bar sends one `seek` when let go.
 
@@ -91,7 +91,7 @@ Commands are not undo steps, do not call `changed()` and are not in the outbox o
 
 ### 6. Instance setting
 
-`InstanceSettings.videosEnabled()` reads `videos_enabled` (missing row = on) from the existing settings table, so no migration. The admin page gets a switch next to "Registration open". The session answer gets `videos: boolean`; `ElementCheck` refuses a `video` that is not yet stored on the board while it is off, `POST …/videos` answers `videos_off`, and `video` commands are refused. The web app hides the button, ignores pasted links and draws videos without a play button.
+`InstanceSettings.videosEnabled()` reads `videos_enabled` (missing row = on) from the existing settings table, so no migration. The admin page gets a switch next to "Registration open". The session answer gets `videos: boolean`; the room refuses a `video` that is not on the board yet while it is off (`videos_off`), `POST …/videos` answers `videos_off`, and `video` commands are refused. The web app hides the button, ignores pasted links and draws videos without a play button.
 
 ### 7. Toolbar and paste
 
@@ -105,7 +105,7 @@ A "Video" button sits next to "Image", with a neutral film icon from the icon se
 - [Server-side requests to providers] → only fixed hosts and paths built from checked ids, short timeout, size limit; no request to a host taken from user input.
 - [Data protection] → nothing is loaded from the provider before play; the admin switch turns videos off for instances that must not embed them at all.
 - [Iframes above the SVG catch pointer events] → frame strip for dragging, `pointer-events: none` during board gestures, minimum size.
-- [e2e tests cannot reach YouTube] → tests route the oEmbed and player hosts to local fakes; the player APIs are wrapped behind a small `VideoPlayer` interface with a fake implementation.
+- [e2e tests cannot reach YouTube] → tests route the player host to a local fake page that speaks the same messages; the server tests use a fake oEmbed server.
 
 ## Migration Plan
 
