@@ -35,7 +35,7 @@ export function ParkingLots() {
   return (
     <div
       data-slot="parking-lots"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       {lots.map((lot) => {
         const { x, y, w, h } = lot.data

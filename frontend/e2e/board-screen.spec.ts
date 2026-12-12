@@ -985,6 +985,54 @@ test.describe('drawing on the board', () => {
     await level.click()
     await expect(level).toHaveAccessibleName(/^Zoom 100 %/)
   })
+
+  test('resizing selects no text on the board, while the text of an element being edited can be selected', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'Hello world' }),
+      note('n2', { x: 240, text: 'Other note' }),
+    )
+    await openBoard(page)
+    // What Safari does despite select-none: a selection of the text on the board is begun.
+    const selectionBegun = (selector: string) =>
+      page.evaluate((selector) => {
+        const target = document.querySelector(selector)!
+        const event = new Event('selectstart', {
+          bubbles: true,
+          cancelable: true,
+        })
+        target.dispatchEvent(event)
+        return !event.defaultPrevented
+      }, selector)
+    const selected = () =>
+      page.evaluate(() => window.getSelection()?.toString() ?? '')
+
+    await clickAt(page, await centreOf(element(page, 'n1')))
+    // A selection left from before goes with the press on the handle.
+    await page.evaluate(() => {
+      const text = document.querySelector('#board-canvas-description')!
+      window.getSelection()!.selectAllChildren(text)
+    })
+    expect(await selected()).toContain('The board.')
+    const handle = await centreOf(page.locator('[data-handle="se"]'))
+    await page.mouse.move(handle.x, handle.y)
+    await page.mouse.down()
+    expect(await selected()).toBe('')
+    await page.mouse.move(handle.x + 60, handle.y + 40, { steps: 4 })
+    expect(await selectionBegun('[data-element="n2"] text')).toBe(false)
+    expect(await selectionBegun('[data-element="n1"]')).toBe(false)
+    await page.mouse.move(handle.x - 30, handle.y - 20, { steps: 4 })
+    await page.mouse.up()
+    expect(await selected()).toBe('')
+
+    const centre = await centreOf(element(page, 'n1'))
+    await page.mouse.dblclick(centre.x, centre.y)
+    await expect(textField(page)).toBeFocused()
+    expect(await selectionBegun('[aria-label="Text"]')).toBe(true)
+  })
 })
 
 test.describe('snapping and the menu of the selection', () => {

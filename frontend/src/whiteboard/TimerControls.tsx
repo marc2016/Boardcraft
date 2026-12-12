@@ -39,7 +39,7 @@ export function TimerControls() {
   return (
     <div
       data-slot="timer-controls"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       {timers.map((timer) => (
         <Controls key={timer.id} timer={timer} />
