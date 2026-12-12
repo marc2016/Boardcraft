@@ -18,6 +18,7 @@ import {
   selectedTopic,
   toggleFold,
 } from './mindmapActions'
+import { groupSelection, ungroupSelection } from './groups'
 import type { TreeKey } from './mindmap'
 import { isEditable } from './model'
 import type { BoardStore, Tool } from './store'
@@ -72,6 +73,13 @@ export function useBoardKeys(store: BoardStore) {
         } else if (key === 'a') {
           event.preventDefault()
           selectAll(store)
+        } else if (key === 'g') {
+          event.preventDefault()
+          if (event.shiftKey) {
+            ungroupSelection(store)
+          } else {
+            groupSelection(store)
+          }
         } else if (key === 'l' && event.shiftKey) {
           event.preventDefault()
           toggleLockSelection(store)

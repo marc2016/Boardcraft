@@ -12,6 +12,8 @@ import {
   mdiContentDuplicate,
   mdiDistributeHorizontalCenter,
   mdiDistributeVerticalCenter,
+  mdiGroup,
+  mdiUngroup,
   mdiLock,
   mdiLockOpenVariant,
   mdiTrashCanOutline,
@@ -45,6 +47,12 @@ import {
   type Axis,
   selectAll,
 } from './actions'
+import {
+  canGroup,
+  canUngroup,
+  groupSelection,
+  ungroupSelection,
+} from './groups'
 import { selectedLot } from './parking'
 import { useBoard } from './BoardContext'
 import { onApple } from './platform'
@@ -237,6 +245,31 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               {name}
             </Item>
           ))}
+        </>
+      )}
+      {(canGroup(store) || canUngroup(store)) && (
+        <>
+          <DropdownMenuSeparator />
+          {canGroup(store) && (
+            <Item
+              icon={mdiGroup}
+              keys={apple ? '⌘G' : 'Ctrl+G'}
+              ariaKeys={apple ? 'Meta+G' : 'Control+G'}
+              onSelect={() => groupSelection(store)}
+            >
+              Group
+            </Item>
+          )}
+          {canUngroup(store) && (
+            <Item
+              icon={mdiUngroup}
+              keys={apple ? '⇧⌘G' : 'Ctrl+Shift+G'}
+              ariaKeys={apple ? 'Meta+Shift+G' : 'Control+Shift+G'}
+              onSelect={() => ungroupSelection(store)}
+            >
+              Ungroup
+            </Item>
+          )}
         </>
       )}
       <DropdownMenuSeparator />

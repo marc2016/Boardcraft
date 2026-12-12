@@ -121,6 +121,13 @@ import {
   type SnapTarget,
 } from './snapping'
 import { togglesSelection } from './platform'
+import {
+  collapsedTo,
+  membersOf,
+  openGroup,
+  pickFor,
+  withGroups,
+} from './groups'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 import { entryBoxAt, todoFocusAt } from './todo'
@@ -166,8 +173,8 @@ type Gesture =
       startBox: Box | null
       /** The elements it can snap to, found when the drag begins. */
       targets: SnapTarget[]
-      /** Pressed without dragging on one of several selected elements: only it stays selected. */
-      collapse: string | null
+      /** Pressed without dragging on one of several selected elements: only it (or its group) stays selected. */
+      collapse: readonly string[] | null
     }
   | {
       kind: 'resize'
@@ -1033,7 +1040,7 @@ export function Canvas() {
       return
     }
     if (!store.selection.includes(hit.id)) {
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
     }
     store.openMenu({ x: event.clientX, y: event.clientY })
   }
@@ -1122,22 +1129,21 @@ export function Canvas() {
     }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
       return { kind: 'marquee', start: point, base: [], locked: hit.id }
     }
     if (adding) {
-      store.select(
-        store.selection.includes(hit.id)
-          ? store.selection.filter((id) => id !== hit.id)
-          : [...store.selection, hit.id],
-      )
+      // A group comes and goes as a whole, unless it is open.
+      store.select(pickFor(store, hit.id, true))
       return { kind: 'none' }
     }
-    let collapse: string | null = strokeOfSelectedNote
+    let collapse: readonly string[] | null =
+      strokeOfSelectedNote !== null ? [strokeOfSelectedNote] : null
     if (!store.selection.includes(hit.id)) {
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
     } else if (store.selection.length > 1) {
-      collapse = hit.id
+      // A second click on a selected group opens it at the element.
+      collapse = collapsedTo(store, hit.id)
     }
     if (!store.canEdit && strokeOfSelectedNote !== null) {
       store.select([strokeOfSelectedNote])
@@ -1463,7 +1469,8 @@ export function Canvas() {
               intersects(boundsOf(element, store.scene), box),
           )
           .map((element) => element.id)
-        store.select([...new Set([...current.base, ...inside])])
+        // Whatever the frame touches of a group brings the whole group.
+        store.select(withGroups(store, [...current.base, ...inside]))
         break
       }
       case 'shape': {
@@ -1604,7 +1611,7 @@ export function Canvas() {
         } else if (finger && doubleTapped(screen, point)) {
           break
         } else if (current.collapse !== null) {
-          store.select([current.collapse])
+          store.select(current.collapse)
         }
         break
       case 'resize':
@@ -1808,6 +1815,19 @@ export function Canvas() {
           : 'crosshair'
   const selectionBox =
     selection.box !== null ? store.boxToScreen(selection.box) : null
+  // The group a member was picked in shows where it ends.
+  const openedGroup = openGroup(store)
+  const openGroupBounds =
+    openedGroup === null
+      ? null
+      : union(
+          membersOf(store.all(), openedGroup).flatMap((id) => {
+            const member = store.get(id)
+            return member === undefined ? [] : [boundsOf(member, store.scene)]
+          }),
+        )
+  const openGroupBox =
+    openGroupBounds !== null ? store.boxToScreen(openGroupBounds) : null
   const targetElement = target !== null ? store.get(target) : undefined
   const keyboardFocus =
     store.keyboardFocus !== null ? store.get(store.keyboardFocus) : undefined
@@ -2036,6 +2056,20 @@ export function Canvas() {
                   />
                 )
               })}
+            {openGroupBox !== null && (
+              <rect
+                data-slot="open-group"
+                x={openGroupBox.x - 8}
+                y={openGroupBox.y - 8}
+                width={openGroupBox.w + 16}
+                height={openGroupBox.h + 16}
+                rx={6}
+                fill="none"
+                className="stroke-primary/60"
+                strokeWidth={1}
+                strokeDasharray="4 4"
+              />
+            )}
             {selection.line === null && selectionBox !== null && (
               <rect
                 data-slot="selection-frame"

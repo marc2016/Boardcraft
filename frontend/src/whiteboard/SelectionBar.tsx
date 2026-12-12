@@ -9,7 +9,9 @@ import {
   mdiEyeOffOutline,
   mdiEyeOutline,
   mdiFormatSize,
+  mdiGroup,
   mdiLock,
+  mdiUngroup,
   mdiLockOpenVariant,
   mdiPaletteOutline,
   mdiPlus,
@@ -20,6 +22,12 @@ import {
   mdiTrashCanOutline,
 } from '@mdi/js'
 
+import {
+  canGroup,
+  canUngroup,
+  groupSelection,
+  ungroupSelection,
+} from './groups'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -303,6 +311,20 @@ export function SelectionBar() {
       )}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
+      {canGroup(store) && (
+        <IconButton
+          icon={mdiGroup}
+          name="Group"
+          onClick={() => groupSelection(store)}
+        />
+      )}
+      {canUngroup(store) && (
+        <IconButton
+          icon={mdiUngroup}
+          name="Ungroup"
+          onClick={() => ungroupSelection(store)}
+        />
+      )}
       <IconButton
         icon={locked ? mdiLockOpenVariant : mdiLock}
         name={locked ? 'Unlock' : 'Lock'}

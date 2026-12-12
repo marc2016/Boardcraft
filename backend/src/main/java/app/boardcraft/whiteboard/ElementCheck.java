@@ -100,6 +100,9 @@ final class ElementCheck {
     /** The order of a topic among its siblings: any finite number within this range. */
     private static final double MAX_ORDER = 1e15;
 
+    /** The types that can be turned; the angle is in degrees, clockwise. */
+    private static final Set<String> ROTATABLE = Set.of("note", "shape", "text", "icon", "emoji", "image");
+
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     /**
@@ -146,6 +149,23 @@ final class ElementCheck {
         if (locked != null && locked.isBoolean() && locked.booleanValue()) {
             // Every type can be locked; only true is kept, so that an unlocked element carries no field.
             clean.put("locked", true);
+        }
+        UUID group = optionalId(data.get("group"));
+        if (group != null) {
+            // Every type can be grouped; the members share the id.
+            clean.put("group", group.toString());
+        }
+        JsonNode rotation = data.get("rotation");
+        if (ROTATABLE.contains(type) && rotation != null && rotation.isNumber()
+                && Double.isFinite(rotation.doubleValue())) {
+            double degrees = rotation.doubleValue() % 360;
+            if (degrees < 0) {
+                degrees += 360;
+            }
+            // Upright elements carry no field.
+            if (degrees != 0 && degrees < 360) {
+                clean.put("rotation", degrees);
+            }
         }
         JsonNode restore = element.get("restore");
         UUID copyOf = type.equals("note") ? optionalId(element.get("copyOf")) : null;
