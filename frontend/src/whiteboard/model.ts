@@ -528,7 +528,10 @@ export function isAttachable(
 
 export type Background = 'grid' | 'plain'
 
-export const NOTE_SIZE = 168
+/** The side of a new sticky note until an administrator sets another one: six steps of the grid. */
+export const DEFAULT_NOTE_SIZE = 144
+/** The sides of new sticky notes an administrator can choose from, in steps of the grid. */
+export const NOTE_SIZE_RANGE = { min: 96, max: 288, step: 24 } as const
 export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   rectangle: { w: 176, h: 104 },
   ellipse: { w: 160, h: 112 },

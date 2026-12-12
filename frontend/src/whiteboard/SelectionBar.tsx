@@ -10,6 +10,7 @@ import {
   mdiFormatSize,
   mdiPaletteOutline,
   mdiPlus,
+  mdiResize,
   mdiSelectionMultiple,
   mdiTextBoxEditOutline,
   mdiTrashCanOutline,
@@ -34,6 +35,7 @@ import {
   bringToFront,
   colorSelection,
   cycleTextSize,
+  defaultNoteSize,
   setDoneHidden,
   deleteSelection,
   duplicateSelection,
@@ -250,6 +252,13 @@ export function SelectionBar() {
           icon={allDoneHidden ? mdiEyeOutline : mdiEyeOffOutline}
           name={allDoneHidden ? 'Show done' : 'Hide done'}
           onClick={() => setDoneHidden(store, !allDoneHidden)}
+        />
+      )}
+      {selected.every((element) => element.type === 'note') && (
+        <IconButton
+          icon={mdiResize}
+          name="Default size"
+          onClick={() => defaultNoteSize(store)}
         />
       )}
       {note !== null && <ReactMenu store={store} note={note.id} />}

@@ -379,16 +379,21 @@ export function deleteAccount(accountId: string, boards?: OwnedBoardsChoice) {
   )
 }
 
+export interface InstanceSettings {
+  registrationOpen: boolean
+  /** The side of a new sticky note, in board units. */
+  noteSize: number
+}
+
 export function fetchInstanceSettings(signal?: AbortSignal) {
-  return request<{ registrationOpen: boolean }>('GET', '/api/admin/settings', {
+  return request<InstanceSettings>('GET', '/api/admin/settings', {
     signal,
   })
 }
 
-export function updateInstanceSettings(settings: {
-  registrationOpen: boolean
-}) {
-  return request<{ registrationOpen: boolean }>('PUT', '/api/admin/settings', {
+/** Changes the settings named; the others stay as they are. */
+export function updateInstanceSettings(settings: Partial<InstanceSettings>) {
+  return request<InstanceSettings>('PUT', '/api/admin/settings', {
     body: settings,
   })
 }
@@ -471,6 +476,8 @@ export interface BoardDetails extends Board {
   members: Member[]
   /** Null for everybody but the owner. */
   inviteLinks: InviteLink[] | null
+  /** The side of a new sticky note on this instance; missing from an older server. */
+  noteSize?: number
 }
 
 /** What an invite link stands for, and what the person already is on that board. */

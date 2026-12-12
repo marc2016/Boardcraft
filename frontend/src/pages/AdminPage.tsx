@@ -36,6 +36,7 @@ import {
 import { describeError } from '@/lib/errors'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
+import { DEFAULT_NOTE_SIZE, NOTE_SIZE_RANGE } from '@/whiteboard/model'
 
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
@@ -51,6 +52,7 @@ export default function AdminPage() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Administration</h1>
       <RegistrationSection />
+      <StickyNotesSection />
       <AccountsSection />
     </div>
   )
@@ -113,6 +115,106 @@ function RegistrationSection() {
           />
         </div>
       </div>
+    </SettingsSection>
+  )
+}
+
+function StickyNotesSection() {
+  const { pending, error, setError, run } = useAction()
+  const [stored, setStored] = useState<number | null>(null)
+  const [size, setSize] = useState(String(DEFAULT_NOTE_SIZE))
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => {
+        setStored(settings.noteSize)
+        setSize(String(settings.noteSize))
+      })
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  const { min, max, step } = NOTE_SIZE_RANGE
+  const value = Number(size)
+  const valid =
+    size !== '' &&
+    Number.isInteger(value) &&
+    value >= min &&
+    value <= max &&
+    value % step === 0
+
+  function save(event: React.FormEvent) {
+    event.preventDefault()
+    if (!valid) {
+      return
+    }
+    void run(async () => {
+      const settings = await updateInstanceSettings({ noteSize: value })
+      setStored(settings.noteSize)
+      setSize(String(settings.noteSize))
+      setSaved(true)
+    })
+  }
+
+  return (
+    <SettingsSection
+      title="Sticky notes"
+      description="How big new sticky notes are on every board of this instance."
+    >
+      <form className="grid gap-3" onSubmit={save}>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="grid gap-1">
+          <label htmlFor="note-size" className="text-sm font-medium">
+            Size of new sticky notes
+          </label>
+          <p
+            id="note-size-description"
+            className="text-sm text-muted-foreground"
+          >
+            The side of a new note in board units, from {min} to {max} in steps
+            of {step}, the grid of the board. It applies to new notes the next
+            time a board is opened; notes already on a board keep their size. A
+            person who resized a note gets that size for new notes on their
+            device instead.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Input
+            id="note-size"
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            step={step}
+            value={size}
+            disabled={stored === null || pending}
+            aria-describedby="note-size-description"
+            aria-invalid={!valid}
+            className="w-28"
+            onChange={(event) => {
+              setSize(event.currentTarget.value)
+              setSaved(false)
+            }}
+          />
+          <Button
+            type="submit"
+            disabled={!valid || stored === null || pending || value === stored}
+          >
+            Save
+          </Button>
+          {saved && value === stored && (
+            <span role="status" className="text-sm text-muted-foreground">
+              Saved
+            </span>
+          )}
+        </div>
+      </form>
     </SettingsSection>
   )
 }

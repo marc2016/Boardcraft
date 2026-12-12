@@ -267,7 +267,7 @@ describe('creating elements', () => {
     expect(boardServer.live()).toMatchObject([
       {
         type: 'note',
-        data: { color: 'pink', text: 'Hello', x: 4, y: -68, w: 168, h: 168 },
+        data: { color: 'pink', text: 'Hello', x: 16, y: -56, w: 144, h: 144 },
       },
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -313,7 +313,7 @@ describe('creating elements', () => {
     expect(document.querySelector('[data-slot="drag-ghost"]')).toBeNull()
     await waitFor(() =>
       expect(boardServer.live()).toMatchObject([
-        { type: 'note', data: { color: 'green', x: 116, y: -184 } },
+        { type: 'note', data: { color: 'green', x: 128, y: -172 } },
       ]),
     )
   })
@@ -612,6 +612,7 @@ describe('editing elements', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual([
       'Colour',
+      'Default size',
       'React',
       'Duplicate',
       'Bring to front',
@@ -2729,7 +2730,7 @@ describe('snapping', () => {
     await openBoard()
 
     key('n')
-    // Centred on board (10, 20), the note's corner would lie at (-74, -64).
+    // Centred on board (10, 20), the note's corner would lie at (-62, -52).
     click(CENTER.x + 10, CENTER.y + 20)
     fireEvent.blur(await screen.findByRole('textbox'))
     key('s')
@@ -2740,7 +2741,7 @@ describe('snapping', () => {
     fireEvent.blur(screen.getByRole('textbox'))
 
     const [placedNote, placedShape, placedText] = boardServer.live()
-    expect(placedNote.data).toMatchObject({ x: -72, y: -72 })
+    expect(placedNote.data).toMatchObject({ x: -72, y: -48 })
     // A rectangle of 176 by 104 centred on (400, 5) would start at (312, -47).
     expect(placedShape.data).toMatchObject({ x: 312, y: -48 })
     expect(placedText.data).toMatchObject({ x: -288, y: 144 })
