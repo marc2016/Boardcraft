@@ -8,12 +8,15 @@ import { addChild, addSibling } from './mindmapActions'
 import {
   INK_COLORS,
   TEXT_COLOR,
+  INBOX_LABEL_MAX,
   PARKING_LABEL_MAX,
   hasText,
+  isLabelled,
   shapeTextColor,
-  type ParkingElement,
+  type LabelledElement,
   type TextBoxElement,
 } from './model'
+import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
@@ -24,7 +27,7 @@ import { FONT_FAMILY, LINE_HEIGHT } from './text'
 export function TextEditor({ onDone }: { onDone: () => void }) {
   const { store } = useBoard()
   const element = store.editing !== null ? store.get(store.editing) : undefined
-  if (element?.type === 'parking') {
+  if (isLabelled(element)) {
     return <LabelField key={element.id} element={element} onDone={onDone} />
   }
   if (element === undefined || !hasText(element)) {
@@ -116,12 +119,12 @@ function Field({
   )
 }
 
-/** The one-line field over the label of a parking lot while it is typed. */
+/** The one-line field over the label of a parking lot or a note inbox while it is typed. */
 function LabelField({
   element,
   onDone,
 }: {
-  element: ParkingElement
+  element: LabelledElement
   onDone: () => void
 }) {
   const { store } = useBoard()
@@ -134,7 +137,8 @@ function LabelField({
   }, [])
 
   const { zoom } = store.view
-  const box = labelBox(element)
+  const inbox = element.type === 'inbox'
+  const box = inbox ? inboxLabelBox(element) : labelBox(element)
   const origin = store.toScreen({ x: box.x, y: box.y })
 
   return (
@@ -142,7 +146,7 @@ function LabelField({
       ref={field}
       aria-label="Label"
       value={element.data.label}
-      maxLength={PARKING_LABEL_MAX}
+      maxLength={inbox ? INBOX_LABEL_MAX : PARKING_LABEL_MAX}
       spellCheck={false}
       onChange={(event) => typeLabel(store, event.target.value)}
       onBlur={() => store.stopEditing()}
@@ -161,7 +165,7 @@ function LabelField({
         width: box.w * zoom,
         height: box.h * zoom,
         fontFamily: FONT_FAMILY,
-        fontSize: PARKING_LABEL_SIZE * zoom,
+        fontSize: (inbox ? INBOX_LABEL_SIZE : PARKING_LABEL_SIZE) * zoom,
         fontWeight: 600,
         color: TEXT_COLOR,
       }}

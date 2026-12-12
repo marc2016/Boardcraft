@@ -25,7 +25,9 @@ import {
   ICON_SIZE,
   NOTE_SIZE,
   OPPOSITE,
+  INBOX_LABEL_MAX,
   PARKING_LABEL_MAX,
+  isLabelled,
   PARKING_SIZE,
   SHAPE_SIZE,
   TEXT_WIDTH,
@@ -74,6 +76,7 @@ import {
 import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
 import { copiedTopics, relayoutAround, typeTopicText } from './mindmapActions'
 import { newParking } from './parking'
+import { INBOX_SIZE, newInbox } from './inbox'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
@@ -348,6 +351,23 @@ export function placeNote(
   if (from === 'board') {
     store.startEditing(note.id)
   }
+}
+
+/** Puts a closed note inbox of the standard size on the board, its middle at the point. */
+export function placeInbox(store: BoardStore, center: Point, snap?: PlaceSnap) {
+  if (!store.canEdit) {
+    return
+  }
+  const inbox = newInbox(
+    cornerAt(
+      { x: center.x - INBOX_SIZE.w / 2, y: center.y - INBOX_SIZE.h / 2 },
+      snap,
+    ),
+    store.top(),
+  )
+  store.run(() => store.set(inbox))
+  store.select([inbox.id])
+  store.setTool('select')
 }
 
 /** Puts a parking lot of the standard size on the board, its middle at the point. */
@@ -1094,19 +1114,20 @@ export function toggleLockSelection(store: BoardStore) {
 }
 
 /** Sets the text of the element that is open for typing. */
-/** The label of the parking lot being edited, as typed: one line, cut at the longest label. */
+/** The label of the parking lot or inbox being edited, as typed: one line, cut at the longest label. */
 export function typeLabel(store: BoardStore, label: string) {
   const element = store.editing !== null ? store.get(store.editing) : undefined
-  if (element?.type !== 'parking') {
+  if (!isLabelled(element)) {
     return
   }
+  const most = element.type === 'inbox' ? INBOX_LABEL_MAX : PARKING_LABEL_MAX
   store.set({
     ...element,
     data: {
       ...element.data,
-      label: label.replace(/[\r\n]+/g, ' ').slice(0, PARKING_LABEL_MAX),
+      label: label.replace(/[\r\n]+/g, ' ').slice(0, most),
     },
-  })
+  } as BoardElement)
 }
 
 export function typeText(store: BoardStore, text: string) {
