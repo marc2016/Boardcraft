@@ -10,7 +10,7 @@ With a mouse or trackpad, a selected topic of a mind map offers no visible way t
 
 - A selected topic shows its buttons to add a child and, except on the centre, a sibling for every kind of pointer, not only after touch input.
 - Each add button names its action and key in a tooltip ("Add a subtopic (Tab)", "Add a topic below (Enter)").
-- Touch keeps its 44 px reach; nothing else of the map changes.
+- With a mouse the buttons are small and discreet; touch keeps its larger buttons and 44 px reach.
 
 ## Capabilities
 
@@ -22,6 +22,6 @@ With a mouse or trackpad, a selected topic of a mind map offers no visible way t
 
 ## Impact
 
-- `frontend/src/whiteboard/mindmapControls.ts`: `topicControls` no longer takes `touch`.
+- `frontend/src/whiteboard/mindmapControls.ts`: `topicControls` shows the add buttons always; `touch` only sets their size.
 - `frontend/src/whiteboard/Canvas.tsx`, `MindMapLayer.tsx`: the option goes, the controls get a title.
 - Tests: unit test in `mindmap.test.ts` or `mindmapActions.test.ts`, e2e in `e2e/mindmap.spec.ts`.

@@ -127,7 +127,9 @@ export function TopicControls({
               y={y}
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={control.kind === 'fold' ? 11 : 18}
+              fontSize={
+                control.kind === 'fold' ? 11 : Math.round(control.radius * 1.5)
+              }
               fontWeight={600}
               fill={
                 control.kind === 'fold' && control.count !== undefined

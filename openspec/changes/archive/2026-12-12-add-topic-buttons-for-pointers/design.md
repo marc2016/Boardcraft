@@ -5,7 +5,7 @@
 ## Decisions
 
 - Drop the `touch` condition: the buttons show on the one selected topic for every pointer. Pressing them already works for a mouse in `pressControl`; the reach is the button's radius.
-- Keep size and place: the buttons are 28 px across, which suits a mouse, and a finger keeps its larger reach.
+- Small for a mouse, as Marc asked: 16 px across, just beyond the fold button. After a finger they keep their 28 px size and place; the last pointer type decides.
 - Each add button gets an SVG `<title>` naming the action and its key, so that hovering teaches the keyboard.
 - Add a new requirement instead of modifying "Mind maps with a finger", which the change for #118 modifies.
 

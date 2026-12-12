@@ -15,14 +15,14 @@ function trip(): TopicElement[] {
   ]
 }
 
-function controls(selected: string | undefined, canEdit = true) {
+function controls(selected: string | undefined, canEdit = true, touch = false) {
   const topics = trip()
   return topicControls(
     forestOf(topics),
     (id) => topics.find((one) => one.id === id),
     () => true,
     (point) => point,
-    { canEdit, selected },
+    { canEdit, selected, touch },
   )
 }
 
@@ -33,6 +33,13 @@ describe('the controls on topics', () => {
       ['child', 'pasta'],
       ['sibling', 'pasta'],
     ])
+  })
+
+  it('are small for a mouse and large for a finger', () => {
+    const child = (touch: boolean) =>
+      controls('pasta', true, touch).find((one) => one.kind === 'child')!
+    expect(child(false).radius).toBe(8)
+    expect(child(true).radius).toBe(14)
   })
 
   it('offer only a child on the centre', () => {

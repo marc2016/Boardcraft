@@ -64,18 +64,21 @@ const FOLD_RADIUS = 7
 const FOLDED_RADIUS = 10
 const ADD_OFFSET = 34
 const ADD_RADIUS = 14
+/** With a mouse, pen or trackpad the buttons to add topics are small, just beyond the fold button. */
+const SMALL_ADD_OFFSET = 30
+const SMALL_ADD_RADIUS = 8
 
 /**
  * The controls shown on topics: a fold button on every shown topic with
  * children apart from centres, and, for editors, buttons to add a child and a
- * sibling on the one selected topic, for a mouse as for a finger.
+ * sibling on the one selected topic: small for a mouse, large with `touch`.
  */
 export function topicControls(
   forest: Forest,
   shown: Scene,
   visible: (id: string) => boolean,
   toScreen: (point: Point) => Point,
-  options: { canEdit: boolean; selected: string | undefined },
+  options: { canEdit: boolean; selected: string | undefined; touch?: boolean },
 ): TopicControl[] {
   const controls: TopicControl[] = []
   for (const node of forest.values()) {
@@ -122,15 +125,17 @@ export function topicControls(
     const { x, y, w, h } = topic.data
     const side = selected.side ?? 'right'
     const color = branchStroke(topicColor(forest, topic.id))
+    const offset = options.touch ? ADD_OFFSET : SMALL_ADD_OFFSET
+    const addRadius = options.touch ? ADD_RADIUS : SMALL_ADD_RADIUS
     const middle = toScreen({ x: side === 'right' ? x + w : x, y: y + h / 2 })
     controls.push({
       kind: 'child',
       topic: topic.id,
       at: {
-        x: middle.x + (side === 'right' ? 1 : -1) * ADD_OFFSET,
+        x: middle.x + (side === 'right' ? 1 : -1) * offset,
         y: middle.y,
       },
-      radius: ADD_RADIUS,
+      radius: addRadius,
       color,
     })
     if (selected.parent !== undefined) {
@@ -138,8 +143,8 @@ export function topicControls(
       controls.push({
         kind: 'sibling',
         topic: topic.id,
-        at: { x: bottom.x, y: bottom.y + ADD_OFFSET - 8 },
-        radius: ADD_RADIUS,
+        at: { x: bottom.x, y: bottom.y + offset - 8 },
+        radius: addRadius,
         color,
       })
     }
