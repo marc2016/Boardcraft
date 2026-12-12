@@ -400,6 +400,7 @@ function LeavingView({
 export function Canvas() {
   const { store, sync } = useBoard()
   const surface = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
@@ -868,6 +869,19 @@ export function Canvas() {
     return () => element.removeEventListener('wheel', onWheel)
   }, [store])
 
+  // Safari starts a text selection on a press despite select-none, on the text drawn on the board and on the layers
+  // above it, and shows it until the drag is over. The board never selects text: only the editors may.
+  useEffect(() => {
+    const element = root.current!
+    const stop = (event: Event) => {
+      if (!isTyping(event.target)) {
+        event.preventDefault()
+      }
+    }
+    element.addEventListener('selectstart', stop)
+    return () => element.removeEventListener('selectstart', stop)
+  }, [])
+
   // Safari zooms the page with two fingers even where touch-action forbids it, through its own
   // gesture events, so they are always cancelled. A pinch on a Mac trackpad comes only as these
   // events in Safari (other browsers send it as a wheel with Ctrl), so they zoom the board at the
@@ -1130,6 +1144,8 @@ export function Canvas() {
     // Whatever was being typed is finished before anything else happens.
     surface.current!.focus({ preventScroll: true })
     store.stopEditing()
+    // A selection left from before, also outside the board, would only flicker while the pointer moves.
+    window.getSelection()?.removeAllRanges()
     // The pointer takes over from the keys.
     store.setKeyboardFocus(null)
     const screen = at(event)
@@ -1815,7 +1831,7 @@ export function Canvas() {
   })
 
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div ref={root} className="absolute inset-0 overflow-hidden">
       {binShown && <Bin ref={bin} open={overBin} />}
       <div
         ref={surface}
@@ -2218,4 +2234,19 @@ function GhostOutline({
 /** One decimal is finer than any screen shows and keeps strokes short to send. */
 function round(value: number): number {
   return Math.round(value * 10) / 10
+}
+
+/** Whether an event comes from a field where text is typed, whose text may be selected. */
+function isTyping(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  return (
+    element?.closest(
+      'input, textarea, [contenteditable]:not([contenteditable="false"])',
+    ) != null
+  )
 }
