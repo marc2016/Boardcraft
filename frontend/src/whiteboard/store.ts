@@ -54,6 +54,7 @@ import {
 } from './emojiChoice'
 import { readNoteStyle, storeNoteStyle, type Size } from './noteStyle'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
+import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import {
@@ -246,6 +247,8 @@ export class BoardStore {
   lineStyle: LineStyle = readLineStyle()
   /** The colour and width of the next stroke, as the person chose them last on this device. */
   penStyle: PenStyle = readPenStyle()
+  /** Whether a stylus was used on this device, and whether then only it draws. */
+  stylus: StylusSetting = readStylus()
   /** The icon the next click places, chosen in the picker; null before a choice. */
   iconName: string | null = null
   /** The colour of the next icon and the icons used last, as the device remembers them. */
@@ -1256,6 +1259,19 @@ export class BoardStore {
 
   setShapeKind(kind: ShapeKind) {
     this.shapeKind = kind
+    this.notify()
+  }
+
+  setStylus(change: Partial<StylusSetting>) {
+    const next = { ...this.stylus, ...change }
+    if (
+      next.seen === this.stylus.seen &&
+      next.onlyStylus === this.stylus.onlyStylus
+    ) {
+      return
+    }
+    this.stylus = next
+    storeStylus(next)
     this.notify()
   }
 
