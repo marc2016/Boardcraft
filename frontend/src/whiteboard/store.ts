@@ -51,6 +51,7 @@ import {
   type PickerTab,
   type SkinTone,
 } from './emojiChoice'
+import { readNoteStyle, storeNoteStyle } from './noteStyle'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import {
@@ -232,7 +233,8 @@ export class BoardStore {
   selection: readonly string[] = []
   view: View = { x: 0, y: 0, zoom: 1 }
   tool: Tool = 'select'
-  noteColor: NoteColor = 'yellow'
+  /** The colour of the next sticky note, as the person chose it last on this device. */
+  noteColor: NoteColor = readNoteStyle().color
   shapeKind: ShapeKind = 'rectangle'
   /** The heads, style, width and form of the next line, as the person chose them last on this device. */
   lineStyle: LineStyle = readLineStyle()
@@ -1134,6 +1136,7 @@ export class BoardStore {
 
   setNoteColor(color: NoteColor) {
     this.noteColor = color
+    storeNoteStyle({ color })
     this.notify()
   }
 

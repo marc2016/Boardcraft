@@ -257,6 +257,34 @@ test.describe('toolbar', () => {
     )
   })
 
+  test('the colour of the next note is kept on the device across a reload', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const flyout = page.getByRole('group', {
+      name: 'Colour of the sticky note',
+    })
+    await tool(page, 'Sticky note').click()
+    await expect(
+      flyout.getByRole('button', { name: 'Yellow' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await flyout.getByRole('button', { name: 'Blue' }).click()
+
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    await expect(flyout.getByRole('button', { name: 'Blue' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await clickAt(page, { x: 400, y: 300 })
+    const placed = elements(page, 'note')
+    await expect(placed).toHaveCount(1)
+    await expect(placed.locator('.note-paper')).toHaveAttribute(
+      'fill',
+      '#bfdbfe',
+    )
+  })
+
   test('the flyout stays open while several notes are dragged out, until it is closed', async ({
     page,
   }) => {
