@@ -279,7 +279,7 @@ test.describe('toolbar', () => {
     await clickAt(page, { x: 400, y: 300 })
     const placed = elements(page, 'note')
     await expect(placed).toHaveCount(1)
-    await expect(placed.locator('rect').last()).toHaveAttribute(
+    await expect(placed.locator('.note-paper')).toHaveAttribute(
       'fill',
       '#bfdbfe',
     )
