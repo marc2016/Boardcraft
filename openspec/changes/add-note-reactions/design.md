@@ -32,7 +32,8 @@ Names of people come from `accounts.display_name`; the presence list only knows 
 CREATE TABLE element_reactions (
     board_id   uuid        NOT NULL,
     element_id uuid        NOT NULL,
-    emoji      text        NOT NULL CHECK (emoji IN ('👍','👎','❤️','🎉','😄','🤔')),
+    emoji      text        NOT NULL
+        CHECK (emoji IN ('thumbs-up', 'thumbs-down', 'heart', 'party', 'laugh', 'thinking')),
     account_id uuid        NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
     created_at timestamptz NOT NULL,
     PRIMARY KEY (board_id, element_id, emoji, account_id),
@@ -40,7 +41,7 @@ CREATE TABLE element_reactions (
 );
 ```
 
-The note's row is not touched by a reaction. Reactions are a set: adding is `INSERT … ON CONFLICT DO NOTHING`, taking back is a `DELETE` of one row. Concurrent reactions from different people are different rows and cannot overwrite each other, and a repeated message changes nothing.
+The emoji are stored and sent by name, not as characters: ❤️ is two code points, and a name cannot be spelled two ways. The browser maps the names to the characters. The note's row is not touched by a reaction. Reactions are a set: adding is `INSERT … ON CONFLICT DO NOTHING`, taking back is a `DELETE` of one row. Concurrent reactions from different people are different rows and cannot overwrite each other, and a repeated message changes nothing.
 
 *Alternative:* a `reactions` map inside the note's `data`. Rejected: the element is last-writer-wins, so two votes at the same moment would lose one, and a reaction would raise the note's version and be held back while somebody drags it. It would also make viewers send `put`, which would have to be opened up and then narrowed again.
 
@@ -51,12 +52,14 @@ A deleted note keeps its row as a tombstone, so its reactions stay in the table 
 | Direction | Message | Meaning |
 | --- | --- | --- |
 | browser → server | `{type: "react", seq, element, emoji, on}` | Give (`on: true`) or take back (`on: false`) one's own reaction |
-| server → all | `{type: "reactions", by, seq?, element, emoji, people: [{id, name}]}` | The complete list of people behind this emoji on this note, after the change |
+| server → all | `{type: "reactions", by, seq?, reactions: [{element, emoji, people: [{accountId, name}]}]}` | For each (note, emoji) named, the complete list of people behind it, after the change |
 | server → browser | `init.reactions: [{element, emoji, people}]` | All reactions of live notes when connecting |
 
 The server answers with the complete list for one (note, emoji), not with a delta. A browser that missed or reordered a message still ends with the right state, and the echo to the sender with its `seq` takes the entry out of the outbox like an element echo does. The sender is told even when nothing changed.
 
-`react` is allowed for every role. The server checks: the emoji is one of the six; the element is in `room.live` and its type is `note`. Anything else is answered with `refused` and the code `invalid_reaction`; a deleted note answers `gone` without storing anything. The work happens inside `synchronized (room)` like `put` and `delete`, so a reaction and a deletion of the same note are ordered.
+`react` is allowed for every role. The server checks: the emoji is one of the six; the element is in `room.live` and its type is `note`. Anything else is answered with `refused` and the code `invalid_reaction`, which makes the browser connect again and take the server's state. A reaction to a note that is gone stores nothing and is answered to the sender alone with an empty list for that note, so that the outbox entry settles without a reconnect.
+
+A note that comes onto the board through a `put`, new or restored from its tombstone, brings its reactions: after the `elements` message the server sends one `reactions` message with everything stored for these notes. This covers a duplicate as well as undoing a deletion for people who opened the board after the deletion. The work happens inside `synchronized (room)` like `put` and `delete`, so a reaction and a deletion of the same note are ordered.
 
 ### Copying reactions with a duplicate
 
@@ -74,12 +77,15 @@ The person's own reaction is shown at once (optimistic) and corrected by the ser
 
 ### Where the chips sit and how one reacts
 
-The chips are drawn by `ElementView` as part of the note, in board units, starting at the note's bottom-left corner and half overlapping the bottom edge, so that they move and zoom with it. They wrap to a second row when the note is narrow. They are not part of the note's bounds for selection or docking, so moving, resizing and docking points behave as before.
+The chips are buttons in an HTML layer above the canvas (`ReactionChips`), next to the remote pointers, not part of the SVG. Each note's row of chips is placed at the note's bottom-left corner with a CSS transform of the view, so that it moves and zooms with the note, half overlapping the bottom edge, and wraps to a further row when the note is narrow. HTML buttons give focus, hover, long press and the names popup without hit testing of their own in `Canvas`; a press on a chip does not start a gesture on the board. The chips are not part of the note's bounds for selection or docking, so moving, resizing and docking points behave as before. While an editor has the note selected, its chips move down by 30 screen pixels, below the bottom handle and docking point, so that these stay free to grab.
+
+*Alternative:* drawing the chips in `ElementView` inside the SVG, where they would lie in the note's own place in the order. Rejected for now: buttons inside the SVG need their own hit testing and focus handling. The cost: chips lie above every element, also above a note that covers their own.
 
 To react: the bar at the selection gets a "React" button (smiley icon) when exactly one sticky note is selected; it opens a row of the six emoji. Viewers can select a single note for this, but get no handles, docking points or other buttons. A chip is a button of its own: a click toggles one's own reaction with that emoji, hover shows the names after 300 ms, a long press of 500 ms on touch shows them without toggling. The chip holding the person's own reaction has a ring in the person's colour.
 
 ## Risks / Trade-offs
 
+- [Chips lie above all elements, also above a note that lies on their own] → Accepted for now; notes rarely overlap at their bottom edge, and the chips stay small.
 - [Selecting notes as a viewer could be read as being allowed to change them] → Viewers' selection shows no handles and no bar except "React"; the server refuses their `put` and `delete` as before.
 - [A note with many reactions gets crowded] → Six emoji at most, counts instead of avatars, names only on hover.
 - [Emoji look different on each system] → Accepted. The emoji are stored as text; no image font is added.

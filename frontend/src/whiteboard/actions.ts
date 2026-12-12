@@ -299,6 +299,13 @@ export function duplicateSelection(store: BoardStore) {
         }
       : copy
   })
+  // A copied note takes its reactions along. The server copies them; until it
+  // says so, they are shown here.
+  originals.forEach((element) => {
+    if (element.type === 'note') {
+      store.copiedNote(element.id, ids.get(element.id)!)
+    }
+  })
   store.run(() => copies.forEach((copy) => store.set(copy)))
   store.select(copies.map((copy) => copy.id))
 }

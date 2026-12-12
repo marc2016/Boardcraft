@@ -58,6 +58,7 @@ import {
   type PenElement,
   type Side,
 } from './model'
+import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
@@ -1157,6 +1158,7 @@ export function Canvas() {
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
+      <ReactionChips />
       <RemoteCursors />
     </div>
   )

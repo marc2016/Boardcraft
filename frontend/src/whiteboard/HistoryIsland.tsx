@@ -23,7 +23,7 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
       data-place={atTheTop ? 'top' : 'bottom'}
       className={cn('left-3', atTheTop ? 'top-[4.25rem]' : 'bottom-3')}
     >
-      {store.canEdit && (
+      {(store.canEdit || store.canUndo || store.canRedo) && (
         <>
           <IconButton
             icon={mdiUndo}

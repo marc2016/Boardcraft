@@ -38,8 +38,12 @@ final class ElementCheck {
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
-    /** An element as a browser wants it to be. {@code restore} brings a deleted element back. */
-    record Incoming(UUID id, String type, double z, ObjectNode data, boolean restore) {
+    /**
+     * An element as a browser wants it to be. {@code restore} brings a deleted
+     * element back. {@code copyOf} names the note a new note was duplicated from,
+     * whose reactions it gets; it is null for everything else and never stored.
+     */
+    record Incoming(UUID id, String type, double z, ObjectNode data, boolean restore, UUID copyOf) {
     }
 
     private ElementCheck() {
@@ -66,7 +70,22 @@ final class ElementCheck {
             default -> throw invalid();
         };
         JsonNode restore = element.get("restore");
-        return new Incoming(id, type, z, clean, restore != null && restore.isBoolean() && restore.booleanValue());
+        UUID copyOf = type.equals("note") ? optionalId(element.get("copyOf")) : null;
+        return new Incoming(id, type, z, clean, restore != null && restore.isBoolean() && restore.booleanValue(),
+                copyOf);
+    }
+
+    /** An id, or null where there is none or it is not one: a copy without its original is a plain new note. */
+    private static UUID optionalId(JsonNode node) {
+        if (node == null || !node.isString()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(node.stringValue());
+        }
+        catch (IllegalArgumentException ex) {
+            return null;
+        }
     }
 
     private static ObjectNode note(JsonNode data) {

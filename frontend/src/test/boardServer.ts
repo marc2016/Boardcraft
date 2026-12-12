@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 import type { Role } from '@/lib/api'
-import type { Background, BoardElement } from '@/whiteboard/model'
+import type { Background, BoardElement, Reactor } from '@/whiteboard/model'
 import type { Person } from '@/whiteboard/store'
 import type { SocketLike } from '@/whiteboard/sync'
 
@@ -58,6 +58,8 @@ export class FakeSocket implements SocketLike {
  */
 export class FakeBoardServer {
   readonly elements = new Map<string, Stored>()
+  /** Per note, per emoji, who gave it, the first first. */
+  readonly reactions = new Map<string, Map<string, Reactor[]>>()
   readonly sockets: FakeSocket[] = []
   name = 'Sprint planning'
   background: Background = 'grid'
@@ -128,10 +130,38 @@ export class FakeBoardServer {
         board: { name: this.name, background: this.background },
         elements: this.live(),
         people: this.sockets.map((other) => other.person),
+        reactions: this.reactionsOf(this.live().map((element) => element.id)),
       })
       this.broadcast({ type: 'joined', ...person })
       this.sockets.push(socket)
     }
+  }
+
+  /** Gives a reaction as somebody else would. */
+  react(element: string, emoji: string, person: Reactor) {
+    const known = this.reactions.get(element) ?? new Map<string, Reactor[]>()
+    known.set(emoji, [
+      ...(known.get(emoji) ?? []).filter(
+        (other) => other.accountId !== person.accountId,
+      ),
+      person,
+    ])
+    this.reactions.set(element, known)
+    this.broadcast({
+      type: 'reactions',
+      by: 'somebody',
+      reactions: [{ element, emoji, people: known.get(emoji) }],
+    })
+  }
+
+  reactionsOf(elements: readonly string[]) {
+    return elements.flatMap((element) =>
+      [...(this.reactions.get(element) ?? [])].map(([emoji, people]) => ({
+        element,
+        emoji,
+        people,
+      })),
+    )
   }
 
   /** From now on nothing reaches the web app until `release`. */
@@ -215,11 +245,18 @@ export class FakeBoardServer {
         if (message.type === 'put') {
           for (const element of message.elements as (BoardElement & {
             restore?: boolean
+            copyOf?: string
           })[]) {
-            const { restore, ...rest } = element
+            const { restore, copyOf, ...rest } = element
             const stored = this.elements.get(element.id)
             if (stored?.deleted && !restore) {
               continue
+            }
+            if (stored === undefined && copyOf !== undefined) {
+              const original = this.reactions.get(copyOf)
+              if (original !== undefined) {
+                this.reactions.set(element.id, new Map(original))
+              }
             }
             const next = { ...rest, version: (stored?.version ?? 0) + 1 }
             this.elements.set(element.id, next)
@@ -244,6 +281,59 @@ export class FakeBoardServer {
           seq: message.seq,
           elements: changed,
         })
+        const brought = this.reactionsOf(
+          changed.filter((element) => !element.deleted).map(({ id }) => id),
+        )
+        if (message.type === 'put' && brought.length > 0) {
+          this.broadcast({ type: 'reactions', by, reactions: brought })
+        }
+        break
+      }
+      case 'react': {
+        const element = message.element as string
+        const emoji = message.emoji as string
+        const stored = this.elements.get(element)
+        if (stored !== undefined && !stored.deleted && stored.type !== 'note') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'invalid_reaction',
+          })
+          return
+        }
+        if (stored === undefined || stored.deleted) {
+          this.send(from, {
+            type: 'reactions',
+            by,
+            seq: message.seq,
+            reactions: [{ element, emoji, people: [] }],
+          })
+          return
+        }
+        const person = {
+          accountId: from.person!.accountId,
+          name: from.person!.name,
+        }
+        const known =
+          this.reactions.get(element) ?? new Map<string, Reactor[]>()
+        const others = (known.get(emoji) ?? []).filter(
+          (other) => other.accountId !== person.accountId,
+        )
+        const mine = (known.get(emoji) ?? []).find(
+          (other) => other.accountId === person.accountId,
+        )
+        known.set(
+          emoji,
+          message.on
+            ? mine
+              ? known.get(emoji)!
+              : [...others, person]
+            : others,
+        )
+        this.reactions.set(element, known)
+        const reactions = [{ element, emoji, people: known.get(emoji) }]
+        this.broadcast({ type: 'reactions', by, reactions }, from)
+        this.send(from, { type: 'reactions', by, seq: message.seq, reactions })
         break
       }
       case 'cursor':

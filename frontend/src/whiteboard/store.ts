@@ -15,10 +15,13 @@ import type { Role } from '@/lib/api'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
   inOrder,
+  REACTIONS,
   type Background,
   type BoardElement,
   type NoteColor,
   type LineRoute,
+  type Reaction,
+  type Reactor,
   type ShapeKind,
 } from './model'
 import { readLineRoute, storeLineRoute } from './lineRoute'
@@ -66,8 +69,30 @@ interface Change {
   after: BoardElement | null
 }
 
+/** A reaction of the person given (`on`) or taken back: one step of its own in the history. */
+interface ReactionStep {
+  reaction: { element: string; emoji: Reaction; on: boolean }
+}
+
+/** One entry of the history: what a step did to elements, or one reaction. */
+type HistoryEntry = Change[] | ReactionStep
+
+function isReactionStep(entry: HistoryEntry): entry is ReactionStep {
+  return !Array.isArray(entry)
+}
+
+/** The reactions with one emoji on a note, as the board shows them. */
+export interface ReactionChip {
+  emoji: Reaction
+  people: readonly Reactor[]
+  /** Whether the person is one of them. */
+  mine: boolean
+}
+
 /** Told about every local change to an element, so that it can be sent. */
 export interface ChangeListener {
+  /** The person gave a reaction or took it back. */
+  reacted?(element: string, emoji: Reaction, on: boolean): void
   changed(id: string, restore: boolean): void
   /** A step is complete: what is waiting should go out now. */
   committed(): void
@@ -78,8 +103,12 @@ export class BoardStore {
   private elements = new Map<string, BoardElement>()
   private ordered: BoardElement[] | null = null
   private listeners = new Set<() => void>()
-  private undoStack: Change[][] = []
-  private redoStack: Change[][] = []
+  private undoStack: HistoryEntry[] = []
+  private redoStack: HistoryEntry[] = []
+  /** Per note and emoji, the people who gave it, the first first. */
+  private reactions = new Map<string, Map<Reaction, readonly Reactor[]>>()
+  /** New notes that were duplicated from another, until they are sent. */
+  private copies = new Map<string, string>()
   /** The open step: the state of every touched element before the step. */
   private step: Map<string, BoardElement | null> | null = null
   /** Elements that were deleted by somebody else while the step was open. */
@@ -142,6 +171,38 @@ export class BoardStore {
 
   get canEdit(): boolean {
     return this.role !== 'viewer'
+  }
+
+  /** The reactions of a note, in the order of the emoji. */
+  reactionsOf(id: string): ReactionChip[] {
+    const known = this.reactions.get(id)
+    if (known === undefined) {
+      return []
+    }
+    const me = this.me?.accountId
+    return REACTIONS.flatMap((emoji) => {
+      const people = known.get(emoji) ?? []
+      return people.length === 0
+        ? []
+        : [
+            {
+              emoji,
+              people,
+              mine: people.some((person) => person.accountId === me),
+            },
+          ]
+    })
+  }
+
+  /** Whether the person has given this reaction to this note. */
+  hasReacted(id: string, emoji: Reaction): boolean {
+    const me = this.me?.accountId
+    return (
+      this.reactions
+        .get(id)
+        ?.get(emoji)
+        ?.some((person) => person.accountId === me) ?? false
+    )
   }
 
   get canUndo(): boolean {
@@ -350,18 +411,30 @@ export class BoardStore {
    * An element the step itself created or deleted is deleted or brought back.
    */
   private replay(
-    source: Change[][],
-    target: Change[][],
+    source: HistoryEntry[],
+    target: HistoryEntry[],
     direction: (change: Change) => {
       from: BoardElement | null
       to: BoardElement | null
     },
   ) {
-    if (!this.canEdit || this.step !== null) {
+    if (this.step !== null) {
       return
     }
-    const changes = source.pop()
-    if (changes === undefined) {
+    const changes = source.at(-1)
+    if (changes === undefined || (!isReactionStep(changes) && !this.canEdit)) {
+      return
+    }
+    source.pop()
+    target.push(changes)
+    if (isReactionStep(changes)) {
+      // Undo takes it back, redo gives it again. On a note that is gone nothing happens.
+      const { element, emoji, on } = changes.reaction
+      const wanted = source === this.undoStack ? !on : on
+      if (this.elements.get(element)?.type === 'note') {
+        this.setOwnReaction(element, emoji, wanted)
+      }
+      this.notify()
       return
     }
     const touched: string[] = []
@@ -384,7 +457,6 @@ export class BoardStore {
         touched.push(change.id)
       }
     }
-    target.push(changes)
     this.ordered = null
     this.selection = touched.filter((id) => this.elements.has(id))
     this.listener?.selected(this.selection)
@@ -621,8 +693,9 @@ export class BoardStore {
       this.step = null
       this.editing = null
       this.busy = false
-      this.undoStack = []
-      this.redoStack = []
+      // A viewer can still take back their reactions, and nothing else.
+      this.undoStack = this.undoStack.filter(isReactionStep)
+      this.redoStack = this.redoStack.filter(isReactionStep)
       if (this.tool !== 'hand') {
         this.tool = 'select'
       }
@@ -674,6 +747,124 @@ export class BoardStore {
     }
     this.remoteSelections = selections
     this.notify()
+  }
+
+  // ---- Reactions --------------------------------------------------------------------
+
+  /**
+   * The person gives a reaction to a note or takes it back. One step of its own
+   * in the history; every role may do it.
+   */
+  react(element: string, emoji: Reaction, on: boolean) {
+    if (
+      this.me === null ||
+      this.elements.get(element)?.type !== 'note' ||
+      this.hasReacted(element, emoji) === on
+    ) {
+      return
+    }
+    this.setOwnReaction(element, emoji, on)
+    this.undoStack.push({ reaction: { element, emoji, on } })
+    if (this.undoStack.length > HISTORY_LIMIT) {
+      this.undoStack.shift()
+    }
+    this.redoStack = []
+    this.notify()
+  }
+
+  /** Gives a reaction or takes it back, shows it at once and has it sent. */
+  private setOwnReaction(element: string, emoji: Reaction, on: boolean) {
+    const me = this.me
+    if (me === null) {
+      return
+    }
+    const others = (this.reactions.get(element)?.get(emoji) ?? []).filter(
+      (person) => person.accountId !== me.accountId,
+    )
+    this.putReaction(
+      element,
+      emoji,
+      on ? [...others, { accountId: me.accountId, name: me.name }] : others,
+    )
+    this.listener?.reacted?.(element, emoji, on)
+  }
+
+  /** A note was duplicated: the copy shows the reactions of the original, and the server is told. */
+  copiedNote(original: string, copy: string) {
+    this.copies.set(copy, original)
+    const known = this.reactions.get(original)
+    if (known !== undefined) {
+      this.reactions.set(copy, new Map(known))
+    }
+  }
+
+  /** The note a new note was duplicated from, once: it is sent with the note's first change. */
+  takeCopyOf(id: string): string | undefined {
+    const original = this.copies.get(id)
+    this.copies.delete(id)
+    return original
+  }
+
+  /** All reactions as the server has them, after connecting. */
+  resetReactions(
+    reactions: readonly {
+      element: string
+      emoji: Reaction
+      people: readonly Reactor[]
+    }[],
+  ) {
+    this.reactions = new Map()
+    for (const reaction of reactions) {
+      this.putReaction(reaction.element, reaction.emoji, reaction.people)
+    }
+    this.notify()
+  }
+
+  /**
+   * The people behind one emoji on one note, as the server has them. With
+   * `own`, the person's reaction is still on its way: it is shown as given
+   * (true) or taken back (false), whatever the list says.
+   */
+  applyReactions(
+    element: string,
+    emoji: Reaction,
+    people: readonly Reactor[],
+    own?: boolean,
+  ) {
+    const me = this.me
+    let next = people
+    if (own !== undefined && me !== null) {
+      next = people.filter((person) => person.accountId !== me.accountId)
+      if (own) {
+        next = [
+          ...next,
+          people.find((person) => person.accountId === me.accountId) ?? {
+            accountId: me.accountId,
+            name: me.name,
+          },
+        ]
+      }
+    }
+    this.putReaction(element, emoji, next)
+    this.notify()
+  }
+
+  private putReaction(
+    element: string,
+    emoji: Reaction,
+    people: readonly Reactor[],
+  ) {
+    const known = new Map(this.reactions.get(element))
+    if (people.length === 0) {
+      known.delete(emoji)
+    } else {
+      known.set(emoji, people)
+    }
+    if (known.size === 0) {
+      this.reactions.delete(element)
+    } else {
+      this.reactions.set(element, known)
+    }
   }
 
   /** Tells React that something changed. Called by everything above. */

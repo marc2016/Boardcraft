@@ -560,3 +560,111 @@ describe('a connected copy', () => {
     expect(store.all().map((element) => element.id)).toEqual(['a'])
   })
 })
+
+describe('reactions', () => {
+  const ADA = { id: 'c1', accountId: 'ada', name: 'Ada', color: 0 }
+  const GRACE = { accountId: 'grace', name: 'Grace' }
+  let reacted: { element: string; emoji: string; on: boolean }[]
+
+  beforeEach(() => {
+    reacted = []
+    listener.reacted = (element, emoji, on) =>
+      reacted.push({ element, emoji, on })
+    store.setPeople(ADA, [])
+    add(note('a'), shape('s'))
+  })
+
+  it('are given and taken back by the person, and sent', () => {
+    store.react('a', 'thumbs-up', true)
+    expect(store.reactionsOf('a')).toEqual([
+      {
+        emoji: 'thumbs-up',
+        people: [{ accountId: 'ada', name: 'Ada' }],
+        mine: true,
+      },
+    ])
+    store.react('a', 'thumbs-up', false)
+    expect(store.reactionsOf('a')).toEqual([])
+    expect(reacted).toEqual([
+      { element: 'a', emoji: 'thumbs-up', on: true },
+      { element: 'a', emoji: 'thumbs-up', on: false },
+    ])
+  })
+
+  it('come in the order of the emoji and count everybody', () => {
+    store.applyReactions('a', 'thinking', [GRACE])
+    store.applyReactions('a', 'heart', [GRACE])
+    store.react('a', 'heart', true)
+    const chips = store.reactionsOf('a')
+    expect(chips.map((chip) => chip.emoji)).toEqual(['heart', 'thinking'])
+    expect(chips[0].people.map((person) => person.name)).toEqual([
+      'Grace',
+      'Ada',
+    ])
+    expect(chips[0].mine).toBe(true)
+    expect(chips[1].mine).toBe(false)
+  })
+
+  it('are only for notes, and the same one is not given twice', () => {
+    store.react('s', 'heart', true)
+    store.react('nothing', 'heart', true)
+    store.react('a', 'heart', true)
+    store.react('a', 'heart', true)
+    expect(reacted).toHaveLength(1)
+    expect(store.reactionsOf('s')).toEqual([])
+  })
+
+  it('are undone and redone one at a time, without touching others', () => {
+    store.applyReactions('a', 'party', [GRACE])
+    store.react('a', 'party', true)
+    store.undo()
+    expect(store.reactionsOf('a')[0].people).toEqual([GRACE])
+    store.redo()
+    expect(store.reactionsOf('a')[0].people).toHaveLength(2)
+    expect(reacted.map((reaction) => reaction.on)).toEqual([true, false, true])
+  })
+
+  it('stay in the history of a viewer, who can take them back', () => {
+    store.react('a', 'laugh', true)
+    store.setRole('viewer')
+    expect(store.canUndo).toBe(true)
+    store.undo()
+    expect(store.hasReacted('a', 'laugh')).toBe(false)
+    store.react('a', 'laugh', true)
+    expect(store.hasReacted('a', 'laugh')).toBe(true)
+  })
+
+  it('are not undone on a note that is gone', () => {
+    store.react('a', 'heart', true)
+    store.applyRemoteDeletion('a')
+    store.undo()
+    expect(reacted).toHaveLength(1)
+  })
+
+  it('keep the own reaction that is on its way', () => {
+    store.applyReactions('a', 'heart', [GRACE], true)
+    expect(store.hasReacted('a', 'heart')).toBe(true)
+    store.applyReactions(
+      'a',
+      'heart',
+      [GRACE, { accountId: 'ada', name: 'Ada' }],
+      false,
+    )
+    expect(store.hasReacted('a', 'heart')).toBe(false)
+    expect(store.reactionsOf('a')[0].people).toEqual([GRACE])
+  })
+
+  it('go with a duplicate, but not with a connected copy', () => {
+    store.applyReactions('a', 'heart', [GRACE])
+    store.select(['a'])
+    duplicateSelection(store)
+    const copy = store.selection[0]
+    expect(store.reactionsOf(copy)[0].people).toEqual([GRACE])
+    expect(store.takeCopyOf(copy)).toBe('a')
+    expect(store.takeCopyOf(copy)).toBeUndefined()
+
+    const blank = blankCopy(note('a'), 9)
+    expect(store.takeCopyOf(blank.id)).toBeUndefined()
+    expect(store.reactionsOf(blank.id)).toEqual([])
+  })
+})

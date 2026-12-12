@@ -208,3 +208,42 @@ export function withColor(element: BoardElement, color: string): BoardElement {
   }
   return { ...element, data: { ...element.data, color } } as BoardElement
 }
+
+/** The emoji a person can react to a sticky note with, in the order they are shown. */
+export const REACTIONS = [
+  'thumbs-up',
+  'thumbs-down',
+  'heart',
+  'party',
+  'laugh',
+  'thinking',
+] as const
+export type Reaction = (typeof REACTIONS)[number]
+
+export const REACTION_EMOJI: Record<Reaction, string> = {
+  'thumbs-up': '👍',
+  'thumbs-down': '👎',
+  heart: '❤️',
+  party: '🎉',
+  laugh: '😄',
+  thinking: '🤔',
+}
+
+export const REACTION_NAMES: Record<Reaction, string> = {
+  'thumbs-up': 'Thumbs up',
+  'thumbs-down': 'Thumbs down',
+  heart: 'Heart',
+  party: 'Party',
+  laugh: 'Laugh',
+  thinking: 'Thinking',
+}
+
+export function isReaction(value: string): value is Reaction {
+  return (REACTIONS as readonly string[]).includes(value)
+}
+
+/** Somebody who gave a reaction. */
+export interface Reactor {
+  accountId: string
+  name: string
+}

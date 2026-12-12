@@ -56,6 +56,15 @@ public class BoardElements {
             .list());
     }
 
+    /** The type of an element that is on the board, or null if it is not there or deleted. */
+    String typeOf(UUID boardId, UUID id) {
+        return this.jdbc.sql("SELECT type FROM board_elements WHERE board_id = ? AND id = ? AND NOT deleted")
+            .params(boardId, id)
+            .query(String.class)
+            .optional()
+            .orElse(null);
+    }
+
     /**
      * Creates the elements or replaces them as a whole. A deleted element stays
      * deleted unless the change asks to restore it.
