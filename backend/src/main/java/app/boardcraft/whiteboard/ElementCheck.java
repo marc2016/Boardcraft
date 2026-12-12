@@ -195,6 +195,12 @@ final class ElementCheck {
         // A highlighter stroke is drawn see-through. Strokes from before it existed have no flag.
         JsonNode highlight = data.get("highlight");
         clean.put("highlight", highlight != null && !highlight.isNull() && bool(highlight));
+        // The sticky note the stroke was drawn on. Whether it exists is not checked, as for the
+        // ends of lines: a deletion and a new stroke can cross, and a stroke without its note is free.
+        JsonNode note = data.get("note");
+        if (note != null && !note.isNull()) {
+            clean.put("note", id(note).toString());
+        }
         return clean;
     }
 

@@ -1,4 +1,5 @@
-import { ElementView } from './ElementView'
+import { ElementView, NoteInk } from './ElementView'
+import { drawGroups } from './ink'
 import { linePath, pathKey, type Box } from './geometry'
 import type { BoardStore } from './store'
 
@@ -65,10 +66,23 @@ export function BoardPicture({
           <rect {...rect(box)} fill="url(#major)" />
         </>
       )}
-      {store.all().map((element) => {
+      {drawGroups(store.all(), store.scene).map(({ element, ink }) => {
         if (element.type !== 'line') {
           return (
-            <ElementView key={element.id} element={element} images={images} />
+            <ElementView
+              key={element.id}
+              element={element}
+              images={images}
+              ink={
+                element.type === 'note' && ink.length > 0 ? (
+                  <NoteInk note={element} idPrefix="picture-ink-">
+                    {ink.map((stroke) => (
+                      <ElementView key={stroke.id} element={stroke} />
+                    ))}
+                  </NoteInk>
+                ) : undefined
+              }
+            />
           )
         }
         return (

@@ -1,0 +1,292 @@
+/**
+ * Ink on sticky notes. A pen stroke drawn on a note names the note in
+ * `PenData.note` and stays its own element with its points on the board. It goes
+ * where the note goes, is drawn right above it, clipped to it, and a click on it
+ * means the note. A stroke whose note is gone is a free stroke where it is.
+ */
+
+import {
+  boundsOf,
+  elementAt,
+  moved,
+  type Box,
+  type Point,
+  type Scene,
+} from './geometry'
+import type { BoardElement, NoteElement, PenElement } from './model'
+import type { BoardStore } from './store'
+
+/** The note a stroke belongs to, if the stroke names one and it is on the board. */
+export function noteOf(
+  element: BoardElement,
+  scene: Scene,
+): NoteElement | undefined {
+  if (element.type !== 'pen' || element.data.note === undefined) {
+    return undefined
+  }
+  const note = scene(element.data.note)
+  return note?.type === 'note' ? note : undefined
+}
+
+/** Whether the element is a stroke that belongs to a note on the board. */
+export function isInk(element: BoardElement, scene: Scene): boolean {
+  return noteOf(element, scene) !== undefined
+}
+
+/** The strokes of every note that has any, each in board order. */
+export function inkByNote(
+  elements: readonly BoardElement[],
+  scene: Scene,
+): Map<string, PenElement[]> {
+  const ink = new Map<string, PenElement[]>()
+  for (const element of elements) {
+    const note = noteOf(element, scene)
+    if (note !== undefined) {
+      const strokes = ink.get(note.id)
+      if (strokes === undefined) {
+        ink.set(note.id, [element as PenElement])
+      } else {
+        strokes.push(element as PenElement)
+      }
+    }
+  }
+  return ink
+}
+
+/** The notes with ink on them. */
+export function inkedNotes(
+  elements: readonly BoardElement[],
+  scene: Scene,
+): Set<string> {
+  return new Set(inkByNote(elements, scene).keys())
+}
+
+/** The strokes of one note, in board order. */
+export function inkOf(
+  noteId: string,
+  elements: readonly BoardElement[],
+  scene: Scene,
+): PenElement[] {
+  return (inkByNote(elements, scene).get(noteId) ?? []).slice()
+}
+
+function inside(box: Box, x: number, y: number): boolean {
+  return x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h
+}
+
+/** Whether more than half of the stroke's points lie inside the note. */
+function mostlyInside(stroke: PenElement, note: NoteElement): boolean {
+  const box = boundsOf(note, () => undefined)
+  const { points } = stroke.data
+  const total = points.length / 2
+  let count = 0
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    if (inside(box, points[i], points[i + 1])) {
+      count++
+    }
+  }
+  return count * 2 > total
+}
+
+/**
+ * The topmost element at a point as it is drawn: ink above its note, and ink
+ * only where it is not hidden, inside its note. `ordered` is from the lowest to
+ * the highest.
+ */
+export function visibleAt(
+  ordered: readonly BoardElement[],
+  point: Point,
+  tolerance: number,
+  scene: Scene,
+  accept: (element: BoardElement) => boolean = () => true,
+): BoardElement | undefined {
+  return elementAt(
+    drawOrder(ordered, scene),
+    point,
+    tolerance,
+    scene,
+    (element) => {
+      if (!accept(element)) {
+        return false
+      }
+      const note = noteOf(element, scene)
+      return (
+        note === undefined || inside(boundsOf(note, scene), point.x, point.y)
+      )
+    },
+  )
+}
+
+/**
+ * The note a stroke belongs to by where it lies: more than half of its points
+ * inside, the topmost such note. With `start`, for a stroke just drawn, it is
+ * only the note that is topmost at the point the stroke started, or whose ink is.
+ */
+export function owningNote(
+  stroke: PenElement,
+  ordered: readonly BoardElement[],
+  scene: Scene,
+  start?: { point: Point; tolerance: number },
+): NoteElement | undefined {
+  if (start !== undefined) {
+    const hit = visibleAt(
+      ordered,
+      start.point,
+      start.tolerance,
+      scene,
+      (element) => element.id !== stroke.id,
+    )
+    const note = hit?.type === 'note' ? hit : hit && noteOf(hit, scene)
+    return note !== undefined && mostlyInside(stroke, note) ? note : undefined
+  }
+  for (let i = ordered.length - 1; i >= 0; i--) {
+    const element = ordered[i]
+    if (element.type === 'note' && mostlyInside(stroke, element)) {
+      return element
+    }
+  }
+  return undefined
+}
+
+/** The stroke naming the note it belongs to by `owningNote`, or none; the same object if nothing changes. */
+export function settled(
+  stroke: PenElement,
+  ordered: readonly BoardElement[],
+  scene: Scene,
+  start?: { point: Point; tolerance: number },
+): PenElement {
+  const note = owningNote(stroke, ordered, scene, start)?.id
+  if (note === stroke.data.note) {
+    return stroke
+  }
+  const data = { ...stroke.data }
+  if (note === undefined) {
+    delete data.note
+  } else {
+    data.note = note
+  }
+  return { ...stroke, data }
+}
+
+/** The ids of the strokes among the elements. */
+export function strokeIds(elements: readonly BoardElement[]): string[] {
+  return elements
+    .filter((element) => element.type === 'pen')
+    .map((element) => element.id)
+}
+
+/** Gives each of the strokes the note it now lies in, or none. Inside a step. */
+export function settleStrokes(store: BoardStore, ids: Iterable<string>) {
+  for (const id of ids) {
+    const stroke = store.get(id)
+    if (stroke?.type === 'pen') {
+      const next = settled(stroke, store.all(), store.scene)
+      if (next !== stroke) {
+        store.set(next)
+      }
+    }
+  }
+}
+
+/** The elements and the ink of every note among them, without doubles, in board order. */
+export function withInk(
+  elements: readonly BoardElement[],
+  all: readonly BoardElement[],
+  scene: Scene,
+): BoardElement[] {
+  const ids = new Set(elements.map((element) => element.id))
+  return all.filter((element) => {
+    if (ids.has(element.id)) {
+      return true
+    }
+    const note = noteOf(element, scene)
+    return note !== undefined && ids.has(note.id)
+  })
+}
+
+/** The elements without the strokes whose note is among them: those go with the note. */
+export function withoutCarried(
+  elements: readonly BoardElement[],
+  scene: Scene,
+): BoardElement[] {
+  const ids = new Set(elements.map((element) => element.id))
+  return elements.filter((element) => {
+    const note = noteOf(element, scene)
+    return note === undefined || !ids.has(note.id)
+  })
+}
+
+function middleOf(element: BoardElement): Point {
+  const box = boundsOf(element, () => undefined)
+  return { x: box.x + box.w / 2, y: box.y + box.h / 2 }
+}
+
+/**
+ * Sets an element, and when it is a note that moved, moves its ink by as much as
+ * the middle of the note moved, at its size. Inside a step. A note resized on its
+ * own is set without this, so that its ink stays where it is.
+ */
+export function setCarrying(store: BoardStore, next: BoardElement) {
+  const before = store.get(next.id)
+  store.set(next)
+  if (before?.type !== 'note' || next.type !== 'note') {
+    return
+  }
+  const from = middleOf(before)
+  const to = middleOf(next)
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  if (dx === 0 && dy === 0) {
+    return
+  }
+  for (const stroke of inkOf(next.id, store.all(), store.scene)) {
+    store.set(moved(stroke, dx, dy))
+  }
+}
+
+/** An element as it is drawn, with the ink of a note right above it. */
+export interface DrawGroup {
+  element: BoardElement
+  /** The strokes of the note, in their order; empty for everything else. */
+  ink: PenElement[]
+}
+
+/**
+ * The elements in the order they are drawn: as `ordered`, from the lowest to the
+ * highest, except that the ink of a note comes right after the note.
+ */
+export function drawGroups(
+  ordered: readonly BoardElement[],
+  scene: Scene,
+): DrawGroup[] {
+  const present = new Set(ordered.map((element) => element.id))
+  const inNoteScene: Scene = (id) => (present.has(id) ? scene(id) : undefined)
+  const ink = inkByNote(ordered, inNoteScene)
+  const groups: DrawGroup[] = []
+  for (const element of ordered) {
+    if (isInk(element, inNoteScene)) {
+      continue
+    }
+    groups.push({ element, ink: ink.get(element.id) ?? [] })
+  }
+  return groups
+}
+
+const orderCache = new WeakMap<readonly BoardElement[], BoardElement[]>()
+
+/** The elements in the order they are drawn, flat. */
+export function drawOrder(
+  ordered: readonly BoardElement[],
+  scene: Scene,
+): BoardElement[] {
+  const known = orderCache.get(ordered)
+  if (known !== undefined) {
+    return known
+  }
+  const flat = drawGroups(ordered, scene).flatMap((group) => [
+    group.element,
+    ...group.ink,
+  ])
+  orderCache.set(ordered, flat)
+  return flat
+}

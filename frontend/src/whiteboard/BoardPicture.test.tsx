@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { line } from '@/test/elements'
+import { line, note, pen, shape } from '@/test/elements'
 
 import { BoardPicture } from './BoardPicture'
 import { BoardStore } from './store'
@@ -43,5 +43,44 @@ describe('the picture of a board', () => {
     expect(stroke).toHaveAttribute('stroke-width', '6')
     // A curve, not a straight stroke from end to end.
     expect(stroke.getAttribute('d')!.match(/L/g)!.length).toBeGreaterThan(10)
+  })
+
+  it('draws the ink of a note right above it, clipped to it, as the board does', () => {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() => {
+      store.set(pen('word', { points: [20, 50, 180, 50], note: 'card' }))
+      store.set({ ...shape('cover', { x: 150, y: 0 }), z: 2 })
+      store.set({ ...note('card', { w: 120 }), z: 3 })
+      store.set({ ...pen('loose', { points: [0, 150, 50, 150] }), z: 4 })
+    })
+
+    const { container } = render(
+      <BoardPicture
+        store={store}
+        box={{ x: -20, y: -20, w: 300, h: 200 }}
+        width={300}
+        height={200}
+        styles=""
+      />,
+    )
+
+    const card = container.querySelector('[data-element="card"]')!
+    const ink = card.querySelector('[data-ink="card"]')!
+    expect(ink.querySelector('[data-element="word"]')).not.toBeNull()
+    const clip = ink.querySelector('clipPath')!
+    expect(clip.querySelector('rect')).toHaveAttribute('width', '120')
+    expect(ink.querySelector('g[clip-path]')).toHaveAttribute(
+      'clip-path',
+      `url(#${clip.id})`,
+    )
+    // The note was brought to the front: its ink lies above the shape with it.
+    const order = [...container.querySelectorAll('[data-element]')].map(
+      (element) => element.getAttribute('data-element'),
+    )
+    expect(order).toEqual(['cover', 'card', 'word', 'loose'])
+    expect(
+      container.querySelector('[data-element="loose"]')!.closest('[data-ink]'),
+    ).toBeNull()
   })
 })

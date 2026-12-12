@@ -187,6 +187,13 @@ export interface PenData {
   width: number
   /** Drawn see-through, as with a highlighter. Strokes from before it existed have no flag. */
   highlight?: boolean
+  /**
+   * The sticky note the stroke was drawn on: it moves, is duplicated and is
+   * deleted with the note, and is drawn above it, clipped to it. The points stay
+   * where they are on the board, so a stroke whose note is gone is simply free.
+   * Strokes from before it existed have none.
+   */
+  note?: string
 }
 
 /** A picture uploaded for the board. It shows the image at its box, stretched to it. */
