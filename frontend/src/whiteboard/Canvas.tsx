@@ -3,6 +3,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type CSSProperties,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
@@ -22,6 +23,8 @@ import {
   placeShape,
 } from './actions'
 import { useBoard } from './BoardContext'
+import { Bin } from './Bin'
+import { BIN_FINGER_REACH, onBin } from './binArea'
 import {
   dockableSelection,
   DOCK_REACH,
@@ -67,7 +70,7 @@ import {
   type PenElement,
   type Side,
 } from './model'
-import { Motion, type ExitVariant } from './motion'
+import { BIN_EXIT_MS, Motion, type Leaving } from './motion'
 import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -301,6 +304,43 @@ function Background({ store }: { store: BoardStore }) {
 }
 
 /**
+ * An element that was deleted and is still leaving the board. It is no
+ * element any more, so it carries `data-leaving` instead of `data-element`; how
+ * it leaves is up to the keyframes in index.css, chosen by `data-exit`, and
+ * where it heads for is given as `--exit-dx` and `--exit-dy` in board units.
+ */
+function LeavingView({
+  leaving: { element, variant, toward },
+  scene,
+}: {
+  leaving: Leaving
+  scene: Scene
+}) {
+  let style: CSSProperties | undefined
+  if (toward !== null) {
+    const box = boundsOf(element, scene)
+    style = {
+      '--exit-dx': `${toward.x - (box.x + box.w / 2)}px`,
+      '--exit-dy': `${toward.y - (box.y + box.h / 2)}px`,
+    } as CSSProperties
+  }
+  return (
+    <g
+      data-leaving={element.id}
+      data-motion="exit"
+      data-exit={variant}
+      style={style}
+    >
+      <ElementView
+        element={element}
+        leaving
+        path={element.type === 'line' ? pathKey(linePath(element, scene)) : ''}
+      />
+    </g>
+  )
+}
+
+/**
  * The board itself: its background, its elements, and everything a pointer
  * does to them. It fills its parent, which is the window.
  */
@@ -325,6 +365,20 @@ export function Canvas() {
   const [spaceHeld, setSpaceHeld] = useState(false)
   /** Sticky notes that are being dragged: they are drawn lifted. */
   const [lifted, setLifted] = useState<ReadonlySet<string>>(NONE)
+  /** The bin, shown while elements are dragged, and whether the pointer is over it. */
+  const bin = useRef<HTMLDivElement>(null)
+  const [binShown, setBinShown] = useState(false)
+  const [overBin, setOverBin] = useState(false)
+  /** After a drop the bin stays open until the elements have fallen in. */
+  const binLinger = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(
+    () => () => {
+      if (binLinger.current !== null) {
+        clearTimeout(binLinger.current)
+      }
+    },
+    [],
+  )
   const [motion] = useState(() => new Motion({ scene: store.scene }))
   useEffect(() => {
     // Only what is on screen moves.
@@ -357,6 +411,52 @@ export function Canvas() {
 
   const { x, y, zoom } = store.view
   const selection = selectionOf(store)
+
+  function pointerOnBin(event: ReactPointerEvent<HTMLDivElement>): boolean {
+    return onBin(
+      bin.current,
+      event.clientX,
+      event.clientY,
+      event.pointerType === 'touch' ? BIN_FINGER_REACH : 0,
+    )
+  }
+
+  /**
+   * Deletes the dragged elements inside the step of the drag, so that undo
+   * brings them back where they were before it, and lets them fall into the bin.
+   */
+  function dropIntoBin(dragged: readonly BoardElement[]) {
+    const ids = dragged
+      .map((element) => element.id)
+      .filter((id) => store.get(id) !== undefined)
+    const box = bin.current?.getBoundingClientRect()
+    const toward =
+      box === undefined
+        ? null
+        : store.toBoard(
+            at({
+              clientX: box.left + box.width / 2,
+              clientY: box.top + box.height / 2,
+            }),
+          )
+    ids.forEach((id) => {
+      const element = store.get(id)!
+      motion.exitAs([id], element.type === 'note' ? 'crumple' : 'bin', toward)
+    })
+    store.removeWithLines(ids)
+    store.commit()
+    motion.forgetExits(ids)
+    setBinShown(true)
+    setOverBin(true)
+    binLinger.current = setTimeout(() => {
+      binLinger.current = null
+      setBinShown(false)
+      setOverBin(false)
+    }, BIN_EXIT_MS)
+    store.announce(
+      ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
+    )
+  }
 
   function at(event: { clientX: number; clientY: number }): Point {
     const rect = surface.current!.getBoundingClientRect()
@@ -988,6 +1088,11 @@ export function Canvas() {
             current.originals.map((element) => element.id),
           )
           store.begin()
+          if (binLinger.current !== null) {
+            clearTimeout(binLinger.current)
+            binLinger.current = null
+          }
+          setBinShown(true)
           setLifted(
             new Set(
               current.originals
@@ -1016,6 +1121,7 @@ export function Canvas() {
         for (const original of current.originals) {
           store.set(moved(original, round(dx), round(dy)))
         }
+        setOverBin(pointerOnBin(event))
         break
       }
       case 'resize': {
@@ -1173,6 +1279,8 @@ export function Canvas() {
     gesture.current = null
     setMarquee(null)
     setLifted(NONE)
+    setBinShown(false)
+    setOverBin(false)
     setGuides([])
     clearTarget()
     const screen = at(event)
@@ -1184,7 +1292,11 @@ export function Canvas() {
     switch (current.kind) {
       case 'move':
         if (current.originals !== null) {
-          store.commit()
+          if (pointerOnBin(event)) {
+            dropIntoBin(current.originals)
+          } else {
+            store.commit()
+          }
           lastTap.current = null
         } else if (finger && doubleTapped(screen, point)) {
           break
@@ -1324,6 +1436,8 @@ export function Canvas() {
     }
     setMarquee(null)
     setLifted(NONE)
+    setBinShown(false)
+    setOverBin(false)
     setGuides([])
     clearTarget()
     store.setBusy(false)
@@ -1371,25 +1485,26 @@ export function Canvas() {
         ? []
         : markerElements()
 
-  // What is drawn: every element where it is on its way, and the sticky notes still leaving.
+  // What is drawn: every element where it is on its way, and the elements still leaving.
   const shownScene: Scene = (id) => {
     const element = store.get(id)
     return element === undefined ? undefined : motion.displayed(element)
   }
   const leavingNow = motion.leavingElements()
-  const drawn: { element: BoardElement; leaving: ExitVariant | null }[] = (
+  const drawn: { element: BoardElement; leaving: Leaving | null }[] = (
     leavingNow.length === 0
       ? store.all()
       : inOrder([...store.all(), ...leavingNow.map((entry) => entry.element)])
   ).map((element) => {
     const entry = leavingNow.find((other) => other.element === element)
     return entry !== undefined
-      ? { element, leaving: entry.variant }
+      ? { element, leaving: entry }
       : { element: motion.displayed(element), leaving: null }
   })
 
   return (
     <div className="absolute inset-0 overflow-hidden">
+      {binShown && <Bin ref={bin} open={overBin} />}
       <div
         ref={surface}
         data-board-canvas=""
@@ -1423,10 +1538,10 @@ export function Canvas() {
             {drawn.map(({ element, leaving }) => {
               if (leaving !== null) {
                 return (
-                  <ElementView
+                  <LeavingView
                     key={`${element.id}:leaving`}
-                    element={element}
                     leaving={leaving}
+                    scene={shownScene}
                   />
                 )
               }

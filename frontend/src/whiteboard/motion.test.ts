@@ -5,8 +5,10 @@ import { line, note, pen, shape } from '@/test/elements'
 import type { Box } from './geometry'
 import type { BoardElement } from './model'
 import {
+  BIN_EXIT_MS,
   ENTER_MS,
   EXIT_MS,
+  FADE_MS,
   GLIDE_MS,
   MAX_ANIMATED,
   Motion,
@@ -230,6 +232,44 @@ describe('sticky notes coming and going', () => {
     motion.exitAs(['a'], 'crumple')
     store.run(() => store.remove('a'))
     expect(motion.leavingElements()[0].variant).toBe('crumple')
+  })
+
+  it('head for a point when told, whatever kind of element they are', () => {
+    store.run(() => store.set(shape('s')))
+    motion.exitAs(['s'], 'bin', { x: 500, y: 400 })
+    store.run(() => store.remove('s'))
+    const [leaving] = motion.leavingElements()
+    expect(leaving.element.id).toBe('s')
+    expect(leaving.variant).toBe('bin')
+    expect(leaving.toward).toEqual({ x: 500, y: 400 })
+    advance(EXIT_MS)
+    expect(motion.leavingElements()).toHaveLength(1)
+    advance(BIN_EXIT_MS - EXIT_MS)
+    expect(motion.leavingElements()).toEqual([])
+  })
+
+  it('other elements deleted without a chosen way just go', () => {
+    store.run(() => store.set(shape('s')))
+    store.run(() => store.remove('s'))
+    expect(motion.leavingElements()).toEqual([])
+  })
+
+  it('fade where they are under reduced motion when a way was chosen', () => {
+    reduced = true
+    motion.exitAs(['a'], 'crumple', { x: 500, y: 400 })
+    store.run(() => store.remove('a'))
+    const [leaving] = motion.leavingElements()
+    expect(leaving.variant).toBe('fade')
+    expect(leaving.toward).toBeNull()
+    advance(FADE_MS)
+    expect(motion.leavingElements()).toEqual([])
+  })
+
+  it('forget a chosen way that was not used', () => {
+    motion.exitAs(['a'], 'crumple')
+    motion.forgetExits(['a'])
+    store.run(() => store.remove('a'))
+    expect(motion.leavingElements()[0].variant).toBe('shrink')
   })
 
   it('tells the canvas when to draw again, and stops when nothing moves', () => {

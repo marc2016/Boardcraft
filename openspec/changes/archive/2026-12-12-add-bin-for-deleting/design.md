@@ -29,9 +29,13 @@ Because the surface captures the pointer, the bin cannot rely on `pointerenter`.
 
 A small component rendered by `Canvas` (not by `BoardScreen`), so that the drag state stays local. It is rendered while a move gesture has started (`originals !== null`) and the person can edit. It is a fixed `div` with `aria-hidden`, a lucide trash icon split into can and lid, `right` and `bottom` from the island margin. When the toolbar's rectangle overlaps the corner (toolbar at the bottom on narrow screens, or at the right edge in a short window), the bin's bottom is set above the toolbar's top. It slides in with a short CSS transition; the lid rotates open when `overBin`.
 
+### The bin stays open until the elements have fallen in
+
+After a drop the bin stays shown with its lid open for `BIN_EXIT_MS`, so that the elements visibly fall into it, and then goes away. A new drag in that time takes it over at once.
+
 ### Exits towards a point, for every kind of element
 
-`exitAs(ids, variant, toward?)` takes an optional board point. `Leaving` gains `toward`, and a chosen exit applies to every element type, not only notes (the plain `shrink` of a normal delete stays notes-only, as the spec of #40 says). Each variant has its own duration (`EXIT_MS` for `shrink`, `BIN_EXIT_MS` of about 450 ms for the bin variants). `Canvas` draws a leaving element as `ElementView` wrapped in `<g data-motion="exit" data-exit=… style="--exit-dx; --exit-dy">`, with the distance from the element's centre to the bin's centre in board units, so the keyframes can translate there. `ElementView` loses its own leaving branch for that reason.
+`exitAs(ids, variant, toward?)` takes an optional board point. `Leaving` gains `toward`, and a chosen exit applies to every element type, not only notes (the plain `shrink` of a normal delete stays notes-only, as the spec of #40 says). Each variant has its own duration (`EXIT_MS` for `shrink`, `BIN_EXIT_MS` of about 450 ms for the bin variants). `Canvas` draws a leaving element as `ElementView` wrapped in `<g data-motion="exit" data-exit=… style="--exit-dx; --exit-dy">`, with the distance from the element's centre to the bin's centre in board units, so the keyframes can translate there. `ElementView` loses its own leaving branch for that reason and only takes a `leaving` flag that leaves out `data-element`. The helpers that measure the bin live in `binArea.ts`, next to `Bin.tsx` (a different name, as `bin.ts` and `Bin.tsx` would clash on case-insensitive file systems).
 
 Variants: `crumple` for notes (squeezes unevenly, turns, shrinks towards the bin and drops the last bit) and `bin` for everything else (shrinks and moves into the bin). The bin's centre in board coordinates is `store.toBoard` of the bin rectangle's centre at the moment of the drop.
 
