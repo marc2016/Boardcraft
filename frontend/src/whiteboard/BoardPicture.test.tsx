@@ -142,9 +142,13 @@ describe('the picture of a board', () => {
 
     const card = container.querySelector('[data-element="card"]')!
     expect(card).not.toHaveAttribute('data-lifted')
-    expect(card.querySelector('.note-fold-back')).toHaveAttribute(
-      'fill',
-      NOTE_BACK_COLORS.blue,
+    expect(
+      card.querySelector('.note-fold-flat .note-fold-back'),
+    ).toHaveAttribute('fill', NOTE_BACK_COLORS.blue)
+    // A picture carries no styles: the lifted corner is hidden by its attribute.
+    expect(card.querySelector('.note-fold-lifted')).toHaveAttribute(
+      'opacity',
+      '0',
     )
   })
 

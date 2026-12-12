@@ -4,6 +4,8 @@ name: CI
 # container images (frontend and server) are built, started together and checked
 # from the outside, and then built for all platforms. They are pushed to the
 # registry only from the default branch and from version tags, and always both.
+# A version tag also needs its section in CHANGELOG.md and, once both images are
+# published, gets a GitHub release with those notes.
 
 on:
   push:
@@ -78,15 +80,22 @@ jobs:
       - name: Check the shell scripts
         run: |
           shellcheck scripts/sync-issue-status.sh scripts/sync-issue-status.test.sh
+          shellcheck scripts/release-notes.sh scripts/release-notes.test.sh
           shellcheck -s sh deploy/install.sh deploy/update.sh scripts/update-test.sh
       - name: Test the issue status script
         run: scripts/sync-issue-status.test.sh
       - name: Test the setup and update scripts
         run: scripts/update-test.sh
+      - name: Test the release notes script
+        run: scripts/release-notes.test.sh
+      # No images are published for a version tag without notes.
+      - name: Check the release notes of the tag
+        if: github.ref_type == 'tag'
+        run: scripts/release-notes.sh "$GITHUB_REF_NAME" >/dev/null
 
   images:
     name: Container images
-    needs: [backend, frontend]
+    needs: [backend, frontend, scripts]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -222,3 +231,34 @@ jobs:
             APP_VERSION=${{ steps.meta-server.outputs.version || '0.0.0-dev' }}
             GIT_COMMIT=${{ github.sha }}
           cache-from: type=gha,scope=frontend
+
+  release:
+    name: GitHub release
+    needs: images
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Create or update the release with the notes from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          {
+            scripts/release-notes.sh "$version"
+            printf '\n## Images\n\n```bash\n'
+            printf 'docker pull ghcr.io/marc2016/boardcraft-server:%s\n' "$version"
+            printf 'docker pull ghcr.io/marc2016/boardcraft-frontend:%s\n' "$version"
+            printf '```\n\nTo set up or update a server, see the [README](https://github.com/%s#running-a-published-image).\n' "$GITHUB_REPOSITORY"
+          } >release-notes.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            case "$TAG" in
+              *-*) gh release create "$TAG" --verify-tag --title "Boardcraft $version" --notes-file release-notes.md --prerelease ;;
+              *) gh release create "$TAG" --verify-tag --title "Boardcraft $version" --notes-file release-notes.md --latest ;;
+            esac
+          fi
