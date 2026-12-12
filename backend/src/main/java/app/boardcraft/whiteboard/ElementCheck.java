@@ -71,6 +71,12 @@ final class ElementCheck {
 
     private static final Set<String> DASHES = Set.of("solid", "dashed", "dotted");
 
+    /** Where a main topic of a mind map lies from its centre. */
+    private static final Set<String> TOPIC_SIDES = Set.of("left", "right");
+
+    /** The order of a topic among its siblings: any finite number within this range. */
+    private static final double MAX_ORDER = 1e15;
+
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     /**
@@ -105,6 +111,7 @@ final class ElementCheck {
             case "icon" -> icon(data);
             case "emoji" -> emoji(data);
             case "image" -> image(data);
+            case "topic" -> topic(data);
             case "parking" -> parking(data);
             case "todo" -> todo(data);
             default -> throw invalid();
@@ -269,9 +276,35 @@ final class ElementCheck {
     static String todoText(JsonNode node) {
         return string(node, MAX_TODO_TEXT);
     }
+
     /** The image an image element shows, or null for other elements. */
     static UUID imageOf(Incoming element) {
         return element.type().equals("image") ? UUID.fromString(element.data().get("image").stringValue()) : null;
+    }
+
+    /**
+     * A topic of a mind map: its box, its text, the side and order among its
+     * siblings, whether its branch is folded, an optional colour and the topic it
+     * hangs from. Whether that topic exists is not checked, as for the ends of
+     * lines: a deletion and a new topic can cross, and a topic without its topic
+     * above is shown as a centre.
+     */
+    private static ObjectNode topic(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("text", string(data.get("text"), MAX_TEXT));
+        clean.put("side", oneOf(data.get("side"), TOPIC_SIDES));
+        clean.put("order", number(data.get("order"), MAX_ORDER));
+        JsonNode folded = data.get("folded");
+        clean.put("folded", folded != null && !folded.isNull() && bool(folded));
+        JsonNode color = data.get("color");
+        if (color != null && !color.isNull()) {
+            clean.put("color", oneOf(color, SHAPE_COLOURS));
+        }
+        JsonNode parent = data.get("parent");
+        if (parent != null && !parent.isNull()) {
+            clean.put("parent", id(parent).toString());
+        }
+        return clean;
     }
 
     private static ObjectNode text(JsonNode data) {

@@ -17,6 +17,8 @@ import type {
   ShapeElement,
   TextData,
   TextElement,
+  TopicData,
+  TopicElement,
   TodoData,
   TodoElement,
 } from '@/whiteboard/model'
@@ -193,5 +195,25 @@ export function emoji(id: string, data: Partial<EmojiData> = {}): EmojiElement {
     z: 1,
     version: 1,
     data: { x: 0, y: 0, w: 64, h: 64, emoji: '🎉', ...data },
+  }
+}
+
+export function topic(id: string, data: Partial<TopicData> = {}): TopicElement {
+  return {
+    id,
+    type: 'topic',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 30,
+      text: id,
+      side: 'right',
+      order: 0,
+      folded: false,
+      ...data,
+    },
   }
 }

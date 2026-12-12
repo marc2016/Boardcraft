@@ -218,6 +218,32 @@ export interface ImageData {
   name: string
 }
 
+export type TopicSide = 'left' | 'right'
+
+/**
+ * A topic of a mind map. It names the topic it hangs from in `parent`; the
+ * topic that names none, or one that is not on the board, is the centre of its
+ * map. The branch lines between topics are not stored: they follow from the tree.
+ * Position and size are kept like those of a note, written by the layout and by
+ * the text; see `mindmap.ts`.
+ */
+export interface TopicData {
+  x: number
+  y: number
+  w: number
+  h: number
+  text: string
+  parent?: string
+  /** Read on main topics only. */
+  side: TopicSide
+  /** The place among its siblings, lower first; equal orders fall back on the id. */
+  order: number
+  /** Whether the topics below it are hidden. */
+  folded: boolean
+  /** The colour of the centre or of a main topic and its branch. Deeper topics take their main topic's. */
+  color?: ShapeColor
+}
+
 /**
  * A parking lot: people park their cursor in it to show that they are done.
  * Who is parked is not part of the element; the store keeps it apart.
@@ -404,6 +430,7 @@ export type LineElement = Common & { type: 'line'; data: LineData }
 export type IconElement = Common & { type: 'icon'; data: IconData }
 export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
+export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type BoardElement =
@@ -415,19 +442,28 @@ export type BoardElement =
   | IconElement
   | EmojiElement
   | ImageElement
+  | TopicElement
   | ParkingElement
   | TodoElement
 export type ElementType = BoardElement['type']
 
 /** Elements that carry text. */
-export type TextBoxElement = NoteElement | ShapeElement | TextElement
+export type TextBoxElement =
+  NoteElement | ShapeElement | TextElement | TopicElement
 
 export function hasText(element: BoardElement): element is TextBoxElement {
   return (
     element.type === 'note' ||
     element.type === 'shape' ||
-    element.type === 'text'
+    element.type === 'text' ||
+    element.type === 'topic'
   )
+}
+
+export function isTopic(
+  element: BoardElement | undefined,
+): element is TopicElement {
+  return element?.type === 'topic'
 }
 
 /** Elements whose words are typed in place: text boxes, and the label of a parking lot. */
@@ -515,7 +551,10 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 export function colorsFor(type: ElementType): readonly string[] {
   return type === 'note' || type === 'todo'
     ? Object.keys(NOTE_COLORS)
-    : type === 'shape' || type === 'icon' || type === 'parking'
+    : type === 'shape' ||
+        type === 'icon' ||
+        type === 'parking' ||
+        type === 'topic'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' || type === 'emoji'
         ? []

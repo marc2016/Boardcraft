@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FakeBoardServer } from '@/test/boardServer'
-import { note, parking, todo } from '@/test/elements'
+import { note, parking, todo, topic } from '@/test/elements'
 
 import { duplicateSelection } from './actions'
 import { BoardStore } from './store'
@@ -52,6 +52,19 @@ describe('opening a board', () => {
     expect(store.role).toBe('editor')
     expect(store.me?.name).toBe('Ada')
     expect(store.people).toHaveLength(1)
+  })
+
+  it('takes topics of a mind map as they are', () => {
+    const child = topic('food', {
+      parent: 'trip',
+      side: 'left',
+      order: 2,
+      folded: true,
+      color: 'teal',
+    })
+    server.has(topic('trip'), child)
+    const { store } = join()
+    expect(store.get('food')).toEqual(child)
   })
 
   it('learns who comes and goes', () => {

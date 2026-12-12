@@ -32,6 +32,7 @@ import {
   type ShapeKind,
 } from './model'
 import { readLineStyle, storeLineStyle, type LineStyle } from './lineStyle'
+import { forestOf, hiddenIds, type Forest } from './mindmap'
 import {
   readIconChoice,
   storeIconChoice,
@@ -64,6 +65,7 @@ export type Tool =
   | 'pen'
   | 'arrow'
   | 'icon'
+  | 'mindmap'
   | 'parking'
   | 'todo'
 
@@ -189,6 +191,10 @@ export interface ChangeListener {
 export class BoardStore {
   private elements = new Map<string, BoardElement>()
   private ordered: BoardElement[] | null = null
+  /** Every element in order, the hidden ones too; `ordered` leaves those out. */
+  private everyOrdered: BoardElement[] | null = null
+  private forestCache: Forest | null = null
+  private hiddenCache: ReadonlySet<string> = new Set()
   private listeners = new Set<() => void>()
   private elementsListeners = new Set<ElementsListener>()
   /** Remote changes that arrived together, reported as one once they are all in. */
@@ -331,10 +337,62 @@ export class BoardStore {
   /** For geometry that has to look elements up. */
   scene: Scene = (id) => this.elements.get(id)
 
-  /** All elements from the lowest to the highest. */
+  /**
+   * All elements that are shown, from the lowest to the highest: everything but
+   * the topics in folded branches of mind maps and the lines attached to them.
+   */
   all(): readonly BoardElement[] {
-    this.ordered ??= inOrder(this.elements.values())
+    if (this.ordered === null) {
+      this.everyOrdered = inOrder(this.elements.values())
+      this.forestCache = forestOf(this.everyOrdered)
+      this.hiddenCache = hiddenIds(this.everyOrdered, this.forestCache)
+      this.ordered =
+        this.hiddenCache.size === 0
+          ? this.everyOrdered
+          : this.everyOrdered.filter(
+              (element) => !this.hiddenCache.has(element.id),
+            )
+    }
     return this.ordered
+  }
+
+  /** All elements from the lowest to the highest, the hidden ones too. */
+  everything(): readonly BoardElement[] {
+    this.all()
+    return this.everyOrdered!
+  }
+
+  /** The trees of the mind maps on the board. */
+  forest(): Forest {
+    this.all()
+    return this.forestCache!
+  }
+
+  /** Whether the element is hidden in a folded branch. */
+  isHidden(id: string): boolean {
+    this.all()
+    return this.hiddenCache.has(id)
+  }
+
+  /** Takes what has just been hidden out of the selection, the focus and the typing. */
+  private letGoOfHidden() {
+    if (this.ordered !== null) {
+      return
+    }
+    this.all()
+    if (this.hiddenCache.size === 0) {
+      return
+    }
+    if (this.selection.some((id) => this.hiddenCache.has(id))) {
+      this.selection = this.selection.filter((id) => !this.hiddenCache.has(id))
+      this.listener?.selected(this.selection)
+    }
+    if (
+      this.keyboardFocus !== null &&
+      this.hiddenCache.has(this.keyboardFocus)
+    ) {
+      this.keyboardFocus = null
+    }
   }
 
   get size(): number {
@@ -485,7 +543,7 @@ export class BoardStore {
    */
   removeWithLines(ids: readonly string[]) {
     const going = new Set(ids)
-    for (const element of this.all()) {
+    for (const element of this.everything()) {
       if (element.type === 'line' && !going.has(element.id)) {
         const detached = detachedFrom(element, going, this.scene)
         if (detached !== element) {
@@ -1432,6 +1490,7 @@ export class BoardStore {
 
   /** Tells React that something changed. Called by everything above. */
   notify() {
+    this.letGoOfHidden()
     this.revision++
     this.listeners.forEach((listener) => listener())
   }

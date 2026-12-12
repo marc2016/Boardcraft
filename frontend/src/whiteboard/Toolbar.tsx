@@ -16,6 +16,7 @@ import {
   mdiFormatListChecks,
   mdiEmoticonHappyOutline,
   mdiFormatText,
+  mdiGraphOutline,
   mdiHandBackRightOutline,
   mdiImageOutline,
   mdiNoteOutline,
@@ -94,6 +95,7 @@ const TOOLS: readonly {
     icon: mdiFormatListChecks,
   },
   { tool: 'parking', name: 'Parking lot', shortcut: 'L', icon: mdiParking },
+  { tool: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
 ]
 
 /** The picker and its lists are loaded when the tool for emoji and icons is chosen first. */

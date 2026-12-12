@@ -5,6 +5,7 @@
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
+import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
   SHAPE_NAMES,
@@ -60,9 +61,13 @@ export function describeElement(
   element: BoardElement,
   scene: Scene,
   inked: ReadonlySet<string> = new Set(),
+  forest?: Forest,
 ): string {
   if (element.type === 'line') {
     return describeLine(element, scene)
+  }
+  if (element.type === 'topic' && forest !== undefined) {
+    return describeTopic(element.id, forest)
   }
   if (element.type === 'note' && inked.has(element.id)) {
     return withText(
@@ -100,6 +105,12 @@ function name(element: BoardElement, longest: number): string {
       return `Emoji ${element.data.emoji}`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'topic':
+      return withText(
+        element.data.parent === undefined ? 'Mind map centre' : 'Topic',
+        element.data.text,
+        longest,
+      )
     case 'parking':
       return withText(
         `${COLOR_NAMES[element.data.color]} parking lot`,
@@ -115,6 +126,36 @@ function name(element: BoardElement, longest: number): string {
       )
     }
   }
+}
+
+/** A topic with its place in its map: its level, its children and whether it is folded. */
+export function describeTopic(id: string, forest: Forest): string {
+  const node = forest.get(id)
+  if (node === undefined) {
+    return 'Topic'
+  }
+  const children = node.children.length
+  const parts = [
+    withText(
+      node.depth === 0 ? 'Mind map centre' : 'Topic',
+      node.topic.data.text,
+      Infinity,
+    ),
+  ]
+  if (node.depth > 0) {
+    parts.push(`level ${node.depth}`)
+  }
+  parts.push(
+    children === 0
+      ? 'no children'
+      : children === 1
+        ? '1 child'
+        : `${children} children`,
+  )
+  if (isFolded(node)) {
+    parts.push(`folded, ${countBelow(forest, id)} hidden`)
+  }
+  return parts.join(', ')
 }
 
 /** The name of an icon as words: `lightbulb-outline` is "lightbulb outline". */
@@ -155,12 +196,13 @@ export function describeSelection(
   selected: readonly BoardElement[],
   scene: Scene,
   inked: ReadonlySet<string> = new Set(),
+  forest?: Forest,
 ): string {
   if (selected.length === 0) {
     return 'Nothing selected'
   }
   if (selected.length === 1) {
-    return `${describeElement(selected[0], scene, inked)}, selected`
+    return `${describeElement(selected[0], scene, inked, forest)}, selected`
   }
   return `${selected.length} elements selected`
 }
