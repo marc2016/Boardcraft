@@ -1514,6 +1514,20 @@ Exported pictures and board previews SHALL show the folded corner of each sticky
 - **WHEN** a member exports a board with a pink and a blue sticky note
 - **THEN** the PNG shows both notes with their bottom-right corner folded in a darker pink and a darker blue
 
+### Requirement: The folded corner keeps up with a moving note
+
+While a sticky note is dragged, its folded corner SHALL stay in the note's bottom-right corner on every frame, in every supported browser including Safari. The change between the flat and the lifted corner SHALL only fade, without moving or blurring the corner, and no shadow SHALL show along the cut edge.
+
+#### Scenario: Dragging in Safari
+
+- **WHEN** an editor drags a sticky note across the board in Safari
+- **THEN** the lifted corner stays in the note's corner the whole time, without lagging, jumping or flickering
+
+#### Scenario: Flat corner
+
+- **WHEN** a person looks at a sticky note on the board
+- **THEN** the folded corner has a soft shadow on the paper and no grey line along the cut
+
 ### Requirement: No text selection on the board
 
 Moving, resizing, drawing or clicking on the board SHALL never select text as the browser does, in any supported browser, neither the text of elements nor the text of the layers drawn above the board. A press on the board SHALL remove a text selection that was there before. The fields where the text of an element is typed SHALL still let their text be selected.

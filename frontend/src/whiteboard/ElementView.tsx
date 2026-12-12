@@ -295,9 +295,10 @@ function Box({
       const fold = foldSize(w, h)
       return (
         <>
+          {/* The shadow's cut lies inside the paper's, so none shows along the fold. */}
           <path
             className="note-shadow"
-            d={notePaper(x + 1, y + 3, w - 2, h, fold)}
+            d={notePaper(x + 1, y + 3, w - 2, h, fold + 3)}
             fill="rgb(17 24 39 / 0.14)"
           />
           <path
@@ -305,18 +306,29 @@ function Box({
             fill={NOTE_COLORS[color]}
             className="note-paper"
           />
+          {/*
+           * The folded corner, flat and lifted. Both are drawn at their place
+           * and only their opacity changes, so that the corner keeps up with
+           * a moving note in every browser. Pictures carry no styles and show
+           * it flat.
+           */}
           <g className="note-fold">
-            <path
-              className="note-fold-shadow"
-              d={noteFlap(x - 1.5, y - 1.5, w, h, fold)}
-              fill="rgb(17 24 39 / 0.16)"
-            />
-            <path
-              className="note-fold-back"
-              d={noteFlap(x, y, w, h, fold)}
-              fill={NOTE_BACK_COLORS[color]}
-              strokeLinejoin="round"
-            />
+            <g className="note-fold-flat">
+              <NoteFlap
+                note={element}
+                fold={fold}
+                reach={1}
+                shadows={[1.35, 1.15]}
+              />
+            </g>
+            <g className="note-fold-lifted" opacity={0}>
+              <NoteFlap
+                note={element}
+                fold={fold}
+                reach={0.4}
+                shadows={[1.8, 1.4]}
+              />
+            </g>
           </g>
           {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
           {element.data.guest !== undefined && !hideText && (
@@ -495,6 +507,41 @@ function ImageBody({
           onError={() => setFailed(href)}
         />
       )}
+    </>
+  )
+}
+
+/**
+ * A folded corner: two soft layers of shadow that reach onto the paper, and the
+ * back of the paper above them. `reach` and `shadows` are as in `noteFlap`.
+ */
+function NoteFlap({
+  note,
+  fold,
+  reach,
+  shadows,
+}: {
+  note: NoteElement
+  fold: number
+  reach: number
+  shadows: readonly number[]
+}) {
+  const { x, y, w, h, color } = note.data
+  return (
+    <>
+      {shadows.map((shadow) => (
+        <path
+          key={shadow}
+          className="note-fold-shadow"
+          d={noteFlap(x, y, w, h, fold, shadow)}
+          fill="rgb(17 24 39 / 0.07)"
+        />
+      ))}
+      <path
+        className="note-fold-back"
+        d={noteFlap(x, y, w, h, fold, reach)}
+        fill={NOTE_BACK_COLORS[color]}
+      />
     </>
   )
 }
