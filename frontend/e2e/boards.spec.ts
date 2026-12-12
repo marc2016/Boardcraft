@@ -185,6 +185,42 @@ test.describe('folders and views', () => {
     ).toContainText('2 boards')
   })
 
+  test('a board is dragged into a folder and out again onto the sidebar', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const clients = folders(page).getByRole('link', { name: /Clients/ })
+
+    await boardTile(page, 'Retrospective').dragTo(clients)
+
+    await expect(boardTile(page, 'Retrospective')).toHaveCount(0)
+    await expect(clients).toContainText('2 boards')
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Moved' }),
+    ).toHaveText('Moved “Retrospective” to “Clients”.')
+
+    await clients.click()
+    await expect(boardTile(page, 'Retrospective')).toBeVisible()
+    await boardTile(page, 'Retrospective').dragTo(
+      mainNavigation(page).getByRole('link', { name: 'All boards' }),
+    )
+    await expect(boardTile(page, 'Retrospective')).toHaveCount(0)
+    await expect(boards(page).getByRole('listitem')).toHaveCount(1)
+
+    // Dropped on the folder it is in: nothing happens.
+    await page
+      .getByRole('navigation', { name: 'Path' })
+      .getByRole('link', { name: 'All boards' })
+      .click()
+    await expect(boardTile(page, 'Retrospective')).toBeVisible()
+    await boardTile(page, 'Retrospective').dragTo(
+      page
+        .getByRole('navigation', { name: 'Main' })
+        .getByRole('link', { name: 'All boards' }),
+    )
+    await expect(boardTile(page, 'Retrospective')).toBeVisible()
+  })
+
   test('"Recent" and "Shared with me" are views of the same boards', async ({
     page,
   }) => {

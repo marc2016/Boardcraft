@@ -23,6 +23,8 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAction } from '@/lib/useAction'
+import { cn } from '@/lib/utils'
+import { useBoardDrop } from '@/boards/boardDrag'
 import {
   createBoard,
   createFolder,
@@ -94,6 +96,7 @@ export default function OverviewPage({ view }: { view: View }) {
   const [query, setQuery] = useState('')
   const [request, setRequest] = useState<Request | null>(null)
   const duplicating = useAction()
+  const backToTop = useBoardDrop(null)
 
   const overview = state.status === 'ready' ? state.overview : null
   const folder =
@@ -138,9 +141,18 @@ export default function OverviewPage({ view }: { view: View }) {
               aria-label="Path"
               className="flex items-center gap-1 text-sm text-muted-foreground"
             >
-              <TextLink to="/" className="font-normal text-muted-foreground">
-                All boards
-              </TextLink>
+              <span
+                {...backToTop.props}
+                data-drop-target={backToTop.over || undefined}
+                className={cn(
+                  'rounded-sm',
+                  backToTop.over && 'ring-2 ring-primary ring-offset-2',
+                )}
+              >
+                <TextLink to="/" className="font-normal text-muted-foreground">
+                  All boards
+                </TextLink>
+              </span>
               <Icon path={mdiChevronRight} />
             </nav>
           )}

@@ -2582,8 +2582,11 @@ export function Canvas() {
         is selected, Enter edits its text, Delete removes it, Control or Command
         with Shift and L locks or unlocks it, and Shift+F10 or the context-menu
         key opens its menu, which duplicates, arranges, aligns and distributes
-        it. A colon followed by the name of an emoji, and Enter, places that
-        emoji. A list of everything on the board follows.
+        it. With several elements selected, the menu connects them with arrows
+        in the order they were selected, and Alt+Shift with an arrow key adds a
+        connected copy beside the one selected element. A colon followed by the
+        name of an emoji, and Enter, places that emoji. A list of everything on
+        the board follows.
       </p>
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}

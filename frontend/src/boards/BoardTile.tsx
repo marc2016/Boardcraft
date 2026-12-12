@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Board } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 
+import { boardDragProps } from './boardDrag'
 import { BoardMenu, type BoardAction } from './BoardMenu'
 import { BoardPreview } from './BoardPreview'
 
@@ -18,6 +19,7 @@ export function BoardTile({
     <li className="surface group relative overflow-hidden">
       <Link
         to={`/b/${board.id}`}
+        {...boardDragProps(board)}
         className="pressable block rounded-[inherit] outline-none [--press-scale:0.98] focus-ring"
       >
         <BoardPreview board={board} />

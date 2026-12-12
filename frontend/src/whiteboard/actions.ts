@@ -5,7 +5,10 @@
 
 import {
   boundsOf,
+  centerOf,
   dockPoint,
+  facingSide,
+  frameOf,
   grown,
   grownToFitText,
   intersects,
@@ -590,6 +593,80 @@ export function connectedCopy(
   }
   store.select([copy.id])
   store.setTool('select')
+}
+
+/** The selected elements arrows dock to, in the order they were selected. */
+function connectable(store: BoardStore): AttachableElement[] {
+  return store.selected().filter(isAttachable)
+}
+
+/** Whether "Connect with arrows" has something to connect. */
+export function canConnect(store: BoardStore): boolean {
+  return store.canEdit && connectable(store).length >= 2
+}
+
+/**
+ * Draws an arrow from each selected element arrows dock to, to the next one in
+ * the order of selecting, docked at the sides that face each other. One step;
+ * the arrows are selected afterwards.
+ */
+export function connectSelection(store: BoardStore) {
+  const chain = connectable(store)
+  if (!store.canEdit || chain.length < 2) {
+    return
+  }
+  const lines: LineElement[] = []
+  let z = store.top()
+  for (let i = 1; i < chain.length; i++) {
+    const from = chain[i - 1]
+    const to = chain[i]
+    const fromSide = facingSide(
+      from,
+      centerOf(frameOf(to, store.scene)),
+      store.scene,
+    )
+    const toSide = facingSide(
+      to,
+      centerOf(frameOf(from, store.scene)),
+      store.scene,
+    )
+    const start = dockPoint(from, fromSide, store.scene)
+    const end = dockPoint(to, toSide, store.scene)
+    z += 1
+    const line = newLine(
+      { x: start.x, y: start.y, element: from.id, side: fromSide },
+      z,
+      store.lineStyle,
+    )
+    lines.push({
+      ...line,
+      data: {
+        ...line.data,
+        to: { x: end.x, y: end.y, element: to.id, side: toSide },
+      },
+    })
+  }
+  store.run(() => lines.forEach((line) => store.set(line)))
+  store.select(lines.map((line) => line.id))
+  store.announce(
+    lines.length === 1
+      ? 'Connected with an arrow.'
+      : `Connected with ${lines.length} arrows.`,
+  )
+}
+
+/** Alt+Shift with an arrow key: the connected copy on that side of the one selected element. */
+export function connectedCopyTowards(store: BoardStore, side: Side): boolean {
+  const selected = store.selected()
+  if (!store.canEdit || selected.length !== 1) {
+    return false
+  }
+  const source = selected[0]
+  if (!isAttachable(source) || isLocked(source)) {
+    return false
+  }
+  connectedCopy(store, source, side, null)
+  return true
 }
 
 export function deleteSelection(store: BoardStore) {

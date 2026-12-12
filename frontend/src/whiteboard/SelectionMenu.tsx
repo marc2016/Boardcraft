@@ -8,6 +8,7 @@ import {
   mdiAlignVerticalCenter,
   mdiAlignVerticalTop,
   mdiArrangeBringToFront,
+  mdiArrowRightThin,
   mdiArrangeSendToBack,
   mdiContentDuplicate,
   mdiDistributeHorizontalCenter,
@@ -37,6 +38,8 @@ import {
 import {
   alignSelection,
   bringToFront,
+  canConnect,
+  connectSelection,
   deleteSelection,
   distributeSelection,
   duplicateSelection,
@@ -227,6 +230,17 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
           </Item>
           <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
             Send to back
+          </Item>
+        </>
+      )}
+      {canConnect(store) && (
+        <>
+          <DropdownMenuSeparator />
+          <Item
+            icon={mdiArrowRightThin}
+            onSelect={() => connectSelection(store)}
+          >
+            Connect with arrows
           </Item>
         </>
       )}
