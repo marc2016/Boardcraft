@@ -7,6 +7,7 @@ import {
   nudgeSelection,
   selectAll,
   toggleKeyboardFocus,
+  toggleLockSelection,
 } from './actions'
 import { boundsOf, union } from './geometry'
 import {
@@ -69,6 +70,9 @@ export function useBoardKeys(store: BoardStore) {
         } else if (key === 'a') {
           event.preventDefault()
           selectAll(store)
+        } else if (key === 'l' && event.shiftKey) {
+          event.preventDefault()
+          toggleLockSelection(store)
         } else if (event.key === '/') {
           const topic = selectedTopic(store)
           if (topic !== undefined) {
