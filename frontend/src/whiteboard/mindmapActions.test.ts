@@ -88,6 +88,26 @@ describe('adding topics', () => {
     )
   })
 
+  it('adds a main topic in the direction the editor chose', () => {
+    const store = trip()
+    const up = typed(store, () => addChild(store, 'trip', 'up'), 'Sky')
+    const down = typed(store, () => addChild(store, 'trip', 'down'), 'Sea')
+    expect(data(store, up).side).toBe('up')
+    expect(data(store, up).y + data(store, up).h).toBeLessThan(0)
+    expect(data(store, down).y).toBeGreaterThan(44)
+    // A child of a topic below grows downwards, a sibling stands beside it.
+    const fish = typed(store, () => addChild(store, down, 'left'), 'Fish')
+    expect(data(store, fish).parent).toBe(down)
+    expect(data(store, fish).y).toBeGreaterThan(
+      data(store, down).y + data(store, down).h,
+    )
+    const crab = typed(store, () => addSibling(store, fish), 'Crab')
+    expect(data(store, crab).y).toBe(data(store, fish).y)
+    expect(data(store, crab).x).toBeGreaterThan(
+      data(store, fish).x + data(store, fish).w,
+    )
+  })
+
   it('adds a sibling right after a topic', () => {
     const store = trip()
     const first = typed(store, () => addChild(store, 'food'), 'Pizza')
@@ -218,6 +238,39 @@ describe('moving', () => {
     store.run(() => dropBranch(store, 'food', { x: -400, y: 0 }))
     expect(data(store, 'food').side).toBe('left')
     expect(data(store, 'pasta').x).toBeLessThan(data(store, 'food').x)
+  })
+
+  it('moves a main topic below the centre', () => {
+    const store = trip()
+    store.run(() => dropBranch(store, 'food', { x: 60, y: 200 }))
+    expect(data(store, 'food').side).toBe('down')
+    expect(data(store, 'food').y).toBeGreaterThan(44)
+    expect(data(store, 'pasta').y).toBeGreaterThan(
+      data(store, 'food').y + data(store, 'food').h,
+    )
+  })
+
+  it('keeps a main topic on the right when let go just below the right end of the centre', () => {
+    const store = trip()
+    store.run(() => dropBranch(store, 'food', { x: 150, y: 70 }))
+    expect(data(store, 'food').side).toBe('right')
+  })
+
+  it('keeps the side when a main topic is reordered within a tall stack', () => {
+    const store = trip()
+    typed(store, () => addChild(store, 'trip', 'right'), 'A')
+    typed(store, () => addChild(store, 'trip', 'right'), 'B')
+    typed(store, () => addChild(store, 'trip', 'right'), 'C')
+    const last = store.forest().get('trip')!.children.at(-1)!
+    const top = data(store, 'food')
+    store.run(() => dropBranch(store, last, { x: top.x + 10, y: top.y - 2 }))
+    expect(data(store, last).side).toBe('right')
+  })
+
+  it('hangs a branch dropped on the centre on the side it was dropped on', () => {
+    const store = trip()
+    store.run(() => dropBranch(store, 'pasta', { x: 60, y: 40 }))
+    expect(data(store, 'pasta')).toMatchObject({ parent: 'trip', side: 'down' })
   })
 
   it('never hangs a branch from its own branch', () => {

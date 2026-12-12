@@ -9,12 +9,19 @@ import {
   branchStroke,
   countBelow,
   isFolded,
+  isVertical,
+  oppositeSide,
+  signOf,
   topicColor,
   type Forest,
 } from './mindmap'
-import type { TopicElement, TopicSide } from './model'
+import { TOPIC_SIDES, type TopicElement, type TopicSide } from './model'
 
-/** Where a line leaves a topic towards its children on a side, or meets it from its topic above. */
+/**
+ * Where a line leaves a topic towards its children on a side, or meets it from
+ * its topic above. On the right and left at the side facing that way, above
+ * and below at the middle of the top or bottom edge.
+ */
 export function anchor(
   topic: TopicElement,
   depth: number,
@@ -23,13 +30,16 @@ export function anchor(
 ): Point {
   const { x, y, w, h } = topic.data
   // Outgoing lines leave on the side of the children; incoming ones meet the side facing the topic above.
-  const right = outgoing ? side === 'right' : side === 'left'
-  const edgeX = right ? x + w : x
+  const towards = outgoing ? side : oppositeSide(side)
+  if (isVertical(side)) {
+    return { x: x + w / 2, y: towards === 'down' ? y + h : y }
+  }
+  const edgeX = towards === 'right' ? x + w : x
   // Topics further out than the main topics stand on their line: lines meet its ends.
   return { x: edgeX, y: depth >= 2 ? y + h : y + h / 2 }
 }
 
-/** The curve from a topic to one of its children. */
+/** The curve from a topic to one of its children, bending along the direction of the branch. */
 export function branchPath(
   parent: TopicElement,
   parentDepth: number,
@@ -38,6 +48,10 @@ export function branchPath(
 ): string {
   const from = anchor(parent, parentDepth, side, true)
   const to = anchor(child, parentDepth + 1, side, false)
+  if (isVertical(side)) {
+    const middle = (from.y + to.y) / 2
+    return `M${from.x} ${from.y}C${from.x} ${middle} ${to.x} ${middle} ${to.x} ${to.y}`
+  }
   const middle = (from.x + to.x) / 2
   return `M${from.x} ${from.y}C${middle} ${from.y} ${middle} ${to.y} ${to.x} ${to.y}`
 }
@@ -55,6 +69,8 @@ export interface TopicControl {
   radius: number
   /** The number of hidden topics on a folded branch. */
   count?: number
+  /** On a child button of a centre, the side the new main topic goes to. */
+  side?: TopicSide
   color: string
 }
 
@@ -99,12 +115,7 @@ export function topicControls(
     controls.push({
       kind: 'fold',
       topic: topic.id,
-      at: {
-        x:
-          edge.x +
-          (side === 'right' ? 1 : -1) * (FOLD_OFFSET + radius - FOLD_RADIUS),
-        y: edge.y,
-      },
+      at: beyond(edge, side, FOLD_OFFSET + radius - FOLD_RADIUS),
       radius,
       count: folded ? countBelow(forest, topic.id) : undefined,
       color: branchStroke(topicColor(forest, topic.id)),
@@ -121,31 +132,48 @@ export function topicControls(
     visible(topic.id)
   ) {
     const { x, y, w, h } = topic.data
-    const side = selected.side ?? 'right'
     const color = branchStroke(topicColor(forest, topic.id))
-    const middle = toScreen({ x: side === 'right' ? x + w : x, y: y + h / 2 })
-    controls.push({
-      kind: 'child',
-      topic: topic.id,
-      at: {
-        x: middle.x + (side === 'right' ? 1 : -1) * ADD_OFFSET,
-        y: middle.y,
-      },
-      radius: ADD_RADIUS,
-      color,
-    })
+    // Where a new child goes: on a centre one button per side, elsewhere one in the direction of the branch.
+    const sides =
+      selected.parent === undefined ? TOPIC_SIDES : [selected.side ?? 'right']
+    for (const side of sides) {
+      const edge = toScreen({
+        x: side === 'right' ? x + w : side === 'left' ? x : x + w / 2,
+        y: side === 'down' ? y + h : side === 'up' ? y : y + h / 2,
+      })
+      controls.push({
+        kind: 'child',
+        topic: topic.id,
+        at: beyond(edge, side, ADD_OFFSET),
+        radius: ADD_RADIUS,
+        color,
+        ...(selected.parent === undefined && { side }),
+      })
+    }
     if (selected.parent !== undefined) {
-      const bottom = toScreen({ x: x + w / 2, y: y + h })
+      // A sibling goes after the topic across its branch: below it on the sides, to its right above and below.
+      const vertical = isVertical(selected.side ?? 'right')
+      const after = toScreen(
+        vertical ? { x: x + w, y: y + h / 2 } : { x: x + w / 2, y: y + h },
+      )
       controls.push({
         kind: 'sibling',
         topic: topic.id,
-        at: { x: bottom.x, y: bottom.y + ADD_OFFSET - 8 },
+        at: beyond(after, vertical ? 'right' : 'down', ADD_OFFSET - 8),
         radius: ADD_RADIUS,
         color,
       })
     }
   }
   return controls
+}
+
+/** The point `distance` pixels of the screen beyond `point` towards `side`. */
+function beyond(point: Point, side: TopicSide, distance: number): Point {
+  const step = signOf(side) * distance
+  return isVertical(side)
+    ? { x: point.x, y: point.y + step }
+    : { x: point.x + step, y: point.y }
 }
 
 /** The control within `reach` of a point of the screen, the nearest if several are. */
