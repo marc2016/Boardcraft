@@ -80,18 +80,21 @@ const FOLD_RADIUS = 7
 const FOLDED_RADIUS = 10
 const ADD_OFFSET = 34
 const ADD_RADIUS = 14
+/** With a mouse, pen or trackpad the buttons to add topics are small, just beyond the fold button. */
+const SMALL_ADD_OFFSET = 30
+const SMALL_ADD_RADIUS = 8
 
 /**
  * The controls shown on topics: a fold button on every shown topic with
- * children apart from centres, and, with `touch`, buttons to add a child and a
- * sibling on the one selected topic.
+ * children apart from centres, and, for editors, buttons to add a child and a
+ * sibling on the one selected topic: small for a mouse, large with `touch`.
  */
 export function topicControls(
   forest: Forest,
   shown: Scene,
   visible: (id: string) => boolean,
   toScreen: (point: Point) => Point,
-  options: { canEdit: boolean; selected: string | undefined; touch: boolean },
+  options: { canEdit: boolean; selected: string | undefined; touch?: boolean },
 ): TopicControl[] {
   const controls: TopicControl[] = []
   for (const node of forest.values()) {
@@ -125,7 +128,6 @@ export function topicControls(
     options.selected === undefined ? undefined : forest.get(options.selected)
   const topic = selected && shown(selected.topic.id)
   if (
-    options.touch &&
     options.canEdit &&
     selected !== undefined &&
     topic?.type === 'topic' &&
@@ -133,6 +135,8 @@ export function topicControls(
   ) {
     const { x, y, w, h } = topic.data
     const color = branchStroke(topicColor(forest, topic.id))
+    const offset = options.touch ? ADD_OFFSET : SMALL_ADD_OFFSET
+    const addRadius = options.touch ? ADD_RADIUS : SMALL_ADD_RADIUS
     // Where a new child goes: on a centre one button per side, elsewhere one in the direction of the branch.
     const sides =
       selected.parent === undefined ? TOPIC_SIDES : [selected.side ?? 'right']
@@ -144,8 +148,8 @@ export function topicControls(
       controls.push({
         kind: 'child',
         topic: topic.id,
-        at: beyond(edge, side, ADD_OFFSET),
-        radius: ADD_RADIUS,
+        at: beyond(edge, side, offset),
+        radius: addRadius,
         color,
         ...(selected.parent === undefined && { side }),
       })
@@ -159,8 +163,8 @@ export function topicControls(
       controls.push({
         kind: 'sibling',
         topic: topic.id,
-        at: beyond(after, vertical ? 'right' : 'down', ADD_OFFSET - 8),
-        radius: ADD_RADIUS,
+        at: beyond(after, vertical ? 'right' : 'down', offset - 8),
+        radius: addRadius,
         color,
       })
     }

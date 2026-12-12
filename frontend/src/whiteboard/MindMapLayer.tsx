@@ -1,7 +1,7 @@
 /**
  * What the board draws for mind maps beyond the topics themselves: the branch
  * lines, which follow from the tree and are not elements, and the controls on
- * topics (fold buttons, and on touch screens buttons to add topics). The
+ * topics (fold buttons, and buttons to add topics). The
  * controls are drawn in pixels of the screen and hit by the canvas, like the
  * markers of docking points.
  */
@@ -104,6 +104,13 @@ export function TopicControls({
             data-count={control.count}
             style={{ cursor: 'pointer' }}
           >
+            {control.kind !== 'fold' && (
+              <title>
+                {control.kind === 'child'
+                  ? 'Add a subtopic (Tab)'
+                  : 'Add a topic below (Enter)'}
+              </title>
+            )}
             <circle
               cx={x}
               cy={y}
@@ -121,7 +128,9 @@ export function TopicControls({
               y={y}
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={control.kind === 'fold' ? 11 : 18}
+              fontSize={
+                control.kind === 'fold' ? 11 : Math.round(control.radius * 1.5)
+              }
               fontWeight={600}
               fill={
                 control.kind === 'fold' && control.count !== undefined
