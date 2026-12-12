@@ -1,5 +1,7 @@
 # Proposal
 
+Issue: #47
+
 ## Why
 
 A shape can only be filled with a pale tint of its outline colour, and there are just seven of them. People who use rectangles, ellipses and diamonds to group things, mark areas or colour-code a diagram need more colours that can be told apart. They also need fills they can see through, so that a coloured area can lie over other elements without hiding them.

@@ -1,5 +1,7 @@
 # Proposal
 
+Issue: #47
+
 ## Why
 
 Elements on a board land wherever the pointer lets go of them. Lining up a row of sticky notes or the boxes of a flow chart takes a steady hand and a lot of zooming, and it is never quite exact. The board already shows a grid that nothing uses. People also expect elements to catch on the edges of their neighbours and to be lined up or spaced evenly with one command.
