@@ -137,6 +137,21 @@ Where the table of accounts does not fit the width of the page, as on a phone up
 - **WHEN** an administrator taps the actions of an account's card on a phone
 - **THEN** the same actions as on a desktop are offered and each can be hit with a finger
 
+### Requirement: Size of new sticky notes
+An administrator SHALL be able to set the size of new sticky notes for the instance, as the side of a square from 96 to 288 board units in steps of 24. Before any change it SHALL be 144. The setting SHALL survive a restart of the server part, SHALL reach members with the board they open, and SHALL not change notes that already exist.
+
+#### Scenario: Changing the size
+- **WHEN** an administrator sets the size of new sticky notes to 120 and a member then opens a board without having resized a note on that device
+- **THEN** a note the member places is 120 × 120
+
+#### Scenario: Value out of range
+- **WHEN** a size of 100 or 400 is sent
+- **THEN** it is refused and the setting stays as it was
+
+#### Scenario: Default
+- **WHEN** a Boardcraft instance is set up
+- **THEN** new sticky notes are 144 × 144
+
 ### Requirement: Switching videos on and off
 An administrator SHALL be able to switch videos from YouTube and Vimeo off and on for the instance. The setting SHALL survive a restart of the server part and SHALL reach open boards when they are next opened.
 

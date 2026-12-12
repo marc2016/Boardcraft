@@ -473,7 +473,7 @@ describe('placing', () => {
     placeNote(store, { x: 10, y: 20 }, 'yellow')
     placeShape(store, { x: 400, y: 5 }, 'rectangle')
     expect(store.all().map((element) => element.data)).toMatchObject([
-      { x: -74, y: -64 },
+      { x: -62, y: -52 },
       { x: 312, y: -47 },
     ])
     expect(newText({ x: 3.4, y: 7.6 }, 1).data).toMatchObject({ x: 3, y: 8 })
@@ -482,7 +482,7 @@ describe('placing', () => {
   it('puts their top left corner on the grid with the grid placement', () => {
     const snap = gridPlacement(store)!
     placeNote(store, { x: 10, y: 20 }, 'yellow', snap)
-    expect(store.all()[0].data).toMatchObject({ x: -72, y: -72 })
+    expect(store.all()[0].data).toMatchObject({ x: -72, y: -48 })
     expect(newText({ x: 30, y: 13 }, 1, snap).data).toMatchObject({
       x: 24,
       y: 24,

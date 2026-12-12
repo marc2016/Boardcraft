@@ -384,6 +384,8 @@ export function deleteAccount(accountId: string, boards?: OwnedBoardsChoice) {
 /** The settings an administrator changes while the instance runs. */
 export interface InstanceSettings {
   registrationOpen: boolean
+  /** The side of a new sticky note, in board units. */
+  noteSize: number
   /** Missing from a server before videos. */
   videosEnabled?: boolean
 }
@@ -394,7 +396,7 @@ export function fetchInstanceSettings(signal?: AbortSignal) {
   })
 }
 
-/** Changes the settings given and leaves the others as they are. */
+/** Changes the settings named; the others stay as they are. */
 export function updateInstanceSettings(settings: Partial<InstanceSettings>) {
   return request<InstanceSettings>('PUT', '/api/admin/settings', {
     body: settings,
@@ -479,6 +481,8 @@ export interface BoardDetails extends Board {
   members: Member[]
   /** Null for everybody but the owner. */
   inviteLinks: InviteLink[] | null
+  /** The side of a new sticky note on this instance; missing from an older server. */
+  noteSize?: number
 }
 
 /** What an invite link stands for, and what the person already is on that board. */

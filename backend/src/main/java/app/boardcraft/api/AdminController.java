@@ -44,11 +44,8 @@ class AdminController {
     record AdminRequest(boolean admin) {
     }
 
-    record Settings(boolean registrationOpen, boolean videosEnabled) {
-    }
-
-    /** A change of settings: what is left out stays as it is. */
-    record SettingsChange(Boolean registrationOpen, Boolean videosEnabled) {
+    /** The settings of the instance; a field left out of a change stays as it is. */
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled) {
     }
 
     private final AccountRepository accounts;
@@ -105,16 +102,26 @@ class AdminController {
 
     @GetMapping("/settings")
     Settings settings() {
-        return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.videosEnabled());
+        return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
+                this.instanceSettings.videosEnabled());
     }
 
     @PutMapping("/settings")
-    Settings updateSettings(@RequestBody SettingsChange change) {
-        if (change.registrationOpen() != null) {
-            this.instanceSettings.setRegistrationOpen(change.registrationOpen());
+    Settings updateSettings(@RequestBody Settings settings) {
+        if (settings.noteSize() != null && !InstanceSettings.validNoteSize(settings.noteSize())) {
+            throw ApiException.badRequest("invalid_note_size",
+                    "The size of new sticky notes must be a multiple of %d from %d to %d."
+                        .formatted(InstanceSettings.NOTE_SIZE_STEP, InstanceSettings.MIN_NOTE_SIZE,
+                                InstanceSettings.MAX_NOTE_SIZE));
         }
-        if (change.videosEnabled() != null) {
-            this.instanceSettings.setVideosEnabled(change.videosEnabled());
+        if (settings.registrationOpen() != null) {
+            this.instanceSettings.setRegistrationOpen(settings.registrationOpen());
+        }
+        if (settings.videosEnabled() != null) {
+            this.instanceSettings.setVideosEnabled(settings.videosEnabled());
+        }
+        if (settings.noteSize() != null) {
+            this.instanceSettings.setNoteSize(settings.noteSize());
         }
         return settings();
     }

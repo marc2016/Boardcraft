@@ -35,3 +35,47 @@ describe('the colour of the next sticky note', () => {
     expect(new BoardStore().noteColor).toBe('blue')
   })
 })
+
+describe('the size of the next sticky note', () => {
+  it('follows the instance until a note is resized, then the device remembers it', () => {
+    const store = new BoardStore()
+    expect(store.newNoteSize()).toEqual({ w: 144, h: 144 })
+    store.setInstanceNoteSize(120)
+    expect(store.newNoteSize()).toEqual({ w: 120, h: 120 })
+
+    store.rememberNoteSize({ w: 192, h: 120.4 })
+    expect(store.newNoteSize()).toEqual({ w: 192, h: 120 })
+    const next = new BoardStore()
+    next.setInstanceNoteSize(96)
+    expect(next.newNoteSize()).toEqual({ w: 192, h: 120 })
+
+    next.forgetNoteSize()
+    expect(next.newNoteSize()).toEqual({ w: 96, h: 96 })
+    expect(readNoteStyle().size).toBeUndefined()
+  })
+
+  it('keeps the colour and the size apart', () => {
+    const store = new BoardStore()
+    store.rememberNoteSize({ w: 168, h: 168 })
+    store.setNoteColor('green')
+    expect(readNoteStyle()).toEqual({
+      color: 'green',
+      size: { w: 168, h: 168 },
+    })
+  })
+
+  it('ignores a size that is broken', () => {
+    for (const size of [
+      { w: 0, h: 100 },
+      { w: 'big', h: 100 },
+      { w: 100 },
+      3,
+    ]) {
+      localStorage.setItem(
+        NOTE_STYLE_KEY,
+        JSON.stringify({ color: 'pink', size }),
+      )
+      expect(readNoteStyle()).toEqual({ color: 'pink' })
+    }
+  })
+})

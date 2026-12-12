@@ -75,14 +75,17 @@ final class BoardViews {
         }
     }
 
-    /** Everything the settings dialog shows. The invite links are null for everybody but the owner. */
+    /**
+     * Everything the settings dialog shows, and the side of new sticky notes on the instance. The invite links are
+     * null for everybody but the owner.
+     */
     record BoardDetails(String id, String name, String role, PersonView owner, String folderId, int memberCount,
             Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
             String background, Long previewVersion, Instant lastOpenedAt, PersonView lastOpenedBy,
             List<MemberView> members,
-            List<InviteLinkView> inviteLinks) {
+            List<InviteLinkView> inviteLinks, int noteSize) {
 
-        static BoardDetails of(Board board, List<Member> members, List<InviteLink> links) {
+        static BoardDetails of(Board board, List<Member> members, List<InviteLink> links, int noteSize) {
             boolean owner = board.role() == Role.OWNER;
             BoardView view = BoardView.of(board);
             return new BoardDetails(view.id(), view.name(), view.role(), view.owner(), view.folderId(),
@@ -90,7 +93,7 @@ final class BoardViews {
                     view.lastOpenedByMeAt(), view.background(), view.previewVersion(), board.lastOpenedAt(),
                     PersonView.of(board.lastOpenedBy()),
                     members.stream().map((member) -> MemberView.of(member, owner)).toList(),
-                    owner ? links.stream().map(InviteLinkView::of).toList() : null);
+                    owner ? links.stream().map(InviteLinkView::of).toList() : null, noteSize);
         }
     }
 }

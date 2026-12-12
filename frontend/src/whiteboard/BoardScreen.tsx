@@ -87,6 +87,9 @@ export function BoardScreen({
     const store = new BoardStore()
     store.setRole(board.role)
     store.setBoard(board.name, board.background)
+    if (board.noteSize !== undefined) {
+      store.setInstanceNoteSize(board.noteSize)
+    }
     return {
       boardId: board.id,
       store,

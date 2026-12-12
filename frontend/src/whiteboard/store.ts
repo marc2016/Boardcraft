@@ -20,6 +20,7 @@ import type { ElementTimer } from '@/timer/elementTimer'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import {
+  DEFAULT_NOTE_SIZE,
   inOrder,
   isQuickReaction,
   MAX_REACTIONS,
@@ -51,7 +52,7 @@ import {
   type PickerTab,
   type SkinTone,
 } from './emojiChoice'
-import { readNoteStyle, storeNoteStyle } from './noteStyle'
+import { readNoteStyle, storeNoteStyle, type Size } from './noteStyle'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
@@ -236,6 +237,10 @@ export class BoardStore {
   tool: Tool = 'select'
   /** The colour of the next sticky note, as the person chose it last on this device. */
   noteColor: NoteColor = readNoteStyle().color
+  /** The size the person last gave a single note on this device, or null to follow the instance. */
+  noteSize: Size | null = readNoteStyle().size ?? null
+  /** The side of a new sticky note as the instance sets it, sent with the board. */
+  instanceNoteSize: number = DEFAULT_NOTE_SIZE
   shapeKind: ShapeKind = 'rectangle'
   /** The heads, style, width and form of the next line, as the person chose them last on this device. */
   lineStyle: LineStyle = readLineStyle()
@@ -1211,8 +1216,42 @@ export class BoardStore {
 
   setNoteColor(color: NoteColor) {
     this.noteColor = color
-    storeNoteStyle({ color })
+    this.storeNoteStyle()
     this.notify()
+  }
+
+  /** The size of the next sticky note: the remembered one, else a square as the instance sets it. */
+  newNoteSize(): Size {
+    return (
+      this.noteSize ?? { w: this.instanceNoteSize, h: this.instanceNoteSize }
+    )
+  }
+
+  setInstanceNoteSize(side: number) {
+    this.instanceNoteSize = side
+    this.notify()
+  }
+
+  /** New notes take this size from now on, on this device. */
+  rememberNoteSize(size: Size) {
+    this.noteSize = { w: Math.round(size.w), h: Math.round(size.h) }
+    this.storeNoteStyle()
+    this.notify()
+  }
+
+  /** New notes follow the instance again. */
+  forgetNoteSize() {
+    this.noteSize = null
+    this.storeNoteStyle()
+    this.notify()
+  }
+
+  private storeNoteStyle() {
+    storeNoteStyle(
+      this.noteSize === null
+        ? { color: this.noteColor }
+        : { color: this.noteColor, size: this.noteSize },
+    )
   }
 
   setShapeKind(kind: ShapeKind) {
