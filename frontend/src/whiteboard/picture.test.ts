@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { icon, image } from '@/test/elements'
+import { icon, image, timer } from '@/test/elements'
 import { server } from '@/test/server'
 
 import { iconUrl } from './icons'
@@ -80,5 +80,37 @@ describe('pictures of a board with images', () => {
     expect(images.size).toBe(0)
     expect(svg).toContain('data-slot="image-placeholder"')
     expect(svg).not.toContain('<image')
+  })
+})
+
+describe('pictures of a board with timers', () => {
+  it('show the label and the set time, never a running clock', () => {
+    const store = new BoardStore()
+    store.applyRemote(
+      timer('t', { label: 'Station 2', seconds: 600, color: 'teal' }),
+      false,
+    )
+    store.applyRemote(timer('s', { mode: 'stopwatch', x: 300 }), false)
+    store.setElementTimers([
+      {
+        element: 't',
+        timer: {
+          mode: 'countdown',
+          run: 'r1',
+          state: 'running',
+          durationMs: 600_000,
+          endsAt: Date.now() + 245_000,
+          remainingMs: 245_000,
+        },
+      },
+    ])
+
+    const svg = pictureSvg(store, { x: 0, y: 0, w: 500, h: 120 }, 500, 120, '')
+
+    expect(svg).toContain('Station 2')
+    expect(svg).toContain('10:00')
+    expect(svg).not.toContain('4:05')
+    expect(svg).toContain('0:00')
+    expect(svg).not.toContain('<button')
   })
 })

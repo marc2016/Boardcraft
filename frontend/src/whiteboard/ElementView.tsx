@@ -31,6 +31,7 @@ import {
   type TextBoxElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { TimerBody } from './TimerView'
 
 /** Where the baseline of the app's typeface lies below the top of a line, in font sizes. */
 const BASELINE = 1.01
@@ -321,6 +322,16 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     }
+    case 'timer':
+      return (
+        <g
+          data-element={element.id}
+          data-type="timer"
+          data-mode={element.data.mode}
+        >
+          <TimerBody element={element} />
+        </g>
+      )
     case 'pen': {
       const { points, color, width, highlight } = element.data
       return (

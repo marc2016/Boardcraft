@@ -45,7 +45,15 @@ import {
 } from './snapping'
 
 export type Tool =
-  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow' | 'icon'
+  | 'select'
+  | 'hand'
+  | 'note'
+  | 'shape'
+  | 'text'
+  | 'pen'
+  | 'arrow'
+  | 'icon'
+  | 'timer'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -216,6 +224,8 @@ export class BoardStore {
   private timerSeenRunning: string | null = null
   /** The run whose end was signalled here. */
   private timerEndSignalled: string | null = null
+  /** The timer whose settings are open in the bar at the selection, or null. */
+  timerSettingsFor: string | null = null
   /** How the timer elements run, by element, as the server sent it last. A timer that was reset has none. */
   elementTimers: ReadonlyMap<string, ElementTimer> = new Map()
   /** The runs of timer elements that were seen running here: only their end is heard. */
@@ -769,6 +779,15 @@ export class BoardStore {
   }
 
   // ---- Timer elements -------------------------------------------------------------
+
+  /** Opens the settings of a timer in the bar at the selection, or closes them for null. */
+  setTimerSettings(id: string | null) {
+    if (id !== null && (!this.canEdit || this.get(id)?.type !== 'timer')) {
+      return
+    }
+    this.timerSettingsFor = id
+    this.notify()
+  }
 
   /** How a timer element runs now, or null when it was reset or is no timer. */
   elementTimerOf(element: string): ElementTimer | null {

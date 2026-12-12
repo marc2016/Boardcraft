@@ -19,6 +19,9 @@ import {
   hasText,
   isAttachable,
   ICON_SIZE,
+  TIMER_SECONDS,
+  TIMER_SIZE,
+  type TimerElement,
   NOTE_SIZE,
   OPPOSITE,
   SHAPE_SIZE,
@@ -155,6 +158,48 @@ export function placeIcon(
   store.run(() => store.set(icon))
   store.usedIcon(name)
   store.select([icon.id])
+  store.setTool('select')
+  return true
+}
+
+/** A new countdown of five minutes without a label, centred on `center`. */
+export function newTimer(
+  center: Point,
+  z: number,
+  snap?: PlaceSnap,
+): TimerElement {
+  const corner = cornerAt(
+    { x: center.x - TIMER_SIZE.w / 2, y: center.y - TIMER_SIZE.h / 2 },
+    snap,
+  )
+  return {
+    id: newId(),
+    type: 'timer',
+    z,
+    version: 0,
+    data: {
+      ...corner,
+      ...TIMER_SIZE,
+      label: '',
+      color: 'white',
+      mode: 'countdown',
+      seconds: TIMER_SECONDS,
+    },
+  }
+}
+
+/** Puts a new timer on the board and selects it. */
+export function placeTimer(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  if (!store.canEdit) {
+    return false
+  }
+  const timer = newTimer(center, store.top(), snap)
+  store.run(() => store.set(timer))
+  store.select([timer.id])
   store.setTool('select')
   return true
 }

@@ -356,7 +356,13 @@ export class FakeBoardServer {
     if (message.action === 'start') {
       const run = `run-${++this.runs}`
       if (data.mode === 'stopwatch') {
-        next = { mode: 'stopwatch', run, state: 'running', since: now, elapsedMs: 0 }
+        next = {
+          mode: 'stopwatch',
+          run,
+          state: 'running',
+          since: now,
+          elapsedMs: 0,
+        }
       } else {
         const ms = data.seconds * 1000
         next = {
@@ -379,7 +385,12 @@ export class FakeBoardServer {
         next =
           message.action === 'pause'
             ? { ...current, state: 'paused', since: null, elapsedMs: counted }
-            : { ...current, state: 'running', since: now - counted, elapsedMs: counted }
+            : {
+                ...current,
+                state: 'running',
+                since: now - counted,
+                elapsedMs: counted,
+              }
       } else {
         const left =
           current.state === 'running'
@@ -391,7 +402,12 @@ export class FakeBoardServer {
           message.action === 'pause'
             ? { ...current, state: 'paused', endsAt: null, remainingMs: left }
             : message.action === 'resume'
-              ? { ...current, state: 'running', endsAt: now + left, remainingMs: left }
+              ? {
+                  ...current,
+                  state: 'running',
+                  endsAt: now + left,
+                  remainingMs: left,
+                }
               : current.state === 'paused'
                 ? {
                     ...current,

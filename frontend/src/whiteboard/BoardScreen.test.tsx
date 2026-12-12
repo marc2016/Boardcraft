@@ -119,6 +119,7 @@ describe('the board screen', () => {
       'Pen',
       'Arrow',
       'Icon',
+      'Timer',
       'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
