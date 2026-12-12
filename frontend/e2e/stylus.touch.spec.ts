@@ -113,3 +113,67 @@ test.describe('drawing with a stylus', () => {
     await stylus.up(page, { x, y })
   })
 })
+
+test.describe('strokes that iPadOS takes for itself', () => {
+  test('a stroke the browser cancels stays as drawn', async ({
+    page,
+    boardServer,
+  }) => {
+    await openBoard(page)
+    await tool(page, 'Pen').tap()
+    await page.evaluate(() => {
+      window.addEventListener(
+        'pointerdown',
+        (event) => {
+          ;(window as unknown as { penId: number }).penId = event.pointerId
+        },
+        { capture: true },
+      )
+    })
+    const { x, y } = free(page)
+
+    await stylus.down(page, { x: x - 80, y }, 0.4)
+    await stylus.move(page, { x: x - 40, y }, 0.6)
+    await stylus.move(page, { x, y }, 0.8)
+    // Safari cancels the pointer when iPadOS takes the touch, as for handwriting.
+    await canvas(page).evaluate((surface) => {
+      surface.dispatchEvent(
+        new PointerEvent('pointercancel', {
+          pointerId: (window as unknown as { penId: number }).penId,
+          pointerType: 'pen',
+          bubbles: true,
+        }),
+      )
+    })
+    await stylus.up(page, { x, y })
+
+    await expect(elements(page, 'pen')).toHaveCount(1)
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(1)
+  })
+
+  test("the stylus's touches are kept from iPadOS, a finger's are not", async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const { x, y } = free(page)
+    const prevented = (touchType: string) =>
+      page.evaluate(
+        ({ x, y, touchType }) => {
+          const target = document.elementFromPoint(x, y)!
+          const event = new Event('touchstart', {
+            bubbles: true,
+            cancelable: true,
+          })
+          Object.defineProperty(event, 'changedTouches', {
+            value: [{ touchType }],
+          })
+          target.dispatchEvent(event)
+          return event.defaultPrevented
+        },
+        { x, y, touchType },
+      )
+
+    expect(await prevented('stylus')).toBe(true)
+    expect(await prevented('direct')).toBe(false)
+  })
+})

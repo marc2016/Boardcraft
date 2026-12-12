@@ -1015,6 +1015,29 @@ export function Canvas() {
     return () => element.removeEventListener('selectstart', stop)
   }, [])
 
+  // iPadOS takes an Apple Pencil's touches for itself where it can: for handwriting
+  // (Scribble), or as a double tap. Safari then swallows the stylus's pointerdown or
+  // cancels its pointer, and a stroke is lost. Cancelling the stylus's own touch events
+  // keeps them for the board; fingers and controls on the board are left alone.
+  useEffect(() => {
+    const element = surface.current!
+    const keep = (event: TouchEvent) => {
+      const stylus = [...event.changedTouches].some(
+        (touch) =>
+          (touch as Touch & { touchType?: string }).touchType === 'stylus',
+      )
+      if (stylus && !isControl(event.target)) {
+        event.preventDefault()
+      }
+    }
+    element.addEventListener('touchstart', keep, { passive: false })
+    element.addEventListener('touchmove', keep, { passive: false })
+    return () => {
+      element.removeEventListener('touchstart', keep)
+      element.removeEventListener('touchmove', keep)
+    }
+  }, [])
+
   // Safari zooms the page with two fingers even where touch-action forbids it, through its own
   // gesture events, so they are always cancelled. A pinch on a Mac trackpad comes only as these
   // events in Safari (other browsers send it as a wheel with Ctrl), so they zoom the board at the
@@ -2045,6 +2068,12 @@ export function Canvas() {
     if (liftPalm(event)) {
       return
     }
+    // Safari cancels a stylus when iPadOS takes its touch for itself, such as for
+    // handwriting: what was drawn by then stays, as if the stylus had lifted.
+    if (event.pointerType === 'pen' && gesture.current?.kind === 'pen') {
+      onPointerUp(event)
+      return
+    }
     clearLongPress()
     touches.current.delete(event.pointerId)
     if (touches.current.size < 2) {
@@ -2646,6 +2675,21 @@ function GhostOutline({
 /** One decimal is finer than any screen shows and keeps strokes short to send. */
 function round(value: number): number {
   return Math.round(value * 10) / 10
+}
+
+/** Whether an event comes from a control on the board, such as a button, which a stylus may press. */
+function isControl(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  return (
+    element?.closest(
+      'button, a, input, textarea, select, iframe, video, [contenteditable]:not([contenteditable="false"])',
+    ) != null
+  )
 }
 
 /** Whether an event comes from a field where text is typed, whose text may be selected. */
