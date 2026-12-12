@@ -2,8 +2,10 @@ import {
   colours,
   css,
   expect,
+  expectFocusRing,
   mainContent,
   mainNavigation,
+  settled,
   sidebar,
   test,
 } from './fixtures'
@@ -233,6 +235,8 @@ test.describe('shell on a narrow screen', () => {
       await page.getByRole('button', { name: openButton }).click()
       const dialog = page.getByRole('dialog', { name: 'Navigation' })
       await expect(dialog).toBeVisible()
+      // Still sliding in, the panel could lie under a click meant for beside it.
+      await settled(page)
 
       await dismiss(page)
 
@@ -275,7 +279,7 @@ test.describe('shell is usable with a keyboard', () => {
       page.getByRole('link', { name: 'Shared with me' }),
       page.getByRole('link', { name: 'Trash' }),
       page.getByRole('link', { name: 'Settings' }),
-      page.getByRole('button', { name: 'Account: Ada Lovelace' }),
+      page.getByRole('button', { name: 'Ada Lovelace, account' }),
       page.getByRole('searchbox', { name: 'Search boards' }),
       page.getByRole('button', { name: 'New folder' }),
       page.getByRole('button', { name: 'New board' }),
@@ -284,7 +288,7 @@ test.describe('shell is usable with a keyboard', () => {
     for (const target of expected) {
       await page.keyboard.press('Tab')
       await expect(target).toBeFocused()
-      await expect(target).not.toHaveCSS('box-shadow', 'none')
+      await expectFocusRing(target)
     }
   })
 

@@ -9,6 +9,7 @@ import {
   mainNavigation,
   settled,
   test,
+  expectFocusRing,
 } from './fixtures'
 
 const folders = (page: Page) => page.getByRole('list', { name: 'Folders' })
@@ -276,10 +277,10 @@ test.describe('board menu', () => {
     // Past the folder and its menu to the first board and its menu.
     for (let step = 0; step < 3; step++) await page.keyboard.press('Tab')
     await expect(tile).toBeFocused()
-    await expect(tile).not.toHaveCSS('box-shadow', 'none')
+    await expectFocusRing(tile)
     await page.keyboard.press('Tab')
     await expect(menu).toBeFocused()
-    await expect(menu).not.toHaveCSS('box-shadow', 'none')
+    await expectFocusRing(menu)
 
     await page.keyboard.press('Enter')
     await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()

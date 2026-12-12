@@ -12,6 +12,7 @@ import {
   moved,
   SIDE_NORMAL,
   union,
+  type Box,
   type Point,
 } from './geometry'
 import {
@@ -26,35 +27,60 @@ import {
   withColor,
   type BoardElement,
   type BoxElement,
+  type FillOpacity,
   type InkColor,
   type LineElement,
   type LineRoute,
   type NoteColor,
   type NoteElement,
+  type ShapeColor,
   type ShapeElement,
   type ShapeKind,
   type Side,
   type TextElement,
   type TextSize,
 } from './model'
+import { describeElement, readingOrder } from './reading'
+import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
 
 /** How far a copy lies from what it was copied from. */
 const COPY_OFFSET = 24
 
+/** Moves the top left corner of something being placed, such as onto the grid. */
+export type PlaceSnap = (corner: Point) => Point
+
+/** Where placed elements go while the person snaps to the grid and the board shows it; nothing otherwise. */
+export function gridPlacement(store: BoardStore): PlaceSnap | undefined {
+  if (!store.snapToGrid || store.background !== 'grid') {
+    return undefined
+  }
+  return (corner) =>
+    snapPoint(corner, [], { grid: true, elements: false, tolerance: 0 }).point
+}
+
+function cornerAt(corner: Point, snap: PlaceSnap | undefined): Point {
+  const rounded = { x: Math.round(corner.x), y: Math.round(corner.y) }
+  return snap === undefined ? rounded : snap(rounded)
+}
+
 export function newNote(
   center: Point,
   color: NoteColor,
   z: number,
+  snap?: PlaceSnap,
 ): NoteElement {
+  const corner = cornerAt(
+    { x: center.x - NOTE_SIZE / 2, y: center.y - NOTE_SIZE / 2 },
+    snap,
+  )
   return {
     id: newId(),
     type: 'note',
     z,
     version: 0,
     data: {
-      x: Math.round(center.x - NOTE_SIZE / 2),
-      y: Math.round(center.y - NOTE_SIZE / 2),
+      ...corner,
       w: NOTE_SIZE,
       h: NOTE_SIZE,
       color,
@@ -73,19 +99,25 @@ export function newShape(
     type: 'shape',
     z,
     version: 0,
-    data: { ...box, shape, color: 'ink', fill: false, text: '' },
+    data: {
+      ...box,
+      shape,
+      color: 'ink',
+      fill: false,
+      fillOpacity: 100,
+      text: '',
+    },
   }
 }
 
-export function newText(at: Point, z: number): TextElement {
+export function newText(at: Point, z: number, snap?: PlaceSnap): TextElement {
   return {
     id: newId(),
     type: 'text',
     z,
     version: 0,
     data: {
-      x: Math.round(at.x),
-      y: Math.round(at.y),
+      ...cornerAt(at, snap),
       w: TEXT_WIDTH,
       color: 'ink',
       size: 'm',
@@ -117,11 +149,16 @@ export function newLine(
 }
 
 /** Puts a sticky note on the board and opens it for typing. */
-export function placeNote(store: BoardStore, center: Point, color: NoteColor) {
+export function placeNote(
+  store: BoardStore,
+  center: Point,
+  color: NoteColor,
+  snap?: PlaceSnap,
+) {
   if (!store.canEdit) {
     return
   }
-  const note = newNote(center, color, store.top())
+  const note = newNote(center, color, store.top(), snap)
   store.run(() => store.set(note))
   store.select([note.id])
   store.setTool('select')
@@ -129,15 +166,19 @@ export function placeNote(store: BoardStore, center: Point, color: NoteColor) {
 }
 
 /** Puts a shape of the standard size on the board. */
-export function placeShape(store: BoardStore, center: Point, kind: ShapeKind) {
+export function placeShape(
+  store: BoardStore,
+  center: Point,
+  kind: ShapeKind,
+  snap?: PlaceSnap,
+) {
   if (!store.canEdit) {
     return
   }
   const size = SHAPE_SIZE[kind]
   const shape = newShape(
     {
-      x: Math.round(center.x - size.w / 2),
-      y: Math.round(center.y - size.h / 2),
+      ...cornerAt({ x: center.x - size.w / 2, y: center.y - size.h / 2 }, snap),
       ...size,
     },
     kind,
@@ -267,6 +308,9 @@ export function deleteSelection(store: BoardStore) {
   }
   const ids = [...store.selection]
   store.run(() => store.removeWithLines(ids))
+  store.announce(
+    ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
+  )
 }
 
 /** Copies the selection beside itself. Lines between copied elements connect the copies. */
@@ -334,6 +378,184 @@ export function sendToBack(store: BoardStore) {
   )
 }
 
+// ---- The keys on the board ------------------------------------------------------------
+
+/**
+ * Moves the focus of the keys to the next element in reading order, or with
+ * `forward` false to the previous one, and says where it is. Before the first
+ * element and past the last the focus leaves the elements, and false says that
+ * Tab may go on from the board: forwards past the last element, backwards when
+ * no element had the focus. The selection stays as it is: Space changes it.
+ */
+export function moveKeyboardFocus(
+  store: BoardStore,
+  forward: boolean,
+): boolean {
+  const order = readingOrder(store.all(), store.scene)
+  const at =
+    store.keyboardFocus === null
+      ? -1
+      : order.findIndex((element) => element.id === store.keyboardFocus)
+  if (at === -1 && !forward) {
+    return false
+  }
+  const next = forward ? at + 1 : at - 1
+  const element = order[next]
+  if (element === undefined) {
+    store.setKeyboardFocus(null)
+    return !forward
+  }
+  store.setKeyboardFocus(element.id)
+  const selected = store.selection.includes(element.id)
+  store.announce(
+    `${describeElement(element, store.scene)}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
+  )
+  return true
+}
+
+/** Adds the element with the focus of the keys to the selection, or takes it out, and says so. */
+export function toggleKeyboardFocus(store: BoardStore): boolean {
+  const id = store.keyboardFocus
+  if (id === null) {
+    return false
+  }
+  const adding = !store.selection.includes(id)
+  store.select(
+    adding
+      ? [...store.selection, id]
+      : store.selection.filter((other) => other !== id),
+  )
+  const count = store.selection.length
+  store.announce(
+    adding
+      ? count === 1
+        ? 'Selected'
+        : `Selected, ${count} elements in all`
+      : count === 0
+        ? 'Not selected'
+        : `Not selected, ${count} ${count === 1 ? 'element remains' : 'elements remain'} selected`,
+  )
+  return true
+}
+
+// ---- Aligning and distributing ------------------------------------------------------
+
+/** Where `alignSelection` puts the elements: an edge or a centre of the box around them. */
+export type AlignEdge =
+  'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom'
+
+export type Axis = 'x' | 'y'
+
+/** What is said once the elements are aligned. */
+const ALIGNED: Record<AlignEdge, string> = {
+  left: 'Aligned left',
+  centerX: 'Aligned on their horizontal centres',
+  right: 'Aligned right',
+  top: 'Aligned top',
+  centerY: 'Aligned on their vertical centres',
+  bottom: 'Aligned bottom',
+}
+
+/** The elements that aligning and distributing move. A line attached to an element at either end follows that element instead. */
+export function participants(
+  elements: readonly BoardElement[],
+): BoardElement[] {
+  return elements.filter(
+    (element) =>
+      element.type !== 'line' ||
+      (element.data.from.element === undefined &&
+        element.data.to.element === undefined),
+  )
+}
+
+function along(element: BoardElement, axis: Axis, by: number): BoardElement {
+  return axis === 'x' ? moved(element, by, 0) : moved(element, 0, by)
+}
+
+/** Where a box starts and how long it is along an axis. */
+function extent(box: Box, axis: Axis): { start: number; size: number } {
+  return axis === 'x'
+    ? { start: box.x, size: box.w }
+    : { start: box.y, size: box.h }
+}
+
+/** Puts two or more selected elements on one edge or centre line, each moving along one axis only, as one step. */
+export function alignSelection(store: BoardStore, edge: AlignEdge) {
+  const elements = participants(store.selected())
+  if (!store.canEdit || elements.length < 2) {
+    return
+  }
+  const axis: Axis =
+    edge === 'left' || edge === 'centerX' || edge === 'right' ? 'x' : 'y'
+  const boxes = elements.map((element) =>
+    extent(boundsOf(element, store.scene), axis),
+  )
+  const start = Math.min(...boxes.map((box) => box.start))
+  const end = Math.max(...boxes.map((box) => box.start + box.size))
+  // How far along a box the line lies that is aligned: its start, its middle or its end.
+  const share =
+    edge === 'left' || edge === 'top'
+      ? 0
+      : edge === 'right' || edge === 'bottom'
+        ? 1
+        : 0.5
+  const target = start + (end - start) * share
+  store.run(() =>
+    elements.forEach((element, index) => {
+      const box = boxes[index]
+      const by = Math.round(target - (box.start + box.size * share))
+      if (by !== 0) {
+        store.set(along(element, axis, by))
+      }
+    }),
+  )
+  store.announce(ALIGNED[edge])
+}
+
+/**
+ * Spaces three or more selected elements evenly along an axis, as one step. They are taken in the order
+ * of their centres, the first and the last stay, and the gaps between neighbours become equal, negative
+ * when they overlap.
+ */
+export function distributeSelection(store: BoardStore, axis: Axis) {
+  const elements = participants(store.selected())
+  if (!store.canEdit || elements.length < 3) {
+    return
+  }
+  const items = elements
+    .map((element) => ({
+      element,
+      ...extent(boundsOf(element, store.scene), axis),
+    }))
+    .sort(
+      (a, b) =>
+        a.start + a.size / 2 - (b.start + b.size / 2) ||
+        (a.element.id < b.element.id
+          ? -1
+          : a.element.id > b.element.id
+            ? 1
+            : 0),
+    )
+  const first = items[0]
+  const last = items[items.length - 1]
+  const span = last.start + last.size - first.start
+  const sizes = items.reduce((sum, item) => sum + item.size, 0)
+  const gap = (span - sizes) / (items.length - 1)
+  store.run(() => {
+    let at = first.start + first.size + gap
+    for (const item of items.slice(1, -1)) {
+      const by = Math.round(at - item.start)
+      if (by !== 0) {
+        store.set(along(item.element, axis, by))
+      }
+      at += item.size + gap
+    }
+  })
+  store.announce(
+    axis === 'x' ? 'Distributed horizontally' : 'Distributed vertically',
+  )
+}
+
 /** Changes every selected element. Elements the change leaves as they are do not count as changed. */
 export function changeSelection(
   store: BoardStore,
@@ -356,15 +578,41 @@ export function colorSelection(store: BoardStore, color: NoteColor | InkColor) {
   changeSelection(store, (element) => withColor(element, color))
 }
 
-export function toggleFill(store: BoardStore) {
-  const fill = !store
-    .selected()
-    .every((element) => element.type !== 'shape' || element.data.fill)
+/** Gives the selected shapes a colour from their palette, as background and outline. Other elements stay as they are. */
+export function fillSelection(store: BoardStore, color: ShapeColor) {
   changeSelection(store, (element) =>
-    element.type === 'shape' && element.data.fill !== fill
-      ? { ...element, data: { ...element.data, fill } }
+    element.type === 'shape' &&
+    (element.data.color !== color || !element.data.fill)
+      ? { ...element, data: { ...element.data, color, fill: true } }
       : element,
   )
+}
+
+/** Takes the background away from the selected shapes; their outline and opacity stay. */
+export function unfillSelection(store: BoardStore) {
+  changeSelection(store, (element) =>
+    element.type === 'shape' && element.data.fill
+      ? { ...element, data: { ...element.data, fill: false } }
+      : element,
+  )
+}
+
+/**
+ * Sets how opaque the background of the selected shapes is. It opens no step
+ * of its own: the slider keeps a whole drag in one step.
+ */
+export function setSelectionOpacity(
+  store: BoardStore,
+  fillOpacity: FillOpacity,
+) {
+  if (!store.canEdit) {
+    return
+  }
+  for (const element of store.selected()) {
+    if (element.type === 'shape' && element.data.fillOpacity !== fillOpacity) {
+      store.set({ ...element, data: { ...element.data, fillOpacity } })
+    }
+  }
 }
 
 export function toggleArrowhead(store: BoardStore) {

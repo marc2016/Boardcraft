@@ -44,11 +44,14 @@
 ## What works today
 
 - **An infinite canvas.** Sticky notes in six colours, rectangles, ellipses and
-  diamonds, free text, a pen, and arrows that stay attached to what they connect
-  when it is moved. Arrows dock to the middle of a side, run straight or bend at
+  diamonds in fifteen colours with backgrounds you can see through, free text, a
+  pen, and arrows that stay attached to what they connect when it is moved. Arrows dock to the middle of a side, run straight or bend at
   right angles, and a click on a docking point adds the next element with its
-  arrow. Move the view with the wheel, the space bar or two fingers, and zoom at
-  the pointer.
+  arrow. Elements snap to the grid and to the edges and centres of other
+  elements, with a quiet guide line, and the magnet in the board's island turns
+  either off. Right-click a selection, or hold a finger on it, to align it or
+  space it evenly. Move the view with the wheel, the space bar or two fingers,
+  and zoom at the pointer.
 - **Together, live.** Everybody on a board sees every change at once, the pointers
   of the others with their names, and what each of them has selected. A lost
   connection is said, work goes on, and it arrives when the connection is back.

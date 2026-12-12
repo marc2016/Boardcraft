@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import {
   blankCopy,
   connectedCopy,
+  gridPlacement,
   newLine,
   newShape,
   newText,
@@ -52,6 +53,7 @@ import {
   PEN_WIDTHS,
   PERSON_COLORS,
   SIDES,
+  TEXT_COLOR,
   type BoardElement,
   type BoxElement,
   type LineEnd,
@@ -59,6 +61,17 @@ import {
   type Side,
 } from './model'
 import { RemoteCursors } from './RemoteCursors'
+import {
+  snapBox,
+  snapPoint,
+  snapTargets,
+  SNAP_DISTANCE,
+  WHOLE,
+  type Edge,
+  type Guide,
+  type SnapOptions,
+  type SnapTarget,
+} from './snapping'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 
@@ -70,6 +83,8 @@ const HANDLE_REACH = 9
 const HIT_TOLERANCE = 6
 /** A pointer that moved less than this was not dragged. */
 const DRAG_THRESHOLD = 4
+/** How long a finger holds still on an element before the menu of the selection opens, in milliseconds. */
+const LONG_PRESS = 500
 const MAX_PEN_POINTS = 5_000
 
 const HANDLE_CURSOR: Record<Handle, string> = {
@@ -91,6 +106,10 @@ type Gesture =
       startScreen: Point
       start: Point
       originals: BoardElement[] | null
+      /** The box around the originals, which is what snaps. */
+      startBox: Box | null
+      /** The elements it can snap to, found when the drag begins. */
+      targets: SnapTarget[]
       /** Pressed without dragging on one of several selected elements: only it stays selected. */
       collapse: string | null
     }
@@ -100,10 +119,17 @@ type Gesture =
       from: Box
       originals: BoardElement[]
       started: boolean
+      targets: SnapTarget[]
     }
   | { kind: 'end'; id: string; which: 'from' | 'to'; started: boolean }
   | { kind: 'marquee'; start: Point; base: readonly string[] }
-  | { kind: 'shape'; startScreen: Point; start: Point; id: string | null }
+  | {
+      kind: 'shape'
+      startScreen: Point
+      start: Point
+      id: string | null
+      targets: SnapTarget[]
+    }
   | { kind: 'pen'; element: PenElement }
   | {
       kind: 'arrow'
@@ -154,6 +180,42 @@ function dragged(from: Box, handle: Handle, point: Point): Box {
     h = Math.max(point.y - y, MIN_SIZE)
   }
   return { x, y, w, h }
+}
+
+/**
+ * The pointer of a resize, moved so that the edges its handle drags snap.
+ * Only those edges take part; the others stay where they are.
+ */
+function snappedHandle(
+  from: Box,
+  handle: Handle,
+  point: Point,
+  targets: readonly SnapTarget[],
+  options: SnapOptions,
+): { point: Point; guides: Guide[] } {
+  const to = dragged(from, handle, point)
+  const x: Edge[] = handle.includes('w')
+    ? ['start']
+    : handle.includes('e')
+      ? ['end']
+      : []
+  const y: Edge[] = handle.includes('n')
+    ? ['start']
+    : handle.includes('s')
+      ? ['end']
+      : []
+  const { box, guides } = snapBox(to, { x, y }, targets, options)
+  return {
+    point: {
+      x:
+        point.x +
+        (x[0] === 'start' ? box.x - to.x : box.x + box.w - (to.x + to.w)),
+      y:
+        point.y +
+        (y[0] === 'start' ? box.y - to.y : box.y + box.h - (to.y + to.h)),
+    },
+    guides,
+  }
 }
 
 /** What the selection looks like, for drawing it and for hitting its handles. */
@@ -231,6 +293,8 @@ export function Canvas() {
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
   const [marquee, setMarquee] = useState<Box | null>(null)
+  /** The guide lines of what snaps to other elements in the current gesture. */
+  const [guides, setGuides] = useState<readonly Guide[]>([])
   const [target, setTarget] = useState<string | null>(null)
   /** The docking point of the target an end would dock at. */
   const [targetSide, setTargetSide] = useState<Side | null>(null)
@@ -239,6 +303,13 @@ export function Canvas() {
   /** The note, shape or text under a mouse or a pen, whose markers are shown. */
   const [hovered, setHovered] = useState<string | null>(null)
   const [spaceHeld, setSpaceHeld] = useState(false)
+  /** Whether the board itself has the focus, which the element reached with Tab shows only then. */
+  const [focused, setFocused] = useState(false)
+  /** A finger held on an element, which opens the menu of the selection unless it moves or lifts first. */
+  const longPress = useRef<{
+    timer: ReturnType<typeof setTimeout>
+    at: Point
+  } | null>(null)
 
   const { x, y, zoom } = store.view
   const selection = selectionOf(store)
@@ -256,6 +327,27 @@ export function Canvas() {
       store.scene,
       (element) => isBox(element) && element.id !== except,
     )
+  }
+
+  /** What snaps for this pointer event: nothing while Alt is held, the grid only while the board shows it. */
+  function snapOptions(event: { altKey: boolean }): SnapOptions {
+    return {
+      grid: !event.altKey && store.snapToGrid && store.background === 'grid',
+      elements: !event.altKey && store.snapToElements,
+      tolerance: SNAP_DISTANCE / store.view.zoom,
+    }
+  }
+
+  /** The elements in the window to snap to, apart from those given. */
+  function targetsApartFrom(ids: Iterable<string>): SnapTarget[] {
+    const rect = surface.current!.getBoundingClientRect()
+    const origin = store.toBoard({ x: 0, y: 0 })
+    const window_ = {
+      ...origin,
+      w: (rect.width || window.innerWidth) / store.view.zoom,
+      h: (rect.height || window.innerHeight) / store.view.zoom,
+    }
+    return snapTargets(store.all(), new Set(ids), window_, store.scene)
   }
 
   /** The elements whose markers can be pressed: the one under the pointer, and the one selected. */
@@ -470,6 +562,83 @@ export function Canvas() {
     }
   }, [])
 
+  useEffect(() => () => clearLongPress(), [])
+
+  function clearLongPress() {
+    if (longPress.current !== null) {
+      clearTimeout(longPress.current.timer)
+      longPress.current = null
+    }
+  }
+
+  /** Opens the menu of the selection where a finger has been held still, instead of moving what it holds. */
+  function startLongPress(screen: Point, client: Point) {
+    clearLongPress()
+    longPress.current = {
+      at: screen,
+      timer: setTimeout(() => {
+        longPress.current = null
+        const current = gesture.current
+        if (current?.kind !== 'move' || current.originals !== null) {
+          return
+        }
+        gesture.current = null
+        store.setBusy(false)
+        store.openMenu(client)
+      }, LONG_PRESS),
+    }
+  }
+
+  /** A right click: the menu of the selection for an element, and nothing but an empty selection for the empty board. */
+  function onContextMenu(event: ReactMouseEvent<HTMLDivElement>) {
+    event.preventDefault()
+    // A long press opens the menu itself, and the menu that is open already came from the keys.
+    if (
+      touches.current.size > 0 ||
+      longPress.current !== null ||
+      store.menuAt !== null
+    ) {
+      return
+    }
+    // What the keyboard sends comes with the left button and without Ctrl, at no point of its own.
+    if (
+      !store.canEdit ||
+      store.tool !== 'select' ||
+      (event.button === 0 && !event.ctrlKey)
+    ) {
+      return
+    }
+    const current = gesture.current
+    if (current !== null) {
+      // Ctrl and a click on a Mac press the left button first: what that press began gives way.
+      const begun =
+        (current.kind === 'move' && current.originals !== null) ||
+        (current.kind !== 'move' &&
+          current.kind !== 'marquee' &&
+          current.kind !== 'none')
+      if (begun) {
+        return
+      }
+      gesture.current = null
+      setMarquee(null)
+      store.setBusy(false)
+    }
+    const hit = elementAt(
+      store.all(),
+      store.toBoard(at(event)),
+      HIT_TOLERANCE / store.view.zoom,
+      store.scene,
+    )
+    if (hit === undefined) {
+      store.select([])
+      return
+    }
+    if (!store.selection.includes(hit.id)) {
+      store.select([hit.id])
+    }
+    store.openMenu({ x: event.clientX, y: event.clientY })
+  }
+
   function startSelecting(
     event: ReactPointerEvent,
     screen: Point,
@@ -494,6 +663,7 @@ export function Canvas() {
             from: selection.box,
             originals: selection.selected,
             started: false,
+            targets: [],
           }
         }
       }
@@ -535,6 +705,8 @@ export function Canvas() {
           startScreen: screen,
           start: point,
           originals: null,
+          startBox: null,
+          targets: [],
           collapse,
         }
       : { kind: 'none' }
@@ -544,6 +716,8 @@ export function Canvas() {
     // Whatever was being typed is finished before anything else happens.
     surface.current!.focus({ preventScroll: true })
     store.stopEditing()
+    // The pointer takes over from the keys.
+    store.setKeyboardFocus(null)
     const screen = at(event)
     const point = store.toBoard(screen)
 
@@ -551,9 +725,11 @@ export function Canvas() {
       touches.current.set(event.pointerId, screen)
       if (touches.current.size === 2) {
         // A second finger: whatever the first one began gives way to pinching.
+        clearLongPress()
         store.cancel()
         gesture.current = null
         setMarquee(null)
+        setGuides([])
         clearTarget()
         const [a, b] = [...touches.current.values()]
         pinch.current = {
@@ -576,6 +752,12 @@ export function Canvas() {
       switch (store.tool) {
         case 'select':
           gesture.current = startSelecting(event, screen, point)
+          if (
+            event.pointerType === 'touch' &&
+            gesture.current.kind === 'move'
+          ) {
+            startLongPress(screen, { x: event.clientX, y: event.clientY })
+          }
           break
         case 'note':
         case 'text':
@@ -587,6 +769,7 @@ export function Canvas() {
             startScreen: screen,
             start: point,
             id: null,
+            targets: [],
           }
           break
         case 'pen': {
@@ -638,6 +821,12 @@ export function Canvas() {
     const screen = at(event)
     const point = store.toBoard(screen)
     sync?.pointerAt(point)
+    if (
+      longPress.current !== null &&
+      distance(screen, longPress.current.at) >= DRAG_THRESHOLD
+    ) {
+      clearLongPress()
+    }
 
     if (touches.current.has(event.pointerId)) {
       touches.current.set(event.pointerId, screen)
@@ -676,21 +865,53 @@ export function Canvas() {
             return
           }
           current.originals = store.selected()
+          current.startBox = union(
+            current.originals.map((element) => boundsOf(element, store.scene)),
+          )
+          current.targets = targetsApartFrom(
+            current.originals.map((element) => element.id),
+          )
           store.begin()
         }
-        const dx = round(point.x - current.start.x)
-        const dy = round(point.y - current.start.y)
+        let dx = point.x - current.start.x
+        let dy = point.y - current.start.y
+        if (current.startBox !== null) {
+          const snapped = snapBox(
+            {
+              ...current.startBox,
+              x: current.startBox.x + dx,
+              y: current.startBox.y + dy,
+            },
+            WHOLE,
+            current.targets,
+            snapOptions(event),
+          )
+          dx = snapped.box.x - current.startBox.x
+          dy = snapped.box.y - current.startBox.y
+          setGuides(snapped.guides)
+        }
         for (const original of current.originals) {
-          store.set(moved(original, dx, dy))
+          store.set(moved(original, round(dx), round(dy)))
         }
         break
       }
       case 'resize': {
         if (!current.started) {
           current.started = true
+          current.targets = targetsApartFrom(
+            current.originals.map((element) => element.id),
+          )
           store.begin()
         }
-        const to = dragged(current.from, current.handle, point)
+        const snapped = snappedHandle(
+          current.from,
+          current.handle,
+          point,
+          current.targets,
+          snapOptions(event),
+        )
+        setGuides(snapped.guides)
+        const to = dragged(current.from, current.handle, snapped.point)
         for (const original of current.originals) {
           store.set(
             grownToFitText(resized(original, current.from, to, store.scene)),
@@ -733,9 +954,17 @@ export function Canvas() {
             return
           }
           current.id = newId()
+          current.targets = targetsApartFrom([])
+          current.start = snapPoint(
+            current.start,
+            current.targets,
+            snapOptions(event),
+          ).point
           store.begin()
         }
-        const box = boxFrom(current.start, point)
+        const corner = snapPoint(point, current.targets, snapOptions(event))
+        setGuides(corner.guides)
+        const box = boxFrom(current.start, corner.point)
         store.set({
           ...newShape(
             {
@@ -799,6 +1028,7 @@ export function Canvas() {
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    clearLongPress()
     touches.current.delete(event.pointerId)
     if (pinch.current !== null) {
       if (touches.current.size < 2) {
@@ -813,6 +1043,7 @@ export function Canvas() {
     }
     gesture.current = null
     setMarquee(null)
+    setGuides([])
     clearTarget()
     const screen = at(event)
     const point = store.toBoard(screen)
@@ -836,7 +1067,12 @@ export function Canvas() {
           store.select([current.id])
           store.setTool('select')
         } else {
-          placeShape(store, point, store.shapeKind)
+          placeShape(
+            store,
+            point,
+            store.shapeKind,
+            event.altKey ? undefined : gridPlacement(store),
+          )
         }
         break
       case 'pen':
@@ -876,10 +1112,11 @@ export function Canvas() {
       }
       case 'click':
         if (distance(screen, current.startScreen) < DRAG_THRESHOLD * 2) {
+          const snap = event.altKey ? undefined : gridPlacement(store)
           if (store.tool === 'note') {
-            placeNote(store, point, store.noteColor)
+            placeNote(store, point, store.noteColor, snap)
           } else if (store.tool === 'text') {
-            const text = newText(point, store.top())
+            const text = newText(point, store.top(), snap)
             store.startEditing(text.id, text)
             store.select([text.id])
             store.setTool('select')
@@ -895,6 +1132,7 @@ export function Canvas() {
   }
 
   function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    clearLongPress()
     touches.current.delete(event.pointerId)
     if (touches.current.size < 2) {
       pinch.current = null
@@ -904,6 +1142,7 @@ export function Canvas() {
       store.cancel()
     }
     setMarquee(null)
+    setGuides([])
     clearTarget()
     store.setBusy(false)
   }
@@ -935,6 +1174,8 @@ export function Canvas() {
   const selectionBox =
     selection.box !== null ? store.boxToScreen(selection.box) : null
   const targetElement = target !== null ? store.get(target) : undefined
+  const keyboardFocus =
+    store.keyboardFocus !== null ? store.get(store.keyboardFocus) : undefined
   // While an end is placed, the target shows its markers; otherwise the hovered and the selected element do.
   const markersOf: BoxElement[] =
     targetElement !== undefined && isBox(targetElement)
@@ -955,7 +1196,7 @@ export function Canvas() {
         tabIndex={0}
         className={cn(
           'absolute inset-0 touch-none outline-none select-none',
-          'focus-visible:shadow-[inset_0_0_0_3px_color-mix(in_srgb,var(--ring)_50%,transparent)]',
+          'focus-visible:shadow-[inset_0_0_0_3px_var(--ring)]',
         )}
         style={{ cursor }}
         onPointerDown={onPointerDown}
@@ -968,7 +1209,9 @@ export function Canvas() {
           }
         }}
         onDoubleClick={onDoubleClick}
-        onContextMenu={(event) => event.preventDefault()}
+        onContextMenu={onContextMenu}
+        onFocus={(event) => setFocused(event.target === event.currentTarget)}
+        onBlur={() => setFocused(false)}
       >
         <svg className="block size-full" aria-hidden="true">
           <Background store={store} />
@@ -994,6 +1237,24 @@ export function Canvas() {
           </g>
 
           {/* Everything below is drawn in pixels of the screen, so that it stays as fine as it is at any zoom. */}
+          {guides.map((guide, index) => {
+            const a = store.toScreen({ x: guide.x1, y: guide.y1 })
+            const b = store.toScreen({ x: guide.x2, y: guide.y2 })
+            // Half a pixel off the line, so that one pixel is drawn sharp.
+            const crisp = (value: number) => Math.round(value) + 0.5
+            return (
+              <line
+                key={index}
+                data-slot="snap-guide"
+                x1={a.x === b.x ? crisp(a.x) : a.x}
+                y1={a.y === b.y ? crisp(a.y) : a.y}
+                x2={a.x === b.x ? crisp(b.x) : b.x}
+                y2={a.y === b.y ? crisp(b.y) : b.y}
+                stroke="var(--snap-guide)"
+                strokeWidth={1}
+              />
+            )
+          })}
           {[...store.remoteSelections].flatMap(([personId, ids]) => {
             const person = store.people.find((other) => other.id === personId)
             return ids.flatMap((id) => {
@@ -1115,6 +1376,9 @@ export function Canvas() {
               )
             }),
           )}
+          {focused && keyboardFocus !== undefined && (
+            <KeyboardFocusRing element={keyboardFocus} store={store} />
+          )}
           {ghost !== null && <GhostOutline element={ghost} store={store} />}
           {targetElement !== undefined &&
             (() => {
@@ -1153,15 +1417,49 @@ export function Canvas() {
         </svg>
       </div>
       <p id="board-canvas-description" className="sr-only">
-        The board. Elements are created, moved and resized with a pointer. The
-        arrow keys move what is selected, Enter edits its text, Delete removes
-        it.
+        The board. Elements are created, moved and resized with a pointer. Tab
+        and Shift+Tab go from element to element in reading order, and Space
+        adds the element to the selection or takes it out. Control or Command
+        with A selects everything. The arrow keys move what is selected, Enter
+        edits its text, Delete removes it, and Shift+F10 or the context-menu key
+        opens its menu, which duplicates, arranges, aligns and distributes it. A
+        list of everything on the board follows.
       </p>
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <RemoteCursors />
     </div>
+  )
+}
+
+/**
+ * The ring around the element reached with Tab, in pixels of the screen: dark
+ * inside light, so that one of them stands out against any board and any
+ * element, and wider than the frame of the selection, so that the two can be
+ * told apart.
+ */
+function KeyboardFocusRing({
+  element,
+  store,
+}: {
+  element: BoardElement
+  store: BoardStore
+}) {
+  const box = store.boxToScreen(boundsOf(element, store.scene))
+  const frame = {
+    x: box.x - 7,
+    y: box.y - 7,
+    width: box.w + 14,
+    height: box.h + 14,
+    rx: 6,
+    fill: 'none',
+  }
+  return (
+    <g data-slot="keyboard-focus" data-focus-of={element.id}>
+      <rect {...frame} stroke="#ffffff" strokeWidth={5} />
+      <rect {...frame} stroke={TEXT_COLOR} strokeWidth={2} />
+    </g>
   )
 }
 

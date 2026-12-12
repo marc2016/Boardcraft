@@ -58,7 +58,7 @@ export function MoveDialog({
             {options.map((option) => (
               <label
                 key={option.id}
-                className="flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-sm hover:bg-accent has-checked:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                className="flex cursor-pointer items-center gap-3 rounded-md px-2.5 py-2 text-sm hover:bg-accent has-checked:bg-accent focus-ring-within"
               >
                 <input
                   type="radio"
