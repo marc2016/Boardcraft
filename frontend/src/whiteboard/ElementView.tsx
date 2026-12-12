@@ -18,6 +18,7 @@ import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
   INK_COLORS,
+  NOTE_BACK_COLORS,
   NOTE_COLORS,
   SHAPE_COLORS,
   STROKE_WIDTH,
@@ -40,6 +41,7 @@ import {
   type TopicElement,
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
+import { foldSize, noteFlap, notePaper } from './note'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
@@ -275,26 +277,32 @@ function Box({
   switch (element.type) {
     case 'note': {
       const { x, y, w, h, color } = element.data
+      const fold = foldSize(w, h)
       return (
         <>
-          <rect
+          <path
             className="note-shadow"
-            x={x + 1}
-            y={y + 3}
-            width={w - 2}
-            height={h}
-            rx={5}
+            d={notePaper(x + 1, y + 3, w - 2, h, fold)}
             fill="rgb(17 24 39 / 0.14)"
           />
-          <rect
-            x={x}
-            y={y}
-            width={w}
-            height={h}
-            rx={5}
+          <path
+            d={notePaper(x, y, w, h, fold)}
             fill={NOTE_COLORS[color]}
             className="note-paper"
           />
+          <g className="note-fold">
+            <path
+              className="note-fold-shadow"
+              d={noteFlap(x - 1.5, y - 1.5, w, h, fold)}
+              fill="rgb(17 24 39 / 0.16)"
+            />
+            <path
+              className="note-fold-back"
+              d={noteFlap(x, y, w, h, fold)}
+              fill={NOTE_BACK_COLORS[color]}
+              strokeLinejoin="round"
+            />
+          </g>
           {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
           {element.data.guest !== undefined && !hideText && (
             <GuestName
@@ -730,7 +738,7 @@ export function NoteInk({
   return (
     <g data-ink={note.id}>
       <clipPath id={id}>
-        <rect x={x} y={y} width={w} height={h} rx={5} />
+        <path d={notePaper(x, y, w, h, foldSize(w, h))} />
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
