@@ -2,6 +2,7 @@ package app.boardcraft.boards;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -55,6 +56,46 @@ public class BoardMembers {
             .param(boardId)
             .query((rs, row) -> new Member(rs.getObject("id", UUID.class), rs.getString("display_name"),
                     rs.getString("email"), Role.of(rs.getString("role"))))
+            .list();
+    }
+
+    /** A registered person the owner may add, and whether they are on the board already. */
+    public record Candidate(UUID id, String name, String email, boolean member) {
+    }
+
+    /** The shortest search that suggests people: shorter ones would list half the instance. */
+    public static final int MIN_SEARCH = 3;
+
+    /** How many people a search suggests at most. */
+    public static final int MAX_CANDIDATES = 8;
+
+    /**
+     * Registered people whose name or email address contains {@code query}, for the
+     * owner of the board: enabled accounts only, the owner left out, best matches
+     * first (an address or name that starts with the query before one that only
+     * contains it).
+     */
+    public List<Candidate> candidates(UUID boardId, UUID ownerId, String query) {
+        this.access.require(boardId, ownerId, Role.OWNER);
+        String needle = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        if (needle.length() < MIN_SEARCH) {
+            return List.of();
+        }
+        String pattern = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        String start = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return this.jdbc.sql("""
+                SELECT a.id, a.display_name, a.email, m.account_id IS NOT NULL AS member
+                FROM accounts a
+                LEFT JOIN board_members m ON m.board_id = ? AND m.account_id = a.id
+                WHERE a.disabled_at IS NULL AND a.id <> ?
+                  AND (lower(a.email) LIKE ? OR lower(a.display_name) LIKE ?)
+                ORDER BY (lower(a.email) LIKE ? OR lower(a.display_name) LIKE ?) DESC,
+                         lower(a.display_name), a.email
+                LIMIT ?
+                """)
+            .params(boardId, ownerId, pattern, pattern, start, start, MAX_CANDIDATES)
+            .query((rs, row) -> new Candidate(rs.getObject("id", UUID.class), rs.getString("display_name"),
+                    rs.getString("email"), rs.getBoolean("member")))
             .list();
     }
 

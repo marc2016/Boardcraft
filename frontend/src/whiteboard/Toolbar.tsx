@@ -301,7 +301,7 @@ export function Toolbar({
         <input
           ref={fileInput}
           type="file"
-          accept="image/png,image/jpeg,image/gif,image/webp"
+          accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
           multiple
           hidden
           data-slot="image-input"

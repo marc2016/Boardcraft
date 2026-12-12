@@ -45,7 +45,7 @@ const MESSAGES: Record<string, string> = {
     'This provider account is already connected to another Boardcraft account.',
   image_too_large: 'The image is larger than 10 MB.',
   unsupported_image:
-    'Only PNG, JPEG, GIF and WebP images can be put on a board.',
+    'Only PNG, JPEG, GIF, WebP and SVG images can be put on a board.',
   images_unavailable: 'This instance has no storage for images.',
   image_not_stored: 'The image could not be stored. Try again later.',
   not_a_video: 'Only videos of YouTube and Vimeo can be shown.',

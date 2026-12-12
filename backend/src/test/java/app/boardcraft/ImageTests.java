@@ -73,13 +73,35 @@ class ImageTests extends IntegrationTest {
     }
 
     @Test
+    void svgImagesAreCleanedAndDeliveredSoThatNothingInThemRuns() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Pictures");
+
+        Browser.Response svg = ada.postBytes("/api/boards/" + board + "/images", """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" onload="alert(1)">
+                  <script>alert(2)</script><rect width="40" height="20" fill="teal"/>
+                </svg>
+                """.getBytes(), "image/svg+xml");
+
+        assertThat(svg.status()).isEqualTo(201);
+        assertThat(svg.<String>read("$.contentType")).isEqualTo("image/svg+xml");
+        assertThat(svg.<Integer>read("$.width")).isEqualTo(40);
+        assertThat(svg.<Integer>read("$.height")).isEqualTo(20);
+        var delivered = ada.getBytes("/api/images/" + svg.read("$.id"));
+        String body = new String(delivered.body());
+        assertThat(body).contains("<rect", "teal").doesNotContain("alert", "script", "onload");
+        assertThat(delivered.headers().firstValue("Content-Type")).contains("image/svg+xml");
+        assertThat(delivered.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("sandbox",
+                "default-src 'none'");
+    }
+
+    @Test
     void filesThatAreNotAcceptedImagesAreRefused() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Pictures");
         String path = "/api/boards/" + board + "/images";
 
-        Browser.Response svg = ada.postBytes(path,
-                "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>".getBytes(),
+        Browser.Response svg = ada.postBytes(path, "<svg><script>alert(1)</script></svg>".getBytes(),
                 "image/svg+xml");
         Browser.Response text = ada.postBytes(path, "not a picture".getBytes(), "image/png");
         Browser.Response pdf = ada.postBytes(path, "%PDF-1.7".getBytes(), "application/pdf");
