@@ -297,7 +297,7 @@ export interface ParkingData extends Lockable {
  * which land in the grid below its header. Whether it is open, and its link,
  * are not part of the element; the store keeps them apart.
  */
-export interface InboxData {
+export interface InboxData extends Lockable {
   x: number
   y: number
   w: number
