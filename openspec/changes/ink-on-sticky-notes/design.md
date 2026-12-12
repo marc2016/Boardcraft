@@ -82,7 +82,7 @@ The ink of a note is drawn inside a `<g clip-path>` whose clip is the note's rou
 `elementAt` is used with a wrapper in the canvas:
 
 - A hit on a stroke that belongs to a note counts only where the point is inside the note. Outside it the stroke is hidden and not hit.
-- A hit on such a stroke resolves to its note, unless that note is the only selected element. Then the stroke is the hit, but a drag that starts there still moves the note: the stroke becomes the selection only on a click without a drag. This uses the same `collapse` idea the move gesture already has.
+- A hit on such a stroke resolves to its note, unless that note is the only selected element. Then the stroke is the hit, but a drag that starts there still moves the note: the stroke becomes the selection only on a click without a drag. This uses the same `collapse` idea the move gesture already has. A stroke that is selected itself stays the hit, so it can be dragged on its own.
 - The marquee selects a note's strokes only when they are free. Ink comes along with its note through `withInk` when the selection is acted on, so it is not shown as separately selected.
 - Strokes drawn above the note in the drawing order are hit before the note, because the order of `store.all()` puts strokes made later above the note anyway. Where this is not so, as with a note brought to the front over its ink, the wrapper looks for ink of the hit note at the point first.
 
