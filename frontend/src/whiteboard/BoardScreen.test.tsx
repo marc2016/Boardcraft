@@ -3650,7 +3650,7 @@ describe('images', () => {
       ),
     ).not.toBeInTheDocument()
     fireEvent.paste(document.body, {
-      clipboardData: { files: [png()], items: [] },
+      clipboardData: { getData: () => '', files: [png()], items: [] },
     })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
@@ -3664,6 +3664,7 @@ describe('images', () => {
 
     fireEvent.paste(document.body, {
       clipboardData: {
+        getData: () => '',
         files: [],
         items: [{ kind: 'file', type: 'image/png', getAsFile: () => png('') }],
       },
@@ -3682,7 +3683,11 @@ describe('images', () => {
     await openBoard()
 
     fireEvent.paste(document.body, {
-      clipboardData: { files: [png('a.png'), png('b.png')], items: [] },
+      clipboardData: {
+        getData: () => '',
+        files: [png('a.png'), png('b.png')],
+        items: [],
+      },
     })
 
     await waitFor(() => expect(placedImages()).toHaveLength(2))
@@ -3699,7 +3704,9 @@ describe('images', () => {
     fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
     const field = await screen.findByRole('textbox')
 
-    fireEvent.paste(field, { clipboardData: { files: [png()], items: [] } })
+    fireEvent.paste(field, {
+      clipboardData: { getData: () => '', files: [png()], items: [] },
+    })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
     expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
@@ -3713,6 +3720,7 @@ describe('images', () => {
 
     fireEvent.paste(document.body, {
       clipboardData: {
+        getData: () => '',
         files: [],
         items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }],
       },

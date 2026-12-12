@@ -2,6 +2,8 @@ package app.boardcraft.images;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -20,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -36,6 +39,9 @@ public class BoardImages {
 
     /** The largest image that is accepted, in bytes. */
     public static final int MAX_SIZE = 10 * 1024 * 1024;
+
+    /** How many images one paste may copy from other boards. */
+    public static final int MAX_COPIES = 100;
 
     /** How long an image that no element shows is kept after its upload: time enough to place it. */
     static final Duration UNUSED_RETENTION = Duration.ofDays(1);
@@ -151,10 +157,8 @@ public class BoardImages {
      * @throws ApiException "image_not_stored" if a file cannot be copied
      */
     public Map<UUID, UUID> copy(UUID fromBoardId, UUID toBoardId, UUID accountId) {
-        record Image(UUID id, String contentType, long size, int width, int height) {
-        }
-        List<Image> images = this.jdbc.sql("""
-                SELECT i.id, i.content_type, i.size, i.width, i.height FROM board_images i
+        List<Source> images = this.jdbc.sql("""
+                SELECT i.id, i.board_id, i.content_type, i.size, i.width, i.height FROM board_images i
                 WHERE i.board_id = ? AND EXISTS (
                     SELECT 1 FROM board_elements e
                     WHERE e.board_id = i.board_id AND e.type IN ('image', 'video') AND NOT e.deleted
@@ -162,9 +166,64 @@ public class BoardImages {
                 ORDER BY i.created_at
                 """)
             .param(fromBoardId)
-            .query((rs, n) -> new Image(rs.getObject("id", UUID.class), rs.getString("content_type"),
-                    rs.getLong("size"), rs.getInt("width"), rs.getInt("height")))
+            .query(BoardImages::source)
             .list();
+        return copyAll(images, toBoardId, accountId);
+    }
+
+    /**
+     * Copies single images to a board, for elements pasted from other boards. Each
+     * image must belong to a board the person may see; images already on the target
+     * board are kept as they are.
+     * @return the id on the target board of each image, by its id
+     * @throws ApiException "not found" for an image that is unknown or not visible
+     */
+    @Transactional
+    public Map<UUID, UUID> copyImages(Collection<UUID> imageIds, UUID toBoardId, UUID accountId) {
+        this.access.require(toBoardId, accountId, Role.EDITOR);
+        if (imageIds.isEmpty()) {
+            return Map.of();
+        }
+        if (imageIds.size() > MAX_COPIES) {
+            throw ApiException.badRequest("too_many_images", "At most " + MAX_COPIES + " images are copied at once.");
+        }
+        List<Source> found = this.jdbc
+            .sql("SELECT id, board_id, content_type, size, width, height FROM board_images WHERE id = ANY (?)")
+            .param(imageIds.toArray(UUID[]::new))
+            .query(BoardImages::source)
+            .list();
+        if (found.size() != new HashSet<>(imageIds).size()) {
+            throw ApiException.notFound();
+        }
+        Map<UUID, UUID> ids = new LinkedHashMap<>();
+        List<Source> foreign = new ArrayList<>();
+        for (Source image : found) {
+            if (image.boardId().equals(toBoardId)) {
+                ids.put(image.id(), image.id());
+            }
+            else {
+                this.access.require(image.boardId(), accountId, Role.VIEWER);
+                foreign.add(image);
+            }
+        }
+        ids.putAll(copyAll(foreign, toBoardId, accountId));
+        return ids;
+    }
+
+    private record Source(UUID id, UUID boardId, String contentType, long size, int width, int height) {
+    }
+
+    private static Source source(ResultSet rs, int row) throws SQLException {
+        return new Source(rs.getObject("id", UUID.class), rs.getObject("board_id", UUID.class),
+                rs.getString("content_type"), rs.getLong("size"), rs.getInt("width"), rs.getInt("height"));
+    }
+
+    /**
+     * Copies the files and records of images to a board under new ids. An image whose
+     * file is missing still gets its new record. Files written for a transaction that
+     * rolls back are removed again.
+     */
+    private Map<UUID, UUID> copyAll(List<Source> images, UUID toBoardId, UUID accountId) {
         Optional<FileStore> store = this.storage.store();
         if (images.isEmpty() || store.isEmpty()) {
             return Map.of();
@@ -187,10 +246,10 @@ public class BoardImages {
             });
         }
         Timestamp now = Timestamp.from(this.clock.instant());
-        for (Image image : images) {
+        for (Source image : images) {
             UUID id = UUID.randomUUID();
             try {
-                Optional<InputStream> content = store.get().open(key(fromBoardId, image.id()));
+                Optional<InputStream> content = store.get().open(key(image.boardId(), image.id()));
                 if (content.isPresent()) {
                     byte[] bytes;
                     try (InputStream in = content.get()) {
@@ -204,7 +263,7 @@ public class BoardImages {
             catch (IOException | RuntimeException ex) {
                 log.warn("Image {} could not be copied to board {}: {}", image.id(), toBoardId, ex.getMessage());
                 throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "image_not_stored",
-                        "The images of the board could not be copied. Try again later.");
+                        "The images could not be copied. Try again later.");
             }
             this.jdbc.sql("""
                     INSERT INTO board_images (id, board_id, content_type, size, width, height, created_by, created_at)
