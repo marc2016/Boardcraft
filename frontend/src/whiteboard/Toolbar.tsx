@@ -101,6 +101,9 @@ const TOOLS: readonly {
 /** The picker and its lists are loaded when the tool for emoji and icons is chosen first. */
 const GlyphPicker = lazy(() => import('./GlyphPicker'))
 
+/** The tools with a flyout next to the toolbar. */
+const WITH_FLYOUT: ReadonlySet<Tool> = new Set(['note', 'shape', 'pen', 'icon'])
+
 const SHAPE_ICONS: Record<ShapeKind, string> = {
   rectangle: mdiRectangleOutline,
   ellipse: mdiEllipseOutline,
@@ -140,6 +143,15 @@ export function Toolbar({
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
   const dragStart = useRef<{ x: number; y: number } | null>(null)
   const upright = edge === 'left' || edge === 'right'
+  // Pressing the chosen tool again closes its flyout, and once more opens it;
+  // choosing a tool, here or by its key, opens the flyout again.
+  const [folded, setFolded] = useState(false)
+  const [foldedFor, setFoldedFor] = useState(store.tool)
+  if (foldedFor !== store.tool) {
+    setFoldedFor(store.tool)
+    setFolded(false)
+  }
+  const flyout = drag === null && !folded
   const tools = store.canEdit
     ? TOOLS
     : TOOLS.filter(({ tool }) => tool === 'select' || tool === 'hand')
@@ -231,7 +243,16 @@ export function Toolbar({
           name={name}
           shortcut={shortcut}
           pressed={store.tool === tool}
-          onClick={() => store.setTool(tool)}
+          aria-expanded={
+            WITH_FLYOUT.has(tool) && store.tool === tool ? !folded : undefined
+          }
+          onClick={() => {
+            if (store.tool === tool && WITH_FLYOUT.has(tool)) {
+              setFolded(!folded)
+            } else {
+              store.setTool(tool)
+            }
+          }}
         />
       ))}
       {crowded && (
@@ -290,7 +311,7 @@ export function Toolbar({
           />
         </>
       )}
-      {store.tool === 'note' && drag === null && (
+      {store.tool === 'note' && flyout && (
         <Flyout edge={edge} label="Colour of the sticky note">
           {(Object.keys(NOTE_COLORS) as NoteColor[]).map((color) => (
             <Choice
@@ -322,7 +343,7 @@ export function Toolbar({
           ))}
         </Flyout>
       )}
-      {store.tool === 'shape' && drag === null && (
+      {store.tool === 'shape' && flyout && (
         <Flyout edge={edge} label="Shape">
           {(Object.keys(SHAPE_ICONS) as ShapeKind[]).map((kind) => (
             <Choice
@@ -346,7 +367,7 @@ export function Toolbar({
           ))}
         </Flyout>
       )}
-      {store.tool === 'icon' && drag === null && (
+      {store.tool === 'icon' && flyout && (
         <Suspense
           fallback={
             <Flyout edge={edge} label="Emoji and icons">
@@ -369,7 +390,7 @@ export function Toolbar({
           />
         </Suspense>
       )}
-      {store.tool === 'pen' && drag === null && (
+      {store.tool === 'pen' && flyout && (
         <Flyout
           edge={edge}
           label="Pen"
