@@ -17,7 +17,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Base class for tests that share one running application and one PostgreSQL
  * instance. Every test starts with an instance that has no accounts.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+// Uploaded files go to a folder of their own for each run; see ImageTests for the S3 store.
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "boardcraft.files-dir=${java.io.tmpdir}/boardcraft-test-files-${random.uuid}")
 @Import(TestcontainersConfiguration.class)
 abstract class IntegrationTest {
 
