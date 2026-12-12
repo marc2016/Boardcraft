@@ -25,7 +25,8 @@ import app.boardcraft.accounts.AccountRepository;
  * Sessions live in the database across updates of Boardcraft. Storing plain text
  * instead of serialized security classes keeps them readable by every later
  * version, and reading the account on each request means that an account that no
- * longer exists, or is no longer an administrator, is treated as such at once.
+ * longer exists, is disabled or is no longer an administrator, is treated as such
+ * at once.
  */
 @Component
 public class AccountSecurityContextRepository implements SecurityContextRepository {
@@ -85,7 +86,7 @@ public class AccountSecurityContextRepository implements SecurityContextReposito
             return Optional.empty();
         }
         try {
-            return this.accounts.findById(UUID.fromString(id));
+            return this.accounts.findById(UUID.fromString(id)).filter((account) -> !account.disabled());
         }
         catch (IllegalArgumentException ex) {
             return Optional.empty();

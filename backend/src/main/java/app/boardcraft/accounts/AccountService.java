@@ -241,6 +241,55 @@ public class AccountService {
         this.limiter.recordSuccess(account.email());
     }
 
+    // ---- Administration ---------------------------------------------------------
+
+    /**
+     * Disables or enables an account. Disabling ends its sessions; everything else
+     * about the account stays.
+     */
+    @Transactional
+    public Account setDisabled(UUID actorId, UUID accountId, boolean disabled) {
+        Account account = other(actorId, accountId);
+        if (account.disabled() != disabled) {
+            this.accounts.updateDisabledAt(accountId, disabled ? this.clock.instant() : null);
+            if (disabled) {
+                this.sessions.endAll(accountId);
+            }
+        }
+        return this.accounts.findById(accountId).orElseThrow(ApiException::notFound);
+    }
+
+    /** Gives the administrator role to an account or takes it away. */
+    @Transactional
+    public Account setAdmin(UUID actorId, UUID accountId, boolean admin) {
+        other(actorId, accountId);
+        this.accounts.updateAdmin(accountId, admin);
+        return this.accounts.findById(accountId).orElseThrow(ApiException::notFound);
+    }
+
+    /**
+     * Deletes an account with its ways to sign in, its folders, its memberships and
+     * its sessions. What happens to the boards it owns is decided before, by whoever
+     * calls this.
+     */
+    @Transactional
+    public void delete(UUID actorId, UUID accountId) {
+        other(actorId, accountId);
+        this.accounts.delete(accountId);
+        this.sessions.endAll(accountId);
+    }
+
+    /**
+     * The account an administrator acts on, which is never the own one: this keeps
+     * an instance from losing the last administrator who can sign in.
+     */
+    public Account other(UUID actorId, UUID accountId) {
+        if (actorId.equals(accountId)) {
+            throw ApiException.conflict("own_account", "This cannot be done to your own account.");
+        }
+        return this.accounts.findById(accountId).orElseThrow(ApiException::notFound);
+    }
+
     // ---- The own account ------------------------------------------------------
 
     public Account updateDisplayName(UUID accountId, String displayName) {

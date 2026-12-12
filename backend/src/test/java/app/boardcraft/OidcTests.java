@@ -85,6 +85,20 @@ class OidcTests extends IntegrationTest {
     }
 
     @Test
+    void aDisabledAccountDoesNotGetInThroughTheProvider() {
+        Browser admin = signedIn("admin@example.com");
+        provider.personAtTheBrowser(new Person("subject-1", "ada@example.com", "Ada Lovelace"));
+        signInThroughProvider(browser());
+        admin.put("/api/admin/accounts/" + idOf("ada@example.com") + "/disabled", Map.of("disabled", true));
+        Browser later = browser();
+
+        String end = signInThroughProvider(later);
+
+        assertThat(end).isEqualTo(PUBLIC_ADDRESS + "/sign-in?error=account_disabled");
+        assertThat(signedInEmail(later)).isNull();
+    }
+
+    @Test
     void anAddressThatAlreadyHasAnAccountIsNeverTakenOver() {
         Browser owner = signedIn("ada@example.com");
         provider.personAtTheBrowser(new Person("subject-of-someone", "Ada@example.com", "Someone"));

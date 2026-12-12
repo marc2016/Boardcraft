@@ -3,6 +3,7 @@ package app.boardcraft;
 import java.util.List;
 import java.util.Map;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -122,6 +123,70 @@ class SharingTests extends IntegrationTest {
         assertThat(left.code()).isEqualTo("owner_is_fixed");
 
         assertThat(ada.get("/api/boards/" + board).<List<String>>read("$.members[*].role")).containsExactly("owner");
+    }
+
+    @Test
+    void theOwnerMakesAnotherMemberTheOwner() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = createBoard(ada, "Roadmap");
+        String path = "/api/boards/" + board;
+        ada.post(path + "/members", Map.of("email", "grace@example.com", "role", "viewer"));
+        ada.post(path + "/members", Map.of("email", "bob@example.com", "role", "editor"));
+        ada.post(path + "/invite-links", Map.of("role", "viewer"));
+        Socket gracesTab = grace.socket(board);
+        gracesTab.next("init");
+
+        Browser.Response transferred = ada.put(path + "/owner", Map.of("accountId", idOf("grace@example.com")));
+
+        assertThat(transferred.status()).isEqualTo(200);
+        // What an editor sees: no addresses, no links.
+        assertThat(transferred.<String>read("$.role")).isEqualTo("editor");
+        assertThat(transferred.<List<Object>>read("$.members[*].email")).containsOnlyNulls();
+        assertThat(transferred.<List<Object>>read("$.inviteLinks")).isNullOrEmpty();
+        assertThat(JsonPath.<String>read(gracesTab.next("role"), "$.role")).isEqualTo("owner");
+        Browser.Response details = grace.get(path);
+        assertThat(details.<String>read("$.owner.name")).isEqualTo("Name of grace@example.com");
+        assertThat(details.<List<String>>read("$.members[*].email")).containsExactly("grace@example.com",
+                "ada@example.com", "bob@example.com");
+        assertThat(details.<List<String>>read("$.members[*].role")).containsExactly("owner", "editor", "editor");
+        assertThat(details.<List<Object>>read("$.inviteLinks")).hasSize(1);
+        assertThat(ada.delete(path).status()).isEqualTo(403);
+        assertThat(grace.delete(path + "/members/" + idOf("ada@example.com")).status()).isEqualTo(204);
+    }
+
+    @Test
+    void ownershipGoesToUsableMembersOnlyAndOnlyFromTheOwner() {
+        Browser admin = signedIn("admin@example.com");
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        signedIn("stranger@example.com");
+        String board = createBoard(ada, "Roadmap");
+        String path = "/api/boards/" + board;
+        ada.post(path + "/members", Map.of("email", "grace@example.com", "role", "editor"));
+        ada.post(path + "/members", Map.of("email", "admin@example.com", "role", "viewer"));
+
+        assertThat(grace.put(path + "/owner", Map.of("accountId", idOf("grace@example.com"))).status()).isEqualTo(403);
+        Browser.Response stranger = ada.put(path + "/owner", Map.of("accountId", idOf("stranger@example.com")));
+        assertThat(stranger.status()).isEqualTo(404);
+        assertThat(stranger.code()).isEqualTo("no_such_member");
+        assertThat(ada.put(path + "/owner", Map.of()).code()).isEqualTo("invalid_account");
+        admin.put("/api/admin/accounts/" + idOf("grace@example.com") + "/disabled", Map.of("disabled", true));
+        Browser.Response disabled = ada.put(path + "/owner", Map.of("accountId", idOf("grace@example.com")));
+        assertThat(disabled.status()).isEqualTo(409);
+        assertThat(disabled.code()).isEqualTo("account_disabled");
+        // To oneself: nothing changes.
+        assertThat(ada.put(path + "/owner", Map.of("accountId", idOf("ada@example.com"))).status()).isEqualTo(200);
+        // The role of a member still never makes an owner.
+        assertThat(ada.patch(path + "/members/" + idOf("admin@example.com"), Map.of("role", "owner")).code())
+            .isEqualTo("invalid_role");
+
+        assertThat(ada.get(path).<List<String>>read("$.members[*].role")).containsExactly("owner", "viewer",
+                "editor");
+        assertThat(ada.put("/api/boards/00000000-0000-0000-0000-000000000000/owner",
+                Map.of("accountId", idOf("grace@example.com")))
+            .status()).isEqualTo(404);
     }
 
     @Test

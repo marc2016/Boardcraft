@@ -60,6 +60,9 @@ class BoardController {
     record RoleRequest(String role) {
     }
 
+    record OwnerRequest(UUID accountId) {
+    }
+
     private final BoardAccess access;
 
     private final Boards boards;
@@ -186,6 +189,17 @@ class BoardController {
     void removeMember(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
             @PathVariable UUID memberId) {
         this.members.remove(id, principal.id(), memberId);
+    }
+
+    /** Makes another member the owner. The answer is the board as the caller, now an editor, sees it. */
+    @PutMapping("/{id}/owner")
+    BoardDetails transfer(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody OwnerRequest body) {
+        if (body.accountId() == null) {
+            throw ApiException.badRequest("invalid_account", "Say which member becomes the owner.");
+        }
+        this.members.transfer(id, principal.id(), body.accountId());
+        return details(principal, id);
     }
 
     // ---- Invite links -------------------------------------------------------------

@@ -171,6 +171,22 @@ class PasskeyTests extends IntegrationTest {
     }
 
     @Test
+    void aPasskeyOfADisabledAccountDoesNotSignIn() {
+        SoftwareAuthenticator passkey = new SoftwareAuthenticator(ORIGIN);
+        Browser admin = signedIn("admin@example.com");
+        Browser ada = signedIn("ada@example.com");
+        add(ada, passkey, "Laptop");
+        admin.put("/api/admin/accounts/" + idOf("ada@example.com") + "/disabled", Map.of("disabled", true));
+        Browser browser = browser();
+
+        Browser.Response response = signInWith(browser, passkey);
+
+        assertThat(response.status()).isEqualTo(403);
+        assertThat(response.code()).isEqualTo("account_disabled");
+        assertThat(signedInEmail(browser)).isNull();
+    }
+
+    @Test
     void addingAPasskeyRequiresASignedInUser() {
         assertThat(browser().post("/api/account/passkeys/options", null).status()).isEqualTo(401);
     }

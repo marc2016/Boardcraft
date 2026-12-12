@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.web.ApiException;
 
 /**
  * Makes a request's session a signed-in one. Every way to sign in ends here, after
@@ -29,7 +30,14 @@ public class SignInService {
         this.accounts = accounts;
     }
 
+    /**
+     * @throws ApiException for a disabled account, whichever way the person came
+     */
     public void signIn(Account account, HttpServletRequest request, HttpServletResponse response) {
+        if (account.disabled()) {
+            throw ApiException.forbidden("account_disabled",
+                    "This account is disabled. Ask an administrator of this instance.");
+        }
         // A new session ID, so that an ID known before the sign-in is worthless.
         if (request.getSession(false) != null) {
             request.changeSessionId();

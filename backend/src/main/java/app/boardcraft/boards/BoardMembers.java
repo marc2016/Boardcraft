@@ -87,6 +87,30 @@ public class BoardMembers {
         return new Member(member.id(), member.name(), member.email(), role);
     }
 
+    /**
+     * Makes another member the owner. The owner so far becomes an editor.
+     */
+    @Transactional
+    public List<Member> transfer(UUID boardId, UUID ownerId, UUID memberId) {
+        this.access.require(boardId, ownerId, Role.OWNER);
+        Member member = of(boardId).stream()
+            .filter((candidate) -> candidate.id().equals(memberId))
+            .findFirst()
+            .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "no_such_member",
+                    "This person is not a member of the board."));
+        if (member.role() == Role.OWNER) {
+            return of(boardId);
+        }
+        if (this.accounts.findById(memberId).filter((account) -> !account.disabled()).isEmpty()) {
+            throw ApiException.conflict("account_disabled", "A disabled account cannot own a board.");
+        }
+        // In this order: a board has one owner at any moment.
+        setRole(boardId, ownerId, Role.EDITOR);
+        setRole(boardId, memberId, Role.OWNER);
+        this.events.publishEvent(new BoardChanged(boardId));
+        return of(boardId);
+    }
+
     /** Removes a member. The owner removes anybody but themself; everybody else only themself. */
     @Transactional
     public void remove(UUID boardId, UUID accountId, UUID memberId) {

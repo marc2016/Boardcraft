@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 public class AccountRepository {
 
     private static final String COLUMNS = "id, email, display_name, password_hash, admin, oidc_subject, "
-            + "email_confirmed_at, created_at, last_sign_in_at";
+            + "email_confirmed_at, created_at, last_sign_in_at, disabled_at";
 
     private final JdbcClient jdbc;
 
@@ -67,7 +67,8 @@ public class AccountRepository {
             .params(id, email, displayName, passwordHash, first, oidcSubject, timestamp(emailConfirmedAt),
                     timestamp(now))
             .update();
-        return new Account(id, email, displayName, passwordHash, first, oidcSubject, emailConfirmedAt, now, null);
+        return new Account(id, email, displayName, passwordHash, first, oidcSubject, emailConfirmedAt, now, null,
+                null);
     }
 
     boolean anyAccountExists() {
@@ -102,6 +103,18 @@ public class AccountRepository {
         this.jdbc.sql("UPDATE accounts SET last_sign_in_at = ? WHERE id = ?").params(timestamp(now), id).update();
     }
 
+    void updateDisabledAt(UUID id, Instant disabledAt) {
+        this.jdbc.sql("UPDATE accounts SET disabled_at = ? WHERE id = ?").params(timestamp(disabledAt), id).update();
+    }
+
+    void updateAdmin(UUID id, boolean admin) {
+        this.jdbc.sql("UPDATE accounts SET admin = ? WHERE id = ?").params(admin, id).update();
+    }
+
+    void delete(UUID id) {
+        this.jdbc.sql("DELETE FROM accounts WHERE id = ?").param(id).update();
+    }
+
     static Timestamp timestamp(Instant instant) {
         return instant != null ? Timestamp.from(instant) : null;
     }
@@ -114,6 +127,7 @@ public class AccountRepository {
     private static Account map(ResultSet rs, int row) throws SQLException {
         return new Account(rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("display_name"),
                 rs.getString("password_hash"), rs.getBoolean("admin"), rs.getString("oidc_subject"),
-                instant(rs, "email_confirmed_at"), instant(rs, "created_at"), instant(rs, "last_sign_in_at"));
+                instant(rs, "email_confirmed_at"), instant(rs, "created_at"), instant(rs, "last_sign_in_at"),
+                instant(rs, "disabled_at"));
     }
 }

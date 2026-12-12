@@ -2,6 +2,7 @@ package app.boardcraft.accounts;
 
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -14,8 +15,11 @@ public class AccountSessions {
 
     private final JdbcClient jdbc;
 
-    AccountSessions(JdbcClient jdbc) {
+    private final ApplicationEventPublisher events;
+
+    AccountSessions(JdbcClient jdbc, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     /** Whether the session exists and belongs to the account. */
@@ -29,6 +33,7 @@ public class AccountSessions {
 
     public void endAll(UUID accountId) {
         this.jdbc.sql("DELETE FROM spring_session WHERE principal_name = ?").param(accountId.toString()).update();
+        this.events.publishEvent(new SessionsEnded(accountId));
     }
 
     /** Ends every session of the account except the one that is making the request. */

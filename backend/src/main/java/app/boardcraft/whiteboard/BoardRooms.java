@@ -34,6 +34,7 @@ import tools.jackson.databind.node.ObjectNode;
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountSessions;
+import app.boardcraft.accounts.SessionsEnded;
 import app.boardcraft.boards.Board;
 import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.BoardChanged;
@@ -382,6 +383,15 @@ public class BoardRooms {
         }
         room.connections.forEach(this::recheck);
         sendToAll(room, board.get());
+    }
+
+    /** After all sessions of an account were ended: what the person has open closes at once. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onSessionsEnded(SessionsEnded event) {
+        this.rooms.values()
+            .forEach((room) -> room.connections.stream()
+                .filter((connection) -> connection.accountId.equals(event.accountId()))
+                .forEach(this::recheck));
     }
 
     /**

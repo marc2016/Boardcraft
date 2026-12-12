@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /** A person's account as stored. */
 public record Account(UUID id, String email, String displayName, String passwordHash, boolean admin,
-        String oidcSubject, Instant emailConfirmedAt, Instant createdAt, Instant lastSignInAt) {
+        String oidcSubject, Instant emailConfirmedAt, Instant createdAt, Instant lastSignInAt, Instant disabledAt) {
 
     public boolean hasPassword() {
         return this.passwordHash != null;
@@ -17,5 +17,10 @@ public record Account(UUID id, String email, String displayName, String password
 
     public boolean emailConfirmed() {
         return this.emailConfirmedAt != null;
+    }
+
+    /** Whether an administrator has disabled the account. */
+    public boolean disabled() {
+        return this.disabledAt != null;
     }
 }
