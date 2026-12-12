@@ -218,6 +218,21 @@ describe('the board screen', () => {
       within(tools).queryByRole('button', { name: 'Move toolbar' }),
     ).not.toBeInTheDocument()
   })
+
+  it('puts the tools that do not fit on a small screen into a menu', async () => {
+    setMediaQuery(CRAMPED_VIEWPORT, true)
+    await openBoard()
+
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    expect(within(tools).getAllByRole('button')).toHaveLength(8)
+    await userEvent.click(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    )
+    await userEvent.click(screen.getByRole('menuitem', { name: 'To-do list' }))
+    expect(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
 })
 
 describe('creating elements', () => {

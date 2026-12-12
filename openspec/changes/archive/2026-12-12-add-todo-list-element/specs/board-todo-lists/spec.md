@@ -18,11 +18,15 @@ A board SHALL offer to-do lists as an element type of their own. A list SHALL ha
 - **THEN** it behaves like a sticky note in each case, and a duplicate holds the same entries with new ids
 
 ### Requirement: Placing a list
-Editors and the owner SHALL be able to place a list with the toolbar tool "To-do list" or the key `K`. A new list SHALL be yellow, without title, with one empty entry, and SHALL open for writing.
+Editors and the owner SHALL be able to place a list with the toolbar tool "To-do list" or the key `K`. A new list SHALL be yellow, without title, with one empty entry, and SHALL open for writing. Where the screen is too small for every tool, the tool SHALL be in the toolbar's menu "More tools".
 
 #### Scenario: Placing a list
 - **WHEN** an editor chooses "To-do list" in the toolbar and clicks on the board
 - **THEN** a yellow list with one empty entry appears there and the entry is ready for typing
+
+#### Scenario: Placing a list on a phone
+- **WHEN** an editor on a phone opens "More tools" in the toolbar and chooses "To-do list"
+- **THEN** the next tap on the board places a list
 
 ### Requirement: Ticking an entry
 A click or tap on the box of an entry SHALL tick the entry, or take the tick back when it is done, for editors and the owner, without selecting the list first and without starting a drag. A done entry SHALL be shown struck through and greyed. When a list is selected, its boxes SHALL be reachable with Tab and ticked with Space, and each box SHALL be announced to screen readers as a checkbox with the entry's text and its state.

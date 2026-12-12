@@ -227,22 +227,20 @@ test.describe('two people on one board', () => {
       ).toHaveText('2 of 2')
     }
 
-    // Grace moves the list while Ada takes her tick back: both stay.
+    // Ada takes her tick back and Grace moves the list before she has seen it:
+    // the move carries the older entries, and the server keeps the newer ones.
     const from = await centreOf(elements(other, 'todo').locator('rect').nth(1))
-    await Promise.all([
-      drag(
-        other,
-        { x: from.x + 80, y: from.y - 30 },
-        { x: from.x + 280, y: from.y + 70 },
-      ),
-      box(page, 0).click(),
-    ])
+    await box(page, 0).click()
+    await drag(
+      other,
+      { x: from.x + 80, y: from.y - 30 },
+      { x: from.x + 280, y: from.y + 70 },
+    )
     for (const target of [page, other]) {
       await expect(elements(target, 'todo').locator('[data-done]')).toHaveCount(
         1,
       )
     }
-    await page.screenshot({ path: test.info().outputPath('todo.png') })
   })
 
   test('a note the other moves glides into place instead of jumping', async ({

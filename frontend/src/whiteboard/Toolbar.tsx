@@ -8,6 +8,7 @@ import {
 } from 'react'
 import {
   mdiArrowTopRight,
+  mdiDotsHorizontal,
   mdiCursorDefaultOutline,
   mdiDragHorizontal,
   mdiDragVertical,
@@ -25,6 +26,12 @@ import {
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 import { gridPlacement, placeNote, placeShape } from './actions'
@@ -46,6 +53,9 @@ import {
 } from './model'
 import type { Tool } from './store'
 import { nearestEdge, type Edge } from './toolbarEdge'
+
+/** The most buttons the toolbar shows where there is little room, a menu for the rest included. */
+const CRAMPED_BUTTONS = 8
 
 const TOOLS: readonly {
   tool: Tool
@@ -124,6 +134,11 @@ export function Toolbar({
   const tools = store.canEdit
     ? TOOLS
     : TOOLS.filter(({ tool }) => tool === 'select' || tool === 'hand')
+  // Where there is little room, the tools that do not fit go into a menu of their own.
+  const crowded =
+    fixed && tools.length + (onImages !== undefined ? 1 : 0) > CRAMPED_BUTTONS
+  const shown = crowded ? tools.slice(0, CRAMPED_BUTTONS - 1) : tools
+  const more = crowded ? tools.slice(CRAMPED_BUTTONS - 1) : []
 
   function onHandleDown(event: ReactPointerEvent<HTMLButtonElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -200,7 +215,7 @@ export function Toolbar({
           <IslandDivider vertical={upright} />
         </>
       )}
-      {tools.map(({ tool, name, shortcut, icon }) => (
+      {shown.map(({ tool, name, shortcut, icon }) => (
         <IconButton
           key={tool}
           icon={icon}
@@ -210,15 +225,44 @@ export function Toolbar({
           onClick={() => store.setTool(tool)}
         />
       ))}
+      {crowded && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <IconButton
+              icon={mdiDotsHorizontal}
+              name="More tools"
+              pressed={more.some(({ tool }) => tool === store.tool)}
+              aria-busy={uploading || undefined}
+              className={cn(uploading && 'animate-pulse')}
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {more.map(({ tool, name, icon }) => (
+              <DropdownMenuItem key={tool} onSelect={() => store.setTool(tool)}>
+                <Icon path={icon} className="size-5" />
+                {name}
+              </DropdownMenuItem>
+            ))}
+            {onImages !== undefined && (
+              <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
+                <Icon path={mdiImageOutline} className="size-5" />
+                Image
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
       {onImages !== undefined && (
         <>
-          <IconButton
-            icon={mdiImageOutline}
-            name="Image"
-            aria-busy={uploading || undefined}
-            className={cn(uploading && 'animate-pulse')}
-            onClick={() => fileInput.current?.click()}
-          />
+          {!crowded && (
+            <IconButton
+              icon={mdiImageOutline}
+              name="Image"
+              aria-busy={uploading || undefined}
+              className={cn(uploading && 'animate-pulse')}
+              onClick={() => fileInput.current?.click()}
+            />
+          )}
           <input
             ref={fileInput}
             type="file"

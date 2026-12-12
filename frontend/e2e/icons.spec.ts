@@ -236,7 +236,9 @@ test.describe('the icon picker on a narrow screen', () => {
     page,
   }) => {
     await openBoard(page)
-    await tool(page, 'Icon').click()
+    // On a narrow screen the icon tool is in the menu of the tools that do not fit.
+    await tool(page, 'More tools').click()
+    await page.getByRole('menuitem', { name: 'Icon' }).click()
     await expect(option(page, 'ab testing')).toBeVisible()
     await settled(page)
 
