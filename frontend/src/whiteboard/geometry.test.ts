@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { line, note, pen, shape, text } from '@/test/elements'
+import { image, line, note, pen, shape, text } from '@/test/elements'
 
 import {
   arrowHead,
@@ -12,6 +12,7 @@ import {
   elementAt,
   grownToFitText,
   hits,
+  inProportion,
   intersects,
   lineEnds,
   linePath,
@@ -600,5 +601,57 @@ describe('the model', () => {
     const same = note('a')
     expect(withColor(same, 'ink')).toBe(same)
     expect(withColor(pen('p'), 'red').data).toMatchObject({ color: 'red' })
+  })
+})
+
+describe('images', () => {
+  it('have the bounds of their box and move and resize like a note', () => {
+    const picture = image('p', { x: 10, y: 20, w: 200, h: 100 })
+    expect(boundsOf(picture, nothing)).toEqual({ x: 10, y: 20, w: 200, h: 100 })
+    expect(hits(picture, { x: 100, y: 60 }, 0, nothing)).toBe(true)
+    expect(moved(picture, 5, 5).data).toMatchObject({ x: 15, y: 25 })
+    expect(
+      resized(
+        picture,
+        { x: 10, y: 20, w: 200, h: 100 },
+        { x: 10, y: 20, w: 400, h: 200 },
+        nothing,
+      ).data,
+    ).toMatchObject({ w: 400, h: 200, image: 'img-p' })
+  })
+
+  it('take docked and loose ends of lines', () => {
+    const picture = image('p', { x: 0, y: 0, w: 200, h: 100 })
+    expect(dockPoint(picture, 'right', nothing)).toEqual({ x: 200, y: 50 })
+    expect(outlinePoint(picture, { x: 100, y: 500 }, nothing)).toEqual({
+      x: 100,
+      y: 100,
+    })
+    const arrow = line('l', {
+      from: { x: 0, y: 0, element: 'p', side: 'bottom' },
+      to: { x: 100, y: 300 },
+    })
+    expect(lineEnds(arrow, sceneOf(picture))[0]).toEqual({ x: 100, y: 100 })
+  })
+
+  it('keep their proportions at a corner', () => {
+    const from = { x: 0, y: 0, w: 200, h: 100 }
+    expect(inProportion(from, 'se', { x: 0, y: 0, w: 300, h: 110 })).toEqual({
+      x: 0,
+      y: 0,
+      w: 300,
+      h: 150,
+    })
+    expect(
+      inProportion(from, 'nw', { x: 100, y: -20, w: 100, h: 120 }),
+    ).toEqual({ x: -40, y: -20, w: 240, h: 120 })
+    // At a side, the drag stays as it was.
+    const stretched = { x: 0, y: 0, w: 300, h: 100 }
+    expect(inProportion(from, 'e', stretched)).toBe(stretched)
+  })
+
+  it('take no colour', () => {
+    const picture = image('p')
+    expect(withColor(picture, 'red')).toBe(picture)
   })
 })

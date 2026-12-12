@@ -9,6 +9,7 @@ import {
   onSignedOut,
   renameAccount,
   signIn,
+  uploadBoardImage,
 } from './api'
 import { describeError } from './errors'
 
@@ -34,6 +35,21 @@ describe('requests to the server', () => {
     expect(call.headers.get('X-XSRF-TOKEN')).toBe('test-csrf-token')
     expect(call.headers.get('Content-Type')).toBe('application/json')
     expect(call.body).toEqual({ name: 'Ada' })
+  })
+
+  it('sends an image file as it is, with its own type or none', async () => {
+    document.cookie = 'XSRF-TOKEN=test-csrf-token; path=/'
+    const answer = { id: 'i1', contentType: 'image/png', width: 4, height: 3 }
+    server.on('POST', '/api/boards/b1/images', answer)
+    const file = new File(['png'], 'a.png', { type: 'image/png' })
+
+    expect(await uploadBoardImage('b1', file)).toEqual(answer)
+    await uploadBoardImage('b1', new Blob(['?']))
+
+    const [typed, untyped] = server.requests('POST', '/api/boards/b1/images')
+    expect(typed.body).toBe(file)
+    expect(typed.headers.get('Content-Type')).toBe('image/png')
+    expect(untyped.headers.get('Content-Type')).toBe('application/octet-stream')
   })
 
   it('asks for the session first when it has no token yet', async () => {

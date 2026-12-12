@@ -26,6 +26,8 @@ export interface Session {
   registrationOpen: boolean
   oidc: { name: string } | null
   emailDelivery: boolean
+  /** Whether this instance keeps uploaded images, so that they can be put on boards. */
+  images: boolean
 }
 
 export interface Passkey {
@@ -127,7 +129,7 @@ async function request<T>(
       headers[CSRF_HEADER] = token
     }
     if (raw !== undefined) {
-      headers['Content-Type'] = raw.type
+      headers['Content-Type'] = raw.type || 'application/octet-stream'
     } else if (body !== undefined) {
       headers['Content-Type'] = 'application/json'
     }
@@ -506,6 +508,21 @@ export function boardPreviewUrl(board: Pick<Board, 'id' | 'previewVersion'>) {
 /** Stores a picture of the board for its tile in the overview. */
 export function uploadBoardPreview(id: string, image: Blob) {
   return request<void>('PUT', `/api/boards/${id}/preview`, { raw: image })
+}
+
+/** An image uploaded for a board, as the server found it. */
+export interface UploadedImage {
+  id: string
+  contentType: string
+  width: number
+  height: number
+}
+
+/** Uploads an image file for a board; the server decides from its bytes what it is. */
+export function uploadBoardImage(boardId: string, file: Blob) {
+  return request<UploadedImage>('POST', `/api/boards/${boardId}/images`, {
+    raw: file,
+  })
 }
 
 /** Files a board in one of the person's folders, or at the top level for null. */

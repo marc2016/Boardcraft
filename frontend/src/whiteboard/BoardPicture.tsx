@@ -9,12 +9,15 @@ export function BoardPicture({
   width,
   height,
   styles,
+  images = new Map(),
 }: {
   store: BoardStore
   box: Box
   width: number
   height: number
   styles: string
+  /** The files of the images on the board as data addresses: a picture cannot load anything. */
+  images?: ReadonlyMap<string, string>
 }) {
   const scale = width / box.w
   return (
@@ -64,7 +67,9 @@ export function BoardPicture({
       )}
       {store.all().map((element) => {
         if (element.type !== 'line') {
-          return <ElementView key={element.id} element={element} />
+          return (
+            <ElementView key={element.id} element={element} images={images} />
+          )
         }
         return (
           <ElementView
