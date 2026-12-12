@@ -235,6 +235,17 @@ The server SHALL accept elements of type topic with a position, a size, text, a 
 - **WHEN** a browser sends a topic that hangs from a topic deleted a moment before
 - **THEN** the server stores it, and it is shown as a centre of its own
 
+### Requirement: Buttons to add topics with any pointer
+For an editor, the one selected topic SHALL show a button to add a child and, except on the centre, a button to add a sibling, whether the person uses a mouse, a trackpad, a pen or a finger. Hovering a button SHALL name its action and its key.
+
+#### Scenario: Adding a deeper level with a trackpad
+- **WHEN** an editor with a trackpad selects a topic below the centre and clicks its button for a child
+- **THEN** a child is added one level deeper and opens for typing
+
+#### Scenario: Readers see no add buttons
+- **WHEN** a reader selects a topic
+- **THEN** no button to add a topic is shown
+
 ### Requirement: Branches grow in four directions
 Every main topic SHALL lie in one of four directions from its centre: right, left, up or down, and its whole branch SHALL grow in that direction. With the centre selected and the board focused, Alt+arrow key (Option+arrow key on a Mac) SHALL add a main topic in the direction of the arrow, selected and ready for typing, as one step. Readers SHALL NOT add topics this way.
 
