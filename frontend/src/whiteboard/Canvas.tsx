@@ -60,6 +60,7 @@ import {
   type PenElement,
   type Side,
 } from './model'
+import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
 import {
   snapBox,
@@ -1428,6 +1429,7 @@ export function Canvas() {
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
+      <ReactionChips />
       <RemoteCursors />
     </div>
   )

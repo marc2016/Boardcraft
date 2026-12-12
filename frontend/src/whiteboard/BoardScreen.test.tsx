@@ -500,6 +500,7 @@ describe('editing elements', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual([
       'Colour',
+      'React',
       'Duplicate',
       'Bring to front',
       'Send to back',
@@ -1501,9 +1502,12 @@ describe('the connection', () => {
         { name: 'Sticky note' },
       ),
     ).not.toBeInTheDocument()
+    // What is left for the selected note is to react to it.
     expect(
-      screen.queryByRole('toolbar', { name: 'Selection' }),
-    ).not.toBeInTheDocument()
+      within(screen.getByRole('toolbar', { name: 'Selection' }))
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['React'])
   })
 
   it('shows "Board not found" when access to the board ends', async () => {
@@ -1812,6 +1816,103 @@ describe('connected copies', () => {
 
     expect(boardServer.live()).toHaveLength(3)
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('reactions', () => {
+  const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+  const chip = (name: RegExp) =>
+    within(
+      document.querySelector('[data-slot="reactions"]') as HTMLElement,
+    ).getByRole('button', { name })
+
+  async function react(name: string) {
+    await userEvent.click(within(bar()).getByRole('button', { name: 'React' }))
+    await userEvent.click(await screen.findByRole('menuitem', { name }))
+  }
+
+  it('are given to a selected note, counted at its edge and taken back on the chip', async () => {
+    await openBoard('owner', note('a'))
+    boardServer.reactions.set(
+      'a',
+      new Map([['heart', [{ accountId: 'grace', name: 'Grace' }]]]),
+    )
+    act(() =>
+      boardServer.broadcast({
+        type: 'reactions',
+        by: 'somebody',
+        reactions: boardServer.reactionsOf(['a']),
+      }),
+    )
+    expect(chip(/^Heart: 1/)).toHaveAttribute('aria-pressed', 'false')
+
+    click(CENTER.x, CENTER.y)
+    await react('Thumbs up')
+    expect(chip(/^Thumbs up: 1, You$/)).toHaveAttribute('aria-pressed', 'true')
+    expect(boardServer.reactionsOf(['a']).map((r) => r.emoji)).toEqual([
+      'heart',
+      'thumbs-up',
+    ])
+    // In the order of the emoji, whatever came first.
+    expect(
+      [...document.querySelectorAll('[data-slot="reaction"]')].map((button) =>
+        button.getAttribute('data-emoji'),
+      ),
+    ).toEqual(['thumbs-up', 'heart'])
+
+    await userEvent.click(chip(/^Heart: 1/))
+    expect(chip(/^Heart: 2, You, Grace$/)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await userEvent.click(chip(/^Thumbs up/))
+    expect(
+      document.querySelector('[data-emoji="thumbs-up"]'),
+    ).not.toBeInTheDocument()
+
+    // Undo takes back the last own reaction only.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(chip(/^Thumbs up: 1/)).toBeInTheDocument()
+    expect(chip(/^Heart: 2/)).toBeInTheDocument()
+  })
+
+  it('show who reacted on hover and on a long press, without reacting', async () => {
+    await openBoard('owner', note('a'))
+    act(() =>
+      boardServer.react('a', 'party', { accountId: 'grace', name: 'Grace' }),
+    )
+    const party = chip(/^Party/)
+    fireEvent.pointerEnter(party, { pointerType: 'mouse' })
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Grace')
+    fireEvent.pointerLeave(party)
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+
+    fireEvent.pointerDown(party, { pointerType: 'touch' })
+    expect(
+      await screen.findByRole('tooltip', {}, { timeout: 1500 }),
+    ).toHaveTextContent('Grace')
+    fireEvent.pointerUp(party, { pointerType: 'touch' })
+    fireEvent.click(party)
+    expect(boardServer.last.sentOf('react')).toHaveLength(0)
+  })
+
+  it('can be given by a viewer, who still changes nothing else', async () => {
+    await openBoard('viewer', note('a'))
+    click(CENTER.x, CENTER.y)
+    await react('Laugh')
+    expect(chip(/^Laugh: 1, You$/)).toBeInTheDocument()
+    expect(boardServer.reactionsOf(['a'])).toHaveLength(1)
+    expect(boardServer.last.sentOf('put')).toHaveLength(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(boardServer.reactionsOf(['a'])[0].people).toEqual([])
+  })
+
+  it('are not offered for anything but a note', async () => {
+    await openBoard('owner', shape('s'))
+    click(CENTER.x, CENTER.y)
+    expect(
+      within(bar()).queryByRole('button', { name: 'React' }),
+    ).not.toBeInTheDocument()
   })
 })
 

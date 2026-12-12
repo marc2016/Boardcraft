@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeBoardServer } from '@/test/boardServer'
 import { note } from '@/test/elements'
 
+import { duplicateSelection } from './actions'
 import { BoardStore } from './store'
 import { BoardSync, type SyncOptions } from './sync'
 
@@ -465,5 +466,67 @@ describe('leaving the board', () => {
     server.accept()
     expect(server.sockets).toHaveLength(0)
     expect(store.listener).toBeNull()
+  })
+})
+
+describe('reactions', () => {
+  it('reach everybody and are kept when the board is opened again', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.react('a', 'thumbs-up', true)
+    expect(server.last.sentOf('react')).toHaveLength(0)
+    expect(server.sockets[0].sentOf('react')[0]).toMatchObject({
+      element: 'a',
+      emoji: 'thumbs-up',
+      on: true,
+    })
+    expect(grace.store.reactionsOf('a')[0].people).toEqual([
+      { accountId: 'ada', name: 'Ada' },
+    ])
+    expect(ada.sync.settled).toBe(true)
+    const later = join('Linus')
+    expect(later.store.reactionsOf('a')[0].people).toHaveLength(1)
+  })
+
+  it('show the own reaction at once and keep it while the answer is on its way', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    server.hold()
+    ada.store.react('a', 'heart', true)
+    expect(ada.store.hasReacted('a', 'heart')).toBe(true)
+    // Somebody else's reaction arrives first and does not hide the own one.
+    server.release()
+    server.react('a', 'heart', { accountId: 'grace', name: 'Grace' })
+    expect(ada.store.reactionsOf('a')[0].people).toHaveLength(2)
+  })
+
+  it('are sent again after a lost connection', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    server.cut()
+    ada.store.react('a', 'party', true)
+    expect(ada.sync.settled).toBe(false)
+    vi.advanceTimersByTime(1_000)
+    server.accept()
+    expect(ada.store.hasReacted('a', 'party')).toBe(true)
+    expect(ada.sync.settled).toBe(true)
+    expect(server.reactionsOf(['a'])).toHaveLength(1)
+  })
+
+  it('follow a duplicated note', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.react('a', 'laugh', { accountId: 'linus', name: 'Linus' })
+    ada.store.select(['a'])
+    duplicateSelection(ada.store)
+    const copy = ada.store.selection[0]
+    expect(server.sockets[0].sentOf('put')[0]).toMatchObject({
+      elements: [{ id: copy, copyOf: 'a' }],
+    })
+    expect(grace.store.reactionsOf(copy)[0].people).toEqual([
+      { accountId: 'linus', name: 'Linus' },
+    ])
   })
 })

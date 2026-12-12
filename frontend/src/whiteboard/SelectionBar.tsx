@@ -5,6 +5,7 @@ import {
   mdiArrowRightThin,
   mdiArrowTopRightThin,
   mdiContentDuplicate,
+  mdiEmoticonHappyOutline,
   mdiFormatSize,
   mdiPaletteOutline,
   mdiSubdirectoryArrowRight,
@@ -37,10 +38,15 @@ import { useBoard } from './BoardContext'
 import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
+import { toggleReaction } from './reactions'
+import type { BoardStore } from './store'
 import {
   COLOR_NAMES,
   INK_COLORS,
   NOTE_COLORS,
+  REACTION_EMOJI,
+  REACTION_NAMES,
+  REACTIONS,
   ROUTE_NAMES,
   routeOf,
   type InkColor,
@@ -64,7 +70,11 @@ export function SelectionBar() {
   const bar = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 280, h: 46 })
   const selected = store.selected()
-  const shown = store.canEdit && selected.length > 0 && !store.busy
+  const note =
+    selected.length === 1 && selected[0].type === 'note' ? selected[0] : null
+  // Viewers get the bar only to react to a single note.
+  const shown =
+    (store.canEdit ? selected.length > 0 : note !== null) && !store.busy
 
   // The bar is as wide as its buttons, which depend on what is selected.
   const kinds = [...new Set(selected.map((element) => element.type))]
@@ -80,7 +90,7 @@ export function SelectionBar() {
           : known,
       )
     }
-  }, [shown, kinds])
+  }, [shown, kinds, store.canEdit])
 
   const bounds = union(
     selected.map((element) => boundsOf(element, store.scene)),
@@ -100,6 +110,20 @@ export function SelectionBar() {
       : below + size.h <= window.innerHeight - TOP_ISLANDS
         ? below
         : TOP_ISLANDS
+
+  if (!store.canEdit) {
+    return (
+      <Island
+        ref={bar}
+        role="toolbar"
+        aria-label="Selection"
+        data-slot="selection-bar"
+        style={{ left, top }}
+      >
+        {note !== null && <ReactMenu store={store} note={note.id} />}
+      </Island>
+    )
+  }
 
   const notes = selected.filter((element) => element.type === 'note')
   const colors: readonly (NoteColor | InkColor)[] =
@@ -187,6 +211,7 @@ export function SelectionBar() {
           onClick={() => cycleTextSize(store)}
         />
       )}
+      {note !== null && <ReactMenu store={store} note={note.id} />}
       <IslandDivider />
       <IconButton
         icon={mdiContentDuplicate}
@@ -210,5 +235,34 @@ export function SelectionBar() {
         onClick={() => deleteSelection(store)}
       />
     </Island>
+  )
+}
+
+/** "React": the six emoji, each giving the person's reaction to the note or taking it back. */
+function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton icon={mdiEmoticonHappyOutline} name="React" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="flex min-w-0 gap-0.5 p-1"
+        aria-label="Reactions"
+      >
+        {REACTIONS.map((emoji) => (
+          <DropdownMenuItem
+            key={emoji}
+            aria-label={REACTION_NAMES[emoji]}
+            title={REACTION_NAMES[emoji]}
+            data-given={store.hasReacted(note, emoji) || undefined}
+            className="size-9 justify-center p-0 text-lg data-given:bg-accent"
+            onSelect={() => toggleReaction(store, note, emoji)}
+          >
+            <span aria-hidden="true">{REACTION_EMOJI[emoji]}</span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
