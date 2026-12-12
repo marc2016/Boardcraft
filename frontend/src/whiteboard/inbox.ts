@@ -5,16 +5,14 @@
  */
 
 import type { Box } from './geometry'
-import {
-  INBOX_COLOR,
-  INBOX_LABEL,
-  NOTE_SIZE,
-  newId,
-  type InboxElement,
-} from './model'
+import { INBOX_COLOR, INBOX_LABEL, newId, type InboxElement } from './model'
 
-/** A cell of the landing zone holds one new sticky note. */
-export const INBOX_CELL = NOTE_SIZE
+/**
+ * A cell of the landing zone holds one sticky note sent by a guest. It keeps its
+ * own size, mirrored by `InboxGrid.CELL` on the server, apart from the size of
+ * notes people place themselves.
+ */
+export const INBOX_CELL = 168
 export const INBOX_GAP = 16
 /** The strip at the top with the label, the state, the buttons and the QR code. */
 export const INBOX_HEADER = 200

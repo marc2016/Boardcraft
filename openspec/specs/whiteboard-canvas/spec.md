@@ -1461,6 +1461,21 @@ Besides what it refuses for every element, the server SHALL refuse an emoji that
 - **WHEN** a connection sends an emoji 50 wide and 80 high
 - **THEN** the server stores it 50 wide and 50 high
 
+### Requirement: Size of new sticky notes
+A new sticky note placed with the tool, dragged out of its flyout, or made as the connected note of an image, a timer or a to-do list SHALL have the size the person last gave a single sticky note by resizing it on that device, and otherwise the size set for the instance. The device SHALL remember the last size for every board and across reloads. Duplicates and connected copies of a note SHALL keep the size of the note they copy.
+
+#### Scenario: Default size
+- **WHEN** an editor who never resized a note on the device places a sticky note
+- **THEN** it has the size set for the instance
+
+#### Scenario: Size remembered
+- **WHEN** an editor resizes a sticky note to 192 × 120 and then places a sticky note on another board
+- **THEN** the new note is 192 × 120
+
+#### Scenario: Existing notes unchanged
+- **WHEN** a board holding 168 × 168 notes is opened after the default became smaller
+- **THEN** those notes keep their size
+
 ### Requirement: Sticky notes have a folded corner
 
 Every sticky note SHALL show its bottom-right corner folded over onto the note: the corner is cut away, and the folded part shows a slightly darker shade of the note's colour with a small shadow under it. The fold SHALL grow with the note's shorter side within fixed bounds. Dark text SHALL stay readable on the folded part. The fold SHALL NOT change what a note holds, where it can be selected, or its text.
@@ -1512,3 +1527,22 @@ While a sticky note is dragged, its folded corner SHALL stay in the note's botto
 
 - **WHEN** a person looks at a sticky note on the board
 - **THEN** the folded corner has a soft shadow on the paper and no grey line along the cut
+
+### Requirement: No text selection on the board
+
+Moving, resizing, drawing or clicking on the board SHALL never select text as the browser does, in any supported browser, neither the text of elements nor the text of the layers drawn above the board. A press on the board SHALL remove a text selection that was there before. The fields where the text of an element is typed SHALL still let their text be selected.
+
+#### Scenario: Resizing an element
+
+- **WHEN** an editor drags a handle of a selected element over text on the board and back
+- **THEN** no text is shown as selected at any moment of the drag
+
+#### Scenario: A selection from before
+
+- **WHEN** text is selected somewhere on the page and an editor presses on the board
+- **THEN** that selection is removed
+
+#### Scenario: Editing text
+
+- **WHEN** an editor edits the text of an element and selects part of it
+- **THEN** that part is selected as in any text field

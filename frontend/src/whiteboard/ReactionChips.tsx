@@ -43,7 +43,7 @@ export function ReactionChips() {
   return (
     <div
       data-slot="reactions"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       {notes.map(({ note, chips }) => {
         const { x, y, w, h } = note.data

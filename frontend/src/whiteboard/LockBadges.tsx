@@ -35,7 +35,7 @@ export function LockBadges({ hovered }: { hovered: string | null }) {
   return (
     <div
       data-slot="lock-badges"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       {locked.map((element) => {
         const box = store.boxToScreen(boundsOf(element!, store.scene))

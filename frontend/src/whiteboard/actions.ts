@@ -23,7 +23,7 @@ import {
   isAttachable,
   EMOJI_SIZE,
   ICON_SIZE,
-  NOTE_SIZE,
+  DEFAULT_NOTE_SIZE,
   OPPOSITE,
   INBOX_LABEL_MAX,
   PARKING_LABEL_MAX,
@@ -106,9 +106,13 @@ export function newNote(
   color: NoteColor,
   z: number,
   snap?: PlaceSnap,
+  size: { w: number; h: number } = {
+    w: DEFAULT_NOTE_SIZE,
+    h: DEFAULT_NOTE_SIZE,
+  },
 ): NoteElement {
   const corner = cornerAt(
-    { x: center.x - NOTE_SIZE / 2, y: center.y - NOTE_SIZE / 2 },
+    { x: center.x - size.w / 2, y: center.y - size.h / 2 },
     snap,
   )
   return {
@@ -118,8 +122,8 @@ export function newNote(
     version: 0,
     data: {
       ...corner,
-      w: NOTE_SIZE,
-      h: NOTE_SIZE,
+      w: size.w,
+      h: size.h,
       color,
       text: '',
     },
@@ -345,7 +349,7 @@ export function placeNote(
   if (!store.canEdit) {
     return
   }
-  const note = newNote(center, color, store.top(), snap)
+  const note = newNote(center, color, store.top(), snap, store.newNoteSize())
   store.run(() => store.set(note))
   afterPlacing(store, note.id, from)
   if (from === 'board') {
@@ -474,11 +478,12 @@ export function connectedBlank(
   source: AttachableElement,
   z: number,
   noteColor: NoteColor,
+  noteSize?: { w: number; h: number },
 ): BoxElement {
   return source.type === 'image' ||
     source.type === 'timer' ||
     source.type === 'todo'
-    ? newNote({ x: 0, y: 0 }, noteColor, z)
+    ? newNote({ x: 0, y: 0 }, noteColor, z, undefined, noteSize)
     : blankCopy(source, z)
 }
 
@@ -546,7 +551,12 @@ export function connectedCopy(
   if (!store.canEdit) {
     return
   }
-  const blank = connectedBlank(source, store.top(), store.noteColor)
+  const blank = connectedBlank(
+    source,
+    store.top(),
+    store.noteColor,
+    store.newNoteSize(),
+  )
   const copy =
     at === null
       ? besideSource(blank, source, side, store)
@@ -1032,6 +1042,28 @@ export function cycleTextSize(store: BoardStore) {
         }
       : element,
   )
+}
+
+/**
+ * Gives the selected sticky notes the size the instance sets for new notes, in
+ * one step, and lets new notes on this device follow the instance again.
+ */
+export function defaultNoteSize(store: BoardStore) {
+  if (!store.canEdit) {
+    return
+  }
+  const side = store.instanceNoteSize
+  changeSelection(store, (element) =>
+    element.type === 'note' &&
+    element.data.locked !== true &&
+    (element.data.w !== side || element.data.h !== side)
+      ? grownToFitText({
+          ...element,
+          data: { ...element.data, w: side, h: side },
+        })
+      : element,
+  )
+  store.forgetNoteSize()
 }
 
 /** Hides the done entries of the selected to-do lists, or shows them again. */

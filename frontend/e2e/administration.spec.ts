@@ -35,6 +35,31 @@ test.describe('accounts in the administration', () => {
     ])
   })
 
+  test('sets the size of new sticky notes within the grid', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+    const size = page.getByRole('spinbutton', {
+      name: 'Size of new sticky notes',
+    })
+    const save = page
+      .getByRole('region', { name: 'Sticky notes' })
+      .getByRole('button', { name: 'Save' })
+    await expect(size).toHaveValue('144')
+    await expect(save).toBeDisabled()
+
+    await size.fill('100')
+    await expect(save).toBeDisabled()
+    await size.fill('120')
+    await save.click()
+
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Saved' }),
+    ).toBeVisible()
+    expect(changes).toContain('PUT settings {"noteSize":120}')
+  })
+
   test('disables an account and enables it again', async ({ page }) => {
     const { changes } = await mockAdministration(page)
     await page.goto('/admin')
