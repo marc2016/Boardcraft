@@ -1,0 +1,68 @@
+# Spec Delta
+
+## Purpose
+
+Defines how a server runs Boardcraft from the published images with the scripts in `deploy/`: how it is updated and how its settings in `.env` are kept in step with the settings Boardcraft knows.
+
+## ADDED Requirements
+
+### Requirement: Update keeps the deployment current
+The update script SHALL fetch the current `compose.yaml`, keep the one it replaces, pull the images of the version set in `.env` and restart the containers that changed. The database files and the values in `.env` SHALL be kept.
+
+#### Scenario: Newer compose file
+- **WHEN** the published `compose.yaml` differs from the one on the server
+- **THEN** the script replaces it, keeps the old one as `compose.yaml.previous` and restarts the containers that changed
+
+#### Scenario: Compose file kept on request
+- **WHEN** the script is run with `--keep-compose`
+- **THEN** it leaves `compose.yaml` as it is
+
+### Requirement: New settings are asked for
+When run in a terminal, the update script SHALL ask for each setting of the current settings template that `.env` does not mention, showing the setting's description and offering the template's value. A setting the template marks as optional SHALL be left out when the answer is empty.
+
+#### Scenario: New required setting
+- **WHEN** the template has a required setting that `.env` does not mention
+- **THEN** the script shows its description and asks for a value, offering the template's value
+
+#### Scenario: New optional setting left out
+- **WHEN** the template has an optional setting that `.env` does not mention and the person answers with nothing
+- **THEN** the setting is added to `.env` commented out, so the script does not ask again
+
+### Requirement: Settings that became required are asked for
+When run in a terminal, the update script SHALL ask for a value for each setting that `.env` has only commented out but that the current template requires.
+
+#### Scenario: Optional setting became required
+- **WHEN** `.env` has a setting commented out and the template now requires it
+- **THEN** the script asks for a value and, on confirmation, writes it in place of the commented-out line
+
+### Requirement: Unused settings are offered for removal
+When run in a terminal, the update script SHALL list each setting set in `.env` that the current template no longer mentions and SHALL ask whether to comment it out, keeping it unless the person agrees.
+
+#### Scenario: Setting no longer used
+- **WHEN** `.env` sets a setting the template does not mention
+- **THEN** the script asks whether to comment it out, with keeping it as the default answer
+
+### Requirement: Settings are written only after confirmation
+The update script SHALL show every change it will make to `.env` and SHALL write them only after the person confirms. It SHALL never change an existing value without asking, SHALL keep the `.env` from before as `.env.previous`, and SHALL not show the values of passwords and secrets while they are typed.
+
+#### Scenario: Changes declined
+- **WHEN** the person answers no to the summary of changes
+- **THEN** `.env` stays as it was and the script continues with the update
+
+#### Scenario: Secret typed
+- **WHEN** the script asks for a setting whose name contains `PASSWORD` or `SECRET`
+- **THEN** what is typed is not shown in the terminal
+
+### Requirement: Unattended update asks nothing
+Without a terminal, or with the option `--no-questions`, the update script SHALL ask nothing, SHALL not change settings other than the version, and SHALL list the differences between `.env` and the template.
+
+#### Scenario: Run from a timer
+- **WHEN** the script runs without a terminal and the template has a setting that `.env` does not mention
+- **THEN** it names the setting, leaves `.env` as it is and goes on with the update
+
+### Requirement: Failed pull leaves the server as it was
+When the images cannot be pulled, the update script SHALL leave the running containers as they are and, if it switched the version in this run, SHALL set the version in `.env` back while keeping other settings the person confirmed.
+
+#### Scenario: Version switch fails
+- **WHEN** the script is run with another version and pulling its images fails
+- **THEN** the version in `.env` is the one from before and the containers keep running unchanged
