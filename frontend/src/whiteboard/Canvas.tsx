@@ -34,7 +34,19 @@ import {
   MARKER_REACH,
   MARKER_RADIUS,
 } from './docking'
-import { ElementView } from './ElementView'
+import { ElementView, NoteInk } from './ElementView'
+import {
+  drawGroups,
+  isInk,
+  noteOf,
+  setCarrying,
+  settled,
+  settleStrokes,
+  strokeIds,
+  withInk,
+  visibleAt,
+  withoutCarried,
+} from './ink'
 import {
   boundsOf,
   dockPoint,
@@ -429,6 +441,12 @@ export function Canvas() {
     const ids = dragged
       .map((element) => element.id)
       .filter((id) => store.get(id) !== undefined)
+    // The ink of a note goes with it.
+    const going = withInk(
+      ids.map((id) => store.get(id)!),
+      store.all(),
+      store.scene,
+    ).map((element) => element.id)
     const box = bin.current?.getBoundingClientRect()
     const toward =
       box === undefined
@@ -439,13 +457,13 @@ export function Canvas() {
               clientY: box.top + box.height / 2,
             }),
           )
-    ids.forEach((id) => {
+    going.forEach((id) => {
       const element = store.get(id)!
       motion.exitAs([id], element.type === 'note' ? 'crumple' : 'bin', toward)
     })
-    store.removeWithLines(ids)
+    store.removeWithLines(going)
     store.commit()
-    motion.forgetExits(ids)
+    motion.forgetExits(going)
     setBinShown(true)
     setOverBin(true)
     binLinger.current = setTimeout(() => {
@@ -461,6 +479,20 @@ export function Canvas() {
   function at(event: { clientX: number; clientY: number }): Point {
     const rect = surface.current!.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+
+  /** The element under a point as it is drawn. Ink on a note counts as the note, unless the stroke is selected. */
+  function elementUnder(point: Point): BoardElement | undefined {
+    const hit = visibleAt(
+      store.all(),
+      point,
+      HIT_TOLERANCE / store.view.zoom,
+      store.scene,
+    )
+    if (hit === undefined || store.selection.includes(hit.id)) {
+      return hit
+    }
+    return noteOf(hit, store.scene) ?? hit
   }
 
   function boxUnder(point: Point, except?: string): BoardElement | undefined {
@@ -814,12 +846,7 @@ export function Canvas() {
       setMarquee(null)
       store.setBusy(false)
     }
-    const hit = elementAt(
-      store.all(),
-      store.toBoard(at(event)),
-      HIT_TOLERANCE / store.view.zoom,
-      store.scene,
-    )
+    const hit = elementUnder(store.toBoard(at(event)))
     if (hit === undefined) {
       store.select([])
       return
@@ -886,12 +913,25 @@ export function Canvas() {
     if (marker !== undefined) {
       return arrowFromMarker(screen, marker)
     }
-    const hit = elementAt(
+    // Ink on a note means the note. Once the note is selected alone, a click on its
+    // ink selects that stroke, and a drag from there still moves the note.
+    const under = visibleAt(
       store.all(),
       point,
       HIT_TOLERANCE / store.view.zoom,
       store.scene,
     )
+    const inkNote =
+      under !== undefined && !store.selection.includes(under.id)
+        ? noteOf(under, store.scene)
+        : undefined
+    const hit = inkNote ?? under
+    const strokeOfSelectedNote =
+      inkNote !== undefined &&
+      store.selection.length === 1 &&
+      store.selection[0] === inkNote.id
+        ? under!.id
+        : null
     const adding = event.shiftKey || store.multiSelect
     if (hit === undefined) {
       const base = adding ? [...store.selection] : []
@@ -906,11 +946,14 @@ export function Canvas() {
       )
       return { kind: 'none' }
     }
-    let collapse: string | null = null
+    let collapse: string | null = strokeOfSelectedNote
     if (!store.selection.includes(hit.id)) {
       store.select([hit.id])
     } else if (store.selection.length > 1) {
       collapse = hit.id
+    }
+    if (!store.canEdit && strokeOfSelectedNote !== null) {
+      store.select([strokeOfSelectedNote])
     }
     return store.canEdit
       ? {
@@ -1080,12 +1123,15 @@ export function Canvas() {
           if (distance(screen, current.startScreen) < DRAG_THRESHOLD) {
             return
           }
-          current.originals = store.selected()
+          // The ink of a moved note goes with the note, not on its own.
+          current.originals = withoutCarried(store.selected(), store.scene)
           current.startBox = union(
             current.originals.map((element) => boundsOf(element, store.scene)),
           )
           current.targets = targetsApartFrom(
-            current.originals.map((element) => element.id),
+            withInk(current.originals, store.all(), store.scene).map(
+              (element) => element.id,
+            ),
           )
           store.begin()
           if (binLinger.current !== null) {
@@ -1119,7 +1165,7 @@ export function Canvas() {
           setGuides(snapped.guides)
         }
         for (const original of current.originals) {
-          store.set(moved(original, round(dx), round(dy)))
+          setCarrying(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
         break
@@ -1147,10 +1193,18 @@ export function Canvas() {
           current.originals[0].type === 'image'
             ? inProportion(current.from, current.handle, free)
             : free
-        for (const original of current.originals) {
-          store.set(
-            grownToFitText(resized(original, current.from, to, store.scene)),
+        // The ink of a note resized on its own stays where it is, so that the note gives more
+        // room to draw; among several elements it keeps its place to the note's middle.
+        const originals = withoutCarried(current.originals, store.scene)
+        for (const original of originals) {
+          const next = grownToFitText(
+            resized(original, current.from, to, store.scene),
           )
+          if (originals.length === 1) {
+            store.set(next)
+          } else {
+            setCarrying(store, next)
+          }
         }
         break
       }
@@ -1176,9 +1230,14 @@ export function Canvas() {
       case 'marquee': {
         const box = boxFrom(current.start, point)
         setMarquee(box)
+        // The ink of a note comes along with the note; it is not selected on its own.
         const inside = store
           .all()
-          .filter((element) => intersects(boundsOf(element, store.scene), box))
+          .filter(
+            (element) =>
+              !isInk(element, store.scene) &&
+              intersects(boundsOf(element, store.scene), box),
+          )
           .map((element) => element.id)
         store.select([...new Set([...current.base, ...inside])])
         break
@@ -1295,6 +1354,8 @@ export function Canvas() {
           if (pointerOnBin(event)) {
             dropIntoBin(current.originals)
           } else {
+            // A stroke moved on its own belongs to the note it now lies in, or to none.
+            settleStrokes(store, strokeIds(current.originals))
             store.commit()
           }
           lastTap.current = null
@@ -1324,9 +1385,21 @@ export function Canvas() {
           )
         }
         break
-      case 'pen':
+      case 'pen': {
+        // A stroke written on a sticky note belongs to it, and is sent once, with its note.
+        const stroke = store.get(current.element.id)
+        if (stroke?.type === 'pen') {
+          const next = settled(stroke, store.all(), store.scene, {
+            point: { x: stroke.data.points[0], y: stroke.data.points[1] },
+            tolerance: HIT_TOLERANCE / store.view.zoom,
+          })
+          if (next !== stroke) {
+            store.set(next)
+          }
+        }
         store.commit()
         break
+      }
       case 'arrow': {
         const source =
           current.fromMarker !== null
@@ -1398,12 +1471,7 @@ export function Canvas() {
    * same element soon enough and close enough: a double tap, which browsers do not all report.
    */
   function doubleTapped(screen: Point, point: Point): boolean {
-    const hit = elementAt(
-      store.all(),
-      point,
-      HIT_TOLERANCE / store.view.zoom,
-      store.scene,
-    )
+    const hit = elementUnder(point)
     const now = performance.now()
     const before = lastTap.current
     if (
@@ -1452,12 +1520,7 @@ export function Canvas() {
     ) {
       return
     }
-    const hit = elementAt(
-      store.all(),
-      store.toBoard(at(event)),
-      HIT_TOLERANCE / store.view.zoom,
-      store.scene,
-    )
+    const hit = elementUnder(store.toBoard(at(event)))
     if (hit !== undefined && hasText(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
@@ -1491,15 +1554,25 @@ export function Canvas() {
     return element === undefined ? undefined : motion.displayed(element)
   }
   const leavingNow = motion.leavingElements()
-  const drawn: { element: BoardElement; leaving: Leaving | null }[] = (
+  // The ink of a note is drawn right above it, in its group; a stroke whose note is gone is free.
+  const drawn: {
+    element: BoardElement
+    leaving: Leaving | null
+    ink: BoardElement[]
+  }[] = drawGroups(
     leavingNow.length === 0
       ? store.all()
-      : inOrder([...store.all(), ...leavingNow.map((entry) => entry.element)])
-  ).map((element) => {
+      : inOrder([...store.all(), ...leavingNow.map((entry) => entry.element)]),
+    store.scene,
+  ).map(({ element, ink }) => {
     const entry = leavingNow.find((other) => other.element === element)
     return entry !== undefined
-      ? { element, leaving: entry }
-      : { element: motion.displayed(element), leaving: null }
+      ? { element, leaving: entry, ink: [] }
+      : {
+          element: motion.displayed(element),
+          leaving: null,
+          ink: ink.map((stroke) => motion.displayed(stroke)),
+        }
   })
 
   return (
@@ -1535,7 +1608,7 @@ export function Canvas() {
         <svg className="block size-full" aria-hidden="true">
           <Background store={store} />
           <g transform={`translate(${x} ${y}) scale(${zoom})`}>
-            {drawn.map(({ element, leaving }) => {
+            {drawn.map(({ element, leaving, ink }) => {
               if (leaving !== null) {
                 return (
                   <LeavingView
@@ -1553,6 +1626,15 @@ export function Canvas() {
                     hideText={store.editing === element.id}
                     entering={motion.isEntering(element.id)}
                     lifted={lifted.has(element.id)}
+                    ink={
+                      element.type === 'note' && ink.length > 0 ? (
+                        <NoteInk note={element} idPrefix="ink-">
+                          {ink.map((stroke) => (
+                            <ElementView key={stroke.id} element={stroke} />
+                          ))}
+                        </NoteInk>
+                      ) : undefined
+                    }
                   />
                 )
               }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { icon, line, note, shape, text } from '@/test/elements'
+import { icon, line, note, pen, shape, text } from '@/test/elements'
 
 import {
   alignSelection,
@@ -13,6 +13,7 @@ import {
   gridPlacement,
   moveKeyboardFocus,
   newText,
+  nudgeSelection,
   participants,
   placeIcon,
   placeNote,
@@ -22,7 +23,7 @@ import {
   unfillSelection,
 } from './actions'
 import { boundsOf, intersects, lineEnds } from './geometry'
-import type { BoxElement, LineElement } from './model'
+import type { BoxElement, LineElement, PenElement } from './model'
 import { BoardStore, type ChangeListener } from './store'
 
 let store: BoardStore
@@ -1363,5 +1364,80 @@ describe('the menu', () => {
     expect(store.menuKind).toBe('selection')
     store.openMenu({ x: 1, y: 2 }, 'board')
     expect(store.menuKind).toBe('board')
+  })
+})
+
+describe('ink on sticky notes', () => {
+  /** A note of 100 at 100, 100, with a stroke written on it. */
+  const card = note('card', { x: 100, y: 100 })
+  const word = pen('word', { points: [120, 120, 150, 150], note: 'card' })
+
+  const pointsOf = (id: string) =>
+    (store.get(id) as PenElement | undefined)?.data.points
+
+  beforeEach(() => add(card, word))
+
+  it('moves with the note by the arrow keys, once also when it is selected too, in one step', () => {
+    store.select(['card', 'word'])
+    nudgeSelection(store, 10, -5)
+
+    expect(store.get('card')).toMatchObject({ data: { x: 110, y: 95 } })
+    expect(pointsOf('word')).toEqual([130, 115, 160, 145])
+    store.undo()
+    expect(pointsOf('word')).toEqual([120, 120, 150, 150])
+    expect(store.get('card')).toMatchObject({ data: { x: 100, y: 100 } })
+  })
+
+  it('keeps its place on the note when notes are aligned and distributed', () => {
+    add(note('left', { x: 0, y: 300 }), note('far', { x: 600, y: 0 }))
+    store.select(['card', 'left'])
+    alignSelection(store, 'left')
+    expect(store.get('card')).toMatchObject({ data: { x: 0 } })
+    expect(pointsOf('word')).toEqual([20, 120, 50, 150])
+
+    store.select(['card', 'left', 'far'])
+    distributeSelection(store, 'x')
+    const x = (store.get('card') as BoxElement).data.x
+    expect(pointsOf('word')).toEqual([x + 20, 120, x + 50, 150])
+  })
+
+  it('is duplicated onto the copy of the note, where it belongs to the copy', () => {
+    store.select(['card'])
+    duplicateSelection(store)
+
+    const [copy] = store.selected()
+    expect(copy.type).toBe('note')
+    const copied = store
+      .all()
+      .find(
+        (element) => element.type === 'pen' && element.data.note === copy.id,
+      ) as PenElement
+    expect(copied.id).not.toBe('word')
+    expect(copied.data.points).toEqual(
+      word.data.points.map((value) => value + 24),
+    )
+    expect(store.selection).toEqual([copy.id])
+    expect(pointsOf('word')).toEqual(word.data.points)
+  })
+
+  it('is deleted with the note and comes back with it in one undo', () => {
+    store.select(['card'])
+    deleteSelection(store)
+
+    expect(store.get('card')).toBeUndefined()
+    expect(store.get('word')).toBeUndefined()
+    store.undo()
+    expect(store.get('word')).toMatchObject({ data: { note: 'card' } })
+    expect(store.get('card')).toBeDefined()
+  })
+
+  it('belongs to no note once it is moved off it on its own, and to the note it is moved onto', () => {
+    store.select(['word'])
+    nudgeSelection(store, 400, 0)
+    expect(store.get('word')?.data).not.toHaveProperty('note')
+    expect(pointsOf('word')).toEqual([520, 120, 550, 150])
+
+    nudgeSelection(store, -400, 0)
+    expect(store.get('word')).toMatchObject({ data: { note: 'card' } })
   })
 })

@@ -1,5 +1,5 @@
 import { mdiHelpBoxOutline, mdiImageOutline } from '@mdi/js'
-import { memo, useState } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 
 import {
   arrowHead,
@@ -28,6 +28,7 @@ import {
   type BoardElement,
   type IconElement,
   type ImageElement,
+  type NoteElement,
   type TextBoxElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
@@ -254,6 +255,7 @@ export const ElementView = memo(function ElementView({
   lifted = false,
   leaving = false,
   images,
+  ink,
 }: {
   element: BoardElement
   /** The points of a line, from `pathKey`. */
@@ -271,6 +273,8 @@ export const ElementView = memo(function ElementView({
    * data addresses. Where one is missing, the placeholder is drawn.
    */
   images?: ReadonlyMap<string, string>
+  /** The ink of a sticky note, drawn inside it so that it moves and lifts with it: see `NoteInk`. */
+  ink?: ReactNode
 }) {
   const elementId = leaving ? undefined : element.id
   switch (element.type) {
@@ -285,6 +289,7 @@ export const ElementView = memo(function ElementView({
           data-lifted={lifted ? '' : undefined}
         >
           <Box element={element} hideText={hideText} />
+          {ink}
         </g>
       )
     case 'icon':
@@ -410,3 +415,29 @@ export const ElementView = memo(function ElementView({
     }
   }
 })
+
+/**
+ * The ink of a sticky note: its strokes, hidden outside the note's paper. What is
+ * hidden stays in the strokes and shows again when the note grows over it.
+ * `idPrefix` keeps the clips of the board and of a picture of it apart.
+ */
+export function NoteInk({
+  note,
+  idPrefix,
+  children,
+}: {
+  note: NoteElement
+  idPrefix: string
+  children: ReactNode
+}) {
+  const id = `${idPrefix}${note.id.replace(/[^\w-]/g, '_')}`
+  const { x, y, w, h } = note.data
+  return (
+    <g data-ink={note.id}>
+      <clipPath id={id}>
+        <rect x={x} y={y} width={w} height={h} rx={5} />
+      </clipPath>
+      <g clipPath={`url(#${id})`}>{children}</g>
+    </g>
+  )
+}

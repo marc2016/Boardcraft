@@ -12,7 +12,7 @@ import {
   tools,
   type Point,
 } from './board'
-import { line, note, shape } from './boardServer'
+import { line, note, pen, shape } from './boardServer'
 import { expect, test } from './fixtures'
 
 /** Dropping elements into the bin that is shown while they are dragged (#44). */
@@ -180,6 +180,28 @@ test('letting go over the bin deletes, and undo brings everything back where it 
 
   await history(page).getByRole('button', { name: 'Redo' }).click()
   await expect(element(page, 'n1')).toHaveCount(0)
+})
+
+test('the ink on a note goes into the bin with it', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(
+    'b-sprint',
+    note('n1'),
+    pen('p1', { points: [40, 40, 80, 60, 120, 40], note: 'n1' }),
+  )
+  await openBoard(page)
+  await toBin(page, await centreOf(element(page, 'n1')))
+  await page.mouse.up()
+
+  await expect.poll(() => boardServer.elements('b-sprint')).toEqual([])
+  await expect(said(page)).toContainText('Deleted')
+
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect
+    .poll(() => boardServer.elements('b-sprint').map((stored) => stored.id))
+    .toEqual(expect.arrayContaining(['n1', 'p1']))
 })
 
 test('letting go beside the bin moves the note', async ({
