@@ -296,7 +296,9 @@ describe('timer settings', () => {
       name: 'Timer settings',
     })
 
-    await userEvent.click(within(settings).getByLabelText('Stopwatch'))
+    await userEvent.click(
+      within(settings).getByRole('radio', { name: 'Stopwatch' }),
+    )
     await userEvent.click(
       within(settings).getByRole('button', { name: 'Save' }),
     )
