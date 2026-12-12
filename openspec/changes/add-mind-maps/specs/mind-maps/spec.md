@@ -1,0 +1,200 @@
+# Spec Delta
+
+## Purpose
+
+Lets people build mind maps on a board: a central topic with branches that are quick to add with the keyboard or a finger, that lay themselves out and that can be folded, shared live like any other element.
+
+## ADDED Requirements
+
+### Requirement: Topics form a mind map
+A mind map SHALL consist of topics, each its own element with text. Every topic except one SHALL hang from another topic of the same map; the topic that hangs from none is the centre. A main topic hangs from the centre, and a board MAY hold several maps.
+
+#### Scenario: A map of three topics
+- **WHEN** a map has a centre "Trip" with the main topics "Food" and "Route"
+- **THEN** the board holds three topic elements, and "Food" and "Route" hang from "Trip"
+
+#### Scenario: Two maps on one board
+- **WHEN** an editor starts a second map elsewhere on a board that has one
+- **THEN** both maps are shown, each laid out on its own
+
+### Requirement: Starting a mind map
+The toolbar SHALL offer a tool "Mind map", also chosen with the key M. A click or tap on the board with it SHALL place a central topic there with its text ready for typing, as one step, and the tool SHALL go back to select.
+
+#### Scenario: New map with a click
+- **WHEN** an editor chooses "Mind map" and clicks on the empty board
+- **THEN** a central topic is placed at the click, selected and ready for typing
+
+#### Scenario: Readers cannot start a map
+- **WHEN** a person who may only read a board opens it
+- **THEN** the tool "Mind map" is not offered
+
+### Requirement: Adding topics with the keyboard
+With one topic selected and the board focused, Tab SHALL add a child of it and Enter a sibling below it; on the centre, Enter SHALL add a main topic like Tab. The new topic SHALL be selected with its text ready for typing. While typing in a topic, Tab and Enter SHALL finish the text and add the next topic the same way, and Shift+Enter SHALL start a new line.
+
+#### Scenario: Child with Tab
+- **WHEN** an editor selects "Food" and presses Tab
+- **THEN** a new topic hanging from "Food" appears, ready for typing
+
+#### Scenario: Sibling while typing
+- **WHEN** an editor types "Pasta" into a new topic and presses Enter
+- **THEN** "Pasta" is kept and a new sibling below it is ready for typing
+
+#### Scenario: Leaving the map with Escape
+- **WHEN** an editor presses Escape while a topic is selected and then Tab
+- **THEN** the selection is cleared and Tab moves the focus as on any board
+
+### Requirement: Typing replaces the text of a topic
+With one topic selected and not being edited, typing a printable character SHALL start editing it with that character in place of its text. F2, a double click and a double tap SHALL start editing with the text kept. An empty text SHALL be kept as an empty topic.
+
+#### Scenario: Typing over a topic
+- **WHEN** an editor selects the topic "Route" and types "W"
+- **THEN** the topic is being edited and its text is "W"
+
+#### Scenario: Correcting a topic
+- **WHEN** an editor selects the topic "Route" and presses F2
+- **THEN** the topic is being edited with "Route" kept
+
+### Requirement: Moving between topics with the arrow keys
+With one topic selected, the arrow keys SHALL select another topic of its map instead of nudging: towards the centre the topic it hangs from, away from the centre its first visible child, and up and down the sibling above or below. Where there is none, the selection SHALL stay. From the centre, left and right SHALL go to the first main topic on that side.
+
+#### Scenario: To the child on the right
+- **WHEN** "Food" lies right of the centre, has children, is selected, and the editor presses the right arrow key
+- **THEN** its first child is selected
+
+#### Scenario: Back to the centre
+- **WHEN** a main topic left of the centre is selected and the editor presses the right arrow key
+- **THEN** the centre is selected
+
+### Requirement: Automatic layout of a map
+A map SHALL lay itself out from its centre: main topics to the right and left, each topic's children beside it on the side away from the centre, stacked in their order and centred on it. No two visible topics of a map SHALL overlap. The layout SHALL follow every change of the map, including text and folding, and SHALL be the same for everybody.
+
+#### Scenario: A longer text makes room
+- **WHEN** an editor writes a text over three lines into a topic with siblings
+- **THEN** its siblings and their branches move apart so that nothing overlaps
+
+#### Scenario: New main topics keep both sides even
+- **WHEN** an editor adds a main topic to a centre with three main topics on the right and one on the left
+- **THEN** the new main topic is placed on the left
+
+### Requirement: Moving a map and its branches
+Dragging the centre SHALL move the whole map. Dragging another topic SHALL take its branch along, and on letting go SHALL hang it from the topic it was dropped on, put it among its siblings at the height it was let go, or move a main topic to the other side of the centre; a topic SHALL NOT be hung from its own branch. Each move is one step.
+
+#### Scenario: Moving the whole map
+- **WHEN** an editor drags the centre of a map
+- **THEN** every topic of the map moves with it
+
+#### Scenario: Hanging a branch elsewhere
+- **WHEN** an editor drags "Pasta" with its children onto "Route"
+- **THEN** "Pasta" and its children hang from "Route" and the map lays itself out again
+
+#### Scenario: Dropped into its own branch
+- **WHEN** an editor drags "Food" onto one of its own children
+- **THEN** "Food" goes back to where it was
+
+### Requirement: Other moves follow the layout
+Moving topics in other ways than by dragging, such as aligning, distributing or snapping, SHALL NOT break the layout: a topic other than the centre SHALL stay in its place in the map. Snapping to the grid and to other elements SHALL apply to the centre only.
+
+#### Scenario: Aligning two topics
+- **WHEN** an editor selects two topics of one map and aligns them to the left
+- **THEN** both stay where the layout puts them
+
+### Requirement: Deleting topics
+Deleting a topic SHALL delete its whole branch, as one step. Deleting the centre SHALL delete the whole map. A topic whose topic above is gone, because a deletion and another change crossed, SHALL be shown as the centre of a map of its own.
+
+#### Scenario: Deleting a branch
+- **WHEN** an editor selects "Food", which has two children, and presses Delete
+- **THEN** "Food" and both children are gone, and Undo brings all three back
+
+### Requirement: Duplicating topics
+Duplicating a selection SHALL duplicate the selected topics with their branches. A duplicated centre SHALL make a new map; a duplicated topic other than the centre SHALL be added as its sibling, below it.
+
+#### Scenario: Duplicating a branch
+- **WHEN** an editor selects "Food" and duplicates it
+- **THEN** a copy of "Food" with copies of its children hangs from the same centre below it
+
+### Requirement: Folding a branch
+A topic with children SHALL show a button where its line leaves it that folds and unfolds its branch; Ctrl+/ (Cmd+/ on a Mac) SHALL do the same for the selected topic. A folded branch SHALL hide all topics below it and SHALL show the number of hidden topics on its button. Folding SHALL be shared with everybody, kept with the board and be one step.
+
+#### Scenario: Folding
+- **WHEN** an editor folds "Food", which holds five topics below it
+- **THEN** those topics are hidden, the button shows 5, and the map closes the gap
+
+#### Scenario: Adding to a folded branch
+- **WHEN** an editor presses Tab on a folded topic
+- **THEN** the branch unfolds and the new child is ready for typing
+
+#### Scenario: Selection inside a folded branch
+- **WHEN** a person folds a branch that holds a topic another person has selected
+- **THEN** that topic is no longer selected for the other person
+
+### Requirement: Branch lines
+Each topic SHALL be joined to the topic it hangs from by a curved line from the side of that topic to the side of the child facing it. Lines from the centre SHALL be the thickest and lines further out thinner, down to a smallest width. Branch lines are part of the map, not elements of their own: they cannot be selected and move with the topics.
+
+#### Scenario: Lines follow the map
+- **WHEN** a branch is hung under another topic
+- **THEN** its line now leaves from that topic, curved
+
+#### Scenario: Thinner further out
+- **WHEN** a map has topics three levels below the centre
+- **THEN** the lines to the main topics are thicker than those to the second level, and those than the third
+
+### Requirement: Colours of branches
+Each main topic SHALL have a colour, which its line and every topic and line of its branch SHALL share. A new main topic SHALL get the first colour of a fixed order of distinct colours that no sibling has, and the colour of a main topic SHALL be changeable like that of other elements. The centre SHALL have a colour of its own.
+
+#### Scenario: New main topics differ
+- **WHEN** an editor adds three main topics to a new map
+- **THEN** each has a different colour, shared by its line
+
+#### Scenario: Recolouring a branch
+- **WHEN** an editor gives the main topic "Food" the colour green
+- **THEN** "Food", its line and all of its branch are drawn in green
+
+### Requirement: Looks of topics
+The centre SHALL be drawn as a filled rounded box with large text, main topics as rounded boxes outlined in their colour, and deeper topics as text on a line in their colour. A topic's width SHALL follow its text up to a largest width, beyond which the text wraps, and its height SHALL follow the text. Text SHALL meet a contrast of at least 4.5:1 on its background.
+
+#### Scenario: Width follows the text
+- **WHEN** an editor types a short word into a topic
+- **THEN** the topic is just wide enough for the word
+
+### Requirement: Mind maps with a finger
+On a touch screen, a selected topic SHALL show buttons of at least 44 px to add a child and, except on the centre, a sibling. The fold button SHALL be reachable with a finger. Dragging a topic with a finger SHALL move its branch as with a pointer.
+
+#### Scenario: Growing a map on a tablet
+- **WHEN** an editor on a tablet taps a topic and then its button for a child
+- **THEN** a child is added and the on-screen keyboard opens for its text
+
+### Requirement: Mind maps are shared live and undone per step
+Every change of a map SHALL reach everybody on the board like any change of elements, and each action of an editor, such as adding a topic with its text, moving a branch, folding or deleting, SHALL be one step of their own undo and redo, including the layout it causes.
+
+#### Scenario: A topic appears for the others
+- **WHEN** one editor adds a topic and types its text
+- **THEN** the others see the topic in its place and its text
+
+#### Scenario: Undoing an added topic
+- **WHEN** an editor adds a topic with Tab, types "Pasta" and activates Undo
+- **THEN** the topic is gone and the map is laid out as before
+
+### Requirement: Arrows and export work with topics
+Ordinary arrows SHALL attach and dock to topics like to other elements and SHALL be hidden with a folded topic. Exported pictures and the board preview SHALL show the topics and branch lines as on the board, without the fold and touch buttons, and without folded branches.
+
+#### Scenario: Export of a folded map
+- **WHEN** an editor exports a board with a folded branch as a picture
+- **THEN** the picture shows the map with the branch folded and its lines curved and coloured
+
+### Requirement: Topics are readable with a screen reader
+A topic SHALL be announced with its text, its level in the map, the number of its children and whether it is folded, and moving between topics with the arrow keys SHALL announce the topic reached.
+
+#### Scenario: Reaching a topic
+- **WHEN** a person moves with the arrow keys to a folded topic "Food" with three children
+- **THEN** the screen reader announces "Food", that it is on level 1, has 3 children and is folded
+
+### Requirement: Topics are checked and stored by the server
+The server SHALL accept elements of type topic with a position, a size, text, a side of left or right, an order, a folded flag, an optional colour from the colours of shapes and an optional id of the topic it hangs from, and SHALL refuse every other value. It SHALL NOT check that the topic above exists, as for the ends of lines.
+
+#### Scenario: A topic with an unknown side
+- **WHEN** a browser sends a topic whose side is "up"
+- **THEN** the server refuses it as an invalid element
+
+#### Scenario: A topic whose topic above was just deleted
+- **WHEN** a browser sends a topic that hangs from a topic deleted a moment before
+- **THEN** the server stores it, and it is shown as a centre of its own
