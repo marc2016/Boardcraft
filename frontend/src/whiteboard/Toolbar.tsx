@@ -12,6 +12,7 @@ import {
   mdiDragHorizontal,
   mdiDragVertical,
   mdiEllipseOutline,
+  mdiEmoticonHappyOutline,
   mdiFormatText,
   mdiHandBackRightOutline,
   mdiImageOutline,
@@ -20,7 +21,6 @@ import {
   mdiRectangleOutline,
   mdiRhombusOutline,
   mdiShapeOutline,
-  mdiStarFourPointsOutline,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -69,11 +69,16 @@ const TOOLS: readonly {
   { tool: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
-  { tool: 'icon', name: 'Icon', shortcut: 'I', icon: mdiStarFourPointsOutline },
+  {
+    tool: 'icon',
+    name: 'Emoji and icons',
+    shortcut: 'I',
+    icon: mdiEmoticonHappyOutline,
+  },
 ]
 
-/** The picker and its list of icons are loaded when the icon tool is chosen first. */
-const IconPicker = lazy(() => import('./IconPicker'))
+/** The picker and its lists are loaded when the tool for emoji and icons is chosen first. */
+const GlyphPicker = lazy(() => import('./GlyphPicker'))
 
 const SHAPE_ICONS: Record<ShapeKind, string> = {
   rectangle: mdiRectangleOutline,
@@ -289,14 +294,14 @@ export function Toolbar({
       {store.tool === 'icon' && drag === null && (
         <Suspense
           fallback={
-            <Flyout edge={edge} label="Icon">
+            <Flyout edge={edge} label="Emoji and icons">
               <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                Loading icons…
+                Loading…
               </p>
             </Flyout>
           }
         >
-          <IconPicker
+          <GlyphPicker
             edge={edge}
             onClose={() => {
               store.setTool('select')
