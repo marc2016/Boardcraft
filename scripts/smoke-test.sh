@@ -7,6 +7,9 @@
 #   scripts/smoke-test.sh --no-build   test images that exist already (as CI does);
 #                                      BOARDCRAFT_SERVER_IMAGE and
 #                                      BOARDCRAFT_FRONTEND_IMAGE name them
+#   scripts/smoke-test.sh --browser    also run the browser tests of frontend/e2e-real
+#                                      against the containers (needs the frontend's
+#                                      npm packages and Playwright's Chromium)
 #
 # The test runs as a Compose project of its own (`boardcraft-smoke`) and removes
 # it afterwards, so it does not touch a development database. SMOKE_PORT sets the
@@ -16,9 +19,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 build=(--build)
-if [[ "${1:-}" == "--no-build" ]]; then
-  build=(--no-build)
-fi
+browser=false
+for argument in "$@"; do
+  case "$argument" in
+    --no-build) build=(--no-build) ;;
+    --browser) browser=true ;;
+    *)
+      echo "Unknown option: $argument" >&2
+      exit 2
+      ;;
+  esac
+done
 
 port="${SMOKE_PORT:-18080}"
 base="http://127.0.0.1:${port}"
@@ -274,6 +285,16 @@ if [[ "$output" == *BOARDCRAFT_SERVER_URL* ]]; then
   pass "the error names BOARDCRAFT_SERVER_URL"
 else
   fail "the error names BOARDCRAFT_SERVER_URL"
+fi
+
+if [[ "$browser" == true ]]; then
+  echo "Browser tests against the containers"
+  # The same address as BOARDCRAFT_BASE_URL of the server, which accepts live connections from it only.
+  if (cd frontend && BOARDCRAFT_REAL_URL="$base" npx playwright test --config playwright.real.config.ts); then
+    pass "the browser tests passed"
+  else
+    fail "the browser tests passed"
+  fi
 fi
 
 echo

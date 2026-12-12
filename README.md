@@ -330,6 +330,15 @@ built app in a real browser, with the server's answers mocked, so no backend is
 needed. They cover what the unit tests cannot see, such as styles, motion, contrast
 and layout. Install the browser once with `npx playwright install chromium`.
 
+`npm run test:e2e:real` runs the browser tests in `frontend/e2e-real/` against a
+running instance, with nothing mocked: they register accounts, create a board, store a
+note and check that a second person sees changes live. They use
+`BOARDCRAFT_REAL_URL` (default `http://127.0.0.1:18080`, the address of the smoke test
+below). Against the development setup, start the server with
+`BOARDCRAFT_BASE_URL=http://localhost:5173 ./mvnw spring-boot:run` and the web app with
+`npm run dev -- --port 5173`, then run
+`BOARDCRAFT_REAL_URL=http://localhost:5173 npm run test:e2e:real`.
+
 ### Design conventions
 
 The look of the web app is defined once, in `frontend/src/index.css`, and reused
@@ -386,7 +395,8 @@ cache rules and the health of both containers through the frontend's port. It al
 registers an account, uses its session, restarts the server and signs out, which
 proves that cookies, the CSRF protection and the forwarding work together. In between
 it creates a board and lets a second account find it closed, then join through an
-invite link.
+invite link. With `scripts/smoke-test.sh --browser` it also runs the browser tests of
+`frontend/e2e-real/` against the containers, as CI does.
 
 ## Running a published image
 
