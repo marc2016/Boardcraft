@@ -27,6 +27,7 @@ import {
   mdiShapeOutline,
   mdiTimerOutline,
   mdiParking,
+  mdiQrcode,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -98,6 +99,7 @@ const TOOLS: readonly {
     icon: mdiFormatListChecks,
   },
   { tool: 'parking', name: 'Parking lot', shortcut: 'L', icon: mdiParking },
+  { tool: 'inbox', name: 'Note inbox', shortcut: 'Q', icon: mdiQrcode },
   { tool: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
 ]
 

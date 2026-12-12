@@ -18,6 +18,7 @@ import { ServerClock } from '@/timer/serverClock'
 import type { ElementTimer } from '@/timer/elementTimer'
 
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
+import type { OpenInbox } from './inbox'
 import {
   inOrder,
   isQuickReaction,
@@ -50,6 +51,7 @@ import {
   type PickerTab,
   type SkinTone,
 } from './emojiChoice'
+import { readNoteStyle, storeNoteStyle } from './noteStyle'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
@@ -73,6 +75,7 @@ export type Tool =
   | 'mindmap'
   | 'parking'
   | 'todo'
+  | 'inbox'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -231,7 +234,8 @@ export class BoardStore {
   selection: readonly string[] = []
   view: View = { x: 0, y: 0, zoom: 1 }
   tool: Tool = 'select'
-  noteColor: NoteColor = 'yellow'
+  /** The colour of the next sticky note, as the person chose it last on this device. */
+  noteColor: NoteColor = readNoteStyle().color
   shapeKind: ShapeKind = 'rectangle'
   /** The heads, style, width and form of the next line, as the person chose them last on this device. */
   lineStyle: LineStyle = readLineStyle()
@@ -304,6 +308,8 @@ export class BoardStore {
   playingAlone: ReadonlySet<string> = new Set()
   /** Whether videos may be added and played on this instance. */
   videosEnabled = true
+  /** The note inboxes that are open for guests, by element, as the server sent it last. */
+  inboxes: ReadonlyMap<string, OpenInbox> = new Map()
   /** The runs of timer elements that were seen running here: only their end is heard. */
   private elementRunsSeen = new Set<string>()
   /** The runs of timer elements whose end was signalled here. */
@@ -951,6 +957,12 @@ export class BoardStore {
     if (this.keyboardFocus === id) {
       this.keyboardFocus = null
     }
+    // A deleted inbox is closed; one brought back stays closed.
+    if (this.inboxes.has(id)) {
+      const inboxes = new Map(this.inboxes)
+      inboxes.delete(id)
+      this.inboxes = inboxes
+    }
     // The server forgets how a deleted timer ran; one brought back shows its set time.
     if (this.elementTimers.has(id)) {
       const timers = new Map(this.elementTimers)
@@ -1199,6 +1211,7 @@ export class BoardStore {
 
   setNoteColor(color: NoteColor) {
     this.noteColor = color
+    storeNoteStyle({ color })
     this.notify()
   }
 
@@ -1667,6 +1680,33 @@ export class BoardStore {
     } else {
       this.reactions.set(element, known)
     }
+  }
+
+  // ---- Note inboxes ------------------------------------------------------------------
+
+  /** The link of an open inbox and when it closes, or null while it is closed. */
+  inboxOf(element: string): OpenInbox | null {
+    return this.inboxes.get(element) ?? null
+  }
+
+  /** The server sent every open inbox of the board, on joining. */
+  setInboxes(inboxes: readonly ({ element: string } & OpenInbox)[]) {
+    this.inboxes = new Map(
+      inboxes.map(({ element, url, closesAt }) => [element, { url, closesAt }]),
+    )
+    this.notify()
+  }
+
+  /** The server sent that an inbox opened, with its link, or closed for null. */
+  setInbox(element: string, open: OpenInbox | null) {
+    const next = new Map(this.inboxes)
+    if (open === null) {
+      next.delete(element)
+    } else {
+      next.set(element, open)
+    }
+    this.inboxes = next
+    this.notify()
   }
 
   // ---- Parking lots ------------------------------------------------------------------

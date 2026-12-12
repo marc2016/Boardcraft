@@ -18,6 +18,7 @@ import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
   INK_COLORS,
+  NOTE_BACK_COLORS,
   NOTE_COLORS,
   SHAPE_COLORS,
   STROKE_WIDTH,
@@ -34,6 +35,7 @@ import {
   type IconElement,
   type ImageElement,
   type NoteElement,
+  type InboxElement,
   type ParkingElement,
   type ShapeColor,
   type TextBoxElement,
@@ -41,6 +43,8 @@ import {
   type TopicElement,
   type VideoElement,
 } from './model'
+import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
+import { foldSize, noteFlap, notePaper } from './note'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
@@ -276,27 +280,40 @@ function Box({
   switch (element.type) {
     case 'note': {
       const { x, y, w, h, color } = element.data
+      const fold = foldSize(w, h)
       return (
         <>
-          <rect
+          <path
             className="note-shadow"
-            x={x + 1}
-            y={y + 3}
-            width={w - 2}
-            height={h}
-            rx={5}
+            d={notePaper(x + 1, y + 3, w - 2, h, fold)}
             fill="rgb(17 24 39 / 0.14)"
           />
-          <rect
-            x={x}
-            y={y}
-            width={w}
-            height={h}
-            rx={5}
+          <path
+            d={notePaper(x, y, w, h, fold)}
             fill={NOTE_COLORS[color]}
             className="note-paper"
           />
+          <g className="note-fold">
+            <path
+              className="note-fold-shadow"
+              d={noteFlap(x - 1.5, y - 1.5, w, h, fold)}
+              fill="rgb(17 24 39 / 0.16)"
+            />
+            <path
+              className="note-fold-back"
+              d={noteFlap(x, y, w, h, fold)}
+              fill={NOTE_BACK_COLORS[color]}
+              strokeLinejoin="round"
+            />
+          </g>
           {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
+          {element.data.guest !== undefined && !hideText && (
+            <GuestName
+              id={element.id}
+              box={{ x, y, w, h }}
+              name={element.data.guest}
+            />
+          )}
         </>
       )
     }
@@ -635,6 +652,12 @@ export const ElementView = memo(function ElementView({
           <ParkingBody element={element} hideText={hideText} />
         </g>
       )
+    case 'inbox':
+      return (
+        <g data-element={elementId} data-type="inbox">
+          <InboxBody element={element} hideText={hideText} />
+        </g>
+      )
     case 'emoji':
       return (
         <g
@@ -806,10 +829,124 @@ export function NoteInk({
   return (
     <g data-ink={note.id}>
       <clipPath id={id}>
-        <rect x={x} y={y} width={w} height={h} rx={5} />
+        <path d={notePaper(x, y, w, h, foldSize(w, h))} />
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
+  )
+}
+
+/** The name of the guest who sent a note, small at its bottom. */
+function GuestName({
+  id,
+  box,
+  name,
+}: {
+  id: string
+  box: { x: number; y: number; w: number; h: number }
+  name: string
+}) {
+  const inset = 10
+  return (
+    <>
+      <clipPath id={`guest-${id}`}>
+        <rect
+          x={box.x + inset}
+          y={box.y}
+          width={box.w - 2 * inset}
+          height={box.h}
+        />
+      </clipPath>
+      <text
+        data-slot="guest-name"
+        clipPath={`url(#guest-${id})`}
+        x={box.x + inset}
+        y={box.y + box.h - inset}
+        fontFamily={FONT_FAMILY}
+        fontSize={11}
+        fill={TEXT_COLOR}
+        fillOpacity={0.6}
+        style={{ whiteSpace: 'pre' }}
+      >
+        {name}
+      </text>
+    </>
+  )
+}
+
+/**
+ * The frame, the label and the landing zone of a note inbox. The QR code, the
+ * state and the buttons lie above the board in an overlay, and so are not in
+ * pictures of the board, which would keep a link after it was closed.
+ */
+function InboxBody({
+  element,
+  hideText,
+}: {
+  element: InboxElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, label } = element.data
+  const { stroke, fill } = SHAPE_COLORS[color]
+  const at = inboxLabelBox(element)
+  const zone = zoneBox(element)
+  const code = qrBox(element)
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={16}
+        fill={fill}
+        fillOpacity={0.12}
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+      />
+      <rect
+        x={code.x}
+        y={code.y}
+        width={code.w}
+        height={code.h}
+        rx={8}
+        fill="#ffffff"
+        stroke={stroke}
+        strokeOpacity={0.4}
+        strokeWidth={1}
+      />
+      <rect
+        data-slot="landing-zone"
+        x={zone.x}
+        y={zone.y}
+        width={zone.w}
+        height={zone.h}
+        rx={10}
+        fill="none"
+        stroke={stroke}
+        strokeOpacity={0.5}
+        strokeWidth={STROKE_WIDTH}
+        strokeDasharray="10 6"
+      />
+      <clipPath id={`inbox-label-${element.id}`}>
+        <rect x={at.x} y={at.y} width={at.w} height={at.h} />
+      </clipPath>
+      {!hideText && (
+        <text
+          clipPath={`url(#inbox-label-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={INBOX_LABEL_SIZE}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   )
 }
 

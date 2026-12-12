@@ -137,6 +137,7 @@ describe('the board screen', () => {
       'Timer',
       'To-do list',
       'Parking lot',
+      'Note inbox',
       'Mind map',
       'Image',
       'Video',
@@ -2965,6 +2966,50 @@ describe('the board by finger', () => {
     expect(document.documentElement.style.overscrollBehavior).toBe('')
   })
 
+  function gesture(type: string, scale: number, x = 300, y = 300) {
+    const event = Object.assign(new Event(type, { cancelable: true }), {
+      scale,
+      clientX: x,
+      clientY: y,
+    })
+    act(() => {
+      canvas().dispatchEvent(event)
+    })
+    return event
+  }
+  const zoomLevel = () =>
+    within(screen.getByRole('toolbar', { name: 'History and zoom' }))
+
+  it('zooms the board with a pinch on a Mac trackpad in Safari', async () => {
+    await openBoard()
+
+    expect(gesture('gesturestart', 1).defaultPrevented).toBe(true)
+    expect(gesture('gesturechange', 1.5).defaultPrevented).toBe(true)
+    expect(zoomLevel().getByText('150 %')).toBeInTheDocument()
+    gesture('gesturechange', 2)
+    expect(zoomLevel().getByText('200 %')).toBeInTheDocument()
+    gesture('gestureend', 2)
+
+    gesture('gesturestart', 1)
+    gesture('gesturechange', 0.5)
+    expect(zoomLevel().getByText('100 %')).toBeInTheDocument()
+    gesture('gestureend', 0.5)
+  })
+
+  it('leaves a pinch with fingers on the screen to the pointers in Safari on an iPad', async () => {
+    await openBoard()
+
+    pointer('pointerDown', 250, 250, { ...touch, pointerId: 1 })
+    pointer('pointerDown', 350, 250, { ...touch, pointerId: 2 })
+    gesture('gesturestart', 1)
+    expect(gesture('gesturechange', 3).defaultPrevented).toBe(true)
+    gesture('gestureend', 3)
+    pointer('pointerUp', 250, 250, { ...touch, pointerId: 1 })
+    pointer('pointerUp', 350, 250, { ...touch, pointerId: 2 })
+
+    expect(zoomLevel().getByText('100 %')).toBeInTheDocument()
+  })
+
   it('opens no menu of the board for viewers', async () => {
     await openBoard('viewer', ...row())
 
@@ -3134,6 +3179,9 @@ describe('the board timer', () => {
     // The pulse is only for those who did not ask for reduced motion.
     expect(time.className).toContain('motion-safe:animate-pulse')
     expect(time.className).not.toMatch(/(^|\s)animate-pulse/)
+    // The same red as the end of a timer element, not the primary blue.
+    expect(time.className).not.toContain('bg-primary')
+    expect(time).toHaveStyle({ backgroundColor: 'rgb(220, 38, 38)' })
     // Nothing to pause any more, but a minute can still be added.
     expect(
       within(island()!).queryByRole('button', { name: 'Pause' }),

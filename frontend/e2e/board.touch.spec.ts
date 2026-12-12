@@ -17,8 +17,17 @@ import {
   withoutSnapping,
 } from './board'
 import { note, shape, type BoardServer } from './boardServer'
-import { expect, settled, test } from './fixtures'
-import { doubleTap, fingers, longPress, pinch, swipe, tap } from './touch'
+import { css, expect, settled, test } from './fixtures'
+import {
+  doubleTap,
+  dragAndHold,
+  fingers,
+  liftFingers,
+  longPress,
+  pinch,
+  swipe,
+  tap,
+} from './touch'
 
 /** Everything on the board screen here runs with fingers on an emulated phone or tablet. */
 
@@ -405,6 +414,27 @@ test.describe('layout', () => {
         )
       })
       .toBeLessThan(2)
+  })
+})
+
+test.describe('notes by finger', () => {
+  test('a note dragged with one finger lifts its folded corner and lays it flat when let go', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    const theNote = elements(page, 'note')
+    const flap = theNote.locator('.note-fold-back')
+    const from = await centreOf(theNote)
+
+    await dragAndHold(page, from, { x: from.x + 60, y: from.y + 40 })
+    await expect(theNote).toHaveAttribute('data-lifted', '')
+    await expect.poll(async () => css(flap, 'transform')).not.toBe('none')
+
+    await liftFingers(page)
+    await expect(theNote).not.toHaveAttribute('data-lifted')
+    await expect.poll(async () => css(flap, 'transform')).toBe('none')
   })
 })
 

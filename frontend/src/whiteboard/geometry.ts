@@ -22,6 +22,7 @@ import {
 } from './model'
 import { topicFontSize, topicPadding } from './mindmap'
 import { linesHeight, wrapText } from './text'
+import { INBOX_MIN } from './inbox'
 import { todoLayout } from './todo'
 
 export interface Point {
@@ -136,6 +137,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'timer':
     case 'topic':
     case 'parking':
+    case 'inbox':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -703,6 +705,7 @@ export function hits(
     case 'timer':
     case 'topic':
     case 'parking':
+    case 'inbox':
     case 'todo':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
@@ -767,6 +770,7 @@ export function moved<T extends BoardElement>(
     case 'timer':
     case 'topic':
     case 'parking':
+    case 'inbox':
     case 'todo':
       return {
         ...element,
@@ -908,6 +912,18 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), PARKING_MIN.w),
           h: Math.max(neat(element.data.h * scaleY), PARKING_MIN.h),
+        },
+      }
+    case 'inbox':
+      // An inbox keeps room for its header beside the code and one row of notes.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), INBOX_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), INBOX_MIN.h),
         },
       }
     case 'text':
