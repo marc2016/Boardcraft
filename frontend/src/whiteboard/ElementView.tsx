@@ -734,7 +734,7 @@ export const ElementView = memo(function ElementView({
                 width={label.box.w}
                 height={label.box.h}
                 rx={4}
-                fill={LINE_LABEL_BACKGROUND}
+                style={{ fill: LINE_LABEL_BACKGROUND }}
               />
               <text
                 fontFamily={FONT_FAMILY}

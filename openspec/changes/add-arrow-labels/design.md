@@ -33,7 +33,7 @@ In the `case 'line'` of `ElementView`, after the path and heads, draw a rounded 
 ### Editing
 `isEditable` also accepts a line (`isLineLabelled` is not needed; any line can get a label). `TextEditor` gets a third field, `LineLabelField`: a textarea centred at `pathMiddle`, sized from the label layout plus one line, in the line's colour on the board colour, so nothing jumps. Enter (without Shift) and Escape end editing, Shift+Enter inserts a line break. `typeLineLabel` in `actions.ts` sets or removes `label`, capped at 200. `store.startEditing` already opens one undo step and refuses locked elements and viewers, so undo, locking and viewers need nothing new.
 
-Entry points: `onDoubleClick` and `doubleTapped` in `Canvas.tsx` and the Enter case in `keys.ts` already call `startEditing` for `isEditable`. The bar at a selected line (`SelectionBar`) gets an "Edit label" button next to the line options, and on touch the existing "Edit text" button in `TouchActions` also shows for one selected line (named "Edit label" there). The menu of the selection gets "Edit label" when one unlocked line is selected.
+Entry points: `onDoubleClick` and `doubleTapped` in `Canvas.tsx` and the Enter case in `keys.ts` already call `startEditing` for `isEditable`. The bar at a selected line (`SelectionBar`) gets an "Edit label" button next to the line options, for mouse and touch alike, so `TouchActions` stays as it is. The menu of the selection gets "Edit label" when one unlocked line is selected; its closing does not take the focus back to the board while a field is open.
 
 ### Reading
 `describeLine` in `reading.ts` puts the quoted label after the kind: `Arrow “yes” from “Start” to “Done”`, shortened like other quoted text.

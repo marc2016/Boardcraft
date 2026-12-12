@@ -1031,8 +1031,11 @@ export function pathMiddle(points: readonly Point[]): Point {
 export const LINE_LABEL_SIZE = 16
 /** How wide a line of a label grows before it wraps. */
 export const LINE_LABEL_WIDTH = 240
-/** What a label lies on, so that its line does not run through the words: the colour of the board. */
-export const LINE_LABEL_BACKGROUND = '#ffffff'
+/**
+ * What a label lies on, so that its line does not run through the words: the colour
+ * of the board, which the board sets; white in a picture of it.
+ */
+export const LINE_LABEL_BACKGROUND = 'var(--line-label-paper, #ffffff)'
 /** The room between the words of a label and the edge of its background. */
 export const LINE_LABEL_PADDING = 4
 
