@@ -137,7 +137,15 @@ export const SHAPE_NAMES: Record<ShapeKind, string> = {
 export type TextSize = 's' | 'm' | 'l'
 export const TEXT_SIZES: Record<TextSize, number> = { s: 16, m: 24, l: 36 }
 
-export interface NoteData {
+/**
+ * What every element's data may carry: a lock that keeps people from moving,
+ * changing or deleting it by accident. An unlocked element has no field.
+ */
+export interface Lockable {
+  locked?: true
+}
+
+export interface NoteData extends Lockable {
   x: number
   y: number
   w: number
@@ -146,7 +154,7 @@ export interface NoteData {
   text: string
 }
 
-export interface ShapeData {
+export interface ShapeData extends Lockable {
   x: number
   y: number
   w: number
@@ -160,7 +168,7 @@ export interface ShapeData {
 }
 
 /** Free text. Its height follows from the text and the width. */
-export interface TextData {
+export interface TextData extends Lockable {
   x: number
   y: number
   w: number
@@ -170,7 +178,7 @@ export interface TextData {
 }
 
 /** A Material Design Icon, always square. */
-export interface IconData {
+export interface IconData extends Lockable {
   x: number
   y: number
   w: number
@@ -181,7 +189,7 @@ export interface IconData {
 }
 
 /** An emoji of the shipped set, always square. */
-export interface EmojiData {
+export interface EmojiData extends Lockable {
   x: number
   y: number
   w: number
@@ -190,7 +198,7 @@ export interface EmojiData {
   emoji: string
 }
 
-export interface PenData {
+export interface PenData extends Lockable {
   /** x and y in turn. */
   points: number[]
   color: InkColor
@@ -207,7 +215,7 @@ export interface PenData {
 }
 
 /** A picture uploaded for the board. It shows the image at its box, stretched to it. */
-export interface ImageData {
+export interface ImageData extends Lockable {
   x: number
   y: number
   w: number
@@ -230,7 +238,7 @@ export const TIMER_MODE_NAMES: Record<TimerMode, string> = {
  * of it: the server keeps that apart, so that undo and copies never touch a
  * running clock.
  */
-export interface TimerData {
+export interface TimerData extends Lockable {
   x: number
   y: number
   w: number
@@ -251,7 +259,7 @@ export type TopicSide = 'left' | 'right'
  * Position and size are kept like those of a note, written by the layout and by
  * the text; see `mindmap.ts`.
  */
-export interface TopicData {
+export interface TopicData extends Lockable {
   x: number
   y: number
   w: number
@@ -272,7 +280,7 @@ export interface TopicData {
  * A parking lot: people park their cursor in it to show that they are done.
  * Who is parked is not part of the element; the store keeps it apart.
  */
-export interface ParkingData {
+export interface ParkingData extends Lockable {
   x: number
   y: number
   w: number
@@ -295,7 +303,7 @@ export interface TodoEntry {
  * that changes of different entries by different people never overwrite each
  * other; the server keeps them when the list is stored again as a whole.
  */
-export interface TodoData {
+export interface TodoData extends Lockable {
   x: number
   y: number
   w: number
@@ -379,7 +387,7 @@ export const LINE_WIDTH_NAMES: Record<LineWidth, string> = {
   thick: 'Thick',
 }
 
-export interface LineData {
+export interface LineData extends Lockable {
   from: LineEnd
   to: LineEnd
   color: InkColor
@@ -472,6 +480,42 @@ export type BoardElement =
   | ParkingElement
   | TodoElement
 export type ElementType = BoardElement['type']
+
+/** Whether the element is locked against changes. */
+export function isLocked(element: BoardElement): boolean {
+  return element.data.locked === true
+}
+
+/** The element locked or unlocked; itself when it already is. */
+export function withLock<T extends BoardElement>(element: T, on: boolean): T {
+  if (isLocked(element) === on) {
+    return element
+  }
+  const data = { ...element.data }
+  if (on) {
+    data.locked = true
+  } else {
+    delete data.locked
+  }
+  return { ...element, data } as T
+}
+
+/**
+ * Whether `after` differs from the locked element `before` in nothing but the
+ * lock: the only change a locked element takes from a person.
+ */
+export function onlyTheLock(
+  before: BoardElement,
+  after: BoardElement,
+): boolean {
+  const plain = (element: BoardElement) =>
+    JSON.stringify({
+      type: element.type,
+      z: element.z,
+      data: withLock(element, false).data,
+    })
+  return plain(before) === plain(after)
+}
 
 /** Elements that carry text. */
 export type TextBoxElement =
