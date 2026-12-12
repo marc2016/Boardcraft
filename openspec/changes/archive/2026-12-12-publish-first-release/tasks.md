@@ -18,4 +18,4 @@
 
 ## 4. Release (after the merge, on the owner's yes)
 
-- [ ] 4.1 Tag the merge commit `v0.1.0` and push the tag; verify that CI passes, that the images `0.1.0`, `0.1` and `latest` exist and that the GitHub release shows the notes
+- [x] 4.1 Tag the merge commit `v0.1.0` and push the tag; verify that CI passes, that the images `0.1.0`, `0.1` and `latest` exist and that the GitHub release shows the notes
