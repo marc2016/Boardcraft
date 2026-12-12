@@ -12,7 +12,7 @@ A board SHALL be a surface without edges. The user SHALL be able to move the vie
 
 #### Scenario: Moving the view
 
-- **WHEN** a user drags the board with the move tool, or with the space bar held, or scrolls
+- **WHEN** a user drags the board with the move tool, or with the space bar held, or with two fingers, or scrolls
 - **THEN** the view moves and the elements keep their places on the board
 
 #### Scenario: Zooming at the pointer
@@ -110,6 +110,11 @@ An editor SHALL be able to select one or several elements, move them, resize the
 #### Scenario: Selecting
 
 - **WHEN** an editor clicks an element, Shift-clicks further elements or drags a frame over the empty board
+- **THEN** these elements are selected and marked
+
+#### Scenario: Selecting by finger
+
+- **WHEN** an editor taps an element on a touch screen, turns on "Select several" and taps further elements, or drags a frame over the empty board with one finger
 - **THEN** these elements are selected and marked
 
 #### Scenario: Moving and resizing
