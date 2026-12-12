@@ -9,7 +9,7 @@ Workshops and timeboxed exercises on a board need a clock that everybody sees at
 ## What Changes
 
 - **One countdown per board.** An editor or the owner starts it from the board menu with a preset (1, 3, 5 or 10 minutes) or a chosen time of up to 3 hours. At most one board timer exists at a time.
-- **Timer island.** While a timer exists, an island at the top centre of the board shows the remaining time and who started it, for everybody who has the board open, including people who join later.
+- **Timer island.** While a timer exists, an island at the top right of the board, below the people island, shows the remaining time and who started it, for everybody who has the board open, including people who join later.
 - **Controls.** Editors and the owner can pause, resume, add a minute and stop. Viewers see the timer and hear its end but cannot control it.
 - **Same time for everybody.** The server keeps the timer's state and end time and tells every browser the server's time. Browsers count down from the end time with the server's clock, so slow connections, reloads and background tabs stay in step.
 - **Ending.** When the time is up, the island shows "Time's up" and a gentle sound plays. Each person can mute the sound for themselves. The signal does not pulse or move for people who prefer reduced motion. The ended timer stays visible until somebody stops it or starts a new one, at most an hour.
@@ -23,7 +23,7 @@ Workshops and timeboxed exercises on a board need a clock that everybody sees at
 
 ### Modified Capabilities
 
-- `board-screen`: the board menu offers "Timer" to editors and the owner, and a timer island at the top centre shows a running, paused or ended timer.
+- `board-screen`: the board menu offers "Timer" to editors and the owner, and a timer island at the top right shows a running, paused or ended timer.
 - `whiteboard-collaboration`: the live connection carries the board's timer and the server's time to every member, and refuses timer commands from viewers.
 
 ## Impact

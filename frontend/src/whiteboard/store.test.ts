@@ -1094,3 +1094,90 @@ describe('the keys going from element to element', () => {
     expect(store.announcement).toBe('Deleted 3 elements')
   })
 })
+
+describe('the board timer', () => {
+  const timer = (state: 'running' | 'paused' | 'ended', run = 'r1') => ({
+    run,
+    state,
+    durationMs: 60_000,
+    endsAt: state === 'paused' ? null : 1_000,
+    remainingMs: state === 'ended' ? 0 : 60_000,
+    startedBy: { accountId: 'ada', name: 'Ada' },
+  })
+
+  function storeWithSound() {
+    const store = new BoardStore()
+    const play = vi.fn(() => true)
+    store.sound = { play }
+    store.timerSound = true
+    return { store, play }
+  }
+
+  it('signals the end once, whoever notices it first', () => {
+    const { store, play } = storeWithSound()
+    store.setTimer(timer('running'))
+
+    store.timerEnded('r1')
+    store.setTimer(timer('ended'))
+    store.timerEnded('r1')
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(store.announcement).toBe("Time's up")
+    expect(store.announcements).toBe(1)
+  })
+
+  it('stays silent for who comes after the end', () => {
+    const { store, play } = storeWithSound()
+
+    store.setTimer(timer('ended'))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(store.announcements).toBe(0)
+    expect(store.timer?.state).toBe('ended')
+  })
+
+  it('signals again after "+1 min" on the end', () => {
+    const { store, play } = storeWithSound()
+    store.setTimer(timer('running'))
+    store.setTimer(timer('ended'))
+    store.setTimer(timer('running'))
+    store.setTimer(timer('ended'))
+
+    expect(play).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the end without the sound when the sound is off, and remembers that', () => {
+    const { store, play } = storeWithSound()
+    store.setTimerSound(false)
+    store.setTimer(timer('running'))
+    store.setTimer(timer('ended'))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(store.announcement).toBe("Time's up")
+    expect(new BoardStore().timerSound).toBe(false)
+    store.setTimerSound(true)
+    expect(new BoardStore().timerSound).toBe(true)
+  })
+
+  it('does not signal the end of an earlier timer', () => {
+    const { store, play } = storeWithSound()
+    store.setTimer(timer('running', 'r1'))
+    store.setTimer(timer('running', 'r2'))
+
+    store.timerEnded('r1')
+
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('is no step in the history', () => {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() => store.set(note('a')))
+    store.setTimer(timer('running'))
+
+    store.undo()
+
+    expect(store.get('a')).toBeUndefined()
+    expect(store.timer?.state).toBe('running')
+  })
+})

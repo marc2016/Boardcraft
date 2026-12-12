@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 
 import type { Role } from '@/lib/api'
 import type { Background, BoardElement, Reactor } from '@/whiteboard/model'
-import type { Person } from '@/whiteboard/store'
+import type { BoardTimer, Person } from '@/whiteboard/store'
 import type { SocketLike } from '@/whiteboard/sync'
 
 import { ADA } from './server'
@@ -75,6 +75,11 @@ export class FakeBoardServer {
   private held: (() => void)[] | null = null
   /** How many connections were opened so far. */
   opened = 0
+  /** The board's timer, as the real server would send it. */
+  timer: BoardTimer | null = null
+  /** The server's clock; by default the browser's own. */
+  now: () => number = () => Date.now()
+  private runs = 0
 
   /** Give this to the sync as `createSocket`. */
   connect = (): FakeSocket => {
@@ -131,6 +136,8 @@ export class FakeBoardServer {
         elements: this.live(),
         people: this.sockets.map((other) => other.person),
         reactions: this.reactionsOf(this.live().map((element) => element.id)),
+        now: this.now(),
+        timer: this.timer,
       })
       this.broadcast({ type: 'joined', ...person })
       this.sockets.push(socket)
@@ -162,6 +169,115 @@ export class FakeBoardServer {
         people,
       })),
     )
+  }
+
+  /** Sets the board's timer as somebody else would, and tells everybody. */
+  setTimer(timer: BoardTimer | null) {
+    this.timer = timer
+    this.broadcast({ type: 'timer', now: this.now(), timer })
+  }
+
+  /** The timer ran out: the server tells everybody. */
+  endTimer() {
+    if (this.timer !== null) {
+      this.setTimer({
+        ...this.timer,
+        state: 'ended',
+        endsAt: this.now(),
+        remainingMs: 0,
+      })
+    }
+  }
+
+  private timerCommand(from: FakeSocket, message: Message) {
+    const by = from.person!.id
+    const refuse = (code: string) =>
+      this.send(from, { type: 'refused', seq: message.seq, code })
+    if (from.role === 'viewer') {
+      refuse('forbidden')
+      return
+    }
+    const now = this.now()
+    const current = this.timer
+    if (message.action === 'start') {
+      if (current !== null) {
+        refuse('timer_exists')
+        this.send(from, { type: 'timer', now, timer: current })
+        return
+      }
+      const ms = (message.seconds as number) * 1000
+      this.timer = {
+        run: `run-${++this.runs}`,
+        state: 'running',
+        durationMs: ms,
+        endsAt: now + ms,
+        remainingMs: ms,
+        startedBy: {
+          accountId: from.person!.accountId,
+          name: from.person!.name,
+        },
+      }
+    } else if (current === null || current.run !== message.run) {
+      this.send(from, {
+        type: 'timer',
+        by,
+        seq: message.seq,
+        now,
+        timer: current,
+      })
+      return
+    } else {
+      const left =
+        current.state === 'running'
+          ? Math.max(0, current.endsAt! - now)
+          : current.state === 'paused'
+            ? current.remainingMs
+            : 0
+      switch (message.action) {
+        case 'stop':
+          this.timer = null
+          break
+        case 'pause':
+          this.timer = {
+            ...current,
+            state: 'paused',
+            endsAt: null,
+            remainingMs: left,
+          }
+          break
+        case 'resume':
+          this.timer = {
+            ...current,
+            state: 'running',
+            endsAt: now + left,
+            remainingMs: left,
+          }
+          break
+        case 'add':
+          this.timer =
+            current.state === 'paused'
+              ? {
+                  ...current,
+                  remainingMs: left + 60_000,
+                  durationMs: current.durationMs + 60_000,
+                }
+              : {
+                  ...current,
+                  state: 'running',
+                  endsAt: now + left + 60_000,
+                  remainingMs: left + 60_000,
+                  durationMs: current.durationMs + 60_000,
+                }
+          break
+      }
+    }
+    this.broadcast({
+      type: 'timer',
+      by,
+      seq: message.seq,
+      now,
+      timer: this.timer,
+    })
   }
 
   /** From now on nothing reaches the web app until `release`. */
@@ -346,7 +462,10 @@ export class FakeBoardServer {
         this.broadcast({ type: 'selection', id: by, ids: message.ids }, from)
         break
       case 'ping':
-        this.send(from, { type: 'pong' })
+        this.send(from, { type: 'pong', now: this.now() })
+        break
+      case 'timer':
+        this.timerCommand(from, message)
         break
     }
   }

@@ -14,6 +14,7 @@ import {
 import { describeError } from '@/lib/errors'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
+import { endSound } from '@/timer/endSound'
 
 import { showEverything } from './actions'
 import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
@@ -23,6 +24,8 @@ import { Canvas } from './Canvas'
 import { HistoryIsland } from './HistoryIsland'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { TimerDialog } from './TimerDialog'
+import { TimerIsland } from './TimerIsland'
 import type { Background } from './model'
 import { PeopleIsland } from './PeopleIsland'
 import { exportBoard } from './picture'
@@ -90,10 +93,16 @@ export function BoardScreen({
   )
 }
 
-type OpenDialog = { kind: 'rename' | 'settings'; opener: HTMLElement | null }
+type OpenDialog = {
+  kind: 'rename' | 'settings' | 'timer'
+  opener: HTMLElement | null
+}
+
+/** Rows of islands from the top of the window, below the corner islands. */
+const ROWS = ['top-[4.25rem]', 'top-[7.75rem]', 'top-[11.25rem]']
 
 function Screen({ onGone }: { onGone: () => void }) {
-  const { store, boardId } = useBoard()
+  const { store, boardId, sync } = useBoard()
   const navigate = useNavigate()
   const cramped = useMediaQuery(CRAMPED_VIEWPORT)
   const roomAtTheBottom = useMediaQuery(ROOM_AT_THE_BOTTOM)
@@ -106,6 +115,17 @@ function Screen({ onGone }: { onGone: () => void }) {
 
   useBoardKeys(store)
   useBoardPreview(store, boardId)
+
+  // A page may make sounds only after a gesture on it: the end of a timer is heard from then on.
+  useEffect(() => {
+    const unlock = () => endSound.unlock()
+    window.addEventListener('pointerdown', unlock, true)
+    window.addEventListener('keydown', unlock, true)
+    return () => {
+      window.removeEventListener('pointerdown', unlock, true)
+      window.removeEventListener('keydown', unlock, true)
+    }
+  }, [])
 
   const { status, loaded } = store
   useEffect(() => {
@@ -138,6 +158,17 @@ function Screen({ onGone }: { onGone: () => void }) {
       setDialog({ kind, opener })
     }
   }
+
+  // The timer lies below the island at the top right, one row lower where the
+  // history island or the toolbar takes the first row; an error message lies below both.
+  const timerShown = store.timer !== null
+  const timerRow = historyAtTheTop && cramped ? 1 : edge === 'top' ? 1 : 0
+  const errorRow = timerShown
+    ? timerRow + 1
+    : historyAtTheTop || edge === 'top'
+      ? 1
+      : 0
+  const message = failure ?? store.timerNotice
 
   async function setBackground(background: Background) {
     const before = store.background
@@ -173,6 +204,7 @@ function Screen({ onGone }: { onGone: () => void }) {
         onShare={(opener) => setDialog({ kind: 'settings', opener })}
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
+      <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <Toolbar
         edge={edge}
         fixed={cramped}
@@ -183,23 +215,24 @@ function Screen({ onGone }: { onGone: () => void }) {
       />
       <SelectionBar />
       <SelectionMenu />
-      {failure !== null && (
+      {message !== null && (
         <Island
           role="alert"
           className={cn(
             'left-1/2 w-max max-w-[calc(100vw-1.5rem)] -translate-x-1/2 gap-2 pl-3 text-sm text-destructive',
-            // Below whatever lies under the corner islands: the history island or the toolbar.
-            historyAtTheTop || edge === 'top'
-              ? 'top-[7.75rem]'
-              : 'top-[4.25rem]',
+            // Below whatever lies under the corner islands: the history island, the toolbar or the timer.
+            ROWS[errorRow],
           )}
         >
-          {failure}
+          {message}
           <IconButton
             icon={mdiClose}
             name="Dismiss"
             className="text-foreground"
-            onClick={() => setFailure(null)}
+            onClick={() => {
+              setFailure(null)
+              store.setTimerNotice(null)
+            }}
           />
         </Island>
       )}
@@ -214,6 +247,13 @@ function Screen({ onGone }: { onGone: () => void }) {
             await renameBoard(boardId, name)
             store.setBoard(name, store.background)
           }}
+        />
+      )}
+      {dialog?.kind === 'timer' && (
+        <TimerDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
         />
       )}
       {dialog?.kind === 'settings' && (

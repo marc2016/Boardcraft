@@ -20,7 +20,7 @@ The island at the top left SHALL show the logo as the way back to the overview, 
 ## ADDED Requirements
 
 ### Requirement: Timer island
-While the board has a timer, an island at the top centre SHALL show its remaining time as minutes and seconds, whether it runs, is paused or has ended, who started it, and the button that mutes the end sound. For editors and the owner it SHALL also offer pause or resume, "+1 min" and "Stop". Without a timer the island SHALL not be shown.
+While the board has a timer, an island at the top right, below the people island, SHALL show its remaining time as minutes and seconds, whether it runs, is paused or has ended, who started it, and the button that mutes the end sound. For editors and the owner it SHALL also offer pause or resume, "+1 min" and "Stop". Without a timer the island SHALL not be shown.
 
 #### Scenario: Running timer
 - **WHEN** an editor has a board open while a timer started by Anna runs
