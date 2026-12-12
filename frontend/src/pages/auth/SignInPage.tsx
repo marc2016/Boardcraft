@@ -105,7 +105,7 @@ export default function SignInPage() {
               type="button"
               onClick={sendConfirmationAgain}
               disabled={pending}
-              className="mt-1 rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              className="mt-1 rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-ring"
             >
               Send the link again
             </button>

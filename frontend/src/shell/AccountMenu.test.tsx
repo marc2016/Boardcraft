@@ -56,11 +56,13 @@ describe('account in the sidebar', () => {
     const account = within(screen.getByRole('complementary')).getByRole(
       'button',
       {
-        name: 'Account: Ada Lovelace',
+        name: 'Ada Lovelace, account',
       },
     )
     expect(account).toHaveTextContent('Ada Lovelace')
-    expect(account.querySelector('[data-slot="avatar"]')).toHaveTextContent(
+    expect(account).toHaveTextContent(/^Ada Lovelace$/)
+    expect(account.querySelector('[data-slot="avatar"]')).toHaveAttribute(
+      'data-initials',
       'AL',
     )
   })
@@ -69,7 +71,7 @@ describe('account in the sidebar', () => {
     await renderAppAt('/settings')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Account: Ada Lovelace' }),
+      screen.getByRole('button', { name: 'Ada Lovelace, account' }),
     )
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Sign out' }),
@@ -91,7 +93,7 @@ describe('account in the sidebar', () => {
     })
     await renderAppAt('/settings')
     await userEvent.click(
-      screen.getByRole('button', { name: 'Account: Ada Lovelace' }),
+      screen.getByRole('button', { name: 'Ada Lovelace, account' }),
     )
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Sign out' }),
@@ -108,7 +110,7 @@ describe('account in the sidebar', () => {
       await screen.findByRole('heading', { name: 'All boards' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Account: Grace Hopper' }),
+      screen.getByRole('button', { name: 'Grace Hopper, account' }),
     ).toBeInTheDocument()
   })
 
@@ -116,7 +118,7 @@ describe('account in the sidebar', () => {
     const user = userEvent.setup()
     await renderAppAt('/')
 
-    screen.getByRole('button', { name: 'Account: Ada Lovelace' }).focus()
+    screen.getByRole('button', { name: 'Ada Lovelace, account' }).focus()
     await user.keyboard('{Enter}')
     expect(
       await screen.findByRole('menuitem', { name: 'Sign out' }),
@@ -133,7 +135,7 @@ describe('account in the sidebar', () => {
     await renderAppAt('/settings')
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Account: Ada Lovelace' }),
+      screen.getByRole('button', { name: 'Ada Lovelace, account' }),
     )
     await userEvent.click(
       await screen.findByRole('menuitem', { name: 'Sign out' }),

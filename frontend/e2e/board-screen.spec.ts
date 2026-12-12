@@ -25,6 +25,7 @@ import {
   textField,
   tool,
   tools,
+  withoutSnapping,
 } from './board'
 import { line, note, shape } from './boardServer'
 import {
@@ -35,8 +36,9 @@ import {
   mainNavigation,
   settled,
   test,
+  expectFocusRing,
 } from './fixtures'
-import { distinctColours } from './pixels'
+import { contrastRatio, distinctColours } from './pixels'
 
 const islands = (page: Page) => page.locator('[data-island]')
 
@@ -287,6 +289,7 @@ test.describe('drawing on the board', () => {
   test('a shape is drawn across the dragged area, in the chosen form', async ({
     page,
   }) => {
+    await withoutSnapping(page)
     await openBoard(page)
 
     await tool(page, 'Shape').click()
@@ -338,6 +341,7 @@ test.describe('drawing on the board', () => {
     page,
     boardServer,
   }) => {
+    await withoutSnapping(page)
     boardServer.has(
       'b-sprint',
       note('n1', { x: 0, y: 0, text: 'From' }),
@@ -387,6 +391,7 @@ test.describe('drawing on the board', () => {
     page,
     boardServer,
   }) => {
+    await withoutSnapping(page)
     boardServer.has(
       'b-sprint',
       note('n1', { x: 0, y: 0, text: 'From' }),
@@ -577,6 +582,136 @@ test.describe('drawing on the board', () => {
     await expect(selectionBar(page)).toHaveCount(0)
   })
 
+  test('a shape over a note takes a colour from the palette that the note shows through, also after a reload', async ({
+    page,
+    boardServer,
+  }) => {
+    // The shape lies over the note and reaches beyond it on the right.
+    boardServer.has('b-sprint', note('n1', { x: 0, y: 0, w: 176, h: 176 }), {
+      ...shape('s1', { x: -20, y: -20, w: 420, h: 216, text: 'Area' }),
+      z: 2,
+    })
+    await openBoard(page)
+    const noteBox = await boxOf(element(page, 'n1'))
+    const shapeBox = await boxOf(element(page, 's1'))
+
+    // Beside the note, inside the shape: only the shape is hit there.
+    await clickAt(page, {
+      x: noteBox.x + noteBox.width + 60,
+      y: noteBox.y + 30,
+    })
+    await selectionBar(page).getByRole('button', { name: 'Colour' }).click()
+    const palette = page.getByRole('dialog', { name: 'Colour of the shape' })
+    await palette.getByRole('radio', { name: 'Magenta' }).click()
+    const slider = palette.getByRole('slider', { name: 'Opacity' })
+    await slider.focus()
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+    await expect(slider).toHaveAttribute('aria-valuetext', '40 %')
+    await page.keyboard.press('Escape')
+    await clickAt(page, { x: shapeBox.x + shapeBox.width + 80, y: 120 })
+    await expect(selectionBar(page)).toHaveCount(0)
+
+    const rect = element(page, 's1').locator('rect')
+    await expect(rect).toHaveAttribute('fill', '#e879f9')
+    await expect(rect).toHaveAttribute('fill-opacity', '0.4')
+    // Over the note, the yellow shows through the magenta.
+    const [overNote] = await distinctColours(page, {
+      x: noteBox.x + 20,
+      y: noteBox.y + 20,
+      width: 2,
+      height: 2,
+    })
+    const expected = [
+      0.4 * 232 + 0.6 * 253,
+      0.4 * 121 + 0.6 * 230,
+      0.4 * 249 + 0.6 * 138,
+    ]
+    overNote.forEach((channel, index) =>
+      expect(Math.abs(channel - expected[index])).toBeLessThan(8),
+    )
+    // The text is written dark and stays readable on the background beside the note.
+    const text = element(page, 's1').locator('text')
+    await expect(text).toHaveAttribute('fill', '#111827')
+    const [beside] = await distinctColours(page, {
+      x: noteBox.x + noteBox.width + 40,
+      y: shapeBox.y + shapeBox.height - 12,
+      width: 2,
+      height: 2,
+    })
+    expect(contrastRatio([17, 24, 39], beside)).toBeGreaterThanOrEqual(4.5)
+
+    await expect
+      .poll(
+        () => boardServer.elements('b-sprint').find((e) => e.id === 's1')?.data,
+      )
+      .toMatchObject({ color: 'magenta', fill: true, fillOpacity: 40 })
+    await page.reload()
+    await expect(canvas(page)).toBeVisible()
+    await expect(element(page, 's1').locator('rect')).toHaveAttribute(
+      'fill-opacity',
+      '0.4',
+    )
+    await expect(element(page, 's1').locator('rect')).toHaveAttribute(
+      'fill',
+      '#e879f9',
+    )
+
+    await boardMenu(page).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Export as image' }).click()
+    const bytes = await readFile(await (await download).path())
+    expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('in the palette, the arrow keys choose and the focus shows apart from the chosen colour', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', shape('s1', { color: 'blue', fill: true }))
+    await openBoard(page)
+    await clickAt(page, await centreOf(element(page, 's1')))
+    await selectionBar(page).getByRole('button', { name: 'Colour' }).focus()
+    await page.keyboard.press('Enter')
+    const palette = page.getByRole('dialog', { name: 'Colour of the shape' })
+    const field = (name: string) =>
+      palette.getByRole('radio', { name, exact: true })
+    const look = (name: string) =>
+      field(name).evaluate((node) => {
+        const style = getComputedStyle(node)
+        return {
+          outline: style.outlineStyle,
+          colour: style.outlineColor,
+          chosen: style.boxShadow.includes('rgb(47, 91, 234)'),
+        }
+      })
+    await expect(field('Blue')).toBeFocused()
+    expect(await look('Blue')).toEqual({
+      outline: 'solid',
+      colour: 'rgb(17, 24, 39)',
+      chosen: true,
+    })
+
+    await page.keyboard.press('ArrowRight')
+
+    await expect(field('Purple')).toBeFocused()
+    await expect(field('Purple')).toHaveAttribute('aria-checked', 'true')
+    await expect
+      .poll(
+        () =>
+          boardServer.elements('b-sprint').find((e) => e.id === 's1')?.data
+            ?.color,
+      )
+      .toBe('purple')
+    // The marks fade, so they are read once they have come to rest.
+    await expect.poll(() => look('Blue')).toMatchObject({ chosen: false })
+    await page.keyboard.press('Tab')
+    await expect(palette.getByRole('slider', { name: 'Opacity' })).toBeFocused()
+    await expect
+      .poll(() => look('Purple'))
+      .toMatchObject({ outline: 'none', chosen: true })
+  })
+
   test('the wheel moves the view, with Ctrl it zooms at the pointer', async ({
     page,
     boardServer,
@@ -601,6 +736,119 @@ test.describe('drawing on the board', () => {
 
     await level.click()
     await expect(level).toHaveAccessibleName(/^Zoom 100 %/)
+  })
+})
+
+test.describe('snapping and the menu of the selection', () => {
+  const snapping = (page: Page) =>
+    page.getByRole('button', { name: 'Snapping' })
+  const guides = (page: Page) => page.locator('[data-slot="snap-guide"]')
+
+  test('a shape dragged near a note lines up with its top edge, with a guide line while dragging', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { x: 0, y: 0 }),
+      shape('s1', { x: 312, y: 96 }),
+    )
+    await openBoard(page)
+    const top = (await boxOf(element(page, 'n1'))).y
+    const from = await centreOf(element(page, 's1'))
+    const shapeTop = (await boxOf(element(page, 's1'))).y
+    // Three pixels short of the note's top edge: close enough to snap.
+    const to = { x: from.x, y: from.y + top - shapeTop + 3 }
+
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(to.x, (from.y + to.y) / 2, { steps: 4 })
+    await page.mouse.move(to.x, to.y, { steps: 4 })
+    await expect(guides(page)).toHaveCount(1)
+    const guide = await boxOf(guides(page))
+    expect(Math.abs(guide.y - top)).toBeLessThan(2)
+    // The guide stands out from the board as a part of a control does, even on a line of the grid.
+    const strip = await distinctColours(page, {
+      x: guide.x + guide.width / 2,
+      y: guide.y - 3,
+      width: 1,
+      height: 7,
+    })
+    const ratios = strip.flatMap((a) => strip.map((b) => contrastRatio(a, b)))
+    expect(Math.max(...ratios)).toBeGreaterThanOrEqual(3)
+    await page.mouse.up()
+
+    await expect(guides(page)).toHaveCount(0)
+    await expect
+      .poll(
+        () => boardServer.elements('b-sprint').find((e) => e.id === 's1')?.data,
+      )
+      .toMatchObject({ x: 312, y: 0 })
+    expect(Math.abs((await boxOf(element(page, 's1'))).y - top)).toBeLessThan(2)
+  })
+
+  test('"Snap to grid" turned off stays off after a reload', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await expect(snapping(page)).toHaveAttribute('data-snapping', 'on')
+
+    await snapping(page).click()
+    const grid = page.getByRole('menuitemcheckbox', { name: 'Snap to grid' })
+    await expect(grid).toHaveAttribute('aria-checked', 'true')
+    await grid.click()
+    await expect(grid).toHaveAttribute('aria-checked', 'false')
+    await expect(
+      page.getByRole('menuitemcheckbox', { name: 'Snap to elements' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+
+    await page.reload()
+    await expect(canvas(page)).toBeVisible()
+    await snapping(page).click()
+    await expect(
+      page.getByRole('menuitemcheckbox', { name: 'Snap to grid' }),
+    ).toHaveAttribute('aria-checked', 'false')
+    await expect(
+      page.getByRole('menuitemcheckbox', { name: 'Snap to elements' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  test('three notes distributed from the menu of a right click get equal gaps', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { x: 0, y: 0 }),
+      note('n2', { x: 120, y: 30 }),
+      note('n3', { x: 320, y: 0 }),
+    )
+    await openBoard(page)
+    await page.keyboard.press('ControlOrMeta+a')
+
+    const at = await centreOf(element(page, 'n1'))
+    await page.mouse.click(at.x, at.y, { button: 'right' })
+    const menu = page.getByRole('menu', { name: 'Selection' })
+    await expect(menu).toBeVisible()
+    await menu
+      .getByRole('menuitem', { name: 'Distribute horizontally' })
+      .click()
+
+    await expect(menu).toHaveCount(0)
+    await expect
+      .poll(() =>
+        boardServer
+          .elements('b-sprint')
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((e) => [e.data?.x, e.data?.y]),
+      )
+      .toEqual([
+        [0, 0],
+        [160, 30],
+        [320, 0],
+      ])
+    await expect(selectionBar(page)).toBeVisible()
   })
 })
 
@@ -751,7 +999,7 @@ test.describe('board screen with the keyboard', () => {
     }
     await tool(page, 'Select').focus()
     await page.keyboard.press('Tab')
-    expect(await css(page.locator(':focus'), 'box-shadow')).not.toBe('none')
+    await expectFocusRing(page.locator(':focus'))
   })
 
   test('elements are moved, edited and deleted with keys', async ({
@@ -782,6 +1030,53 @@ test.describe('board screen with the keyboard', () => {
     await page.keyboard.press('Delete')
     await expect(elements(page)).toHaveCount(0)
     await expect.poll(() => boardServer.elements('b-sprint')).toEqual([])
+  })
+
+  test('Tab goes from element to element with a ring that stands out, Space selects, and Tab leaves past the last', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'One' }),
+      note('n2', { x: 300, color: 'blue', text: 'Two' }),
+    )
+    await openBoard(page)
+    const ring = page.locator('[data-slot="keyboard-focus"]')
+    const said = page.locator('[data-slot="board-announcer"]')
+
+    await canvas(page).focus()
+    await page.keyboard.press('Tab')
+    await expect(canvas(page)).toBeFocused()
+    await expect(ring).toHaveAttribute('data-focus-of', 'n1')
+    await expect(said).toHaveText(/^Yellow sticky note “One”, 1 of 2\s*$/)
+    await expect(selectionBar(page)).toHaveCount(0)
+    // Light and dark lines: the ring stands out against the board and the note.
+    const around = await boxOf(ring)
+    const strip = await distinctColours(page, {
+      x: around.x + around.width / 2,
+      y: around.y - 6,
+      width: 1,
+      height: 14,
+    })
+    const ratios = strip.flatMap((a) => strip.map((b) => contrastRatio(a, b)))
+    expect(Math.max(...ratios)).toBeGreaterThanOrEqual(3)
+
+    await page.keyboard.press('Space')
+    await expect(selectionBar(page)).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(ring).toHaveAttribute('data-focus-of', 'n2')
+    await page.keyboard.press('Space')
+    await expect(said).toHaveText(/^Selected, 2 elements in all\s*$/)
+
+    await page.keyboard.press('Tab')
+    await expect(canvas(page)).not.toBeFocused()
+    await expect(ring).toHaveCount(0)
+    await expect(
+      page
+        .getByRole('region', { name: 'Content of the board' })
+        .getByRole('listitem'),
+    ).toHaveText(['Yellow sticky note “One”', 'Blue sticky note “Two”'])
   })
 
   test('the menu of the board opens and closes with the keyboard and gives the focus back', async ({
@@ -868,10 +1163,9 @@ test.describe('board screen on a narrow screen', () => {
     boardServer.offline = true
     await boardServer.cut('b-sprint')
     await expect(page.getByText('Reconnecting…')).toBeAttached()
-    await expect(page.getByRole('status')).toHaveAttribute(
-      'title',
-      'Reconnecting…',
-    )
+    const status = page.locator('[data-slot="connection-status"]')
+    await expect(status).toHaveRole('status')
+    await expect(status).toHaveAttribute('title', 'Reconnecting…')
     await expectApart(page, 5)
   })
 
@@ -885,6 +1179,42 @@ test.describe('board screen on a narrow screen', () => {
     const share = await boxOf(page.getByRole('button', { name: 'Share' }))
     expect(menu.x + menu.width).toBeLessThan(share.x)
     await expect(people(page)).toBeVisible()
+  })
+
+  test('the "Snapping" button stays whole beside a long name', async ({
+    page,
+  }) => {
+    await page.goto('/b/b-offer')
+    await expect(canvas(page)).toBeVisible()
+
+    const name = await boxOf(boardMenu(page))
+    const button = await boxOf(page.getByRole('button', { name: 'Snapping' }))
+    const share = await boxOf(page.getByRole('button', { name: 'Share' }))
+    expect(button.width).toBeGreaterThanOrEqual(36)
+    expect(name.x + name.width).toBeLessThanOrEqual(button.x)
+    expect(button.x + button.width).toBeLessThan(share.x)
+    await expect(boardMenu(page)).toContainText('Offer')
+  })
+
+  test('the palette of a shape lies inside the window', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', shape('s1', { color: 'blue', fill: true }))
+    await openBoard(page)
+
+    await clickAt(page, await centreOf(element(page, 's1')))
+    await selectionBar(page).getByRole('button', { name: 'Colour' }).click()
+    const palette = page.getByRole('dialog', { name: 'Colour of the shape' })
+    await expect(palette).toBeVisible()
+    await settled(page)
+
+    const box = await boxOf(palette)
+    const { width, height } = page.viewportSize()!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(width)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
   })
 
   test('a note can be placed and typed with a finger', async ({ page }) => {
@@ -902,3 +1232,36 @@ test.describe('board screen on a narrow screen', () => {
 function xy(point: { x: number; y: number }): [number, number] {
   return [point.x, point.y]
 }
+
+test.describe('board screen on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+
+  test('a long press on an element opens the menu of the selection without moving it', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { x: 0, y: 0 }))
+    await openBoard(page)
+    const at = await centreOf(element(page, 'n1'))
+    const touch = await page.context().newCDPSession(page)
+
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: at.x, y: at.y }],
+    })
+    const menu = page.getByRole('menu', { name: 'Selection' })
+    await expect(menu).toBeVisible()
+    await touch.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+
+    await expect(menu).toBeVisible()
+    await expect(
+      menu.getByRole('menuitem', { name: 'Duplicate' }),
+    ).toBeVisible()
+    expect(
+      boardServer.elements('b-sprint').find((e) => e.id === 'n1')?.data,
+    ).toMatchObject({ x: 0, y: 0 })
+  })
+})

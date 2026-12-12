@@ -34,7 +34,7 @@ export function FolderTile({
     <li className="surface relative">
       <Link
         to={`/folders/${folder.id}`}
-        className="pressable flex items-center gap-3 rounded-[inherit] py-3 pr-12 pl-3.5 outline-none [--press-scale:0.98] focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="pressable flex items-center gap-3 rounded-[inherit] py-3 pr-12 pl-3.5 outline-none [--press-scale:0.98] focus-ring"
       >
         <Icon path={mdiFolderOutline} className="size-6 text-primary" />
         <span className="min-w-0">
@@ -50,7 +50,7 @@ export function FolderTile({
         <DropdownMenuTrigger
           ref={trigger}
           aria-label={`Menu of folder ${folder.name}`}
-          className="pressable absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none [--press-lift:0px] hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[state=open]:bg-accent"
+          className="pressable absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none [--press-lift:0px] hover:bg-accent hover:text-foreground focus-ring data-[state=open]:bg-accent"
         >
           <Icon path={mdiDotsHorizontal} className="size-5" />
         </DropdownMenuTrigger>

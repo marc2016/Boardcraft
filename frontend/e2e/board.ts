@@ -35,6 +35,14 @@ export async function openBoard(page: Page, id = 'b-sprint') {
   await expect(page.getByText('Loading board…')).toHaveCount(0)
 }
 
+/** Leaves snapping out on this page, also after a reload, for tests of where exactly the pointer puts things. */
+export async function withoutSnapping(page: Page) {
+  await page.addInitScript(() => {
+    localStorage.setItem('boardcraft.board.snap-grid', 'off')
+    localStorage.setItem('boardcraft.board.snap-elements', 'off')
+  })
+}
+
 /** The middle of the window: where the origin of an empty board lies. */
 export function middle(page: Page): Point {
   const { width, height } = page.viewportSize()!

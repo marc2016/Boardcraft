@@ -73,6 +73,48 @@ class ElementCheckTests {
     }
 
     @Test
+    void aShapeTakesTheColoursOfShapesAndAnOpacity() {
+        Incoming shape = check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'magenta','fill':true,'fillOpacity':60,"
+                        + "'text':''}");
+
+        assertThat(shape.data().get("color").stringValue()).isEqualTo("magenta");
+        assertThat(shape.data().get("fillOpacity").isInt()).isTrue();
+        assertThat(shape.data().get("fillOpacity").intValue()).isEqualTo(60);
+        assertThat(check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'blue','fill':true,'fillOpacity':100.0,"
+                        + "'text':''}")
+            .data()
+            .get("fillOpacity")
+            .intValue()).isEqualTo(100);
+    }
+
+    @Test
+    void aShapeWithoutAnOpacityGetsThePaleStep() {
+        Incoming shape = check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'ellipse','color':'blue','fill':true,'text':''}");
+        Incoming withNull = check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'ellipse','color':'blue','fill':true,'fillOpacity':null,"
+                        + "'text':''}");
+
+        assertThat(shape.data().get("fillOpacity").intValue()).isEqualTo(20);
+        assertThat(withNull.data().get("fillOpacity").intValue()).isEqualTo(20);
+    }
+
+    @Test
+    void refusesAnUnknownOpacityAndColoursOfShapesElsewhere() {
+        for (String opacity : new String[] { "50", "0", "120", "-20", "40.5", "'60'", "true" }) {
+            refused("shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'blue','fill':true,"
+                    + "'fillOpacity':" + opacity + ",'text':''}");
+        }
+        refused("shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'gold','fill':true,'text':''}");
+        refused("line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},"
+                + "'color':'magenta','width':2,'startHead':false,'endHead':true}");
+        refused("text", "{'x':0,'y':0,'w':200,'color':'magenta','size':'l','text':'Title'}");
+        refused("pen", "{'points':[0,0,5,5],'color':'white','width':4}");
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");

@@ -50,7 +50,7 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
         type="button"
         aria-label={`Zoom ${percent} %, back to 100 %`}
         title="Back to 100 %"
-        className="pressable h-9 min-w-13 rounded-md px-1.5 text-sm font-medium tabular-nums outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="pressable h-9 min-w-13 rounded-md px-1.5 text-sm font-medium tabular-nums outline-none hover:bg-accent focus-ring"
         onClick={() => resetZoom(store)}
       >
         {percent} %

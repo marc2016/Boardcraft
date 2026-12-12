@@ -285,6 +285,7 @@ export function shape(
       shape: 'rectangle',
       color: 'ink',
       fill: false,
+      fillOpacity: 100,
       text: '',
       ...data,
     },
