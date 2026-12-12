@@ -1,6 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiAccountGroupOutline,
+  mdiCommentOutline,
   mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
@@ -65,6 +66,7 @@ import { IconButton, Island, IslandDivider } from './Island'
 import { HeadPicker, LinePicker } from './LineOptions'
 import { selectedLot } from './parking'
 import { toggleReaction } from './reactions'
+import { canComment } from './comments'
 import type { BoardStore } from './store'
 import {
   COLOR_NAMES,
@@ -92,6 +94,27 @@ const TOP_ISLANDS = 64
 const EDGE = 8
 
 /** The emoji picker for reactions, loaded when it is opened first. */
+/** Shows the comments of the element, with how many it holds. */
+function CommentsButton({
+  store,
+  element,
+}: {
+  store: BoardStore
+  element: string
+}) {
+  const count = store.commentsOn(element).length
+  return (
+    <IconButton
+      icon={mdiCommentOutline}
+      name={count === 0 ? 'Comments' : `Comments (${count})`}
+      pressed={store.commentsOf === element}
+      onClick={() =>
+        store.showComments(store.commentsOf === element ? null : element)
+      }
+    />
+  )
+}
+
 const ReactionPicker = lazy(() => import('./ReactionPicker'))
 
 /**
@@ -106,9 +129,11 @@ export function SelectionBar() {
   const selected = store.selected()
   const note =
     selected.length === 1 && selected[0].type === 'note' ? selected[0] : null
-  // Viewers get the bar only to react to a single note.
+  const commentable =
+    selected.length === 1 && canComment(selected[0]) ? selected[0] : null
+  // Viewers get the bar only to react to a single note or comment on a single element.
   const shown =
-    (store.canEdit ? selected.length > 0 : note !== null) && !store.busy
+    (store.canEdit ? selected.length > 0 : commentable !== null) && !store.busy
 
   // The bar is as wide as its buttons, which depend on what is selected.
   const kinds = [...new Set(selected.map((element) => element.type))]
@@ -155,6 +180,9 @@ export function SelectionBar() {
         style={{ left, top }}
       >
         {note !== null && <ReactMenu store={store} note={note.id} />}
+        {commentable !== null && (
+          <CommentsButton store={store} element={commentable.id} />
+        )}
       </Island>
     )
   }
@@ -301,6 +329,9 @@ export function SelectionBar() {
           />
         )}
       {note !== null && <ReactMenu store={store} note={note.id} />}
+      {commentable !== null && (
+        <CommentsButton store={store} element={commentable.id} />
+      )}
       {lot !== null && (
         <IconButton
           icon={mdiAccountMultipleRemoveOutline}

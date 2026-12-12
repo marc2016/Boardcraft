@@ -20,6 +20,7 @@ import type { ElementTimer } from '@/timer/elementTimer'
 import { readMinimap, storeMinimap } from './minimap'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
+import type { BoardComment } from './comments'
 import {
   DEFAULT_NOTE_SIZE,
   inOrder,
@@ -217,6 +218,8 @@ export interface SharedView {
   h: number
 }
 
+const NO_COMMENTS: readonly BoardComment[] = []
+
 export class BoardStore {
   private elements = new Map<string, BoardElement>()
   private ordered: BoardElement[] | null = null
@@ -235,6 +238,10 @@ export class BoardStore {
   private received: ElementChange[] | null = null
   private undoStack: HistoryEntry[] = []
   private redoStack: HistoryEntry[] = []
+  /** Per element, its comments in the order they were written. Elements without any are missing. */
+  private comments = new Map<string, readonly BoardComment[]>()
+  /** The element whose comments are shown, if any. */
+  commentsOf: string | null = null
   /** Per note and emoji, the people who gave it, the first first. */
   private reactions = new Map<string, Map<Reaction, readonly Reactor[]>>()
   /** Per parking lot, the people parked in it, the first first. Lots without anybody are missing. */
@@ -1847,6 +1854,48 @@ export class BoardStore {
     const original = this.copies.get(id)
     this.copies.delete(id)
     return original
+  }
+
+  /** The comments on an element, in the order they were written. */
+  commentsOn(id: string): readonly BoardComment[] {
+    return this.comments.get(id) ?? NO_COMMENTS
+  }
+
+  /** Shows the comments of an element, or closes them with null. */
+  showComments(id: string | null) {
+    if (this.commentsOf === id) {
+      return
+    }
+    this.commentsOf = id
+    this.notify()
+  }
+
+  /** All comments as the server has them, after connecting. */
+  resetComments(comments: readonly BoardComment[]) {
+    this.comments = new Map()
+    this.putComments(comments)
+    this.notify()
+  }
+
+  /** The comments on these elements, all of them, as the server has them. */
+  applyComments(
+    elements: readonly string[],
+    comments: readonly BoardComment[],
+  ) {
+    for (const element of elements) {
+      this.comments.delete(element)
+    }
+    this.putComments(comments)
+    this.notify()
+  }
+
+  private putComments(comments: readonly BoardComment[]) {
+    for (const comment of comments) {
+      this.comments.set(comment.element, [
+        ...(this.comments.get(comment.element) ?? []),
+        comment,
+      ])
+    }
   }
 
   /** All reactions as the server has them, after connecting. */

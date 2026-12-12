@@ -700,6 +700,7 @@ describe('editing elements', () => {
       'Colour',
       'Default size',
       'React',
+      'Comments',
       'Lock',
       'Duplicate',
       'Bring to front',
@@ -1962,12 +1963,12 @@ describe('the connection', () => {
         { name: 'Sticky note' },
       ),
     ).not.toBeInTheDocument()
-    // What is left for the selected note is to react to it.
+    // What is left for the selected note is to react to it and comment on it.
     expect(
       within(screen.getByRole('toolbar', { name: 'Selection' }))
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['React'])
+    ).toEqual(['React', 'Comments'])
   })
 
   it('shows "Board not found" when access to the board ends', async () => {
@@ -4851,7 +4852,7 @@ describe('locked elements', () => {
       within(bar)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Unlock', 'Duplicate'])
+    ).toEqual(['Comments', 'Unlock', 'Duplicate'])
     expect(badge('bg')).toHaveAccessibleName('Unlock')
     expect(document.querySelector('[data-handle]')).toBeNull()
 
