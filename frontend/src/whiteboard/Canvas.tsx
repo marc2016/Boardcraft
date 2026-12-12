@@ -17,7 +17,7 @@ import {
   newShape,
   newText,
   placedAt,
-  placeIcon,
+  placeGlyph,
   placeNote,
   placeTodo,
   placeShape,
@@ -1354,8 +1354,8 @@ export function Canvas() {
           if (store.tool === 'note') {
             placeNote(store, point, store.noteColor, snap)
           } else if (store.tool === 'icon') {
-            if (!placeIcon(store, point, snap)) {
-              store.announce('Choose an icon in the picker first')
+            if (!placeGlyph(store, point, snap)) {
+              store.announce('Choose an emoji or an icon in the picker first')
             }
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)

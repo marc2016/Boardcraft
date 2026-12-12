@@ -19,10 +19,10 @@ import {
 } from './board'
 import { icon, shape } from './boardServer'
 import { expect, settled, test } from './fixtures'
-import { distinctColours } from './pixels'
+import { coloursOfPng, distinctColours } from './pixels'
 
 const picker = (page: Page) =>
-  page.getByRole('group', { name: 'Icon', exact: true })
+  page.getByRole('group', { name: 'Emoji and icons', exact: true })
 const search = (page: Page) =>
   picker(page).getByRole('combobox', { name: 'Search icons' })
 const option = (page: Page, name: string) =>
@@ -30,30 +30,11 @@ const option = (page: Page, name: string) =>
     .getByRole('listbox', { name: 'Icons' })
     .getByRole('option', { name, exact: true })
 
-/** The colours of a PNG file, decoded in a page of its own. */
-async function coloursOfPng(page: Page, bytes: Buffer) {
-  const decoder = await page.context().newPage()
-  try {
-    return await decoder.evaluate(async (png) => {
-      const image = new Image()
-      image.src = `data:image/png;base64,${png}`
-      await image.decode()
-      const canvas = document.createElement('canvas')
-      canvas.width = image.width
-      canvas.height = image.height
-      const context = canvas.getContext('2d')!
-      context.drawImage(image, 0, 0)
-      const data = context.getImageData(0, 0, image.width, image.height).data
-      const seen = new Set<number>()
-      for (let i = 0; i < data.length; i += 4) {
-        seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
-      }
-      return [...seen].map((c) => [c >> 16, (c >> 8) & 255, c & 255])
-    }, bytes.toString('base64'))
-  } finally {
-    await decoder.close()
-  }
-}
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() =>
+    localStorage.setItem('boardcraft.board.emoji', '{"tab":"icon"}'),
+  )
+})
 
 test.describe('icons on the board', () => {
   test('an icon is found by search, placed with a click, and drawn from the app itself', async ({
@@ -236,9 +217,9 @@ test.describe('the icon picker on a narrow screen', () => {
     page,
   }) => {
     await openBoard(page)
-    // On a narrow screen the icon tool is in the menu of the tools that do not fit.
+    // On a narrow screen the tool is in the menu of the tools that do not fit.
     await tool(page, 'More tools').click()
-    await page.getByRole('menuitem', { name: 'Icon' }).click()
+    await page.getByRole('menuitem', { name: 'Emoji and icons' }).click()
     await expect(option(page, 'ab testing')).toBeVisible()
     await settled(page)
 

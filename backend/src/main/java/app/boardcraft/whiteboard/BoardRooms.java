@@ -431,6 +431,9 @@ public class BoardRooms {
             if (!"note".equals(this.elements.typeOf(room.boardId, elementId))) {
                 throw new Refused("invalid_reaction");
             }
+            if (on.booleanValue() && this.reactions.full(room.boardId, elementId, emoji)) {
+                throw new Refused("too_many_reactions");
+            }
             boolean changed = this.reactions.set(room.boardId, elementId, emoji, connection.accountId,
                     on.booleanValue());
             ObjectNode answer = reactions(connection, seq, List.of(this.reactions.of(room.boardId, elementId, emoji)));
