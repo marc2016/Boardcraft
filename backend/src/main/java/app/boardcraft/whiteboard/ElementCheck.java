@@ -76,7 +76,7 @@ final class ElementCheck {
     /** The longest label of a timer. */
     static final int MAX_TIMER_LABEL = 80;
     /** Where a main topic of a mind map lies from its centre. */
-    private static final Set<String> TOPIC_SIDES = Set.of("left", "right");
+    private static final Set<String> TOPIC_SIDES = Set.of("left", "right", "up", "down");
 
     /** The order of a topic among its siblings: any finite number within this range. */
     private static final double MAX_ORDER = 1e15;

@@ -17,6 +17,7 @@ import {
   selectedTopic,
   toggleFold,
 } from './mindmapActions'
+import type { TreeKey } from './mindmap'
 import { isEditable } from './model'
 import type { BoardStore, Tool } from './store'
 
@@ -79,6 +80,16 @@ export function useBoardKeys(store: BoardStore) {
         return
       }
       if (event.altKey) {
+        // Alt+arrow (Option+arrow on a Mac) on a centre adds a main topic that way, instead of going back in history.
+        if (
+          event.key in TREE_KEYS &&
+          !event.shiftKey &&
+          (from === document.body ||
+            from.closest?.('[data-board-canvas]') != null) &&
+          addMainTowards(store, TREE_KEYS[event.key as keyof typeof TREE_KEYS])
+        ) {
+          event.preventDefault()
+        }
         return
       }
       // With one topic of a mind map selected, the keys grow and walk the map.
@@ -198,6 +209,20 @@ const TREE_KEYS = {
   ArrowUp: 'up',
   ArrowDown: 'down',
 } as const
+
+/** Adds a main topic towards `side` if the one selected topic is a centre. Whether it did. */
+function addMainTowards(store: BoardStore, side: TreeKey): boolean {
+  const topic = selectedTopic(store)
+  if (
+    topic === undefined ||
+    !store.canEdit ||
+    store.forest().get(topic.id)?.parent !== undefined
+  ) {
+    return false
+  }
+  addChild(store, topic.id, side)
+  return true
+}
 
 /**
  * The keys for the one selected topic: Tab adds a child, Enter a sibling, F2 and

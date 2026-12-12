@@ -242,7 +242,10 @@ export interface TimerData {
   seconds: number
 }
 
-export type TopicSide = 'left' | 'right'
+/** The direction a branch of a mind map grows in from its centre. */
+export type TopicSide = 'left' | 'right' | 'up' | 'down'
+
+export const TOPIC_SIDES: readonly TopicSide[] = ['right', 'left', 'up', 'down']
 
 /**
  * A topic of a mind map. It names the topic it hangs from in `parent`; the
@@ -258,7 +261,7 @@ export interface TopicData {
   h: number
   text: string
   parent?: string
-  /** Read on main topics only. */
+  /** The direction of its branch from the centre. Read on main topics only. */
   side: TopicSide
   /** The place among its siblings, lower first; equal orders fall back on the id. */
   order: number

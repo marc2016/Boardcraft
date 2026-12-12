@@ -143,6 +143,62 @@ describe('the layout of a mind map', () => {
     )
   })
 
+  it('keeps the places of maps that only grow right and left', () => {
+    const topics = [
+      ...trip(),
+      topic('beach', { parent: 'trip', side: 'right', order: 2, h: 60 }),
+      topic('sand', { parent: 'beach', order: 0, w: 160 }),
+      topic('map', { parent: 'route', order: 0 }),
+      topic('car', { parent: 'route', order: 1, h: 48 }),
+      topic('fuel', { parent: 'car', order: 0 }),
+    ]
+    expect(Object.fromEntries(layoutOf(forestOf(topics), 'trip')))
+      .toMatchInlineSnapshot(`
+        {
+          "beach": {
+            "x": 192,
+            "y": 39,
+          },
+          "car": {
+            "x": -312,
+            "y": 18,
+          },
+          "food": {
+            "x": 192,
+            "y": -35,
+          },
+          "fuel": {
+            "x": -452,
+            "y": 27,
+          },
+          "map": {
+            "x": -312,
+            "y": -22,
+          },
+          "pasta": {
+            "x": 332,
+            "y": -55,
+          },
+          "pizza": {
+            "x": 332,
+            "y": -15,
+          },
+          "route": {
+            "x": -172,
+            "y": 7,
+          },
+          "sand": {
+            "x": 332,
+            "y": 54,
+          },
+          "trip": {
+            "x": 0,
+            "y": 0,
+          },
+        }
+      `)
+  })
+
   it('never lets two shown topics overlap, whatever the map', () => {
     let seed = 7
     const random = () => {
@@ -156,7 +212,9 @@ describe('the layout of a mind map', () => {
         topics.push(
           topic(`t${i}`, {
             parent: parent.id,
-            side: random() < 0.5 ? 'left' : 'right',
+            side: (['left', 'right', 'up', 'down'] as const)[
+              Math.floor(random() * 4)
+            ],
             order: Math.floor(random() * 5),
             w: 40 + Math.floor(random() * 200),
             h: 24 + Math.floor(random() * 60),
@@ -174,6 +232,57 @@ describe('the layout of a mind map', () => {
         }
       }
     }
+  })
+
+  it('puts main topics above and below the centre, children side by side', () => {
+    const topics = [
+      topic('trip', { x: 0, y: 0, w: 120, h: 44 }),
+      topic('food', { parent: 'trip', side: 'down', order: 0 }),
+      topic('pasta', { parent: 'food', order: 0 }),
+      topic('pizza', { parent: 'food', order: 1 }),
+      topic('sky', { parent: 'trip', side: 'up', order: 1 }),
+    ]
+    const shown = laidOut(topics, 'trip')
+    const at = (id: string) => shown.find((one) => one.id === id)!.data
+    expect(at('food').y).toBeGreaterThan(at('trip').y + at('trip').h)
+    expect(at('pasta').y).toBeGreaterThan(at('food').y + at('food').h)
+    expect(at('pasta').y).toBe(at('pizza').y)
+    expect(at('pasta').x + at('pasta').w).toBeLessThan(at('pizza').x)
+    expect(at('sky').y + at('sky').h).toBeLessThan(at('trip').y)
+    // A topic lies in the middle of its children, and the main topics in the middle of the centre.
+    const middle = (id: string) => at(id).x + at(id).w / 2
+    expect(middle('food')).toBeCloseTo(
+      (middle('pasta') + middle('pizza')) / 2,
+      0,
+    )
+    expect(middle('food')).toBeCloseTo(middle('trip'), 0)
+    expect(middle('sky')).toBeCloseTo(middle('trip'), 0)
+  })
+
+  it('keeps branches below clear of tall branches on the right and left', () => {
+    const topics = [
+      topic('trip', { x: 0, y: 0, w: 120, h: 44 }),
+      ...['a', 'b', 'c', 'd', 'e'].map((id, order) =>
+        topic(id, { parent: 'trip', side: 'right', order, h: 40 }),
+      ),
+      ...['f', 'g', 'h', 'i'].map((id, order) =>
+        topic(id, { parent: 'trip', side: 'left', order, h: 40 }),
+      ),
+      topic('down', { parent: 'trip', side: 'down', order: 9 }),
+      ...['j', 'k', 'l', 'm'].map((id, order) =>
+        topic(id, { parent: 'down', order, w: 140 }),
+      ),
+    ]
+    const shown = laidOut(topics, 'trip')
+    for (let i = 0; i < shown.length; i++) {
+      for (let j = i + 1; j < shown.length; j++) {
+        expect(overlap(shown[i].data, shown[j].data)).toBe(false)
+      }
+    }
+    // A narrow branch below stays right under the centre.
+    const narrow = laidOut(topics.slice(0, 11), 'trip')
+    const down = narrow.find((one) => one.id === 'down')!.data
+    expect(down.y).toBe(44 + 48)
   })
 
   it('does not depend on the order the topics come in', () => {
@@ -234,6 +343,16 @@ describe('colours, widths and order', () => {
     expect(sideForNewMain(forestOf(trip()), 'trip')).toBe('left')
     expect(sideForNewMain(forestOf([topic('c')]), 'c')).toBe('right')
   })
+
+  it('never chooses up or down for a new main topic', () => {
+    const topics = [
+      topic('c'),
+      topic('a', { parent: 'c', side: 'up', order: 0 }),
+      topic('b', { parent: 'c', side: 'up', order: 1 }),
+      topic('d', { parent: 'c', side: 'left', order: 2 }),
+    ]
+    expect(sideForNewMain(forestOf(topics), 'c')).toBe('right')
+  })
 })
 
 describe('moving along the tree with the arrow keys', () => {
@@ -258,6 +377,26 @@ describe('moving along the tree with the arrow keys', () => {
     expect(topicTowards(forest, 'pizza', 'up')).toBe('pasta')
     // Main topics on the other side are not siblings for the keys.
     expect(topicTowards(forest, 'food', 'down')).toBe('food')
+  })
+
+  it('walks branches above and below the centre', () => {
+    const topics = [
+      topic('trip', { x: 0, y: 0, w: 120, h: 44 }),
+      topic('food', { parent: 'trip', side: 'down', order: 0 }),
+      topic('pasta', { parent: 'food', order: 0 }),
+      topic('pizza', { parent: 'food', order: 1 }),
+      topic('sky', { parent: 'trip', side: 'up', order: 1 }),
+    ]
+    const below = forestOf(topics)
+    expect(topicTowards(below, 'trip', 'down')).toBe('food')
+    expect(topicTowards(below, 'trip', 'up')).toBe('sky')
+    expect(topicTowards(below, 'food', 'down')).toBe('pasta')
+    expect(topicTowards(below, 'pasta', 'right')).toBe('pizza')
+    expect(topicTowards(below, 'pizza', 'left')).toBe('pasta')
+    expect(topicTowards(below, 'pasta', 'up')).toBe('food')
+    expect(topicTowards(below, 'food', 'up')).toBe('trip')
+    expect(topicTowards(below, 'sky', 'down')).toBe('trip')
+    expect(topicTowards(below, 'food', 'left')).toBe('food')
   })
 
   it('does not go into a folded branch', () => {
