@@ -478,18 +478,32 @@ export class FakeBoardServer {
       }
       case 'todo': {
         if (from.role === 'viewer') {
-          this.send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
           return
         }
         const stored = this.elements.get(message.element as string)
         if (stored === undefined || stored.deleted || stored.type !== 'todo') {
-          this.send(from, { type: 'elements', by, seq: message.seq, elements: [] })
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [],
+          })
           return
         }
         const before = (stored.data as TodoData).entries
         const entries = applyTodoOp(before, message.op as TodoOp)
         if (entries === before) {
-          this.send(from, { type: 'elements', by, seq: message.seq, elements: [stored] })
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [stored],
+          })
           return
         }
         const next = {
@@ -499,7 +513,12 @@ export class FakeBoardServer {
         }
         this.elements.set(stored.id, next)
         this.broadcast({ type: 'elements', by, elements: [next] }, from)
-        this.send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: [next],
+        })
         break
       }
       case 'cursor':

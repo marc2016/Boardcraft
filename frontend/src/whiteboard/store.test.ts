@@ -1452,7 +1452,7 @@ describe('to-do lists', () => {
     expect(entries()).toEqual(['[x] Book room', 'Send invite'])
   })
 
-  it('undo takes back only one\'s own tick', () => {
+  it("undo takes back only one's own tick", () => {
     add(todo('t', ['Book room', 'Send invite']))
     store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
     // Somebody else ticks the second entry.

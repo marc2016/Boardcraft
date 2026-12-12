@@ -46,9 +46,10 @@ describe('a change of one entry', () => {
         }),
       ),
     ).toEqual(['First', 'Book room', '[x] Send invite', 'Order food'])
-    expect(texts(applyTodoOp(entries, { op: 'remove', entry: 'e2' }))).toEqual(
-      ['Book room', 'Order food'],
-    )
+    expect(texts(applyTodoOp(entries, { op: 'remove', entry: 'e2' }))).toEqual([
+      'Book room',
+      'Order food',
+    ])
     expect(
       texts(applyTodoOp(entries, { op: 'move', entry: 'e3', after: null })),
     ).toEqual(['Order food', 'Book room', '[x] Send invite'])
@@ -65,7 +66,11 @@ describe('a change of one entry', () => {
       { op: 'move', entry: 'gone', after: null },
       { op: 'done', entry: 'e2', done: true },
       { op: 'move', entry: 'e1', after: null },
-      { op: 'add', entry: { id: 'e1', text: 'Again', done: false }, after: null },
+      {
+        op: 'add',
+        entry: { id: 'e1', text: 'Again', done: false },
+        after: null,
+      },
     ]
     for (const op of none) {
       expect(applyTodoOp(entries, op)).toBe(entries)
@@ -125,9 +130,7 @@ describe('the layout of a list', () => {
   it('knows where typing starts at a point', () => {
     const list = todo('t', ['a', 'b'])
     const layout = todoLayout(list.data)
-    expect(todoFocusAt(list, { x: 50, y: layout.rows[1].row.y + 2 })).toBe(
-      'e2',
-    )
+    expect(todoFocusAt(list, { x: 50, y: layout.rows[1].row.y + 2 })).toBe('e2')
     expect(todoFocusAt(list, { x: 50, y: 2 })).toBe('title')
   })
 })
