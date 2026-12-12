@@ -128,3 +128,32 @@ describe('the words for the selection', () => {
     )
   })
 })
+
+describe('ink on sticky notes in words', () => {
+  const card = note('card', { text: 'Plan' })
+  const ink = pen('ink', { points: [10, 10, 50, 50], note: 'card' })
+
+  it('reads the note once, without its ink', () => {
+    expect(
+      readingOrder([ink, card], sceneOf(card, ink)).map(
+        (element) => element.id,
+      ),
+    ).toEqual(['card'])
+    // A stroke whose note is gone is read on its own.
+    expect(
+      readingOrder([ink], sceneOf(ink)).map((element) => element.id),
+    ).toEqual(['ink'])
+  })
+
+  it('says that a note has a drawing', () => {
+    expect(describeElement(card, sceneOf(card, ink), new Set(['card']))).toBe(
+      'Yellow sticky note with drawing “Plan”',
+    )
+    expect(describeSelection([card], sceneOf(card), new Set(['card']))).toBe(
+      'Yellow sticky note with drawing “Plan”, selected',
+    )
+    expect(describeElement(card, sceneOf(card))).toBe(
+      'Yellow sticky note “Plan”',
+    )
+  })
+})

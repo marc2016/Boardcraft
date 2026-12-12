@@ -33,8 +33,8 @@
 
 ## 6. Hit testing and selection
 
-- [ ] 6.1 Wrap `elementAt` in the canvas so that a note's ink is hit only inside the note and resolves to the note, unless the note is selected alone; then a click without a drag selects the stroke and a drag still moves the note; verify `BoardScreen.test.tsx` tests for grabbing a note by its ink, selecting one stroke with a second click, and a click on hidden ink selecting nothing
-- [ ] 6.2 Leave a note's ink out of the marquee selection and out of keyboard focus, and describe a note with ink as a note "with drawing" in `reading.ts`; verify tests in `reading.test.ts` and `BoardScreen.test.tsx`
+- [x] 6.1 Wrap `elementAt` in the canvas so that a note's ink is hit only inside the note and resolves to the note, unless the note is selected alone; then a click without a drag selects the stroke and a drag still moves the note; verify `BoardScreen.test.tsx` tests for grabbing a note by its ink, selecting one stroke with a second click, and a click on hidden ink selecting nothing
+- [x] 6.2 Leave a note's ink out of the marquee selection and out of keyboard focus, and describe a note with ink as a note "with drawing" in `reading.ts`; verify tests in `reading.test.ts` and `BoardScreen.test.tsx`
 
 ## 7. Live and integration checks
 

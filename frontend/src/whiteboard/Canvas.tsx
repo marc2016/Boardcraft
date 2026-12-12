@@ -34,11 +34,14 @@ import {
 import { ElementView, NoteInk } from './ElementView'
 import {
   drawGroups,
+  isInk,
+  noteOf,
   setCarrying,
   settled,
   settleStrokes,
   strokeIds,
   withInk,
+  visibleAt,
   withoutCarried,
 } from './ink'
 import {
@@ -370,6 +373,20 @@ export function Canvas() {
   function at(event: { clientX: number; clientY: number }): Point {
     const rect = surface.current!.getBoundingClientRect()
     return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+
+  /** The element under a point as it is drawn. Ink on a note counts as the note, unless the stroke is selected. */
+  function elementUnder(point: Point): BoardElement | undefined {
+    const hit = visibleAt(
+      store.all(),
+      point,
+      HIT_TOLERANCE / store.view.zoom,
+      store.scene,
+    )
+    if (hit === undefined || store.selection.includes(hit.id)) {
+      return hit
+    }
+    return noteOf(hit, store.scene) ?? hit
   }
 
   function boxUnder(point: Point, except?: string): BoardElement | undefined {
@@ -723,12 +740,7 @@ export function Canvas() {
       setMarquee(null)
       store.setBusy(false)
     }
-    const hit = elementAt(
-      store.all(),
-      store.toBoard(at(event)),
-      HIT_TOLERANCE / store.view.zoom,
-      store.scene,
-    )
+    const hit = elementUnder(store.toBoard(at(event)))
     if (hit === undefined) {
       store.select([])
       return
@@ -795,12 +807,25 @@ export function Canvas() {
     if (marker !== undefined) {
       return arrowFromMarker(screen, marker)
     }
-    const hit = elementAt(
+    // Ink on a note means the note. Once the note is selected alone, a click on its
+    // ink selects that stroke, and a drag from there still moves the note.
+    const under = visibleAt(
       store.all(),
       point,
       HIT_TOLERANCE / store.view.zoom,
       store.scene,
     )
+    const inkNote =
+      under !== undefined && !store.selection.includes(under.id)
+        ? noteOf(under, store.scene)
+        : undefined
+    const hit = inkNote ?? under
+    const strokeOfSelectedNote =
+      inkNote !== undefined &&
+      store.selection.length === 1 &&
+      store.selection[0] === inkNote.id
+        ? under!.id
+        : null
     const adding = event.shiftKey || store.multiSelect
     if (hit === undefined) {
       const base = adding ? [...store.selection] : []
@@ -815,11 +840,14 @@ export function Canvas() {
       )
       return { kind: 'none' }
     }
-    let collapse: string | null = null
+    let collapse: string | null = strokeOfSelectedNote
     if (!store.selection.includes(hit.id)) {
       store.select([hit.id])
     } else if (store.selection.length > 1) {
       collapse = hit.id
+    }
+    if (!store.canEdit && strokeOfSelectedNote !== null) {
+      store.select([strokeOfSelectedNote])
     }
     return store.canEdit
       ? {
@@ -1090,9 +1118,14 @@ export function Canvas() {
       case 'marquee': {
         const box = boxFrom(current.start, point)
         setMarquee(box)
+        // The ink of a note comes along with the note; it is not selected on its own.
         const inside = store
           .all()
-          .filter((element) => intersects(boundsOf(element, store.scene), box))
+          .filter(
+            (element) =>
+              !isInk(element, store.scene) &&
+              intersects(boundsOf(element, store.scene), box),
+          )
           .map((element) => element.id)
         store.select([...new Set([...current.base, ...inside])])
         break
@@ -1320,12 +1353,7 @@ export function Canvas() {
    * same element soon enough and close enough: a double tap, which browsers do not all report.
    */
   function doubleTapped(screen: Point, point: Point): boolean {
-    const hit = elementAt(
-      store.all(),
-      point,
-      HIT_TOLERANCE / store.view.zoom,
-      store.scene,
-    )
+    const hit = elementUnder(point)
     const now = performance.now()
     const before = lastTap.current
     if (
@@ -1372,12 +1400,7 @@ export function Canvas() {
     ) {
       return
     }
-    const hit = elementAt(
-      store.all(),
-      store.toBoard(at(event)),
-      HIT_TOLERANCE / store.view.zoom,
-      store.scene,
-    )
+    const hit = elementUnder(store.toBoard(at(event)))
     if (hit !== undefined && hasText(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)

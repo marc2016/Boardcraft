@@ -53,6 +53,14 @@ export function inkByNote(
   return ink
 }
 
+/** The notes with ink on them. */
+export function inkedNotes(
+  elements: readonly BoardElement[],
+  scene: Scene,
+): Set<string> {
+  return new Set(inkByNote(elements, scene).keys())
+}
+
 /** The strokes of one note, in board order. */
 export function inkOf(
   noteId: string,

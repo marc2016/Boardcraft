@@ -51,6 +51,7 @@ import {
   type TextSize,
 } from './model'
 import {
+  inkedNotes,
   setCarrying,
   settleStrokes,
   strokeIds,
@@ -512,7 +513,7 @@ export function moveKeyboardFocus(
   store.setKeyboardFocus(element.id)
   const selected = store.selection.includes(element.id)
   store.announce(
-    `${describeElement(element, store.scene)}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
+    `${describeElement(element, store.scene, inkedNotes(store.all(), store.scene))}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
   )
   return true
 }

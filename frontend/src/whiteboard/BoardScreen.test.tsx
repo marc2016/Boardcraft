@@ -3449,6 +3449,13 @@ describe('ink on sticky notes', () => {
     pointer('pointerUp', last.x, last.y)
   }
 
+  const said = () =>
+    document.querySelector<HTMLElement>('[data-slot="board-announcer"]')!
+  const ringed = () =>
+    document
+      .querySelector('[data-slot="keyboard-focus"]')
+      ?.getAttribute('data-focus-of') ?? null
+
   const strokes = () =>
     boardServer.live().filter((element) => element.type === 'pen')
 
@@ -3581,5 +3588,64 @@ describe('ink on sticky notes', () => {
       ),
     ).not.toBeNull()
     pointer('pointerUp', on(200, 180).x, on(200, 180).y)
+  })
+
+  it('moves the note when it is grabbed by its handwriting', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    drag(on(50, 60), on(150, 60))
+
+    expect(stored('card')?.data).toMatchObject({ x: 100, y: 0 })
+    expect(pointsOf('word')).toEqual([130, 40, 170, 80])
+  })
+
+  it('selects one stroke with a click on it once the note is selected', async () => {
+    await openBoard('owner', card(), word())
+
+    click(on(50, 60).x, on(50, 60).y)
+    click(on(50, 60).x, on(50, 60).y)
+    key('Delete')
+
+    expect(stored('word')).toBeUndefined()
+    expect(stored('card')).toBeDefined()
+  })
+
+  it('selects nothing where ink is hidden outside its note', async () => {
+    // The stroke runs from 30 to 300, the note ends at 200; the board opens with the middle of both in the window.
+    const middle = { x: 151, y: 100 }
+    await openBoard(
+      'owner',
+      card(),
+      pen('long', { points: [30, 100, 300, 100], note: 'card' }),
+    )
+
+    click(on(250, 100, middle).x, on(250, 100, middle).y)
+    key('Delete')
+
+    expect(stored('long')).toBeDefined()
+    expect(stored('card')).toBeDefined()
+  })
+
+  it('selects a note without its ink by a frame, and says the note has a drawing', async () => {
+    await openBoard('owner', card(), word())
+
+    drag(on(-20, -20), on(220, 220))
+
+    expect(said()).toHaveTextContent(
+      'Yellow sticky note with drawing, selected',
+    )
+  })
+
+  it('goes to the note with Tab and not to its ink', async () => {
+    await openBoard('owner', card(), word())
+    act(() => canvas().focus())
+
+    fireEvent.keyDown(canvas(), { key: 'Tab' })
+    expect(ringed()).toBe('card')
+    expect(said()).toHaveTextContent(
+      /^Yellow sticky note with drawing, 1 of 1$/,
+    )
+    expect(fireEvent.keyDown(canvas(), { key: 'Tab' })).toBe(true)
   })
 })
