@@ -54,10 +54,25 @@ the design and the tasks.
 | OpenSpec step                     | What happens to the issue                               |
 | --------------------------------- | ------------------------------------------------------- |
 | Before `openspec-propose`         | Find or create the issue (steps 1 to 3 above)           |
-| `openspec-propose`                | Set `status: in progress`, assign the user, comment with the change name and the branch |
+| `openspec-propose`                | Set `status: in progress`, assign the user, comment with the change name and the branch, add the change to the issue body |
 | Proposal                          | Names the issue as `#<n>` at the top                    |
 | `openspec-apply-change`           | Commits reference `#<n>`                                |
-| `openspec-archive-change` and PR  | The pull request says `Closes #<n>`; the merge closes it |
+| `openspec-archive-change` and PR  | Point the issue body at the archived change; the pull request says `Closes #<n>`; the merge closes it |
 
 One issue is one change. If a proposal turns out to cover several issues, name all of
 them in the proposal and close each in the pull request.
+
+### The change in the issue
+
+The proposal names the issue, and the issue names the change, so that one finds the
+proposal, the design and the tasks from the to-do list. Add this line at the end of the
+issue body when you propose the change:
+
+```markdown
+OpenSpec: [`<change-name>`](https://github.com/marc2016/boardcraft/tree/<branch>/openspec/changes/<change-name>)
+```
+
+When you archive the change, replace the link with the archived folder on `main`:
+`https://github.com/marc2016/boardcraft/tree/main/openspec/changes/archive/<date>-<change-name>`.
+Edit the body with `gh api -X PATCH repos/marc2016/boardcraft/issues/<n> -f body=...`,
+keeping the rest of the body as it is. An issue with several changes gets one line each.

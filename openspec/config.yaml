@@ -34,3 +34,11 @@ schema: spec-driven
 rules:
   proposal:
     - 'Name the GitHub issue this change belongs to as "Issue: #<n>" in the first lines. If there is none yet, create it first as AGENTS.md describes.'
+
+operations:
+  apply:
+    guidance:
+      - 'If the issue body has no "OpenSpec:" line for this change yet, add it as AGENTS.md describes.'
+  archive:
+    guidance:
+      - 'Point the "OpenSpec:" line in the issue body at the archived folder, as AGENTS.md describes.'
