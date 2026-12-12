@@ -1,0 +1,113 @@
+/**
+ * Note inboxes: guests scan the QR code of an inbox and send sticky notes from
+ * their phone, which the server puts into the grid below its header. The
+ * layout here, in units of the board, matches InboxGrid on the server.
+ */
+
+import type { Box } from './geometry'
+import {
+  INBOX_COLOR,
+  INBOX_LABEL,
+  NOTE_SIZE,
+  newId,
+  type InboxElement,
+} from './model'
+
+/** A cell of the landing zone holds one new sticky note. */
+export const INBOX_CELL = NOTE_SIZE
+export const INBOX_GAP = 16
+/** The strip at the top with the label, the state, the buttons and the QR code. */
+export const INBOX_HEADER = 200
+export const INBOX_PADDING = 16
+export const INBOX_QR = 168
+export const INBOX_LABEL_SIZE = 18
+/** The smallest inbox: two cells wide, so that the label has room beside the code, and one row high. */
+export const INBOX_MIN = {
+  w: INBOX_GAP + 2 * (INBOX_CELL + INBOX_GAP),
+  h: INBOX_HEADER + INBOX_CELL + INBOX_GAP,
+}
+/** A new inbox: four cells wide and two rows high. */
+export const INBOX_SIZE = {
+  w: INBOX_GAP + 4 * (INBOX_CELL + INBOX_GAP),
+  h: INBOX_HEADER + 2 * (INBOX_CELL + INBOX_GAP),
+}
+/** How long an inbox can be opened for, in minutes, and what is offered first. */
+export const INBOX_DURATIONS = [30, 120, 1440] as const
+export type InboxDuration = (typeof INBOX_DURATIONS)[number]
+export const DEFAULT_DURATION: InboxDuration = 120
+
+/** An open inbox as the server tells it: its link, and when it closes on its own. */
+export interface OpenInbox {
+  url: string
+  /** In milliseconds of the server's clock. */
+  closesAt: number
+}
+
+export function newInbox(
+  corner: { x: number; y: number },
+  z: number,
+): InboxElement {
+  return {
+    id: newId(),
+    type: 'inbox',
+    z,
+    version: 0,
+    data: { ...corner, ...INBOX_SIZE, label: INBOX_LABEL, color: INBOX_COLOR },
+  }
+}
+
+/** Where the label of an inbox is: the start of its first line, left of the code. */
+export function inboxLabelBox(inbox: InboxElement): Box {
+  const { x, y, w } = inbox.data
+  return {
+    x: x + INBOX_PADDING,
+    y: y + INBOX_PADDING,
+    w: Math.max(w - 3 * INBOX_PADDING - INBOX_QR, 40),
+    h: 28,
+  }
+}
+
+/** Where the QR code of an inbox is drawn. */
+export function qrBox(inbox: InboxElement): Box {
+  const { x, y, w } = inbox.data
+  return {
+    x: x + w - INBOX_PADDING - INBOX_QR,
+    y: y + INBOX_PADDING,
+    w: INBOX_QR,
+    h: INBOX_QR,
+  }
+}
+
+/** The landing zone below the header. */
+export function zoneBox(inbox: InboxElement): Box {
+  const { x, y, w, h } = inbox.data
+  return {
+    x: x + INBOX_GAP / 2,
+    y: y + INBOX_HEADER - INBOX_GAP / 2,
+    w: w - INBOX_GAP,
+    h: h - INBOX_HEADER,
+  }
+}
+
+/** "1 h 52 min left", "12 min left", "less than a minute left". */
+export function timeLeft(closesAt: number, now: number): string {
+  const minutes = Math.ceil((closesAt - now) / 60_000)
+  if (minutes <= 1) {
+    return 'less than a minute left'
+  }
+  if (minutes < 60) {
+    return `${minutes} min left`
+  }
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest === 0 ? `${hours} h left` : `${hours} h ${rest} min left`
+}
+
+/** "30 min", "2 h", "1 day". */
+export function durationName(minutes: InboxDuration): string {
+  return minutes < 60
+    ? `${minutes} min`
+    : minutes < 1440
+      ? `${minutes / 60} h`
+      : '1 day'
+}

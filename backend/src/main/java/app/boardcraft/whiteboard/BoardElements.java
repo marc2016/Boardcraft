@@ -87,6 +87,30 @@ public class BoardElements {
             .orElse(null);
     }
 
+    /** The boxes of the notes on the board that overlap the area. */
+    List<InboxGrid.Box> notesIn(UUID boardId, InboxGrid.Box area) {
+        return this.jdbc.sql("""
+                SELECT (data->>'x')::float8 AS x, (data->>'y')::float8 AS y,
+                       (data->>'w')::float8 AS w, (data->>'h')::float8 AS h
+                FROM board_elements
+                WHERE board_id = ? AND type = 'note' AND NOT deleted
+                    AND (data->>'x')::float8 < ? AND (data->>'x')::float8 + (data->>'w')::float8 > ?
+                    AND (data->>'y')::float8 < ? AND (data->>'y')::float8 + (data->>'h')::float8 > ?
+                """)
+            .params(boardId, area.x() + area.w(), area.x(), area.y() + area.h(), area.y())
+            .query((rs, row) -> new InboxGrid.Box(rs.getDouble("x"), rs.getDouble("y"), rs.getDouble("w"),
+                    rs.getDouble("h")))
+            .list();
+    }
+
+    /** The highest place in the order of the board, or 0 for an empty board. */
+    double topZ(UUID boardId) {
+        return this.jdbc.sql("SELECT coalesce(max(z), 0) FROM board_elements WHERE board_id = ? AND NOT deleted")
+            .param(boardId)
+            .query(Double.class)
+            .single();
+    }
+
     /** Those of the elements that are notes on the board. */
     Set<UUID> notesOf(UUID boardId, Collection<UUID> ids) {
         if (ids.isEmpty()) {

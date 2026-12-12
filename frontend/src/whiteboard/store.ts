@@ -18,6 +18,7 @@ import { ServerClock } from '@/timer/serverClock'
 import type { ElementTimer } from '@/timer/elementTimer'
 
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
+import type { OpenInbox } from './inbox'
 import {
   inOrder,
   isQuickReaction,
@@ -70,6 +71,7 @@ export type Tool =
   | 'mindmap'
   | 'parking'
   | 'todo'
+  | 'inbox'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -295,6 +297,8 @@ export class BoardStore {
   timerSettingsFor: string | null = null
   /** How the timer elements run, by element, as the server sent it last. A timer that was reset has none. */
   elementTimers: ReadonlyMap<string, ElementTimer> = new Map()
+  /** The note inboxes that are open for guests, by element, as the server sent it last. */
+  inboxes: ReadonlyMap<string, OpenInbox> = new Map()
   /** The runs of timer elements that were seen running here: only their end is heard. */
   private elementRunsSeen = new Set<string>()
   /** The runs of timer elements whose end was signalled here. */
@@ -886,6 +890,12 @@ export class BoardStore {
     }
     if (this.keyboardFocus === id) {
       this.keyboardFocus = null
+    }
+    // A deleted inbox is closed; one brought back stays closed.
+    if (this.inboxes.has(id)) {
+      const inboxes = new Map(this.inboxes)
+      inboxes.delete(id)
+      this.inboxes = inboxes
     }
     // The server forgets how a deleted timer ran; one brought back shows its set time.
     if (this.elementTimers.has(id)) {
@@ -1521,6 +1531,33 @@ export class BoardStore {
     } else {
       this.reactions.set(element, known)
     }
+  }
+
+  // ---- Note inboxes ------------------------------------------------------------------
+
+  /** The link of an open inbox and when it closes, or null while it is closed. */
+  inboxOf(element: string): OpenInbox | null {
+    return this.inboxes.get(element) ?? null
+  }
+
+  /** The server sent every open inbox of the board, on joining. */
+  setInboxes(inboxes: readonly ({ element: string } & OpenInbox)[]) {
+    this.inboxes = new Map(
+      inboxes.map(({ element, url, closesAt }) => [element, { url, closesAt }]),
+    )
+    this.notify()
+  }
+
+  /** The server sent that an inbox opened, with its link, or closed for null. */
+  setInbox(element: string, open: OpenInbox | null) {
+    const next = new Map(this.inboxes)
+    if (open === null) {
+      next.delete(element)
+    } else {
+      next.set(element, open)
+    }
+    this.inboxes = next
+    this.notify()
   }
 
   // ---- Parking lots ------------------------------------------------------------------

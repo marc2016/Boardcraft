@@ -144,6 +144,8 @@ export interface NoteData {
   h: number
   color: NoteColor
   text: string
+  /** The name of the guest who sent the note from a note inbox, if they gave one. */
+  guest?: string
 }
 
 export interface ShapeData {
@@ -278,6 +280,21 @@ export interface ParkingData {
   w: number
   h: number
   /** One line, such as "Done". */
+  label: string
+  color: ShapeColor
+}
+
+/**
+ * A note inbox: guests scan its QR code and send sticky notes from their phone,
+ * which land in the grid below its header. Whether it is open, and its link,
+ * are not part of the element; the store keeps them apart.
+ */
+export interface InboxData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line, such as "Add your notes". */
   label: string
   color: ShapeColor
 }
@@ -458,6 +475,7 @@ export type TimerElement = Common & { type: 'timer'; data: TimerData }
 export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
+export type InboxElement = Common & { type: 'inbox'; data: InboxData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -471,6 +489,7 @@ export type BoardElement =
   | TopicElement
   | ParkingElement
   | TodoElement
+  | InboxElement
 export type ElementType = BoardElement['type']
 
 /** Elements that carry text. */
@@ -492,9 +511,18 @@ export function isTopic(
   return element?.type === 'topic'
 }
 
-/** Elements whose words are typed in place: text boxes, and the label of a parking lot. */
+/** Elements with a one-line label that is typed in place: parking lots and note inboxes. */
+export type LabelledElement = ParkingElement | InboxElement
+
+export function isLabelled(
+  element: BoardElement | undefined,
+): element is LabelledElement {
+  return element?.type === 'parking' || element?.type === 'inbox'
+}
+
+/** Elements whose words are typed in place: text boxes, and the label of a parking lot or an inbox. */
 export function isEditable(element: BoardElement): boolean {
-  return hasText(element) || element.type === 'parking'
+  return hasText(element) || isLabelled(element)
 }
 
 /** Elements that are square and carry no text: icons and emoji. */
@@ -594,6 +622,7 @@ export function colorsFor(type: ElementType): readonly string[] {
     : type === 'shape' ||
         type === 'icon' ||
         type === 'parking' ||
+        type === 'inbox' ||
         type === 'timer' ||
         type === 'topic'
       ? Object.keys(SHAPE_COLORS)
@@ -609,6 +638,13 @@ export const PARKING_MIN = { w: 160, h: 96 }
 export const PARKING_LABEL_MAX = 80
 export const PARKING_LABEL = 'Done'
 export const PARKING_COLOR: ShapeColor = 'green'
+
+/** The longest label of a note inbox. */
+export const INBOX_LABEL_MAX = 80
+export const INBOX_LABEL = 'Add your notes'
+export const INBOX_COLOR: ShapeColor = 'blue'
+/** The longest name a guest signs a note with. */
+export const GUEST_NAME_MAX = 40
 
 /** Somebody parked in a lot. */
 export interface Parked {
