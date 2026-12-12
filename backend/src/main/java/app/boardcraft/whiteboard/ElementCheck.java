@@ -21,6 +21,14 @@ final class ElementCheck {
 
     static final int MAX_FILE_NAME = 255;
 
+    /** The longest label of a parking lot. */
+    static final int MAX_PARKING_LABEL = 80;
+
+    /** The smallest parking lot: room for its label, its count and one row of cursors. */
+    static final double MIN_PARKING_WIDTH = 160;
+
+    static final double MIN_PARKING_HEIGHT = 96;
+
     /** Elements live on a board of this half-width around its origin. */
     private static final double MAX_COORDINATE = 10_000_000;
 
@@ -86,6 +94,7 @@ final class ElementCheck {
             case "line" -> line(data);
             case "icon" -> icon(data);
             case "image" -> image(data);
+            case "parking" -> parking(data);
             default -> throw invalid();
         };
         JsonNode restore = element.get("restore");
@@ -160,6 +169,25 @@ final class ElementCheck {
         ObjectNode clean = box(data);
         clean.put("image", id(data.get("image")).toString());
         clean.put("name", string(data.get("name"), MAX_FILE_NAME));
+        return clean;
+    }
+
+    /**
+     * A parking lot: its box, at least {@link #MIN_PARKING_WIDTH} by
+     * {@link #MIN_PARKING_HEIGHT}, a one-line label and a shape colour. Who is
+     * parked in it is not part of the element; see {@link ElementParkings}.
+     */
+    private static ObjectNode parking(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_PARKING_WIDTH || clean.get("h").doubleValue() < MIN_PARKING_HEIGHT) {
+            throw invalid();
+        }
+        String label = string(data.get("label"), MAX_PARKING_LABEL);
+        if (label.indexOf('\n') >= 0 || label.indexOf('\r') >= 0) {
+            throw invalid();
+        }
+        clean.put("label", label);
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
     }
 

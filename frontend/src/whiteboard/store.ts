@@ -23,6 +23,7 @@ import {
   type Background,
   type BoardElement,
   type NoteColor,
+  type Parked,
   type Reaction,
   type Reactor,
   type ShapeColor,
@@ -44,7 +45,15 @@ import {
 } from './snapping'
 
 export type Tool =
-  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow' | 'icon'
+  | 'select'
+  | 'hand'
+  | 'note'
+  | 'shape'
+  | 'text'
+  | 'pen'
+  | 'arrow'
+  | 'icon'
+  | 'parking'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -128,10 +137,26 @@ export interface ReactionChip {
   mine: boolean
 }
 
+/** The person's own parking that is on its way to the server, which wins over what the server says. */
+export interface OwnParking {
+  element: string
+  on: boolean
+}
+
+/** How many of the people on the board are parked in a lot. */
+export interface LotCount {
+  done: number
+  total: number
+}
+
 /** Told about every local change to an element, so that it can be sent. */
 export interface ChangeListener {
   /** The person gave a reaction or took it back. */
   reacted?(element: string, emoji: Reaction, on: boolean): void
+  /** The person parked their cursor in a lot (`on`) or took it out. */
+  parked?(element: string, on: boolean): void
+  /** The person took everybody out of a lot. */
+  unparkedAll?(element: string): void
   changed(id: string, restore: boolean): void
   /** A step is complete: what is waiting should go out now. */
   committed(): void
@@ -149,6 +174,8 @@ export class BoardStore {
   private redoStack: HistoryEntry[] = []
   /** Per note and emoji, the people who gave it, the first first. */
   private reactions = new Map<string, Map<Reaction, readonly Reactor[]>>()
+  /** Per parking lot, the people parked in it, the first first. Lots without anybody are missing. */
+  private parkings = new Map<string, readonly Parked[]>()
   /** New notes that were duplicated from another, until they are sent. */
   private copies = new Map<string, string>()
   /** The open step: the state of every touched element before the step. */
@@ -1121,6 +1148,130 @@ export class BoardStore {
       this.reactions.delete(element)
     } else {
       this.reactions.set(element, known)
+    }
+  }
+
+  // ---- Parking lots ------------------------------------------------------------------
+
+  /** The people parked in a lot, the first first. */
+  parkedIn(id: string): readonly Parked[] {
+    return this.parkings.get(id) ?? []
+  }
+
+  /** The lot the person is parked in, or null. */
+  get myLot(): string | null {
+    const me = this.me?.accountId
+    for (const [lot, people] of this.parkings) {
+      if (people.some((person) => person.accountId === me)) {
+        return lot
+      }
+    }
+    return null
+  }
+
+  /** The person on the board with this account, the first of their tabs, or undefined if they are away. */
+  present(accountId: string): Person | undefined {
+    return this.people.find((person) => person.accountId === accountId)
+  }
+
+  /** How many different people are on the board, and how many of them are parked in the lot. */
+  lotCount(id: string): LotCount {
+    const here = new Set(this.people.map((person) => person.accountId))
+    const done = this.parkedIn(id).filter((person) =>
+      here.has(person.accountId),
+    ).length
+    return { done, total: here.size }
+  }
+
+  /**
+   * The person parks their cursor in a lot, which takes it out of any other
+   * lot, or takes it out again. Every role may; it is no step in the history.
+   */
+  park(element: string, on: boolean) {
+    const me = this.me
+    if (
+      me === null ||
+      this.elements.get(element)?.type !== 'parking' ||
+      (this.myLot === element) === on
+    ) {
+      return
+    }
+    this.placeOwnParking({ element, on })
+    this.listener?.parked?.(element, on)
+    this.notify()
+  }
+
+  /** Editors and the owner take everybody out of a lot. It is no step in the history. */
+  unparkAll(element: string) {
+    if (
+      !this.canEdit ||
+      this.elements.get(element)?.type !== 'parking' ||
+      this.parkedIn(element).length === 0
+    ) {
+      return
+    }
+    this.parkings.delete(element)
+    this.listener?.unparkedAll?.(element)
+    this.notify()
+  }
+
+  /** Every lot as the server has it, after connecting; `own` is the person's parking on its way. */
+  resetParkings(
+    lots: readonly { element: string; people: readonly Parked[] }[],
+    own?: OwnParking,
+  ) {
+    this.parkings = new Map()
+    for (const lot of lots) {
+      this.putParking(lot.element, lot.people)
+    }
+    if (own !== undefined) {
+      this.placeOwnParking(own)
+    }
+    this.notify()
+  }
+
+  /**
+   * The people in one lot, as the server has them. With `own`, the person's
+   * parking is still on its way: it is shown as it will be, whatever the list says.
+   */
+  applyParking(element: string, people: readonly Parked[], own?: OwnParking) {
+    const me = this.me
+    let next = people
+    if (own !== undefined && me !== null) {
+      next = people.filter((person) => person.accountId !== me.accountId)
+      if (own.on && own.element === element) {
+        next = [...next, { accountId: me.accountId, name: me.name }]
+      }
+    }
+    this.putParking(element, next)
+    this.notify()
+  }
+
+  /** Shows the person parked in a lot and in no other, or in none. */
+  private placeOwnParking(own: OwnParking) {
+    const me = this.me
+    if (me === null) {
+      return
+    }
+    for (const [lot, people] of [...this.parkings]) {
+      this.putParking(
+        lot,
+        people.filter((person) => person.accountId !== me.accountId),
+      )
+    }
+    if (own.on) {
+      this.putParking(own.element, [
+        ...this.parkedIn(own.element),
+        { accountId: me.accountId, name: me.name },
+      ])
+    }
+  }
+
+  private putParking(element: string, people: readonly Parked[]) {
+    if (people.length === 0) {
+      this.parkings.delete(element)
+    } else {
+      this.parkings.set(element, people)
     }
   }
 

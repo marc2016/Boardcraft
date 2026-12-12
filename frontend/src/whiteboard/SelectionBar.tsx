@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import {
+  mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
   mdiContentDuplicate,
@@ -37,6 +38,7 @@ import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
 import { HeadPicker, LinePicker } from './LineOptions'
+import { selectedLot } from './parking'
 import { toggleReaction } from './reactions'
 import type { BoardStore } from './store'
 import {
@@ -134,6 +136,7 @@ export function SelectionBar() {
   const lines = selected.filter((element) => element.type === 'line')
   const texts = selected.filter((element) => element.type === 'text')
   const icons = selected.filter((element) => element.type === 'icon')
+  const lot = selectedLot(store)
 
   return (
     <Island
@@ -211,6 +214,14 @@ export function SelectionBar() {
         />
       )}
       {note !== null && <ReactMenu store={store} note={note.id} />}
+      {lot !== null && (
+        <IconButton
+          icon={mdiAccountMultipleRemoveOutline}
+          name="Unpark all"
+          disabled={store.parkedIn(lot.id).length === 0}
+          onClick={() => store.unparkAll(lot.id)}
+        />
+      )}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       <IconButton

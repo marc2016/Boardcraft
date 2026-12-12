@@ -293,6 +293,25 @@ class ElementCheckTests {
         refused("image", "{'x':1,'y':2,'w':0,'h':240,'image':'" + ID + "','name':'photo.png'}");
     }
 
+    @Test
+    void keepsAParkingLotsBoxLabelAndColour() {
+        Incoming lot = check("parking", "{'x':1,'y':2,'w':320,'h':200,'label':'Done','color':'green','extra':1}");
+
+        assertThat(lot.data().toString())
+            .isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":320.0,\"h\":200.0,\"label\":\"Done\",\"color\":\"green\"}");
+        assertThat(lot.copyOf()).isNull();
+    }
+
+    @Test
+    void refusesAParkingLotThatIsTooSmallOrHasABadLabelOrColour() {
+        refused("parking", "{'x':0,'y':0,'w':159,'h':200,'label':'Done','color':'green'}");
+        refused("parking", "{'x':0,'y':0,'w':320,'h':95,'label':'Done','color':'green'}");
+        refused("parking", "{'x':0,'y':0,'w':320,'h':200,'label':'" + "x".repeat(81) + "','color':'green'}");
+        refused("parking", "{'x':0,'y':0,'w':320,'h':200,'label':'Two\\nlines','color':'green'}");
+        refused("parking", "{'x':0,'y':0,'w':320,'h':200,'color':'green'}");
+        refused("parking", "{'x':0,'y':0,'w':320,'h':200,'label':'Done','color':'yellowish'}");
+    }
+
     private static Incoming check(String type, String data) {
         return ElementCheck.check(element(type, data));
     }

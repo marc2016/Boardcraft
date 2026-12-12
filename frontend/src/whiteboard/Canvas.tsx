@@ -18,6 +18,7 @@ import {
   newText,
   placedAt,
   placeIcon,
+  placeParking,
   placeNote,
   placeShape,
 } from './actions'
@@ -63,7 +64,7 @@ import {
   type Scene,
 } from './geometry'
 import {
-  hasText,
+  isEditable,
   inOrder,
   isAttachable,
   MIN_SIZE,
@@ -80,6 +81,7 @@ import {
   type Side,
 } from './model'
 import { Motion, type ExitVariant } from './motion'
+import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -914,6 +916,7 @@ export function Canvas() {
         case 'note':
         case 'text':
         case 'icon':
+        case 'parking':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -1323,6 +1326,8 @@ export function Canvas() {
             if (!placeIcon(store, point, snap)) {
               store.announce('Choose an icon in the picker first')
             }
+          } else if (store.tool === 'parking') {
+            placeParking(store, point, snap)
           } else if (store.tool === 'text') {
             const text = newText(point, store.top(), snap)
             store.startEditing(text.id, text)
@@ -1358,7 +1363,7 @@ export function Canvas() {
     const before = lastTap.current
     if (
       hit !== undefined &&
-      hasText(hit) &&
+      isEditable(hit) &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -1401,7 +1406,7 @@ export function Canvas() {
       return
     }
     const hit = elementUnder(store.toBoard(at(event)))
-    if (hit !== undefined && hasText(hit)) {
+    if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
     }
@@ -1730,6 +1735,7 @@ export function Canvas() {
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <ReactionChips />
+      <ParkingLots />
       <RemoteCursors />
     </div>
   )

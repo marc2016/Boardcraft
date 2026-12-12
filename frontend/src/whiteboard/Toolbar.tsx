@@ -21,6 +21,7 @@ import {
   mdiRhombusOutline,
   mdiShapeOutline,
   mdiStarFourPointsOutline,
+  mdiParking,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -70,6 +71,7 @@ const TOOLS: readonly {
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
   { tool: 'icon', name: 'Icon', shortcut: 'I', icon: mdiStarFourPointsOutline },
+  { tool: 'parking', name: 'Parking lot', shortcut: 'L', icon: mdiParking },
 ]
 
 /** The picker and its list of icons are loaded when the icon tool is chosen first. */

@@ -7,6 +7,7 @@
 import {
   isAttachable,
   MIN_SIZE,
+  PARKING_MIN,
   routeOf,
   TEXT_SIZES,
   type BoardElement,
@@ -111,6 +112,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'shape':
     case 'icon':
     case 'image':
+    case 'parking':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -666,6 +668,7 @@ export function hits(
     case 'text':
     case 'icon':
     case 'image':
+    case 'parking':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
       const { points, width } = element.data
@@ -724,6 +727,7 @@ export function moved<T extends BoardElement>(
     case 'text':
     case 'icon':
     case 'image':
+    case 'parking':
       return {
         ...element,
         data: {
@@ -819,6 +823,18 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE),
           h: Math.max(neat(element.data.h * scaleY), MIN_SIZE),
+        },
+      }
+    case 'parking':
+      // A lot keeps room for its label, its count and a row of cursors.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), PARKING_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), PARKING_MIN.h),
         },
       }
     case 'text':

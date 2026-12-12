@@ -97,6 +97,12 @@ function name(element: BoardElement, longest: number): string {
       return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'parking':
+      return withText(
+        `${COLOR_NAMES[element.data.color]} parking lot`,
+        element.data.label,
+        longest,
+      )
   }
 }
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { icon, line, note, pen, shape, text } from '@/test/elements'
+import { icon, line, note, parking, pen, shape, text } from '@/test/elements'
 
 import {
   alignSelection,
@@ -842,6 +842,113 @@ describe('reactions', () => {
     const blank = blankCopy(note('a'), 9)
     expect(store.takeCopyOf(blank.id)).toBeUndefined()
     expect(store.reactionsOf(blank.id)).toEqual([])
+  })
+})
+
+describe('parking lots', () => {
+  const ADA = { id: 'c1', accountId: 'ada', name: 'Ada', color: 0 }
+  const GRACE = { accountId: 'grace', name: 'Grace' }
+  const ADA_PARKED = { accountId: 'ada', name: 'Ada' }
+  let parked: { element: string; on: boolean }[]
+  let emptied: string[]
+
+  beforeEach(() => {
+    parked = []
+    emptied = []
+    listener.parked = (element, on) => parked.push({ element, on })
+    listener.unparkedAll = (element) => emptied.push(element)
+    store.setPeople(ADA, [])
+    add(parking('p'), parking('q'), note('n'))
+  })
+
+  it('park and unpark the person, and send it, without a step in the history', () => {
+    store.applyParking('p', [GRACE])
+    store.park('p', true)
+    expect(store.parkedIn('p')).toEqual([GRACE, ADA_PARKED])
+    expect(store.myLot).toBe('p')
+    store.park('p', false)
+    expect(store.parkedIn('p')).toEqual([GRACE])
+    expect(store.myLot).toBeNull()
+    expect(parked).toEqual([
+      { element: 'p', on: true },
+      { element: 'p', on: false },
+    ])
+    // Placing the lots was a step; parking was none.
+    store.undo()
+    expect(store.get('p')).toBeUndefined()
+    expect(store.canUndo).toBe(false)
+  })
+
+  it('keep the person in one lot only', () => {
+    store.park('p', true)
+    store.park('q', true)
+    expect(store.parkedIn('p')).toEqual([])
+    expect(store.parkedIn('q')).toEqual([ADA_PARKED])
+  })
+
+  it('are only lots, and parking twice sends once', () => {
+    store.park('n', true)
+    store.park('nothing', true)
+    store.park('p', true)
+    store.park('p', true)
+    store.park('q', false)
+    expect(parked).toEqual([{ element: 'p', on: true }])
+  })
+
+  it('let viewers park, but not empty a lot', () => {
+    store.applyParking('p', [GRACE])
+    store.setRole('viewer')
+    store.park('p', true)
+    expect(store.myLot).toBe('p')
+    store.unparkAll('p')
+    expect(emptied).toEqual([])
+    expect(store.parkedIn('p')).toHaveLength(2)
+  })
+
+  it('are emptied by editors, one lot at a time', () => {
+    store.applyParking('p', [GRACE])
+    store.applyParking('q', [{ accountId: 'linus', name: 'Linus' }])
+    store.unparkAll('p')
+    expect(store.parkedIn('p')).toEqual([])
+    expect(store.parkedIn('q')).toHaveLength(1)
+    expect(emptied).toEqual(['p'])
+    store.unparkAll('p')
+    expect(emptied).toEqual(['p'])
+  })
+
+  it('keep the own parking that is on its way', () => {
+    store.applyParking('p', [GRACE], { element: 'p', on: true })
+    expect(store.myLot).toBe('p')
+    store.applyParking('p', [GRACE, ADA_PARKED], { element: 'p', on: false })
+    expect(store.myLot).toBeNull()
+    store.resetParkings([{ element: 'q', people: [ADA_PARKED] }], {
+      element: 'p',
+      on: true,
+    })
+    expect(store.parkedIn('q')).toEqual([])
+    expect(store.parkedIn('p')).toEqual([ADA_PARKED])
+  })
+
+  it('count the different people on the board', () => {
+    store.setPeople(ADA, [
+      { id: 'c2', accountId: 'ada', name: 'Ada', color: 0 },
+      { id: 'c3', accountId: 'grace', name: 'Grace', color: 1 },
+      { id: 'c4', accountId: 'linus', name: 'Linus', color: 2 },
+    ])
+    store.applyParking('p', [GRACE, { accountId: 'away', name: 'Away' }])
+    expect(store.lotCount('p')).toEqual({ done: 1, total: 3 })
+    store.park('p', true)
+    expect(store.lotCount('p')).toEqual({ done: 2, total: 3 })
+    store.personLeft('c3')
+    expect(store.lotCount('p')).toEqual({ done: 1, total: 2 })
+  })
+
+  it('do not go with a duplicate', () => {
+    store.applyParking('p', [GRACE])
+    store.select(['p'])
+    duplicateSelection(store)
+    expect(store.selection[0]).not.toBe('p')
+    expect(store.parkedIn(store.selection[0])).toEqual([])
   })
 })
 

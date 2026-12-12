@@ -60,6 +60,8 @@ export class FakeBoardServer {
   readonly elements = new Map<string, Stored>()
   /** Per note, per emoji, who gave it, the first first. */
   readonly reactions = new Map<string, Map<string, Reactor[]>>()
+  /** Per parking lot, who is parked in it, the first first. */
+  readonly parkings = new Map<string, Reactor[]>()
   readonly sockets: FakeSocket[] = []
   name = 'Sprint planning'
   background: Background = 'grid'
@@ -136,6 +138,7 @@ export class FakeBoardServer {
         elements: this.live(),
         people: this.sockets.map((other) => other.person),
         reactions: this.reactionsOf(this.live().map((element) => element.id)),
+        parkings: this.parkingsOf(this.live().map((element) => element.id)),
         now: this.now(),
         timer: this.timer,
       })
@@ -159,6 +162,52 @@ export class FakeBoardServer {
       by: 'somebody',
       reactions: [{ element, emoji, people: known.get(emoji) }],
     })
+  }
+
+  /** Parks somebody else in a lot, as they would, and tells everybody. */
+  park(element: string, person: Reactor) {
+    const changed = this.placeParking(element, person)
+    this.broadcast({
+      type: 'parking',
+      by: 'somebody',
+      lots: changed.map((lot) => ({
+        element: lot,
+        people: this.parkings.get(lot) ?? [],
+      })),
+    })
+  }
+
+  /** Lots of these elements that have somebody in them. */
+  parkingsOf(elements: readonly string[]) {
+    return elements.flatMap((element) => {
+      const people = this.parkings.get(element) ?? []
+      return people.length > 0 ? [{ element, people }] : []
+    })
+  }
+
+  /** Puts the person into the lot and out of every other; returns the lots that changed. */
+  private placeParking(element: string | null, person: Reactor): string[] {
+    const changed: string[] = []
+    for (const [lot, people] of this.parkings) {
+      if (
+        lot !== element &&
+        people.some((p) => p.accountId === person.accountId)
+      ) {
+        this.parkings.set(
+          lot,
+          people.filter((p) => p.accountId !== person.accountId),
+        )
+        changed.push(lot)
+      }
+    }
+    if (element !== null) {
+      const people = this.parkings.get(element) ?? []
+      if (!people.some((p) => p.accountId === person.accountId)) {
+        this.parkings.set(element, [...people, person])
+        changed.push(element)
+      }
+    }
+    return changed
   }
 
   reactionsOf(elements: readonly string[]) {
@@ -450,6 +499,61 @@ export class FakeBoardServer {
         const reactions = [{ element, emoji, people: known.get(emoji) }]
         this.broadcast({ type: 'reactions', by, reactions }, from)
         this.send(from, { type: 'reactions', by, seq: message.seq, reactions })
+        break
+      }
+      case 'park':
+      case 'unpark-all': {
+        const element = message.element as string
+        const stored = this.elements.get(element)
+        if (stored === undefined || stored.deleted) {
+          this.send(from, {
+            type: 'parking',
+            by,
+            seq: message.seq,
+            lots: [{ element, people: [] }],
+          })
+          return
+        }
+        if (
+          stored.type !== 'parking' ||
+          (message.type === 'unpark-all' && from.role === 'viewer')
+        ) {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: stored.type !== 'parking' ? 'invalid_parking' : 'forbidden',
+          })
+          return
+        }
+        const person = {
+          accountId: from.person!.accountId,
+          name: from.person!.name,
+        }
+        let changed: string[]
+        if (message.type === 'unpark-all') {
+          changed =
+            (this.parkings.get(element) ?? []).length > 0 ? [element] : []
+          this.parkings.delete(element)
+        } else if (message.on) {
+          changed = this.placeParking(element, person)
+        } else {
+          const people = this.parkings.get(element) ?? []
+          changed = people.some((p) => p.accountId === person.accountId)
+            ? [element]
+            : []
+          this.parkings.set(
+            element,
+            people.filter((p) => p.accountId !== person.accountId),
+          )
+        }
+        const lots = (changed.length > 0 ? changed : [element]).map((lot) => ({
+          element: lot,
+          people: this.parkings.get(lot) ?? [],
+        }))
+        if (changed.length > 0) {
+          this.broadcast({ type: 'parking', by, lots }, from)
+        }
+        this.send(from, { type: 'parking', by, seq: message.seq, lots })
         break
       }
       case 'cursor':
