@@ -311,6 +311,28 @@ async function pressAndMove(page: Page, from: Point, to: Point) {
 
 const paper = (locator: Locator) => locator.locator('.note-paper')
 
+/** The transforms and filters on the parts of a note's folded corner. */
+const foldEffects = (note: Locator) =>
+  note.locator('.note-fold').evaluate((fold) =>
+    [fold, ...fold.querySelectorAll('*')].flatMap((part) => {
+      const style = getComputedStyle(part)
+      return [style.transform, style.filter].filter((value) => value !== 'none')
+    }),
+  )
+
+/** How far, in board units, the lifted corner's fold line ends from the paper's bottom-right corner. */
+const cornerGap = (note: Locator) =>
+  note.evaluate((group) => {
+    const box = (selector: string) =>
+      group.querySelector<SVGGraphicsElement>(selector)!.getBBox()
+    const paper = box('.note-paper')
+    const flap = box('.note-fold-lifted .note-fold-back')
+    return Math.max(
+      Math.abs(flap.x + flap.width - (paper.x + paper.width)),
+      Math.abs(flap.y + flap.height - (paper.y + paper.height)),
+    )
+  })
+
 test.describe('sticky notes move like paper', () => {
   test('a placed note pops in and is ready for typing at once', async ({
     page,
@@ -350,7 +372,7 @@ test.describe('sticky notes move like paper', () => {
     await openBoard(page)
     const theNote = elements(page, 'note')
     const paperBox = await boxOf(paper(theNote))
-    const flap = theNote.locator('.note-fold-back')
+    const flap = theNote.locator('.note-fold-flat .note-fold-back')
 
     await expect(flap).toHaveAttribute('fill', NOTE_BACK_COLORS.pink)
     const flapBox = await boxOf(flap)
@@ -384,24 +406,30 @@ test.describe('sticky notes move like paper', () => {
     expect(await css(theNote.locator('.note-shadow'), 'filter')).toContain(
       'blur',
     )
-    // The folded corner lifts off the paper and its shadow softens.
+    // The folded corner stands up: the lifted corner shows instead of the flat one.
     await expect
-      .poll(async () => css(theNote.locator('.note-fold-back'), 'transform'))
-      .not.toBe('none')
-    expect(await css(theNote.locator('.note-fold-shadow'), 'filter')).toContain(
-      'blur',
-    )
+      .poll(async () => css(theNote.locator('.note-fold-lifted'), 'opacity'))
+      .toBe('1')
+    expect(await css(theNote.locator('.note-fold-flat'), 'opacity')).toBe('0')
+    // Only opacity: no transform and no filter on the corner, which lag behind in WebKit.
+    expect(await foldEffects(theNote)).toEqual([])
+    // It stays in the note's corner while the note moves.
+    await page.mouse.move(from.x + 260, from.y + 80, { steps: 4 })
+    await expect.poll(async () => cornerGap(theNote)).toBeLessThan(0.5)
 
     await page.mouse.up()
 
     await expect(theNote).not.toHaveAttribute('data-lifted')
     await expect.poll(async () => css(theNote, 'transform')).toBe('none')
     await expect
-      .poll(async () => css(theNote.locator('.note-fold-back'), 'transform'))
-      .toBe('none')
+      .poll(async () => css(theNote.locator('.note-fold-flat'), 'opacity'))
+      .toBe('1')
+    await expect
+      .poll(async () => css(theNote.locator('.note-fold-lifted'), 'opacity'))
+      .toBe('0')
     // Where it was let go, give or take the snapping to the grid.
     const settled = (await centreOf(paper(theNote))).x
-    expect(Math.abs(settled - (from.x + 200))).toBeLessThanOrEqual(12)
+    expect(Math.abs(settled - (from.x + 260))).toBeLessThanOrEqual(12)
   })
 
   test('undo glides the note back and an attached arrow follows it', async ({
@@ -472,8 +500,9 @@ test.describe('sticky notes move like paper', () => {
       await pressAndMove(page, from, { x: from.x + 200, y: from.y })
       await expect(theNote).toHaveAttribute('data-lifted', '')
       expect(await css(theNote, 'transform')).toBe('none')
-      expect(await css(theNote.locator('.note-fold-back'), 'transform')).toBe(
-        'none',
+      expect(await css(theNote.locator('.note-fold-flat'), 'opacity')).toBe('1')
+      expect(await css(theNote.locator('.note-fold-lifted'), 'opacity')).toBe(
+        '0',
       )
       await page.mouse.up()
 

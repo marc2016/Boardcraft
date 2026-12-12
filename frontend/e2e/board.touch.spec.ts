@@ -425,16 +425,16 @@ test.describe('notes by finger', () => {
     boardServer.has('b-sprint', note('n1'))
     await openBoard(page)
     const theNote = elements(page, 'note')
-    const flap = theNote.locator('.note-fold-back')
+    const lifted = theNote.locator('.note-fold-lifted')
     const from = await centreOf(theNote)
 
     await dragAndHold(page, from, { x: from.x + 60, y: from.y + 40 })
     await expect(theNote).toHaveAttribute('data-lifted', '')
-    await expect.poll(async () => css(flap, 'transform')).not.toBe('none')
+    await expect.poll(async () => css(lifted, 'opacity')).toBe('1')
 
     await liftFingers(page)
     await expect(theNote).not.toHaveAttribute('data-lifted')
-    await expect.poll(async () => css(flap, 'transform')).toBe('none')
+    await expect.poll(async () => css(lifted, 'opacity')).toBe('0')
   })
 })
 
