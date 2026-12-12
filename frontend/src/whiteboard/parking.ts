@@ -6,6 +6,7 @@
 
 import { type Box } from './geometry'
 import {
+  ICON_COLORS,
   PARKING_COLOR,
   PARKING_LABEL,
   PARKING_SIZE,
@@ -26,6 +27,44 @@ export const PARKING_BUTTON = 28
 /** The width a parked cursor takes, gap included. */
 export const PARKED_WIDTH = 104
 const GAP = 6
+/** The space between the dashed bay and the cursors parked in it. */
+export const BAY_PADDING = 6
+/** The corners of a lot, as round as those of a sticky note or a timer. */
+export const PARKING_RADIUS = 12
+/** The parking sign before the label, as wide as the line is high. */
+export const PARKING_SIGN = 20
+/** The app's blue, for the sign of a white lot. */
+const PRIMARY = '#2f5bea'
+
+/** The colour of a lot's sign and bay: its colour, dark enough to stand out (3:1). */
+export function parkingAccent(lot: ParkingElement): string {
+  const { color } = lot.data
+  return color === 'white' ? PRIMARY : ICON_COLORS[color]
+}
+
+/** The parking sign at the start of the first line. */
+export function signBox(lot: ParkingElement): Box {
+  const { x, y } = lot.data
+  return {
+    x: x + PARKING_PADDING,
+    y: y + PARKING_PADDING + (PARKING_HEADER - PARKING_SIGN) / 2,
+    w: PARKING_SIGN,
+    h: PARKING_SIGN,
+  }
+}
+
+/** The dashed bay between the first line and the button, where the cursors park. */
+export function bayBox(lot: ParkingElement): Box {
+  const { x, y, w, h } = lot.data
+  const top = y + PARKING_PADDING + PARKING_HEADER + GAP
+  const bottom = y + h - PARKING_PADDING - PARKING_BUTTON - GAP
+  return {
+    x: x + PARKING_PADDING,
+    y: top,
+    w: Math.max(w - 2 * PARKING_PADDING, 0),
+    h: Math.max(bottom - top, 0),
+  }
+}
 
 export function newParking(
   corner: { x: number; y: number },
@@ -45,26 +84,26 @@ export function newParking(
   }
 }
 
-/** Where the label of a lot is: the start of its first line. */
+/** Where the label of a lot is: the first line, after the sign. */
 export function labelBox(lot: ParkingElement): Box {
   const { x, y, w } = lot.data
+  const sign = PARKING_SIGN + 8
   return {
-    x: x + PARKING_PADDING,
+    x: x + PARKING_PADDING + sign,
     y: y + PARKING_PADDING,
-    w: Math.max(w - 2 * PARKING_PADDING - 72, 40),
+    w: Math.max(w - 2 * PARKING_PADDING - sign - 84, 40),
     h: PARKING_HEADER,
   }
 }
 
 /** How many parked cursors fit into a lot; the rest is shown as "+K". */
 export function parkedCapacity(lot: ParkingElement): number {
-  const { w, h } = lot.data
+  const bay = bayBox(lot)
   const perRow = Math.max(
     1,
-    Math.floor((w - 2 * PARKING_PADDING + GAP) / PARKED_WIDTH),
+    Math.floor((bay.w - 2 * BAY_PADDING + GAP) / PARKED_WIDTH),
   )
-  const area =
-    h - 2 * PARKING_PADDING - PARKING_HEADER - PARKING_BUTTON - 2 * GAP
+  const area = bay.h - 2 * BAY_PADDING
   const rows = Math.max(1, Math.floor((area + GAP) / (PARKED_HEIGHT + GAP)))
   return perRow * rows
 }

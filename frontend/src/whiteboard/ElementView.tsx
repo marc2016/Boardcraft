@@ -1,4 +1,4 @@
-import { mdiHelpBoxOutline, mdiImageOutline } from '@mdi/js'
+import { mdiHelpBoxOutline, mdiImageOutline, mdiParking } from '@mdi/js'
 import { memo, useState, type ReactNode } from 'react'
 
 import {
@@ -27,6 +27,7 @@ import {
   fillOpacityOf,
   headOf,
   imageUrl,
+  shapeBackground,
   shapeTextColor,
   type BoardElement,
   type EmojiElement,
@@ -42,7 +43,14 @@ import {
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
 import { foldSize, noteFlap, notePaper } from './note'
-import { labelBox, PARKING_LABEL_SIZE } from './parking'
+import {
+  bayBox,
+  labelBox,
+  PARKING_LABEL_SIZE,
+  PARKING_RADIUS,
+  parkingAccent,
+  signBox,
+} from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -871,22 +879,66 @@ function ParkingBody({
   hideText: boolean
 }) {
   const { x, y, w, h, color, label } = element.data
-  const { stroke, fill } = SHAPE_COLORS[color]
   const at = labelBox(element)
+  const sign = signBox(element)
+  const bay = bayBox(element)
+  const accent = parkingAccent(element)
+  const background = shapeBackground(color, 20)
   return (
     <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={PARKING_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
       <rect
         x={x}
         y={y}
         width={w}
         height={h}
-        rx={12}
-        fill={fill}
-        fillOpacity={0.12}
-        stroke={stroke}
-        strokeWidth={STROKE_WIDTH}
-        strokeDasharray="10 6"
+        rx={PARKING_RADIUS}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
       />
+      {bay.h > 0 && (
+        <rect
+          data-slot="parking-bay"
+          x={bay.x}
+          y={bay.y}
+          width={bay.w}
+          height={bay.h}
+          rx={8}
+          fill="#ffffff"
+          fillOpacity={0.55}
+          stroke={accent}
+          strokeOpacity={0.45}
+          strokeWidth={1.5}
+          strokeDasharray="6 4"
+        />
+      )}
+      <g data-slot="parking-sign">
+        <rect
+          x={sign.x}
+          y={sign.y}
+          width={sign.w}
+          height={sign.h}
+          rx={5}
+          fill={accent}
+        />
+        <svg
+          x={sign.x + 2}
+          y={sign.y + 2}
+          width={sign.w - 4}
+          height={sign.h - 4}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d={mdiParking} fill="#ffffff" />
+        </svg>
+      </g>
       <clipPath id={`parking-label-${element.id}`}>
         <rect x={at.x} y={at.y} width={at.w} height={at.h} />
       </clipPath>
