@@ -2169,8 +2169,11 @@ export function Canvas() {
       return
     }
     // Safari cancels a stylus when iPadOS takes its touch for itself, such as for
-    // handwriting: what was drawn by then stays, as if the stylus had lifted.
-    if (event.pointerType === 'pen' && gesture.current?.kind === 'pen') {
+    // handwriting: what was drawn or erased by then stays, as if the stylus had lifted.
+    if (
+      event.pointerType === 'pen' &&
+      (gesture.current?.kind === 'pen' || gesture.current?.kind === 'erase')
+    ) {
       onPointerUp(event)
       return
     }
