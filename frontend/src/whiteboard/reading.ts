@@ -8,6 +8,7 @@ import { isInk } from './ink'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
+  TIMER_MODE_NAMES,
   SHAPE_NAMES,
   type BoardElement,
   type LineElement,
@@ -105,6 +106,12 @@ function name(element: BoardElement, longest: number): string {
       return `Emoji ${element.data.emoji}`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'timer':
+      return withText(
+        `${COLOR_NAMES[element.data.color]} ${TIMER_MODE_NAMES[element.data.mode].toLowerCase()}`,
+        element.data.label,
+        longest,
+      )
     case 'topic':
       return withText(
         element.data.parent === undefined ? 'Mind map centre' : 'Topic',

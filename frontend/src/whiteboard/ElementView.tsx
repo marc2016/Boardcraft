@@ -40,6 +40,7 @@ import {
 } from './model'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
 
 /** The colour of done entries and of the progress: dark enough to read on every note colour. */
@@ -582,6 +583,16 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     }
+    case 'timer':
+      return (
+        <g
+          data-element={element.id}
+          data-type="timer"
+          data-mode={element.data.mode}
+        >
+          <TimerBody element={element} />
+        </g>
+      )
     case 'pen': {
       const { points, color, width, highlight } = element.data
       return (

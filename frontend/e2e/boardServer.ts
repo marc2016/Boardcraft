@@ -26,11 +26,30 @@ interface Connection {
   role: Role
 }
 
+/** How a timer element runs, as the real server sends it. */
+export type ElementTimer =
+  | {
+      mode: 'countdown'
+      run: string
+      state: 'running' | 'paused' | 'ended'
+      durationMs: number
+      endsAt: number | null
+      remainingMs: number
+    }
+  | {
+      mode: 'stopwatch'
+      run: string
+      state: 'running' | 'paused'
+      since: number | null
+      elapsedMs: number
+    }
+
 interface Room {
   name: string
   background: Background
   elements: Map<string, StoredElement>
   connections: Connection[]
+  timers: Map<string, ElementTimer>
   /** Per parking lot, who is parked in it, the first first. */
   parkings: Map<string, Parked[]>
 }
@@ -67,6 +86,7 @@ export class BoardServer {
         background: 'grid',
         elements: new Map(),
         connections: [],
+        timers: new Map(),
         parkings: new Map(),
       }
       this.rooms.set(boardId, room)
@@ -86,6 +106,32 @@ export class BoardServer {
     return [...this.room(boardId).elements.values()].filter(
       (element) => !element.deleted,
     )
+  }
+
+  /** How a timer element of a board runs, or undefined when it was reset. */
+  timer(boardId: string, element: string): ElementTimer | undefined {
+    return this.room(boardId).timers.get(element)
+  }
+
+  /** A countdown element runs out: the server tells everybody. */
+  endTimer(boardId: string, element: string) {
+    const room = this.room(boardId)
+    const timer = room.timers.get(element)
+    if (timer?.mode === 'countdown') {
+      const ended: ElementTimer = {
+        ...timer,
+        state: 'ended',
+        endsAt: Date.now(),
+        remainingMs: 0,
+      }
+      room.timers.set(element, ended)
+      broadcast(room, {
+        type: 'elementTimer',
+        element,
+        now: Date.now(),
+        timer: ended,
+      })
+    }
   }
 
   /** How many connections to a board are open. */
@@ -132,6 +178,11 @@ export class BoardServer {
         board: { name: room.name, background: room.background },
         elements: this.elements(boardId),
         people: room.connections.map((other) => other.person),
+        now: Date.now(),
+        elementTimers: [...room.timers].map(([element, timer]) => ({
+          element,
+          timer,
+        })),
         parkings: [...room.parkings]
           .filter(
             ([lot, people]) =>
@@ -345,9 +396,86 @@ export class BoardServer {
         broadcast(room, { type: 'selection', id: by, ids: message.ids }, from)
         break
       case 'ping':
-        send(from, { type: 'pong' })
+        send(from, { type: 'pong', now: Date.now() })
+        break
+      case 'timer':
+        this.timerCommand(room, from, message)
         break
     }
+  }
+
+  /** Commands for timer elements, as the real server takes them, without the checks of stale runs. */
+  private timerCommand(room: Room, from: Connection, message: Message) {
+    const element = message.element as string
+    if (from.role === 'viewer') {
+      send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+      return
+    }
+    const stored = room.elements.get(element)
+    const now = Date.now()
+    const current = room.timers.get(element)
+    let next: ElementTimer | undefined
+    if (message.action === 'start') {
+      const run = `run-${now}`
+      next =
+        stored?.data?.mode === 'stopwatch'
+          ? {
+              mode: 'stopwatch',
+              run,
+              state: 'running',
+              since: now,
+              elapsedMs: 0,
+            }
+          : {
+              mode: 'countdown',
+              run,
+              state: 'running',
+              durationMs: Number(stored?.data?.seconds) * 1000,
+              endsAt: now + Number(stored?.data?.seconds) * 1000,
+              remainingMs: Number(stored?.data?.seconds) * 1000,
+            }
+    } else if (message.action !== 'reset' && current !== undefined) {
+      if (current.mode === 'stopwatch') {
+        const counted =
+          current.state === 'running' ? now - current.since! : current.elapsedMs
+        next =
+          message.action === 'pause'
+            ? { ...current, state: 'paused', since: null, elapsedMs: counted }
+            : { ...current, state: 'running', since: now - counted }
+      } else {
+        const left =
+          current.state === 'running'
+            ? Math.max(0, current.endsAt! - now)
+            : current.state === 'paused'
+              ? current.remainingMs
+              : 0
+        next =
+          message.action === 'pause'
+            ? { ...current, state: 'paused', endsAt: null, remainingMs: left }
+            : message.action === 'resume'
+              ? { ...current, state: 'running', endsAt: now + left }
+              : {
+                  ...current,
+                  state: 'running',
+                  durationMs: current.durationMs + 60_000,
+                  endsAt: now + left + 60_000,
+                  remainingMs: left + 60_000,
+                }
+      }
+    }
+    if (next === undefined) {
+      room.timers.delete(element)
+    } else {
+      room.timers.set(element, next)
+    }
+    broadcast(room, {
+      type: 'elementTimer',
+      element,
+      by: from.person.id,
+      seq: message.seq,
+      now,
+      timer: next ?? null,
+    })
   }
 }
 
@@ -507,6 +635,29 @@ export function parking(
       h: 200,
       label: 'Done',
       color: 'green',
+      ...data,
+    },
+  }
+}
+
+export function timer(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'timer',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 200,
+      h: 120,
+      label: 'Group A',
+      color: 'white',
+      mode: 'countdown',
+      seconds: 300,
       ...data,
     },
   }

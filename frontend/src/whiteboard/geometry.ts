@@ -7,6 +7,7 @@
 import {
   isAttachable,
   MIN_SIZE,
+  TIMER_MIN_SIZE,
   PARKING_MIN,
   routeOf,
   TEXT_SIZES,
@@ -130,6 +131,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'timer':
     case 'topic':
     case 'parking':
       return {
@@ -695,6 +697,7 @@ export function hits(
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'timer':
     case 'topic':
     case 'parking':
     case 'todo':
@@ -757,6 +760,7 @@ export function moved<T extends BoardElement>(
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'timer':
     case 'topic':
     case 'parking':
     case 'todo':
@@ -855,6 +859,17 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE),
           h: Math.max(neat(element.data.h * scaleY), MIN_SIZE),
+        },
+      }
+    case 'timer':
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), TIMER_MIN_SIZE.w),
+          h: Math.max(neat(element.data.h * scaleY), TIMER_MIN_SIZE.h),
         },
       }
     case 'topic':

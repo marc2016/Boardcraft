@@ -20,6 +20,7 @@ import {
   placedAt,
   placeGlyph,
   placeParking,
+  placeTimer,
   placeNote,
   placeTodo,
   placeShape,
@@ -99,6 +100,8 @@ import { BranchLines, TopicControls } from './MindMapLayer'
 import { BIN_EXIT_MS, Motion, type Leaving } from './motion'
 import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
+import { TimerControls } from './TimerControls'
+import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
 import {
   snapBox,
@@ -1138,6 +1141,7 @@ export function Canvas() {
         case 'icon':
         case 'mindmap':
         case 'parking':
+        case 'timer':
         case 'todo':
           gesture.current = { kind: 'click', startScreen: screen }
           break
@@ -1587,6 +1591,8 @@ export function Canvas() {
             if (!placeGlyph(store, point, snap)) {
               store.announce('Choose an emoji or an icon in the picker first')
             }
+          } else if (store.tool === 'timer') {
+            placeTimer(store, point, snap)
           } else if (store.tool === 'parking') {
             placeParking(store, point, snap)
           } else if (store.tool === 'todo') {
@@ -1629,7 +1635,7 @@ export function Canvas() {
     const before = lastTap.current
     if (
       hit !== undefined &&
-      (isEditable(hit) || hit.type === 'todo') &&
+      (isEditable(hit) || hit.type === 'timer' || hit.type === 'todo') &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -1639,6 +1645,8 @@ export function Canvas() {
       store.select([hit.id])
       if (hit.type === 'todo') {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+      } else if (hit.type === 'timer') {
+        store.setTimerSettings(hit.id)
       } else {
         store.startEditing(hit.id)
       }
@@ -1682,6 +1690,9 @@ export function Canvas() {
     if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
+    } else if (hit?.type === 'timer') {
+      store.select([hit.id])
+      store.setTimerSettings(hit.id)
     } else if (hit?.type === 'todo') {
       store.select([hit.id])
       store.startEditingTodo(hit.id, todoFocusAt(hit, point))
@@ -1770,276 +1781,278 @@ export function Canvas() {
         onFocus={(event) => setFocused(event.target === event.currentTarget)}
         onBlur={() => setFocused(false)}
       >
-        <svg className="block size-full" aria-hidden="true">
-          <Background store={store} />
-          <g transform={`translate(${x} ${y}) scale(${zoom})`}>
-            {drawn.map(({ element, leaving, ink }) => {
-              // The branch lines of a map are drawn right below its lowest topic.
-              const node =
-                element.type === 'topic' && leaving === null
-                  ? forest.get(element.id)
-                  : undefined
-              if (node !== undefined && !linedMaps.has(node.centre)) {
-                linedMaps.add(node.centre)
-                return [
-                  <BranchLines
-                    key={`branches:${node.centre}`}
-                    forest={forest}
-                    centre={node.centre}
-                    shown={shownTopic}
-                    visible={(id) => !store.isHidden(id)}
-                  />,
-                  <ElementView
-                    key={element.id}
-                    element={element}
-                    hideText={store.editing === element.id}
-                    entering={motion.isEntering(element.id)}
-                    topicDepth={node.depth}
-                    topicColor={topicColor(forest, element.id)}
-                  />,
-                ]
-              }
-              if (node !== undefined) {
+        <LiveTimers.Provider value={store}>
+          <svg className="block size-full" aria-hidden="true">
+            <Background store={store} />
+            <g transform={`translate(${x} ${y}) scale(${zoom})`}>
+              {drawn.map(({ element, leaving, ink }) => {
+                // The branch lines of a map are drawn right below its lowest topic.
+                const node =
+                  element.type === 'topic' && leaving === null
+                    ? forest.get(element.id)
+                    : undefined
+                if (node !== undefined && !linedMaps.has(node.centre)) {
+                  linedMaps.add(node.centre)
+                  return [
+                    <BranchLines
+                      key={`branches:${node.centre}`}
+                      forest={forest}
+                      centre={node.centre}
+                      shown={shownTopic}
+                      visible={(id) => !store.isHidden(id)}
+                    />,
+                    <ElementView
+                      key={element.id}
+                      element={element}
+                      hideText={store.editing === element.id}
+                      entering={motion.isEntering(element.id)}
+                      topicDepth={node.depth}
+                      topicColor={topicColor(forest, element.id)}
+                    />,
+                  ]
+                }
+                if (node !== undefined) {
+                  return (
+                    <ElementView
+                      key={element.id}
+                      element={element}
+                      hideText={store.editing === element.id}
+                      entering={motion.isEntering(element.id)}
+                      topicDepth={node.depth}
+                      topicColor={topicColor(forest, element.id)}
+                    />
+                  )
+                }
+                if (leaving !== null) {
+                  return (
+                    <LeavingView
+                      key={`${element.id}:leaving`}
+                      leaving={leaving}
+                      scene={shownScene}
+                    />
+                  )
+                }
+                if (element.type !== 'line') {
+                  return (
+                    <ElementView
+                      key={element.id}
+                      element={element}
+                      hideText={store.editing === element.id}
+                      entering={motion.isEntering(element.id)}
+                      lifted={lifted.has(element.id)}
+                      ink={
+                        element.type === 'note' && ink.length > 0 ? (
+                          <NoteInk note={element} idPrefix="ink-">
+                            {ink.map((stroke) => (
+                              <ElementView key={stroke.id} element={stroke} />
+                            ))}
+                          </NoteInk>
+                        ) : undefined
+                      }
+                    />
+                  )
+                }
                 return (
                   <ElementView
                     key={element.id}
                     element={element}
-                    hideText={store.editing === element.id}
-                    entering={motion.isEntering(element.id)}
-                    topicDepth={node.depth}
-                    topicColor={topicColor(forest, element.id)}
+                    path={pathKey(linePath(element, shownScene))}
                   />
                 )
-              }
-              if (leaving !== null) {
-                return (
-                  <LeavingView
-                    key={`${element.id}:leaving`}
-                    leaving={leaving}
-                    scene={shownScene}
-                  />
-                )
-              }
-              if (element.type !== 'line') {
-                return (
-                  <ElementView
-                    key={element.id}
-                    element={element}
-                    hideText={store.editing === element.id}
-                    entering={motion.isEntering(element.id)}
-                    lifted={lifted.has(element.id)}
-                    ink={
-                      element.type === 'note' && ink.length > 0 ? (
-                        <NoteInk note={element} idPrefix="ink-">
-                          {ink.map((stroke) => (
-                            <ElementView key={stroke.id} element={stroke} />
-                          ))}
-                        </NoteInk>
-                      ) : undefined
-                    }
-                  />
-                )
-              }
-              return (
-                <ElementView
-                  key={element.id}
-                  element={element}
-                  path={pathKey(linePath(element, shownScene))}
-                />
-              )
-            })}
-          </g>
+              })}
+            </g>
 
-          {/* Everything below is drawn in pixels of the screen, so that it stays as fine as it is at any zoom. */}
-          {guides.map((guide, index) => {
-            const a = store.toScreen({ x: guide.x1, y: guide.y1 })
-            const b = store.toScreen({ x: guide.x2, y: guide.y2 })
-            // Half a pixel off the line, so that one pixel is drawn sharp.
-            const crisp = (value: number) => Math.round(value) + 0.5
-            return (
-              <line
-                key={index}
-                data-slot="snap-guide"
-                x1={a.x === b.x ? crisp(a.x) : a.x}
-                y1={a.y === b.y ? crisp(a.y) : a.y}
-                x2={a.x === b.x ? crisp(b.x) : b.x}
-                y2={a.y === b.y ? crisp(b.y) : b.y}
-                stroke="var(--snap-guide)"
-                strokeWidth={1}
-              />
-            )
-          })}
-          {[...store.remoteSelections].flatMap(([personId, ids]) => {
-            const person = store.people.find((other) => other.id === personId)
-            return ids.flatMap((id) => {
-              const element = store.get(id)
-              if (person === undefined || element === undefined) {
-                return []
-              }
-              const box = store.boxToScreen(boundsOf(element, store.scene))
+            {/* Everything below is drawn in pixels of the screen, so that it stays as fine as it is at any zoom. */}
+            {guides.map((guide, index) => {
+              const a = store.toScreen({ x: guide.x1, y: guide.y1 })
+              const b = store.toScreen({ x: guide.x2, y: guide.y2 })
+              // Half a pixel off the line, so that one pixel is drawn sharp.
+              const crisp = (value: number) => Math.round(value) + 0.5
               return (
-                <rect
-                  key={`${personId}-${id}`}
-                  data-selected-by={person.name}
-                  x={box.x - 4}
-                  y={box.y - 4}
-                  width={box.w + 8}
-                  height={box.h + 8}
-                  rx={4}
-                  fill="none"
-                  stroke={PERSON_COLORS[person.color % PERSON_COLORS.length]}
-                  strokeWidth={2}
-                />
-              )
-            })
-          })}
-
-          {selection.line === null &&
-            selection.selected.length > 1 &&
-            selection.selected.map((element) => {
-              const box = store.boxToScreen(boundsOf(element, store.scene))
-              return (
-                <rect
-                  key={element.id}
-                  x={box.x}
-                  y={box.y}
-                  width={box.w}
-                  height={box.h}
-                  fill="none"
-                  className="stroke-primary/50"
-                  strokeWidth={1}
-                />
-              )
-            })}
-          {selection.line === null && selectionBox !== null && (
-            <rect
-              data-slot="selection-frame"
-              x={selectionBox.x - 3}
-              y={selectionBox.y - 3}
-              width={selectionBox.w + 6}
-              height={selectionBox.h + 6}
-              rx={3}
-              fill="none"
-              className="stroke-primary"
-              strokeWidth={1.5}
-            />
-          )}
-          {selectionBox !== null &&
-            selection.handles.map((handle) => {
-              const point = handlePoint(
-                {
-                  x: selectionBox.x - 3,
-                  y: selectionBox.y - 3,
-                  w: selectionBox.w + 6,
-                  h: selectionBox.h + 6,
-                },
-                handle,
-              )
-              return (
-                <rect
-                  key={handle}
-                  data-handle={handle}
-                  x={point.x - 4.5}
-                  y={point.y - 4.5}
-                  width={9}
-                  height={9}
-                  rx={2}
-                  fill="#ffffff"
-                  className="stroke-primary"
-                  strokeWidth={1.5}
-                  style={{ cursor: HANDLE_CURSOR[handle] }}
-                />
-              )
-            })}
-          {selection.line !== null &&
-            lineEnds(selection.line, store.scene).map((end, index) => {
-              const point = store.toScreen(end)
-              return (
-                <circle
+                <line
                   key={index}
-                  data-handle={index === 0 ? 'from' : 'to'}
-                  cx={point.x}
-                  cy={point.y}
-                  r={store.canEdit ? 5.5 : 3}
-                  fill="#ffffff"
-                  className="stroke-primary"
-                  strokeWidth={1.5}
-                />
-              )
-            })}
-          {markersOf.flatMap((element) =>
-            SIDES.map((side) => {
-              const point = markerPoint(element, side, store.scene, (board) =>
-                store.toScreen(board),
-              )
-              const marked = element.id === target && side === targetSide
-              // Before anything is pressed, the marker under the pointer looks as the one an end will dock to.
-              const markerHovered =
-                !marked &&
-                !store.busy &&
-                hoveredMarker === `${element.id}-${side}`
-              const standsOut = marked || markerHovered
-              return (
-                <circle
-                  key={`${element.id}-${side}`}
-                  data-marker={side}
-                  data-marker-of={element.id}
-                  data-marked={marked ? '' : undefined}
-                  data-hovered={markerHovered ? '' : undefined}
-                  cx={point.x}
-                  cy={point.y}
-                  r={standsOut ? MARKER_RADIUS + 2 : MARKER_RADIUS}
-                  fill={standsOut ? undefined : '#ffffff'}
-                  className={cn(
-                    'dock-marker stroke-primary',
-                    standsOut && 'fill-primary',
-                  )}
-                  strokeWidth={1.5}
-                  style={{ cursor: 'crosshair' }}
-                />
-              )
-            }),
-          )}
-          <TopicControls controls={controls} />
-          {focused && keyboardFocus !== undefined && (
-            <KeyboardFocusRing element={keyboardFocus} store={store} />
-          )}
-          {ghost !== null && <GhostOutline element={ghost} store={store} />}
-          {targetElement !== undefined &&
-            (() => {
-              const box = store.boxToScreen(
-                boundsOf(targetElement, store.scene),
-              )
-              return (
-                <rect
-                  data-slot="attach-target"
-                  x={box.x - 5}
-                  y={box.y - 5}
-                  width={box.w + 10}
-                  height={box.h + 10}
-                  rx={6}
-                  fill="none"
-                  className="stroke-primary"
-                  strokeWidth={2.5}
-                />
-              )
-            })()}
-          {marquee !== null &&
-            (() => {
-              const box = store.boxToScreen(marquee)
-              return (
-                <rect
-                  data-slot="marquee"
-                  x={box.x}
-                  y={box.y}
-                  width={box.w}
-                  height={box.h}
-                  className="fill-primary/10 stroke-primary"
+                  data-slot="snap-guide"
+                  x1={a.x === b.x ? crisp(a.x) : a.x}
+                  y1={a.y === b.y ? crisp(a.y) : a.y}
+                  x2={a.x === b.x ? crisp(b.x) : b.x}
+                  y2={a.y === b.y ? crisp(b.y) : b.y}
+                  stroke="var(--snap-guide)"
                   strokeWidth={1}
                 />
               )
-            })()}
-        </svg>
+            })}
+            {[...store.remoteSelections].flatMap(([personId, ids]) => {
+              const person = store.people.find((other) => other.id === personId)
+              return ids.flatMap((id) => {
+                const element = store.get(id)
+                if (person === undefined || element === undefined) {
+                  return []
+                }
+                const box = store.boxToScreen(boundsOf(element, store.scene))
+                return (
+                  <rect
+                    key={`${personId}-${id}`}
+                    data-selected-by={person.name}
+                    x={box.x - 4}
+                    y={box.y - 4}
+                    width={box.w + 8}
+                    height={box.h + 8}
+                    rx={4}
+                    fill="none"
+                    stroke={PERSON_COLORS[person.color % PERSON_COLORS.length]}
+                    strokeWidth={2}
+                  />
+                )
+              })
+            })}
+
+            {selection.line === null &&
+              selection.selected.length > 1 &&
+              selection.selected.map((element) => {
+                const box = store.boxToScreen(boundsOf(element, store.scene))
+                return (
+                  <rect
+                    key={element.id}
+                    x={box.x}
+                    y={box.y}
+                    width={box.w}
+                    height={box.h}
+                    fill="none"
+                    className="stroke-primary/50"
+                    strokeWidth={1}
+                  />
+                )
+              })}
+            {selection.line === null && selectionBox !== null && (
+              <rect
+                data-slot="selection-frame"
+                x={selectionBox.x - 3}
+                y={selectionBox.y - 3}
+                width={selectionBox.w + 6}
+                height={selectionBox.h + 6}
+                rx={3}
+                fill="none"
+                className="stroke-primary"
+                strokeWidth={1.5}
+              />
+            )}
+            {selectionBox !== null &&
+              selection.handles.map((handle) => {
+                const point = handlePoint(
+                  {
+                    x: selectionBox.x - 3,
+                    y: selectionBox.y - 3,
+                    w: selectionBox.w + 6,
+                    h: selectionBox.h + 6,
+                  },
+                  handle,
+                )
+                return (
+                  <rect
+                    key={handle}
+                    data-handle={handle}
+                    x={point.x - 4.5}
+                    y={point.y - 4.5}
+                    width={9}
+                    height={9}
+                    rx={2}
+                    fill="#ffffff"
+                    className="stroke-primary"
+                    strokeWidth={1.5}
+                    style={{ cursor: HANDLE_CURSOR[handle] }}
+                  />
+                )
+              })}
+            {selection.line !== null &&
+              lineEnds(selection.line, store.scene).map((end, index) => {
+                const point = store.toScreen(end)
+                return (
+                  <circle
+                    key={index}
+                    data-handle={index === 0 ? 'from' : 'to'}
+                    cx={point.x}
+                    cy={point.y}
+                    r={store.canEdit ? 5.5 : 3}
+                    fill="#ffffff"
+                    className="stroke-primary"
+                    strokeWidth={1.5}
+                  />
+                )
+              })}
+            {markersOf.flatMap((element) =>
+              SIDES.map((side) => {
+                const point = markerPoint(element, side, store.scene, (board) =>
+                  store.toScreen(board),
+                )
+                const marked = element.id === target && side === targetSide
+                // Before anything is pressed, the marker under the pointer looks as the one an end will dock to.
+                const markerHovered =
+                  !marked &&
+                  !store.busy &&
+                  hoveredMarker === `${element.id}-${side}`
+                const standsOut = marked || markerHovered
+                return (
+                  <circle
+                    key={`${element.id}-${side}`}
+                    data-marker={side}
+                    data-marker-of={element.id}
+                    data-marked={marked ? '' : undefined}
+                    data-hovered={markerHovered ? '' : undefined}
+                    cx={point.x}
+                    cy={point.y}
+                    r={standsOut ? MARKER_RADIUS + 2 : MARKER_RADIUS}
+                    fill={standsOut ? undefined : '#ffffff'}
+                    className={cn(
+                      'dock-marker stroke-primary',
+                      standsOut && 'fill-primary',
+                    )}
+                    strokeWidth={1.5}
+                    style={{ cursor: 'crosshair' }}
+                  />
+                )
+              }),
+            )}
+            <TopicControls controls={controls} />
+            {focused && keyboardFocus !== undefined && (
+              <KeyboardFocusRing element={keyboardFocus} store={store} />
+            )}
+            {ghost !== null && <GhostOutline element={ghost} store={store} />}
+            {targetElement !== undefined &&
+              (() => {
+                const box = store.boxToScreen(
+                  boundsOf(targetElement, store.scene),
+                )
+                return (
+                  <rect
+                    data-slot="attach-target"
+                    x={box.x - 5}
+                    y={box.y - 5}
+                    width={box.w + 10}
+                    height={box.h + 10}
+                    rx={6}
+                    fill="none"
+                    className="stroke-primary"
+                    strokeWidth={2.5}
+                  />
+                )
+              })()}
+            {marquee !== null &&
+              (() => {
+                const box = store.boxToScreen(marquee)
+                return (
+                  <rect
+                    data-slot="marquee"
+                    x={box.x}
+                    y={box.y}
+                    width={box.w}
+                    height={box.h}
+                    className="fill-primary/10 stroke-primary"
+                    strokeWidth={1}
+                  />
+                )
+              })()}
+          </svg>
+        </LiveTimers.Provider>
       </div>
       <p id="board-canvas-description" className="sr-only">
         The board. Elements are created, moved and resized with a pointer. Tab
@@ -2057,6 +2070,7 @@ export function Canvas() {
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <ReactionChips />
+      <TimerControls />
       <ParkingLots />
       <RemoteCursors />
     </div>

@@ -63,6 +63,7 @@ import {
 } from './model'
 import { IconPalette } from './IconPalette'
 import { ShapePalette } from './ShapePalette'
+import { TimerSettings } from './TimerSettings'
 
 /** The space kept free around the bar: towards the selection, and towards the islands at the top. */
 const GAP = 12
@@ -158,7 +159,12 @@ export function SelectionBar() {
   const shapes = selected.filter((element) => element.type === 'shape')
   const lines = selected.filter((element) => element.type === 'line')
   const texts = selected.filter((element) => element.type === 'text')
-  const icons = selected.filter((element) => element.type === 'icon')
+  // Icons and timers take the colours of shapes, drawn as icons are.
+  const icons = selected.filter(
+    (element) => element.type === 'icon' || element.type === 'timer',
+  )
+  const timer =
+    selected.length === 1 && selected[0].type === 'timer' ? selected[0] : null
   const lot = selectedLot(store)
 
   return (
@@ -176,7 +182,9 @@ export function SelectionBar() {
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            aria-label="Colour of the icon"
+            aria-label={
+              timer !== null ? 'Colour of the timer' : 'Colour of the icon'
+            }
             data-slot="icon-palette"
           >
             <IconPalette />
@@ -229,6 +237,7 @@ export function SelectionBar() {
           <LinePicker lines={lines} />
         </>
       )}
+      {timer !== null && <TimerSettings timer={timer} />}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}

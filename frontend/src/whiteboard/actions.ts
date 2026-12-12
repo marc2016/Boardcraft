@@ -56,6 +56,9 @@ import {
   type TextElement,
   type TodoElement,
   type TextSize,
+  TIMER_SECONDS,
+  TIMER_SIZE,
+  type TimerElement,
 } from './model'
 import { newTodoData } from './todo'
 import {
@@ -225,6 +228,48 @@ export function placeGlyph(
     : placeIcon(store, center, snap)
 }
 
+/** A new countdown of five minutes without a label, centred on `center`. */
+export function newTimer(
+  center: Point,
+  z: number,
+  snap?: PlaceSnap,
+): TimerElement {
+  const corner = cornerAt(
+    { x: center.x - TIMER_SIZE.w / 2, y: center.y - TIMER_SIZE.h / 2 },
+    snap,
+  )
+  return {
+    id: newId(),
+    type: 'timer',
+    z,
+    version: 0,
+    data: {
+      ...corner,
+      ...TIMER_SIZE,
+      label: '',
+      color: 'white',
+      mode: 'countdown',
+      seconds: TIMER_SECONDS,
+    },
+  }
+}
+
+/** Puts a new timer on the board and selects it. */
+export function placeTimer(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  if (!store.canEdit) {
+    return false
+  }
+  const timer = newTimer(center, store.top(), snap)
+  store.run(() => store.set(timer))
+  store.select([timer.id])
+  store.setTool('select')
+  return true
+}
+
 export function newText(at: Point, z: number, snap?: PlaceSnap): TextElement {
   return {
     id: newId(),
@@ -373,16 +418,18 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
 
 /**
  * What a connected copy of `source` starts as: the element again without its
- * text, or for an image or a to-do list a sticky note in the colour chosen
- * last, because a second copy of the same picture or list is rarely what is
- * wanted.
+ * text, or for an image, a timer or a to-do list a sticky note in the colour
+ * chosen last, because a second copy of the same picture, clock or list is
+ * rarely what is wanted.
  */
 export function connectedBlank(
   source: AttachableElement,
   z: number,
   noteColor: NoteColor,
 ): BoxElement {
-  return source.type === 'image' || source.type === 'todo'
+  return source.type === 'image' ||
+    source.type === 'timer' ||
+    source.type === 'todo'
     ? newNote({ x: 0, y: 0 }, noteColor, z)
     : blankCopy(source, z)
 }

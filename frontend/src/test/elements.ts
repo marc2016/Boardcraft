@@ -17,6 +17,8 @@ import type {
   ShapeElement,
   TextData,
   TextElement,
+  TimerData,
+  TimerElement,
   TopicData,
   TopicElement,
   TodoData,
@@ -213,6 +215,26 @@ export function topic(id: string, data: Partial<TopicData> = {}): TopicElement {
       side: 'right',
       order: 0,
       folded: false,
+      ...data,
+    },
+  }
+}
+
+export function timer(id: string, data: Partial<TimerData> = {}): TimerElement {
+  return {
+    id,
+    type: 'timer',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 200,
+      h: 120,
+      label: 'Group A',
+      color: 'white',
+      mode: 'countdown',
+      seconds: 300,
       ...data,
     },
   }

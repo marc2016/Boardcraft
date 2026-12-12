@@ -29,6 +29,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   p: 'pen',
   a: 'arrow',
   i: 'icon',
+  c: 'timer',
   m: 'mindmap',
   l: 'parking',
   k: 'todo',
@@ -157,6 +158,10 @@ export function useBoardKeys(store: BoardStore) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)
+          } else if (element?.type === 'timer' && store.canEdit) {
+            event.preventDefault()
+            store.select([element.id])
+            store.setTimerSettings(element.id)
           } else if (element?.type === 'todo') {
             event.preventDefault()
             store.select([element.id])

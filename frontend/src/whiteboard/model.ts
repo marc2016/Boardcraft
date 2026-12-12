@@ -218,6 +218,30 @@ export interface ImageData {
   name: string
 }
 
+/** Whether a timer counts down from its set time or up from nothing. */
+export type TimerMode = 'countdown' | 'stopwatch'
+export const TIMER_MODE_NAMES: Record<TimerMode, string> = {
+  countdown: 'Countdown',
+  stopwatch: 'Stopwatch',
+}
+
+/**
+ * A timer: a box with a label and a clock. Whether and how it runs is not part
+ * of it: the server keeps that apart, so that undo and copies never touch a
+ * running clock.
+ */
+export interface TimerData {
+  x: number
+  y: number
+  w: number
+  h: number
+  label: string
+  color: ShapeColor
+  mode: TimerMode
+  /** The time a countdown is set to, in whole seconds. A stopwatch keeps it for when it is a countdown again. */
+  seconds: number
+}
+
 export type TopicSide = 'left' | 'right'
 
 /**
@@ -430,6 +454,7 @@ export type LineElement = Common & { type: 'line'; data: LineData }
 export type IconElement = Common & { type: 'icon'; data: IconData }
 export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
+export type TimerElement = Common & { type: 'timer'; data: TimerData }
 export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
@@ -442,6 +467,7 @@ export type BoardElement =
   | IconElement
   | EmojiElement
   | ImageElement
+  | TimerElement
   | TopicElement
   | ParkingElement
   | TodoElement
@@ -485,13 +511,19 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), images and to-do lists. */
-export type AttachableElement = BoxElement | ImageElement | TodoElement
+/** Elements that lines attach and dock to: boxes (with text, and icons), images, timers and to-do lists. */
+export type AttachableElement =
+  BoxElement | ImageElement | TimerElement | TodoElement
 
 export function isAttachable(
   element: BoardElement,
 ): element is AttachableElement {
-  return isBox(element) || element.type === 'image' || element.type === 'todo'
+  return (
+    isBox(element) ||
+    element.type === 'image' ||
+    element.type === 'timer' ||
+    element.type === 'todo'
+  )
 }
 
 export type Background = 'grid' | 'plain'
@@ -516,6 +548,14 @@ export const ICON_SIZE = 48
 /** The side of a new emoji: a little larger than an icon, as emoji carry detail. */
 export const EMOJI_SIZE = 64
 export const STROKE_WIDTH = 3
+/** The box of a new timer. */
+export const TIMER_SIZE = { w: 200, h: 120 }
+/** No timer is made smaller than this, so that its label and its time stay readable. */
+export const TIMER_MIN_SIZE = { w: 96, h: 64 }
+/** The time a new countdown is set to, in seconds. */
+export const TIMER_SECONDS = 5 * 60
+/** The longest label of a timer. */
+export const TIMER_LABEL_LENGTH = 80
 
 /** The widths the pen can draw in. Medium is the width strokes always had. */
 export type PenWidth = 'fine' | 'medium' | 'bold' | 'highlighter'
@@ -554,6 +594,7 @@ export function colorsFor(type: ElementType): readonly string[] {
     : type === 'shape' ||
         type === 'icon' ||
         type === 'parking' ||
+        type === 'timer' ||
         type === 'topic'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' || type === 'emoji'

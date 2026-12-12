@@ -52,7 +52,7 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /** Below this width the toolbar at the bottom, with its flyout, and the island in the bottom corner would meet. */
-const ROOM_AT_THE_BOTTOM = '(min-width: 1024px)'
+const ROOM_AT_THE_BOTTOM = '(min-width: 1200px)'
 
 /** Asks the server why a connection could not be opened: a browser does not say. */
 async function probe(boardId: string): Promise<'ok' | 'gone' | 'signed-out'> {

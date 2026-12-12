@@ -512,3 +512,18 @@
     min-height: 44px;
   }
 }
+
+/* A timer at its end: its outline beats a few times, unless motion is reduced. */
+@keyframes timer-ended {
+  50% {
+    stroke-width: 8;
+  }
+}
+
+[data-board-canvas] .timer-ended {
+  animation: timer-ended 900ms ease-in-out 4;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
