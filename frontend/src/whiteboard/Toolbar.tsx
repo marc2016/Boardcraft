@@ -74,7 +74,7 @@ const TOOLS: readonly {
   {
     tool: 'todo',
     name: 'To-do list',
-    shortcut: 'L',
+    shortcut: 'K',
     icon: mdiFormatListChecks,
   },
 ]

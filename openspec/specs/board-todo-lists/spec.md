@@ -18,7 +18,7 @@ A board SHALL offer to-do lists as an element type of their own. A list SHALL ha
 - **THEN** it behaves like a sticky note in each case, and a duplicate holds the same entries with new ids
 
 ### Requirement: Placing a list
-Editors and the owner SHALL be able to place a list with the toolbar tool "To-do list" or the key `L`. A new list SHALL be yellow, without title, with one empty entry, and SHALL open for writing.
+Editors and the owner SHALL be able to place a list with the toolbar tool "To-do list" or the key `K`. A new list SHALL be yellow, without title, with one empty entry, and SHALL open for writing.
 
 #### Scenario: Placing a list
 - **WHEN** an editor chooses "To-do list" in the toolbar and clicks on the board

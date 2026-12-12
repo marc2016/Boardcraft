@@ -8,7 +8,7 @@ Boards are often used to plan work, and today a list of things to do is a sticky
 
 ## What Changes
 
-- **To-do element:** a new element type `todo`: a card with an optional title, one of the six sticky-note colours and a list of entries, each with its own id, a text and done or not done. Its height follows from its entries, as the height of free text follows from its text; the width can be changed. It is placed from the toolbar (tool "To-do list", key `L`), and moved, resized, duplicated, deleted, coloured and docked to like the other boxes.
+- **To-do element:** a new element type `todo`: a card with an optional title, one of the six sticky-note colours and a list of entries, each with its own id, a text and done or not done. Its height follows from its entries, as the height of free text follows from its text; the width can be changed. It is placed from the toolbar (tool "To-do list", key `K`), and moved, resized, duplicated, deleted, coloured and docked to like the other boxes.
 - **Ticking:** a click or tap on an entry's box ticks it or takes the tick back, at once and without selecting the list first, also for people who otherwise only move things around. With the keyboard, the boxes of a selected list can be reached and ticked as well.
 - **Editing:** double-click or Enter opens the list for writing. Enter in an entry adds a new one below it, Backspace in an empty entry removes it, and entries can be reordered by dragging their handle or with Alt + arrow up and down. The title is written the same way.
 - **Progress:** the header shows "3 of 5" next to the title. Done entries are struck through and greyed. A list can hide its done entries ("Hide done"), which everybody sees; the header then says how many are hidden.

@@ -204,7 +204,7 @@ test.describe('two people on one board', () => {
     await openBoard(page, BOARD)
     await openBoard(other, BOARD)
 
-    await page.keyboard.press('l')
+    await page.keyboard.press('k')
     await clickAt(page, { x: 500, y: 300 })
     await page.keyboard.type('Book room')
     await page.keyboard.press('Enter')

@@ -3817,7 +3817,7 @@ describe('to-do lists', () => {
 
   it('are placed with the tool and written with Enter and Backspace', async () => {
     await openBoard('owner')
-    key('l')
+    key('k')
     expect(tool('To-do list')).toHaveAttribute('aria-pressed', 'true')
     click(CENTER.x, CENTER.y)
     const first = await screen.findByRole('textbox', { name: 'Entry 1' })

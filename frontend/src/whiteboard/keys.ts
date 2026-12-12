@@ -21,7 +21,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   p: 'pen',
   a: 'arrow',
   i: 'icon',
-  l: 'todo',
+  k: 'todo',
 }
 
 /** How far an arrow key moves the selection, alone and with Shift. */
