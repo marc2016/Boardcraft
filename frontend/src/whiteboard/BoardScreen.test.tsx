@@ -1078,7 +1078,12 @@ describe('a viewer', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Export as image', 'Export as PDF…', 'Board settings'])
+    ).toEqual([
+      'Export as image',
+      'Export as PDF…',
+      'Export as Boardcraft file',
+      'Board settings',
+    ])
     expect(within(menu).queryByRole('menuitemradio')).not.toBeInTheDocument()
   })
 })
@@ -1099,6 +1104,7 @@ describe('the menu of the board', () => {
       'Timer',
       'Export as image',
       'Export as PDF…',
+      'Export as Boardcraft file',
       'Board settings',
     ])
     expect(

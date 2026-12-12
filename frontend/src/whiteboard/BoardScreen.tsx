@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import {
+  boardFileAddress,
   ApiError,
   changeBoardBackground,
   fetchBoard,
@@ -405,7 +406,13 @@ function Screen({ onGone }: { onGone: () => void }) {
   }
 
   function command(kind: BoardCommand, opener: HTMLElement | null) {
-    if (kind === 'export') {
+    if (kind === 'export-file') {
+      // The server sends the file as a download; the board stays open.
+      const link = document.createElement('a')
+      link.href = boardFileAddress(boardId)
+      link.download = ''
+      link.click()
+    } else if (kind === 'export') {
       exportBoard(store).catch((error: unknown) =>
         setFailure(
           error instanceof ApiError
