@@ -298,7 +298,7 @@ test.describe('two people on one board', () => {
     const paperX = () =>
       page
         .locator('[data-element="n1"] .note-paper')
-        .evaluate((paper) => Number(paper.getAttribute('x')))
+        .evaluate((paper) => (paper as SVGGraphicsElement).getBBox().x)
     const before = boardServer.traffic(BOARD)
 
     await other.mouse.move(from.x, from.y)
