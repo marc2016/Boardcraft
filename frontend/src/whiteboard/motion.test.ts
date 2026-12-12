@@ -92,6 +92,19 @@ describe('gliding', () => {
     expect(motion.isGliding('a')).toBe(false)
   })
 
+  it('draws every element of a frame at the same moment, however long drawing takes', () => {
+    remote(note('a', { x: 100 }))
+    advance(GLIDE_MS / 2)
+    const drawn = x(shown('a'))
+
+    // Time passes while the frame is drawn, as on a busy computer.
+    clock += 7
+
+    expect(x(shown('a'))).toBe(drawn)
+    advance(16)
+    expect(x(shown('a'))).toBeGreaterThan(drawn)
+  })
+
   it('glides after undo and redo', () => {
     store.run(() => store.set(note('a', { x: 100 })))
     store.undo()
