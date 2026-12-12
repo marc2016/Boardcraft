@@ -66,8 +66,8 @@
   can be restored with everything it had.
 - **Accounts.** People register with an email address and a password and can add
   passkeys to sign in with a fingerprint, a face or a device PIN. The first account
-  becomes the administrator, who can close registration and help someone who lost
-  the password.
+  becomes the administrator, who can close registration, help someone who lost
+  the password, disable or delete an account and make others administrators.
 - **Optional single sign-on and email.** Point Boardcraft at an OpenID Connect
   provider and at a mail server and it offers both; without them it works just the
   same.
@@ -107,7 +107,8 @@ but not change the board.
 
 Name, people, invite links and details of a board are in one dialog. It opens from
 the menu of a tile and from the _Share_ button on the page of a board; what it lets
-you change depends on your role.
+you change depends on your role. The owner can hand the board over to another
+member and becomes an editor.
 
 <p>
   <img src="docs/screenshots/board-settings.png" width="860" alt="The settings dialog of a board over the dimmed overview: the name, three people with their roles, a field to add a person, and an invite link for editors with buttons to copy and to revoke it">
@@ -163,10 +164,9 @@ the order of importance.
 **Before running it for a team**
 
 - [ ] Publish the first release, `v0.1.0`. Until then there is no `latest` image.
-- [ ] Let an administrator disable and delete accounts.
-- [ ] Let an administrator grant and revoke the administrator role. Today only the
-      first account has it.
-- [ ] Transfer a board to another owner.
+- [x] Let an administrator disable and delete accounts.
+- [x] Let an administrator grant and revoke the administrator role.
+- [x] Transfer a board to another owner.
 - [ ] Test in Firefox and Safari. So far only Chromium has been tested.
 - [ ] A script and instructions for backing up and restoring the data.
 - [ ] Browser tests that run against the real server. The end-to-end tests use a
@@ -449,7 +449,20 @@ passkeys are refused, or a sign-in does not stick.
 
 **The first account** to be registered becomes the administrator. Administrators
 find an "Administration" entry in the sidebar, with the list of accounts, a link to
-reset an account's password, and the switch for registration.
+reset an account's password, and the switch for registration. For every account but
+their own they can also:
+
+- **Make it an administrator**, or take the role away again.
+- **Disable it.** The person is signed out at once and cannot sign in with a
+  password, a passkey or the OIDC provider. Boards and memberships stay, and
+  enabling the account brings everything back.
+- **Delete it.** When the account owns boards, the administrator chooses whether to
+  take them over or to delete them for all their members. Boards that are taken
+  over appear in the administrator's overview and can be handed on from the board
+  settings ("Make owner").
+
+None of this can be done to the own account, so an installation always keeps an
+administrator who can sign in.
 
 **Registration is open by default:** anyone who can reach the installation can
 create an account. An administrator can close it under "Administration"; from then

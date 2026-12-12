@@ -24,5 +24,5 @@
 
 ## 5. Finish
 
-- [ ] 5.1 Smoke test with built images: disable, sign-in refused, enable, delete with transfer.
-- [ ] 5.2 README: describe the administration, tick the three items of the to-do list.
+- [x] 5.1 Smoke test with built images: disable, sign-in refused, enable, delete with transfer.
+- [x] 5.2 README: describe the administration, tick the three items of the to-do list.

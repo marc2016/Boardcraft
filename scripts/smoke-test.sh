@@ -187,6 +187,41 @@ jar="$work/no-cookies"
 check "it is refused without a session" "$(upgrade "/ws/boards/$board")" "401"
 jar="$owner_jar"
 
+echo "Administration of accounts through the frontend"
+# A third browser with an account that owns a board.
+jar="$work/cookies-leaver"
+send GET /api/session >/dev/null
+leaver='{"email":"leaver@example.com","name":"Smoke Leaver","password":"correct horse battery"}'
+check "a third account registers" "$(send POST /api/auth/register "$leaver")" "201"
+# Signing in dropped the CSRF token; the next answer brings a new one.
+send GET /api/session >/dev/null
+check "it creates a board" "$(send POST /api/boards '{"name":"Left behind"}')" "201"
+leaver_jar="$jar"
+jar="$owner_jar"
+send GET /api/admin/accounts >/dev/null
+leaver_id="$(grep -o '"id":"[^"]*","email":"leaver@example.com"' "$work/body" | cut -d'"' -f4)"
+check "disabling the account answers 200" "$(send PUT "/api/admin/accounts/$leaver_id/disabled" '{"disabled":true}')" "200"
+jar="$leaver_jar"
+check "its session no longer counts" "$(send GET /api/boards)" "401"
+send GET /api/session >/dev/null
+check "signing in to it is refused" "$(send POST /api/auth/sign-in '{"email":"leaver@example.com","password":"correct horse battery"}')" "403"
+if body_has '"code":"account_disabled"'; then pass "the reason is that the account is disabled"; else fail "the reason is that the account is disabled"; fi
+jar="$owner_jar"
+check "enabling the account answers 200" "$(send PUT "/api/admin/accounts/$leaver_id/disabled" '{"disabled":false}')" "200"
+jar="$leaver_jar"
+check "signing in works again" "$(send POST /api/auth/sign-in '{"email":"leaver@example.com","password":"correct horse battery"}')" "200"
+jar="$owner_jar"
+check "deleting it without a choice for its board is refused" "$(send DELETE "/api/admin/accounts/$leaver_id")" "409"
+check "deleting it and taking the board over answers 204" "$(send DELETE "/api/admin/accounts/$leaver_id?boards=transfer")" "204"
+send GET /api/boards >/dev/null
+if body_has '"name":"Left behind"'; then pass "the administrator has the board"; else fail "the administrator has the board"; fi
+jar="$leaver_jar"
+send GET /api/session >/dev/null
+check "nobody signs in to the deleted account" "$(send POST /api/auth/sign-in '{"email":"leaver@example.com","password":"correct horse battery"}')" "401"
+jar="$owner_jar"
+send GET /api/session >/dev/null
+check "the administrator cannot disable the own account" "$(send PUT "/api/admin/accounts/$(grep -o '"id":"[^"]*"' "$work/body" | head -1 | cut -d'"' -f4)/disabled" '{"disabled":true}')" "409"
+
 echo "Health"
 check "/healthz answers 200" "$(status /healthz)" "200"
 check "/actuator/health is not exposed" "$(status /actuator/health)" "404"

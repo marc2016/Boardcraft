@@ -46,11 +46,22 @@ All of it runs in one transaction in a new service `AccountAdministration` in th
 
 ### Web app
 
-The administration table gets a menu per row ("Reset link", "Make administrator" / "Remove administrator role", "Disable" / "Enable", "Delete account…") instead of the single button; the row of the own account offers only the reset link. A disabled account carries a "Disabled" badge. The delete dialog names the account and, when it owns boards, asks with two radio buttons what happens to them, with "Take over the boards" chosen. The list is loaded again after every action.
+The administration table gets a menu per row ("Make administrator" / "Remove administrator role", "Disable account" / "Enable account", "Delete account…") beside the button for the reset link; the row of the own account offers only the reset link. A disabled account carries a "Disabled" badge. The delete dialog names the account and, when it owns boards, asks with two radio buttons what happens to them, with "Take over the boards" chosen. The list is loaded again after every action.
 
 In the board settings dialog the owner gets "Make owner" in the row of every other member, behind a confirmation that says the owner becomes an editor. After it the dialog shows what an editor sees.
 
 The sign-in page shows "This account is disabled. Ask an administrator of this instance." for `account_disabled`, also when the OIDC provider leads back with that error.
+
+### What changed while building
+
+- The service that deletes an account is `AccountRemoval`. Disabling and the administrator role are in `AccountService`, which owns the account's columns.
+- Ending all sessions of an account publishes `SessionsEnded`, and the rooms recheck that person's connections on it. This also closes open boards at once after a password reset, which waited for the minute before.
+- The "Reset link" button stayed where it was; the menu with the other actions is a button beside it ("More actions for …"). The row of the own account has no menu.
+- The table has a column "Boards", and "Created" shows the day only, to make room for it.
+- The question before a board is handed over is asked in place inside the board settings, like the one before leaving or deleting, not in a second dialog. It is scrolled into view.
+- On a narrow screen the controls of a member go below the name. With the third button the row no longer fitted, and the dialog could be moved sideways; the contrast test found it.
+- The badge "Administrator" is white on the primary colour. The tinted badge it was before had a contrast of 4.35:1 on glass, which no test had measured.
+- The live connections are tested in `AccountAdministrationTests`, next to the actions that close them, not in `WhiteboardTests`.
 
 ## Risks / Trade-offs
 

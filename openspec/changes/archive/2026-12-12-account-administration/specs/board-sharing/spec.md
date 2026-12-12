@@ -45,11 +45,15 @@ The owner SHALL be able to make another member of the board its owner. The previ
 
 #### Scenario: Confirmation
 - **WHEN** the owner chooses "Make owner" for a member
-- **THEN** a dialog names the member and says that the owner becomes an editor, and nothing changes before it is confirmed
+- **THEN** a question names the member and says that the owner becomes an editor, and nothing changes before it is confirmed
 
 #### Scenario: After transferring
 - **WHEN** the owner has confirmed the transfer
 - **THEN** the dialog shows the board as an editor sees it
+
+#### Scenario: Narrow screen
+- **WHEN** the owner opens the dialog on a screen 390 px wide and chooses "Make owner"
+- **THEN** the controls of every member and the question are fully visible without moving the dialog sideways
 
 #### Scenario: Not the owner
 - **WHEN** an editor tries to make anybody the owner
