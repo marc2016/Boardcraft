@@ -729,3 +729,33 @@ export function showEverything(store: BoardStore) {
     y: height / 2 - (all.y + all.h / 2) * fitted,
   })
 }
+
+/** The room kept free of an edited element at the top and the bottom of the view: the islands lie there. */
+export const FREE_ROOM = { top: 64, bottom: 80 }
+
+/**
+ * Moves the view up or down just far enough for an element to lie in the part of the view between
+ * `top` and `bottom` (pixels from the top of the board): above an on-screen keyboard, say. An
+ * element taller than that shows its lower end, where the caret of a growing text is.
+ */
+export function panIntoView(
+  store: BoardStore,
+  id: string,
+  top: number,
+  bottom: number,
+) {
+  const element = store.get(id)
+  if (element === undefined || bottom <= top) {
+    return
+  }
+  const box = store.boxToScreen(boundsOf(element, store.scene))
+  let dy = 0
+  if (box.y + box.h > bottom || box.h > bottom - top) {
+    dy = bottom - (box.y + box.h)
+  } else if (box.y < top) {
+    dy = top - box.y
+  }
+  if (dy !== 0) {
+    store.panBy(0, dy)
+  }
+}

@@ -578,6 +578,16 @@ export function Canvas() {
     return () => element.removeEventListener('wheel', onWheel)
   }, [store])
 
+  // Safari zooms the page with two fingers even where touch-action forbids it, through its own gesture events.
+  useEffect(() => {
+    const element = surface.current!
+    const stop = (event: Event) => event.preventDefault()
+    const kinds = ['gesturestart', 'gesturechange', 'gestureend']
+    kinds.forEach((kind) => element.addEventListener(kind, stop))
+    return () =>
+      kinds.forEach((kind) => element.removeEventListener(kind, stop))
+  }, [])
+
   // Holding the space bar turns the pointer into the move tool.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

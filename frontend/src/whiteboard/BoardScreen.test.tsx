@@ -2392,6 +2392,13 @@ describe('the board by finger', () => {
   const said = () =>
     document.querySelector('[data-slot="board-announcer"]')?.textContent ?? ''
   const bar = () => screen.queryByRole('toolbar', { name: 'Selection' })
+  async function renderBoardForPage() {
+    server.on('GET', '/api/boards/b-sprint', details({ role: 'editor' }))
+    boardServer.role = 'editor'
+    const view = await renderAppAt('/b/b-sprint')
+    await screen.findByRole('application', { name: 'Board' })
+    return view
+  }
 
   it('starts editing with two quick taps on a note', async () => {
     await openBoard('editor', ...row())
@@ -2514,6 +2521,17 @@ describe('the board by finger', () => {
 
     expect(screen.queryByRole('menu', { name: 'Board' })).toBeNull()
     expect(said()).toMatch(/^2 elements selected/)
+  })
+
+  it('keeps the page from bouncing and zooming while the board is open', async () => {
+    const view = await renderBoardForPage()
+    expect(document.documentElement.style.overscrollBehavior).toBe('none')
+    const gesture = new Event('gesturestart', { cancelable: true })
+    canvas().dispatchEvent(gesture)
+    expect(gesture.defaultPrevented).toBe(true)
+
+    view.unmount()
+    expect(document.documentElement.style.overscrollBehavior).toBe('')
   })
 
   it('opens no menu of the board for viewers', async () => {

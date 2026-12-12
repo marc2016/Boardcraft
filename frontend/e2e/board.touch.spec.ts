@@ -142,6 +142,40 @@ test.describe('editing text by finger', () => {
   })
 })
 
+test.describe('typing with the on-screen keyboard', () => {
+  test('a note near the bottom is moved above the keyboard, and the islands stay in sight', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('top', { x: 0, y: -400, w: 80, h: 80 }),
+      note('low', { x: 0, y: 300, w: 80, h: 80, text: 'Low' }),
+    )
+    await openBoard(page)
+    const low = element(page, 'low')
+    await doubleTap(page, await centreOf(low))
+    await expect(textField(page)).toBeFocused()
+
+    // Chromium opens no keyboard when emulating: a window that loses its lower part does the same.
+    const { width, height } = page.viewportSize()!
+    const free = Math.round(height * 0.55)
+    await page.setViewportSize({ width, height: free })
+
+    await expect
+      .poll(async () => {
+        const box = await boxOf(low)
+        return box.y + box.height
+      })
+      .toBeLessThanOrEqual(free - 70)
+    expect((await boxOf(low)).y).toBeGreaterThanOrEqual(0)
+    for (const island of await page.locator('[data-island]').all()) {
+      const box = await boxOf(island)
+      expect(box.y + box.height).toBeLessThanOrEqual(free)
+    }
+  })
+})
+
 test.describe('selecting several elements by finger', () => {
   test('"Select several" adds and takes out with taps, and ends with the selection', async ({
     page,
@@ -273,6 +307,35 @@ test.describe('targets for fingers', () => {
     await swipe(page, from, { x: from.x + 120, y: from.y })
 
     await expect(elements(page, 'line')).toHaveCount(1)
+  })
+})
+
+test.describe('the browser keeps out of the board', () => {
+  test('a pinch on the board zooms the board, not the page', async ({
+    page,
+  }) => {
+    await openBoard(page)
+
+    await pinch(page, middle(page), 2)
+
+    await expect(zoomLevel(page)).not.toHaveAccessibleName(/^Zoom 100 %/)
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1)
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.documentElement).overscrollBehaviorY,
+      ),
+    ).toBe('none')
+  })
+
+  test('the page can still be zoomed outside the board', async ({ page }) => {
+    await page.goto('/settings')
+    const viewport = await page
+      .locator('meta[name="viewport"]')
+      .getAttribute('content')
+    expect(viewport).not.toMatch(/user-scalable\s*=\s*no|maximum-scale/)
+    expect(
+      await page.evaluate(() => getComputedStyle(document.body).touchAction),
+    ).toBe('manipulation')
   })
 })
 

@@ -332,6 +332,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* A double tap does not zoom the page; two fingers still do, outside the board. */
+    touch-action: manipulation;
     background-image:
       linear-gradient(var(--grid-major) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
