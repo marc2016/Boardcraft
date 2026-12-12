@@ -26,8 +26,9 @@
 
 > **Status: the first plan is built.** All five steps of the [roadmap](#roadmap) are
 > done: people sign in, keep and share their boards, and work on them together in
-> real time. No release has been tagged yet, so the published images carry the tag
-> `edge`.
+> real time. Releases are listed on
+> [GitHub](https://github.com/marc2016/Boardcraft/releases) and in
+> [`CHANGELOG.md`](CHANGELOG.md); the image tag `latest` is the newest of them.
 
 ## Contents
 
@@ -452,9 +453,10 @@ nano .env               # set POSTGRES_PASSWORD and BOARDCRAFT_BASE_URL
 docker compose up -d
 ```
 
-Until the first release exists there is no `latest` tag: run the version `edge`, the
-latest build of the default branch. The script suggests it by itself; by hand, set
-`BOARDCRAFT_VERSION=edge` in `.env`. While the two packages are private, sign in first
+`latest` is the newest release; what each release brings is in
+[`CHANGELOG.md`](CHANGELOG.md). To run the latest build of the default branch instead,
+set `BOARDCRAFT_VERSION=edge` in `.env`; the script suggests it by itself when it finds
+no release. While the two packages are private, sign in first
 with `docker login ghcr.io` (see [Making the images public](#making-the-images-public)).
 
 Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it,
@@ -693,12 +695,26 @@ published.
 
 ### Releasing
 
-Push a version tag. CI publishes both images, and the server reports that version:
+1. In a pull request, rename the section `## [Unreleased]` of
+   [`CHANGELOG.md`](CHANGELOG.md) to the new version, such as `## [0.2.0]`, and add a
+   new empty `## [Unreleased]` above it. Merge it.
+2. Tag the merge commit on `main` and push the tag:
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+CI then runs all checks, publishes both images with the tags `0.2.0`, `0.2` and
+`latest`, and creates the GitHub release with the notes of that section and the pull
+commands. The server reports that version. A tag with a pre-release suffix, such as
+`v0.2.0-rc.1`, needs its own section `## [0.2.0-rc.1]`, moves neither `latest` nor
+`0.2`, and becomes a pre-release on GitHub.
+
+`scripts/release-notes.sh 0.2.0` prints the notes as the release will show them. A tag
+whose version has no section, or an empty one, fails CI before any image is published:
+delete the tag (`git push origin :v0.2.0`, `git tag -d v0.2.0`), merge the section and
+tag again.
 
 ### Making the images public
 
