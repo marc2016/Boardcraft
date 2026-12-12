@@ -113,11 +113,15 @@ Each person SHALL be able to mute the end sound for themselves on the timer isla
 - **THEN** the sound is still muted for them
 
 ### Requirement: The end signal respects reduced motion
-The visible end signal SHALL draw attention by animation only for people who have not asked for reduced motion; for the others it SHALL be a change of colour and words without movement.
+The visible end signal SHALL use the same red end colour as timer elements. It SHALL draw attention by animation only for people who have not asked for reduced motion; for the others it SHALL be a change of colour and words without movement.
 
 #### Scenario: Reduced motion
 - **WHEN** a person who prefers reduced motion sees a timer run out
 - **THEN** the timer turns to its end colour and shows "Time's up" without pulsing or moving
+
+#### Scenario: Same colour as timer elements
+- **WHEN** the board timer and a countdown element run out at the same time
+- **THEN** both show "Time's up" in the same red
 
 ### Requirement: The board timer is not board content
 The board timer SHALL not be an element: it SHALL not be part of any person's undo history, of the exported image or of the board's preview, and SHALL not count as editing the board.
