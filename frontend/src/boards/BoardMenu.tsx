@@ -1,10 +1,13 @@
 import { useRef } from 'react'
 import {
+  mdiBookmarkPlusOutline,
   mdiCogOutline,
+  mdiContentCopy,
   mdiDotsHorizontal,
   mdiExitToApp,
   mdiFolderMoveOutline,
   mdiPencilOutline,
+  mdiRefresh,
   mdiTrashCanOutline,
 } from '@mdi/js'
 
@@ -20,7 +23,15 @@ import { cn } from '@/lib/utils'
 
 import { atLeast } from './roles'
 
-export type BoardAction = 'rename' | 'move' | 'settings' | 'delete' | 'leave'
+export type BoardAction =
+  | 'rename'
+  | 'duplicate'
+  | 'move'
+  | 'settings'
+  | 'publish'
+  | 'update-template'
+  | 'delete'
+  | 'leave'
 
 /** The three-dot menu of a board. What it offers depends on the person's role. */
 export function BoardMenu({
@@ -57,6 +68,12 @@ export function BoardMenu({
             Rename
           </DropdownMenuItem>
         )}
+        {atLeast(board.role, 'editor') && (
+          <DropdownMenuItem onSelect={choose('duplicate')}>
+            <Icon path={mdiContentCopy} />
+            Duplicate
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={choose('move')}>
           <Icon path={mdiFolderMoveOutline} />
           Move to folder
@@ -65,6 +82,18 @@ export function BoardMenu({
           <Icon path={mdiCogOutline} />
           Settings
         </DropdownMenuItem>
+        {board.role === 'owner' &&
+          (board.templateId === null ? (
+            <DropdownMenuItem onSelect={choose('publish')}>
+              <Icon path={mdiBookmarkPlusOutline} />
+              Publish as template
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={choose('update-template')}>
+              <Icon path={mdiRefresh} />
+              Update template
+            </DropdownMenuItem>
+          ))}
         {board.role === 'owner' ? (
           <DropdownMenuItem onSelect={choose('delete')}>
             <Icon path={mdiTrashCanOutline} />

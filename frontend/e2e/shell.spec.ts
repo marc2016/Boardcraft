@@ -114,6 +114,7 @@ test.describe('navigation entries', () => {
       'Recent',
       'Shared with me',
       'Trash',
+      'Templates',
       'Settings',
     ])
     for (const entry of await entries.all()) {
@@ -195,6 +196,7 @@ test.describe('shell on a narrow screen', () => {
       'Recent',
       'Shared with me',
       'Trash',
+      'Templates',
       'Settings',
     ])
     // It lies over the content instead of pushing it aside.
@@ -278,6 +280,7 @@ test.describe('shell is usable with a keyboard', () => {
       page.getByRole('link', { name: 'Recent' }),
       page.getByRole('link', { name: 'Shared with me' }),
       page.getByRole('link', { name: 'Trash' }),
+      page.getByRole('link', { name: 'Templates' }),
       page.getByRole('link', { name: 'Settings' }),
       page.getByRole('button', { name: 'Ada Lovelace, account' }),
       page.getByRole('searchbox', { name: 'Search boards' }),

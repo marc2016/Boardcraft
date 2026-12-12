@@ -55,6 +55,7 @@ function board(id: string, name: string, changes: object = {}) {
     lastEditedAt: '2026-12-10T17:45:00Z',
     lastEditedBy: adaAsPerson,
     lastOpenedByMeAt: null as string | null,
+    templateId: null as string | null,
     ...changes,
   }
 }

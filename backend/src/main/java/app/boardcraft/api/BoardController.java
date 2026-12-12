@@ -97,6 +97,12 @@ class BoardController {
         return BoardView.of(this.boards.create(principal.id(), body.name(), body.folderId()));
     }
 
+    @PostMapping("/{id}/duplicate")
+    @ResponseStatus(HttpStatus.CREATED)
+    BoardView duplicate(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        return BoardView.of(this.boards.duplicate(id, principal.id()));
+    }
+
     @GetMapping("/{id}")
     BoardDetails details(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
