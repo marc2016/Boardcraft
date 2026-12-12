@@ -91,8 +91,9 @@ export function zoneBox(inbox: InboxElement): Box {
 
 /** "1 h 52 min left", "12 min left", "less than a minute left". */
 export function timeLeft(closesAt: number, now: number): string {
-  const minutes = Math.ceil((closesAt - now) / 60_000)
-  if (minutes <= 1) {
+  // Rounded, so that a clock a second off does not show "31 min" just after opening for 30.
+  const minutes = Math.round((closesAt - now) / 60_000)
+  if (minutes < 1) {
     return 'less than a minute left'
   }
   if (minutes < 60) {

@@ -8,6 +8,7 @@ import { BoardsProvider } from '@/boards/BoardsProvider'
 import { UpdateNotice } from '@/components/UpdateNotice'
 import AdminPage from '@/pages/AdminPage'
 import BoardPage from '@/pages/BoardPage'
+import GuestInboxPage from '@/pages/GuestInboxPage'
 import JoinPage from '@/pages/JoinPage'
 import NotFoundPage from '@/pages/NotFoundPage'
 import SettingsPage from '@/pages/SettingsPage'
@@ -29,6 +30,8 @@ export default function App() {
       <UpdateNotice />
       <AuthProvider>
         <Routes>
+          {/* The page behind the QR code of a note inbox: for anybody, with or without an account. */}
+          <Route path="/g/:token" element={<GuestInboxPage />} />
           {/* Before signing in: without the shell. */}
           <Route element={<AuthLayout />}>
             <Route element={<AnonymousOnly />}>

@@ -121,6 +121,14 @@ next one. The map lays itself out to both sides of the centre, draws curved bran
 lines in one colour per main branch, and moves a branch wherever it is dropped. On a
 touch screen a selected topic shows buttons to add topics.
 
+The note inbox (`Q`) collects sticky notes from people without an account. Opened
+for guests for 30 minutes, 2 hours or a day, it shows a QR code; whoever scans it gets
+a stack of sticky notes on their phone, may give a name, and sends notes that land in
+the grid of the inbox for everybody on the board. Guests see nothing else of the
+board. Closing the inbox, or reopening it, ends the old link at once, and copies of an
+inbox start closed. The server takes at most 10 notes a minute from one phone, 30 from
+one network address and 300 per opening, each up to 500 characters.
+
 <p>
   <img src="docs/screenshots/board-editing.png" width="860" alt="The same board with one sticky note selected: handles at its corners, a small bar above it, and the colours of the sticky note in a flyout above the toolbar">
 </p>
