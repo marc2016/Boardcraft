@@ -190,6 +190,33 @@ class ElementCheckTests {
     }
 
     @Test
+    void acceptsATimerAndKeepsItsFields() {
+        Incoming timer = check("timer", "{'x':10,'y':20,'w':200,'h':120,'label':'Group A','color':'teal',"
+                + "'mode':'countdown','seconds':300,'state':'running','endsAt':5}");
+
+        assertThat(timer.type()).isEqualTo("timer");
+        assertThat(timer.data().toString()).isEqualTo("{\"x\":10.0,\"y\":20.0,\"w\":200.0,\"h\":120.0,"
+                + "\"label\":\"Group A\",\"color\":\"teal\",\"mode\":\"countdown\",\"seconds\":300}");
+        assertThat(check("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'','color':'white','mode':'stopwatch',"
+                + "'seconds':10800}").data().get("mode").stringValue()).isEqualTo("stopwatch");
+    }
+
+    @Test
+    void refusesATimerOutOfItsLimits() {
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'','color':'teal','mode':'lap','seconds':300}");
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'','color':'turquoise','mode':'countdown',"
+                + "'seconds':300}");
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'','color':'teal','mode':'countdown','seconds':4}");
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'','color':'teal','mode':'countdown',"
+                + "'seconds':14400}");
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'','color':'teal','mode':'countdown',"
+                + "'seconds':30.5}");
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'label':'" + "x".repeat(81) + "','color':'teal',"
+                + "'mode':'countdown','seconds':300}");
+        refused("timer", "{'x':0,'y':0,'w':200,'h':120,'color':'teal','mode':'countdown','seconds':300}");
+    }
+
+    @Test
     void knowsTheWholeIconSet() {
         // Deprecated icons and logos stay valid; the picker merely does not offer them.
         assertThat(IconNames.count()).isGreaterThan(7000);

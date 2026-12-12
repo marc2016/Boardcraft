@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -44,6 +45,7 @@ import app.boardcraft.images.BoardImages;
 import app.boardcraft.web.ApiException;
 import app.boardcraft.whiteboard.BoardTimers.BoardTimer;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
+import app.boardcraft.whiteboard.ElementTimers.ElementTimer;
 
 /**
  * The people who have a board open right now, one room per board. A room takes
@@ -51,7 +53,9 @@ import app.boardcraft.whiteboard.ElementCheck.Incoming;
  * them to everybody in that order; that order is what all browsers end up with.
  * Pointers and selections are passed on and never stored. The board's timer
  * is stored, but is no element: it is not part of anybody's history and does
- * not count as working on the board.
+ * not count as working on the board. Timer elements are elements, but how
+ * they run is kept apart from them, the same way: starting or pausing one is no
+ * change of the board.
  *
  * Rooms live in the memory of this process: people on the same board have to be
  * connected to the same server.
@@ -90,6 +94,8 @@ public class BoardRooms {
 
     private final BoardTimers timers;
 
+    private final ElementTimers elementTimers;
+
     private final BoardAccess access;
 
     private final Boards boards;
@@ -102,8 +108,10 @@ public class BoardRooms {
 
     private final Clock clock;
 
-    BoardRooms(BoardElements elements, ElementReactions reactions, BoardTimers timers, BoardAccess access, Boards boards,
-            AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc, Clock clock, BoardImages images) {
+    BoardRooms(BoardElements elements, ElementReactions reactions, BoardTimers timers, ElementTimers elementTimers,
+            BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
+            Clock clock, BoardImages images) {
+        this.elementTimers = elementTimers;
         this.images = images;
         this.elements = elements;
         this.reactions = reactions;
@@ -166,13 +174,25 @@ public class BoardRooms {
         /** The run of the timer whose end everybody was told of. */
         private UUID endTold;
 
-        private Room(UUID boardId, Set<UUID> live, BoardTimer timer, Instant now) {
+        /** How the timer elements run, by element, as stored. A timer that was reset has none. */
+        private final Map<UUID, ElementTimer> elementTimers = new HashMap<>();
+
+        /** The runs of timer elements whose end everybody was told of. */
+        private final Set<UUID> elementEndsTold = new HashSet<>();
+
+        private Room(UUID boardId, Set<UUID> live, BoardTimer timer, List<ElementTimer> elementTimers, Instant now) {
             this.boardId = boardId;
             this.live = live;
             this.timer = timer;
             // A timer that ran out while nobody was here needs no telling: nobody saw it run.
             if (timer != null && timer.countdown().ended(now)) {
                 this.endTold = timer.countdown().run();
+            }
+            for (ElementTimer elementTimer : elementTimers) {
+                this.elementTimers.put(elementTimer.element(), elementTimer);
+                if (elementTimer.ended(now)) {
+                    this.elementEndsTold.add(elementTimer.run());
+                }
             }
         }
     }
@@ -198,7 +218,7 @@ public class BoardRooms {
         // (room first, then map) cannot block against joining.
         while (true) {
             Room room = this.rooms.computeIfAbsent(boardId, (id) -> new Room(id, this.elements.idsOf(id),
-                    this.timers.of(id).orElse(null), this.clock.instant()));
+                    this.timers.of(id).orElse(null), this.elementTimers.of(id), this.clock.instant()));
             synchronized (room) {
                 if (room.closed) {
                     continue;
@@ -313,10 +333,12 @@ public class BoardRooms {
                     arriving.add(element.id());
                 }
             });
+            List<UUID> unsettled = unsettledTimers(room, incoming);
             List<Element> stored = this.elements.put(room.boardId, connection.accountId, incoming);
             copyReactions(room, incoming, stored);
             stored.forEach((element) -> room.live.add(element.id()));
             changed(room, connection, seq, stored);
+            resetElementTimers(room, unsettled);
             // A note that comes onto the board, new or restored, brings its reactions.
             arriving.retainAll(stored.stream().map(Element::id).toList());
             List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
@@ -390,6 +412,10 @@ public class BoardRooms {
      */
     private void timer(Room room, Connection connection, Long seq, JsonNode message) {
         requireEditor(connection);
+        if (message.has("element")) {
+            elementTimer(room, connection, seq, message);
+            return;
+        }
         String action = string(message.get("action"));
         synchronized (room) {
             Instant now = this.clock.instant();
@@ -450,6 +476,128 @@ public class BoardRooms {
         }
     }
 
+    /**
+     * Starts, pauses, resumes, lengthens or resets a timer element. Editors and
+     * the owner may. The command names the run its sender saw, or null for a
+     * timer that was reset; a command for another run changes nothing and the
+     * sender is told how the timer runs now. A start takes mode and set time
+     * from the element as it is stored.
+     */
+    private void elementTimer(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID element = uuid(message.get("element"));
+        String action = string(message.get("action"));
+        if (element == null || !Set.of("start", "pause", "resume", "reset", "add").contains(action)) {
+            throw new Refused("invalid_timer");
+        }
+        JsonNode runNode = message.get("run");
+        UUID seen = runNode == null || runNode.isNull() ? null : uuid(runNode);
+        if (seen == null && runNode != null && !runNode.isNull()) {
+            throw new Refused("invalid_timer");
+        }
+        synchronized (room) {
+            if (!room.live.contains(element)) {
+                throw new Refused("invalid_timer");
+            }
+            List<Element> found = this.elements.liveOf(room.boardId, List.of(element));
+            if (found.isEmpty() || !"timer".equals(found.getFirst().type())) {
+                throw new Refused("invalid_timer");
+            }
+            Instant now = this.clock.instant();
+            ElementTimer current = room.elementTimers.get(element);
+            UUID currentRun = current != null ? current.run() : null;
+            // A start is meant for a timer that was reset or has ended; anything else is for the run the sender saw.
+            boolean startable = current == null || current.ended(now);
+            boolean stale = "start".equals(action) ? !startable || !Objects.equals(seen, currentRun)
+                    : current == null || !current.run().equals(seen);
+            if (stale) {
+                send(connection, elementTimerMessage(room, element, connection, seq, now));
+                return;
+            }
+            ElementTimer next;
+            try {
+                next = switch (action) {
+                    case "start" -> start(element, found.getFirst().data(), now);
+                    case "reset" -> null;
+                    case "pause" -> current.countdown() != null ? ElementTimer.of(element, current.countdown().pause(now))
+                            : ElementTimer.of(element, current.stopwatch().pause(now));
+                    case "resume" -> current.countdown() != null
+                            ? ElementTimer.of(element, current.countdown().resume(now))
+                            : ElementTimer.of(element, current.stopwatch().resume(now));
+                    default -> {
+                        if (current.countdown() == null) {
+                            throw new Refused("invalid_timer");
+                        }
+                        yield ElementTimer.of(element, current.countdown().add(Duration.ofMinutes(1), now));
+                    }
+                };
+            }
+            catch (IllegalArgumentException ex) {
+                throw new Refused("invalid_timer");
+            }
+            setElementTimer(room, element, next);
+            sendToAll(room, elementTimerMessage(room, element, connection, seq, now));
+        }
+    }
+
+    /** A new run of a timer element, as its stored data says. */
+    private static ElementTimer start(UUID element, JsonNode data, Instant now) {
+        if ("stopwatch".equals(data.path("mode").asString(""))) {
+            return ElementTimer.of(element, Stopwatch.start(now));
+        }
+        return ElementTimer.of(element, Countdown.start(Duration.ofSeconds(data.path("seconds").asLong(0)), now));
+    }
+
+    /** Stores how a timer element runs, or forgets it for null. The room's lock is held. */
+    private void setElementTimer(Room room, UUID element, ElementTimer timer) {
+        ElementTimer before = room.elementTimers.get(element);
+        if (timer == null) {
+            this.elementTimers.delete(room.boardId, List.of(element));
+            room.elementTimers.remove(element);
+        }
+        else {
+            this.elementTimers.save(room.boardId, timer);
+            room.elementTimers.put(element, timer);
+        }
+        // A run that goes on, after "+1 min" on its end, has its end told again.
+        if (before != null && (timer == null || !timer.ended(this.clock.instant()))) {
+            room.elementEndsTold.remove(before.run());
+        }
+    }
+
+    /**
+     * The timer elements among these that run or are paused and whose mode or
+     * set time changes with them, or that stop being timers. The room's lock is held.
+     */
+    private List<UUID> unsettledTimers(Room room, List<Incoming> incoming) {
+        List<Incoming> running = incoming.stream().filter((element) -> room.elementTimers.containsKey(element.id()))
+            .toList();
+        if (running.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Element> stored = new HashMap<>();
+        this.elements.liveOf(room.boardId, running.stream().map(Incoming::id).toList())
+            .forEach((element) -> stored.put(element.id(), element));
+        List<UUID> unsettled = new ArrayList<>();
+        for (Incoming element : running) {
+            Element before = stored.get(element.id());
+            if (before == null || !"timer".equals(element.type())
+                    || !before.data().path("mode").equals(element.data().path("mode"))
+                    || before.data().path("seconds").asLong() != element.data().path("seconds").asLong()) {
+                unsettled.add(element.id());
+            }
+        }
+        return unsettled;
+    }
+
+    /** Resets these timer elements and tells everybody. The room's lock is held. */
+    private void resetElementTimers(Room room, List<UUID> elements) {
+        Instant now = this.clock.instant();
+        for (UUID element : elements) {
+            setElementTimer(room, element, null);
+            sendToAll(room, elementTimerMessage(room, element, null, null, now));
+        }
+    }
+
     /** Stores the room's timer, or deletes it for null. The room's lock is held. */
     private void setTimer(Room room, BoardTimer timer) {
         if (timer == null) {
@@ -476,6 +624,9 @@ public class BoardRooms {
             synchronized (room) {
                 BoardTimer timer = room.timer;
                 Instant now = this.clock.instant();
+                if (!room.closed) {
+                    tellElementTimerEnds(room, now);
+                }
                 if (room.closed || timer == null || !timer.countdown().ended(now)) {
                     continue;
                 }
@@ -491,12 +642,28 @@ public class BoardRooms {
         }
     }
 
+    /** Tells everybody of each timer element of the room that ran out since the last look. The lock is held. */
+    private void tellElementTimerEnds(Room room, Instant now) {
+        for (ElementTimer timer : List.copyOf(room.elementTimers.values())) {
+            if (timer.ended(now) && room.elementEndsTold.add(timer.run())) {
+                sendToAll(room, elementTimerMessage(room, timer.element(), null, null, now));
+            }
+        }
+    }
+
     private void delete(Room room, Connection connection, Long seq, JsonNode list) {
         requireEditor(connection);
         List<UUID> ids = ids(list);
         synchronized (room) {
             List<Element> tombstones = this.elements.delete(room.boardId, connection.accountId, ids);
             tombstones.forEach((element) -> room.live.remove(element.id()));
+            // A timer brought back by "Undo" shows its set time; browsers drop the run of what is gone.
+            List<UUID> stopped = tombstones.stream()
+                .map(Element::id)
+                .filter(room.elementTimers::containsKey)
+                .toList();
+            this.elementTimers.delete(room.boardId, stopped);
+            stopped.forEach(room.elementTimers::remove);
             changed(room, connection, seq, tombstones);
         }
     }
@@ -543,6 +710,19 @@ public class BoardRooms {
     private static void requireEditor(Connection connection) {
         if (!connection.role.atLeast(Role.EDITOR)) {
             throw new Refused("forbidden");
+        }
+    }
+
+    /** An id, or null where the value is none. */
+    private static UUID uuid(JsonNode node) {
+        if (node == null || !node.isString()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(node.stringValue());
+        }
+        catch (IllegalArgumentException ex) {
+            return null;
         }
     }
 
@@ -664,7 +844,61 @@ public class BoardRooms {
         Instant now = this.clock.instant();
         init.put("now", now.toEpochMilli());
         putTimer(init, room.timer, now);
+        ArrayNode elementTimers = init.putArray("elementTimers");
+        room.elementTimers.values().forEach((timer) -> {
+            ObjectNode entry = elementTimers.addObject().put("element", timer.element().toString());
+            putElementTimer(entry, timer, now);
+        });
         return init;
+    }
+
+    /** How a timer element runs now, or that it was reset, with the server's time to count from. */
+    private static ObjectNode elementTimerMessage(Room room, UUID element, Connection by, Long seq, Instant now) {
+        ObjectNode message = message("elementTimer").put("element", element.toString());
+        if (by != null) {
+            message.put("by", by.id);
+        }
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        message.put("now", now.toEpochMilli());
+        return putElementTimer(message, room.elementTimers.get(element), now);
+    }
+
+    private static ObjectNode putElementTimer(ObjectNode message, ElementTimer timer, Instant now) {
+        if (timer == null) {
+            message.putNull("timer");
+            return message;
+        }
+        ObjectNode node = message.putObject("timer").put("run", timer.run().toString());
+        if (timer.countdown() != null) {
+            Countdown countdown = timer.countdown();
+            String state = countdown.ended(now) ? "ended" : countdown.state() == Countdown.State.PAUSED ? "paused"
+                    : "running";
+            node.put("mode", "countdown")
+                .put("state", state)
+                .put("durationMs", countdown.duration().toMillis())
+                .put("remainingMs", countdown.remaining(now).toMillis());
+            if (countdown.endsAt() != null) {
+                node.put("endsAt", countdown.endsAt().toEpochMilli());
+            }
+            else {
+                node.putNull("endsAt");
+            }
+        }
+        else {
+            Stopwatch stopwatch = timer.stopwatch();
+            node.put("mode", "stopwatch")
+                .put("state", stopwatch.state() == Stopwatch.State.PAUSED ? "paused" : "running")
+                .put("elapsedMs", stopwatch.elapsed(now).toMillis());
+            if (stopwatch.since() != null) {
+                node.put("since", stopwatch.since().toEpochMilli());
+            }
+            else {
+                node.putNull("since");
+            }
+        }
+        return message;
     }
 
     /** The board's timer as it is now, with the server's time to count from. */

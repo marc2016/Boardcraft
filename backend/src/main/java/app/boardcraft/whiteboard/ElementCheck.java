@@ -53,6 +53,11 @@ final class ElementCheck {
 
     private static final Set<String> DASHES = Set.of("solid", "dashed", "dotted");
 
+    private static final Set<String> TIMER_MODES = Set.of("countdown", "stopwatch");
+
+    /** The longest label of a timer. */
+    static final int MAX_TIMER_LABEL = 80;
+
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     /**
@@ -86,6 +91,7 @@ final class ElementCheck {
             case "line" -> line(data);
             case "icon" -> icon(data);
             case "image" -> image(data);
+            case "timer" -> timer(data);
             default -> throw invalid();
         };
         JsonNode restore = element.get("restore");
@@ -160,6 +166,24 @@ final class ElementCheck {
         ObjectNode clean = box(data);
         clean.put("image", id(data.get("image")).toString());
         clean.put("name", string(data.get("name"), MAX_FILE_NAME));
+        return clean;
+    }
+
+    /**
+     * A timer: its box, label, colour, mode and the time a countdown is set to,
+     * in whole seconds. A stopwatch keeps that time too, for when it becomes a
+     * countdown again. Whether it runs is not part of the element.
+     */
+    private static ObjectNode timer(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("label", string(data.get("label"), MAX_TIMER_LABEL));
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        clean.put("mode", oneOf(data.get("mode"), TIMER_MODES));
+        double seconds = number(data.get("seconds"), Countdown.LONGEST.toSeconds());
+        if (seconds != Math.floor(seconds) || seconds < Countdown.SHORTEST.toSeconds()) {
+            throw invalid();
+        }
+        clean.put("seconds", (long) seconds);
         return clean;
     }
 

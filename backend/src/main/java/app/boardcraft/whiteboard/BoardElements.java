@@ -56,6 +56,17 @@ public class BoardElements {
             .list());
     }
 
+    /** Those of the elements that are on the board, not deleted. */
+    List<Element> liveOf(UUID boardId, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        return this.jdbc.sql("""
+                SELECT id, type, z, data, version, deleted FROM board_elements
+                WHERE board_id = ? AND id = ANY (?) AND NOT deleted
+                """).params(boardId, ids.toArray(UUID[]::new)).query(BoardElements::map).list();
+    }
+
     /** The type of an element that is on the board, or null if it is not there or deleted. */
     String typeOf(UUID boardId, UUID id) {
         return this.jdbc.sql("SELECT type FROM board_elements WHERE board_id = ? AND id = ? AND NOT deleted")
