@@ -39,7 +39,8 @@ describe('a picture of a board with a parking lot', () => {
     const svg = pictureSvg(store, { x: 0, y: 0, w: 320, h: 200 }, 320, 200, '')
 
     expect(svg).toContain('Task 1 done')
-    expect(svg).toContain('stroke-dasharray="10 6"')
+    expect(svg).toContain('data-slot="parking-bay"')
+    expect(svg).toContain('data-slot="parking-sign"')
     expect(svg).not.toContain('Grace')
     expect(svg).not.toContain(' of 0 done')
   })

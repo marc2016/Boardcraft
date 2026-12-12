@@ -4236,6 +4236,62 @@ describe('mind maps', () => {
     expect(topicNamed('Pizza').data.parent).toBe(food.id)
   })
 
+  it('adds main topics above and below the centre with Alt and the arrow keys', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    click(middleOf('Trip').x, middleOf('Trip').y)
+    const event = createEvent.keyDown(canvas(), {
+      key: 'ArrowUp',
+      altKey: true,
+    })
+    fireEvent(canvas(), event)
+    expect(event.defaultPrevented).toBe(true)
+    await userEvent.type(await field(), 'Sky')
+    await userEvent.keyboard('{Escape}')
+    const trip = topicNamed('Trip').data
+    const sky = topicNamed('Sky').data
+    expect(sky).toMatchObject({ side: 'up', parent: topicNamed('Trip').id })
+    expect(sky.y + sky.h).toBeLessThan(trip.y)
+
+    // On another topic Alt and an arrow key add nothing.
+    click(middleOf('Sky').x, middleOf('Sky').y)
+    const count = topics().length
+    key('ArrowDown', { altKey: true })
+    expect(topics()).toHaveLength(count)
+  })
+
+  it('offers a button on each side of a selected centre on touch screens', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    const at = middleOf('Trip')
+    pointer('pointerDown', at.x, at.y, { pointerType: 'touch' })
+    pointer('pointerUp', at.x, at.y, { pointerType: 'touch' })
+    const trip = topicNamed('Trip')
+    const buttons = document.querySelectorAll(
+      `[data-topic-control="child"][data-control-of="${trip.id}"]`,
+    )
+    expect([...buttons].map((one) => one.getAttribute('data-side'))).toEqual([
+      'right',
+      'left',
+      'up',
+      'down',
+    ])
+    const down = buttons[3].querySelector('circle')!
+    const x = Number(down.getAttribute('cx'))
+    const y = Number(down.getAttribute('cy'))
+    pointer('pointerDown', x, y, { pointerType: 'touch' })
+    pointer('pointerUp', x, y, { pointerType: 'touch' })
+
+    await userEvent.type(await field(), 'Sea')
+    await userEvent.keyboard('{Escape}')
+    expect(topicNamed('Sea').data.side).toBe('down')
+    expect(topicNamed('Sea').data.y).toBeGreaterThan(trip.data.y + trip.data.h)
+  })
+
   it('is not offered to people who may only read', async () => {
     await openBoard('viewer')
     expect(

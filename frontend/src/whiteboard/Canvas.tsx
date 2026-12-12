@@ -638,7 +638,7 @@ export function Canvas() {
     if (control.kind === 'fold') {
       toggleFold(store, control.topic)
     } else if (control.kind === 'child') {
-      addChild(store, control.topic)
+      addChild(store, control.topic, control.side)
     } else {
       addSibling(store, control.topic)
     }

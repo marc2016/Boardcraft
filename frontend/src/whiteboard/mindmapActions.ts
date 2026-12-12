@@ -11,9 +11,11 @@ import {
   branchOf,
   childrenOnSide,
   freeBranchColor,
+  isVertical,
   layoutOf,
   orderAfter,
   orderAt,
+  sideAround,
   sideForNewMain,
   siblingsOf,
   sizedTopic,
@@ -22,6 +24,7 @@ import {
   type TreeKey,
 } from './mindmap'
 import {
+  TOPIC_SIDES,
   newId,
   type BoardElement,
   type TopicElement,
@@ -156,15 +159,20 @@ function addTopic(
   store.select([topic.id])
 }
 
-/** Adds a child to a topic: last among its children, on the centre on the emptier side. */
-export function addChild(store: BoardStore, id: string) {
+/**
+ * Adds a child to a topic: last among its children. On the centre a main topic
+ * on `towards`, or without it on the right or left, whichever is emptier.
+ */
+export function addChild(store: BoardStore, id: string, towards?: TopicSide) {
   const forest = store.forest()
   const node = forest.get(id)
   if (node === undefined) {
     return
   }
   const side =
-    node.depth === 0 ? sideForNewMain(forest, id) : (node.side ?? 'right')
+    node.depth === 0
+      ? (towards ?? sideForNewMain(forest, id))
+      : (node.side ?? 'right')
   addTopic(
     store,
     id,
@@ -309,16 +317,12 @@ export function dropBranch(store: BoardStore, id: string, point: Point) {
         forest.has(element.id) &&
         inside(boundsOf(element, store.scene), point),
     )
-  const centre = forest.get(node.centre)!.topic
-  const centreMiddle = centre.data.x + centre.data.w / 2
   let next: TopicElement = topic
   if (target !== undefined) {
     const targetNode = forest.get(target.id)!
     const side: TopicSide =
       targetNode.depth === 0
-        ? point.x < target.data.x + target.data.w / 2
-          ? 'left'
-          : 'right'
+        ? sideAround(target.data, point)
         : (targetNode.side ?? 'right')
     const siblings = childrenOnSide(
       forest,
@@ -341,9 +345,7 @@ export function dropBranch(store: BoardStore, id: string, point: Point) {
   } else {
     const side: TopicSide =
       node.depth === 1
-        ? point.x < centreMiddle
-          ? 'left'
-          : 'right'
+        ? sideOfDrop(store, forest, node.centre, own, point)
         : (node.side ?? 'right')
     const parent = node.parent
     const siblings = childrenOnSide(
@@ -351,11 +353,15 @@ export function dropBranch(store: BoardStore, id: string, point: Point) {
       parent,
       node.depth === 1 ? side : undefined,
     ).filter((other) => other !== id)
+    // Among the siblings across the direction of the branch: by height on the sides, from left to right above and below.
+    const vertical = isVertical(side)
     const middle = (other: string) => {
       const data = forest.get(other)!.topic.data
-      return data.y + data.h / 2
+      return vertical ? data.x + data.w / 2 : data.y + data.h / 2
     }
-    const index = siblings.filter((other) => middle(other) < point.y).length
+    const index = siblings.filter(
+      (other) => middle(other) < (vertical ? point.x : point.y),
+    ).length
     next = {
       ...topic,
       data: { ...topic.data, side, order: orderAt(forest, siblings, index) },
@@ -363,6 +369,44 @@ export function dropBranch(store: BoardStore, id: string, point: Point) {
   }
   store.set(next)
   relayoutMap(store, id)
+}
+
+/**
+ * The side of its centre a main topic goes to when let go at `point`: the side
+ * whose branches it was let go among, so that reordering a tall stack keeps
+ * its side, and elsewhere the side of the centre it lies on.
+ */
+function sideOfDrop(
+  store: BoardStore,
+  forest: Forest,
+  centre: string,
+  own: ReadonlySet<string>,
+  point: Point,
+): TopicSide {
+  for (const side of TOPIC_SIDES) {
+    let box: { x: number; y: number; w: number; h: number } | undefined
+    for (const main of childrenOnSide(forest, centre, side)) {
+      for (const id of branchOf(forest, main)) {
+        if (own.has(id) || store.isHidden(id)) {
+          continue
+        }
+        const { x, y, w, h } = forest.get(id)!.topic.data
+        box =
+          box === undefined
+            ? { x, y, w, h }
+            : {
+                x: Math.min(box.x, x),
+                y: Math.min(box.y, y),
+                w: Math.max(box.x + box.w, x + w) - Math.min(box.x, x),
+                h: Math.max(box.y + box.h, y + h) - Math.min(box.y, y),
+              }
+      }
+    }
+    if (box !== undefined && inside(box, point)) {
+      return side
+    }
+  }
+  return sideAround(forest.get(centre)!.topic.data, point)
 }
 
 function inside(
