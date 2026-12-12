@@ -117,11 +117,19 @@ export function collapsedTo(store: BoardStore, id: string): string[] {
   return isTheGroup ? [id] : members
 }
 
-/** The selected elements that can be grouped: not locked, not a topic of a mind map. */
+/** Whether an element is a note of a stack, which is a group of its own: see `stacks.ts`. */
+function stacked(element: BoardElement): boolean {
+  return element.type === 'note' && element.data.stacked === true
+}
+
+/** The selected elements that can be grouped: not locked, not a topic of a mind map, not in a stack. */
 function groupable(store: BoardStore): BoardElement[] {
   return store
     .selected()
-    .filter((element) => !isLocked(element) && element.type !== 'topic')
+    .filter(
+      (element) =>
+        !isLocked(element) && element.type !== 'topic' && !stacked(element),
+    )
 }
 
 /** Whether "Group" applies: two or more elements that are not one group already. */
@@ -144,7 +152,12 @@ export function canUngroup(store: BoardStore): boolean {
     store.canEdit &&
     store
       .selected()
-      .some((element) => !isLocked(element) && groupOf(element) !== undefined)
+      .some(
+        (element) =>
+          !isLocked(element) &&
+          !stacked(element) &&
+          groupOf(element) !== undefined,
+      )
   )
 }
 
@@ -169,7 +182,12 @@ export function ungroupSelection(store: BoardStore) {
   }
   const elements = store
     .selected()
-    .filter((element) => !isLocked(element) && groupOf(element) !== undefined)
+    .filter(
+      (element) =>
+        !isLocked(element) &&
+        !stacked(element) &&
+        groupOf(element) !== undefined,
+    )
   store.run(() =>
     elements.forEach((element) => store.set(withGroup(element, undefined))),
   )

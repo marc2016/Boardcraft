@@ -1371,6 +1371,7 @@ describe('the menu of the selection', () => {
     'Distribute horizontally',
     'Distribute vertically',
     'Rotate 90°',
+    'Stack',
     'Group',
     'Lock',
     'Delete',
