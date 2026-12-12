@@ -2,9 +2,9 @@
 
 ## 1. Model and server
 
-- [ ] 1.1 Add the optional `note?: string` to `PenData` in `frontend/src/whiteboard/model.ts`, with a comment that it names the note the stroke belongs to and that strokes from before have none; verify `npm run typecheck` (or `tsc -b`) in `frontend` passes
-- [ ] 1.2 Keep `note` in `ElementCheck.pen`: missing or null gives a free stroke, an id is stored as a string, anything else is refused with `invalid_element`; verify new cases in the backend whiteboard tests (stroke with a note survives reopening, invalid note refused while other elements stay, stroke without a note stored free) pass with `./mvnw test`
-- [ ] 1.3 Add a backend test that duplicating a board and making a board from a template keep a stroke's `note` pointing at the copied note; verify it passes with `./mvnw test`
+- [x] 1.1 Add the optional `note?: string` to `PenData` in `frontend/src/whiteboard/model.ts`, with a comment that it names the note the stroke belongs to and that strokes from before have none; verify `npm run typecheck` (or `tsc -b`) in `frontend` passes
+- [x] 1.2 Keep `note` in `ElementCheck.pen`: missing or null gives a free stroke, an id is stored as a string, anything else is refused with `invalid_element`; verify new cases in the backend whiteboard tests (stroke with a note survives reopening, invalid note refused while other elements stay, stroke without a note stored free) pass with `./mvnw test`
+- [x] 1.3 Add a backend test that duplicating a board and making a board from a template keep a stroke's `note` pointing at the copied note; verify it passes with `./mvnw test`
 
 ## 2. Rules for ink on notes
 
