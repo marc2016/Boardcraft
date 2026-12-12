@@ -37,8 +37,9 @@ test.describe('light colour scheme', () => {
     await expect(page.locator('body')).toHaveCSS('color', colours.foreground)
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
       'content',
-      'light',
+      'only light',
     )
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light only')
   })
 })
 

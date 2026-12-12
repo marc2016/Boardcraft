@@ -38,6 +38,8 @@
  * The accent colour is `--primary`; `public/favicon.svg` repeats it.
  */
 :root {
+  /* Light only, and no forced darkening by the browser either (#14 brings a dark scheme). */
+  color-scheme: only light;
   --radius: 0.75rem;
   --background: #eef1f5;
   --foreground: #111827;

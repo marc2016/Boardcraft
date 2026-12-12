@@ -7,8 +7,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -84,32 +87,75 @@ public class BoardElements {
             .orElse(null);
     }
 
+    /** Those of the elements that are notes on the board. */
+    Set<UUID> notesOf(UUID boardId, Collection<UUID> ids) {
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(this.jdbc.sql("""
+                SELECT id FROM board_elements WHERE board_id = ? AND id = ANY (?) AND type = 'note' AND NOT deleted
+                """).params(boardId, ids.toArray(UUID[]::new)).query(UUID.class).list());
+    }
+
     /**
-     * Creates the elements or replaces them as a whole. A deleted element stays
-     * deleted unless the change asks to restore it.
-     * @return the elements as they are stored now, without those that stayed deleted
+     * Creates the elements or replaces them as a whole, all with one statement.
+     * A deleted element stays deleted unless the change asks to restore it. Of
+     * an element that comes more than once, the last counts.
+     * @return the elements as they are stored now, in the order given, without
+     * those that stayed deleted
      */
     @Transactional
     public List<Element> put(UUID boardId, UUID accountId, Collection<Incoming> elements) {
-        Timestamp now = Timestamp.from(this.clock.instant());
-        List<Element> stored = new ArrayList<>();
-        for (Incoming element : elements) {
-            this.jdbc.sql("""
-                    INSERT INTO board_elements (board_id, id, type, z, data, version, deleted, updated_by, updated_at)
-                    VALUES (?, ?, ?, ?, CAST(? AS jsonb), 1, false, ?, ?)
-                    ON CONFLICT (board_id, id) DO UPDATE
-                    SET type = EXCLUDED.type, z = EXCLUDED.z, data = EXCLUDED.data, deleted = false,
-                        version = board_elements.version + 1,
-                        updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
-                    WHERE NOT board_elements.deleted OR ?
-                    RETURNING version
-                    """)
-                .params(boardId, element.id(), element.type(), element.z(), JSON.writeValueAsString(element.data()),
-                        accountId, now, element.restore())
-                .query(Long.class)
-                .optional()
-                .ifPresent((version) -> stored
-                    .add(new Element(element.id(), element.type(), element.z(), element.data(), version, false)));
+        Map<UUID, Incoming> byId = new LinkedHashMap<>();
+        elements.forEach((element) -> {
+            byId.remove(element.id());
+            byId.put(element.id(), element);
+        });
+        if (byId.isEmpty()) {
+            return List.of();
+        }
+        int size = byId.size();
+        UUID[] ids = new UUID[size];
+        String[] types = new String[size];
+        Double[] zs = new Double[size];
+        String[] data = new String[size];
+        Boolean[] restores = new Boolean[size];
+        int i = 0;
+        for (Incoming element : byId.values()) {
+            ids[i] = element.id();
+            types[i] = element.type();
+            zs[i] = element.z();
+            data[i] = JSON.writeValueAsString(element.data());
+            restores[i] = element.restore();
+            i++;
+        }
+        Map<UUID, Long> versions = new HashMap<>();
+        this.jdbc.sql("""
+                WITH incoming AS (
+                    SELECT * FROM unnest(CAST(? AS uuid[]), CAST(? AS text[]), CAST(? AS float8[]),
+                                         CAST(? AS text[]), CAST(? AS boolean[]))
+                        AS t (id, type, z, data, restore)
+                )
+                INSERT INTO board_elements (board_id, id, type, z, data, version, deleted, updated_by, updated_at)
+                SELECT ?, id, type, z, CAST(data AS jsonb), 1, false, ?, ? FROM incoming
+                ON CONFLICT (board_id, id) DO UPDATE
+                SET type = EXCLUDED.type, z = EXCLUDED.z, data = EXCLUDED.data, deleted = false,
+                    version = board_elements.version + 1,
+                    updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
+                WHERE NOT board_elements.deleted
+                    OR (SELECT incoming.restore FROM incoming WHERE incoming.id = EXCLUDED.id)
+                RETURNING id, version
+                """)
+            .params(ids, types, zs, data, restores, boardId, accountId, Timestamp.from(this.clock.instant()))
+            .query((rs, row) -> Map.entry(rs.getObject("id", UUID.class), rs.getLong("version")))
+            .list()
+            .forEach((entry) -> versions.put(entry.getKey(), entry.getValue()));
+        List<Element> stored = new ArrayList<>(versions.size());
+        for (Incoming element : byId.values()) {
+            Long version = versions.get(element.id());
+            if (version != null) {
+                stored.add(new Element(element.id(), element.type(), element.z(), element.data(), version, false));
+            }
         }
         return stored;
     }

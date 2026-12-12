@@ -2,8 +2,12 @@
  * Keeps an open board in step with the server over one WebSocket.
  *
  * What the person changes is shown at once and sent a moment later, at most 20
- * times a second. Every message stays in an outbox until the server's echo with
- * its number comes back; after a lost connection the outbox is sent again.
+ * times a second. During a gesture (an open step of the store) it goes out as a
+ * `move`, which the server passes on without storing; what the gesture did is
+ * stored when it ends, and every two seconds while it lasts. What is created or
+ * deleted during a gesture is stored at once. Every stored change stays in an
+ * outbox until the server's echo with its number comes back; after a lost
+ * connection the outbox is sent again.
  * While a change of one's own to an element is under way, what others did to
  * that element is not shown: one's own change reaches the server later and
  * wins there. A deletion always counts.
@@ -105,6 +109,7 @@ type ServerMessage =
   | { type: 'parking'; by: string; seq?: number; lots: WireLot[] }
   | { type: 'parkings'; parkings: WireLot[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
+  | { type: 'move'; by: string; elements: Omit<WireElement, 'version'>[] }
   | ({ type: 'joined' } & Person)
   | { type: 'left'; id: string }
   | { type: 'cursor'; id: string; x: number; y: number }
@@ -130,6 +135,8 @@ function reactionKey(element: string, emoji: string): string {
 }
 
 const SEND_EVERY = 50
+/** How often a gesture that goes on is stored in between. */
+const CHECKPOINT_EVERY = 2_000
 /** How often typing into an entry of a list goes out. */
 const SEND_TYPED_EVERY = 300
 const PING_EVERY = 25_000
@@ -192,6 +199,11 @@ export class BoardSync implements ChangeListener {
   /** Elements changed here and not sent yet; the value says whether to restore. */
   private dirty = new Map<string, boolean>()
   private sendTimer: ReturnType<typeof setTimeout> | undefined
+  /** Whether what is dirty has to be stored at once rather than moved. */
+  private urgent = false
+  /** When the first move since the last stored change went out. */
+  private movingSince: number | null = null
+  private checkpointTimer: ReturnType<typeof setTimeout> | undefined
   private retryTimer: ReturnType<typeof setTimeout> | undefined
   private pingTimer: ReturnType<typeof setInterval> | undefined
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
@@ -223,6 +235,7 @@ export class BoardSync implements ChangeListener {
     this.flushTyped()
     this.flush()
     clearTimeout(this.sendTimer)
+    clearTimeout(this.checkpointTimer)
     clearTimeout(this.typedTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.cursorTimer)
@@ -352,10 +365,71 @@ export class BoardSync implements ChangeListener {
 
   // ---- What the person does -------------------------------------------------------
 
-  changed(id: string, restore: boolean) {
+  changed(id: string, restore: boolean, created = false) {
     this.dirty.set(id, restore || this.dirty.get(id) === true)
-    this.sendTimer ??= setTimeout(() => this.flush(), SEND_EVERY)
+    if (created || restore || this.store.get(id) === undefined) {
+      // A move names only stored elements, and cannot delete or restore: store it now.
+      this.urgent = true
+      clearTimeout(this.sendTimer)
+      this.sendTimer = setTimeout(() => this.tick(), 0)
+    } else {
+      this.sendTimer ??= setTimeout(() => this.tick(), SEND_EVERY)
+    }
     this.reportSettled()
+  }
+
+  /** Stores what changed, or during a gesture passes it on as a move. */
+  private tick() {
+    this.sendTimer = undefined
+    if (this.urgent || !this.store.stepOpen) {
+      this.flush()
+      return
+    }
+    const now = Date.now()
+    this.movingSince ??= now
+    if (now - this.movingSince >= CHECKPOINT_EVERY) {
+      this.flush()
+      return
+    }
+    this.sendMoves()
+    // A gesture that holds still is stored all the same.
+    this.checkpointTimer ??= setTimeout(
+      () => {
+        this.checkpointTimer = undefined
+        this.flush()
+      },
+      this.movingSince + CHECKPOINT_EVERY - now,
+    )
+  }
+
+  /** Passes the dirty elements on to the others without storing them; they stay dirty. */
+  private sendMoves() {
+    if (!this.ready) {
+      return
+    }
+    let batch: unknown[] = []
+    let length = 0
+    const sendBatch = () => {
+      if (batch.length > 0) {
+        this.sendNow({ type: 'move', elements: batch })
+        batch = []
+        length = 0
+      }
+    }
+    for (const id of this.dirty.keys()) {
+      const element = this.store.get(id)
+      if (element === undefined) {
+        continue
+      }
+      const wire = { id, type: element.type, z: element.z, data: element.data }
+      const size = JSON.stringify(wire).length
+      if (length + size > MAX_MESSAGE_LENGTH || batch.length >= MAX_BATCH) {
+        sendBatch()
+      }
+      batch.push(wire)
+      length += size
+    }
+    sendBatch()
   }
 
   committed() {
@@ -392,6 +466,10 @@ export class BoardSync implements ChangeListener {
   private flush() {
     clearTimeout(this.sendTimer)
     this.sendTimer = undefined
+    clearTimeout(this.checkpointTimer)
+    this.checkpointTimer = undefined
+    this.urgent = false
+    this.movingSince = null
     if (this.dirty.size === 0) {
       return
     }
@@ -667,6 +745,17 @@ export class BoardSync implements ChangeListener {
         })
         break
       }
+      case 'move':
+        store.receive(() => {
+          for (const element of message.elements) {
+            store.applyMove(
+              message.by,
+              fromWire({ ...element, version: 0 }),
+              this.isMine(element.id),
+            )
+          }
+        })
+        break
       case 'reactions': {
         if (message.by === store.me?.id && message.seq !== undefined) {
           while (this.outbox.length > 0 && this.outbox[0].seq <= message.seq) {
