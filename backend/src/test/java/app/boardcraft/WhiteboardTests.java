@@ -367,6 +367,95 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void movesDuringAGesturePassOnAndAreNotStored() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser viewer = signedIn("viewer@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "editor");
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "viewer@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
+        Socket gracesTab = grace.socket(board);
+        gracesTab.next("init");
+        Socket viewersTab = viewer.socket(board);
+        viewersTab.next("init");
+        String note = UUID.randomUUID().toString();
+        adasTab.put(note(note, 1, "Here"));
+        adasTab.next("elements");
+        gracesTab.next("elements");
+        viewersTab.next("elements");
+
+        String unknown = UUID.randomUUID().toString();
+        adasTab.send("move", Map.of("elements", List.of(note(note, 1, "There"), note(unknown, 2, "Nowhere"))));
+
+        for (Socket tab : List.of(gracesTab, viewersTab)) {
+            String moved = tab.next("move");
+            assertThat(JsonPath.<String>read(moved, "$.by")).isEqualTo(adasId);
+            // Only what is on the board, and without a version: nothing was stored.
+            assertThat(JsonPath.<List<String>>read(moved, "$.elements[*].id")).containsExactly(note);
+            assertThat(JsonPath.<List<String>>read(moved, "$.elements[*].data.text")).containsExactly("There");
+            assertThat(JsonPath.<List<Object>>read(moved, "$.elements[*].version")).isEmpty();
+        }
+        assertThat(adasTab.receives("move", A_MOMENT)).isFalse();
+        assertThat(adasTab.receives("elements", A_MOMENT)).isFalse();
+        String reloaded = ada.socket(board).next("init");
+        assertThat(JsonPath.<List<String>>read(reloaded, "$.elements[*].data.text")).containsExactly("Here");
+        assertThat(JsonPath.<List<Integer>>read(reloaded, "$.elements[*].version")).containsExactly(1);
+
+        // A viewer moves nothing, and is not refused for trying.
+        viewersTab.send("move", Map.of("elements", List.of(note(note, 1, "Touched"))));
+        assertThat(gracesTab.receives("move", A_MOMENT)).isFalse();
+        assertThat(viewersTab.receives("refused", A_MOMENT)).isFalse();
+
+        // What is not an element is refused, as for a put.
+        long bad = adasTab.send("move", Map.of("elements", List.of(Map.of("id", note, "type", "nonsense"))));
+        assertThat(JsonPath.<Integer>read(adasTab.next("refused"), "$.seq")).isEqualTo((int) bad);
+    }
+
+    @Test
+    void aPutStoresAllItsElementsAtOnce() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Planning");
+        Socket adasTab = ada.socket(board);
+        adasTab.next("init");
+        String kept = UUID.randomUUID().toString();
+        String gone = UUID.randomUUID().toString();
+        adasTab.put(note(kept, 1, "Kept"), note(gone, 2, "Gone"));
+        adasTab.next("elements");
+        adasTab.delete(gone);
+        adasTab.next("elements");
+
+        List<Map<String, Object>> elements = new ArrayList<>();
+        List<String> fresh = new ArrayList<>();
+        for (int i = 0; i < 50; i++) {
+            String id = UUID.randomUUID().toString();
+            fresh.add(id);
+            elements.add(note(id, 10 + i, "Note " + i));
+        }
+        elements.add(note(gone, 2, "Still gone"));
+        elements.add(note(kept, 1, "Changed once"));
+        // The same element twice: the last counts.
+        elements.add(note(kept, 1, "Changed twice"));
+        @SuppressWarnings("unchecked")
+        Map<String, Object>[] array = elements.toArray(Map[]::new);
+        adasTab.put(array);
+
+        String changed = adasTab.next("elements");
+        List<String> ids = JsonPath.read(changed, "$.elements[*].id");
+        List<String> expected = new ArrayList<>(fresh);
+        expected.add(kept);
+        assertThat(ids).containsExactlyElementsOf(expected);
+        assertThat(JsonPath.<List<Integer>>read(changed, "$.elements[?(@.id == '" + kept + "')].version"))
+            .containsExactly(2);
+        assertThat(JsonPath.<List<String>>read(changed, "$.elements[?(@.id == '" + kept + "')].data.text"))
+            .containsExactly("Changed twice");
+        assertThat(JsonPath.<Integer>read(changed, "$.elements[0].version")).isEqualTo(1);
+        assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements WHERE NOT deleted").query(Integer.class).single())
+            .isEqualTo(51);
+    }
+
+    @Test
     void whatIsNotAnElementIsRefusedAndNotStored() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Strict");
