@@ -58,7 +58,10 @@ export function relayoutMap(store: BoardStore, id: string) {
       topic?.type === 'topic' &&
       (topic.data.x !== place.x || topic.data.y !== place.y)
     ) {
-      store.set({ ...topic, data: { ...topic.data, ...place } })
+      store.set(
+        { ...topic, data: { ...topic.data, ...place } },
+        { layout: true },
+      )
     }
   }
 }
@@ -143,7 +146,11 @@ function addTopic(
   }
   const above = store.get(parentId)
   if (above?.type === 'topic' && above.data.folded) {
-    store.set({ ...above, data: { ...above.data, folded: false } })
+    // A new topic is shown, also below a locked topic.
+    store.set(
+      { ...above, data: { ...above.data, folded: false } },
+      { layout: true },
+    )
   }
   relayoutMap(store, topic.id)
   store.select([topic.id])

@@ -28,6 +28,7 @@ class TodoListTests extends IntegrationTest {
         Browser bob = signedIn("bob@example.com");
         String board = sharedBoard(ada, "Plan", "bob@example.com", "editor");
         Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
         adasTab.put(todo(100, false, false));
         adasTab.next("elements");
         Socket bobsTab = bob.socket(board);
@@ -36,7 +37,12 @@ class TodoListTests extends IntegrationTest {
         long tick = adasTab.send("todo", Map.of("element", list, "op", done(first)));
         bobsTab.send("todo", Map.of("element", list, "op", done(second)));
 
+        // Both ticks arrive at once: Bob's may be handled first and reach Ada before her own echo.
         String echo = adasTab.next("elements");
+        if (!adasId.equals(JsonPath.read(echo, "$.by"))) {
+            echo = adasTab.next("elements");
+        }
+        assertThat(JsonPath.<String>read(echo, "$.by")).isEqualTo(adasId);
         assertThat(JsonPath.<Integer>read(echo, "$.seq")).isEqualTo((int) tick);
         String init = ada.socket(board).next("init");
         assertThat(JsonPath.<List<Boolean>>read(init, "$.elements[0].data.entries[*].done")).containsExactly(true,
