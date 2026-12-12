@@ -5,6 +5,7 @@ import AuthLayout from '@/auth/AuthLayout'
 import { AuthProvider } from '@/auth/AuthProvider'
 import { AnonymousOnly, RequireAccount } from '@/auth/guards'
 import { BoardsProvider } from '@/boards/BoardsProvider'
+import { UpdateNotice } from '@/components/UpdateNotice'
 import AdminPage from '@/pages/AdminPage'
 import BoardPage from '@/pages/BoardPage'
 import JoinPage from '@/pages/JoinPage'
@@ -24,6 +25,8 @@ import AppShell from '@/shell/AppShell'
 export default function App() {
   return (
     <AppearanceProvider>
+      {/* On every page, boards and the pages before sign-in included. */}
+      <UpdateNotice />
       <AuthProvider>
         <Routes>
           {/* Before signing in: without the shell. */}

@@ -134,6 +134,7 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  private settledListeners = new Set<() => void>()
 
   private readonly store: BoardStore
   private readonly options: SyncOptions
@@ -169,6 +170,18 @@ export class BoardSync implements ChangeListener {
     return this.outbox.length === 0 && this.dirty.size === 0
   }
 
+  /** Calls back whenever `settled` may have changed; returns the unsubscribe. */
+  onSettledChange(listener: () => void): () => void {
+    this.settledListeners.add(listener)
+    return () => this.settledListeners.delete(listener)
+  }
+
+  private reportSettled() {
+    for (const listener of [...this.settledListeners]) {
+      listener()
+    }
+  }
+
   reacted(element: string, emoji: Reaction, on: boolean) {
     // What waits for its turn goes first, so that a reaction never overtakes its note.
     this.flush()
@@ -183,6 +196,7 @@ export class BoardSync implements ChangeListener {
   changed(id: string, restore: boolean) {
     this.dirty.set(id, restore || this.dirty.get(id) === true)
     this.sendTimer ??= setTimeout(() => this.flush(), SEND_EVERY)
+    this.reportSettled()
   }
 
   committed() {
@@ -287,6 +301,7 @@ export class BoardSync implements ChangeListener {
     }
   }
 
+  /** Called after the entry has left the outbox. */
   private settle(entry: OutboxEntry) {
     if (entry.reaction !== undefined) {
       const known = this.pendingReactions.get(entry.reaction)
@@ -307,6 +322,7 @@ export class BoardSync implements ChangeListener {
         this.pending.set(id, left)
       }
     }
+    this.reportSettled()
   }
 
   private sendNow(message: object) {

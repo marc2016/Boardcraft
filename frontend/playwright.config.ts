@@ -30,6 +30,12 @@ export default defineConfig({
     command: `npm run build && npm run preview -- --port ${port} --strictPort`,
     url: `http://localhost:${port}`,
     reuseExistingServer: !process.env.CI,
+    // A release build of the version the mocked server reports, so that the web
+    // app looks for updates as in production and sees no difference to the server.
+    env: {
+      BOARDCRAFT_VERSION: '1.2.3',
+      BOARDCRAFT_COMMIT: 'abcdef1234567890',
+    },
     timeout: 120_000,
   },
 })
