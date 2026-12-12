@@ -1,12 +1,15 @@
 package app.boardcraft.boards;
 
 import java.time.Clock;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+
+import app.boardcraft.images.BoardImages;
 
 import static app.boardcraft.boards.Sql.timestamp;
 
@@ -15,6 +18,7 @@ import static app.boardcraft.boards.Sql.timestamp;
  * that are not deleted and its picture. Members, invite links, reactions and the
  * tombstones of deleted elements stay behind. Used for duplicating a board and
  * for templates. Element ids stay the same, so that arrows keep their ends.
+ * Images are copied under new ids, so that every board owns the images it shows.
  */
 @Service
 public class BoardCopies {
@@ -23,9 +27,12 @@ public class BoardCopies {
 
     private final Clock clock;
 
-    BoardCopies(JdbcClient jdbc, Clock clock) {
+    private final BoardImages images;
+
+    BoardCopies(JdbcClient jdbc, Clock clock, BoardImages images) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.images = images;
     }
 
     /** Replaces whatever the target board holds with the content of the source board. */
@@ -45,5 +52,10 @@ public class BoardCopies {
                 INSERT INTO board_previews (board_id, image, updated_at)
                 SELECT ?, image, ? FROM board_previews WHERE board_id = ?
                 """).params(toBoardId, timestamp(this.clock.instant()), fromBoardId).update();
+        Map<UUID, UUID> copiedImages = this.images.copy(fromBoardId, toBoardId, accountId);
+        copiedImages.forEach((from, to) -> this.jdbc.sql("""
+                UPDATE board_elements SET data = jsonb_set(data, '{image}', to_jsonb(?::text))
+                WHERE board_id = ? AND type = 'image' AND data ->> 'image' = ?
+                """).params(to.toString(), toBoardId, from.toString()).update());
     }
 }

@@ -40,6 +40,11 @@ const MESSAGES: Record<string, string> = {
   template_gone: 'This template no longer exists.',
   oidc_connected_elsewhere:
     'This provider account is already connected to another Boardcraft account.',
+  image_too_large: 'The image is larger than 10 MB.',
+  unsupported_image:
+    'Only PNG, JPEG, GIF and WebP images can be put on a board.',
+  images_unavailable: 'This instance has no storage for images.',
+  image_not_stored: 'The image could not be stored. Try again later.',
 }
 
 const FALLBACK = 'Something went wrong. Try again.'

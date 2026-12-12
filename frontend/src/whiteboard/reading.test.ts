@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { line, note, pen, shape, text } from '@/test/elements'
+import { image, line, note, pen, shape, text } from '@/test/elements'
 
 import type { BoardElement } from './model'
 import { describeElement, describeSelection, readingOrder } from './reading'
@@ -45,6 +45,12 @@ describe('the reading order', () => {
 })
 
 describe('the words for an element', () => {
+  it('name an image by its file', () => {
+    expect(
+      describeElement(image('p', { name: 'roadmap.png' }), sceneOf()),
+    ).toBe('Image “roadmap.png”')
+  })
+
   it('name the kind, the colour and the text on one line', () => {
     const scene = sceneOf()
     expect(

@@ -1,4 +1,11 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import {
+  act,
+  createEvent,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mdiMagnet, mdiMagnetOn } from '@mdi/js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,10 +13,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { line, note, pen, shape, text } from '@/test/elements'
+import { image, line, note, pen, shape, text } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
-import { ADA, server } from '@/test/server'
+import { ADA, refusal, server } from '@/test/server'
 
 import type { BoardElement, LineElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
@@ -109,6 +116,7 @@ describe('the board screen', () => {
       'Text',
       'Pen',
       'Arrow',
+      'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     const history = screen.getByRole('toolbar', { name: 'History and zoom' })
@@ -2372,5 +2380,307 @@ describe('snapping', () => {
     )
     expect(document.querySelector('[data-element="b"]')).toBeTruthy()
     expect(guides()).toHaveLength(0)
+  })
+})
+
+describe('images', () => {
+  /** The server takes every upload, as an image of 800 by 600 unless said otherwise. */
+  function acceptUploads(width = 800, height = 600) {
+    let count = 0
+    server.on('POST', '/api/boards/b-sprint/images', () => {
+      count += 1
+      return {
+        id: `uploaded-${count}`,
+        contentType: 'image/png',
+        width,
+        height,
+      }
+    })
+  }
+
+  const png = (name = 'photo.png') =>
+    new File([new Uint8Array([137, 80, 78, 71])], name, { type: 'image/png' })
+
+  const placedImages = () =>
+    boardServer.live().filter((element) => element.type === 'image')
+
+  it('puts a chosen file in the middle of the view, selected', async () => {
+    acceptUploads(4000, 3000)
+    await openBoard()
+
+    const input = document.querySelector<HTMLInputElement>(
+      'input[data-slot="image-input"]',
+    )!
+    await userEvent.upload(input, png('holiday.png'))
+
+    await waitFor(() => expect(placedImages()).toHaveLength(1))
+    const placed = placedImages()[0] as BoardElement & { type: 'image' }
+    expect(placed.data).toMatchObject({ w: 640, h: 480, name: 'holiday.png' })
+    expect(placed.data.image).toBe('uploaded-1')
+    // An empty board has its origin in the middle of the window.
+    expect(placed.data.x + placed.data.w / 2).toBe(0)
+    expect(placed.data.y + placed.data.h / 2).toBe(0)
+    expect(
+      document.querySelector(`[data-element="${placed.id}"] image`),
+    ).toHaveAttribute('href', '/api/images/uploaded-1')
+    expect(screen.getByText('Image placed')).toBeInTheDocument()
+  })
+
+  it('tells why a file was refused and puts nothing on the board', async () => {
+    server.on('POST', '/api/boards/b-sprint/images', () =>
+      refusal(413, 'image_too_large', 'Too large.'),
+    )
+    await openBoard()
+
+    await userEvent.upload(
+      document.querySelector<HTMLInputElement>(
+        'input[data-slot="image-input"]',
+      )!,
+      png(),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The image is larger than 10 MB.',
+    )
+    expect(placedImages()).toHaveLength(0)
+  })
+
+  it('offers no images to viewers or without storage', async () => {
+    await openBoard('viewer')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Image' },
+      ),
+    ).not.toBeInTheDocument()
+  })
+
+  it('offers no images when the instance has no storage for them', async () => {
+    server.session = { ...server.session, images: false }
+    acceptUploads()
+    await openBoard()
+
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Image' },
+      ),
+    ).not.toBeInTheDocument()
+    fireEvent.paste(document.body, {
+      clipboardData: { files: [png()], items: [] },
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
+      0,
+    )
+  })
+
+  it('places a pasted screenshot', async () => {
+    acceptUploads(300, 200)
+    await openBoard()
+
+    fireEvent.paste(document.body, {
+      clipboardData: {
+        files: [],
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => png('') }],
+      },
+    })
+
+    await waitFor(() => expect(placedImages()).toHaveLength(1))
+    expect(placedImages()[0].data).toMatchObject({
+      w: 300,
+      h: 200,
+      name: 'Pasted image',
+    })
+  })
+
+  it('places two pasted files side by side', async () => {
+    acceptUploads(100, 100)
+    await openBoard()
+
+    fireEvent.paste(document.body, {
+      clipboardData: { files: [png('a.png'), png('b.png')], items: [] },
+    })
+
+    await waitFor(() => expect(placedImages()).toHaveLength(2))
+    const [first, second] = placedImages().map(
+      (element) => element.data as { x: number; y: number },
+    )
+    expect(first.y).toBe(second.y)
+    expect(Math.abs(second.x - first.x)).toBe(124)
+  })
+
+  it('leaves pasting to the text while a note is being written', async () => {
+    acceptUploads()
+    await openBoard('owner', note('a'))
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    const field = await screen.findByRole('textbox')
+
+    fireEvent.paste(field, { clipboardData: { files: [png()], items: [] } })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
+      0,
+    )
+  })
+
+  it('does nothing when the clipboard holds no image', async () => {
+    acceptUploads()
+    await openBoard()
+
+    fireEvent.paste(document.body, {
+      clipboardData: {
+        files: [],
+        items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }],
+      },
+    })
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
+      0,
+    )
+  })
+
+  it('places dropped files where they are let go', async () => {
+    acceptUploads(100, 50)
+    withoutSnapping()
+    await openBoard()
+
+    // jsdom gives drag events no position of their own.
+    const drop = createEvent.drop(screen.getByRole('main'), {
+      dataTransfer: { files: [png()], types: ['Files'] },
+    })
+    Object.defineProperties(drop, {
+      clientX: { value: CENTER.x + 200 },
+      clientY: { value: CENTER.y + 100 },
+    })
+    fireEvent(screen.getByRole('main'), drop)
+
+    await waitFor(() => expect(placedImages()).toHaveLength(1))
+    expect(placedImages()[0].data).toMatchObject({
+      x: 150,
+      y: 75,
+      w: 100,
+      h: 50,
+    })
+  })
+
+  it('shows a placeholder where the file cannot be loaded', async () => {
+    await openBoard('owner', image('p'))
+    const picture = document.querySelector('[data-element="p"] image')!
+
+    fireEvent.error(picture)
+
+    expect(document.querySelector('[data-element="p"] image')).toBeNull()
+    expect(
+      document.querySelector(
+        '[data-element="p"] [data-slot="image-placeholder"]',
+      ),
+    ).not.toBeNull()
+  })
+
+  it('keeps its proportions at a corner and stretches at a side', async () => {
+    withoutSnapping()
+    await openBoard('owner', image('p', { w: 200, h: 100 }))
+    // The image lies from (412, 334) to (612, 434).
+    click(CENTER.x, CENTER.y)
+
+    drag({ x: 612, y: 434 }, { x: 712, y: 444 })
+    expect(stored('p')?.data).toMatchObject({ x: 0, y: 0, w: 300, h: 150 })
+
+    // The right side now lies at 712; dragging it stretches only the width.
+    drag({ x: 712, y: 384 + 25 }, { x: 762, y: 384 + 25 })
+    expect(stored('p')?.data).toMatchObject({ w: 350, h: 150 })
+  })
+
+  it('is announced with the name of its file', async () => {
+    await openBoard('owner', image('p', { name: 'roadmap.png' }))
+
+    expect(
+      within(
+        screen.getByRole('region', { name: 'Content of the board' }),
+      ).getByText('Image “roadmap.png”'),
+    ).toBeInTheDocument()
+  })
+
+  it('takes arrows at its docking points', async () => {
+    withoutSnapping()
+    await openBoard(
+      'owner',
+      image('p', { x: 0, y: 0 }),
+      note('n', { x: 300, y: 0 }),
+    )
+    // Both together are centred: the image lies from (312, 334) to (412, 434),
+    // the note from (612, 334) to (712, 434). Markers lie 20 px outside.
+    pointer('pointerMove', 362, 384, { pointerType: 'mouse' })
+    expect(document.querySelectorAll('[data-marker-of="p"]')).toHaveLength(4)
+
+    drag({ x: 432, y: 384 }, { x: 592, y: 384 })
+
+    const arrow = boardServer.live().find((element) => element.type === 'line')!
+    expect(arrow.data).toMatchObject({
+      from: { element: 'p', side: 'right' },
+      to: { element: 'n', side: 'left' },
+    })
+  })
+
+  it('adds a connected sticky note from a marker of an image', async () => {
+    await openBoard('owner', image('p'))
+    pointer('pointerMove', CENTER.x, CENTER.y, { pointerType: 'mouse' })
+
+    click(CENTER.x + 70, CENTER.y, { pointerType: 'mouse' })
+    fireEvent.blur(await screen.findByRole('textbox'))
+
+    const added = boardServer.live().find((element) => element.type === 'note')
+    expect(added).toBeDefined()
+    const arrow = boardServer.live().find((element) => element.type === 'line')!
+    expect(arrow.data).toMatchObject({
+      from: { element: 'p', side: 'right' },
+      to: { element: added!.id, side: 'left' },
+    })
+  })
+})
+
+describe('the markers of docking points', () => {
+  const marker = (id: string, side: string) =>
+    document.querySelector(`[data-marker-of="${id}"][data-marker="${side}"]`)
+
+  it('make the one under the pointer stand out', async () => {
+    await openBoard('owner', shape('a'))
+    pointer('pointerMove', CENTER.x, CENTER.y, { pointerType: 'mouse' })
+    // The right marker lies 20 px outside the middle of the right side.
+    pointer('pointerMove', CENTER.x + 70, CENTER.y, { pointerType: 'mouse' })
+
+    expect(marker('a', 'right')).toHaveAttribute('data-hovered')
+    expect(marker('a', 'right')).toHaveAttribute('r', '7')
+    for (const side of ['top', 'bottom', 'left']) {
+      expect(marker('a', side)).not.toHaveAttribute('data-hovered')
+    }
+
+    pointer('pointerMove', CENTER.x + 10, CENTER.y, { pointerType: 'mouse' })
+    expect(marker('a', 'right')).not.toHaveAttribute('data-hovered')
+    expect(marker('a', 'right')).toHaveAttribute('r', '5')
+    expect(document.querySelectorAll('[data-marker-of="a"]')).toHaveLength(4)
+  })
+
+  it('stand out the same way on notes and images', async () => {
+    await openBoard('owner', note('n'), image('p', { x: 300 }))
+    // Centred together: the note from (312, 334), the image from (612, 334).
+    pointer('pointerMove', 362, 384, { pointerType: 'mouse' })
+    pointer('pointerMove', 362, 314, { pointerType: 'mouse' })
+    expect(marker('n', 'top')).toHaveAttribute('data-hovered')
+
+    pointer('pointerMove', 662, 384, { pointerType: 'mouse' })
+    pointer('pointerMove', 662, 454, { pointerType: 'mouse' })
+    expect(marker('p', 'bottom')).toHaveAttribute('data-hovered')
+  })
+
+  it('do not react to a touch', async () => {
+    await openBoard('owner', shape('a'))
+    click(CENTER.x, CENTER.y, { pointerType: 'touch' })
+
+    pointer('pointerMove', CENTER.x + 70, CENTER.y, { pointerType: 'touch' })
+
+    expect(document.querySelector('[data-hovered]')).toBeNull()
   })
 })

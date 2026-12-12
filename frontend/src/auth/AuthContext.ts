@@ -11,6 +11,8 @@ export type Auth = {
   oidc: { name: string } | null
   /** Whether this instance can send email. */
   emailDelivery: boolean
+  /** Whether images can be put on boards. */
+  images: boolean
   /** Set right after registering: the next page offers to set up a passkey. */
   offerPasskey: boolean
   /** Set after "Sign out": the sign-in page does not lead back to the page left. */

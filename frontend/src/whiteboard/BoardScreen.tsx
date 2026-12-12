@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { mdiClose } from '@mdi/js'
 import { useNavigate } from 'react-router'
 
+import { useAuth } from '@/auth/AuthContext'
 import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import {
@@ -21,6 +22,7 @@ import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
 import { HistoryIsland } from './HistoryIsland'
+import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
 import type { Background } from './model'
@@ -33,6 +35,16 @@ import { BoardSync, boardSocketUrl } from './sync'
 import { Toolbar } from './Toolbar'
 import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
 import { useBoardPreview } from './usePreview'
+
+/** Whether something takes typed text, where pasting belongs to it. */
+function typing(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      target instanceof HTMLInputElement ||
+      target instanceof HTMLTextAreaElement)
+  )
+}
 
 /** Below this width the toolbar at the bottom, with its flyout, and the island in the bottom corner would meet. */
 const ROOM_AT_THE_BOTTOM = '(min-width: 1024px)'
@@ -101,6 +113,9 @@ function Screen({ onGone }: { onGone: () => void }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const shownOnce = useRef(false)
+  const { images } = useAuth()
+  const [uploading, setUploading] = useState(0)
+  const canPlaceImages = images && store.canEdit
   const edge: Edge = cramped ? 'bottom' : chosenEdge
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
@@ -124,6 +139,66 @@ function Screen({ onGone }: { onGone: () => void }) {
       showEverything(store)
     }
   }, [loaded, store])
+
+  /** Uploads image files and puts them on the board around `center`, or says why not. */
+  function putImages(files: readonly File[], center = viewCenter(store)) {
+    if (!canPlaceImages || files.length === 0) {
+      return
+    }
+    setUploading((count) => count + 1)
+    placeImages(store, boardId, files, center)
+      .then((refusal) =>
+        setFailure(refusal === null ? null : describeError(refusal)),
+      )
+      .catch((error: unknown) => setFailure(describeError(error)))
+      .finally(() => setUploading((count) => count - 1))
+  }
+
+  // An image in the clipboard goes onto the board, unless a text is being typed.
+  useEffect(() => {
+    function onPaste(event: ClipboardEvent) {
+      if (!canPlaceImages || store.editing !== null || typing(event.target)) {
+        return
+      }
+      const data = event.clipboardData
+      if (data === null) {
+        return
+      }
+      let files = imageFiles(data.files)
+      if (files.length === 0) {
+        files = imageFiles(
+          [...data.items]
+            .filter((item) => item.kind === 'file')
+            .map((item) => item.getAsFile())
+            .filter((file): file is File => file !== null),
+        )
+      }
+      if (files.length > 0) {
+        event.preventDefault()
+        putImages(files)
+      }
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  })
+
+  function onDragOver(event: DragEvent) {
+    if (canPlaceImages && event.dataTransfer.types.includes('Files')) {
+      event.preventDefault()
+      event.dataTransfer.dropEffect = 'copy'
+    }
+  }
+
+  function onDrop(event: DragEvent) {
+    if (!canPlaceImages) {
+      return
+    }
+    const files = imageFiles(event.dataTransfer.files)
+    if (files.length > 0) {
+      event.preventDefault()
+      putImages(files, store.toBoard({ x: event.clientX, y: event.clientY }))
+    }
+  }
 
   function command(kind: BoardCommand, opener: HTMLElement | null) {
     if (kind === 'export') {
@@ -152,7 +227,12 @@ function Screen({ onGone }: { onGone: () => void }) {
   }
 
   return (
-    <main data-slot="board-screen" className="fixed inset-0 overflow-hidden">
+    <main
+      data-slot="board-screen"
+      className="fixed inset-0 overflow-hidden"
+      onDragOver={onDragOver}
+      onDrop={onDrop}
+    >
       <h1 className="sr-only">{store.name}</h1>
       <Canvas />
       <BoardContent />
@@ -176,6 +256,8 @@ function Screen({ onGone }: { onGone: () => void }) {
       <Toolbar
         edge={edge}
         fixed={cramped}
+        onImages={canPlaceImages ? (files) => putImages(files) : undefined}
+        uploading={uploading > 0}
         onMove={(next) => {
           setChosenEdge(next)
           storeEdge(next)
