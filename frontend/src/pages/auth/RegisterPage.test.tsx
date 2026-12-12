@@ -10,6 +10,10 @@ const passkeys = vi.hoisted(() => ({
   create: vi.fn(),
 }))
 
+vi.mock('@/lib/passkeyName', () => ({
+  defaultPasskeyName: () => 'Passkey on Mac',
+}))
+
 vi.mock('@/lib/passkeys', () => ({
   passkeysSupported: () => passkeys.supported,
   getPasskey: vi.fn(),
@@ -34,6 +38,12 @@ function registersAda() {
 async function fillIn(password = 'correct horse battery') {
   await userEvent.type(screen.getByLabelText('Email address'), ADA.email)
   await userEvent.type(screen.getByLabelText('Name'), ADA.name)
+  const usePassword = screen.queryByRole('button', {
+    name: 'Use a password instead',
+  })
+  if (usePassword) {
+    await userEvent.click(usePassword)
+  }
   await userEvent.type(screen.getByLabelText('Password'), password)
   await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
 }
@@ -191,5 +201,148 @@ describe('passkey offer after registration', () => {
     expect(
       await screen.findByRole('heading', { name: 'All boards' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('registration with a passkey', () => {
+  beforeEach(() => {
+    passkeys.supported = true
+    server.on('POST', '/api/auth/register/passkey/options', {
+      challenge: 'abc',
+    })
+  })
+
+  async function fillInDetails() {
+    await userEvent.type(screen.getByLabelText('Email address'), ADA.email)
+    await userEvent.type(screen.getByLabelText('Name'), ADA.name)
+  }
+
+  it('asks only for address and name and offers a password instead', async () => {
+    await renderAppAt('/register')
+
+    expect(screen.getByLabelText('Email address')).toBeInTheDocument()
+    expect(screen.getByLabelText('Name')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Create account with a passkey' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Use a password instead' }),
+    ).toBeInTheDocument()
+  })
+
+  it('creates the account with the passkey and signs in without the passkey offer', async () => {
+    passkeys.create.mockResolvedValue({ id: 'new-credential' })
+    server.on('POST', '/api/auth/register/passkey', () => {
+      server.signedIn({ ...ADA, hasPassword: false })
+      return {
+        account: { ...ADA, hasPassword: false },
+        confirmationRequired: false,
+      }
+    })
+    await renderAppAt('/register')
+    await fillInDetails()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Create account with a passkey' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { name: 'All boards' }),
+    ).toBeInTheDocument()
+    expect(
+      server.requests('POST', '/api/auth/register/passkey/options')[0].body,
+    ).toEqual({ email: ADA.email, name: ADA.name })
+    expect(passkeys.create).toHaveBeenCalledWith({ challenge: 'abc' })
+    expect(
+      server.requests('POST', '/api/auth/register/passkey')[0].body,
+    ).toEqual({ name: 'Passkey on Mac', credential: { id: 'new-credential' } })
+    expect(server.requests('POST', '/api/auth/register')).toHaveLength(0)
+  })
+
+  it('asks to open the link in the email when the address has to be confirmed', async () => {
+    server.signedOut({ emailDelivery: true })
+    passkeys.create.mockResolvedValue({ id: 'new-credential' })
+    server.on('POST', '/api/auth/register/passkey', {
+      account: null,
+      confirmationRequired: true,
+    })
+    await renderAppAt('/register')
+    await fillInDetails()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Create account with a passkey' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Confirm your email address',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('keeps the values and says that no account was created when the dialog is closed', async () => {
+    passkeys.create.mockRejectedValue(
+      new DOMException('Closed', 'NotAllowedError'),
+    )
+    await renderAppAt('/register')
+    await fillInDetails()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Create account with a passkey' }),
+    )
+
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'No account was created.',
+    )
+    expect(screen.getByLabelText('Email address')).toHaveValue(ADA.email)
+    expect(screen.getByLabelText('Name')).toHaveValue(ADA.name)
+    expect(server.requests('POST', '/api/auth/register/passkey')).toHaveLength(
+      0,
+    )
+  })
+
+  it('says that the address is in use before the dialog opens', async () => {
+    server.on('POST', '/api/auth/register/passkey/options', () =>
+      refusal(409, 'email_in_use', 'In use.'),
+    )
+    await renderAppAt('/register')
+    await fillInDetails()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Create account with a passkey' }),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'An account with this email address already exists.',
+    )
+    expect(passkeys.create).not.toHaveBeenCalled()
+  })
+
+  it('keeps address and name when switching to a password', async () => {
+    await renderAppAt('/register')
+    await fillInDetails()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Use a password instead' }),
+    )
+
+    expect(screen.getByLabelText('Password')).toHaveFocus()
+    expect(screen.getByLabelText('Email address')).toHaveValue(ADA.email)
+    expect(screen.getByLabelText('Name')).toHaveValue(ADA.name)
+    expect(
+      screen.getByRole('button', { name: 'Create account' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Use a passkey instead' }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not mention passkeys in a browser without them', async () => {
+    passkeys.supported = false
+    await renderAppAt('/register')
+
+    expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    expect(screen.queryByText(/passkey/i)).not.toBeInTheDocument()
   })
 })

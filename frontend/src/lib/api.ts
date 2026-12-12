@@ -213,6 +213,25 @@ export function register(input: {
   )
 }
 
+/** First step of registering with a passkey: checks the details, answers with the options for the browser. */
+export function fetchPasskeyRegistrationOptions(input: {
+  email: string
+  name: string
+}) {
+  return request<unknown>('POST', '/api/auth/register/passkey/options', {
+    body: input,
+  })
+}
+
+/** Second step of registering with a passkey: creates the account with the passkey the browser made. */
+export function registerWithPasskey(name: string, credential: unknown) {
+  return request<{ account: Account | null; confirmationRequired: boolean }>(
+    'POST',
+    '/api/auth/register/passkey',
+    { body: { name, credential } },
+  )
+}
+
 export function signIn(input: { email: string; password: string }) {
   return request<{ account: Account }>('POST', '/api/auth/sign-in', {
     body: input,
@@ -278,6 +297,13 @@ export function changeEmail(email: string, currentPassword: string) {
 export function changePassword(currentPassword: string, newPassword: string) {
   return request<Account>('POST', '/api/account/password', {
     body: { currentPassword, newPassword },
+  })
+}
+
+/** Removes the password; refused while it is the only way to sign in. */
+export function removePassword(currentPassword: string) {
+  return request<Account>('POST', '/api/account/password/remove', {
+    body: { currentPassword },
   })
 }
 

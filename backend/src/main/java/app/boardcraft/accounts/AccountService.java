@@ -1,5 +1,6 @@
 package app.boardcraft.accounts;
 
+import java.io.Serializable;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -95,29 +96,69 @@ public class AccountService {
 
     // ---- Registration and sign-in ---------------------------------------------
 
+    /**
+     * A registration whose details have been checked and whose account does not
+     * exist yet. Registering with a passkey keeps it in the session between the
+     * two steps.
+     */
+    public record PendingRegistration(UUID accountId, String email, String displayName) implements Serializable {
+    }
+
     @Transactional
     public Registration register(String email, String displayName, String password) {
-        String address = checkedEmail(email);
-        String name = checkedName(displayName);
-        PasswordPolicy.check(password);
+        PendingRegistration pending = checkRegistration(email, displayName, true, password);
+        return completeRegistration(createAccount(pending, this.passwordEncoder.encode(password)));
+    }
+
+    /** Checks the details of a registration without a password, before the passkey is created. */
+    public PendingRegistration prepareRegistration(String email, String displayName) {
+        return checkRegistration(email, displayName, false, null);
+    }
+
+    /**
+     * Stores the account of a checked registration, without a password when the
+     * hash is null. The caller finishes with {@link #completeRegistration} in the
+     * same transaction.
+     */
+    @Transactional
+    public Account createAccount(PendingRegistration pending, String passwordHash) {
+        // Checked again: registration may have closed, or the address been taken, since the details were checked.
         if (!registrationOpen()) {
-            throw ApiException.forbidden("registration_closed", "Registration is closed on this instance.");
+            throw registrationClosed();
         }
-        requireUnused(address);
+        requireUnused(pending.email());
         Instant now = this.clock.instant();
-        boolean confirmationRequired = this.mailer.enabled();
-        Account account;
         try {
-            account = this.accounts.insert(UUID.randomUUID(), address, name, this.passwordEncoder.encode(password),
-                    null, confirmationRequired ? null : now, now);
+            return this.accounts.insert(pending.accountId(), pending.email(), pending.displayName(), passwordHash,
+                    null, this.mailer.enabled() ? null : now, now);
         }
         catch (DuplicateKeyException ex) {
             throw emailInUse();
         }
+    }
+
+    /** Sends the confirmation link when email delivery is configured. */
+    @Transactional
+    public Registration completeRegistration(Account account) {
+        boolean confirmationRequired = !account.emailConfirmed();
         if (confirmationRequired) {
             sendConfirmation(account, null);
         }
         return new Registration(account, confirmationRequired);
+    }
+
+    private PendingRegistration checkRegistration(String email, String displayName, boolean withPassword,
+            String password) {
+        String address = checkedEmail(email);
+        String name = checkedName(displayName);
+        if (withPassword) {
+            PasswordPolicy.check(password);
+        }
+        if (!registrationOpen()) {
+            throw registrationClosed();
+        }
+        requireUnused(address);
+        return new PendingRegistration(UUID.randomUUID(), address, name);
     }
 
     /**
@@ -335,6 +376,23 @@ public class AccountService {
         this.sessions.endOthers(accountId, currentSessionId);
     }
 
+    /**
+     * Removes the password, as long as a passkey or the OIDC provider remains.
+     * Other sessions of the account end, as when the password changes.
+     */
+    @Transactional
+    public Account removePassword(UUID accountId, String currentPassword, String currentSessionId) {
+        Account account = require(accountId);
+        if (!account.hasPassword()) {
+            return account;
+        }
+        requireCurrentPassword(account, currentPassword);
+        this.accounts.updatePasswordHash(accountId, null);
+        requireWayToSignIn(accountId, "Add a passkey first; otherwise you could not sign in any more.");
+        this.sessions.endOthers(accountId, currentSessionId);
+        return require(accountId);
+    }
+
     // ---- OIDC -----------------------------------------------------------------
 
     /**
@@ -381,12 +439,21 @@ public class AccountService {
 
     @Transactional
     public void disconnectOidc(UUID accountId) {
-        Account account = require(accountId);
-        if (!account.hasPassword() && passkeyCount(accountId) == 0) {
-            throw ApiException.conflict("last_sign_in_method",
-                    "Set a password or add a passkey first; otherwise you could not sign in any more.");
-        }
         this.accounts.updateOidcSubject(accountId, null);
+        requireWayToSignIn(accountId, "Set a password or add a passkey first; otherwise you could not sign in any more.");
+    }
+
+    /**
+     * Refuses a change that leaves the account without a way to sign in: no
+     * password, no passkey and no OIDC provider. Called inside the transaction
+     * that made the change, after it, so that the refusal undoes it.
+     */
+    @Transactional
+    public void requireWayToSignIn(UUID accountId, String message) {
+        Account account = require(accountId);
+        if (!account.hasPassword() && !account.oidcConnected() && passkeyCount(accountId) == 0) {
+            throw ApiException.conflict("last_sign_in_method", message);
+        }
     }
 
     public int passkeyCount(UUID accountId) {
@@ -446,6 +513,10 @@ public class AccountService {
 
     private static ApiException emailInUse() {
         return ApiException.conflict("email_in_use", "An account with this email address already exists.");
+    }
+
+    private static ApiException registrationClosed() {
+        return ApiException.forbidden("registration_closed", "Registration is closed on this instance.");
     }
 
     private static ApiException invalidCredentials() {

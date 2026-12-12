@@ -89,6 +89,13 @@ class AccountController {
         return AccountView.of(this.accounts.require(principal.id()));
     }
 
+    @PostMapping("/password/remove")
+    AccountView removePassword(@AuthenticationPrincipal AccountPrincipal principal,
+            @RequestBody PasswordRequest body, HttpServletRequest request) {
+        return AccountView.of(this.accounts.removePassword(principal.id(), body.currentPassword(),
+                request.getSession().getId()));
+    }
+
     // ---- Passkeys ---------------------------------------------------------------
 
     @GetMapping("/passkeys")
