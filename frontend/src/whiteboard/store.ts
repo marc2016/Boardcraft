@@ -17,6 +17,7 @@ import { endSound, readTimerSound, storeTimerSound } from '@/timer/endSound'
 import { ServerClock } from '@/timer/serverClock'
 import type { ElementTimer } from '@/timer/elementTimer'
 
+import { readMinimap, storeMinimap } from './minimap'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import {
@@ -270,6 +271,8 @@ export class BoardStore {
   lastPointer: Point | null = null
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
+  /** Whether the minimap is shown, as chosen on this device. */
+  minimap = readMinimap()
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
   /** The element whose text is being typed. */
   editing: string | null = null
@@ -1369,6 +1372,12 @@ export class BoardStore {
   setLineStyle(change: Partial<LineStyle>) {
     this.lineStyle = { ...this.lineStyle, ...change }
     storeLineStyle(this.lineStyle)
+    this.notify()
+  }
+
+  setMinimap(on: boolean) {
+    this.minimap = on
+    storeMinimap(on)
     this.notify()
   }
 
