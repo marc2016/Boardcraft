@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input'
 import { useAction } from '@/lib/useAction'
 import { cn } from '@/lib/utils'
 import { useBoardDrop } from '@/boards/boardDrag'
+import { foldersIn, pathTo, withInside } from '@/boards/folders'
 import {
   createBoard,
   createFolder,
@@ -34,6 +35,7 @@ import {
   duplicateBoard,
   fileBoard,
   importBoard,
+  moveFolder,
   publishTemplate,
   removeMember,
   renameBoard,
@@ -66,7 +68,7 @@ const EMPTY: Record<View, string> = {
 type Request = { opener: HTMLElement | null } & (
   | { kind: 'new-board' | 'new-folder' }
   | { kind: BoardAction; board: Board }
-  | { kind: 'rename-folder' | 'delete-folder'; folder: Folder }
+  | { kind: 'rename-folder' | 'move-folder' | 'delete-folder'; folder: Folder }
 )
 
 /** The boards a view shows, before the search narrows them. */
@@ -148,7 +150,13 @@ export default function OverviewPage({ view }: { view: View }) {
   const boards = searching
     ? candidates.filter((board) => board.name.toLowerCase().includes(needle))
     : candidates
-  const folders = view === 'all' && !searching ? (overview?.folders ?? []) : []
+  const allFolders = overview?.folders ?? []
+  // A folder shows the folders inside it; "All boards" those at the top level.
+  const folders =
+    (view === 'all' || view === 'folder') && !searching
+      ? foldersIn(allFolders, view === 'folder' ? (folderId ?? null) : null)
+      : []
+  const above = folder ? pathTo(allFolders, folder.id).slice(0, -1) : []
   const title = view === 'folder' ? (folder?.name ?? '') : TITLES[view]
   const nothingAtAll =
     view === 'all' && overview !== null && overview.boards.length === 0
@@ -176,6 +184,9 @@ export default function OverviewPage({ view }: { view: View }) {
                 </TextLink>
               </span>
               <Icon path={mdiChevronRight} />
+              {above.map((ancestor) => (
+                <PathFolder key={ancestor.id} folder={ancestor} />
+              ))}
             </nav>
           )}
           <h1 className="truncate text-2xl font-semibold tracking-tight">
@@ -223,7 +234,7 @@ export default function OverviewPage({ view }: { view: View }) {
             />
           </>
         )}
-        {view === 'all' && (
+        {(view === 'all' || view === 'folder') && (
           <Button
             variant="outline"
             onClick={(event) =>
@@ -290,9 +301,10 @@ export default function OverviewPage({ view }: { view: View }) {
                 overview!.boards.filter((board) => board.folderId === entry.id)
                   .length
               }
+              folderCount={foldersIn(allFolders, entry.id).length}
               onAction={(action: FolderAction, opener) =>
                 setRequest({
-                  kind: action === 'rename' ? 'rename-folder' : 'delete-folder',
+                  kind: `${action}-folder`,
                   folder: entry,
                   opener,
                 })
@@ -352,7 +364,7 @@ export default function OverviewPage({ view }: { view: View }) {
         boards.length === 0 &&
         !searching &&
         !nothingAtAll &&
-        !(view === 'all' && folders.length > 0) && (
+        folders.length === 0 && (
           <p className="text-sm text-muted-foreground">{EMPTY[view]}</p>
         )}
 
@@ -384,7 +396,10 @@ export default function OverviewPage({ view }: { view: View }) {
           opener={request.opener}
           onClose={close}
           onSubmit={async (name) => {
-            await createFolder(name)
+            await createFolder(
+              name,
+              view === 'folder' ? (folderId ?? null) : null,
+            )
             await reload()
           }}
         />
@@ -433,8 +448,9 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'move' && (
         <MoveDialog
-          board={request.board}
-          folders={overview?.folders ?? []}
+          name={request.board.name}
+          current={request.board.folderId}
+          folders={allFolders}
           opener={request.opener}
           onClose={close}
           onSubmit={async (target) => {
@@ -498,6 +514,20 @@ export default function OverviewPage({ view }: { view: View }) {
           }}
         />
       )}
+      {request?.kind === 'move-folder' && (
+        <MoveDialog
+          name={request.folder.name}
+          current={request.folder.parentId}
+          folders={allFolders}
+          excluded={withInside(allFolders, request.folder.id)}
+          opener={request.opener}
+          onClose={close}
+          onSubmit={async (target) => {
+            await moveFolder(request.folder.id, target)
+            await reload()
+          }}
+        />
+      )}
       {request?.kind === 'delete-folder' && (
         <ConfirmDialog
           title={`Delete folder “${request.folder.name}”?`}
@@ -509,9 +539,38 @@ export default function OverviewPage({ view }: { view: View }) {
             await reload()
           }}
         >
-          The boards in it are kept and return to “All boards”.
+          The boards and folders in it are kept and move to{' '}
+          {request.folder.parentId === null
+            ? '“All boards”'
+            : `“${pathTo(allFolders, request.folder.parentId).at(-1)?.name ?? 'All boards'}”`}
+          .
         </ConfirmDialog>
       )}
     </div>
+  )
+}
+
+/** A folder on the path above the one that is open: a link, and a place to drop boards. */
+function PathFolder({ folder }: { folder: Folder }) {
+  const drop = useBoardDrop(folder)
+  return (
+    <>
+      <span
+        {...drop.props}
+        data-drop-target={drop.over || undefined}
+        className={cn(
+          'max-w-40 truncate rounded-sm',
+          drop.over && 'ring-2 ring-primary ring-offset-2',
+        )}
+      >
+        <TextLink
+          to={`/folders/${folder.id}`}
+          className="font-normal text-muted-foreground"
+        >
+          {folder.name}
+        </TextLink>
+      </span>
+      <Icon path={mdiChevronRight} />
+    </>
   )
 }

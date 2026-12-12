@@ -500,6 +500,8 @@ export type BoardBackground = 'grid' | 'plain'
 export interface Folder {
   id: string
   name: string
+  /** The folder it lies in, or null at the top level. */
+  parentId: string | null
 }
 
 /** Everything the overview shows, in one answer. */
@@ -796,15 +798,23 @@ export function acceptInvitation(token: string) {
   )
 }
 
-export function createFolder(name: string) {
-  return request<Folder>('POST', '/api/folders', { body: { name } })
+/** Creates a folder at the top level, or inside another one. */
+export function createFolder(name: string, parentId: string | null = null) {
+  return request<Folder>('POST', '/api/folders', { body: { name, parentId } })
+}
+
+/** Moves a folder, with all that is in it, into another folder or to the top level for null. */
+export function moveFolder(id: string, parentId: string | null) {
+  return request<Folder>('PUT', `/api/folders/${id}/parent`, {
+    body: { parentId },
+  })
 }
 
 export function renameFolder(id: string, name: string) {
   return request<Folder>('PATCH', `/api/folders/${id}`, { body: { name } })
 }
 
-/** Deletes a folder. The boards in it return to the top level. */
+/** Deletes a folder. The boards and folders in it move one level up. */
 export function deleteFolder(id: string) {
   return request<void>('DELETE', `/api/folders/${id}`)
 }

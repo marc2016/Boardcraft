@@ -41,10 +41,11 @@ final class BoardViews {
         }
     }
 
-    record FolderView(String id, String name) {
+    record FolderView(String id, String name, String parentId) {
 
         static FolderView of(Folder folder) {
-            return new FolderView(folder.id().toString(), folder.name());
+            return new FolderView(folder.id().toString(), folder.name(),
+                    folder.parentId() != null ? folder.parentId().toString() : null);
         }
     }
 
