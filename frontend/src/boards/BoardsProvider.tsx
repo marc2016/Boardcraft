@@ -5,6 +5,7 @@ import { fetchOverview } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 
 import { BoardsContext, type BoardsState } from './BoardsContext'
+import { BOARDS_CHANGED } from './boardDrag'
 import { onPreviewStored } from './previewStored'
 
 /** What the server says about the person's boards, as the state to show. */
@@ -45,6 +46,19 @@ export function BoardsProvider() {
       }),
     [],
   )
+
+  // A board dragged into or out of a folder, also onto the sidebar.
+  useEffect(() => {
+    const reload = () => {
+      void load().then((next) => {
+        if (next.status === 'ready') {
+          setState(next)
+        }
+      })
+    }
+    window.addEventListener(BOARDS_CHANGED, reload)
+    return () => window.removeEventListener(BOARDS_CHANGED, reload)
+  }, [])
 
   const boards = useMemo(
     () => ({

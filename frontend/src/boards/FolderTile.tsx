@@ -15,6 +15,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { Folder } from '@/lib/api'
+import { cn } from '@/lib/utils'
+
+import { useBoardDrop } from './boardDrag'
 
 export type FolderAction = 'rename' | 'delete'
 
@@ -29,9 +32,17 @@ export function FolderTile({
   onAction: (action: FolderAction, opener: HTMLElement | null) => void
 }) {
   const trigger = useRef<HTMLButtonElement>(null)
+  const drop = useBoardDrop(folder)
 
   return (
-    <li className="surface relative">
+    <li
+      className={cn(
+        'surface relative',
+        drop.over && 'ring-2 ring-primary ring-offset-2',
+      )}
+      data-drop-target={drop.over || undefined}
+      {...drop.props}
+    >
       <Link
         to={`/folders/${folder.id}`}
         className="pressable flex items-center gap-3 rounded-[inherit] py-3 pr-12 pl-3.5 outline-none [--press-scale:0.98] focus-ring"
