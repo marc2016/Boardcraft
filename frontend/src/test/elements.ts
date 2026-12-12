@@ -23,6 +23,8 @@ import type {
   TopicElement,
   TodoData,
   TodoElement,
+  VideoData,
+  VideoElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
@@ -62,6 +64,29 @@ export function image(id: string, data: Partial<ImageData> = {}): ImageElement {
       h: 100,
       image: `img-${id}`,
       name: 'photo.png',
+      ...data,
+    },
+  }
+}
+
+export function video(id: string, data: Partial<VideoData> = {}): VideoElement {
+  return {
+    id,
+    type: 'video',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 480,
+      h: 270,
+      provider: 'youtube',
+      video: 'dQw4w9WgXcQ',
+      hash: null,
+      start: 0,
+      title: 'A song',
+      image: `img-${id}`,
+      together: false,
       ...data,
     },
   }

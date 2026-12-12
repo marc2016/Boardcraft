@@ -55,7 +55,7 @@ public class BoardCopies {
         Map<UUID, UUID> copiedImages = this.images.copy(fromBoardId, toBoardId, accountId);
         copiedImages.forEach((from, to) -> this.jdbc.sql("""
                 UPDATE board_elements SET data = jsonb_set(data, '{image}', to_jsonb(?::text))
-                WHERE board_id = ? AND type = 'image' AND data ->> 'image' = ?
+                WHERE board_id = ? AND type IN ('image', 'video') AND data ->> 'image' = ?
                 """).params(to.toString(), toBoardId, from.toString()).update());
     }
 }

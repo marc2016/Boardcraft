@@ -18,6 +18,7 @@ import {
   mdiFormatText,
   mdiGraphOutline,
   mdiHandBackRightOutline,
+  mdiFilmstrip,
   mdiImageOutline,
   mdiNoteOutline,
   mdiPencilOutline,
@@ -131,6 +132,7 @@ export function Toolbar({
   fixed,
   onMove,
   onImages,
+  onVideo,
   uploading = false,
 }: {
   edge: Edge
@@ -139,6 +141,8 @@ export function Toolbar({
   onMove: (edge: Edge) => void
   /** Takes the image files the person chose. Without it, there is no "Image" button. */
   onImages?: (files: File[]) => void
+  /** Opens the dialog that puts a video on the board. Without it, there is no "Video" button. */
+  onVideo?: (opener: HTMLElement | null) => void
   /** Images are being uploaded. */
   uploading?: boolean
 }) {
@@ -161,7 +165,11 @@ export function Toolbar({
     : TOOLS.filter(({ tool }) => tool === 'select' || tool === 'hand')
   // Where there is little room, the tools that do not fit go into a menu of their own.
   const crowded =
-    fixed && tools.length + (onImages !== undefined ? 1 : 0) > CRAMPED_BUTTONS
+    fixed &&
+    tools.length +
+      (onImages !== undefined ? 1 : 0) +
+      (onVideo !== undefined ? 1 : 0) >
+      CRAMPED_BUTTONS
   const shown = crowded ? tools.slice(0, CRAMPED_BUTTONS - 1) : tools
   const more = crowded ? tools.slice(CRAMPED_BUTTONS - 1) : []
 
@@ -286,6 +294,12 @@ export function Toolbar({
                 Image
               </DropdownMenuItem>
             )}
+            {onVideo !== undefined && (
+              <DropdownMenuItem onSelect={() => onVideo(null)}>
+                <Icon path={mdiFilmstrip} className="size-5" />
+                Video
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
@@ -317,6 +331,13 @@ export function Toolbar({
             }}
           />
         </>
+      )}
+      {onVideo !== undefined && !crowded && (
+        <IconButton
+          icon={mdiFilmstrip}
+          name="Video"
+          onClick={(event) => onVideo(event.currentTarget)}
+        />
       )}
       {store.tool === 'note' && flyout && (
         <Flyout edge={edge} label="Colour of the sticky note">
