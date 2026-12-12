@@ -1,5 +1,8 @@
 import type { Page, WebSocketRoute } from '@playwright/test'
 
+import type { TodoEntry } from '../src/whiteboard/model'
+import { applyTodoOp, type TodoOp } from '../src/whiteboard/todo'
+
 export type Role = 'owner' | 'editor' | 'viewer'
 export type Background = 'grid' | 'plain'
 
@@ -199,7 +202,19 @@ export class BoardServer {
             if (stored?.deleted && !restore) {
               continue
             }
-            const next = { ...rest, version: (stored?.version ?? 0) + 1 }
+            // A list that is there keeps its entries, as on the real server.
+            const kept =
+              rest.type === 'todo' &&
+              stored !== undefined &&
+              !stored.deleted &&
+              stored.type === 'todo' &&
+              !restore
+                ? {
+                    ...rest,
+                    data: { ...rest.data, entries: stored.data?.entries },
+                  }
+                : rest
+            const next = { ...kept, version: (stored?.version ?? 0) + 1 }
             room.elements.set(element.id, next)
             changed.push(next)
           }
@@ -222,6 +237,33 @@ export class BoardServer {
           seq: message.seq,
           elements: changed,
         })
+        break
+      }
+      case 'todo': {
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const stored = room.elements.get(message.element as string)
+        if (stored === undefined || stored.deleted || stored.type !== 'todo') {
+          send(from, { type: 'elements', by, seq: message.seq, elements: [] })
+          return
+        }
+        const before = (stored.data?.entries ?? []) as TodoEntry[]
+        const entries = applyTodoOp(before, message.op as TodoOp)
+        const next =
+          entries === before
+            ? stored
+            : {
+                ...stored,
+                data: { ...stored.data, entries },
+                version: stored.version + 1,
+              }
+        room.elements.set(stored.id, next)
+        if (next !== stored) {
+          broadcast(room, { type: 'elements', by, elements: [next] }, from)
+        }
+        send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
         break
       }
       case 'cursor':

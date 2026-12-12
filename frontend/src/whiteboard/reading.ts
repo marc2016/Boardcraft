@@ -11,6 +11,7 @@ import {
   type BoardElement,
   type LineElement,
 } from './model'
+import { progressOf, progressText } from './todo'
 
 /** How much of a text the name of an element at the end of a line quotes. */
 const QUOTED_AT_AN_END = 40
@@ -99,6 +100,14 @@ function name(element: BoardElement, longest: number): string {
       return `Emoji ${element.data.emoji}`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'todo': {
+      const progress = progressText(progressOf(element.data))
+      return withText(
+        `${COLOR_NAMES[element.data.color]} to-do list${progress === '' ? '' : `, ${progress} done`}`,
+        element.data.title,
+        longest,
+      )
+    }
   }
 }
 

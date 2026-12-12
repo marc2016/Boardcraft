@@ -21,6 +21,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   p: 'pen',
   a: 'arrow',
   i: 'icon',
+  k: 'todo',
 }
 
 /** How far an arrow key moves the selection, alone and with Shift. */
@@ -131,6 +132,10 @@ export function useBoardKeys(store: BoardStore) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)
+          } else if (element?.type === 'todo') {
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingTodo(element.id)
           }
           break
         }

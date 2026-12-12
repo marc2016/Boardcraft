@@ -1,5 +1,6 @@
 package app.boardcraft.whiteboard;
 
+import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
@@ -20,6 +21,15 @@ final class ElementCheck {
     static final int MAX_POINTS = 5_000;
 
     static final int MAX_FILE_NAME = 255;
+
+    /** The most entries a to-do list holds. */
+    static final int MAX_TODO_ENTRIES = 200;
+
+    /** The longest text of one entry of a to-do list. */
+    static final int MAX_TODO_TEXT = 1_000;
+
+    /** The longest title of a to-do list. */
+    static final int MAX_TODO_TITLE = 200;
 
     /** Elements live on a board of this half-width around its origin. */
     private static final double MAX_COORDINATE = 10_000_000;
@@ -87,6 +97,7 @@ final class ElementCheck {
             case "icon" -> icon(data);
             case "emoji" -> emoji(data);
             case "image" -> image(data);
+            case "todo" -> todo(data);
             default -> throw invalid();
         };
         JsonNode restore = element.get("restore");
@@ -179,6 +190,56 @@ final class ElementCheck {
         clean.put("image", id(data.get("image")).toString());
         clean.put("name", string(data.get("name"), MAX_FILE_NAME));
         return clean;
+    }
+
+    /**
+     * A to-do list: place, width, a sticky-note colour, a title, whether done
+     * entries are hidden, and its entries, each with an id of its own. Its height
+     * follows from the entries, as that of free text. Where an existing list is
+     * stored again as a whole, {@link BoardRooms} keeps the stored entries: they
+     * change only through the message {@code todo}, one entry at a time.
+     */
+    static ObjectNode todo(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        clean.put("w", size(data.get("w")));
+        clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
+        JsonNode title = data.get("title");
+        clean.put("title", title == null || title.isNull() ? "" : string(title, MAX_TODO_TITLE));
+        JsonNode hideDone = data.get("hideDone");
+        clean.put("hideDone", hideDone != null && !hideDone.isNull() && bool(hideDone));
+        JsonNode entries = data.get("entries");
+        if (entries == null || !entries.isArray() || entries.size() > MAX_TODO_ENTRIES) {
+            throw invalid();
+        }
+        ArrayNode cleanEntries = clean.putArray("entries");
+        Set<String> ids = new HashSet<>();
+        for (JsonNode entry : entries) {
+            ObjectNode cleanEntry = todoEntry(entry);
+            if (!ids.add(cleanEntry.get("id").stringValue())) {
+                throw invalid();
+            }
+            cleanEntries.add(cleanEntry);
+        }
+        return clean;
+    }
+
+    /** One entry of a to-do list: its id, its text and whether it is done. */
+    static ObjectNode todoEntry(JsonNode entry) {
+        if (entry == null || !entry.isObject()) {
+            throw invalid();
+        }
+        ObjectNode clean = NODES.objectNode();
+        clean.put("id", id(entry.get("id")).toString());
+        clean.put("text", todoText(entry.get("text")));
+        clean.put("done", bool(entry.get("done")));
+        return clean;
+    }
+
+    /** The text of an entry of a to-do list. */
+    static String todoText(JsonNode node) {
+        return string(node, MAX_TODO_TEXT);
     }
 
     /** The image an image element shows, or null for other elements. */

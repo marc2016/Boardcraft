@@ -273,6 +273,7 @@ public class BoardRooms {
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
                 case "timer" -> timer(room, connection, seq, message);
+                case "todo" -> todo(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
                 default -> refuse(connection, seq, "invalid_message");
             }
@@ -313,6 +314,7 @@ public class BoardRooms {
                     arriving.add(element.id());
                 }
             });
+            incoming = keepTodoEntries(room, incoming);
             List<Element> stored = this.elements.put(room.boardId, connection.accountId, incoming);
             copyReactions(room, incoming, stored);
             stored.forEach((element) -> room.live.add(element.id()));
@@ -323,6 +325,64 @@ public class BoardRooms {
             if (!brought.isEmpty()) {
                 sendToAll(room, reactions(connection, null, brought));
             }
+        }
+    }
+
+    /**
+     * A to-do list on the board that is stored again as a whole keeps the
+     * entries it has: they change only one at a time, through {@code todo}, so
+     * that a move or a new colour never takes back somebody's tick. A new list
+     * and one brought back keep the entries sent.
+     */
+    private List<Incoming> keepTodoEntries(Room room, List<Incoming> incoming) {
+        List<Incoming> kept = new ArrayList<>(incoming.size());
+        for (Incoming element : incoming) {
+            if (element.type().equals("todo") && !element.restore() && room.live.contains(element.id())) {
+                Element stored = this.elements.find(room.boardId, element.id());
+                if (stored != null && stored.type().equals("todo")) {
+                    ObjectNode data = element.data().deepCopy();
+                    data.set("entries", stored.data().get("entries").deepCopy());
+                    element = new Incoming(element.id(), element.type(), element.z(), data, false, element.copyOf());
+                }
+            }
+            kept.add(element);
+        }
+        return kept;
+    }
+
+    /**
+     * Changes one entry of a to-do list: adds, writes, ticks, removes or moves
+     * it. Editors and the owner may. The change is made to the list as it is
+     * stored, so that changes of different entries by different people all take
+     * effect. A change of a list or an entry that is gone changes nothing; the
+     * sender is told the list as it is.
+     */
+    private void todo(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID elementId;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_todo");
+        }
+        synchronized (room) {
+            Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId) : null;
+            if (stored == null || !stored.type().equals("todo")) {
+                if (stored != null) {
+                    throw new Refused("invalid_todo");
+                }
+                changed(room, connection, seq, List.of());
+                return;
+            }
+            ObjectNode data = TodoChanges.apply(stored.data(), message.get("op"));
+            if (data == null) {
+                send(connection, elementsMessage(connection, seq, List.of(stored)));
+                return;
+            }
+            List<Element> changed = this.elements.put(room.boardId, connection.accountId,
+                    List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+            changed(room, connection, seq, changed);
         }
     }
 
@@ -506,12 +566,7 @@ public class BoardRooms {
 
     /** Tells everybody what changed. The sender is told in any case, so that it knows its change was handled. */
     private void changed(Room room, Connection by, Long seq, List<Element> changed) {
-        ObjectNode message = message("elements").put("by", by.id);
-        if (seq != null) {
-            message.put("seq", seq);
-        }
-        ArrayNode list = message.putArray("elements");
-        changed.forEach((element) -> list.add(json(element)));
+        ObjectNode message = elementsMessage(by, seq, changed);
         if (changed.isEmpty()) {
             send(by, message);
             return;
@@ -523,6 +578,16 @@ public class BoardRooms {
             room.noted.put(by.accountId, now);
         }
         sendToAll(room, message);
+    }
+
+    private static ObjectNode elementsMessage(Connection by, Long seq, List<Element> elements) {
+        ObjectNode message = message("elements").put("by", by.id);
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        ArrayNode list = message.putArray("elements");
+        elements.forEach((element) -> list.add(json(element)));
+        return message;
     }
 
     private void cursor(Room room, Connection connection, JsonNode message) {

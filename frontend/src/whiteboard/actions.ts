@@ -24,6 +24,7 @@ import {
   OPPOSITE,
   SHAPE_SIZE,
   TEXT_WIDTH,
+  TODO_WIDTH,
   newId,
   dashOf,
   headOf,
@@ -50,8 +51,10 @@ import {
   type ShapeKind,
   type Side,
   type TextElement,
+  type TodoElement,
   type TextSize,
 } from './model'
+import { newTodoData } from './todo'
 import {
   inkedNotes,
   setCarrying,
@@ -275,6 +278,26 @@ export function placeNote(
   store.startEditing(note.id)
 }
 
+/** Puts a new to-do list on the board, yellow with one empty entry, and opens that entry for typing. */
+export function placeTodo(store: BoardStore, at: Point, snap?: PlaceSnap) {
+  if (!store.canEdit) {
+    return
+  }
+  const entry = newId()
+  const corner = cornerAt(at, snap)
+  const list: TodoElement = {
+    id: newId(),
+    type: 'todo',
+    z: store.top(),
+    version: 0,
+    data: newTodoData(corner.x, corner.y, TODO_WIDTH, entry),
+  }
+  store.run(() => store.set(list))
+  store.select([list.id])
+  store.setTool('select')
+  store.startEditingTodo(list.id, entry)
+}
+
 /** Puts a shape of the standard size on the board. */
 export function placeShape(
   store: BoardStore,
@@ -324,15 +347,16 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
 
 /**
  * What a connected copy of `source` starts as: the element again without its
- * text, or for an image a sticky note in the colour chosen last, because a
- * second copy of the same picture is rarely what is wanted.
+ * text, or for an image or a to-do list a sticky note in the colour chosen
+ * last, because a second copy of the same picture or list is rarely what is
+ * wanted.
  */
 export function connectedBlank(
   source: AttachableElement,
   z: number,
   noteColor: NoteColor,
 ): BoxElement {
-  return source.type === 'image'
+  return source.type === 'image' || source.type === 'todo'
     ? newNote({ x: 0, y: 0 }, noteColor, z)
     : blankCopy(source, z)
 }
@@ -852,6 +876,15 @@ export function cycleTextSize(store: BoardStore) {
           ...element,
           data: { ...element.data, size: NEXT_SIZE[element.data.size] },
         }
+      : element,
+  )
+}
+
+/** Hides the done entries of the selected to-do lists, or shows them again. */
+export function setDoneHidden(store: BoardStore, hidden: boolean) {
+  changeSelection(store, (element) =>
+    element.type === 'todo' && element.data.hideDone !== hidden
+      ? { ...element, data: { ...element.data, hideDone: hidden } }
       : element,
   )
 }

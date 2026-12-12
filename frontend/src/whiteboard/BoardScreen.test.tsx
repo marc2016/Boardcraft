@@ -22,6 +22,7 @@ import {
   pen,
   shape,
   text,
+  todo,
 } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
@@ -34,6 +35,7 @@ import { forgetIcons, ICON_BASE } from './icons'
 import { forgetIconIndex } from './iconSearch'
 import type { BoardElement, LineElement, PenElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
+import { todoLayout } from './todo'
 import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
 
 // The window of the tests is 1024 by 768. A board is opened with everything on
@@ -131,6 +133,7 @@ describe('the board screen', () => {
       'Pen',
       'Arrow',
       'Emoji and icons',
+      'To-do list',
       'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -218,6 +221,21 @@ describe('the board screen', () => {
     expect(
       within(tools).queryByRole('button', { name: 'Move toolbar' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('puts the tools that do not fit on a small screen into a menu', async () => {
+    setMediaQuery(CRAMPED_VIEWPORT, true)
+    await openBoard()
+
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    expect(within(tools).getAllByRole('button')).toHaveLength(8)
+    await userEvent.click(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    )
+    await userEvent.click(screen.getByRole('menuitem', { name: 'To-do list' }))
+    expect(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    ).toHaveAttribute('aria-pressed', 'true')
   })
 })
 
@@ -3803,6 +3821,153 @@ describe('ink on sticky notes', () => {
       /^Yellow sticky note with drawing, 1 of 1$/,
     )
     expect(fireEvent.keyDown(canvas(), { key: 'Tab' })).toBe(true)
+  })
+})
+
+describe('to-do lists', () => {
+  const list = todo('t', ['Book room', 'Send invite', 'Order food'], {
+    title: 'Plan',
+  })
+
+  /** Where a point of the list lies on the screen, the list being the only element and in the middle. */
+  function onScreen(point: { x: number; y: number }) {
+    const h = todoLayout(list.data).h
+    return {
+      x: CENTER.x + point.x - list.data.w / 2,
+      y: CENTER.y + point.y - h / 2,
+    }
+  }
+
+  function boxOf(index: number) {
+    const { box } = todoLayout(list.data).rows[index]
+    return onScreen({ x: box.x + box.w / 2, y: box.y + box.h / 2 })
+  }
+
+  function storedEntries() {
+    const element = stored('t')
+    return element?.type === 'todo'
+      ? element.data.entries.map((entry) =>
+          entry.done ? `[x] ${entry.text}` : entry.text,
+        )
+      : []
+  }
+
+  it('are drawn with their title, progress and entries', async () => {
+    await openBoard('owner', todo('t', ['a', '[x] b', 'c'], { title: 'Plan' }))
+    const drawn = canvas().querySelector('[data-element="t"]')!
+    expect(drawn).toHaveTextContent('Plan')
+    expect(
+      drawn.querySelector('[data-slot="todo-progress"]'),
+    ).toHaveTextContent('1 of 3')
+    expect(drawn.querySelectorAll('[data-entry]')).toHaveLength(3)
+    expect(drawn.querySelectorAll('[data-done]')).toHaveLength(1)
+  })
+
+  it('tick an entry with a click on its box, without selecting the list', async () => {
+    await openBoard('owner', list)
+    const { x, y } = boxOf(1)
+    click(x, y)
+    await waitFor(() =>
+      expect(storedEntries()).toEqual([
+        'Book room',
+        '[x] Send invite',
+        'Order food',
+      ]),
+    )
+    expect(boardServer.last.sentOf('todo')).toHaveLength(1)
+    expect(boardServer.last.sentOf('put')).toHaveLength(0)
+    expect(
+      screen.queryByRole('toolbar', { name: 'Selection' }),
+    ).not.toBeInTheDocument()
+    click(x, y)
+    await waitFor(() => expect(storedEntries()[1]).toBe('Send invite'))
+  })
+
+  it('cannot be ticked by viewers', async () => {
+    await openBoard('viewer', list)
+    const { x, y } = boxOf(0)
+    click(x, y)
+    expect(boardServer.last.sentOf('todo')).toHaveLength(0)
+  })
+
+  it('offer their boxes as checkboxes when selected', async () => {
+    await openBoard('owner', list)
+    const user = userEvent.setup()
+    const middle = onScreen({ x: list.data.w - 20, y: 14 })
+    click(middle.x, middle.y)
+    const box = await screen.findByRole('checkbox', { name: 'Order food' })
+    expect(box).not.toBeChecked()
+    box.focus()
+    await user.keyboard(' ')
+    await waitFor(() => expect(storedEntries()[2]).toBe('[x] Order food'))
+  })
+
+  it('are placed with the tool and written with Enter and Backspace', async () => {
+    await openBoard('owner')
+    key('k')
+    expect(tool('To-do list')).toHaveAttribute('aria-pressed', 'true')
+    click(CENTER.x, CENTER.y)
+    const first = await screen.findByRole('textbox', { name: 'Entry 1' })
+    await waitFor(() => expect(first).toHaveFocus())
+    const user = userEvent.setup()
+    await user.keyboard('Book room{Enter}Send invite{Enter}')
+    const third = screen.getByRole('textbox', { name: 'Entry 3' })
+    expect(third).toHaveFocus()
+    await user.keyboard('{Backspace}')
+    expect(screen.getByRole('textbox', { name: 'Entry 2' })).toHaveFocus()
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}{Escape}')
+    await waitFor(() => {
+      const element = boardServer.live().find((one) => one.type === 'todo')
+      expect(
+        element?.type === 'todo' &&
+          element.data.entries.map((entry) => entry.text),
+      ).toEqual(['Send invite', 'Book room'])
+    })
+    expect(
+      screen.queryByRole('textbox', { name: 'Entry 1' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('move an entry by dragging its handle', async () => {
+    await openBoard('owner', list)
+    const title = onScreen({ x: 40, y: 14 })
+    fireEvent.doubleClick(canvas(), { clientX: title.x, clientY: title.y })
+    const handle = await screen.findByRole('button', {
+      name: 'Move Order food',
+    })
+    const rows = todoLayout(list.data).rows
+    const from = onScreen({ x: 0, y: rows[2].row.y + 4 })
+    const to = onScreen({ x: 0, y: rows[0].row.y + 2 })
+    vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(
+      () => {},
+    )
+    const at = (y: number) => ({ clientX: 0, clientY: y, pointerId: 7 })
+    fireEvent.pointerDown(handle, at(from.y))
+    fireEvent.pointerMove(handle, at(to.y))
+    fireEvent.pointerUp(handle, at(to.y))
+    await waitFor(() =>
+      expect(storedEntries()).toEqual([
+        'Order food',
+        'Book room',
+        'Send invite',
+      ]),
+    )
+  })
+
+  it('hide their done entries for everybody', async () => {
+    await openBoard('owner', todo('t', ['a', '[x] b', 'c']))
+    const middle = onScreen({ x: 200, y: 14 })
+    click(middle.x, middle.y)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide done' }))
+    await waitFor(() =>
+      expect(stored('t')?.data).toMatchObject({ hideDone: true }),
+    )
+    const drawn = canvas().querySelector('[data-element="t"]')!
+    expect(drawn.querySelectorAll('[data-entry]')).toHaveLength(2)
+    expect(
+      drawn.querySelector('[data-slot="todo-progress"]'),
+    ).toHaveTextContent('1 of 3 · 1 hidden')
+    expect(screen.getByRole('button', { name: 'Show done' })).toBeVisible()
   })
 })
 
