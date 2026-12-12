@@ -320,6 +320,44 @@ describe('two people at the same element', () => {
     expect(picture(ada.store)).toEqual(picture(grace.store))
   })
 
+  it('text both type at the same time keeps what each typed', () => {
+    server.has(note('a', { text: 'Plan the trip' }))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    ada.store.run(() =>
+      ada.store.set(note('a', { text: 'Plan the long trip' })),
+    )
+    grace.store.run(() =>
+      grace.store.set(note('a', { text: 'Plan the trip!' })),
+    )
+    server.release()
+    vi.advanceTimersByTime(1000)
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(ada.store.get('a')?.data).toMatchObject({
+      text: 'Plan the long trip!',
+    })
+  })
+
+  it('text typed while the other one types elsewhere ends the same for both', () => {
+    server.has(note('a', { text: 'one two' }))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    for (let i = 0; i < 3; i++) {
+      server.hold()
+      const adas = ada.store.get('a')!.data as { text: string }
+      const graces = grace.store.get('a')!.data as { text: string }
+      ada.store.run(() => ada.store.set(note('a', { text: `${adas.text}a` })))
+      grace.store.run(() =>
+        grace.store.set(note('a', { text: `g${graces.text}` })),
+      )
+      server.release()
+      vi.advanceTimersByTime(1000)
+    }
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(ada.store.get('a')?.data).toMatchObject({ text: 'gggone twoaaa' })
+  })
+
   it("different elements do not get in each other's way", () => {
     server.has(note('a'), note('b'))
     const ada = join('Ada')

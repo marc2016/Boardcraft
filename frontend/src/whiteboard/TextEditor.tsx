@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { typeLabel, typeLineLabel, typeText } from './actions'
 import { useBoard } from './BoardContext'
@@ -31,6 +31,7 @@ import {
 import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { caretAfter } from './textMerge'
 
 /**
  * The text field that lies over a note, a shape or a text while it is being
@@ -60,12 +61,43 @@ function Field({
 }) {
   const { store } = useBoard()
   const field = useRef<HTMLTextAreaElement>(null)
+  // The text as this field last showed it, and where its caret was.
+  const shown = useRef({ text: element.data.text, start: 0, end: 0 })
 
   useEffect(() => {
     const textarea = field.current!
     textarea.focus({ preventScroll: true })
     textarea.setSelectionRange(textarea.value.length, textarea.value.length)
   }, [])
+
+  // Text that somebody else typed into it meanwhile keeps the caret where it was in the text.
+  const text = element.data.text
+  useLayoutEffect(() => {
+    const textarea = field.current!
+    const before = shown.current
+    if (before.text !== text && document.activeElement === textarea) {
+      textarea.setSelectionRange(
+        caretAfter(before.text, text, before.start),
+        caretAfter(before.text, text, before.end),
+      )
+    }
+    shown.current = {
+      text,
+      start: textarea.selectionStart,
+      end: textarea.selectionEnd,
+    }
+  }, [text])
+
+  function remember() {
+    const textarea = field.current
+    if (textarea !== null) {
+      shown.current = {
+        text: textarea.value,
+        start: textarea.selectionStart,
+        end: textarea.selectionEnd,
+      }
+    }
+  }
 
   const { zoom } = store.view
   const layout = textLayout(element)
@@ -86,7 +118,12 @@ function Field({
       value={element.data.text}
       maxLength={10_000}
       spellCheck={false}
-      onChange={(event) => typeText(store, event.target.value)}
+      onChange={(event) => {
+        // What was typed here moves no caret: remembered before the store shows it.
+        remember()
+        typeText(store, event.target.value)
+      }}
+      onSelect={remember}
       onBlur={() => store.stopEditing()}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
