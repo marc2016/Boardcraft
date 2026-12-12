@@ -5,6 +5,7 @@ import {
   mdiMagnet,
   mdiMagnetOn,
   mdiPencilOutline,
+  mdiTimerOutline,
 } from '@mdi/js'
 import { Link } from 'react-router'
 
@@ -26,7 +27,7 @@ import { useBoard } from './BoardContext'
 import { IconButton, Island } from './Island'
 import type { Background } from './model'
 
-export type BoardCommand = 'rename' | 'export' | 'settings'
+export type BoardCommand = 'rename' | 'timer' | 'export' | 'settings'
 
 /** The way back to the overview and the board's name, with a menu of what concerns the board as a whole. */
 export function BoardIsland({
@@ -86,6 +87,20 @@ export function BoardIsland({
                 </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
+              {/* While there is a timer, it is controlled on its own island. */}
+              {store.timer === null && (
+                <DropdownMenuItem
+                  onSelect={() =>
+                    onCommand(
+                      'timer',
+                      document.getElementById('board-menu-button'),
+                    )
+                  }
+                >
+                  <Icon path={mdiTimerOutline} />
+                  Timer
+                </DropdownMenuItem>
+              )}
             </>
           )}
           {store.size > 0 && (

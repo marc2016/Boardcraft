@@ -449,7 +449,8 @@ describe('presence', () => {
   it('keeps the connection alive', () => {
     join()
     vi.advanceTimersByTime(60_000)
-    expect(server.last.sentOf('ping')).toHaveLength(2)
+    // One at once, to measure the server's clock, then every 25 seconds.
+    expect(server.last.sentOf('ping')).toHaveLength(3)
   })
 })
 
@@ -528,5 +529,94 @@ describe('reactions', () => {
     expect(grace.store.reactionsOf(copy)[0].people).toEqual([
       { accountId: 'linus', name: 'Linus' },
     ])
+  })
+})
+
+describe('the board timer', () => {
+  it('arrives with the board and follows every change', () => {
+    const ada = join('Ada')
+    const grace = join('Grace')
+
+    ada.sync.timer({ action: 'start', seconds: 300 })
+
+    for (const { store } of [ada, grace]) {
+      expect(store.timer).toMatchObject({
+        state: 'running',
+        durationMs: 300_000,
+        startedBy: { name: 'Ada' },
+      })
+    }
+    const run = grace.store.timer!.run
+    grace.sync.timer({ action: 'pause', run })
+    expect(ada.store.timer?.state).toBe('paused')
+    expect(join('Linus').store.timer?.state).toBe('paused')
+    ada.sync.timer({ action: 'stop', run })
+    expect(grace.store.timer).toBeNull()
+  })
+
+  it('tells of a refused start without reconnecting', () => {
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.sync.timer({ action: 'start', seconds: 60 })
+    const opened = server.opened
+
+    grace.sync.timer({ action: 'start', seconds: 180 })
+
+    expect(grace.store.timerNotice).toBe('A timer is already running.')
+    expect(grace.store.timer?.durationMs).toBe(60_000)
+    expect(server.opened).toBe(opened)
+    expect(grace.store.status).toBe('connected')
+  })
+
+  it('tells a viewer that only editors control the timer', () => {
+    server.role = 'viewer'
+    const { store, sync } = join()
+
+    sync.timer({ action: 'start', seconds: 60 })
+
+    expect(store.timerNotice).toBe('Only editors can control the timer.')
+    expect(store.status).toBe('connected')
+  })
+
+  it('does not keep a command made while reconnecting', () => {
+    const { store, sync } = join()
+    server.cut()
+
+    sync.timer({ action: 'start', seconds: 60 })
+    vi.advanceTimersByTime(500)
+    server.accept()
+
+    expect(server.last.sentOf('timer')).toHaveLength(0)
+    expect(store.timer).toBeNull()
+    expect(store.timerNotice).toMatch(/when the board is connected/)
+  })
+
+  it('counts against the server clock, not the computer clock', () => {
+    // The computer is two minutes ahead of the server.
+    server.now = () => Date.now() - 120_000
+    const { store } = join()
+
+    expect(Math.abs(store.clock.now() - server.now())).toBeLessThan(50)
+  })
+
+  it('hears the end from the server once, also in a tab in the background', () => {
+    const { store } = join()
+    const play = vi.fn(() => true)
+    store.sound = { play }
+    store.timerSound = true
+    server.setTimer({
+      run: 'r1',
+      state: 'running',
+      durationMs: 60_000,
+      endsAt: server.now() + 60_000,
+      remainingMs: 60_000,
+      startedBy: { accountId: 'grace', name: 'Grace' },
+    })
+
+    server.endTimer()
+    store.timerEnded('r1')
+
+    expect(store.timer?.state).toBe('ended')
+    expect(play).toHaveBeenCalledTimes(1)
   })
 })

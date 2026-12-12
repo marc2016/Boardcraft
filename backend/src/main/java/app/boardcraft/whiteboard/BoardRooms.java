@@ -41,13 +41,16 @@ import app.boardcraft.boards.BoardChanged;
 import app.boardcraft.boards.Boards;
 import app.boardcraft.boards.Role;
 import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.BoardTimers.BoardTimer;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
 
 /**
  * The people who have a board open right now, one room per board. A room takes
  * the changes of its connections one after the other, stores them and sends
  * them to everybody in that order; that order is what all browsers end up with.
- * Pointers and selections are passed on and never stored.
+ * Pointers and selections are passed on and never stored. The board's timer
+ * is stored, but is no element: it is not part of anybody's history and does
+ * not count as working on the board.
  *
  * Rooms live in the memory of this process: people on the same board have to be
  * connected to the same server.
@@ -82,6 +85,8 @@ public class BoardRooms {
 
     private final ElementReactions reactions;
 
+    private final BoardTimers timers;
+
     private final BoardAccess access;
 
     private final Boards boards;
@@ -94,10 +99,11 @@ public class BoardRooms {
 
     private final Clock clock;
 
-    BoardRooms(BoardElements elements, ElementReactions reactions, BoardAccess access, Boards boards, AccountRepository accounts,
-            AccountSessions sessions, JdbcClient jdbc, Clock clock) {
+    BoardRooms(BoardElements elements, ElementReactions reactions, BoardTimers timers, BoardAccess access, Boards boards,
+            AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc, Clock clock) {
         this.elements = elements;
         this.reactions = reactions;
+        this.timers = timers;
         this.access = access;
         this.boards = boards;
         this.accounts = accounts;
@@ -150,9 +156,20 @@ public class BoardRooms {
         /** Set when the last connection left and the room was given up; nobody joins it any more. */
         private boolean closed;
 
-        private Room(UUID boardId, Set<UUID> live) {
+        /** The board's timer as it is stored, or null. Only changed through the room. */
+        private BoardTimer timer;
+
+        /** The run of the timer whose end everybody was told of. */
+        private UUID endTold;
+
+        private Room(UUID boardId, Set<UUID> live, BoardTimer timer, Instant now) {
             this.boardId = boardId;
             this.live = live;
+            this.timer = timer;
+            // A timer that ran out while nobody was here needs no telling: nobody saw it run.
+            if (timer != null && timer.countdown().ended(now)) {
+                this.endTold = timer.countdown().run();
+            }
         }
     }
 
@@ -176,7 +193,8 @@ public class BoardRooms {
         // The room's lock is never taken while the map is held, so that leaving
         // (room first, then map) cannot block against joining.
         while (true) {
-            Room room = this.rooms.computeIfAbsent(boardId, (id) -> new Room(id, this.elements.idsOf(id)));
+            Room room = this.rooms.computeIfAbsent(boardId, (id) -> new Room(id, this.elements.idsOf(id),
+                    this.timers.of(id).orElse(null), this.clock.instant()));
             synchronized (room) {
                 if (room.closed) {
                     continue;
@@ -250,7 +268,8 @@ public class BoardRooms {
                 case "cursor" -> cursor(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
-                case "ping" -> send(connection, message("pong"));
+                case "timer" -> timer(room, connection, seq, message);
+                case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
                 default -> refuse(connection, seq, "invalid_message");
             }
         }
@@ -345,6 +364,114 @@ public class BoardRooms {
             }
             else {
                 send(connection, answer);
+            }
+        }
+    }
+
+    /**
+     * Starts, pauses, resumes, lengthens or stops the board's timer. Editors and
+     * the owner may. A command for a timer that is not the current one any more
+     * changes nothing; the sender is told the current one.
+     */
+    private void timer(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        String action = string(message.get("action"));
+        synchronized (room) {
+            Instant now = this.clock.instant();
+            BoardTimer current = room.timer;
+            if (current != null && current.forgotten(now)) {
+                current = null;
+            }
+            if ("start".equals(action)) {
+                JsonNode seconds = message.get("seconds");
+                if (seconds == null || !seconds.isIntegralNumber()) {
+                    throw new Refused("invalid_timer");
+                }
+                if (current != null) {
+                    refuse(connection, seq, "timer_exists");
+                    send(connection, timerMessage(room, null, null, now));
+                    return;
+                }
+                Countdown countdown;
+                try {
+                    countdown = Countdown.start(Duration.ofSeconds(seconds.longValue()), now);
+                }
+                catch (IllegalArgumentException | ArithmeticException ex) {
+                    throw new Refused("invalid_timer");
+                }
+                setTimer(room, new BoardTimer(countdown, connection.accountId, connection.name));
+                sendToAll(room, timerMessage(room, connection, seq, now));
+                return;
+            }
+            if (!Set.of("pause", "resume", "add", "stop").contains(action)) {
+                throw new Refused("invalid_timer");
+            }
+            UUID run;
+            try {
+                run = UUID.fromString(string(message.get("run")));
+            }
+            catch (IllegalArgumentException ex) {
+                throw new Refused("invalid_timer");
+            }
+            if (current == null || !current.countdown().run().equals(run)) {
+                send(connection, timerMessage(room, connection, seq, now));
+                return;
+            }
+            Countdown countdown = current.countdown();
+            switch (action) {
+                case "stop" -> setTimer(room, null);
+                case "pause" -> setTimer(room, current.with(countdown.pause(now)));
+                case "resume" -> setTimer(room, current.with(countdown.resume(now)));
+                default -> {
+                    try {
+                        setTimer(room, current.with(countdown.add(Duration.ofMinutes(1), now)));
+                    }
+                    catch (IllegalArgumentException ex) {
+                        throw new Refused("invalid_timer");
+                    }
+                }
+            }
+            sendToAll(room, timerMessage(room, connection, seq, now));
+        }
+    }
+
+    /** Stores the room's timer, or deletes it for null. The room's lock is held. */
+    private void setTimer(Room room, BoardTimer timer) {
+        if (timer == null) {
+            this.timers.delete(room.boardId);
+        }
+        else {
+            this.timers.save(room.boardId, timer);
+        }
+        room.timer = timer;
+        // A timer that runs again, after "+1 min" on its end, has its end told again.
+        if (timer == null || !timer.countdown().ended(this.clock.instant())) {
+            room.endTold = null;
+        }
+    }
+
+    /**
+     * Every second: tells everybody on a board when its timer ran out, and
+     * forgets a timer an hour after its end. Browsers count down by themselves;
+     * this message reaches tabs in the background, whose own timers are slowed.
+     */
+    @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.SECONDS)
+    public void tellTimerEnds() {
+        for (Room room : this.rooms.values()) {
+            synchronized (room) {
+                BoardTimer timer = room.timer;
+                Instant now = this.clock.instant();
+                if (room.closed || timer == null || !timer.countdown().ended(now)) {
+                    continue;
+                }
+                if (timer.forgotten(now)) {
+                    setTimer(room, null);
+                    sendToAll(room, timerMessage(room, null, null, now));
+                }
+                else if (!timer.countdown().run().equals(room.endTold)) {
+                    room.endTold = timer.countdown().run();
+                    sendToAll(room, timerMessage(room, null, null, now));
+                }
             }
         }
     }
@@ -481,6 +608,8 @@ public class BoardRooms {
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
     void purgeTombstones() {
         this.elements.purgeTombstones();
+        // Timers of boards nobody has open; open boards forget theirs every second.
+        this.timers.purge();
     }
 
     private void recheck(Connection connection) {
@@ -517,7 +646,52 @@ public class BoardRooms {
         ArrayNode people = init.putArray("people");
         room.connections.forEach((other) -> person(people.addObject(), other));
         putReactions(init, this.reactions.of(room.boardId));
+        Instant now = this.clock.instant();
+        init.put("now", now.toEpochMilli());
+        putTimer(init, room.timer, now);
         return init;
+    }
+
+    /** The board's timer as it is now, with the server's time to count from. */
+    private static ObjectNode timerMessage(Room room, Connection by, Long seq, Instant now) {
+        ObjectNode message = message("timer");
+        if (by != null) {
+            message.put("by", by.id);
+        }
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        message.put("now", now.toEpochMilli());
+        return putTimer(message, room.timer, now);
+    }
+
+    private static ObjectNode putTimer(ObjectNode message, BoardTimer timer, Instant now) {
+        if (timer == null || timer.forgotten(now)) {
+            message.putNull("timer");
+            return message;
+        }
+        Countdown countdown = timer.countdown();
+        String state = countdown.ended(now) ? "ended" : countdown.state() == Countdown.State.PAUSED ? "paused"
+                : "running";
+        ObjectNode node = message.putObject("timer")
+            .put("run", countdown.run().toString())
+            .put("state", state)
+            .put("durationMs", countdown.duration().toMillis())
+            .put("remainingMs", countdown.remaining(now).toMillis());
+        if (countdown.endsAt() != null) {
+            node.put("endsAt", countdown.endsAt().toEpochMilli());
+        }
+        else {
+            node.putNull("endsAt");
+        }
+        ObjectNode starter = node.putObject("startedBy").put("name", timer.startedByName());
+        if (timer.startedBy() != null) {
+            starter.put("accountId", timer.startedBy().toString());
+        }
+        else {
+            starter.putNull("accountId");
+        }
+        return message;
     }
 
     private static ObjectNode reactions(Connection by, Long seq, List<ElementReactions.Reaction> reactions) {

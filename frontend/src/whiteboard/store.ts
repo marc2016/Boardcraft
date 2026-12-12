@@ -12,6 +12,10 @@
 
 import type { Role } from '@/lib/api'
 
+import type { Countdown } from '@/timer/countdown'
+import { endSound, readTimerSound, storeTimerSound } from '@/timer/endSound'
+import { ServerClock } from '@/timer/serverClock'
+
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
   inOrder,
@@ -68,6 +72,16 @@ export type Status =
   /** The board is not there for this person any more. */
   | 'gone'
   | 'signed-out'
+
+/** The countdown of the whole board, and who started it. */
+export interface BoardTimer extends Countdown {
+  startedBy: { accountId: string | null; name: string }
+}
+
+/** What makes the end of a countdown heard. */
+export interface Sound {
+  play(): boolean
+}
 
 /** What a step did to one element. Null stands for "not there". */
 export interface ElementChange {
@@ -174,6 +188,19 @@ export class BoardStore {
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
+  /** The board's countdown, as the server sent it last, or null. */
+  timer: BoardTimer | null = null
+  /** The server's clock, which every countdown is counted against. */
+  readonly clock = new ServerClock()
+  /** Whether the end of a countdown is heard here, as the person chose on this device. */
+  timerSound = readTimerSound()
+  /** Something to tell about the timer, such as a start that was refused, or null. */
+  timerNotice: string | null = null
+  sound: Sound = endSound
+  /** The run of the timer that was seen running here: only its end is heard. */
+  private timerSeenRunning: string | null = null
+  /** The run whose end was signalled here. */
+  private timerEndSignalled: string | null = null
 
   listener: ChangeListener | null = null
 
@@ -666,6 +693,51 @@ export class BoardStore {
       this.keyboardFocus = next
       this.notify()
     }
+  }
+
+  // ---- The board's timer ----------------------------------------------------------
+
+  /** The server sent the board's timer. */
+  setTimer(timer: BoardTimer | null) {
+    this.timer = timer
+    if (timer !== null && timer.state !== 'ended') {
+      this.timerSeenRunning = timer.run
+      // After "+1 min" on its end, it may end once more.
+      if (this.timerEndSignalled === timer.run) {
+        this.timerEndSignalled = null
+      }
+    }
+    if (timer?.state === 'ended') {
+      this.timerEnded(timer.run)
+    }
+    this.notify()
+  }
+
+  /**
+   * The timer ran out: by this browser's own count or by the server's word,
+   * whichever comes first. The end is signalled once, and only where the timer
+   * was seen running: who comes after the end sees it without hearing it.
+   */
+  timerEnded(run: string) {
+    if (this.timerSeenRunning !== run || this.timerEndSignalled === run) {
+      return
+    }
+    this.timerEndSignalled = run
+    if (this.timerSound) {
+      this.sound.play()
+    }
+    this.announce("Time's up")
+  }
+
+  setTimerSound(on: boolean) {
+    this.timerSound = on
+    storeTimerSound(on)
+    this.notify()
+  }
+
+  setTimerNotice(notice: string | null) {
+    this.timerNotice = notice
+    this.notify()
   }
 
   /** Says something to people who use a screen reader, even what was said before. */

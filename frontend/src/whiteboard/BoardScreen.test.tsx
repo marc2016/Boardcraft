@@ -725,7 +725,7 @@ describe('a viewer', () => {
 })
 
 describe('the menu of the board', () => {
-  it('offers an editor renaming, the background, the export and the settings', async () => {
+  it('offers an editor renaming, the background, the timer, the export and the settings', async () => {
     await openBoard('editor', note('a'))
 
     await userEvent.click(screen.getByRole('button', { name: /board menu/ }))
@@ -735,7 +735,7 @@ describe('the menu of the board', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Export as image', 'Board settings'])
+    ).toEqual(['Rename', 'Timer', 'Export as image', 'Board settings'])
     expect(
       within(menu).getByRole('menuitemradio', { name: 'Grid' }),
     ).toBeChecked()
@@ -2372,5 +2372,180 @@ describe('snapping', () => {
     )
     expect(document.querySelector('[data-element="b"]')).toBeTruthy()
     expect(guides()).toHaveLength(0)
+  })
+})
+
+describe('the board timer', () => {
+  const island = () =>
+    document.querySelector<HTMLElement>('[data-slot="timer-island"]')
+  const said = () =>
+    document.querySelector<HTMLElement>('[data-slot="board-announcer"]')!
+  const timer = (state: 'running' | 'paused' | 'ended', left = 245_000) => ({
+    run: 'r1',
+    state,
+    durationMs: 300_000,
+    endsAt: state === 'paused' ? null : Date.now() + left,
+    remainingMs: left,
+    startedBy: { accountId: 'grace', name: 'Grace' },
+  })
+
+  async function openMenu() {
+    await userEvent.click(screen.getByRole('button', { name: /board menu/ }))
+    return screen.findByRole('menu')
+  }
+
+  it('is started by an editor with a preset and shown with its controls', async () => {
+    await openBoard('editor', note('a'))
+    expect(island()).toBeNull()
+
+    await userEvent.click(
+      within(await openMenu()).getByRole('menuitem', { name: 'Timer' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Timer' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '5 min' }))
+
+    await waitFor(() => expect(island()).not.toBeNull())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(boardServer.last.sentOf('timer')[0]).toMatchObject({
+      action: 'start',
+      seconds: 300,
+    })
+    const group = screen.getByRole('group', { name: 'Board timer' })
+    expect(group).toHaveTextContent('5:00')
+    expect(group).toHaveTextContent(ADA.name)
+    for (const name of ['Pause', '+1 min', 'Stop', 'End sound']) {
+      expect(within(group).getByRole('button', { name })).toBeInTheDocument()
+    }
+    // While there is a timer, the menu does not offer another.
+    expect(
+      within(await openMenu()).queryByRole('menuitem', { name: 'Timer' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('starts with a time of one’s own and checks it', async () => {
+    await openBoard('editor', note('a'))
+    await userEvent.click(
+      within(await openMenu()).getByRole('menuitem', { name: 'Timer' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Timer' })
+    const minutes = within(dialog).getByRole('spinbutton', { name: 'Minutes' })
+    const seconds = within(dialog).getByRole('spinbutton', { name: 'Seconds' })
+
+    await userEvent.clear(minutes)
+    await userEvent.type(minutes, '0')
+    await userEvent.clear(seconds)
+    await userEvent.type(seconds, '3')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'from 5 seconds to 3 hours',
+    )
+    expect(boardServer.last.sentOf('timer')).toHaveLength(0)
+
+    await userEvent.clear(minutes)
+    await userEvent.type(minutes, '2')
+    await userEvent.clear(seconds)
+    await userEvent.type(seconds, '30')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }))
+
+    await waitFor(() => expect(island()).toHaveTextContent('2:30'))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /board menu/ })).toHaveFocus(),
+    )
+  })
+
+  it('is controlled on its island', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    expect(group).toHaveTextContent('4:05')
+    expect(group).toHaveTextContent('Grace')
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Pause' }))
+    await waitFor(() =>
+      expect(island()).toHaveAttribute('data-state', 'paused'),
+    )
+    expect(group).toHaveTextContent('Paused')
+
+    await userEvent.click(within(group).getByRole('button', { name: '+1 min' }))
+    await waitFor(() => expect(group).toHaveTextContent('5:05'))
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Resume' }))
+    await waitFor(() =>
+      expect(island()).toHaveAttribute('data-state', 'running'),
+    )
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(island()).toBeNull())
+  })
+
+  it('is seen by a viewer without its controls', async () => {
+    boardServer.timer = timer('paused', 65_000)
+    await openBoard('viewer', note('a'))
+
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    expect(group).toHaveTextContent('1:05')
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.ariaLabel ?? b.textContent),
+    ).toEqual(['End sound'])
+    expect(
+      within(await openMenu()).queryByRole('menuitem', { name: 'Timer' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('says "Time\'s up" once at the end, without pulsing for reduced motion', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    await screen.findByRole('group', { name: 'Board timer' })
+
+    act(() => boardServer.endTimer())
+
+    await waitFor(() => expect(island()).toHaveAttribute('data-state', 'ended'))
+    expect(island()).toHaveTextContent("Time's up")
+    expect(said()).toHaveTextContent("Time's up")
+    const time = island()!.querySelector('[data-slot="timer-time"]')!
+    // The pulse is only for those who did not ask for reduced motion.
+    expect(time.className).toContain('motion-safe:animate-pulse')
+    expect(time.className).not.toMatch(/(^|\s)animate-pulse/)
+    // Nothing to pause any more, but a minute can still be added.
+    expect(
+      within(island()!).queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(island()!).getByRole('button', { name: '+1 min' }),
+    ).toBeInTheDocument()
+  })
+
+  it('mutes the end sound for this person', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    const sound = within(group).getByRole('button', { name: 'End sound' })
+    expect(sound).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(sound)
+
+    expect(sound).toHaveAttribute('aria-pressed', 'false')
+    expect(localStorage.getItem('boardcraft.timerSound')).toBe('off')
+  })
+
+  it('puts a message about the timer below it', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    expect(island()!.className).toContain('top-[4.25rem]')
+
+    // Without a connection, a command is not kept for later.
+    act(() => boardServer.cut())
+    await userEvent.click(within(group).getByRole('button', { name: 'Pause' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('when the board is connected')
+    expect(alert.className).toContain('top-[7.75rem]')
+    await userEvent.click(
+      within(alert).getByRole('button', { name: 'Dismiss' }),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
