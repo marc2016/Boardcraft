@@ -32,7 +32,7 @@ None. The existing requirements for elements, docking, duplicating and exporting
 
 - **Frontend, board model** (`frontend/src/whiteboard/model.ts`): new `TodoData` and `TodoElement` with entries, a `todo` member of the element union, the list counted among the boxes that lines dock to, and its colours.
 - **Frontend, new module** for to-do lists: the layout (height from the entries), the changes of one entry and their inverses for undo.
-- **Frontend, drawing and editing** (`ElementView.tsx`, `Canvas.tsx`, a new list editor next to `TextEditor.tsx`, `Toolbar.tsx`, `keys.ts`, `SelectionMenu.tsx`): drawing the list, the boxes that tick at a click or tap, the editor with Enter, Backspace and reordering, the tool and its key, "Hide done".
+- **Frontend, drawing and editing** (`ElementView.tsx`, `Canvas.tsx`, a new list editor next to `TextEditor.tsx`, `Toolbar.tsx`, `keys.ts`, `SelectionBar.tsx`): drawing the list, the boxes that tick at a click or tap, the editor with Enter, Backspace and reordering, the tool and its key, "Hide done".
 - **Frontend, store and sync** (`store.ts`, `sync.ts`): a new kind of history step for a change of one entry, and a new message `todo` that goes through the outbox like any other change.
 - **Backend** (`ElementCheck.java`, `BoardRooms.java`): the check of a `todo` element with its limits; a new message `todo` that applies one change of an entry to the stored list under the room's lock and sends the new list to everybody; a `put` of an existing list keeps the stored entries. No database migration: elements are stored as JSON.
 - **Tests**: unit tests for the new module, the store and the sync, board screen tests for ticking and editing, server tests for the check and for concurrent changes of two entries.

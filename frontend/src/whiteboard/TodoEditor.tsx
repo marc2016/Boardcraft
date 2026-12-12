@@ -233,8 +233,11 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
     const entries = now.data.entries
     const shown = layout.rows.map((row) => row.entry)
     const index = shown.findIndex((candidate) => candidate.id === entry)
-    const atStart = field.selectionStart === 0 && field.selectionEnd === 0
-    const atEnd = field.selectionStart === field.value.length
+    // An entry on one line is left with the arrow keys from anywhere in it; a longer one from its start or end.
+    const oneLine = (layout.rows[index]?.lines.length ?? 1) <= 1
+    const atStart =
+      oneLine || (field.selectionStart === 0 && field.selectionEnd === 0)
+    const atEnd = oneLine || field.selectionStart === field.value.length
     if (event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
