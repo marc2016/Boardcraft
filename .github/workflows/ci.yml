@@ -68,14 +68,18 @@ jobs:
       - name: End-to-end tests
         run: npm run test:e2e
 
-  deploy-scripts:
-    name: Setup and update scripts
+  scripts:
+    name: Scripts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Check the scripts
-        run: shellcheck -s sh deploy/install.sh deploy/update.sh scripts/update-test.sh
-      - name: Test the scripts
+      - name: Check the shell scripts
+        run: |
+          shellcheck scripts/sync-issue-status.sh scripts/sync-issue-status.test.sh
+          shellcheck -s sh deploy/install.sh deploy/update.sh scripts/update-test.sh
+      - name: Test the issue status script
+        run: scripts/sync-issue-status.test.sh
+      - name: Test the setup and update scripts
         run: scripts/update-test.sh
 
   images:
