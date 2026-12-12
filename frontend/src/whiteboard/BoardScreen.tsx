@@ -38,6 +38,8 @@ import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { PdfDialog } from './PdfDialog'
+import { printBoard } from './pdf'
 import { TimerDialog } from './TimerDialog'
 import { TimerIsland } from './TimerIsland'
 import type { Background } from './model'
@@ -161,7 +163,7 @@ export function BoardScreen({
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer' | 'video'
+  kind: 'rename' | 'settings' | 'timer' | 'video' | 'export-pdf'
   opener: HTMLElement | null
 }
 
@@ -535,6 +537,15 @@ function Screen({ onGone }: { onGone: () => void }) {
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
+        />
+      )}
+      {dialog?.kind === 'export-pdf' && (
+        <PdfDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onPrint={(paper, orientation) =>
+            printBoard(store, paper, orientation)
+          }
         />
       )}
       {dialog?.kind === 'video' && (

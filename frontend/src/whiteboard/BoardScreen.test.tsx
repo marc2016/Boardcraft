@@ -1078,7 +1078,7 @@ describe('a viewer', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Export as image', 'Board settings'])
+    ).toEqual(['Export as image', 'Export as PDF…', 'Board settings'])
     expect(within(menu).queryByRole('menuitemradio')).not.toBeInTheDocument()
   })
 })
@@ -1094,7 +1094,13 @@ describe('the menu of the board', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Timer', 'Export as image', 'Board settings'])
+    ).toEqual([
+      'Rename',
+      'Timer',
+      'Export as image',
+      'Export as PDF…',
+      'Board settings',
+    ])
     expect(
       within(menu).getByRole('menuitemradio', { name: 'Grid' }),
     ).toBeChecked()
