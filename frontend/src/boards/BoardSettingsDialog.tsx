@@ -20,6 +20,7 @@ import {
   deleteBoard,
   fetchBoard,
   removeMember,
+  transferBoard,
   renameBoard,
   revokeInviteLink,
   type AssignableRole,
@@ -197,6 +198,8 @@ function MembersSection({
 }) {
   const account = useAccount()
   const { pending, error, run } = useAction()
+  // The member the owner is about to hand the board to, while being asked.
+  const [transfer, setTransfer] = useState<Member | null>(null)
   const owner = board.role === 'owner'
 
   return (
@@ -204,14 +207,17 @@ function MembersSection({
       {error && <Alert variant="destructive">{error}</Alert>}
       <ul aria-label="People with access" className="grid gap-1">
         {board.members.map((member) => (
-          <li key={member.id} className="flex items-center gap-3 py-1">
+          <li
+            key={member.id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1"
+          >
             <span
               aria-hidden="true"
               className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
             >
               {initials(member.name)}
             </span>
-            <span className="min-w-0 flex-1">
+            <span className="min-w-0 flex-1 basis-36">
               <span className="block truncate text-sm font-medium">
                 {member.name}
                 {member.id === account.id && (
@@ -243,6 +249,7 @@ function MembersSection({
                     await onChanged()
                   })
                 }
+                onMakeOwner={() => setTransfer(member)}
               />
             ) : (
               <span className="text-sm text-muted-foreground">
@@ -253,6 +260,40 @@ function MembersSection({
         ))}
       </ul>
       {owner && <AddMemberForm boardId={board.id} onChanged={onChanged} />}
+      {transfer && (
+        <div
+          role="group"
+          aria-label={`Make ${transfer.name} the owner?`}
+          // On a small screen the question can appear below what is visible.
+          ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}
+          className="grid gap-3 rounded-lg border p-3"
+        >
+          <p className="text-sm">
+            Make {transfer.name} the owner of “{board.name}”? {transfer.name}{' '}
+            will be able to do everything, including deleting the board. You
+            become an editor and can no longer manage who has access.
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setTransfer(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={pending}
+              onClick={() =>
+                void run(async () => {
+                  await transferBoard(board.id, transfer.id)
+                  setTransfer(null)
+                  await onChanged()
+                })
+              }
+            >
+              Make owner
+            </Button>
+          </div>
+        </div>
+      )}
     </Section>
   )
 }
@@ -262,14 +303,17 @@ function MemberControls({
   disabled,
   onRole,
   onRemove,
+  onMakeOwner,
 }: {
   member: Member
   disabled: boolean
   onRole: (role: AssignableRole) => void
   onRemove: () => void
+  onMakeOwner: () => void
 }) {
   return (
-    <>
+    // On a narrow screen the controls go below the name.
+    <div className="ml-auto flex items-center gap-1">
       <Select
         aria-label={`Role of ${member.name}`}
         value={member.role}
@@ -286,12 +330,21 @@ function MemberControls({
         variant="ghost"
         size="sm"
         disabled={disabled}
+        aria-label={`Make ${member.name} the owner`}
+        onClick={onMakeOwner}
+      >
+        Make owner
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
         aria-label={`Remove ${member.name}`}
         onClick={onRemove}
       >
         Remove
       </Button>
-    </>
+    </div>
   )
 }
 

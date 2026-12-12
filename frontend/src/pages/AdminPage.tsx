@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { mdiCheck, mdiContentCopy } from '@mdi/js'
+import { useEffect, useId, useState } from 'react'
+import { mdiCheck, mdiContentCopy, mdiDotsHorizontal } from '@mdi/js'
 
 import { useAccount, useAuth } from '@/auth/AuthContext'
 import { Icon } from '@/components/Icon'
@@ -7,22 +7,34 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
   createPasswordResetLink,
+  deleteAccount,
   fetchAccounts,
   fetchInstanceSettings,
+  setAccountAdmin,
+  setAccountDisabled,
   updateInstanceSettings,
   type AccountRow,
+  type OwnedBoardsChoice,
   type ResetLink,
 } from '@/lib/api'
 import { describeError } from '@/lib/errors'
-import { formatDateTime } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
 import NotFoundPage from './NotFoundPage'
@@ -107,9 +119,11 @@ function RegistrationSection() {
 
 function AccountsSection() {
   const { oidc } = useAuth()
+  const own = useAccount()
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
+  const [deleting, setDeleting] = useState<AccountRow | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -121,7 +135,23 @@ function AccountsSection() {
         }
       })
     return () => controller.abort()
-  }, [])
+  }, [setError])
+
+  /** Shows the list as the server has it now. */
+  async function load() {
+    setAccounts(await fetchAccounts())
+  }
+
+  /** Does something to an account and shows the list as it is afterwards. */
+  function change(action: () => Promise<unknown>) {
+    void run(async () => {
+      try {
+        await action()
+      } finally {
+        await load()
+      }
+    })
+  }
 
   return (
     <SettingsSection
@@ -137,6 +167,7 @@ function AccountsSection() {
                 <th scope="col">Name</th>
                 <th scope="col">Sign-in</th>
                 <th scope="col">Email confirmed</th>
+                <th scope="col">Boards</th>
                 <th scope="col">Created</th>
                 <th scope="col">Last sign-in</th>
                 <th scope="col">
@@ -150,10 +181,11 @@ function AccountsSection() {
                   key={row.id}
                   className="[&>*]:border-b [&>*]:px-2 [&>*]:py-2.5 [&>*]:align-top last:[&>*]:border-b-0"
                 >
-                  <th scope="row" className="font-normal">
+                  <th scope="row" className="min-w-48 font-normal">
                     <span className="flex flex-wrap items-center gap-x-2">
                       <span className="font-medium">{row.name}</span>
                       {row.admin && <Badge>Administrator</Badge>}
+                      {row.disabled && <Badge muted>Disabled</Badge>}
                     </span>
                     <span className="block break-all text-muted-foreground">
                       {row.email}
@@ -161,15 +193,16 @@ function AccountsSection() {
                   </th>
                   <td>{signInWays(row, oidc?.name).join(', ') || 'None'}</td>
                   <td>{row.emailConfirmed ? 'Yes' : 'No'}</td>
+                  <td>{row.ownedBoards}</td>
                   <td className="whitespace-nowrap">
-                    {formatDateTime(row.createdAt)}
+                    {formatDate(row.createdAt)}
                   </td>
                   <td className="whitespace-nowrap">
                     {row.lastSignInAt
                       ? formatDateTime(row.lastSignInAt)
                       : 'Never'}
                   </td>
-                  <td className="text-right">
+                  <td className="text-right whitespace-nowrap">
                     <Button
                       variant="outline"
                       size="sm"
@@ -178,6 +211,21 @@ function AccountsSection() {
                     >
                       Reset link
                     </Button>
+                    {row.id !== own.id && (
+                      <AccountActions
+                        row={row}
+                        disabled={pending}
+                        onAdmin={() =>
+                          change(() => setAccountAdmin(row.id, !row.admin))
+                        }
+                        onDisabled={() =>
+                          change(() =>
+                            setAccountDisabled(row.id, !row.disabled),
+                          )
+                        }
+                        onDelete={() => setDeleting(row)}
+                      />
+                    )}
                   </td>
                 </tr>
               ))}
@@ -186,15 +234,189 @@ function AccountsSection() {
         </div>
       )}
       <ResetLinkDialog account={resetFor} onClose={() => setResetFor(null)} />
+      {deleting && (
+        <DeleteAccountDialog
+          account={deleting}
+          onDeleted={load}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </SettingsSection>
   )
 }
 
-function Badge({ children }: { children: string }) {
+function Badge({ children, muted }: { children: string; muted?: boolean }) {
   return (
-    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+    <span
+      className={
+        muted
+          ? 'rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground'
+          : 'rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground'
+      }
+    >
       {children}
     </span>
+  )
+}
+
+/** What an administrator can do to somebody else's account, besides the reset link. */
+function AccountActions({
+  row,
+  disabled,
+  onAdmin,
+  onDisabled,
+  onDelete,
+}: {
+  row: AccountRow
+  disabled: boolean
+  onAdmin: () => void
+  onDisabled: () => void
+  onDelete: () => void
+}) {
+  return (
+    // Not modal: an entry opens a dialog, which takes over the page itself.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="ml-1 size-8 align-middle"
+          disabled={disabled}
+          aria-label={`More actions for ${row.name}`}
+        >
+          <Icon path={mdiDotsHorizontal} className="size-5" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onAdmin}>
+          {row.admin ? 'Remove administrator role' : 'Make administrator'}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onDisabled}>
+          {row.disabled ? 'Enable account' : 'Disable account'}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onSelect={onDelete}
+          className="text-destructive data-[highlighted]:text-destructive"
+        >
+          Delete account…
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/**
+ * Asks before an account is deleted. For an account that owns boards it also
+ * asks what becomes of them; taking them over is chosen, because it loses nothing.
+ */
+function DeleteAccountDialog({
+  account,
+  onDeleted,
+  onClose,
+}: {
+  account: AccountRow
+  onDeleted: () => Promise<void>
+  onClose: () => void
+}) {
+  const { pending, error, run } = useAction()
+  const [boards, setBoards] = useState<OwnedBoardsChoice>('transfer')
+  const name = useId()
+  const owns = account.ownedBoards > 0
+  const count =
+    account.ownedBoards === 1 ? '1 board' : `${account.ownedBoards} boards`
+
+  function confirm() {
+    void run(async () => {
+      await deleteAccount(account.id, owns ? boards : undefined)
+      await onDeleted()
+      onClose()
+    })
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
+        <DialogTitle>Delete the account of {account.name}?</DialogTitle>
+        <DialogDescription>
+          {account.name} ({account.email}) can no longer sign in and is removed
+          from every board. This cannot be undone.
+        </DialogDescription>
+        {owns && (
+          <fieldset className="grid gap-3">
+            <legend className="mb-3 text-sm font-medium">
+              This account owns {count}. What happens to{' '}
+              {account.ownedBoards === 1 ? 'it' : 'them'}?
+            </legend>
+            <BoardsChoice
+              name={name}
+              value="transfer"
+              chosen={boards}
+              onChoose={setBoards}
+              label="Take over the boards"
+              description="You become their owner. The other members keep working on them."
+            />
+            <BoardsChoice
+              name={name}
+              value="delete"
+              chosen={boards}
+              onChoose={setBoards}
+              label="Delete the boards"
+              description="They are deleted for good, for all their members."
+            />
+          </fieldset>
+        )}
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          <DialogClose asChild>
+            <Button variant="ghost">Cancel</Button>
+          </DialogClose>
+          <Button variant="destructive" disabled={pending} onClick={confirm}>
+            Delete account
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function BoardsChoice({
+  name,
+  value,
+  chosen,
+  onChoose,
+  label,
+  description,
+}: {
+  name: string
+  value: OwnedBoardsChoice
+  chosen: OwnedBoardsChoice
+  onChoose: (value: OwnedBoardsChoice) => void
+  label: string
+  description: string
+}) {
+  const id = `${name}-${value}`
+  return (
+    <div className="flex items-start gap-3">
+      <input
+        type="radio"
+        id={id}
+        name={name}
+        value={value}
+        checked={chosen === value}
+        onChange={() => onChoose(value)}
+        aria-describedby={`${id}-description`}
+        className="mt-1 size-4 accent-primary"
+      />
+      <div className="grid gap-0.5">
+        <label htmlFor={id} className="text-sm font-medium">
+          {label}
+        </label>
+        <p id={`${id}-description`} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      </div>
+    </div>
   )
 }
 

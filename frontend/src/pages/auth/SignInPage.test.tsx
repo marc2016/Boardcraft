@@ -114,6 +114,27 @@ describe('sign-in page', () => {
     expect(screen.getByRole('heading', { name: 'Sign in' })).toBeInTheDocument()
   })
 
+  it('says that the account is disabled', async () => {
+    server.on('POST', '/api/auth/sign-in', () =>
+      refusal(403, 'account_disabled', 'Disabled.'),
+    )
+    await renderAppAt('/sign-in')
+
+    await fillIn()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This account is disabled. Ask an administrator of this instance.',
+    )
+  })
+
+  it('says that the account is disabled after coming back from the provider', async () => {
+    await renderAppAt('/sign-in?error=account_disabled')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This account is disabled. Ask an administrator of this instance.',
+    )
+  })
+
   it('says how long to wait after too many attempts', async () => {
     server.on('POST', '/api/auth/sign-in', () =>
       refusal(429, 'too_many_attempts', 'Slow down.', 600),

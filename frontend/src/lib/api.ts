@@ -40,10 +40,14 @@ export interface AccountRow {
   email: string
   name: string
   admin: boolean
+  /** An administrator has disabled the account: it cannot sign in. */
+  disabled: boolean
   hasPassword: boolean
   passkeys: number
   oidcConnected: boolean
   emailConfirmed: boolean
+  /** How many boards the account owns, the ones in its trash included. */
+  ownedBoards: number
   createdAt: string
   lastSignInAt: string | null
 }
@@ -320,6 +324,33 @@ export function createPasswordResetLink(accountId: string) {
   )
 }
 
+export function setAccountDisabled(accountId: string, disabled: boolean) {
+  return request<AccountRow>(
+    'PUT',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/disabled`,
+    { body: { disabled } },
+  )
+}
+
+export function setAccountAdmin(accountId: string, admin: boolean) {
+  return request<AccountRow>(
+    'PUT',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/admin`,
+    { body: { admin } },
+  )
+}
+
+/** What happens to the boards an account owns when it is deleted. */
+export type OwnedBoardsChoice = 'transfer' | 'delete'
+
+/** Deletes an account. The choice is needed when the account owns boards. */
+export function deleteAccount(accountId: string, boards?: OwnedBoardsChoice) {
+  return request<void>(
+    'DELETE',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}${boards ? `?boards=${boards}` : ''}`,
+  )
+}
+
 export function fetchInstanceSettings(signal?: AbortSignal) {
   return request<{ registrationOpen: boolean }>('GET', '/api/admin/settings', {
     signal,
@@ -500,6 +531,13 @@ export function changeMemberRole(
     `/api/boards/${boardId}/members/${memberId}`,
     { body: { role } },
   )
+}
+
+/** Makes another member the owner; the answer is the board as an editor sees it. */
+export function transferBoard(boardId: string, accountId: string) {
+  return request<BoardDetails>('PUT', `/api/boards/${boardId}/owner`, {
+    body: { accountId },
+  })
 }
 
 /** Removes a member; with the person's own id, leaves the board. */

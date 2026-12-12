@@ -1,0 +1,239 @@
+import {
+  accountRow,
+  chooseAccountAction,
+  mockAdministration,
+} from './administration'
+import { boardTile, expect, grace, test } from './fixtures'
+
+test.describe('accounts in the administration', () => {
+  test.use({ account: 'administrator' })
+
+  test('offers the actions for everybody but the own account', async ({
+    page,
+  }) => {
+    await mockAdministration(page)
+    await page.goto('/admin')
+
+    await expect(accountRow(page, 'Grace Hopper')).toBeVisible()
+    await expect(
+      page.getByRole('button', {
+        name: 'Password reset link for Ada Lovelace',
+      }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'More actions for Ada Lovelace' }),
+    ).toHaveCount(0)
+
+    await page
+      .getByRole('button', { name: 'More actions for Grace Hopper' })
+      .click()
+
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'Make administrator',
+      'Disable account',
+      'Delete account…',
+    ])
+  })
+
+  test('disables an account and enables it again', async ({ page }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+
+    await chooseAccountAction(page, 'Grace Hopper', 'Disable account')
+
+    await expect(
+      accountRow(page, 'Grace Hopper').getByText('Disabled'),
+    ).toBeVisible()
+    await expect(accountRow(page, 'Linus Torvalds')).not.toContainText(
+      'Disabled',
+    )
+
+    await chooseAccountAction(page, 'Grace Hopper', 'Enable account')
+
+    await expect(accountRow(page, 'Grace Hopper')).not.toContainText('Disabled')
+    expect(changes).toEqual([
+      `PUT ${grace.id}/disabled`,
+      `PUT ${grace.id}/disabled`,
+    ])
+  })
+
+  test('grants the administrator role with the keyboard alone', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+    await page
+      .getByRole('button', { name: 'More actions for Grace Hopper' })
+      .focus()
+
+    await page.keyboard.press('Enter')
+    await expect(
+      page.getByRole('menuitem', { name: 'Make administrator' }),
+    ).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    await expect(
+      accountRow(page, 'Grace Hopper').getByText('Administrator'),
+    ).toBeVisible()
+    expect(changes).toEqual([`PUT ${grace.id}/admin`])
+  })
+
+  test('asks what happens to the boards and takes them over by default', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+
+    await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
+
+    const dialog = page.getByRole('dialog', {
+      name: 'Delete the account of Grace Hopper?',
+    })
+    await expect(dialog.getByRole('group')).toContainText(
+      'This account owns 3 boards.',
+    )
+    await expect(
+      dialog.getByRole('radio', { name: 'Take over the boards' }),
+    ).toBeChecked()
+    expect(changes).toEqual([])
+
+    await dialog.getByRole('button', { name: 'Delete account' }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(accountRow(page, 'Grace Hopper')).toHaveCount(0)
+    await expect(accountRow(page, 'Linus Torvalds')).toBeVisible()
+    expect(changes).toEqual([`DELETE ${grace.id}?boards=transfer`])
+  })
+
+  test('deletes the boards when that is chosen, and asks nothing for an account without boards', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+
+    await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
+    await page.getByRole('radio', { name: 'Delete the boards' }).check()
+    await page.getByRole('button', { name: 'Delete account' }).click()
+    await expect(accountRow(page, 'Grace Hopper')).toHaveCount(0)
+
+    await chooseAccountAction(page, 'Linus Torvalds', 'Delete account…')
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('radio')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Delete account' }).click()
+    await expect(accountRow(page, 'Linus Torvalds')).toHaveCount(0)
+
+    expect(changes).toEqual([
+      `DELETE ${grace.id}?boards=delete`,
+      'DELETE a-linus',
+    ])
+  })
+
+  test.describe('on a narrow screen', () => {
+    test.use({ viewport: { width: 390, height: 800 } })
+
+    test('the delete dialog fits the screen', async ({ page }) => {
+      await mockAdministration(page)
+      await page.goto('/admin')
+      await accountRow(page, 'Grace Hopper')
+        .getByRole('button', { name: 'More actions for Grace Hopper' })
+        .scrollIntoViewIfNeeded()
+
+      await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
+
+      const box = (await page.getByRole('dialog').boundingBox())!
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(390)
+      expect(box.y + box.height).toBeLessThanOrEqual(800)
+      await expect(
+        page.getByRole('button', { name: 'Delete account' }),
+      ).toBeInViewport()
+    })
+  })
+})
+
+test.describe('handing a board over', () => {
+  test('the owner makes a member the owner and becomes an editor', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Menu of Sprint planning' }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Board settings' })
+
+    await dialog
+      .getByRole('button', { name: 'Make Grace Hopper the owner' })
+      .click()
+    const question = dialog.getByRole('group', {
+      name: 'Make Grace Hopper the owner?',
+    })
+    await expect(question).toContainText('You become an editor')
+    await question.getByRole('button', { name: 'Make owner' }).click()
+
+    const people = dialog
+      .getByRole('list', { name: 'People with access' })
+      .getByRole('listitem')
+    await expect(people.first()).toContainText('Grace Hopper')
+    await expect(people.first()).toContainText('Owner')
+    await expect(people.nth(1)).toContainText('Ada Lovelace (you)')
+    await expect(dialog.getByRole('combobox')).toHaveCount(0)
+    await expect(
+      dialog.getByRole('button', { name: 'Leave board' }),
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(boardTile(page, 'Sprint planning')).toBeVisible()
+  })
+
+  test.describe('on a narrow screen', () => {
+    test.use({ viewport: { width: 390, height: 800 } })
+
+    test('the members and the question fit the dialog', async ({ page }) => {
+      await page.goto('/')
+      await page
+        .getByRole('button', { name: 'Menu of Sprint planning' })
+        .click()
+      await page.getByRole('menuitem', { name: 'Settings' }).click()
+      const dialog = page.getByRole('dialog', { name: 'Board settings' })
+      const sideways = () =>
+        dialog.evaluate((node) => node.scrollWidth - node.clientWidth)
+      await expect(
+        dialog.getByRole('button', { name: 'Remove Grace Hopper' }),
+      ).toBeInViewport({ ratio: 1 })
+      expect(await sideways()).toBe(0)
+
+      await dialog
+        .getByRole('button', { name: 'Make Grace Hopper the owner' })
+        .click()
+
+      const question = dialog.getByRole('group', {
+        name: 'Make Grace Hopper the owner?',
+      })
+      await expect(
+        question.getByRole('button', { name: 'Make owner' }),
+      ).toBeInViewport({ ratio: 1 })
+      await expect(
+        question.getByRole('button', { name: 'Cancel' }),
+      ).toBeInViewport({ ratio: 1 })
+      expect(await sideways()).toBe(0)
+    })
+  })
+
+  test('backing out changes nothing', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Menu of Sprint planning' }).click()
+    await page.getByRole('menuitem', { name: 'Settings' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Board settings' })
+
+    await dialog
+      .getByRole('button', { name: 'Make Grace Hopper the owner' })
+      .click()
+    await dialog
+      .getByRole('group', { name: 'Make Grace Hopper the owner?' })
+      .getByRole('button', { name: 'Cancel' })
+      .click()
+
+    await expect(dialog.getByRole('group')).toHaveCount(0)
+    await expect(
+      dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+    ).toBeVisible()
+  })
+})

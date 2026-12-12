@@ -17,10 +17,10 @@
 
 ## 4. Web app
 
-- [ ] 4.1 `lib/api.ts` and the administration page: menu per row, badges, delete dialog with the choice. Verify with `AdminPage.test.tsx`.
-- [ ] 4.2 Board settings dialog: "Make owner" with confirmation. Verify with `BoardSettingsDialog.test.tsx`.
-- [ ] 4.3 Sign-in page: the message for `account_disabled`. Verify with `SignInPage.test.tsx`.
-- [ ] 4.4 End-to-end tests with the mocked API for the administration actions and the transfer; contrast of the new menu and dialog in both looks. `npm run lint`, `npm run format:check`, `npm test` and `npm run e2e` pass.
+- [x] 4.1 `lib/api.ts` and the administration page: menu per row, badges, delete dialog with the choice. Verify with `AdminPage.test.tsx`.
+- [x] 4.2 Board settings dialog: "Make owner" with confirmation. Verify with `BoardSettingsDialog.test.tsx`.
+- [x] 4.3 Sign-in page: the message for `account_disabled`. Verify with `SignInPage.test.tsx`.
+- [x] 4.4 End-to-end tests with the mocked API for the administration actions and the transfer; contrast of the new menu and dialog in both looks. `npm run lint`, `npm run format:check`, `npm test` and `npm run e2e` pass.
 
 ## 5. Finish
 

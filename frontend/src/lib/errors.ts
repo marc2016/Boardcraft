@@ -28,6 +28,10 @@ const MESSAGES: Record<string, string> = {
   already_member: 'This person is already a member of the board.',
   invitation_invalid: 'This invite link is no longer valid.',
   forbidden: 'Your role does not allow this.',
+  account_disabled:
+    'This account is disabled. Ask an administrator of this instance.',
+  own_account: 'This cannot be done to your own account.',
+  no_such_member: 'This person is no longer a member of the board.',
   oidc_connected_elsewhere:
     'This provider account is already connected to another Boardcraft account.',
 }

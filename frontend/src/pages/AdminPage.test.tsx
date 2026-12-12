@@ -12,10 +12,12 @@ const ROWS: AccountRow[] = [
     email: GRACE.email,
     name: GRACE.name,
     admin: true,
+    disabled: false,
     hasPassword: true,
     passkeys: 2,
     oidcConnected: false,
     emailConfirmed: true,
+    ownedBoards: 0,
     createdAt: '2026-10-01T08:00:00Z',
     lastSignInAt: '2026-12-10T17:45:00Z',
   },
@@ -24,10 +26,12 @@ const ROWS: AccountRow[] = [
     email: ADA.email,
     name: ADA.name,
     admin: false,
+    disabled: false,
     hasPassword: false,
     passkeys: 0,
     oidcConnected: true,
     emailConfirmed: false,
+    ownedBoards: 2,
     createdAt: '2026-11-15T12:00:00Z',
     lastSignInAt: null,
   },
@@ -43,6 +47,17 @@ beforeEach(() => {
   server.on('GET', '/api/admin/accounts', ROWS)
   server.on('GET', '/api/admin/settings', { registrationOpen: true })
 })
+
+/** Ada with the administrator role, for tests in which she acts on Grace. */
+const ADA_AS_ADMIN = { ...ADA, admin: true }
+
+/** Opens the menu in the row of an account and chooses an entry. */
+async function chooseAction(name: string, entry: string) {
+  await userEvent.click(
+    await screen.findByRole('button', { name: `More actions for ${name}` }),
+  )
+  await userEvent.click(await screen.findByRole('menuitem', { name: entry }))
+}
 
 function rowOf(name: string) {
   return within(screen.getByRole('row', { name: new RegExp(name) }))
@@ -80,14 +95,15 @@ describe('administration page', () => {
       .map((cell) => cell.textContent)
     expect(graceCells[0]).toBe('Password, 2 passkeys')
     expect(graceCells[1]).toBe('Yes')
-    expect(graceCells[2]).toMatch(/2026/)
+    expect(graceCells[2]).toBe('0')
     expect(graceCells[3]).toMatch(/2026/)
+    expect(graceCells[4]).toMatch(/2026/)
 
     const ada = rowOf('Ada Lovelace')
     expect(ada.getByRole('rowheader')).not.toHaveTextContent('Administrator')
     const adaCells = ada.getAllByRole('cell').map((cell) => cell.textContent)
-    expect(adaCells.slice(0, 2)).toEqual(['Example Corp', 'No'])
-    expect(adaCells[3]).toBe('Never')
+    expect(adaCells.slice(0, 3)).toEqual(['Example Corp', 'No', '2'])
+    expect(adaCells[4]).toBe('Never')
   })
 
   it('generates a password reset link, shows it once and can copy it', async () => {
@@ -140,6 +156,204 @@ describe('administration page', () => {
       await screen.findByRole('button', { name: 'Generate link' }),
     ).toBeInTheDocument()
     expect(screen.queryByDisplayValue(LINK.url)).not.toBeInTheDocument()
+  })
+
+  it('offers nothing but the reset link for the own account', async () => {
+    await renderAppAt('/admin')
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Password reset link for Grace Hopper',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'More actions for Ada Lovelace' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'More actions for Grace Hopper' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('disables an account, marks it and enables it again', async () => {
+    let rows = ROWS
+    server.on('GET', '/api/admin/accounts', () => rows)
+    server.on('PUT', `/api/admin/accounts/${ADA.id}/disabled`, (call: Call) => {
+      const changed = { ...ROWS[1], ...(call.body as object) }
+      rows = [ROWS[0], changed]
+      return changed
+    })
+    await renderAppAt('/admin')
+
+    await chooseAction('Ada Lovelace', 'Disable account')
+
+    await waitFor(() =>
+      expect(rowOf('Ada Lovelace').getByRole('rowheader')).toHaveTextContent(
+        'Disabled',
+      ),
+    )
+    expect(
+      server.requests('PUT', `/api/admin/accounts/${ADA.id}/disabled`)[0].body,
+    ).toEqual({ disabled: true })
+    expect(rowOf('Grace Hopper').getByRole('rowheader')).not.toHaveTextContent(
+      'Disabled',
+    )
+
+    await chooseAction('Ada Lovelace', 'Enable account')
+
+    await waitFor(() =>
+      expect(
+        rowOf('Ada Lovelace').getByRole('rowheader'),
+      ).not.toHaveTextContent('Disabled'),
+    )
+    expect(
+      server.requests('PUT', `/api/admin/accounts/${ADA.id}/disabled`)[1].body,
+    ).toEqual({ disabled: false })
+  })
+
+  it('makes an account an administrator and takes the role away again', async () => {
+    let rows = ROWS
+    server.on('GET', '/api/admin/accounts', () => rows)
+    server.on('PUT', `/api/admin/accounts/${ADA.id}/admin`, (call: Call) => {
+      const changed = { ...ROWS[1], ...(call.body as object) }
+      rows = [ROWS[0], changed]
+      return changed
+    })
+    await renderAppAt('/admin')
+
+    await chooseAction('Ada Lovelace', 'Make administrator')
+
+    await waitFor(() =>
+      expect(rowOf('Ada Lovelace').getByRole('rowheader')).toHaveTextContent(
+        'Administrator',
+      ),
+    )
+
+    await chooseAction('Ada Lovelace', 'Remove administrator role')
+
+    await waitFor(() =>
+      expect(
+        rowOf('Ada Lovelace').getByRole('rowheader'),
+      ).not.toHaveTextContent('Administrator'),
+    )
+    expect(
+      server
+        .requests('PUT', `/api/admin/accounts/${ADA.id}/admin`)
+        .map((call) => call.body),
+    ).toEqual([{ admin: true }, { admin: false }])
+  })
+
+  it('says so when an action was refused', async () => {
+    server.on('PUT', `/api/admin/accounts/${ADA.id}/disabled`, () =>
+      refusal(409, 'own_account', 'No.'),
+    )
+    await renderAppAt('/admin')
+
+    await chooseAction('Ada Lovelace', 'Disable account')
+
+    expect(
+      await within(screen.getByRole('region', { name: 'Accounts' })).findByRole(
+        'alert',
+      ),
+    ).toHaveTextContent('This cannot be done to your own account.')
+  })
+
+  it('asks what happens to the boards before deleting an account that owns some', async () => {
+    let rows = ROWS
+    server.on('GET', '/api/admin/accounts', () => rows)
+    const taken = `/api/admin/accounts/${ADA.id}?boards=transfer`
+    server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () => {
+      rows = [ROWS[0]]
+    })
+    await renderAppAt('/admin')
+
+    await chooseAction('Ada Lovelace', 'Delete account…')
+
+    const dialog = within(
+      await screen.findByRole('dialog', {
+        name: 'Delete the account of Ada Lovelace?',
+      }),
+    )
+    expect(dialog.getByText(/ada@example.com/)).toBeInTheDocument()
+    expect(dialog.getByRole('group')).toHaveTextContent(
+      'This account owns 2 boards.',
+    )
+    expect(
+      dialog.getByRole('radio', { name: 'Take over the boards' }),
+    ).toBeChecked()
+    expect(
+      dialog.getByRole('radio', { name: 'Delete the boards' }),
+    ).not.toBeChecked()
+    expect(server.requests('DELETE', taken)).toHaveLength(0)
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Delete account' }),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(server.requests('DELETE', taken)).toHaveLength(1)
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+  })
+
+  it('deletes the boards with the account when that is chosen', async () => {
+    const gone = `/api/admin/accounts/${ADA.id}?boards=delete`
+    server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () => undefined)
+    await renderAppAt('/admin')
+    await chooseAction('Ada Lovelace', 'Delete account…')
+    const dialog = within(await screen.findByRole('dialog'))
+
+    await userEvent.click(
+      dialog.getByRole('radio', { name: 'Delete the boards' }),
+    )
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Delete account' }),
+    )
+
+    await waitFor(() => expect(server.requests('DELETE', gone)).toHaveLength(1))
+  })
+
+  it('does not ask about boards for an account that owns none, and can be cancelled', async () => {
+    server.signedIn(ADA_AS_ADMIN, { oidc: { name: 'Example Corp' } })
+    const plain = `/api/admin/accounts/${GRACE.id}`
+    server.on('DELETE', plain, () => undefined)
+    await renderAppAt('/admin')
+
+    await chooseAction('Grace Hopper', 'Delete account…')
+    let dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.queryByRole('radio')).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(server.requests('DELETE', plain)).toHaveLength(0)
+
+    await chooseAction('Grace Hopper', 'Delete account…')
+    dialog = within(await screen.findByRole('dialog'))
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Delete account' }),
+    )
+
+    await waitFor(() =>
+      expect(server.requests('DELETE', plain)).toHaveLength(1),
+    )
+  })
+
+  it('keeps the dialog open and says why when deleting was refused', async () => {
+    server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () =>
+      refusal(503, 'unreachable'),
+    )
+    await renderAppAt('/admin')
+    await chooseAction('Ada Lovelace', 'Delete account…')
+    const dialog = within(await screen.findByRole('dialog'))
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Delete account' }),
+    )
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'Server not reachable',
+    )
   })
 
   it('shows whether registration is open and closes it', async () => {

@@ -8,6 +8,11 @@ import {
   openBoard,
   selectionBar,
 } from './board'
+import {
+  accountRow,
+  chooseAccountAction,
+  mockAdministration,
+} from './administration'
 import { note, pen, shape } from './boardServer'
 import {
   boardTile,
@@ -245,6 +250,64 @@ for (const screen of screens) {
 
         // While the menu is open, it is all there is to read: its entry and the icon.
         await expectReadable(page, 2)
+      })
+
+      test.describe('administration', () => {
+        test.use({ account: 'administrator' })
+
+        test('accounts with their badges and the menu of one', async ({
+          page,
+        }) => {
+          await mockAdministration(page)
+          await page.goto('/admin')
+          await chooseAccountAction(page, 'Grace Hopper', 'Disable account')
+          await expect(
+            accountRow(page, 'Grace Hopper').getByText('Disabled'),
+          ).toBeVisible()
+          await look.prepare(page)
+
+          await expectReadable(page)
+
+          await page
+            .getByRole('button', { name: 'More actions for Grace Hopper' })
+            .click()
+          await expect(
+            page.getByRole('menuitem', { name: 'Delete account…' }),
+          ).toBeVisible()
+
+          await expectReadable(page, 3)
+        })
+
+        test('dialog for deleting an account that owns boards', async ({
+          page,
+        }) => {
+          await mockAdministration(page)
+          await page.goto('/admin')
+          await look.prepare(page)
+          await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
+          await expect(
+            page.getByRole('radio', { name: 'Take over the boards' }),
+          ).toBeVisible()
+
+          await expectReadable(page)
+        })
+      })
+
+      test('question before a board is handed over', async ({ page }) => {
+        await page.goto('/')
+        await look.prepare(page)
+        await page
+          .getByRole('button', { name: 'Menu of Sprint planning' })
+          .click()
+        await page.getByRole('menuitem', { name: 'Settings' }).click()
+        await page
+          .getByRole('button', { name: 'Make Grace Hopper the owner' })
+          .click()
+        await expect(
+          page.getByRole('group', { name: 'Make Grace Hopper the owner?' }),
+        ).toBeVisible()
+
+        await expectReadable(page)
       })
 
       test('page not found: text directly on the backdrop', async ({

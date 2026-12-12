@@ -1,0 +1,95 @@
+import type { Page } from '@playwright/test'
+
+import { ada, grace } from './fixtures'
+
+/** An account as the administration lists it. */
+export interface Row {
+  id: string
+  email: string
+  name: string
+  admin: boolean
+  disabled: boolean
+  hasPassword: boolean
+  passkeys: number
+  oidcConnected: boolean
+  emailConfirmed: boolean
+  ownedBoards: number
+  createdAt: string
+  lastSignInAt: string | null
+}
+
+function row(
+  person: { id: string; name: string },
+  email: string,
+  changes: Partial<Row>,
+): Row {
+  return {
+    id: person.id,
+    name: person.name,
+    email,
+    admin: false,
+    disabled: false,
+    hasPassword: true,
+    passkeys: 0,
+    oidcConnected: false,
+    emailConfirmed: true,
+    ownedBoards: 0,
+    createdAt: '2026-10-01T08:00:00Z',
+    lastSignInAt: '2026-12-10T17:45:00Z',
+    ...changes,
+  }
+}
+
+/**
+ * Stands in for the administration API: Ada, who is signed in, is the
+ * administrator; Grace owns three boards and Linus none. Changes are kept, and
+ * the requests that changed something are recorded.
+ */
+export async function mockAdministration(page: Page) {
+  let rows: Row[] = [
+    row(ada, ada.email, { admin: true, passkeys: 1, ownedBoards: 4 }),
+    row(grace, 'grace@example.com', { ownedBoards: 3 }),
+    row({ id: 'a-linus', name: 'Linus Torvalds' }, 'linus@example.com', {
+      lastSignInAt: null,
+    }),
+  ]
+  const changes: string[] = []
+
+  await page.route('**/api/admin/settings', (route) =>
+    route.fulfill({ json: { registrationOpen: true } }),
+  )
+  await page.route(/\/api\/admin\/accounts(\/.*)?$/, (route) => {
+    const request = route.request()
+    const method = request.method()
+    const url = new URL(request.url())
+    const [id] = url.pathname.split('/').slice(4)
+    if (id === undefined) {
+      return route.fulfill({ json: rows })
+    }
+    changes.push(
+      `${method} ${url.pathname.split('/').slice(4).join('/')}${url.search}`,
+    )
+    if (method === 'DELETE') {
+      rows = rows.filter((entry) => entry.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    const found = rows.find((entry) => entry.id === id)!
+    Object.assign(found, request.postDataJSON() as Partial<Row>)
+    return route.fulfill({ json: found })
+  })
+  return { changes }
+}
+
+/** The row of an account in the table of the administration. */
+export const accountRow = (page: Page, name: string) =>
+  page.getByRole('row', { name: new RegExp(name) })
+
+/** Opens the menu of an account and chooses an entry. */
+export async function chooseAccountAction(
+  page: Page,
+  name: string,
+  entry: string,
+) {
+  await page.getByRole('button', { name: `More actions for ${name}` }).click()
+  await page.getByRole('menuitem', { name: entry }).click()
+}

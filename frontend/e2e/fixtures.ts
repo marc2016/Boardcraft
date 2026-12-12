@@ -192,6 +192,11 @@ async function mockBoards(
       found.folderId = body.folderId ?? null
       return route.fulfill({ json: found })
     }
+    if (part === 'owner') {
+      // Handed over to Grace: Ada stays on the board as an editor.
+      found.role = 'editor'
+      found.owner = grace
+    }
     if (part === 'invite-links') {
       if (method === 'DELETE') {
         links = []
