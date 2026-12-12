@@ -386,3 +386,13 @@
     min-height: 44px;
   }
 }
+
+/*
+ * On a phone held upright, nine tools of 44 px fill the width: the toolbar
+ * leaves out the gaps between them, so that none has to shrink below 44 px.
+ */
+@media (pointer: coarse) and (max-width: 430px) {
+  [data-island][role='toolbar'][aria-label='Tools'] {
+    gap: 0;
+  }
+}
