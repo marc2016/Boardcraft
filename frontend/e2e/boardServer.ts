@@ -1,5 +1,8 @@
 import type { Page, WebSocketRoute } from '@playwright/test'
 
+import type { TodoEntry } from '../src/whiteboard/model'
+import { applyTodoOp, type TodoOp } from '../src/whiteboard/todo'
+
 export type Role = 'owner' | 'editor' | 'viewer'
 export type Background = 'grid' | 'plain'
 
@@ -28,6 +31,13 @@ interface Room {
   background: Background
   elements: Map<string, StoredElement>
   connections: Connection[]
+  /** Per parking lot, who is parked in it, the first first. */
+  parkings: Map<string, Parked[]>
+}
+
+interface Parked {
+  accountId: string
+  name: string
 }
 
 /** What the mocked backend of one page knows about a board. */
@@ -57,6 +67,7 @@ export class BoardServer {
         background: 'grid',
         elements: new Map(),
         connections: [],
+        parkings: new Map(),
       }
       this.rooms.set(boardId, room)
     }
@@ -121,6 +132,12 @@ export class BoardServer {
         board: { name: room.name, background: room.background },
         elements: this.elements(boardId),
         people: room.connections.map((other) => other.person),
+        parkings: [...room.parkings]
+          .filter(
+            ([lot, people]) =>
+              people.length > 0 && !room.elements.get(lot)?.deleted,
+          )
+          .map(([element, people]) => ({ element, people })),
       })
       broadcast(room, { type: 'joined', ...connection.person })
       room.connections.push(connection)
@@ -199,7 +216,19 @@ export class BoardServer {
             if (stored?.deleted && !restore) {
               continue
             }
-            const next = { ...rest, version: (stored?.version ?? 0) + 1 }
+            // A list that is there keeps its entries, as on the real server.
+            const kept =
+              rest.type === 'todo' &&
+              stored !== undefined &&
+              !stored.deleted &&
+              stored.type === 'todo' &&
+              !restore
+                ? {
+                    ...rest,
+                    data: { ...rest.data, entries: stored.data?.entries },
+                  }
+                : rest
+            const next = { ...kept, version: (stored?.version ?? 0) + 1 }
             room.elements.set(element.id, next)
             changed.push(next)
           }
@@ -222,6 +251,87 @@ export class BoardServer {
           seq: message.seq,
           elements: changed,
         })
+        break
+      }
+      case 'park':
+      case 'unpark-all': {
+        const element = message.element as string
+        const stored = room.elements.get(element)
+        if (stored === undefined || stored.deleted) {
+          send(from, {
+            type: 'parking',
+            by,
+            seq: message.seq,
+            lots: [{ element, people: [] }],
+          })
+          return
+        }
+        if (stored.type !== 'parking') {
+          send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'invalid_parking',
+          })
+          return
+        }
+        if (message.type === 'unpark-all' && from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const me = from.person.accountId
+        const changed = new Set<string>([element])
+        if (message.type === 'unpark-all') {
+          room.parkings.delete(element)
+        } else {
+          for (const [lot, people] of room.parkings) {
+            if (people.some((person) => person.accountId === me)) {
+              room.parkings.set(
+                lot,
+                people.filter((person) => person.accountId !== me),
+              )
+              changed.add(lot)
+            }
+          }
+          if (message.on) {
+            room.parkings.set(element, [
+              ...(room.parkings.get(element) ?? []),
+              { accountId: me, name: from.person.name },
+            ])
+          }
+        }
+        const lots = [...changed].map((lot) => ({
+          element: lot,
+          people: room.parkings.get(lot) ?? [],
+        }))
+        broadcast(room, { type: 'parking', by, lots }, from)
+        send(from, { type: 'parking', by, seq: message.seq, lots })
+        break
+      }
+      case 'todo': {
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const stored = room.elements.get(message.element as string)
+        if (stored === undefined || stored.deleted || stored.type !== 'todo') {
+          send(from, { type: 'elements', by, seq: message.seq, elements: [] })
+          return
+        }
+        const before = (stored.data?.entries ?? []) as TodoEntry[]
+        const entries = applyTodoOp(before, message.op as TodoOp)
+        const next =
+          entries === before
+            ? stored
+            : {
+                ...stored,
+                data: { ...stored.data, entries },
+                version: stored.version + 1,
+              }
+        room.elements.set(stored.id, next)
+        if (next !== stored) {
+          broadcast(room, { type: 'elements', by, elements: [next] }, from)
+        }
+        send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
         break
       }
       case 'cursor':
@@ -347,6 +457,19 @@ export function line(
   }
 }
 
+export function emoji(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'emoji',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 96, h: 96, emoji: '🎉', ...data },
+  }
+}
+
 export function icon(
   id: string,
   data: Record<string, unknown> = {},
@@ -363,6 +486,27 @@ export function icon(
       h: 96,
       icon: 'server',
       color: 'ink',
+      ...data,
+    },
+  }
+}
+
+export function parking(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'parking',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 320,
+      h: 200,
+      label: 'Done',
+      color: 'green',
       ...data,
     },
   }

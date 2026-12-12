@@ -158,9 +158,9 @@ fi
 #
 # The template is the list of settings Boardcraft knows. Each setting becomes one
 # record: name, required or optional (commented out in the template), the
-# template's line, its own description and the description to show (for a
-# setting without one, the comment that opens its paragraph). Fields are
-# separated by \037, lines of a description by \036.
+# template's line, its own description, the description to show (for a
+# setting without one, the comment that opens its paragraph) and the number of
+# its paragraph. Fields are separated by \037, lines of a description by \036.
 
 sep="$(printf '\037')"
 
@@ -226,6 +226,20 @@ add_edit() {
   printf '%s\037%s\037%s\037%s\037%s\n' "$1" "$2" "$3" "$4" "$5" >>"$work/edits"
 }
 
+# new_optional <paragraph>: the optional settings of that paragraph of the
+# template that .env does not mention, one name per line.
+new_optional() {
+  awk -F "$sep" -v p="$1" '$6 == p && $2 == "optional" { print $1 }' "$work/settings" |
+    while IFS= read -r candidate; do
+      grep -q "^#\{0,1\}$candidate=" .env || printf '%s\n' "$candidate"
+    done
+}
+
+# paragraph_description <paragraph>: the description that opens that paragraph.
+paragraph_description() {
+  awk -F "$sep" -v p="$1" '$6 == p && $5 != "" { print $5; exit }' "$work/settings"
+}
+
 compare_settings() {
   if ! curl -fsSL -o "$work/template" "$source_url/.env.example" 2>/dev/null; then
     echo "The settings template could not be downloaded; .env was not compared with it." >&2
@@ -236,7 +250,7 @@ compare_settings() {
     function flush_name(line,   n) {
       n = line; sub(/^#/, "", n); sub(/=.*/, "", n); return n
     }
-    /^[ \t]*$/ { description = ""; group = ""; opened = 0; next }
+    /^[ \t]*$/ { description = ""; group = ""; opened = 0; paragraph++; next }
     /^#?[A-Z][A-Z0-9_]*=/ {
       name = flush_name($0)
       if (!opened) { group = description; opened = 1 }
@@ -244,7 +258,7 @@ compare_settings() {
         seen[name] = 1
         kind = ($0 ~ /^#/) ? "optional" : "required"
         shown = (description != "") ? description : group
-        printf "%s\037%s\037%s\037%s\037%s\n", name, kind, $0, description, shown
+        printf "%s\037%s\037%s\037%s\037%s\037%d\n", name, kind, $0, description, shown, paragraph
       }
       description = ""
       next
@@ -261,7 +275,12 @@ compare_settings() {
   required_list=""
   unused_list=""
 
-  while IFS="$sep" read -r name kind line own shown <&3; do
+  # Optional settings come in paragraphs that belong together, such as those of a
+  # mail server. When a paragraph brings several new ones, one question decides
+  # whether to set them up at all; "no" adds them all as comments.
+  asked_paragraph=""
+  set_up=yes
+  while IFS="$sep" read -r name kind line own shown paragraph <&3; do
     if grep -q "^$name=" .env; then
       continue
     fi
@@ -281,8 +300,8 @@ compare_settings() {
     fi
     new_list="$new_list $name"
     [ -n "$input" ] || continue
-    echo
     if [ "$kind" = required ]; then
+      echo
       echo "New setting $name:"
       show_description "$shown"
       written="$(ask_value "$name" "$(printf '%s' "$example" | sed "s/^'\(.*\)'\$/\1/")")"
@@ -290,6 +309,26 @@ compare_settings() {
       if is_secret "$name"; then summary="$name=(hidden)"; fi
       add_edit add "$name" "$name=$written" "$own" "  + $summary"
     else
+      if [ "$paragraph" != "$asked_paragraph" ]; then
+        asked_paragraph="$paragraph"
+        set_up=yes
+        new_optional "$paragraph" >"$work/group"
+        if [ "$(wc -l <"$work/group")" -gt 1 ]; then
+          echo
+          echo "New optional settings that belong together:"
+          show_description "$(paragraph_description "$paragraph")"
+          sed 's/^/      /' "$work/group"
+          case "$(ask "Set them up now? (y/n)" "n")" in
+            y* | Y* | j* | J*) ;;
+            *) set_up=no ;;
+          esac
+        fi
+      fi
+      if [ "$set_up" = no ]; then
+        add_edit add "$name" "$line" "$own" "  + $line   (left out, as a comment)"
+        continue
+      fi
+      echo
       echo "New optional setting $name:"
       show_description "$shown"
       written="$(ask_optional_value "$name" "$example")"

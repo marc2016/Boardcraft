@@ -1,6 +1,8 @@
 import { ElementView, NoteInk } from './ElementView'
 import { drawGroups } from './ink'
 import { linePath, pathKey, type Box } from './geometry'
+import { topicColor } from './mindmap'
+import { BranchLines } from './MindMapLayer'
 import type { BoardStore } from './store'
 
 /** A piece of the board as SVG: `box` is what it shows, `width` and `height` its size in pixels. */
@@ -21,6 +23,8 @@ export function BoardPicture({
   images?: ReadonlyMap<string, string>
 }) {
   const scale = width / box.w
+  const forest = store.forest()
+  const linedMaps = new Set<string>()
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -67,6 +71,33 @@ export function BoardPicture({
         </>
       )}
       {drawGroups(store.all(), store.scene).map(({ element, ink }) => {
+        // The branch lines of a map lie right below its lowest topic.
+        const node =
+          element.type === 'topic' ? forest.get(element.id) : undefined
+        if (node !== undefined) {
+          const view = (
+            <ElementView
+              key={element.id}
+              element={element}
+              topicDepth={node.depth}
+              topicColor={topicColor(forest, element.id)}
+            />
+          )
+          if (linedMaps.has(node.centre)) {
+            return view
+          }
+          linedMaps.add(node.centre)
+          return [
+            <BranchLines
+              key={`branches:${node.centre}`}
+              forest={forest}
+              centre={node.centre}
+              shown={store.scene}
+              visible={(id) => !store.isHidden(id)}
+            />,
+            view,
+          ]
+        }
         if (element.type !== 'line') {
           return (
             <ElementView

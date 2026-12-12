@@ -180,6 +180,16 @@ export interface IconData {
   color: ShapeColor
 }
 
+/** An emoji of the shipped set, always square. */
+export interface EmojiData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** The emoji itself, fully qualified, such as `👍🏽` or `🇩🇪`. */
+  emoji: string
+}
+
 export interface PenData {
   /** x and y in turn. */
   points: number[]
@@ -206,6 +216,70 @@ export interface ImageData {
   image: string
   /** The name of the file it came from, for screen readers. */
   name: string
+}
+
+export type TopicSide = 'left' | 'right'
+
+/**
+ * A topic of a mind map. It names the topic it hangs from in `parent`; the
+ * topic that names none, or one that is not on the board, is the centre of its
+ * map. The branch lines between topics are not stored: they follow from the tree.
+ * Position and size are kept like those of a note, written by the layout and by
+ * the text; see `mindmap.ts`.
+ */
+export interface TopicData {
+  x: number
+  y: number
+  w: number
+  h: number
+  text: string
+  parent?: string
+  /** Read on main topics only. */
+  side: TopicSide
+  /** The place among its siblings, lower first; equal orders fall back on the id. */
+  order: number
+  /** Whether the topics below it are hidden. */
+  folded: boolean
+  /** The colour of the centre or of a main topic and its branch. Deeper topics take their main topic's. */
+  color?: ShapeColor
+}
+
+/**
+ * A parking lot: people park their cursor in it to show that they are done.
+ * Who is parked is not part of the element; the store keeps it apart.
+ */
+export interface ParkingData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line, such as "Done". */
+  label: string
+  color: ShapeColor
+}
+
+/** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
+export interface TodoEntry {
+  id: string
+  text: string
+  done: boolean
+}
+
+/**
+ * A to-do list. Its height follows from its title and entries at its width,
+ * as that of free text. The entries change one at a time (see `todo.ts`), so
+ * that changes of different entries by different people never overwrite each
+ * other; the server keeps them when the list is stored again as a whole.
+ */
+export interface TodoData {
+  x: number
+  y: number
+  w: number
+  color: NoteColor
+  title: string
+  /** Whether done entries are hidden, for everybody. */
+  hideDone: boolean
+  entries: TodoEntry[]
 }
 
 /** The four sides of a note, a shape or a text, each with a docking point at its middle. */
@@ -354,7 +428,11 @@ export type TextElement = Common & { type: 'text'; data: TextData }
 export type PenElement = Common & { type: 'pen'; data: PenData }
 export type LineElement = Common & { type: 'line'; data: LineData }
 export type IconElement = Common & { type: 'icon'; data: IconData }
+export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
+export type TopicElement = Common & { type: 'topic'; data: TopicData }
+export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
+export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -362,28 +440,42 @@ export type BoardElement =
   | PenElement
   | LineElement
   | IconElement
+  | EmojiElement
   | ImageElement
+  | TopicElement
+  | ParkingElement
+  | TodoElement
 export type ElementType = BoardElement['type']
 
 /** Elements that carry text. */
-export type TextBoxElement = NoteElement | ShapeElement | TextElement
+export type TextBoxElement =
+  NoteElement | ShapeElement | TextElement | TopicElement
 
 export function hasText(element: BoardElement): element is TextBoxElement {
   return (
     element.type === 'note' ||
     element.type === 'shape' ||
-    element.type === 'text'
+    element.type === 'text' ||
+    element.type === 'topic'
   )
 }
 
-/**
- * Elements that are square and carry no text. Today these are icons; emoji
- * (#67) are meant to join them.
- */
-export type GlyphElement = IconElement
+export function isTopic(
+  element: BoardElement | undefined,
+): element is TopicElement {
+  return element?.type === 'topic'
+}
+
+/** Elements whose words are typed in place: text boxes, and the label of a parking lot. */
+export function isEditable(element: BoardElement): boolean {
+  return hasText(element) || element.type === 'parking'
+}
+
+/** Elements that are square and carry no text: icons and emoji. */
+export type GlyphElement = IconElement | EmojiElement
 
 export function isGlyph(element: BoardElement): element is GlyphElement {
-  return element.type === 'icon'
+  return element.type === 'icon' || element.type === 'emoji'
 }
 
 /** Elements with four sides, each with a docking point, that a line can be attached to. */
@@ -393,13 +485,13 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), and images. */
-export type AttachableElement = BoxElement | ImageElement
+/** Elements that lines attach and dock to: boxes (with text, and icons), images and to-do lists. */
+export type AttachableElement = BoxElement | ImageElement | TodoElement
 
 export function isAttachable(
   element: BoardElement,
 ): element is AttachableElement {
-  return isBox(element) || element.type === 'image'
+  return isBox(element) || element.type === 'image' || element.type === 'todo'
 }
 
 export type Background = 'grid' | 'plain'
@@ -411,8 +503,18 @@ export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   diamond: { w: 152, h: 152 },
 }
 export const TEXT_WIDTH = 260
+/** The width of a new to-do list. */
+export const TODO_WIDTH = 260
+/** The most entries a to-do list holds, as the server allows. */
+export const MAX_TODO_ENTRIES = 200
+/** The longest text of an entry, as the server allows. */
+export const MAX_TODO_TEXT = 1_000
+/** The longest title of a to-do list, as the server allows. */
+export const MAX_TODO_TITLE = 200
 /** The side of a new icon. */
 export const ICON_SIZE = 48
+/** The side of a new emoji: a little larger than an icon, as emoji carry detail. */
+export const EMOJI_SIZE = 64
 export const STROKE_WIDTH = 3
 
 /** The widths the pen can draw in. Medium is the width strokes always had. */
@@ -445,15 +547,32 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   )
 }
 
-/** The colour names an element of this type can take: none for an image. */
+/** The colour names an element of this type can take: none for an image or an emoji. */
 export function colorsFor(type: ElementType): readonly string[] {
-  return type === 'note'
+  return type === 'note' || type === 'todo'
     ? Object.keys(NOTE_COLORS)
-    : type === 'shape' || type === 'icon'
+    : type === 'shape' ||
+        type === 'icon' ||
+        type === 'parking' ||
+        type === 'topic'
       ? Object.keys(SHAPE_COLORS)
-      : type === 'image'
+      : type === 'image' || type === 'emoji'
         ? []
         : Object.keys(INK_COLORS)
+}
+
+/** The size of a new parking lot, and the smallest one: room for the label, the count and a row of cursors. */
+export const PARKING_SIZE = { w: 320, h: 200 }
+export const PARKING_MIN = { w: 160, h: 96 }
+/** The longest label of a parking lot. */
+export const PARKING_LABEL_MAX = 80
+export const PARKING_LABEL = 'Done'
+export const PARKING_COLOR: ShapeColor = 'green'
+
+/** Somebody parked in a lot. */
+export interface Parked {
+  accountId: string
+  name: string
 }
 
 /** No image is placed larger than this on its longer side. */
@@ -471,7 +590,7 @@ export function withColor(element: BoardElement, color: string): BoardElement {
   return { ...element, data: { ...element.data, color } } as BoardElement
 }
 
-/** The emoji a person can react to a sticky note with, in the order they are shown. */
+/** The six quick reactions to a sticky note, in the order they are shown. */
 export const REACTIONS = [
   'thumbs-up',
   'thumbs-down',
@@ -480,9 +599,17 @@ export const REACTIONS = [
   'laugh',
   'thinking',
 ] as const
-export type Reaction = (typeof REACTIONS)[number]
+export type QuickReaction = (typeof REACTIONS)[number]
+/**
+ * A reaction: one of the six quick ones by its name, or any other emoji of the
+ * shipped set as the emoji itself.
+ */
+export type Reaction = string
 
-export const REACTION_EMOJI: Record<Reaction, string> = {
+/** No note holds reactions with more different emoji; the server refuses more. */
+export const MAX_REACTIONS = 20
+
+export const REACTION_EMOJI: Record<QuickReaction, string> = {
   'thumbs-up': '👍',
   'thumbs-down': '👎',
   heart: '❤️',
@@ -491,7 +618,7 @@ export const REACTION_EMOJI: Record<Reaction, string> = {
   thinking: '🤔',
 }
 
-export const REACTION_NAMES: Record<Reaction, string> = {
+export const REACTION_NAMES: Record<QuickReaction, string> = {
   'thumbs-up': 'Thumbs up',
   'thumbs-down': 'Thumbs down',
   heart: 'Heart',
@@ -500,8 +627,40 @@ export const REACTION_NAMES: Record<Reaction, string> = {
   thinking: 'Thinking',
 }
 
-export function isReaction(value: string): value is Reaction {
+export function isQuickReaction(value: string): value is QuickReaction {
   return (REACTIONS as readonly string[]).includes(value)
+}
+
+/** Whether a value from the server can be a reaction: a quick one, or an emoji. */
+export function isReaction(value: string): value is Reaction {
+  return (
+    isQuickReaction(value) ||
+    (value.length <= 32 &&
+      /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(value))
+  )
+}
+
+/** The emoji a reaction shows. */
+export function reactionEmoji(reaction: Reaction): string {
+  return isQuickReaction(reaction) ? REACTION_EMOJI[reaction] : reaction
+}
+
+/** The name of a reaction: that of a quick one, otherwise the emoji itself. */
+export function reactionName(reaction: Reaction): string {
+  return isQuickReaction(reaction) ? REACTION_NAMES[reaction] : reaction
+}
+
+/**
+ * The reaction an emoji picked in the picker gives: one of the six by its
+ * name, so that a picked 👍 joins the quick 👍, otherwise the emoji itself.
+ */
+export function reactionFor(emoji: string): Reaction {
+  const plain = emoji.replace(/\ufe0f/g, '')
+  return (
+    REACTIONS.find(
+      (quick) => REACTION_EMOJI[quick].replace(/\ufe0f/g, '') === plain,
+    ) ?? emoji
+  )
 }
 
 /** Somebody who gave a reaction. */

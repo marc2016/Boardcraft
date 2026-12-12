@@ -16,10 +16,18 @@ import {
   isReaction,
   type Background,
   type BoardElement,
+  type Parked,
   type Reaction,
   type Reactor,
 } from './model'
-import type { BoardStore, BoardTimer, ChangeListener, Person } from './store'
+import type {
+  BoardStore,
+  BoardTimer,
+  ChangeListener,
+  OwnParking,
+  Person,
+} from './store'
+import type { TodoOp } from './todo'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
 export interface SocketLike {
@@ -48,6 +56,11 @@ interface WireElement {
   data?: BoardElement['data']
 }
 
+interface WireLot {
+  element: string
+  people: Parked[]
+}
+
 interface WireReaction {
   element: string
   emoji: string
@@ -64,6 +77,8 @@ type ServerMessage =
       people: Person[]
       /** Missing from a server before reactions. */
       reactions?: WireReaction[]
+      /** Missing from a server before parking lots. */
+      parkings?: WireLot[]
       /** The server's time and the board's timer; missing from a server before timers. */
       now?: number
       timer?: BoardTimer | null
@@ -76,6 +91,8 @@ type ServerMessage =
       timer: BoardTimer | null
     }
   | { type: 'reactions'; by: string; seq?: number; reactions: WireReaction[] }
+  | { type: 'parking'; by: string; seq?: number; lots: WireLot[] }
+  | { type: 'parkings'; parkings: WireLot[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
   | ({ type: 'joined' } & Person)
   | { type: 'left'; id: string }
@@ -93,6 +110,8 @@ interface OutboxEntry {
   deletes: string[]
   /** The note and emoji of a reaction, as `reactionKey` makes it. */
   reaction?: string
+  /** Whether it parks or unparks the person. */
+  park?: boolean
 }
 
 function reactionKey(element: string, emoji: string): string {
@@ -100,6 +119,8 @@ function reactionKey(element: string, emoji: string): string {
 }
 
 const SEND_EVERY = 50
+/** How often typing into an entry of a list goes out. */
+const SEND_TYPED_EVERY = 300
 const PING_EVERY = 25_000
 const RETRY_AFTER = [500, 1_000, 2_000, 4_000, 8_000]
 /** A message stays well below what the server accepts. */
@@ -145,6 +166,11 @@ export class BoardSync implements ChangeListener {
   private pending = new Map<string, number>()
   /** The person's own reactions that are on their way: whether given, and how many messages. */
   private pendingReactions = new Map<string, { on: boolean; count: number }>()
+  /** The person's latest parking that is on its way, and how many parking messages are. */
+  private pendingPark: (OwnParking & { count: number }) | null = null
+  /** Text typed into entries of lists and not sent yet, by list and entry. */
+  private typed = new Map<string, { element: string; op: TodoOp }>()
+  private typedTimer: ReturnType<typeof setTimeout> | undefined
   /** Elements changed here and not sent yet; the value says whether to restore. */
   private dirty = new Map<string, boolean>()
   private sendTimer: ReturnType<typeof setTimeout> | undefined
@@ -176,8 +202,10 @@ export class BoardSync implements ChangeListener {
 
   stop() {
     this.stopped = true
+    this.flushTyped()
     this.flush()
     clearTimeout(this.sendTimer)
+    clearTimeout(this.typedTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.cursorTimer)
     clearInterval(this.pingTimer)
@@ -190,7 +218,9 @@ export class BoardSync implements ChangeListener {
 
   /** Whether everything the person did has reached the server. */
   get settled(): boolean {
-    return this.outbox.length === 0 && this.dirty.size === 0
+    return (
+      this.outbox.length === 0 && this.dirty.size === 0 && this.typed.size === 0
+    )
   }
 
   /** Calls back whenever `settled` may have changed; returns the unsubscribe. */
@@ -230,6 +260,62 @@ export class BoardSync implements ChangeListener {
     this.enqueue({ type: 'react', element, emoji, on }, [], [], key)
   }
 
+  parked(element: string, on: boolean) {
+    // What waits for its turn goes first, so that parking never overtakes its lot.
+    this.flush()
+    this.pendingPark = {
+      element,
+      on,
+      count: (this.pendingPark?.count ?? 0) + 1,
+    }
+    this.enqueue({ type: 'park', element, on }, [], [], undefined, true)
+  }
+
+  unparkedAll(element: string) {
+    this.flush()
+    this.enqueue({ type: 'unpark-all', element }, [], [])
+  }
+
+  /** The person's own parking on its way, without the count. */
+  private get ownParking(): OwnParking | undefined {
+    return this.pendingPark === null
+      ? undefined
+      : { element: this.pendingPark.element, on: this.pendingPark.on }
+  }
+
+  /**
+   * One entry of a to-do list changed. What waits for its turn goes first, so
+   * that a change of an entry never overtakes the list. The list counts as
+   * changed here until the echo comes, so that others' versions wait for it.
+   */
+  changedTodo(element: string, op: TodoOp) {
+    if (op.op === 'text') {
+      // Typing goes out a little later, with the text it has by then.
+      this.typed.set(`${element} ${op.entry}`, { element, op })
+      this.typedTimer ??= setTimeout(() => this.flushTyped(), SEND_TYPED_EVERY)
+      this.reportSettled()
+      return
+    }
+    this.flushTyped()
+    this.flush()
+    this.enqueue({ type: 'todo', element, op }, [element], [])
+    this.reportSettled()
+  }
+
+  /** Sends what was typed into entries of lists. Every other change of entries waits behind it. */
+  private flushTyped() {
+    clearTimeout(this.typedTimer)
+    this.typedTimer = undefined
+    if (this.typed.size === 0) {
+      return
+    }
+    this.flush()
+    for (const { element, op } of this.typed.values()) {
+      this.enqueue({ type: 'todo', element, op }, [element], [])
+    }
+    this.typed.clear()
+  }
+
   // ---- What the person does -------------------------------------------------------
 
   changed(id: string, restore: boolean) {
@@ -239,6 +325,7 @@ export class BoardSync implements ChangeListener {
   }
 
   committed() {
+    this.flushTyped()
     this.flush()
   }
 
@@ -322,6 +409,7 @@ export class BoardSync implements ChangeListener {
     puts: string[],
     deletes: string[],
     reaction?: string,
+    park?: boolean,
   ) {
     const seq = ++this.seq
     const entry: OutboxEntry = {
@@ -330,6 +418,7 @@ export class BoardSync implements ChangeListener {
       puts,
       deletes,
       reaction,
+      park,
     }
     this.outbox.push(entry)
     for (const id of [...puts, ...deletes]) {
@@ -342,6 +431,12 @@ export class BoardSync implements ChangeListener {
 
   /** Called after the entry has left the outbox. */
   private settle(entry: OutboxEntry) {
+    if (entry.park === true && this.pendingPark !== null) {
+      this.pendingPark =
+        this.pendingPark.count > 1
+          ? { ...this.pendingPark, count: this.pendingPark.count - 1 }
+          : null
+    }
     if (entry.reaction !== undefined) {
       const known = this.pendingReactions.get(entry.reaction)
       if (known !== undefined && known.count > 1) {
@@ -378,7 +473,11 @@ export class BoardSync implements ChangeListener {
   }
 
   private isMine(id: string): boolean {
-    return this.pending.has(id) || this.dirty.has(id)
+    return (
+      this.pending.has(id) ||
+      this.dirty.has(id) ||
+      [...this.typed.values()].some((typed) => typed.element === id)
+    )
   }
 
   // ---- The connection -------------------------------------------------------------
@@ -449,10 +548,14 @@ export class BoardSync implements ChangeListener {
       case 'init': {
         const keep = new Set<string>()
         const deletedHere = new Set<string>()
-        for (const id of [...this.pending.keys(), ...this.dirty.keys()]) {
+        for (const id of [
+          ...this.pending.keys(),
+          ...this.dirty.keys(),
+          ...[...this.typed.values()].map((typed) => typed.element),
+        ]) {
           ;(store.get(id) !== undefined ? keep : deletedHere).add(id)
         }
-        for (const element of store.all()) {
+        for (const element of store.everything()) {
           if (store.isInStep(element.id)) {
             keep.add(element.id)
           }
@@ -481,6 +584,7 @@ export class BoardSync implements ChangeListener {
             )
           }
         }
+        store.resetParkings(message.parkings ?? [], this.ownParking)
         if (message.now !== undefined) {
           store.clock.heard(message.now)
         }
@@ -513,7 +617,13 @@ export class BoardSync implements ChangeListener {
           for (const element of message.elements) {
             const mine = this.isMine(element.id)
             if (!element.deleted) {
-              store.applyRemote(fromWire(element), mine)
+              // The server's answer to one's own change of a list is how the list is,
+              // with what others did meanwhile: taken even when its version is known.
+              store.applyRemote(
+                fromWire(element),
+                mine,
+                own && !mine && element.type === 'todo',
+              )
             } else if (!(own && mine)) {
               // One's own deletion that was taken back since does not count any more.
               store.applyRemoteDeletion(element.id)
@@ -542,6 +652,20 @@ export class BoardSync implements ChangeListener {
         }
         break
       }
+      case 'parking': {
+        if (message.by === store.me?.id && message.seq !== undefined) {
+          while (this.outbox.length > 0 && this.outbox[0].seq <= message.seq) {
+            this.settle(this.outbox.shift()!)
+          }
+        }
+        for (const lot of message.lots) {
+          store.applyParking(lot.element, lot.people, this.ownParking)
+        }
+        break
+      }
+      case 'parkings':
+        store.resetParkings(message.parkings, this.ownParking)
+        break
       case 'refused': {
         if (
           message.seq !== undefined &&

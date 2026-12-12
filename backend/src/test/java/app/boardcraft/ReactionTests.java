@@ -146,6 +146,61 @@ class ReactionTests extends IntegrationTest {
     }
 
     @Test
+    void anyEmojiOfTheSetIsAReactionAndChipsKeepTheOrderTheyWereGiven() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Any emoji");
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        String note = UUID.randomUUID().toString();
+        tab.put(note(note, 1, "Idea"));
+        tab.next("elements");
+
+        for (String emoji : List.of("🚀", "thumbs-down", "🌮")) {
+            tab.send("react", Map.of("element", note, "emoji", emoji, "on", true));
+            assertThat(JsonPath.<List<String>>read(tab.next("reactions"), "$.reactions[*].emoji"))
+                .containsExactly(emoji);
+        }
+        tab.send("react", Map.of("element", note, "emoji", "ab", "on", true));
+        assertThat(JsonPath.<String>read(tab.next("refused"), "$.code")).isEqualTo("invalid_reaction");
+
+        String init = ada.socket(board).next("init");
+        assertThat(JsonPath.<List<String>>read(init, "$.reactions[*].emoji"))
+            .containsExactly("🚀", "thumbs-down", "🌮");
+    }
+
+    @Test
+    void aNoteHoldsAtMostTwentyDifferentEmoji() {
+        Browser ada = signedIn("ada@example.com");
+        Browser ben = signedIn("ben@example.com");
+        String board = sharedBoard(ada, "Many", "ben@example.com", "editor");
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        String note = UUID.randomUUID().toString();
+        tab.put(note(note, 1, "Idea"));
+        tab.next("elements");
+        List<String> twenty = List.of("😀", "😃", "😄", "😁", "😆", "😅", "🤣", "😂", "🙂", "🙃", "🫠", "😉",
+                "😊", "😇", "🥰", "😍", "🤩", "😘", "😗", "😚");
+        for (String emoji : twenty) {
+            tab.send("react", Map.of("element", note, "emoji", emoji, "on", true));
+            tab.next("reactions");
+        }
+
+        long seq = tab.send("react", Map.of("element", note, "emoji", "🚀", "on", true));
+        String refused = tab.next("refused");
+        assertThat(JsonPath.<String>read(refused, "$.code")).isEqualTo("too_many_reactions");
+        assertThat(JsonPath.<Integer>read(refused, "$.seq")).isEqualTo((int) seq);
+
+        // Joining an emoji the note already has still works.
+        Socket bens = ben.socket(board);
+        bens.next("init");
+        bens.send("react", Map.of("element", note, "emoji", "😀", "on", true));
+        assertThat(JsonPath.<List<String>>read(bens.next("reactions"), "$.reactions[0].people[*].name"))
+            .hasSize(2);
+        assertThat(this.jdbc.sql("SELECT count(DISTINCT emoji) FROM element_reactions").query(Integer.class).single())
+            .isEqualTo(20);
+    }
+
+    @Test
     void aDuplicateGetsTheReactionsAndARestoredNoteGetsThemBack() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

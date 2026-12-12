@@ -11,7 +11,9 @@ import {
   textLayout,
   type TextLayout,
 } from './geometry'
+import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
+import { lookOf } from './mindmap'
 import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
@@ -26,12 +28,144 @@ import {
   imageUrl,
   shapeTextColor,
   type BoardElement,
+  type EmojiElement,
   type IconElement,
   type ImageElement,
   type NoteElement,
+  type ParkingElement,
+  type ShapeColor,
   type TextBoxElement,
+  type TodoElement,
+  type TopicElement,
 } from './model'
+import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
+
+/** The colour of done entries and of the progress: dark enough to read on every note colour. */
+const TODO_MUTED = '#4b5563'
+
+/**
+ * A to-do list: a card in its note colour, a header with the title and the
+ * progress, and a row per entry with its box. Done entries are struck
+ * through. While it is being written, fields show the title and the entries
+ * in their place and only the card and the boxes are drawn.
+ */
+function TodoBody({
+  element,
+  hideText,
+}: {
+  element: TodoElement
+  hideText: boolean
+}) {
+  const { x, y, w, color } = element.data
+  const layout = todoLayout(element.data)
+  const { fontSize, lineHeight } = layout
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={layout.h}
+        rx={5}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={layout.h}
+        rx={5}
+        fill={NOTE_COLORS[color]}
+      />
+      {!hideText && (
+        <text
+          fontFamily={FONT_FAMILY}
+          fontSize={fontSize}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {layout.title.map((line, index) => (
+            <tspan
+              key={index}
+              x={layout.titleX}
+              y={layout.titleY + index * lineHeight + fontSize * BASELINE}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      )}
+      {!hideText && layout.progress !== '' && (
+        <text
+          data-slot="todo-progress"
+          x={layout.progressX}
+          y={
+            layout.titleY +
+            (lineHeight - TODO_PROGRESS_SIZE * LINE_HEIGHT) / 2 +
+            TODO_PROGRESS_SIZE * BASELINE
+          }
+          fontFamily={FONT_FAMILY}
+          fontSize={TODO_PROGRESS_SIZE}
+          fill={TODO_MUTED}
+          textAnchor="end"
+        >
+          {layout.progress}
+        </text>
+      )}
+      {layout.rows.map((row) => (
+        <g
+          key={row.entry.id}
+          data-entry={row.entry.id}
+          data-done={row.entry.done ? '' : undefined}
+        >
+          <rect
+            x={row.box.x}
+            y={row.box.y}
+            width={row.box.w}
+            height={row.box.h}
+            rx={3}
+            fill={row.entry.done ? TEXT_COLOR : '#ffffff'}
+            stroke={TEXT_COLOR}
+            strokeWidth={1.5}
+          />
+          {row.entry.done && (
+            <path
+              d={`M${row.box.x + 3.5} ${row.box.y + 8.5}l3 3l6 -6.5`}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          {!hideText && (
+            <text
+              fontFamily={FONT_FAMILY}
+              fontSize={fontSize}
+              fill={row.entry.done ? TODO_MUTED : TEXT_COLOR}
+              textDecoration={row.entry.done ? 'line-through' : undefined}
+              style={{ whiteSpace: 'pre' }}
+            >
+              {row.lines.map((line, index) => (
+                <tspan
+                  key={index}
+                  x={row.textX}
+                  y={row.textY + index * lineHeight + fontSize * BASELINE}
+                >
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          )}
+        </g>
+      ))}
+    </>
+  )
+}
 
 /** Where the baseline of the app's typeface lies below the top of a line, in font sizes. */
 const BASELINE = 1.01
@@ -67,6 +201,62 @@ function Lines({
         </tspan>
       ))}
     </text>
+  )
+}
+
+/** Corner radius of the boxes of the centre and of main topics. */
+const TOPIC_RADIUS = 10
+
+/**
+ * A topic of a mind map, drawn by its depth: the centre filled, a main topic
+ * outlined in the colour of its branch on a pale tint of it, a deeper topic as
+ * text on a line in that colour.
+ */
+function Topic({
+  element,
+  hideText,
+  depth,
+  color,
+}: {
+  element: TopicElement
+  hideText: boolean
+  depth: number
+  color: ShapeColor
+}) {
+  const { x, y, w, h } = element.data
+  const look = lookOf(depth, color)
+  const layout =
+    hideText || element.data.text === '' ? null : textLayout(element)
+  return (
+    <>
+      {depth <= 1 ? (
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={depth === 0 ? h / 2 : TOPIC_RADIUS}
+          fill={look.fill ?? 'none'}
+          stroke={look.stroke ?? 'none'}
+          strokeWidth={look.stroke === null ? 0 : 2}
+        />
+      ) : (
+        <>
+          {/* The whole box can be hit, not only the text. */}
+          <rect x={x} y={y} width={w} height={h} fill="transparent" />
+          <line
+            x1={x}
+            y1={y + h}
+            x2={x + w}
+            y2={y + h}
+            stroke={look.stroke ?? 'none'}
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {layout && <Lines layout={layout} centered color={look.text} />}
+    </>
   )
 }
 
@@ -142,6 +332,10 @@ function Box({
         </>
       )
     }
+    case 'topic':
+      return (
+        <Topic element={element} hideText={hideText} depth={0} color="ink" />
+      )
     case 'text':
       return (
         layout && (
@@ -160,6 +354,38 @@ function Box({
  * drawing is on its way only the box is there; an icon the app does not know
  * is shown as a placeholder in the icon's colour.
  */
+function Emoji({ element }: { element: EmojiElement }) {
+  const { x, y, w, h, emoji } = element.data
+  const body = useEmojiBody(emoji)
+  return (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill="transparent" />
+      {body === 'missing' ? (
+        <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
+          <path
+            d={mdiHelpBoxOutline}
+            fill={INK_COLORS.ink.stroke}
+            fillOpacity={0.5}
+          />
+        </svg>
+      ) : (
+        body !== undefined && (
+          // The body comes from the app's own emoji files, looked up by a
+          // checked key (see `emoji.ts`), never from what a person typed.
+          <svg
+            x={x}
+            y={y}
+            width={w}
+            height={h}
+            viewBox={EMOJI_VIEWBOX}
+            dangerouslySetInnerHTML={{ __html: body }}
+          />
+        )
+      )}
+    </>
+  )
+}
+
 function Icon({ element }: { element: IconElement }) {
   const { x, y, w, h, icon, color } = element.data
   const path = useIconPath(icon)
@@ -256,6 +482,8 @@ export const ElementView = memo(function ElementView({
   leaving = false,
   images,
   ink,
+  topicDepth = 0,
+  topicColor = 'ink',
 }: {
   element: BoardElement
   /** The points of a line, from `pathKey`. */
@@ -275,9 +503,28 @@ export const ElementView = memo(function ElementView({
   images?: ReadonlyMap<string, string>
   /** The ink of a sticky note, drawn inside it so that it moves and lifts with it: see `NoteInk`. */
   ink?: ReactNode
+  /** For a topic of a mind map: how far it lies from the centre and the colour of its branch. */
+  topicDepth?: number
+  topicColor?: ShapeColor
 }) {
   const elementId = leaving ? undefined : element.id
   switch (element.type) {
+    case 'topic':
+      return (
+        <g
+          data-element={elementId}
+          data-type="topic"
+          data-depth={topicDepth}
+          data-motion={entering ? 'enter' : undefined}
+        >
+          <Topic
+            element={element}
+            hideText={hideText}
+            depth={topicDepth}
+            color={topicColor}
+          />
+        </g>
+      )
     case 'note':
     case 'shape':
     case 'text':
@@ -292,6 +539,12 @@ export const ElementView = memo(function ElementView({
           {ink}
         </g>
       )
+    case 'todo':
+      return (
+        <g data-element={elementId} data-type="todo">
+          <TodoBody element={element} hideText={hideText} />
+        </g>
+      )
     case 'icon':
       return (
         <g
@@ -300,6 +553,22 @@ export const ElementView = memo(function ElementView({
           data-icon={element.data.icon}
         >
           <Icon element={element} />
+        </g>
+      )
+    case 'parking':
+      return (
+        <g data-element={elementId} data-type="parking">
+          <ParkingBody element={element} hideText={hideText} />
+        </g>
+      )
+    case 'emoji':
+      return (
+        <g
+          data-element={elementId}
+          data-type="emoji"
+          data-emoji={element.data.emoji}
+        >
+          <Emoji element={element} />
         </g>
       )
     case 'image': {
@@ -439,5 +708,55 @@ export function NoteInk({
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
+  )
+}
+
+/**
+ * The box and the label of a parking lot. Who is parked, the count and the
+ * buttons lie above the board in an overlay, and so are not in pictures.
+ */
+function ParkingBody({
+  element,
+  hideText,
+}: {
+  element: ParkingElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, label } = element.data
+  const { stroke, fill } = SHAPE_COLORS[color]
+  const at = labelBox(element)
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={12}
+        fill={fill}
+        fillOpacity={0.12}
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+        strokeDasharray="10 6"
+      />
+      <clipPath id={`parking-label-${element.id}`}>
+        <rect x={at.x} y={at.y} width={at.w} height={at.h} />
+      </clipPath>
+      {!hideText && (
+        <text
+          clipPath={`url(#parking-label-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={PARKING_LABEL_SIZE}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   )
 }

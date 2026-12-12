@@ -7,6 +7,7 @@
 import {
   isAttachable,
   MIN_SIZE,
+  PARKING_MIN,
   routeOf,
   TEXT_SIZES,
   type BoardElement,
@@ -17,7 +18,9 @@ import {
   type LineEnd,
   type Side,
 } from './model'
+import { topicFontSize, topicPadding } from './mindmap'
 import { linesHeight, wrapText } from './text'
+import { todoLayout } from './todo'
 
 export interface Point {
   x: number
@@ -38,6 +41,8 @@ export type Scene = (id: string) => BoardElement | undefined
 export const TEXT_PADDING = 12
 /** The font size of text on notes and in shapes. */
 export const ELEMENT_FONT_SIZE = 16
+/** No to-do list is made narrower than this. */
+export const TODO_MIN_WIDTH = 120
 
 // ---- Text on elements -------------------------------------------------------------
 
@@ -66,6 +71,15 @@ function textArea(element: TextBoxElement): Box {
     return { x, y, w, h: 0 }
   }
   const { h } = element.data
+  if (element.type === 'topic') {
+    const padding = topicPadding(element.data)
+    return {
+      x: x + padding.x,
+      y: y + padding.y,
+      w: Math.max(w - 2 * padding.x, ELEMENT_FONT_SIZE),
+      h: Math.max(h - 2 * padding.y, 0),
+    }
+  }
   const share = textShare(element)
   const innerW = Math.max(w * share - 2 * TEXT_PADDING, ELEMENT_FONT_SIZE)
   const innerH = Math.max(h * share - 2 * TEXT_PADDING, 0)
@@ -79,7 +93,11 @@ function textArea(element: TextBoxElement): Box {
 
 export function textLayout(element: TextBoxElement): TextLayout {
   const fontSize =
-    element.type === 'text' ? TEXT_SIZES[element.data.size] : ELEMENT_FONT_SIZE
+    element.type === 'text'
+      ? TEXT_SIZES[element.data.size]
+      : element.type === 'topic'
+        ? topicFontSize(element.data)
+        : ELEMENT_FONT_SIZE
   const box = textArea(element)
   const lines = wrapText(element.data.text, box.w, fontSize)
   if (element.type === 'text') {
@@ -110,7 +128,10 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'note':
     case 'shape':
     case 'icon':
+    case 'emoji':
     case 'image':
+    case 'topic':
+    case 'parking':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -123,6 +144,13 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
         y: element.data.y,
         w: element.data.w,
         h: textLayout(element).box.h,
+      }
+    case 'todo':
+      return {
+        x: element.data.x,
+        y: element.data.y,
+        w: element.data.w,
+        h: todoLayout(element.data).h,
       }
     case 'pen': {
       const { points, width } = element.data
@@ -665,7 +693,11 @@ export function hits(
     case 'shape':
     case 'text':
     case 'icon':
+    case 'emoji':
     case 'image':
+    case 'topic':
+    case 'parking':
+    case 'todo':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
       const { points, width } = element.data
@@ -723,7 +755,11 @@ export function moved<T extends BoardElement>(
     case 'shape':
     case 'text':
     case 'icon':
+    case 'emoji':
     case 'image':
+    case 'topic':
+    case 'parking':
+    case 'todo':
       return {
         ...element,
         data: {
@@ -821,6 +857,28 @@ export function resized<T extends BoardElement>(
           h: Math.max(neat(element.data.h * scaleY), MIN_SIZE),
         },
       }
+    case 'topic':
+      // A topic takes the size of its text: among others it only moves.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+        },
+      }
+    case 'parking':
+      // A lot keeps room for its label, its count and a row of cursors.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), PARKING_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), PARKING_MIN.h),
+        },
+      }
     case 'text':
       return {
         ...element,
@@ -831,7 +889,18 @@ export function resized<T extends BoardElement>(
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE * 2),
         },
       }
-    case 'icon': {
+    case 'todo':
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), TODO_MIN_WIDTH),
+        },
+      }
+    case 'icon':
+    case 'emoji': {
       // Always square. Alone it follows the larger factor, so that a side
       // handle works too; among others it keeps its centre in its place in the
       // selection and follows the smaller factor.

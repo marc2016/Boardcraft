@@ -71,6 +71,8 @@ jobs:
   scripts:
     name: Scripts
     runs-on: ubuntu-latest
+    # A test that waits for input must not hold the concurrency group of main.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
       - name: Check the shell scripts

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { FakeBoardServer } from '@/test/boardServer'
-import { note } from '@/test/elements'
+import { note, parking, todo, topic } from '@/test/elements'
 
 import { duplicateSelection } from './actions'
 import { BoardStore } from './store'
@@ -52,6 +52,19 @@ describe('opening a board', () => {
     expect(store.role).toBe('editor')
     expect(store.me?.name).toBe('Ada')
     expect(store.people).toHaveLength(1)
+  })
+
+  it('takes topics of a mind map as they are', () => {
+    const child = topic('food', {
+      parent: 'trip',
+      side: 'left',
+      order: 2,
+      folded: true,
+      color: 'teal',
+    })
+    server.has(topic('trip'), child)
+    const { store } = join()
+    expect(store.get('food')).toEqual(child)
   })
 
   it('learns who comes and goes', () => {
@@ -618,5 +631,153 @@ describe('the board timer', () => {
 
     expect(store.timer?.state).toBe('ended')
     expect(play).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('parking lots', () => {
+  const ADA = { accountId: 'ada', name: 'Ada' }
+
+  it('reach everybody, move between lots and are kept when the board is opened again', () => {
+    server.has(parking('p'), parking('q'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.park('p', true)
+    expect(server.sockets[0].sentOf('park')[0]).toMatchObject({
+      element: 'p',
+      on: true,
+    })
+    expect(grace.store.parkedIn('p')).toEqual([ADA])
+    ada.store.park('q', true)
+    expect(grace.store.parkedIn('p')).toEqual([])
+    expect(grace.store.parkedIn('q')).toEqual([ADA])
+    expect(grace.store.lotCount('q')).toEqual({ done: 1, total: 2 })
+    expect(ada.sync.settled).toBe(true)
+    const later = join('Linus')
+    expect(later.store.parkedIn('q')).toEqual([ADA])
+  })
+
+  it('show the own parking at once and keep it while the answer is on its way', () => {
+    server.has(parking('p'))
+    const ada = join('Ada')
+    server.hold()
+    ada.store.park('p', true)
+    expect(ada.store.myLot).toBe('p')
+    // Somebody else parks first and does not take the own cursor out.
+    server.release()
+    server.park('p', { accountId: 'grace', name: 'Grace' })
+    expect(ada.store.parkedIn('p')).toHaveLength(2)
+    expect(ada.store.myLot).toBe('p')
+  })
+
+  it('are sent again after a lost connection', () => {
+    server.has(parking('p'))
+    const ada = join('Ada')
+    server.cut()
+    ada.store.park('p', true)
+    expect(ada.sync.settled).toBe(false)
+    vi.advanceTimersByTime(1_000)
+    server.accept()
+    expect(ada.store.myLot).toBe('p')
+    expect(ada.sync.settled).toBe(true)
+    expect(server.parkings.get('p')).toEqual([ADA])
+  })
+
+  it('are emptied by an editor for everybody', () => {
+    server.has(parking('p'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.park('p', { accountId: 'linus', name: 'Linus' })
+    grace.store.park('p', true)
+    ada.store.unparkAll('p')
+    expect(server.sockets[0].sentOf('unpark-all')).toHaveLength(1)
+    expect(grace.store.parkedIn('p')).toEqual([])
+    expect(grace.store.myLot).toBeNull()
+  })
+
+  it('follow the full list the server sends when members change', () => {
+    server.has(parking('p'))
+    const ada = join('Ada')
+    server.park('p', { accountId: 'grace', name: 'Grace' })
+    server.broadcast({ type: 'parkings', parkings: [] })
+    expect(ada.store.parkedIn('p')).toEqual([])
+  })
+})
+
+describe('to-do lists', () => {
+  function entries(store: BoardStore) {
+    const list = store.get('t')
+    return list?.type === 'todo'
+      ? list.data.entries.map((entry) =>
+          entry.done ? `[x] ${entry.text}` : entry.text,
+        )
+      : []
+  }
+
+  it('send a change of one entry and get the list back', () => {
+    server.has(todo('t', ['Book room', 'Send invite']))
+    const ada = join('Ada')
+    ada.store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    expect(server.last.sentOf('todo')).toEqual([
+      {
+        type: 'todo',
+        seq: expect.any(Number),
+        element: 't',
+        op: { op: 'done', entry: 'e1', done: true },
+      },
+    ])
+    expect(ada.sync.settled).toBe(true)
+    expect(ada.store.get('t')?.version).toBe(2)
+  })
+
+  it('ticks of two people at the same time both take effect', () => {
+    server.has(todo('t', ['Book room', 'Send invite']))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    ada.store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    grace.store.changeTodo('t', { op: 'done', entry: 'e2', done: true })
+    server.release()
+    expect(entries(ada.store)).toEqual(['[x] Book room', '[x] Send invite'])
+    expect(entries(grace.store)).toEqual(['[x] Book room', '[x] Send invite'])
+  })
+
+  it('a move of the list does not take back a tick of somebody else', () => {
+    server.has(todo('t', ['Book room']))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    grace.store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    ada.store.run(() => ada.store.set(todo('t', ['Book room'], { x: 300 })))
+    server.release()
+    for (const store of [ada.store, grace.store]) {
+      expect(store.get('t')?.data).toMatchObject({ x: 300 })
+      expect(entries(store)).toEqual(['[x] Book room'])
+    }
+  })
+
+  it('typing goes out a moment later with the text it has by then', () => {
+    server.has(todo('t', ['B']))
+    const ada = join('Ada')
+    ada.store.changeTodo('t', { op: 'text', entry: 'e1', text: 'Bo' }, false)
+    ada.store.changeTodo('t', { op: 'text', entry: 'e1', text: 'Book' }, false)
+    expect(server.last.sentOf('todo')).toEqual([])
+    expect(ada.sync.settled).toBe(false)
+    vi.advanceTimersByTime(300)
+    expect(server.last.sentOf('todo').map((message) => message.op)).toEqual([
+      { op: 'text', entry: 'e1', text: 'Book' },
+    ])
+    expect(ada.sync.settled).toBe(true)
+  })
+
+  it('a change of an entry that somebody removed meanwhile ends as the server has it', () => {
+    server.has(todo('t', ['Book room', 'Send invite']))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    server.hold()
+    grace.store.changeTodo('t', { op: 'remove', entry: 'e1' })
+    ada.store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    server.release()
+    expect(entries(ada.store)).toEqual(['Send invite'])
+    expect(entries(grace.store)).toEqual(['Send invite'])
   })
 })
