@@ -261,6 +261,14 @@ export class BoardStore {
   emojiChosen: { emoji: string; base: string } | null = null
   /** What the picker shows next to the icons: its tab, the skin tone and the emoji used last. */
   emojiChoice: EmojiChoice = readEmojiChoice()
+  /**
+   * The search the picker opens with when `:` was typed on the board; while it
+   * is set, choosing an emoji places it at once. Null otherwise.
+   */
+  glyphSearch: { query: string; id: number } | null = null
+  private glyphSearches = 0
+  /** Where the pointer was last on the board, in board units; null before it was there. */
+  lastPointer: Point | null = null
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
@@ -1216,7 +1224,36 @@ export class BoardStore {
       return
     }
     this.tool = tool
+    this.glyphSearch = null
     this.notify()
+  }
+
+  /** Adds what was typed on the board to the search opened with a colon. */
+  typeIntoEmojiSearch(text: string) {
+    if (this.glyphSearch === null) {
+      return
+    }
+    this.glyphSearch = {
+      ...this.glyphSearch,
+      query: this.glyphSearch.query + text,
+    }
+    this.notify()
+  }
+
+  /** Remembers where the pointer is on the board; nothing is drawn from it. */
+  pointerOnBoard(point: Point) {
+    this.lastPointer = point
+  }
+
+  /** Opens the picker on its emoji tab with `query` in the search; a choice is then placed at once. */
+  searchEmojiFor(query: string) {
+    if (!this.canEdit) {
+      return
+    }
+    this.setTool('icon')
+    this.glyphSearches++
+    this.glyphSearch = { query, id: this.glyphSearches }
+    this.storeEmoji({ tab: 'emoji' })
   }
 
   setNoteColor(color: NoteColor) {

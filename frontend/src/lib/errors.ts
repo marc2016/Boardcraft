@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
   account_disabled:
     'This account is disabled. Ask an administrator of this instance.',
   own_account: 'This cannot be done to your own account.',
+  confirmation_mismatch: 'Type the email address of your account to confirm.',
+  last_administrator:
+    'You are the last administrator. Make someone else an administrator first.',
   no_such_member: 'This person is no longer a member of the board.',
   invalid_description: 'A description has at most 500 characters.',
   template_exists:

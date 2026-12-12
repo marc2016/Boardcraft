@@ -111,6 +111,14 @@ public class AccountRepository {
         this.jdbc.sql("UPDATE accounts SET admin = ? WHERE id = ?").params(admin, id).update();
     }
 
+    /** How many administrators other than {@code excluding} can sign in. */
+    int countActiveAdminsOtherThan(UUID excluding) {
+        return this.jdbc.sql("SELECT count(*) FROM accounts WHERE admin AND disabled_at IS NULL AND id <> ?")
+            .param(excluding)
+            .query(Integer.class)
+            .single();
+    }
+
     void delete(UUID id) {
         this.jdbc.sql("DELETE FROM accounts WHERE id = ?").param(id).update();
     }

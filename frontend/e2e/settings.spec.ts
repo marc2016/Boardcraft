@@ -9,6 +9,7 @@ import {
   storedGlassChoice,
   test,
   expectFocusRing,
+  ada,
 } from './fixtures'
 
 const card = (page: import('@playwright/test').Page) =>
@@ -155,5 +156,74 @@ test.describe('settings page', () => {
       await expect(card(page)).toHaveCSS('background-color', colours.white)
       expect(await storedGlassChoice(page)).toBe('on')
     })
+  })
+})
+
+test.describe('deleting the own account', () => {
+  test('says what happens to the boards, asks for the email address and ends on the sign-in page', async ({
+    page,
+  }) => {
+    let confirmedWith: unknown = null
+    await page.route('**/api/account/deletion', (route) =>
+      route.fulfill({
+        json: { handedOver: 1, deleted: 2, lastAdministrator: false },
+      }),
+    )
+    await page.route('**/api/account/delete', async (route) => {
+      confirmedWith = route.request().postDataJSON()
+      // From now on the session knows nobody.
+      await page.route('**/api/session', (session) =>
+        session.fulfill({
+          json: {
+            account: null,
+            registrationOpen: true,
+            oidc: null,
+            emailDelivery: false,
+            videos: true,
+          },
+        }),
+      )
+      return route.fulfill({ status: 204 })
+    })
+    await page.goto('/settings')
+
+    const section = page.getByRole('region', { name: 'Delete account' })
+    await section.getByRole('button', { name: 'Delete account…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delete your account?' })
+    await expect(dialog).toContainText(
+      '1 board you own with other people goes to one of their members',
+    )
+    await expect(dialog).toContainText(
+      '2 boards that only you use or that are in your trash are deleted for good',
+    )
+    const confirm = dialog.getByRole('button', { name: 'Delete my account' })
+    await expect(confirm).toBeDisabled()
+    const field = dialog.getByRole('textbox', { name: /to confirm/ })
+    await field.fill('someone@example.com')
+    await expect(confirm).toBeDisabled()
+    await field.fill(ada.email.toUpperCase())
+    await confirm.click()
+
+    await expect(page).toHaveURL(/\/sign-in/)
+    await expect(page.getByText('Your account has been deleted.')).toBeVisible()
+    expect(confirmedWith).toEqual({ email: ada.email.toUpperCase() })
+  })
+
+  test('the last administrator is told why not', async ({ page }) => {
+    await page.route('**/api/account/deletion', (route) =>
+      route.fulfill({
+        json: { handedOver: 0, deleted: 0, lastAdministrator: true },
+      }),
+    )
+    await page.goto('/settings')
+    await page
+      .getByRole('region', { name: 'Delete account' })
+      .getByRole('button', { name: 'Delete account…' })
+      .click()
+    const dialog = page.getByRole('dialog', { name: 'Delete your account?' })
+    await expect(dialog).toContainText('You are the last administrator')
+    await expect(
+      dialog.getByRole('button', { name: 'Delete my account' }),
+    ).toHaveCount(0)
   })
 })

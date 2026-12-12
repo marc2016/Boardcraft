@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.OidcSignIn;
 import app.boardcraft.security.Passkeys;
@@ -57,16 +58,41 @@ class AccountController {
     record Location(String location) {
     }
 
+    record DeleteRequest(String email) {
+    }
+
     private final AccountService accounts;
 
     private final Passkeys passkeys;
 
     private final OidcSignIn oidc;
 
-    AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc) {
+    private final AccountRemoval removal;
+
+    AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc, AccountRemoval removal) {
         this.accounts = accounts;
         this.passkeys = passkeys;
         this.oidc = oidc;
+        this.removal = removal;
+    }
+
+    // ---- Deleting the own account -------------------------------------------------
+
+    /** What deleting the own account would do to the boards it owns. */
+    @GetMapping("/deletion")
+    AccountRemoval.OwnDeletion deletion(@AuthenticationPrincipal AccountPrincipal principal) {
+        return this.removal.ownDeletion(principal.id());
+    }
+
+    @PostMapping("/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody DeleteRequest body,
+            HttpServletRequest request) {
+        this.removal.deleteOwn(principal.id(), body.email());
+        var session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
     }
 
     @PatchMapping

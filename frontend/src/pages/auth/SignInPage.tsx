@@ -32,7 +32,9 @@ export default function SignInPage() {
     return code ? messageForCode(code) : null
   })
   const [unconfirmed, setUnconfirmed] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(() =>
+    auth.accountDeleted ? 'Your account has been deleted.' : null,
+  )
 
   function begin() {
     setPending(true)

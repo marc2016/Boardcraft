@@ -36,14 +36,21 @@ function section(name: string) {
 }
 
 describe('settings page', () => {
-  it('has the sections "Profile", "Password", "Passkeys", "Appearance" and "About"', async () => {
+  it('has the sections "Profile", "Password", "Passkeys", "Appearance", "About" and "Delete account"', async () => {
     await renderAppAt('/settings')
 
     expect(
       screen
         .getAllByRole('region')
         .map((region) => within(region).getByRole('heading').textContent),
-    ).toEqual(['Profile', 'Password', 'Passkeys', 'Appearance', 'About'])
+    ).toEqual([
+      'Profile',
+      'Password',
+      'Passkeys',
+      'Appearance',
+      'About',
+      'Delete account',
+    ])
   })
 })
 
