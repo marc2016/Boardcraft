@@ -1,27 +1,34 @@
+import { mdiHelpBoxOutline, mdiImageOutline } from '@mdi/js'
 import { memo, useState } from 'react'
-import { mdiImageOutline } from '@mdi/js'
 
 import {
   arrowHead,
   fromPathKey,
+  headShape,
+  pathLength,
+  trimmedPath,
   strokePath,
   textLayout,
-  type Point,
   type TextLayout,
 } from './geometry'
+import { useIconPath } from './icons'
 import {
   HIGHLIGHT_OPACITY,
+  ICON_COLORS,
   INK_COLORS,
   NOTE_COLORS,
   SHAPE_COLORS,
   STROKE_WIDTH,
   TEXT_COLOR,
+  dashOf,
   fillOpacityOf,
+  headOf,
   imageUrl,
   shapeTextColor,
   type BoardElement,
-  type BoxElement,
+  type IconElement,
   type ImageElement,
+  type TextBoxElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
@@ -66,7 +73,7 @@ function Box({
   element,
   hideText,
 }: {
-  element: BoxElement
+  element: TextBoxElement
   hideText: boolean
 }) {
   const layout =
@@ -147,6 +154,30 @@ function Box({
   }
 }
 
+/**
+ * An icon in its box. The whole box can be hit, not only the drawing. While the
+ * drawing is on its way only the box is there; an icon the app does not know
+ * is shown as a placeholder in the icon's colour.
+ */
+function Icon({ element }: { element: IconElement }) {
+  const { x, y, w, h, icon, color } = element.data
+  const path = useIconPath(icon)
+  return (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill="transparent" />
+      {path !== undefined && (
+        <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
+          <path
+            d={path === 'missing' ? mdiHelpBoxOutline : path}
+            fill={ICON_COLORS[color]}
+            fillOpacity={path === 'missing' ? 0.5 : undefined}
+          />
+        </svg>
+      )}
+    </>
+  )
+}
+
 /** The light frame with an icon that stands in for a picture while it loads, or where it cannot be loaded. */
 function ImagePlaceholder({ element }: { element: ImageElement }) {
   const { x, y, w, h } = element.data
@@ -206,18 +237,6 @@ function ImageBody({
       )}
     </>
   )
-}
-
-/** A point `by` along the segment from `from` towards `to`. */
-function along(from: Point, to: Point, by: number): Point {
-  const length = Math.hypot(to.x - from.x, to.y - from.y)
-  if (length === 0) {
-    return from
-  }
-  return {
-    x: from.x + ((to.x - from.x) / length) * by,
-    y: from.y + ((to.y - from.y) / length) * by,
-  }
 }
 
 /**
@@ -281,6 +300,16 @@ export const ElementView = memo(function ElementView({
           <Box element={element} hideText={hideText} />
         </g>
       )
+    case 'icon':
+      return (
+        <g
+          data-element={element.id}
+          data-type="icon"
+          data-icon={element.data.icon}
+        >
+          <Icon element={element} />
+        </g>
+      )
     case 'image': {
       const href =
         images === undefined
@@ -309,7 +338,7 @@ export const ElementView = memo(function ElementView({
       )
     }
     case 'line': {
-      const { color, width, startHead, endHead } = element.data
+      const { color, width } = element.data
       const stroke = INK_COLORS[color].stroke
       const points = fromPathKey(path)
       if (points.length < 2) {
@@ -319,32 +348,28 @@ export const ElementView = memo(function ElementView({
       const second = points[1]
       const last = points[points.length - 1]
       const beforeLast = points[points.length - 2]
-      const firstLength = Math.hypot(second.x - first.x, second.y - first.y)
-      const lastLength = Math.hypot(
-        last.x - beforeLast.x,
-        last.y - beforeLast.y,
+      const length = pathLength(points)
+      const startKind = headOf(element, 'start')
+      const endKind = headOf(element, 'end')
+      const startHead =
+        length > 0 && startKind !== 'none'
+          ? headShape(startKind, second, first, width)
+          : null
+      const endHead =
+        length > 0 && endKind !== 'none'
+          ? headShape(endKind, beforeLast, last, width)
+          : null
+      // The stroke ends inside a head, so that it does not blunt the tip.
+      // When the line is short, both heads share it.
+      const share = startHead !== null && endHead !== null ? 2 : 1
+      const drawn = trimmedPath(
+        points,
+        Math.min(length / share, startHead?.inset ?? 0),
+        Math.min(length / share, endHead?.inset ?? 0),
       )
-      const hasLength = points.length > 2 || firstLength > 0
-      // The stroke ends inside an arrowhead, so that it does not blunt the tip.
-      // On a straight line both heads share the one segment.
-      const share = points.length === 2 ? 2 : 1
-      const drawn = points.map((point) => ({ ...point }))
-      if (startHead) {
-        drawn[0] = along(
-          first,
-          second,
-          Math.min(firstLength / share, 4 + width),
-        )
-      }
-      if (endHead) {
-        drawn[drawn.length - 1] = along(
-          last,
-          beforeLast,
-          Math.min(lastLength / share, 4 + width),
-        )
-      }
+      const dash = dashOf(element)
       return (
-        <g data-element={element.id} data-type="line">
+        <g data-element={element.id} data-type="line" data-dash={dash}>
           <path
             d={drawn
               .map(
@@ -355,26 +380,43 @@ export const ElementView = memo(function ElementView({
             fill="none"
             stroke={stroke}
             strokeWidth={width}
+            strokeDasharray={
+              dash === 'dashed'
+                ? `${4 * width} ${3 * width}`
+                : dash === 'dotted'
+                  ? `0 ${2 * width}`
+                  : undefined
+            }
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          {hasLength && endHead && (
-            <polygon
-              points={arrowHead(beforeLast, last, width)}
-              fill={stroke}
-              stroke={stroke}
-              strokeWidth={1}
-              strokeLinejoin="round"
-            />
-          )}
-          {hasLength && startHead && (
-            <polygon
-              points={arrowHead(second, first, width)}
-              fill={stroke}
-              stroke={stroke}
-              strokeWidth={1}
-              strokeLinejoin="round"
-            />
+          {[
+            [endHead, endKind, beforeLast, last] as const,
+            [startHead, startKind, second, first] as const,
+          ].map(([head, kind, from, tip]) =>
+            head === null ? null : kind === 'arrow' ? (
+              // The arrow of before keeps its polygon, which tests and old pictures rely on.
+              <polygon
+                key={tip === first ? 'start' : 'end'}
+                data-head={kind}
+                points={arrowHead(from, tip, width)}
+                fill={stroke}
+                stroke={stroke}
+                strokeWidth={1}
+                strokeLinejoin="round"
+              />
+            ) : (
+              <path
+                key={tip === first ? 'start' : 'end'}
+                data-head={kind}
+                d={head.d}
+                fill={head.filled ? stroke : 'none'}
+                stroke={stroke}
+                strokeWidth={head.filled ? 1 : width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ),
           )}
         </g>
       )

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { line, note, shape, text } from '@/test/elements'
+import { icon, line, note, shape, text } from '@/test/elements'
 
 import {
   alignSelection,
@@ -14,6 +14,7 @@ import {
   moveKeyboardFocus,
   newText,
   participants,
+  placeIcon,
   placeNote,
   placeShape,
   setSelectionOpacity,
@@ -672,6 +673,69 @@ describe('a connected copy', () => {
   })
 })
 
+describe('icons', () => {
+  beforeEach(() => localStorage.clear())
+
+  it('are placed in the chosen colour, centred, and remembered as recent', () => {
+    store.setTool('icon')
+    expect(placeIcon(store, { x: 100, y: 100 })).toBe(false)
+    expect(store.all()).toEqual([])
+
+    store.setIconColor('teal')
+    store.setIconName('server')
+    expect(placeIcon(store, { x: 100, y: 100 })).toBe(true)
+    const [placed] = store.all()
+    expect(placed).toMatchObject({
+      type: 'icon',
+      data: { x: 76, y: 76, w: 48, h: 48, icon: 'server', color: 'teal' },
+    })
+    expect(store.selection).toEqual([placed.id])
+    expect(store.tool).toBe('select')
+    expect(store.iconChoice.recent).toEqual(['server'])
+
+    const again = new BoardStore()
+    expect(again.iconChoice).toEqual({ color: 'teal', recent: ['server'] })
+  })
+
+  it('are one step to undo', () => {
+    store.setIconName('server')
+    placeIcon(store, { x: 0, y: 0 })
+    store.undo()
+    expect(store.all()).toEqual([])
+  })
+
+  it('give a connected copy of the same icon, colour and size, without a text field', () => {
+    const source = icon('a', { w: 64, h: 64, icon: 'server', color: 'orange' })
+    add(source)
+    connectedCopy(store, source, 'right', null)
+    const copy = store
+      .all()
+      .find((element) => element.type === 'icon' && element.id !== 'a')!
+    expect(copy.data).toMatchObject({
+      w: 64,
+      h: 64,
+      icon: 'server',
+      color: 'orange',
+    })
+    expect(store.editing).toBeNull()
+    expect(store.selection).toEqual([copy.id])
+    const arrow = store.all().find((element) => element.type === 'line')!
+    expect(arrow.data).toMatchObject({
+      from: { element: 'a', side: 'right' },
+      to: { element: copy.id, side: 'left' },
+    })
+    expect(store.stepOpen).toBe(false)
+    store.undo()
+    expect(store.all().map((element) => element.id)).toEqual(['a'])
+  })
+
+  it('give a copy without text when dragged to the empty board', () => {
+    const source = icon('a', { icon: 'server' })
+    add(source)
+    expect(blankCopy(source, 3).data).toEqual(source.data)
+  })
+})
+
 describe('reactions', () => {
   const ADA = { id: 'c1', accountId: 'ada', name: 'Ada', color: 0 }
   const GRACE = { accountId: 'grace', name: 'Grace' }
@@ -1095,6 +1159,93 @@ describe('the keys going from element to element', () => {
   })
 })
 
+describe('the board timer', () => {
+  const timer = (state: 'running' | 'paused' | 'ended', run = 'r1') => ({
+    run,
+    state,
+    durationMs: 60_000,
+    endsAt: state === 'paused' ? null : 1_000,
+    remainingMs: state === 'ended' ? 0 : 60_000,
+    startedBy: { accountId: 'ada', name: 'Ada' },
+  })
+
+  function storeWithSound() {
+    const store = new BoardStore()
+    const play = vi.fn(() => true)
+    store.sound = { play }
+    store.timerSound = true
+    return { store, play }
+  }
+
+  it('signals the end once, whoever notices it first', () => {
+    const { store, play } = storeWithSound()
+    store.setTimer(timer('running'))
+
+    store.timerEnded('r1')
+    store.setTimer(timer('ended'))
+    store.timerEnded('r1')
+
+    expect(play).toHaveBeenCalledTimes(1)
+    expect(store.announcement).toBe("Time's up")
+    expect(store.announcements).toBe(1)
+  })
+
+  it('stays silent for who comes after the end', () => {
+    const { store, play } = storeWithSound()
+
+    store.setTimer(timer('ended'))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(store.announcements).toBe(0)
+    expect(store.timer?.state).toBe('ended')
+  })
+
+  it('signals again after "+1 min" on the end', () => {
+    const { store, play } = storeWithSound()
+    store.setTimer(timer('running'))
+    store.setTimer(timer('ended'))
+    store.setTimer(timer('running'))
+    store.setTimer(timer('ended'))
+
+    expect(play).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the end without the sound when the sound is off, and remembers that', () => {
+    const { store, play } = storeWithSound()
+    store.setTimerSound(false)
+    store.setTimer(timer('running'))
+    store.setTimer(timer('ended'))
+
+    expect(play).not.toHaveBeenCalled()
+    expect(store.announcement).toBe("Time's up")
+    expect(new BoardStore().timerSound).toBe(false)
+    store.setTimerSound(true)
+    expect(new BoardStore().timerSound).toBe(true)
+  })
+
+  it('does not signal the end of an earlier timer', () => {
+    const { store, play } = storeWithSound()
+    store.setTimer(timer('running', 'r1'))
+    store.setTimer(timer('running', 'r2'))
+
+    store.timerEnded('r1')
+
+    expect(play).not.toHaveBeenCalled()
+  })
+
+  it('is no step in the history', () => {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() => store.set(note('a')))
+    store.setTimer(timer('running'))
+
+    store.undo()
+
+    expect(store.get('a')).toBeUndefined()
+    expect(store.timer?.state).toBe('running')
+  })
+})
+
 describe('what changed and why', () => {
   let reports: { cause: string; changes: string[] }[]
 
@@ -1167,5 +1318,33 @@ describe('what changed and why', () => {
   it('reports a fresh state of the board as loaded', () => {
     store.reset([note('a')], new Set(), new Set())
     expect(reports).toEqual([{ cause: 'load', changes: [] }])
+  })
+})
+
+describe('picking several elements', () => {
+  it('stays on while something is selected and ends with the selection', () => {
+    add(note('a'), note('b'))
+    store.select(['a'])
+    store.setMultiSelect(true)
+    store.select(['a', 'b'])
+    expect(store.multiSelect).toBe(true)
+
+    store.select([])
+    expect(store.multiSelect).toBe(false)
+  })
+
+  it('is not for viewers', () => {
+    store.setRole('viewer')
+    store.setMultiSelect(true)
+    expect(store.multiSelect).toBe(false)
+  })
+})
+
+describe('the menu', () => {
+  it('opens as the menu of the selection or of the board', () => {
+    store.openMenu({ x: 1, y: 2 })
+    expect(store.menuKind).toBe('selection')
+    store.openMenu({ x: 1, y: 2 }, 'board')
+    expect(store.menuKind).toBe('board')
   })
 })

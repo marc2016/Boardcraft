@@ -13,11 +13,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { image, line, note, pen, shape, text } from '@/test/elements'
+import { icon, image, line, note, pen, shape, text } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, refusal, server } from '@/test/server'
 
+import { forgetIcons, ICON_BASE } from './icons'
+import { forgetIconIndex } from './iconSearch'
 import type { BoardElement, LineElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
 import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
@@ -116,6 +118,7 @@ describe('the board screen', () => {
       'Text',
       'Pen',
       'Arrow',
+      'Icon',
       'Image',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -470,10 +473,11 @@ describe('editing elements', () => {
     await openBoard('owner', note('a'))
 
     click(CENTER.x, CENTER.y)
-    // The handle at the bottom right corner of the frame around the note.
+    // The handle at the bottom right corner of the frame around the note, pressed 3 px beside it:
+    // the corner moves as far as the pointer, without jumping to it first.
     drag({ x: 565, y: 437 }, { x: 665, y: 487 })
 
-    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0, w: 203, h: 153 })
+    expect(stored('a')?.data).toMatchObject({ x: 0, y: 0, w: 200, h: 150 })
   })
 
   it('selects several elements with Shift and with a frame', async () => {
@@ -574,25 +578,32 @@ describe('editing elements', () => {
     click(512, 334)
     click(512, 434, { shiftKey: true })
     const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
-    const straight = within(bar()).getByRole('button', { name: 'Straight' })
-    expect(straight).toHaveAttribute('aria-pressed', 'true')
+    // Start, end and line are reached with the keyboard, one after the other.
+    within(bar()).getByRole('button', { name: 'Head at the start' }).focus()
+    await userEvent.tab()
     expect(
-      within(bar()).getByRole('button', { name: 'Elbow' }),
+      within(bar()).getByRole('button', { name: 'Head at the end' }),
+    ).toHaveFocus()
+    await userEvent.tab()
+    expect(within(bar()).getByRole('button', { name: 'Line' })).toHaveFocus()
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Line' }))
+    const popover = () => screen.getByRole('dialog', { name: 'Line' })
+    const form = () => within(popover()).getByRole('group', { name: 'Form' })
+    expect(
+      within(form()).getByRole('button', { name: 'Straight' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(form()).getByRole('button', { name: 'Elbow' }),
     ).toHaveAttribute('aria-pressed', 'false')
 
-    // Both are reached with the keyboard, right after the arrowhead.
-    within(bar()).getByRole('button', { name: 'Arrowhead' }).focus()
-    await userEvent.tab()
-    expect(straight).toHaveFocus()
-    await userEvent.tab()
-    expect(within(bar()).getByRole('button', { name: 'Elbow' })).toHaveFocus()
-
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Elbow' }))
+    await userEvent.click(within(form()).getByRole('button', { name: 'Elbow' }))
     expect((stored('l1') as LineElement).data.route).toBe('elbow')
     expect((stored('l2') as LineElement).data.route).toBe('elbow')
     expect(
-      within(bar()).getByRole('button', { name: 'Elbow' }),
+      within(form()).getByRole('button', { name: 'Elbow' }),
     ).toHaveAttribute('aria-pressed', 'true')
+    key('Escape')
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect((stored('l1') as LineElement).data.route).toBeUndefined()
@@ -607,6 +618,98 @@ describe('editing elements', () => {
         (element) => element.id !== 'l1' && element.id !== 'l2',
       ) as LineElement
     expect(drawn.data.route).toBe('elbow')
+  })
+
+  it('chooses the heads at both ends, the style and the width of selected lines in one step each', async () => {
+    await openBoard(
+      'owner',
+      line('l1', { from: { x: 0, y: 0 }, to: { x: 200, y: 0 } }),
+      line('l2', {
+        from: { x: 0, y: 100 },
+        to: { x: 200, y: 100 },
+        startHead: true,
+        startKind: 'diamond',
+      }),
+    )
+
+    click(512, 334)
+    click(512, 434, { shiftKey: true })
+    const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+    const lines = () =>
+      ['l1', 'l2'].map((id) => (stored(id) as LineElement).data)
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the start' }),
+    )
+    const heads = screen.getByRole('group', { name: 'Head at the start' })
+    // The two start differently, so nothing is marked as chosen.
+    for (const button of within(heads).getAllByRole('button')) {
+      expect(button).toHaveAttribute('aria-pressed', 'false')
+    }
+    await userEvent.click(within(heads).getByRole('button', { name: 'Circle' }))
+    expect(lines()).toMatchObject([
+      { startHead: true, startKind: 'circle' },
+      { startHead: true, startKind: 'circle' },
+    ])
+    expect(
+      within(heads).getByRole('button', { name: 'Circle' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the start' }),
+    )
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the end' }),
+    )
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Head at the end' })).getByRole(
+        'button',
+        { name: 'None' },
+      ),
+    )
+    expect(lines().map((data) => data.endHead)).toEqual([false, false])
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the end' }),
+    )
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Dotted' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Thick' }))
+    expect(lines()).toMatchObject([
+      { dash: 'dotted', width: 6 },
+      { dash: 'dotted', width: 6 },
+    ])
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Line' }))
+
+    // Each choice is one step for both lines.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines().map((data) => data.width)).toEqual([2, 2])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines().map((data) => data.dash)).toEqual([undefined, undefined])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines().map((data) => data.endHead)).toEqual([true, true])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines()).toMatchObject([
+      { startHead: false },
+      { startHead: true, startKind: 'diamond' },
+    ])
+
+    // The next arrow takes the choices made last.
+    key('Escape')
+    key('a')
+    drag({ x: 300, y: 600 }, { x: 500, y: 650 })
+    const drawn = boardServer
+      .live()
+      .find(
+        (element) => element.id !== 'l1' && element.id !== 'l2',
+      ) as LineElement
+    expect(drawn.data).toMatchObject({
+      startHead: true,
+      startKind: 'circle',
+      endHead: false,
+      dash: 'dotted',
+      width: 6,
+    })
   })
 
   it('keeps the bar further away while the selection shows its docking points', async () => {
@@ -733,7 +836,7 @@ describe('a viewer', () => {
 })
 
 describe('the menu of the board', () => {
-  it('offers an editor renaming, the background, the export and the settings', async () => {
+  it('offers an editor renaming, the background, the timer, the export and the settings', async () => {
     await openBoard('editor', note('a'))
 
     await userEvent.click(screen.getByRole('button', { name: /board menu/ }))
@@ -743,7 +846,7 @@ describe('the menu of the board', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Export as image', 'Board settings'])
+    ).toEqual(['Rename', 'Timer', 'Export as image', 'Board settings'])
     expect(
       within(menu).getByRole('menuitemradio', { name: 'Grid' }),
     ).toBeChecked()
@@ -2380,6 +2483,646 @@ describe('snapping', () => {
     )
     expect(document.querySelector('[data-element="b"]')).toBeTruthy()
     expect(guides()).toHaveLength(0)
+  })
+})
+
+describe('the board by finger', () => {
+  // Three notes in a row as in the menu tests: their middles lie at A, B and C.
+  const row = () => [
+    note('a', { x: -200 }),
+    note('b', { y: 40 }),
+    note('c', { x: 200, y: 80 }),
+  ]
+  const A = { x: 312, y: 344 }
+  const B = { x: 512, y: 384 }
+  const C = { x: 712, y: 424 }
+  const EMPTY = { x: 512, y: 200 }
+  const touch = { pointerType: 'touch' }
+  const tap = (point: { x: number; y: number }) =>
+    click(point.x, point.y, touch)
+  const said = () =>
+    document.querySelector('[data-slot="board-announcer"]')?.textContent ?? ''
+  const bar = () => screen.queryByRole('toolbar', { name: 'Selection' })
+  async function renderBoardForPage() {
+    server.on('GET', '/api/boards/b-sprint', details({ role: 'editor' }))
+    boardServer.role = 'editor'
+    const view = await renderAppAt('/b/b-sprint')
+    await screen.findByRole('application', { name: 'Board' })
+    return view
+  }
+
+  it('starts editing with two quick taps on a note', async () => {
+    await openBoard('editor', ...row())
+
+    tap(B)
+    tap(B)
+
+    expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveFocus()
+  })
+
+  it('only selects with two slow taps, or two taps on different notes', async () => {
+    vi.useFakeTimers({ toFake: ['performance'] })
+    try {
+      await openBoard('editor', ...row())
+      tap(B)
+      vi.advanceTimersByTime(400)
+      tap(B)
+      expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+
+      vi.advanceTimersByTime(400)
+      tap(A)
+      tap(C)
+      expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+      expect(said()).toMatch(/sticky note, selected/)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves the double click a browser makes of two taps to the taps', async () => {
+    await openBoard('editor', ...row())
+
+    tap(B)
+    fireEvent.doubleClick(canvas(), { clientX: A.x, clientY: A.y })
+
+    expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+  })
+
+  it('adds and takes out with taps while "Select several" is on, and ends with the selection', async () => {
+    setMediaQuery('(pointer: coarse)', true)
+    await openBoard('editor', ...row())
+    tap(A)
+    const several = () =>
+      within(bar()!).getByRole('button', { name: 'Select several' })
+
+    await userEvent.click(several())
+    expect(several()).toHaveAttribute('aria-pressed', 'true')
+    tap(B)
+    tap(C)
+    expect(said()).toMatch(/^3 elements selected/)
+    tap(B)
+    expect(said()).toMatch(/^2 elements selected/)
+
+    tap(EMPTY)
+    expect(bar()).toBeNull()
+    tap(A)
+    expect(several()).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('offers the touch buttons only where the pointer is coarse', async () => {
+    await openBoard('editor', ...row())
+    tap(B)
+
+    expect(
+      within(bar()!).queryByRole('button', { name: 'Select several' }),
+    ).toBeNull()
+    expect(
+      within(bar()!).queryByRole('button', { name: 'Edit text' }),
+    ).toBeNull()
+  })
+
+  it('edits the selected note with "Edit text"', async () => {
+    setMediaQuery('(pointer: coarse)', true)
+    await openBoard('editor', ...row())
+    tap(B)
+
+    await userEvent.click(
+      within(bar()!).getByRole('button', { name: 'Edit text' }),
+    )
+
+    expect(await screen.findByRole('textbox', { name: 'Text' })).toHaveFocus()
+  })
+
+  it('opens the menu of the board with a long press on the empty board', async () => {
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', EMPTY.x, EMPTY.y, touch)
+    const opened = await screen.findByRole('menu', { name: 'Board' })
+    pointer('pointerUp', EMPTY.x, EMPTY.y, touch)
+    await userEvent.click(
+      within(opened).getByRole('menuitem', { name: 'Select all' }),
+    )
+
+    expect(said()).toMatch(/^3 elements selected/)
+  })
+
+  it('turns on picking several from the menu of the board', async () => {
+    setMediaQuery('(pointer: coarse)', true)
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', EMPTY.x, EMPTY.y, touch)
+    const opened = await screen.findByRole('menu', { name: 'Board' })
+    pointer('pointerUp', EMPTY.x, EMPTY.y, touch)
+    await userEvent.click(
+      within(opened).getByRole('menuitem', { name: 'Select several' }),
+    )
+    tap(A)
+    tap(C)
+
+    expect(said()).toMatch(/^2 elements selected/)
+  })
+
+  it('draws a frame instead when the finger moves first', async () => {
+    await openBoard('editor', ...row())
+
+    pointer('pointerDown', 250, 250, touch)
+    pointer('pointerMove', 600, 500, touch)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    pointer('pointerUp', 600, 500, touch)
+
+    expect(screen.queryByRole('menu', { name: 'Board' })).toBeNull()
+    expect(said()).toMatch(/^2 elements selected/)
+  })
+
+  it('keeps the page from bouncing and zooming while the board is open', async () => {
+    const view = await renderBoardForPage()
+    expect(document.documentElement.style.overscrollBehavior).toBe('none')
+    const gesture = new Event('gesturestart', { cancelable: true })
+    canvas().dispatchEvent(gesture)
+    expect(gesture.defaultPrevented).toBe(true)
+
+    view.unmount()
+    expect(document.documentElement.style.overscrollBehavior).toBe('')
+  })
+
+  it('opens no menu of the board for viewers', async () => {
+    await openBoard('viewer', ...row())
+
+    pointer('pointerDown', EMPTY.x, EMPTY.y, touch)
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    pointer('pointerUp', EMPTY.x, EMPTY.y, touch)
+
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('resizes from a handle a finger misses by 18 px, without a jump', async () => {
+    withoutSnapping()
+    await openBoard('editor', note('n', { w: 100, h: 100 }))
+    tap({ x: 512, y: 384 })
+    // The note runs from 462, 334 to 562, 434: its corner handle lies at 562, 434.
+    const from = { x: 575, y: 446 }
+
+    pointer('pointerDown', from.x, from.y, touch)
+    pointer('pointerMove', from.x + 20, from.y + 10, touch)
+    pointer('pointerMove', from.x + 40, from.y + 20, touch)
+    pointer('pointerUp', from.x + 40, from.y + 20, touch)
+
+    expect(stored('n')?.data).toMatchObject({ x: 0, y: 0, w: 140, h: 120 })
+  })
+
+  it('reaches a handle only within the reach of a mouse for a mouse', async () => {
+    withoutSnapping()
+    await openBoard('editor', note('n', { w: 100, h: 100 }))
+    click(512, 384)
+
+    drag({ x: 575, y: 446 }, { x: 615, y: 466 })
+
+    expect(stored('n')?.data).toMatchObject({ w: 100, h: 100 })
+  })
+})
+
+describe('the board timer', () => {
+  const island = () =>
+    document.querySelector<HTMLElement>('[data-slot="timer-island"]')
+  const said = () =>
+    document.querySelector<HTMLElement>('[data-slot="board-announcer"]')!
+  const timer = (state: 'running' | 'paused' | 'ended', left = 245_000) => ({
+    run: 'r1',
+    state,
+    durationMs: 300_000,
+    endsAt: state === 'paused' ? null : Date.now() + left,
+    remainingMs: left,
+    startedBy: { accountId: 'grace', name: 'Grace' },
+  })
+
+  async function openMenu() {
+    await userEvent.click(screen.getByRole('button', { name: /board menu/ }))
+    return screen.findByRole('menu')
+  }
+
+  it('is started by an editor with a preset and shown with its controls', async () => {
+    await openBoard('editor', note('a'))
+    expect(island()).toBeNull()
+
+    await userEvent.click(
+      within(await openMenu()).getByRole('menuitem', { name: 'Timer' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Timer' })
+    await userEvent.click(within(dialog).getByRole('button', { name: '5 min' }))
+
+    await waitFor(() => expect(island()).not.toBeNull())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(boardServer.last.sentOf('timer')[0]).toMatchObject({
+      action: 'start',
+      seconds: 300,
+    })
+    const group = screen.getByRole('group', { name: 'Board timer' })
+    expect(group).toHaveTextContent('5:00')
+    expect(group).toHaveTextContent(ADA.name)
+    for (const name of ['Pause', '+1 min', 'Stop', 'End sound']) {
+      expect(within(group).getByRole('button', { name })).toBeInTheDocument()
+    }
+    // While there is a timer, the menu does not offer another.
+    expect(
+      within(await openMenu()).queryByRole('menuitem', { name: 'Timer' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('starts with a time of one’s own and checks it', async () => {
+    await openBoard('editor', note('a'))
+    await userEvent.click(
+      within(await openMenu()).getByRole('menuitem', { name: 'Timer' }),
+    )
+    const dialog = await screen.findByRole('dialog', { name: 'Timer' })
+    const minutes = within(dialog).getByRole('spinbutton', { name: 'Minutes' })
+    const seconds = within(dialog).getByRole('spinbutton', { name: 'Seconds' })
+
+    await userEvent.clear(minutes)
+    await userEvent.type(minutes, '0')
+    await userEvent.clear(seconds)
+    await userEvent.type(seconds, '3')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }))
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(
+      'from 5 seconds to 3 hours',
+    )
+    expect(boardServer.last.sentOf('timer')).toHaveLength(0)
+
+    await userEvent.clear(minutes)
+    await userEvent.type(minutes, '2')
+    await userEvent.clear(seconds)
+    await userEvent.type(seconds, '30')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Start' }))
+
+    await waitFor(() => expect(island()).toHaveTextContent('2:30'))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /board menu/ })).toHaveFocus(),
+    )
+  })
+
+  it('is controlled on its island', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    expect(group).toHaveTextContent('4:05')
+    expect(group).toHaveTextContent('Grace')
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Pause' }))
+    await waitFor(() =>
+      expect(island()).toHaveAttribute('data-state', 'paused'),
+    )
+    expect(group).toHaveTextContent('Paused')
+
+    await userEvent.click(within(group).getByRole('button', { name: '+1 min' }))
+    await waitFor(() => expect(group).toHaveTextContent('5:05'))
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Resume' }))
+    await waitFor(() =>
+      expect(island()).toHaveAttribute('data-state', 'running'),
+    )
+
+    await userEvent.click(within(group).getByRole('button', { name: 'Stop' }))
+    await waitFor(() => expect(island()).toBeNull())
+  })
+
+  it('is seen by a viewer without its controls', async () => {
+    boardServer.timer = timer('paused', 65_000)
+    await openBoard('viewer', note('a'))
+
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    expect(group).toHaveTextContent('1:05')
+    expect(
+      within(group)
+        .getAllByRole('button')
+        .map((b) => b.ariaLabel ?? b.textContent),
+    ).toEqual(['End sound'])
+    expect(
+      within(await openMenu()).queryByRole('menuitem', { name: 'Timer' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('says "Time\'s up" once at the end, without pulsing for reduced motion', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    await screen.findByRole('group', { name: 'Board timer' })
+
+    act(() => boardServer.endTimer())
+
+    await waitFor(() => expect(island()).toHaveAttribute('data-state', 'ended'))
+    expect(island()).toHaveTextContent("Time's up")
+    expect(said()).toHaveTextContent("Time's up")
+    const time = island()!.querySelector('[data-slot="timer-time"]')!
+    // The pulse is only for those who did not ask for reduced motion.
+    expect(time.className).toContain('motion-safe:animate-pulse')
+    expect(time.className).not.toMatch(/(^|\s)animate-pulse/)
+    // Nothing to pause any more, but a minute can still be added.
+    expect(
+      within(island()!).queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(island()!).getByRole('button', { name: '+1 min' }),
+    ).toBeInTheDocument()
+  })
+
+  it('mutes the end sound for this person', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    const sound = within(group).getByRole('button', { name: 'End sound' })
+    expect(sound).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(sound)
+
+    expect(sound).toHaveAttribute('aria-pressed', 'false')
+    expect(localStorage.getItem('boardcraft.timerSound')).toBe('off')
+  })
+
+  it('puts a message about the timer below it', async () => {
+    await openBoard('editor', note('a'))
+    act(() => boardServer.setTimer(timer('running')))
+    const group = await screen.findByRole('group', { name: 'Board timer' })
+    expect(island()!.className).toContain('top-[4.25rem]')
+
+    // Without a connection, a command is not kept for later.
+    act(() => boardServer.cut())
+    await userEvent.click(within(group).getByRole('button', { name: 'Pause' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('when the board is connected')
+    expect(alert.className).toContain('top-[7.75rem]')
+    await userEvent.click(
+      within(alert).getByRole('button', { name: 'Dismiss' }),
+    )
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('icons', () => {
+  const PATHS: Record<string, string> = {
+    server: 'M1,1H23V23H1Z',
+    'lightbulb-outline': 'M12,2A7,7 0 0,1 19,9Z',
+    'weather-sunny': 'M3,3Z',
+  }
+
+  beforeEach(() => {
+    forgetIcons()
+    forgetIconIndex()
+    server.on('GET', `${ICON_BASE}index.json`, {
+      categories: ['Weather', 'Device / Tech'],
+      icons: [
+        ['lightbulb-outline', ['idea'], []],
+        ['server', ['host'], [1]],
+        ['weather-sunny', ['sun'], [0]],
+      ],
+    })
+    for (const [name, path] of Object.entries(PATHS)) {
+      server.on(
+        'GET',
+        `${ICON_BASE}${name}.svg`,
+        () =>
+          new Response(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${path}" /></svg>`,
+          ),
+      )
+    }
+  })
+
+  const picker = () => screen.getByRole('group', { name: 'Icon' })
+  const search = () =>
+    within(picker()).getByRole('combobox', { name: 'Search icons' })
+  const list = () => within(picker()).getByRole('listbox', { name: 'Icons' })
+  const option = (name: string) => within(list()).getByRole('option', { name })
+  const shown = () =>
+    within(list())
+      .getAllByRole('option')
+      .map((element) => element.getAttribute('aria-label'))
+  const drawn = (id: string) =>
+    document.querySelector(`[data-element="${id}"] svg path`)
+
+  it('opens the picker with I, searches it, and places the chosen icon with a click', async () => {
+    withoutSnapping()
+    await openBoard()
+
+    key('i')
+    expect(tool('Icon')).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(search()).toHaveFocus())
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.type(search(), 'host')
+    expect(shown()).toEqual(['server'])
+
+    await userEvent.click(option('server'))
+    expect(option('server')).toHaveAttribute('aria-selected', 'true')
+    click(CENTER.x, CENTER.y)
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'icon',
+          data: { x: -24, y: -24, w: 48, h: 48, icon: 'server', color: 'ink' },
+        },
+      ]),
+    )
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    const id = boardServer.live()[0].id
+    await waitFor(() => expect(drawn(id)).toHaveAttribute('d', PATHS.server))
+    expect(drawn(id)).toHaveAttribute('fill', '#111827')
+  })
+
+  it('finds icons by category and says when nothing is found', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.type(search(), 'weather')
+    expect(shown()).toEqual(['weather sunny'])
+
+    await userEvent.clear(search())
+    await userEvent.type(search(), 'zebra')
+    expect(within(picker()).getByText('No icon found')).toBeInTheDocument()
+    expect(boardServer.live()).toEqual([])
+  })
+
+  it('shows the icons of a category', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    await userEvent.selectOptions(
+      within(picker()).getByRole('combobox', { name: 'Category' }),
+      'Device / Tech',
+    )
+    expect(shown()).toEqual(['server'])
+  })
+
+  it('works with the keyboard and gives the focus back to the tool on Escape', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    await waitFor(() => expect(search()).toHaveFocus())
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(search()).toHaveAttribute(
+      'aria-activedescendant',
+      option('server').id,
+    )
+    await userEvent.keyboard('{Enter}')
+    expect(option('server')).toHaveAttribute('aria-selected', 'true')
+
+    await userEvent.keyboard('{Escape}')
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+    expect(tool('Icon')).toHaveFocus()
+  })
+
+  it('places the next icon in the colour chosen in the picker, remembers it and the icons used last', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+
+    await userEvent.click(
+      within(
+        within(picker()).getByRole('radiogroup', {
+          name: 'Colour of the icon',
+        }),
+      ).getByRole('radio', { name: 'Blue' }),
+    )
+    await userEvent.click(option('server'))
+    click(CENTER.x, CENTER.y)
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        { type: 'icon', data: { icon: 'server', color: 'blue' } },
+      ]),
+    )
+
+    key('i')
+    await screen.findByText('Recent')
+    expect(shown()).toEqual([
+      'server',
+      'lightbulb outline',
+      'server',
+      'weather sunny',
+    ])
+    expect(
+      within(picker()).getByRole('radio', { name: 'Blue' }),
+    ).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('places an icon where it is dragged from the picker', async () => {
+    withoutSnapping()
+    await openBoard()
+    key('i')
+    const sunny = await screen.findByRole('option', { name: 'weather sunny' })
+
+    fireEvent.pointerDown(sunny, { clientX: 500, clientY: 700, pointerId: 1 })
+    fireEvent.pointerMove(sunny, { clientX: 520, clientY: 500, pointerId: 1 })
+    expect(document.querySelector('[data-slot="drag-ghost"]')).not.toBeNull()
+    fireEvent.pointerUp(sunny, { clientX: 712, clientY: 284, pointerId: 1 })
+
+    await waitFor(() =>
+      expect(boardServer.live()).toMatchObject([
+        {
+          type: 'icon',
+          data: { icon: 'weather-sunny', x: 176, y: -124 },
+        },
+      ]),
+    )
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does nothing on a click before an icon is chosen', async () => {
+    await openBoard()
+    key('i')
+    await screen.findByRole('option', { name: 'server' })
+    click(CENTER.x, CENTER.y)
+    expect(boardServer.live()).toEqual([])
+  })
+
+  it('is not offered to a viewer', async () => {
+    await openBoard('viewer')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).queryByRole(
+        'button',
+        { name: 'Icon' },
+      ),
+    ).not.toBeInTheDocument()
+    key('i')
+    expect(
+      screen.queryByRole('group', { name: 'Icon' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('draws an icon it does not know as a placeholder and keeps it', async () => {
+    await openBoard('owner', icon('i', { icon: 'no-such-icon', color: 'red' }))
+    await waitFor(() => expect(drawn('i')?.getAttribute('d')).toBeTruthy())
+    expect(drawn('i')).toHaveAttribute('fill', '#dc2626')
+    expect(stored('i')?.data).toMatchObject({ icon: 'no-such-icon' })
+  })
+
+  it('opens no text field on an icon', async () => {
+    await openBoard('owner', icon('i', { x: 0, y: 0, w: 100, h: 100 }))
+    click(CENTER.x, CENTER.y)
+    key('Enter')
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('colours the selected icons from their own palette, in one step', async () => {
+    await openBoard(
+      'owner',
+      icon('a', { x: 0, y: 0, w: 100, h: 100, color: 'purple' }),
+      icon('b', { x: 200, y: 0, color: 'green' }),
+    )
+    key('a', { ctrlKey: true })
+    const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Colour' }))
+    const palette = screen.getByRole('dialog', { name: 'Colour of the icon' })
+    expect(within(palette).getAllByRole('radio')).toHaveLength(15)
+    // Two colours: none is marked.
+    expect(
+      within(palette).queryByRole('radio', { checked: true }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(palette).queryByRole('radio', { name: 'No fill' }),
+    ).not.toBeInTheDocument()
+    expect(within(palette).queryByRole('slider')).not.toBeInTheDocument()
+
+    await userEvent.click(within(palette).getByRole('radio', { name: 'Teal' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'teal' })
+    expect(stored('b')?.data).toMatchObject({ color: 'teal' })
+    expect(
+      within(palette).getByRole('radio', { name: 'Teal' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    // The palette stays open after a choice.
+    expect(
+      screen.getByRole('dialog', { name: 'Colour of the icon' }),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'purple' })
+    expect(stored('b')?.data).toMatchObject({ color: 'green' })
+  })
+
+  it('offers the seven ink colours for icons together with an arrow', async () => {
+    await openBoard(
+      'owner',
+      icon('a', { x: 0, y: 0, w: 100, h: 100 }),
+      line('l', { from: { x: 0, y: 200 }, to: { x: 100, y: 200 } }),
+    )
+    key('a', { ctrlKey: true })
+    await userEvent.click(
+      within(screen.getByRole('toolbar', { name: 'Selection' })).getByRole(
+        'button',
+        { name: 'Colour' },
+      ),
+    )
+    expect(await screen.findAllByRole('menuitem')).toHaveLength(7)
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Green' }))
+    expect(stored('a')?.data).toMatchObject({ color: 'green' })
+    expect(stored('l')?.data).toMatchObject({ color: 'green' })
   })
 })
 

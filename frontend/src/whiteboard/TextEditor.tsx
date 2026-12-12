@@ -6,9 +6,9 @@ import { textLayout } from './geometry'
 import {
   INK_COLORS,
   TEXT_COLOR,
-  isBox,
+  hasText,
   shapeTextColor,
-  type BoxElement,
+  type TextBoxElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
@@ -19,7 +19,7 @@ import { FONT_FAMILY, LINE_HEIGHT } from './text'
 export function TextEditor({ onDone }: { onDone: () => void }) {
   const { store } = useBoard()
   const element = store.editing !== null ? store.get(store.editing) : undefined
-  if (element === undefined || !isBox(element)) {
+  if (element === undefined || !hasText(element)) {
     return null
   }
   return <Field key={element.id} element={element} onDone={onDone} />
@@ -29,7 +29,7 @@ function Field({
   element,
   onDone,
 }: {
-  element: BoxElement
+  element: TextBoxElement
   onDone: () => void
 }) {
   const { store } = useBoard()

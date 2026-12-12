@@ -18,7 +18,7 @@ The page of a board SHALL show the canvas across the whole window, without the s
 - **THEN** the islands are translucent or opaque like every other floating surface
 
 ### Requirement: Board island
-The island at the top left SHALL show the logo as the way back to the overview, and the board's name with a menu: rename, background, export as image, board settings. For editors it SHALL also show the "Snapping" button. What needs a role SHALL only be offered to that role.
+The island at the top left SHALL show the logo as the way back to the overview, and the board's name with a menu: rename, background, timer, export as image, board settings. For editors it SHALL also show the "Snapping" button. What needs a role SHALL only be offered to that role.
 
 #### Scenario: Back to the overview
 - **WHEN** a user activates the logo
@@ -26,7 +26,7 @@ The island at the top left SHALL show the logo as the way back to the overview, 
 
 #### Scenario: Menu of the board
 - **WHEN** an editor opens the menu at the board's name
-- **THEN** it offers "Rename", the background, "Export as image" and "Board settings"; a viewer is offered the export and the board settings
+- **THEN** it offers "Rename", the background, "Timer", "Export as image" and "Board settings"; a viewer is offered the export and the board settings
 
 #### Scenario: Snapping button beside the name
 - **WHEN** an editor opens a board with a long name on a phone-sized screen
@@ -44,22 +44,26 @@ The island at the top right SHALL show who is on the board and a "Share" button 
 - **THEN** the island shows "Reconnecting…" until it is back
 
 ### Requirement: Toolbar
-One floating toolbar SHALL offer the tools select, move the view, sticky note, shape, text, pen and arrow, each with an icon, a name and a key. It lies at the bottom centre, and the user SHALL be able to drag it to another edge of the window, where it snaps into place; the choice is kept on the device. Viewers get select and move the view only.
+One floating toolbar SHALL offer the tools select, move the view, sticky note, shape, text, pen, arrow and icon, each with an icon, a name and a key. It lies at the bottom centre, and the user SHALL be able to drag it to another edge of the window, where it snaps into place; the choice is kept on the device. Viewers get select and move the view only.
 
 #### Scenario: Choosing a tool
 - **WHEN** a user activates a tool or presses its key
 - **THEN** it is marked as chosen and the pointer on the board acts accordingly
+
+#### Scenario: Icon tool
+- **WHEN** an editor presses `I`
+- **THEN** the tool "Icon" is marked as chosen and its picker opens
 
 #### Scenario: Moving the toolbar
 - **WHEN** a user drags the toolbar towards the left edge and lets go
 - **THEN** it snaps to the left edge, upright, and is there again after reloading
 
 #### Scenario: After placing an element
-- **WHEN** a sticky note, a shape, a text or an arrow has been placed
+- **WHEN** a sticky note, a shape, a text, an arrow or an icon has been placed
 - **THEN** the select tool is chosen again; the pen stays chosen
 
 ### Requirement: Flyouts instead of a second toolbar
-Choosing the sticky-note tool or the shape tool SHALL open a small flyout next to the toolbar with the colours or the shapes. An element is placed with a click on the board or dragged from the flyout onto the board.
+Choosing the sticky-note tool, the shape tool or the icon tool SHALL open a small flyout next to the toolbar with the colours, the shapes or the icon picker. An element is placed with a click on the board or dragged from the flyout onto the board.
 
 #### Scenario: Choosing a colour
 - **WHEN** a user chooses the sticky-note tool
@@ -68,6 +72,10 @@ Choosing the sticky-note tool or the shape tool SHALL open a small flyout next t
 #### Scenario: Dragging from the flyout
 - **WHEN** a user drags a shape from the flyout onto the board
 - **THEN** the shape is placed where it is dropped
+
+#### Scenario: Dragging an icon from the picker
+- **WHEN** a user drags an icon from the picker onto the board
+- **THEN** the icon is placed in the picker's colour where it is dropped, and the picker closes
 
 ### Requirement: Bar at the selection
 While elements are selected and not being moved, a small bar next to the selection SHALL offer colour, duplicate, bring to front, send to back and delete. Where it applies to what is selected it SHALL also offer the arrowhead of a line, the form of a line (straight or elbow) and the size of a text; the fill and the opacity of shapes are chosen in their palette under colour. The bar SHALL not cover the markers of the docking points of the selection.
@@ -120,6 +128,18 @@ On a narrow screen the islands SHALL stay inside the window and leave the canvas
 #### Scenario: Lost connection on a phone
 - **WHEN** the connection is lost on a phone-sized screen
 - **THEN** a sign with the name "Reconnecting…" takes the place of the words and covers no island
+
+#### Scenario: Phone in landscape
+- **WHEN** a board is opened on a phone held in landscape, with a window less than 400 px high
+- **THEN** no island reaches beyond the window, none covers another, and the toolbar with its flyout fits the height
+
+#### Scenario: Turning the device
+- **WHEN** a user turns a phone or tablet from portrait to landscape while a board is open
+- **THEN** the islands take their places for the new size and the point at the centre of the view stays at the centre
+
+#### Scenario: On-screen keyboard open
+- **WHEN** the on-screen keyboard is open while text on the board is edited
+- **THEN** no island lies behind the keyboard and none covers the edited element
 
 ### Requirement: Palette of a shape
 When only shapes are selected, "Colour" in the bar at the selection SHALL open a palette with "No fill" and the 15 colours of shapes, and under it a slider for the opacity of the background. Each field SHALL show the background and the outline of its colour and have a name; the colour of the selection SHALL be marked. The palette SHALL stay open after a choice and close with Escape or a click elsewhere.
@@ -221,3 +241,112 @@ For editors, a right click on an element, a long press on a touch screen, or the
 #### Scenario: Viewer
 - **WHEN** a viewer right-clicks an element
 - **THEN** no menu opens
+
+### Requirement: Touch actions in the bar at the selection
+On a device whose main pointer is coarse, the bar at the selection SHALL also offer "Select several" as a switch that shows whether it is on, and "Edit text" when exactly one sticky note, shape or text is selected.
+
+#### Scenario: Edit text on a phone
+- **WHEN** an editor selects a single sticky note on a phone and activates "Edit text"
+- **THEN** the note's text is being edited and the on-screen keyboard opens
+
+#### Scenario: Switch state
+- **WHEN** an editor turns on "Select several"
+- **THEN** the switch is shown as on and is announced as pressed
+
+#### Scenario: Desktop
+- **WHEN** an editor selects a note with a mouse on a desktop
+- **THEN** the bar offers neither "Select several" nor "Edit text"
+
+### Requirement: Timer island
+While the board has a timer, an island at the top right, below the people island, SHALL show its remaining time as minutes and seconds, whether it runs, is paused or has ended, who started it, and the button that mutes the end sound. For editors and the owner it SHALL also offer pause or resume, "+1 min" and "Stop". Without a timer the island SHALL not be shown.
+
+#### Scenario: Running timer
+- **WHEN** an editor has a board open while a timer started by Anna runs
+- **THEN** the island shows the remaining time, "Anna", "Pause", "+1 min", "Stop" and the sound button
+
+#### Scenario: Paused timer
+- **WHEN** the timer is paused
+- **THEN** the island marks the time as paused and offers "Resume" instead of "Pause"
+
+#### Scenario: Screen readers
+- **WHEN** a person who uses a screen reader is on a board whose timer runs out
+- **THEN** "Time's up" is announced once, and the running seconds are not announced
+
+#### Scenario: Timer and an error message
+- **WHEN** a timer is shown and the board shows an error message at the top
+- **THEN** the message lies below the timer island and neither covers the other
+
+#### Scenario: Timer on a phone
+- **WHEN** a board with a timer is opened on a phone-sized screen
+- **THEN** the timer island lies below the islands at the top, stays inside the window and covers no other island
+
+### Requirement: Starting a timer from the board menu
+"Timer" in the board menu SHALL open a small dialog with the presets 1, 3, 5 and 10 minutes and a field for minutes and seconds. Choosing a preset or confirming the field SHALL start the timer and close the dialog. While a timer exists, "Timer" SHALL not be offered.
+
+#### Scenario: Dialog
+- **WHEN** an editor chooses "Timer" in the board menu
+- **THEN** a dialog offers "1 min", "3 min", "5 min", "10 min" and a field for a chosen time, and the focus returns to the menu button when it closes
+
+#### Scenario: Timer already there
+- **WHEN** an editor opens the board menu while a timer runs or has ended
+- **THEN** "Timer" is not offered, and the timer is controlled on its island
+
+### Requirement: Icon picker
+Choosing the icon tool SHALL open a picker next to the toolbar with a search field, the icons used last on the device, the categories of the icon set, and a row with the 15 colours of icons for the next icon. Every icon in it SHALL have its name as its label. Brand logos and deprecated icons SHALL not be offered. The chosen colour and the last icons SHALL be kept on the device.
+
+#### Scenario: Colour for the next icon
+- **WHEN** an editor chooses "Blue" in the colour row of the picker and then places an icon
+- **THEN** the icon is blue, and the picker offers blue again after a reload
+
+#### Scenario: Recently used
+- **WHEN** an editor has placed a "server" icon and opens the picker again
+- **THEN** "server" is the first of the icons used last
+
+#### Scenario: Picker with the keyboard
+- **WHEN** an editor opens the picker with the key `I`
+- **THEN** the search field has the focus, the arrow keys move through the icons, Enter chooses the marked icon for placing, and Escape closes the picker and gives the focus back to the toolbar
+
+#### Scenario: Picker on a phone
+- **WHEN** an editor opens the picker on a phone-sized screen
+- **THEN** the picker lies inside the window, covers no island, and its icons can be hit with a finger
+
+#### Scenario: Viewer
+- **WHEN** a viewer opens a board
+- **THEN** the icon tool is not offered
+
+### Requirement: Searching icons
+The search of the icon picker SHALL find icons by name, by alias and by category, and SHALL show results while typing.
+
+#### Scenario: Searching
+- **WHEN** an editor chooses the icon tool and types "bulb"
+- **THEN** the picker shows the lightbulb icons, each with its name, while the search field keeps the focus
+
+#### Scenario: Searching by category
+- **WHEN** an editor types "weather"
+- **THEN** the icons of the category "Weather" are shown, even those whose name does not contain the word
+
+#### Scenario: Nothing found
+- **WHEN** an editor types a word no icon matches
+- **THEN** the picker says that nothing was found and the board is not changed
+
+### Requirement: Picker loaded on demand
+The icon picker, its search and the list of icons SHALL be loaded only when the icon tool is chosen for the first time, and SHALL come from the app itself.
+
+#### Scenario: First opening
+- **WHEN** a board is opened and the icon tool has not been chosen yet
+- **THEN** neither the picker nor the list of icons has been loaded
+
+### Requirement: Palette of an icon
+When only icons are selected, "Colour" in the bar at the selection SHALL open a palette with the 15 colours of icons, without "No fill" and without an opacity slider. Each field SHALL show the colour an icon is drawn in and have a name, and the colour of the selection SHALL be marked. It SHALL behave like the palette of a shape towards keyboard, Escape and narrow screens. Icons selected with other elements SHALL get the colours offered for that mix without them.
+
+#### Scenario: Opening the palette for an icon
+- **WHEN** an editor selects a purple icon and activates "Colour"
+- **THEN** a palette with 15 named colours opens, "Purple" is marked, and neither "No fill" nor a slider is offered
+
+#### Scenario: Several icons
+- **WHEN** an editor selects three icons in different colours and chooses "Red"
+- **THEN** all three become red in one step
+
+#### Scenario: Icons with an arrow
+- **WHEN** an editor selects an icon and an arrow and activates "Colour"
+- **THEN** the seven colours for lines, strokes and text are offered

@@ -46,7 +46,12 @@ final class ElementCheck {
 
     private static final Set<String> SIDES = Set.of("top", "right", "bottom", "left");
 
-    private static final Set<String> ROUTES = Set.of("straight", "elbow");
+    private static final Set<String> ROUTES = Set.of("straight", "elbow", "curved");
+
+    /** What can sit at an end of a line; arrow is the filled triangle lines always had. */
+    private static final Set<String> HEAD_KINDS = Set.of("arrow", "open", "circle", "diamond", "bar", "crowfoot");
+
+    private static final Set<String> DASHES = Set.of("solid", "dashed", "dotted");
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -79,6 +84,7 @@ final class ElementCheck {
             case "text" -> text(data);
             case "pen" -> pen(data);
             case "line" -> line(data);
+            case "icon" -> icon(data);
             case "image" -> image(data);
             default -> throw invalid();
         };
@@ -129,6 +135,24 @@ final class ElementCheck {
             throw invalid();
         }
         return percent;
+    }
+
+    /** An icon of the shipped set in one of the shape colours, always square: its height is its width. */
+    private static ObjectNode icon(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        double side = size(data.get("w"));
+        size(data.get("h"));
+        clean.put("w", side);
+        clean.put("h", side);
+        String name = string(data.get("icon"), IconNames.MAX_LENGTH);
+        if (!IconNames.contains(name)) {
+            throw invalid();
+        }
+        clean.put("icon", name);
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
     }
 
     /** A picture: its box, the uploaded image it shows and the name of the file it came from. */
@@ -182,9 +206,16 @@ final class ElementCheck {
         clean.put("width", strokeWidth(data.get("width")));
         clean.put("startHead", bool(data.get("startHead")));
         clean.put("endHead", bool(data.get("endHead")));
-        JsonNode route = data.get("route");
-        clean.put("route", route == null || route.isNull() ? "straight" : oneOf(route, ROUTES));
+        // Lines from before forms, kinds of heads and styles are straight, solid and have arrows.
+        clean.put("route", oneOrDefault(data.get("route"), ROUTES, "straight"));
+        clean.put("startKind", oneOrDefault(data.get("startKind"), HEAD_KINDS, "arrow"));
+        clean.put("endKind", oneOrDefault(data.get("endKind"), HEAD_KINDS, "arrow"));
+        clean.put("dash", oneOrDefault(data.get("dash"), DASHES, "solid"));
         return clean;
+    }
+
+    private static String oneOrDefault(JsonNode node, Set<String> allowed, String missing) {
+        return node == null || node.isNull() ? missing : oneOf(node, allowed);
     }
 
     /**

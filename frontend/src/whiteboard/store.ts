@@ -12,6 +12,10 @@
 
 import type { Role } from '@/lib/api'
 
+import type { Countdown } from '@/timer/countdown'
+import { endSound, readTimerSound, storeTimerSound } from '@/timer/endSound'
+import { ServerClock } from '@/timer/serverClock'
+
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
   inOrder,
@@ -19,12 +23,18 @@ import {
   type Background,
   type BoardElement,
   type NoteColor,
-  type LineRoute,
   type Reaction,
   type Reactor,
+  type ShapeColor,
   type ShapeKind,
 } from './model'
-import { readLineRoute, storeLineRoute } from './lineRoute'
+import { readLineStyle, storeLineStyle, type LineStyle } from './lineStyle'
+import {
+  readIconChoice,
+  storeIconChoice,
+  withRecent,
+  type IconChoice,
+} from './iconChoice'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import {
   readSnapping,
@@ -34,7 +44,7 @@ import {
 } from './snapping'
 
 export type Tool =
-  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow'
+  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow' | 'icon'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -68,6 +78,16 @@ export type Status =
   /** The board is not there for this person any more. */
   | 'gone'
   | 'signed-out'
+
+/** The countdown of the whole board, and who started it. */
+export interface BoardTimer extends Countdown {
+  startedBy: { accountId: string | null; name: string }
+}
+
+/** What makes the end of a countdown heard. */
+export interface Sound {
+  play(): boolean
+}
 
 /** What a step did to one element. Null stands for "not there". */
 export interface ElementChange {
@@ -143,10 +163,14 @@ export class BoardStore {
   tool: Tool = 'select'
   noteColor: NoteColor = 'yellow'
   shapeKind: ShapeKind = 'rectangle'
-  /** The form of the next line, as the person chose it last on this device. */
-  lineRoute: LineRoute = readLineRoute()
+  /** The heads, style, width and form of the next line, as the person chose them last on this device. */
+  lineStyle: LineStyle = readLineStyle()
   /** The colour and width of the next stroke, as the person chose them last on this device. */
   penStyle: PenStyle = readPenStyle()
+  /** The icon the next click places, chosen in the picker; null before a choice. */
+  iconName: string | null = null
+  /** The colour of the next icon and the icons used last, as the device remembers them. */
+  iconChoice: IconChoice = readIconChoice()
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
@@ -157,6 +181,10 @@ export class BoardStore {
   busy = false
   /** Where the menu of the selection is open, in pixels of the window, or null while it is closed. */
   menuAt: Point | null = null
+  /** Which menu is open there: the one of the selection, or the one of the empty board. */
+  menuKind: 'selection' | 'board' = 'selection'
+  /** Whether a tap adds an element to the selection or takes it out, as Shift does: for fingers without a keyboard. */
+  multiSelect = false
   /** The element the keys have reached on the board, one at a time with Tab, or null. */
   keyboardFocus: string | null = null
   /** The last thing to be said to people who use a screen reader, and how often something was said. */
@@ -174,6 +202,19 @@ export class BoardStore {
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
+  /** The board's countdown, as the server sent it last, or null. */
+  timer: BoardTimer | null = null
+  /** The server's clock, which every countdown is counted against. */
+  readonly clock = new ServerClock()
+  /** Whether the end of a countdown is heard here, as the person chose on this device. */
+  timerSound = readTimerSound()
+  /** Something to tell about the timer, such as a start that was refused, or null. */
+  timerNotice: string | null = null
+  sound: Sound = endSound
+  /** The run of the timer that was seen running here: only its end is heard. */
+  private timerSeenRunning: string | null = null
+  /** The run whose end was signalled here. */
+  private timerEndSignalled: string | null = null
 
   listener: ChangeListener | null = null
 
@@ -655,8 +696,20 @@ export class BoardStore {
       return
     }
     this.selection = next
+    if (next.length === 0) {
+      // Picking several ends with the selection.
+      this.multiSelect = false
+    }
     this.listener?.selected(next)
     this.notify()
+  }
+
+  setMultiSelect(on: boolean) {
+    const next = on && this.canEdit
+    if (this.multiSelect !== next) {
+      this.multiSelect = next
+      this.notify()
+    }
   }
 
   /** Moves the focus of the keys to an element, or takes it off the elements (null). */
@@ -666,6 +719,51 @@ export class BoardStore {
       this.keyboardFocus = next
       this.notify()
     }
+  }
+
+  // ---- The board's timer ----------------------------------------------------------
+
+  /** The server sent the board's timer. */
+  setTimer(timer: BoardTimer | null) {
+    this.timer = timer
+    if (timer !== null && timer.state !== 'ended') {
+      this.timerSeenRunning = timer.run
+      // After "+1 min" on its end, it may end once more.
+      if (this.timerEndSignalled === timer.run) {
+        this.timerEndSignalled = null
+      }
+    }
+    if (timer?.state === 'ended') {
+      this.timerEnded(timer.run)
+    }
+    this.notify()
+  }
+
+  /**
+   * The timer ran out: by this browser's own count or by the server's word,
+   * whichever comes first. The end is signalled once, and only where the timer
+   * was seen running: who comes after the end sees it without hearing it.
+   */
+  timerEnded(run: string) {
+    if (this.timerSeenRunning !== run || this.timerEndSignalled === run) {
+      return
+    }
+    this.timerEndSignalled = run
+    if (this.timerSound) {
+      this.sound.play()
+    }
+    this.announce("Time's up")
+  }
+
+  setTimerSound(on: boolean) {
+    this.timerSound = on
+    storeTimerSound(on)
+    this.notify()
+  }
+
+  setTimerNotice(notice: string | null) {
+    this.timerNotice = notice
+    this.notify()
   }
 
   /** Says something to people who use a screen reader, even what was said before. */
@@ -699,9 +797,30 @@ export class BoardStore {
     this.notify()
   }
 
-  setLineRoute(route: LineRoute) {
-    this.lineRoute = route
-    storeLineRoute(route)
+  setIconName(name: string | null) {
+    this.iconName = name
+    this.notify()
+  }
+
+  setIconColor(color: ShapeColor) {
+    this.iconChoice = { ...this.iconChoice, color }
+    storeIconChoice(this.iconChoice)
+    this.notify()
+  }
+
+  /** An icon was placed: it goes first among the recent ones. */
+  usedIcon(name: string) {
+    this.iconChoice = {
+      ...this.iconChoice,
+      recent: withRecent(this.iconChoice.recent, name),
+    }
+    storeIconChoice(this.iconChoice)
+    this.notify()
+  }
+
+  setLineStyle(change: Partial<LineStyle>) {
+    this.lineStyle = { ...this.lineStyle, ...change }
+    storeLineStyle(this.lineStyle)
     this.notify()
   }
 
@@ -762,8 +881,9 @@ export class BoardStore {
   }
 
   /** A gesture with the pointer is under way: the bar at the selection steps aside. */
-  openMenu(at: Point) {
+  openMenu(at: Point, kind: 'selection' | 'board' = 'selection') {
     this.menuAt = at
+    this.menuKind = kind
     this.notify()
   }
 

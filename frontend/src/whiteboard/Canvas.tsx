@@ -17,6 +17,7 @@ import {
   newShape,
   newText,
   placedAt,
+  placeIcon,
   placeNote,
   placeShape,
 } from './actions'
@@ -50,9 +51,9 @@ import {
   type Scene,
 } from './geometry'
 import {
+  hasText,
   inOrder,
   isAttachable,
-  isBox,
   MIN_SIZE,
   newId,
   PEN_WIDTHS,
@@ -88,11 +89,16 @@ type Handle = (typeof HANDLES)[number]
 
 /** How close, in pixels of the screen, the pointer has to be to something to hit it. */
 const HANDLE_REACH = 9
+/** The same for a finger, which covers more than it hits: half of a 44 px target. */
+const FINGER_REACH = 22
 const HIT_TOLERANCE = 6
 /** A pointer that moved less than this was not dragged. */
 const DRAG_THRESHOLD = 4
 /** How long a finger holds still on an element before the menu of the selection opens, in milliseconds. */
 const LONG_PRESS = 500
+/** Two taps on the same element at most this far apart in time and space are a double tap. */
+const DOUBLE_TAP_TIME = 300
+const DOUBLE_TAP_DISTANCE = 24
 const MAX_PEN_POINTS = 5_000
 
 const HANDLE_CURSOR: Record<Handle, string> = {
@@ -125,6 +131,8 @@ type Gesture =
       kind: 'resize'
       handle: Handle
       from: Box
+      /** How far the handle lay from where it was pressed, on the board: a finger seldom hits it exactly. */
+      grab: Point
       originals: BoardElement[]
       started: boolean
       targets: SnapTarget[]
@@ -342,6 +350,10 @@ export function Canvas() {
     timer: ReturnType<typeof setTimeout>
     at: Point
   } | null>(null)
+  /** The last tap of a finger on an element, which a second one soon after makes a double tap. */
+  const lastTap = useRef<{ id: string; time: number; at: Point } | null>(null)
+  /** When a finger last left the board: a double click the browser makes of two taps comes after. */
+  const lastTouchUp = useRef(-Infinity)
 
   const { x, y, zoom } = store.view
   const selection = selectionOf(store)
@@ -402,10 +414,15 @@ export function Canvas() {
   /** The marker under a point of the screen, if the pointer is on one. */
   function markerUnder(
     screen: Point,
+    reach = MARKER_REACH,
   ): { element: AttachableElement; side: Side } | undefined {
     for (const element of markerElements()) {
-      const side = markerAt(element, screen, store.scene, (point) =>
-        store.toScreen(point),
+      const side = markerAt(
+        element,
+        screen,
+        store.scene,
+        (point) => store.toScreen(point),
+        reach,
       )
       if (side !== undefined) {
         return { element, side }
@@ -593,6 +610,16 @@ export function Canvas() {
     return () => element.removeEventListener('wheel', onWheel)
   }, [store])
 
+  // Safari zooms the page with two fingers even where touch-action forbids it, through its own gesture events.
+  useEffect(() => {
+    const element = surface.current!
+    const stop = (event: Event) => event.preventDefault()
+    const kinds = ['gesturestart', 'gesturechange', 'gestureend']
+    kinds.forEach((kind) => element.addEventListener(kind, stop))
+    return () =>
+      kinds.forEach((kind) => element.removeEventListener(kind, stop))
+  }, [])
+
   // Holding the space bar turns the pointer into the move tool.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -629,7 +656,10 @@ export function Canvas() {
     }
   }
 
-  /** Opens the menu of the selection where a finger has been held still, instead of moving what it holds. */
+  /**
+   * Opens a menu where a finger has been held still: the menu of the selection on an element, instead
+   * of moving what it holds, and the menu of the board on the empty board, instead of drawing a frame.
+   */
   function startLongPress(screen: Point, client: Point) {
     clearLongPress()
     longPress.current = {
@@ -637,12 +667,15 @@ export function Canvas() {
       timer: setTimeout(() => {
         longPress.current = null
         const current = gesture.current
-        if (current?.kind !== 'move' || current.originals !== null) {
+        const onElement = current?.kind === 'move' && current.originals === null
+        const onBoard = current?.kind === 'marquee'
+        if (!onElement && !onBoard) {
           return
         }
         gesture.current = null
+        setMarquee(null)
         store.setBusy(false)
-        store.openMenu(client)
+        store.openMenu(client, onBoard ? 'board' : 'selection')
       }, LONG_PRESS),
     }
   }
@@ -702,35 +735,56 @@ export function Canvas() {
     screen: Point,
     point: Point,
   ): Gesture {
+    const finger = event.pointerType === 'touch'
+    const reach = finger ? FINGER_REACH : HANDLE_REACH
     if (selection.line !== null && store.canEdit) {
       const ends = lineEnds(selection.line, store.scene)
       for (const which of ['to', 'from'] as const) {
         const end = store.toScreen(ends[which === 'from' ? 0 : 1])
-        if (distance(screen, end) <= HANDLE_REACH) {
+        if (distance(screen, end) <= reach) {
           return { kind: 'end', id: selection.line.id, which, started: false }
         }
       }
     }
+    const marker = store.canEdit
+      ? markerUnder(screen, finger ? FINGER_REACH : MARKER_REACH)
+      : undefined
     if (selection.box !== null) {
       const box = store.boxToScreen(selection.box)
+      // The nearest handle wins, so that a finger on a small selection still gets the one it means.
+      let nearest: { handle: Handle; distance: number } | null = null
       for (const handle of selection.handles) {
-        if (distance(screen, handlePoint(box, handle)) <= HANDLE_REACH) {
-          return {
-            kind: 'resize',
-            handle,
-            from: selection.box,
-            originals: selection.selected,
-            started: false,
-            targets: [],
-          }
+        const away = distance(screen, handlePoint(box, handle))
+        if (away <= reach && (nearest === null || away < nearest.distance)) {
+          nearest = { handle, distance: away }
+        }
+      }
+      const markerCloser =
+        nearest !== null &&
+        marker !== undefined &&
+        distance(
+          screen,
+          markerPoint(marker.element, marker.side, store.scene, (p) =>
+            store.toScreen(p),
+          ),
+        ) < nearest.distance
+      if (nearest !== null && !markerCloser) {
+        return {
+          kind: 'resize',
+          handle: nearest.handle,
+          from: selection.box,
+          grab: {
+            x: handlePoint(selection.box, nearest.handle).x - point.x,
+            y: handlePoint(selection.box, nearest.handle).y - point.y,
+          },
+          originals: selection.selected,
+          started: false,
+          targets: [],
         }
       }
     }
-    if (store.canEdit) {
-      const marker = markerUnder(screen)
-      if (marker !== undefined) {
-        return arrowFromMarker(screen, marker)
-      }
+    if (marker !== undefined) {
+      return arrowFromMarker(screen, marker)
     }
     const hit = elementAt(
       store.all(),
@@ -738,12 +792,13 @@ export function Canvas() {
       HIT_TOLERANCE / store.view.zoom,
       store.scene,
     )
+    const adding = event.shiftKey || store.multiSelect
     if (hit === undefined) {
-      const base = event.shiftKey ? [...store.selection] : []
+      const base = adding ? [...store.selection] : []
       store.select(base)
       return { kind: 'marquee', start: point, base }
     }
-    if (event.shiftKey) {
+    if (adding) {
       store.select(
         store.selection.includes(hit.id)
           ? store.selection.filter((id) => id !== hit.id)
@@ -813,13 +868,15 @@ export function Canvas() {
           gesture.current = startSelecting(event, screen, point)
           if (
             event.pointerType === 'touch' &&
-            gesture.current.kind === 'move'
+            (gesture.current.kind === 'move' ||
+              (gesture.current.kind === 'marquee' && store.canEdit))
           ) {
             startLongPress(screen, { x: event.clientX, y: event.clientY })
           }
           break
         case 'note':
         case 'text':
+        case 'icon':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -972,7 +1029,7 @@ export function Canvas() {
         const snapped = snappedHandle(
           current.from,
           current.handle,
-          point,
+          { x: point.x + current.grab.x, y: point.y + current.grab.y },
           current.targets,
           snapOptions(event),
         )
@@ -1081,7 +1138,7 @@ export function Canvas() {
         const line = newLine(
           current.from,
           store.get(current.id)?.z ?? store.top(),
-          store.lineRoute,
+          store.lineStyle,
         )
         store.set({
           ...line,
@@ -1120,10 +1177,17 @@ export function Canvas() {
     clearTarget()
     const screen = at(event)
     const point = store.toBoard(screen)
+    const finger = event.pointerType === 'touch'
+    if (finger) {
+      lastTouchUp.current = performance.now()
+    }
     switch (current.kind) {
       case 'move':
         if (current.originals !== null) {
           store.commit()
+          lastTap.current = null
+        } else if (finger && doubleTapped(screen, point)) {
+          break
         } else if (current.collapse !== null) {
           store.select([current.collapse])
         }
@@ -1188,6 +1252,10 @@ export function Canvas() {
           const snap = event.altKey ? undefined : gridPlacement(store)
           if (store.tool === 'note') {
             placeNote(store, point, store.noteColor, snap)
+          } else if (store.tool === 'icon') {
+            if (!placeIcon(store, point, snap)) {
+              store.announce('Choose an icon in the picker first')
+            }
           } else if (store.tool === 'text') {
             const text = newText(point, store.top(), snap)
             store.startEditing(text.id, text)
@@ -1196,12 +1264,52 @@ export function Canvas() {
           }
         }
         break
-      case 'pan':
       case 'marquee':
+        // A tap on the empty board while picking several ends the selection, as it does otherwise.
+        if (
+          store.multiSelect &&
+          !event.shiftKey &&
+          distance(screen, store.toScreen(current.start)) < DRAG_THRESHOLD * 2
+        ) {
+          store.select([])
+        }
+        break
+      case 'pan':
       case 'none':
         break
     }
     store.setBusy(false)
+  }
+
+  /**
+   * Remembers a tap on an element, and starts editing its text when it is the second tap on the
+   * same element soon enough and close enough: a double tap, which browsers do not all report.
+   */
+  function doubleTapped(screen: Point, point: Point): boolean {
+    const hit = elementAt(
+      store.all(),
+      point,
+      HIT_TOLERANCE / store.view.zoom,
+      store.scene,
+    )
+    const now = performance.now()
+    const before = lastTap.current
+    if (
+      hit !== undefined &&
+      hasText(hit) &&
+      before !== null &&
+      before.id === hit.id &&
+      now - before.time <= DOUBLE_TAP_TIME &&
+      distance(screen, before.at) <= DOUBLE_TAP_DISTANCE
+    ) {
+      lastTap.current = null
+      store.select([hit.id])
+      store.startEditing(hit.id)
+      return true
+    }
+    lastTap.current =
+      hit !== undefined ? { id: hit.id, time: now, at: screen } : null
+    return false
   }
 
   function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
@@ -1222,7 +1330,12 @@ export function Canvas() {
   }
 
   function onDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
-    if (store.tool !== 'select' || !store.canEdit) {
+    // Two taps are a double tap already; the double click a browser makes of them comes too late.
+    if (
+      store.tool !== 'select' ||
+      !store.canEdit ||
+      performance.now() - lastTouchUp.current < 500
+    ) {
       return
     }
     const hit = elementAt(
@@ -1231,7 +1344,7 @@ export function Canvas() {
       HIT_TOLERANCE / store.view.zoom,
       store.scene,
     )
-    if (hit !== undefined && isBox(hit)) {
+    if (hit !== undefined && hasText(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
     }
