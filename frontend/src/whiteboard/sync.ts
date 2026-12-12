@@ -19,7 +19,7 @@ import {
   type Reaction,
   type Reactor,
 } from './model'
-import type { BoardStore, ChangeListener, Person } from './store'
+import type { BoardStore, BoardTimer, ChangeListener, Person } from './store'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
 export interface SocketLike {
@@ -64,6 +64,16 @@ type ServerMessage =
       people: Person[]
       /** Missing from a server before reactions. */
       reactions?: WireReaction[]
+      /** The server's time and the board's timer; missing from a server before timers. */
+      now?: number
+      timer?: BoardTimer | null
+    }
+  | {
+      type: 'timer'
+      by?: string
+      seq?: number
+      now: number
+      timer: BoardTimer | null
     }
   | { type: 'reactions'; by: string; seq?: number; reactions: WireReaction[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
@@ -74,7 +84,7 @@ type ServerMessage =
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
   | { type: 'refused'; seq?: number; code: string }
-  | { type: 'pong' }
+  | { type: 'pong'; now?: number }
 
 interface OutboxEntry {
   seq: number
@@ -95,6 +105,15 @@ const RETRY_AFTER = [500, 1_000, 2_000, 4_000, 8_000]
 /** A message stays well below what the server accepts. */
 const MAX_MESSAGE_LENGTH = 150_000
 const MAX_BATCH = 200
+
+export type TimerCommand =
+  | { action: 'start'; seconds: number }
+  | { action: 'pause' | 'resume' | 'add' | 'stop'; run: string }
+
+const TIMER_REFUSALS: Record<string, string> = {
+  timer_exists: 'A timer is already running.',
+  forbidden: 'Only editors can control the timer.',
+}
 
 /** Closing codes with which the server says why. */
 const GONE = 4404
@@ -134,6 +153,10 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
+  private timerCommands = new Set<number>()
+  /** When the pings that wait for their pong went out, by this browser's clock. */
+  private pingsSent: number[] = []
 
   private readonly store: BoardStore
   private readonly options: SyncOptions
@@ -167,6 +190,22 @@ export class BoardSync implements ChangeListener {
   /** Whether everything the person did has reached the server. */
   get settled(): boolean {
     return this.outbox.length === 0 && this.dirty.size === 0
+  }
+
+  /**
+   * Sends a command for the board's timer. It is not kept for later: a pause
+   * played after a lost connection would be wrong, so it is dropped with a word.
+   */
+  timer(command: TimerCommand) {
+    if (!this.ready || this.socket === null) {
+      this.store.setTimerNotice(
+        'The timer can be controlled again when the board is connected.',
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.timerCommands.add(seq)
+    this.socket.send(JSON.stringify({ type: 'timer', seq, ...command }))
   }
 
   reacted(element: string, emoji: Reaction, on: boolean) {
@@ -309,6 +348,13 @@ export class BoardSync implements ChangeListener {
     }
   }
 
+  private ping() {
+    if (this.ready) {
+      this.pingsSent.push(this.store.clock.local())
+      this.sendNow({ type: 'ping' })
+    }
+  }
+
   private sendNow(message: object) {
     if (this.ready) {
       this.socket?.send(JSON.stringify(message))
@@ -345,6 +391,8 @@ export class BoardSync implements ChangeListener {
   private closed(code: number) {
     const wasReady = this.ready
     this.ready = false
+    this.timerCommands.clear()
+    this.pingsSent = []
     this.socket = null
     clearInterval(this.pingTimer)
     if (this.stopped) {
@@ -417,6 +465,12 @@ export class BoardSync implements ChangeListener {
             )
           }
         }
+        if (message.now !== undefined) {
+          store.clock.heard(message.now)
+        }
+        if (message.timer !== undefined) {
+          store.setTimer(message.timer)
+        }
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
@@ -426,10 +480,10 @@ export class BoardSync implements ChangeListener {
         this.flush()
         this.selected(store.selection)
         clearInterval(this.pingTimer)
-        this.pingTimer = setInterval(
-          () => this.sendNow({ type: 'ping' }),
-          PING_EVERY,
-        )
+        this.pingsSent = []
+        // A first ping at once measures the server's clock more closely than the greeting.
+        this.ping()
+        this.pingTimer = setInterval(() => this.ping(), PING_EVERY)
         break
       }
       case 'elements': {
@@ -473,6 +527,16 @@ export class BoardSync implements ChangeListener {
         break
       }
       case 'refused': {
+        if (
+          message.seq !== undefined &&
+          this.timerCommands.delete(message.seq)
+        ) {
+          // Not a change of the board: what is current comes with the next message.
+          store.setTimerNotice(
+            TIMER_REFUSALS[message.code] ?? 'The timer could not be changed.',
+          )
+          break
+        }
         // The server did not take a change. Forget it and take the board as the server has it.
         const index = this.outbox.findIndex(
           (entry) => entry.seq === message.seq,
@@ -512,7 +576,18 @@ export class BoardSync implements ChangeListener {
       case 'role':
         store.setRole(message.role)
         break
-      case 'pong':
+      case 'pong': {
+        const sentAt = this.pingsSent.shift()
+        if (message.now !== undefined) {
+          store.clock.heard(message.now, sentAt)
+        }
+        break
+      }
+      case 'timer':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.timerCommands.delete(message.seq)
+        }
+        store.setTimer(message.timer)
         break
     }
   }
