@@ -311,6 +311,22 @@ export function removePassword(currentPassword: string) {
   })
 }
 
+/** What deleting the own account would do to the boards it owns. */
+export interface OwnDeletion {
+  handedOver: number
+  deleted: number
+  lastAdministrator: boolean
+}
+
+export function fetchOwnDeletion(signal?: AbortSignal) {
+  return request<OwnDeletion>('GET', '/api/account/deletion', { signal })
+}
+
+/** Deletes the own account; `email` is the address typed to confirm. */
+export function deleteOwnAccount(email: string) {
+  return request<void>('POST', '/api/account/delete', { body: { email } })
+}
+
 export function fetchPasskeys(signal?: AbortSignal) {
   return request<Passkey[]>('GET', '/api/account/passkeys', { signal })
 }

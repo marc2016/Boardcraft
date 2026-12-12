@@ -321,6 +321,22 @@ public class AccountService {
     }
 
     /**
+     * Deletes the own account, as {@link #delete} does for an administrator. Whoever
+     * calls this has decided about the boards and checked the confirmation.
+     */
+    @Transactional
+    public void deleteOwn(UUID accountId) {
+        this.accounts.delete(accountId);
+        this.sessions.endAll(accountId);
+    }
+
+    /** Whether the account is the last administrator who can sign in. */
+    public boolean isLastAdmin(UUID accountId) {
+        Account account = require(accountId);
+        return account.admin() && this.accounts.countActiveAdminsOtherThan(accountId) == 0;
+    }
+
+    /**
      * The account an administrator acts on, which is never the own one: this keeps
      * an instance from losing the last administrator who can sign in.
      */

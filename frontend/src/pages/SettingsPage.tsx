@@ -3,6 +3,7 @@ import { useAuth } from '@/auth/AuthContext'
 
 import { AboutSection } from './settings/AboutSection'
 import { AppearanceSection } from './settings/AppearanceSection'
+import { DeleteAccountSection } from './settings/DeleteAccountSection'
 import { OidcSection } from './settings/OidcSection'
 import { PasskeysSection } from './settings/PasskeysSection'
 import { PasswordSection } from './settings/PasswordSection'
@@ -21,6 +22,7 @@ export default function SettingsPage() {
       {oidc && <OidcSection provider={oidc} />}
       <AppearanceSection />
       <AboutSection />
+      <DeleteAccountSection />
     </div>
   )
 }
