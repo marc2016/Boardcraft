@@ -111,6 +111,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'note':
     case 'shape':
     case 'icon':
+    case 'emoji':
     case 'image':
     case 'timer':
       return {
@@ -667,6 +668,7 @@ export function hits(
     case 'shape':
     case 'text':
     case 'icon':
+    case 'emoji':
     case 'image':
     case 'timer':
       return contains(boundsOf(element, scene), point, tolerance / 2)
@@ -726,6 +728,7 @@ export function moved<T extends BoardElement>(
     case 'shape':
     case 'text':
     case 'icon':
+    case 'emoji':
     case 'image':
     case 'timer':
       return {
@@ -846,7 +849,8 @@ export function resized<T extends BoardElement>(
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE * 2),
         },
       }
-    case 'icon': {
+    case 'icon':
+    case 'emoji': {
       // Always square. Alone it follows the larger factor, so that a side
       // handle works too; among others it keeps its centre in its place in the
       // selection and follows the smaller factor.

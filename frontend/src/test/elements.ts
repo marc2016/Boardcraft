@@ -1,4 +1,6 @@
 import type {
+  EmojiData,
+  EmojiElement,
   IconData,
   IconElement,
   ImageData,
@@ -129,6 +131,16 @@ export function icon(id: string, data: Partial<IconData> = {}): IconElement {
       color: 'ink',
       ...data,
     },
+  }
+}
+
+export function emoji(id: string, data: Partial<EmojiData> = {}): EmojiElement {
+  return {
+    id,
+    type: 'emoji',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 64, h: 64, emoji: '🎉', ...data },
   }
 }
 

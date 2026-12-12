@@ -17,7 +17,7 @@ import {
   newShape,
   newText,
   placedAt,
-  placeIcon,
+  placeGlyph,
   placeTimer,
   placeNote,
   placeShape,
@@ -96,6 +96,7 @@ import {
   type SnapOptions,
   type SnapTarget,
 } from './snapping'
+import { togglesSelection } from './platform'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 
@@ -829,7 +830,8 @@ export function Canvas() {
       store.selection[0] === inkNote.id
         ? under!.id
         : null
-    const adding = event.shiftKey || store.multiSelect
+    const adding =
+      event.shiftKey || togglesSelection(event) || store.multiSelect
     if (hit === undefined) {
       const base = adding ? [...store.selection] : []
       store.select(base)
@@ -1324,8 +1326,8 @@ export function Canvas() {
           if (store.tool === 'note') {
             placeNote(store, point, store.noteColor, snap)
           } else if (store.tool === 'icon') {
-            if (!placeIcon(store, point, snap)) {
-              store.announce('Choose an icon in the picker first')
+            if (!placeGlyph(store, point, snap)) {
+              store.announce('Choose an emoji or an icon in the picker first')
             }
           } else if (store.tool === 'timer') {
             placeTimer(store, point, snap)
@@ -1342,6 +1344,7 @@ export function Canvas() {
         if (
           store.multiSelect &&
           !event.shiftKey &&
+          !togglesSelection(event) &&
           distance(screen, store.toScreen(current.start)) < DRAG_THRESHOLD * 2
         ) {
           store.select([])

@@ -18,10 +18,8 @@ import {
 import {
   hasText,
   isAttachable,
+  EMOJI_SIZE,
   ICON_SIZE,
-  TIMER_SECONDS,
-  TIMER_SIZE,
-  type TimerElement,
   NOTE_SIZE,
   OPPOSITE,
   SHAPE_SIZE,
@@ -36,6 +34,7 @@ import {
   type BoardElement,
   type BoxElement,
   type FillOpacity,
+  type EmojiElement,
   type IconElement,
   type InkColor,
   type LineElement,
@@ -52,6 +51,9 @@ import {
   type Side,
   type TextElement,
   type TextSize,
+  TIMER_SECONDS,
+  TIMER_SIZE,
+  type TimerElement,
 } from './model'
 import {
   inkedNotes,
@@ -168,6 +170,54 @@ export function placeIcon(
   store.select([icon.id])
   store.setTool('select')
   return true
+}
+
+export function newEmoji(
+  center: Point,
+  emoji: string,
+  z: number,
+  snap?: PlaceSnap,
+): EmojiElement {
+  const corner = cornerAt(
+    { x: center.x - EMOJI_SIZE / 2, y: center.y - EMOJI_SIZE / 2 },
+    snap,
+  )
+  return {
+    id: newId(),
+    type: 'emoji',
+    z,
+    version: 0,
+    data: { ...corner, w: EMOJI_SIZE, h: EMOJI_SIZE, emoji },
+  }
+}
+
+/** Puts the emoji chosen in the picker on the board and selects it. */
+export function placeEmoji(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  const chosen = store.emojiChosen
+  if (!store.canEdit || chosen === null) {
+    return false
+  }
+  const element = newEmoji(center, chosen.emoji, store.top(), snap)
+  store.run(() => store.set(element))
+  store.usedEmoji(chosen.base)
+  store.select([element.id])
+  store.setTool('select')
+  return true
+}
+
+/** Puts what was chosen last in the picker of emoji and icons on the board. */
+export function placeGlyph(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  return store.emojiChosen !== null
+    ? placeEmoji(store, center, snap)
+    : placeIcon(store, center, snap)
 }
 
 /** A new countdown of five minutes without a label, centred on `center`. */

@@ -475,6 +475,19 @@ export function line(
   }
 }
 
+export function emoji(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'emoji',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 96, h: 96, emoji: '🎉', ...data },
+  }
+}
+
 export function icon(
   id: string,
   data: Record<string, unknown> = {},

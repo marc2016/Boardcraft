@@ -20,6 +20,8 @@ import type { ElementTimer } from '@/timer/elementTimer'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
   inOrder,
+  isQuickReaction,
+  MAX_REACTIONS,
   REACTIONS,
   type Background,
   type BoardElement,
@@ -36,6 +38,14 @@ import {
   withRecent,
   type IconChoice,
 } from './iconChoice'
+import {
+  readEmojiChoice,
+  storeEmojiChoice,
+  withRecentEmoji,
+  type EmojiChoice,
+  type PickerTab,
+  type SkinTone,
+} from './emojiChoice'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import {
   readSnapping,
@@ -180,6 +190,13 @@ export class BoardStore {
   iconName: string | null = null
   /** The colour of the next icon and the icons used last, as the device remembers them. */
   iconChoice: IconChoice = readIconChoice()
+  /**
+   * The emoji the next click places, chosen in the picker, with its tone and
+   * the emoji without tone for "Recent"; null before a choice.
+   */
+  emojiChosen: { emoji: string; base: string } | null = null
+  /** What the picker shows next to the icons: its tab, the skin tone and the emoji used last. */
+  emojiChoice: EmojiChoice = readEmojiChoice()
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
@@ -303,14 +320,15 @@ export class BoardStore {
     return this.role !== 'viewer'
   }
 
-  /** The reactions of a note, in the order of the emoji. */
+  /** The reactions of a note: the six quick ones in their order, then the others as they were first given. */
   reactionsOf(id: string): ReactionChip[] {
     const known = this.reactions.get(id)
     if (known === undefined) {
       return []
     }
     const me = this.me?.accountId
-    return REACTIONS.flatMap((emoji) => {
+    const others = [...known.keys()].filter((emoji) => !isQuickReaction(emoji))
+    return [...REACTIONS, ...others].flatMap((emoji) => {
       const people = known.get(emoji) ?? []
       return people.length === 0
         ? []
@@ -892,7 +910,34 @@ export class BoardStore {
 
   setIconName(name: string | null) {
     this.iconName = name
+    this.emojiChosen = null
     this.notify()
+  }
+
+  /** Chooses an emoji for the next click; the icon chosen before is let go. */
+  setEmoji(chosen: { emoji: string; base: string } | null) {
+    this.emojiChosen = chosen
+    this.iconName = null
+    this.notify()
+  }
+
+  private storeEmoji(change: Partial<EmojiChoice>) {
+    this.emojiChoice = { ...this.emojiChoice, ...change }
+    storeEmojiChoice(this.emojiChoice)
+    this.notify()
+  }
+
+  setPickerTab(tab: PickerTab) {
+    this.storeEmoji({ tab })
+  }
+
+  setSkinTone(tone: SkinTone) {
+    this.storeEmoji({ tone })
+  }
+
+  /** An emoji was placed or given: its form without tone goes first among the recent ones. */
+  usedEmoji(base: string) {
+    this.storeEmoji({ recent: withRecentEmoji(this.emojiChoice.recent, base) })
   }
 
   setIconColor(color: ShapeColor) {
@@ -1111,6 +1156,13 @@ export class BoardStore {
       this.elements.get(element)?.type !== 'note' ||
       this.hasReacted(element, emoji) === on
     ) {
+      return
+    }
+    const known = this.reactions.get(element)
+    if (on && !known?.has(emoji) && (known?.size ?? 0) >= MAX_REACTIONS) {
+      this.announce(
+        `This note already has ${MAX_REACTIONS} different reactions, as many as it can show.`,
+      )
       return
     }
     this.setOwnReaction(element, emoji, on)

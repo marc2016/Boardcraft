@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
@@ -6,6 +6,7 @@ import {
   mdiEmoticonHappyOutline,
   mdiFormatSize,
   mdiPaletteOutline,
+  mdiPlus,
   mdiSelectionMultiple,
   mdiTextBoxEditOutline,
   mdiTrashCanOutline,
@@ -17,8 +18,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { Icon } from '@/components/Icon'
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
@@ -33,6 +36,7 @@ import {
   sendToBack,
 } from './actions'
 import { useBoard } from './BoardContext'
+import { EmojiImage } from './EmojiParts'
 import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
@@ -42,7 +46,9 @@ import type { BoardStore } from './store'
 import {
   COLOR_NAMES,
   INK_COLORS,
+  colorsFor,
   NOTE_COLORS,
+  reactionFor,
   REACTION_EMOJI,
   REACTION_NAMES,
   REACTIONS,
@@ -60,6 +66,9 @@ const GAP = 12
 const GAP_WITH_MARKERS = 36
 const TOP_ISLANDS = 64
 const EDGE = 8
+
+/** The emoji picker for reactions, loaded when it is opened first. */
+const ReactionPicker = lazy(() => import('./ReactionPicker'))
 
 /**
  * The bar next to the selection with what can be done to it. It lies above the
@@ -126,9 +135,14 @@ export function SelectionBar() {
     )
   }
 
+  // Images and emoji have no colour: the palette is for the rest, and is not
+  // offered when nothing else is selected.
+  const colorable = selected.filter(
+    (element) => colorsFor(element.type).length > 0,
+  )
   const notes = selected.filter((element) => element.type === 'note')
   const colors: readonly (NoteColor | InkColor)[] =
-    notes.length === selected.length
+    notes.length === colorable.length
       ? (Object.keys(NOTE_COLORS) as NoteColor[])
       : (Object.keys(INK_COLORS) as InkColor[])
   const shapes = selected.filter((element) => element.type === 'shape')
@@ -149,7 +163,7 @@ export function SelectionBar() {
       data-slot="selection-bar"
       style={{ left, top }}
     >
-      {icons.length === selected.length ? (
+      {colorable.length === 0 ? null : icons.length === colorable.length ? (
         <Popover>
           <PopoverTrigger asChild>
             <IconButton icon={mdiPaletteOutline} name="Colour" />
@@ -164,7 +178,7 @@ export function SelectionBar() {
             <IconPalette />
           </PopoverContent>
         </Popover>
-      ) : shapes.length === selected.length ? (
+      ) : shapes.length === colorable.length ? (
         <Popover>
           <PopoverTrigger asChild>
             <IconButton icon={mdiPaletteOutline} name="Colour" />
@@ -193,7 +207,7 @@ export function SelectionBar() {
                   className="size-4 rounded-sm border border-black/15"
                   style={{
                     backgroundColor:
-                      color in NOTE_COLORS && notes.length === selected.length
+                      color in NOTE_COLORS && notes.length === colorable.length
                         ? NOTE_COLORS[color as NoteColor]
                         : INK_COLORS[color as InkColor].stroke,
                   }}
@@ -247,32 +261,83 @@ export function SelectionBar() {
   )
 }
 
-/** "React": the six emoji, each giving the person's reaction to the note or taking it back. */
+/**
+ * "React": the six quick emoji, each giving the person's reaction to the note
+ * or taking it back, and "More emoji…", which opens the emoji picker.
+ */
 function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
+  const [picking, setPicking] = useState(false)
+  // The picker opens once the menu has closed, so that closing does not close it again.
+  const pickNext = useRef(false)
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton icon={mdiEmoticonHappyOutline} name="React" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="flex min-w-0 gap-0.5 p-1"
-        aria-label="Reactions"
-      >
-        {REACTIONS.map((emoji) => (
+    <Popover open={picking} onOpenChange={setPicking}>
+      <DropdownMenu>
+        <PopoverAnchor asChild>
+          <DropdownMenuTrigger asChild>
+            <IconButton icon={mdiEmoticonHappyOutline} name="React" />
+          </DropdownMenuTrigger>
+        </PopoverAnchor>
+        <DropdownMenuContent
+          align="start"
+          className="flex min-w-0 flex-wrap gap-0.5 p-1"
+          aria-label="Reactions"
+          onCloseAutoFocus={(event) => {
+            if (pickNext.current) {
+              pickNext.current = false
+              event.preventDefault()
+              setPicking(true)
+            }
+          }}
+        >
+          {REACTIONS.map((emoji) => (
+            <DropdownMenuItem
+              key={emoji}
+              aria-label={REACTION_NAMES[emoji]}
+              title={REACTION_NAMES[emoji]}
+              data-given={store.hasReacted(note, emoji) || undefined}
+              className="size-9 justify-center p-0 text-lg data-given:bg-accent"
+              onSelect={() => toggleReaction(store, note, emoji)}
+            >
+              <EmojiImage emoji={REACTION_EMOJI[emoji]} className="size-5" />
+            </DropdownMenuItem>
+          ))}
           <DropdownMenuItem
-            key={emoji}
-            aria-label={REACTION_NAMES[emoji]}
-            title={REACTION_NAMES[emoji]}
-            data-given={store.hasReacted(note, emoji) || undefined}
-            className="size-9 justify-center p-0 text-lg data-given:bg-accent"
-            onSelect={() => toggleReaction(store, note, emoji)}
+            aria-label="More emoji…"
+            title="More emoji…"
+            className="size-9 justify-center p-0"
+            onSelect={() => {
+              pickNext.current = true
+            }}
           >
-            <span aria-hidden="true">{REACTION_EMOJI[emoji]}</span>
+            <Icon path={mdiPlus} className="size-5" />
           </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PopoverContent
+        align="start"
+        aria-label="React with an emoji"
+        data-slot="reaction-picker"
+        className="w-[17.5rem] max-w-[calc(100vw-1.5rem)]"
+        // The search field takes the focus itself.
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <Suspense
+          fallback={
+            <p className="px-1 py-1.5 text-sm text-muted-foreground">
+              Loading…
+            </p>
+          }
+        >
+          <ReactionPicker
+            onReact={(emoji) => {
+              store.react(note, reactionFor(emoji), true)
+              setPicking(false)
+            }}
+            onClose={() => setPicking(false)}
+          />
+        </Suspense>
+      </PopoverContent>
+    </Popover>
   )
 }
 

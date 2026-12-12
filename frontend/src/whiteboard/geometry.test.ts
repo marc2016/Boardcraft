@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { icon, image, line, note, pen, shape, text } from '@/test/elements'
+import {
+  emoji,
+  icon,
+  image,
+  line,
+  note,
+  pen,
+  shape,
+  text,
+} from '@/test/elements'
 
 import {
   arrowHead,
@@ -711,6 +720,29 @@ describe('icons', () => {
       nothing,
     )
     expect(lineEnds(arrow, sceneOf(larger))[1]).toEqual({ x: 100, y: 48 })
+  })
+})
+
+describe('emoji', () => {
+  it('stay square alone and inside a larger selection', () => {
+    const alone = emoji('e', { x: 0, y: 0, w: 64, h: 64 })
+    const box = { x: 0, y: 0, w: 64, h: 64 }
+    expect(
+      resized(alone, box, { x: 0, y: 0, w: 128, h: 74 }, nothing).data,
+    ).toMatchObject({ w: 128, h: 128 })
+    const inside = resized(
+      emoji('e', { x: 50, y: 50, w: 50, h: 50 }),
+      { x: 0, y: 0, w: 100, h: 100 },
+      { x: 0, y: 0, w: 200, h: 50 },
+      nothing,
+    ).data
+    expect(inside.w).toBe(inside.h)
+  })
+
+  it('have docking points in the middle of their sides', () => {
+    const element = emoji('e', { x: 0, y: 0, w: 64, h: 64 })
+    expect(dockPoint(element, 'right', nothing)).toEqual({ x: 64, y: 32 })
+    expect(hits(element, { x: 10, y: 60 }, 0, nothing)).toBe(true)
   })
 })
 

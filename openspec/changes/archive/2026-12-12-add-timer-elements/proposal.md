@@ -29,7 +29,7 @@ The board timer (#70) gives a whole board one clock. Workshops often need more t
 
 ## Impact
 
-- **Database:** a new Flyway migration `V10__element_timers.sql` with a table `element_timers` (one row per timer element that has been started, removed with the board). Parallel pull requests may also add a `V10`; whichever merges second renumbers its file to the next free number.
+- **Database:** a new Flyway migration `V11__element_timers.sql` with a table `element_timers` (one row per timer element that has been started, removed with the board). Parallel pull requests may also add a `V10`; whichever merges second renumbers its file to the next free number.
 - **Server:** `ElementCheck` checks the `timer` type; a pure `Stopwatch` next to `Countdown`; a repository `ElementTimers`; `BoardRooms` handles `timer` messages that name an element, puts the element timers into `init`, resets a timer whose mode or set time changes, removes its run when the element is deleted, and lets the one-second end job look at element timers too.
 - **Browser:** `model.ts` (type `timer`), `ElementView.tsx` (drawing), a new overlay `TimerControls.tsx` (buttons, like `ReactionChips.tsx`), a new `TimerSettings.tsx` in the bar at the selection, `Toolbar.tsx`, `actions.ts`, `store.ts` and `sync.ts` for the running state, `picture.ts` for exports; `frontend/src/timer/` gains the stopwatch counting next to the countdown and is otherwise reused as it is.
 - **Not affected:** the board timer, its island and its table; reactions; templates copy timer elements reset, as they never copy running state.

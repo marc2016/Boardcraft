@@ -90,6 +90,7 @@ final class ElementCheck {
             case "pen" -> pen(data);
             case "line" -> line(data);
             case "icon" -> icon(data);
+            case "emoji" -> emoji(data);
             case "image" -> image(data);
             case "timer" -> timer(data);
             default -> throw invalid();
@@ -158,6 +159,23 @@ final class ElementCheck {
         }
         clean.put("icon", name);
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
+    }
+
+    /** An emoji of the shipped set, always square: its height is its width. */
+    private static ObjectNode emoji(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        double side = size(data.get("w"));
+        size(data.get("h"));
+        clean.put("w", side);
+        clean.put("h", side);
+        String emoji = string(data.get("emoji"), EmojiSet.MAX_LENGTH);
+        if (!EmojiSet.contains(emoji)) {
+            throw invalid();
+        }
+        clean.put("emoji", emoji);
         return clean;
     }
 
