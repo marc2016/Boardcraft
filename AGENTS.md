@@ -45,5 +45,19 @@ them only for questions, reviews and other work that changes nothing.
 7. **New ideas** that come up along the way become new issues with `status: open`,
    instead of being done on the side.
 
-Larger tasks are planned as an OpenSpec change in [`openspec/`](openspec/). The issue
-links to the change, and the change's proposal names the issue.
+## Issues and OpenSpec
+
+Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every change
+belongs to an issue. The issue says who works on what; the change holds the proposal,
+the design and the tasks.
+
+| OpenSpec step                     | What happens to the issue                               |
+| --------------------------------- | ------------------------------------------------------- |
+| Before `openspec-propose`         | Find or create the issue (steps 1 to 3 above)           |
+| `openspec-propose`                | Set `status: in progress`, assign the user, comment with the change name and the branch |
+| Proposal                          | Names the issue as `#<n>` at the top                    |
+| `openspec-apply-change`           | Commits reference `#<n>`                                |
+| `openspec-archive-change` and PR  | The pull request says `Closes #<n>`; the merge closes it |
+
+One issue is one change. If a proposal turns out to cover several issues, name all of
+them in the proposal and close each in the pull request.
