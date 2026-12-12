@@ -22,6 +22,7 @@
 
 - [x] 4.1 Playwright: draw a stroke, erase its middle, two pieces remain, undo brings back one stroke; a second page sees the pieces.
 - [x] 4.2 Touch project: a finger erases.
+- [x] 4.3 After #39: a stylus stroke erased with the eraser keeps pressures on its pieces (`stylus.touch.spec.ts`). The eraser end cannot be sent through CDP (only `buttons` 1), so it is covered by the component test alone.
 
 ## 5. Docs
 

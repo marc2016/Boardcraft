@@ -126,25 +126,22 @@ describe('erase', () => {
     }
   })
 
-  it('carries values per point along, such as pressures', () => {
-    const data = {
-      ...stroke([0, 0, 100, 0]),
-      pressures: [0, 1],
-    } as PenData & { pressures: number[] }
-    const pieces = erase(
-      data,
-      { x: 50, y: -10 },
-      { x: 50, y: 10 },
-      3,
-    ) as (PenData & {
-      pressures: number[]
-    })[]
+  it('carries the pressures of a stylus stroke along', () => {
+    const data = stroke([0, 0, 100, 0], { pressures: [0, 1] })
+    const pieces = erase(data, { x: 50, y: -10 }, { x: 50, y: 10 }, 3)!
     expect(pieces).toHaveLength(2)
     for (const piece of pieces) {
       expect(piece.pressures).toHaveLength(piece.points.length / 2)
-      piece.pressures.forEach((pressure, i) =>
+      piece.pressures!.forEach((pressure, i) =>
         expect(pressure).toBeCloseTo(piece.points[2 * i] / 100, 2),
       )
+    }
+  })
+
+  it('leaves strokes without pressures without them', () => {
+    const pieces = erase(line(), { x: 50, y: -20 }, { x: 50, y: 20 }, 5)!
+    for (const piece of pieces) {
+      expect(piece).not.toHaveProperty('pressures')
     }
   })
 })

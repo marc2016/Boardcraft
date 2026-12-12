@@ -222,6 +222,12 @@ export interface PenData extends Lockable {
   /** Drawn see-through, as with a highlighter. Strokes from before it existed have no flag. */
   highlight?: boolean
   /**
+   * How hard a stylus pressed at each point, from 0 to 1, one for each point. The
+   * stroke is then wider where it was pressed harder. Strokes of a mouse or a finger,
+   * highlighter strokes and strokes from before it existed have none.
+   */
+  pressures?: number[]
+  /**
    * The sticky note the stroke was drawn on: it moves, is duplicated and is
    * deleted with the note, and is drawn above it, clipped to it. The points stay
    * where they are on the board, so a stroke whose note is gone is simply free.

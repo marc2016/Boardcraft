@@ -77,6 +77,7 @@ import {
   isAttachable,
   MIN_SIZE,
   newId,
+  INK_COLORS,
   MAX_PEN_POINTS,
   PEN_WIDTHS,
   PERSON_COLORS,
@@ -123,6 +124,7 @@ import {
   type SnapTarget,
 } from './snapping'
 import { togglesSelection } from './platform'
+import { fingersOnlyMove, PALM_GRACE, storedPressure } from './stylus'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 import { entryBoxAt, todoFocusAt } from './todo'
@@ -441,6 +443,14 @@ export function Canvas() {
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
+  /** The stylus that touches the board, if one does. */
+  const stylusDown = useRef<number | null>(null)
+  /** When the stylus last lifted, in the time of `performance.now()`. */
+  const stylusUpAt = useRef(-Infinity)
+  /** Fingers taken for the hand that holds the stylus: they do nothing until they lift. */
+  const palms = useRef(new Set<number>())
+  /** Where a stylus held above the board with the pen tool will land, on the board. */
+  const [stylusHover, setStylusHover] = useState<Point | null>(null)
   /** A pinch on a Mac trackpad in Safari: the zoom when it began. */
   const trackpadPinch = useRef<{ zoom: number } | null>(null)
   const [marquee, setMarquee] = useState<Box | null>(null)
@@ -869,6 +879,16 @@ export function Canvas() {
   }
 
   /** Remembers the note, shape or text under a mouse or a pen, so that its markers are shown. */
+  /** Shows where a stylus held above the board will land, while the pen tool is chosen. */
+  function showStylusHover(event: ReactPointerEvent, point: Point) {
+    const above =
+      event.pointerType === 'pen' &&
+      event.buttons === 0 &&
+      store.tool === 'pen' &&
+      store.canEdit
+    setStylusHover(above ? point : null)
+  }
+
   function unhover() {
     setHovered(null)
     setHoveredMarker(null)
@@ -1228,7 +1248,63 @@ export function Canvas() {
       : { kind: 'none' }
   }
 
+  /**
+   * Whether a pointer is the hand that holds the stylus: a finger that touches the
+   * board while the stylus does, or shortly after it lifted. A stylus that touches
+   * the board stops what fingers were doing, and they are ignored until they lift.
+   */
+  function rejectPalm(event: ReactPointerEvent): boolean {
+    if (event.pointerType === 'touch') {
+      if (
+        stylusDown.current !== null ||
+        performance.now() - stylusUpAt.current < PALM_GRACE
+      ) {
+        palms.current.add(event.pointerId)
+        return true
+      }
+      return false
+    }
+    if (event.pointerType !== 'pen') {
+      return false
+    }
+    store.setStylus({ seen: true })
+    stylusDown.current = event.pointerId
+    setStylusHover(null)
+    if (touches.current.size > 0) {
+      for (const id of touches.current.keys()) {
+        palms.current.add(id)
+      }
+      touches.current.clear()
+      clearLongPress()
+      if (pinch.current !== null || gesture.current !== null) {
+        pinch.current = null
+        gesture.current = null
+        store.cancel()
+        setMarquee(null)
+        setLifted(NONE)
+        setBinShown(false)
+        setOverBin(false)
+        setGuides([])
+        clearTarget()
+        store.setBusy(false)
+      }
+    }
+    return false
+  }
+
+  /** Forgets a pointer that lifted: a stylus starts the time in which fingers are still a palm. */
+  function liftPalm(event: ReactPointerEvent): boolean {
+    if (event.pointerId === stylusDown.current) {
+      stylusDown.current = null
+      stylusUpAt.current = performance.now()
+    }
+    return palms.current.delete(event.pointerId)
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (rejectPalm(event)) {
+      return
+    }
     // Whatever was being typed is finished before anything else happens.
     surface.current!.focus({ preventScroll: true })
     store.stopEditing()
@@ -1264,7 +1340,13 @@ export function Canvas() {
       return
     }
     surface.current!.setPointerCapture(event.pointerId)
-    if (event.button === 1 || spaceHeld || store.tool === 'hand') {
+    if (
+      event.button === 1 ||
+      spaceHeld ||
+      store.tool === 'hand' ||
+      // Once a stylus draws, one finger only moves the view.
+      (event.pointerType === 'touch' && fingersOnlyMove(store.stylus))
+    ) {
       gesture.current = { kind: 'pan', last: screen }
     } else if (
       store.canEdit &&
@@ -1315,6 +1397,7 @@ export function Canvas() {
           }
           break
         case 'pen': {
+          const highlight = store.penStyle.width === 'highlighter'
           const element: PenElement = {
             id: newId(),
             type: 'pen',
@@ -1324,9 +1407,10 @@ export function Canvas() {
               points: [round(point.x), round(point.y)],
               color: store.penStyle.color,
               width: PEN_WIDTHS[store.penStyle.width],
-              ...(store.penStyle.width === 'highlighter' && {
-                highlight: true,
-              }),
+              ...(highlight && { highlight: true }),
+              // A stylus's stroke follows how hard it is pressed; a highlighter keeps one width.
+              ...(event.pointerType === 'pen' &&
+                !highlight && { pressures: [storedPressure(event.pressure)] }),
             },
           }
           store.begin()
@@ -1360,8 +1444,12 @@ export function Canvas() {
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (palms.current.has(event.pointerId)) {
+      return
+    }
     const screen = at(event)
     const point = store.toBoard(screen)
+    showStylusHover(event, point)
     sync?.pointerAt(point)
     if (
       longPress.current !== null &&
@@ -1592,19 +1680,34 @@ export function Canvas() {
         break
       }
       case 'pen': {
-        const { points } = current.element.data
-        const last = { x: points.at(-2)!, y: points.at(-1)! }
-        if (
-          points.length >= MAX_PEN_POINTS * 2 ||
-          distance(point, last) * store.view.zoom < 1.5
-        ) {
+        // All the points the browser saw since the last event, so that a fast stroke keeps its shape.
+        const steps = event.nativeEvent.getCoalescedEvents?.() ?? []
+        const points = [...current.element.data.points]
+        const pressures =
+          current.element.data.pressures !== undefined
+            ? [...current.element.data.pressures]
+            : undefined
+        for (const step of steps.length > 0 ? steps : [event.nativeEvent]) {
+          const next = store.toBoard(at(step))
+          const last = { x: points.at(-2)!, y: points.at(-1)! }
+          if (
+            points.length >= MAX_PEN_POINTS * 2 ||
+            distance(next, last) * store.view.zoom < 1.5
+          ) {
+            continue
+          }
+          points.push(round(next.x), round(next.y))
+          pressures?.push(storedPressure(step.pressure))
+        }
+        if (points.length === current.element.data.points.length) {
           return
         }
         current.element = {
           ...current.element,
           data: {
             ...current.element.data,
-            points: [...points, round(point.x), round(point.y)],
+            points,
+            ...(pressures !== undefined && { pressures }),
           },
         }
         store.set(current.element)
@@ -1640,6 +1743,9 @@ export function Canvas() {
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (liftPalm(event)) {
+      return
+    }
     clearLongPress()
     touches.current.delete(event.pointerId)
     if (pinch.current !== null) {
@@ -1857,6 +1963,9 @@ export function Canvas() {
   }
 
   function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    if (liftPalm(event)) {
+      return
+    }
     clearLongPress()
     touches.current.delete(event.pointerId)
     if (touches.current.size < 2) {
@@ -1987,6 +2096,7 @@ export function Canvas() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onPointerLeave={() => {
+          setStylusHover(null)
           if (gesture.current === null) {
             unhover()
             showEraser(null)
@@ -2091,6 +2201,24 @@ export function Canvas() {
             </g>
 
             {/* Everything below is drawn in pixels of the screen, so that it stays as fine as it is at any zoom. */}
+            {stylusHover !== null &&
+              (() => {
+                const tip = store.toScreen(stylusHover)
+                return (
+                  <circle
+                    data-slot="stylus-hover"
+                    cx={tip.x}
+                    cy={tip.y}
+                    r={Math.max(
+                      (PEN_WIDTHS[store.penStyle.width] * store.view.zoom) / 2,
+                      1.5,
+                    )}
+                    fill={INK_COLORS[store.penStyle.color].stroke}
+                    fillOpacity={0.5}
+                    pointerEvents="none"
+                  />
+                )
+              })()}
             {guides.map((guide, index) => {
               const a = store.toScreen({ x: guide.x1, y: guide.y1 })
               const b = store.toScreen({ x: guide.x2, y: guide.y2 })
