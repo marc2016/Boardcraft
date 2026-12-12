@@ -11,6 +11,7 @@ import {
   TEXT_SIZES,
   type BoardElement,
   type BoxElement,
+  type HeadKind,
   type LineElement,
   type LineEnd,
   type Side,
@@ -336,9 +337,63 @@ export function routeEnds(
 /** The points a line runs through: its two ends for a straight line, every corner as well for an elbow line. */
 export function linePath(line: LineElement, scene: Scene): Point[] {
   const [from, to] = routeEnds(line, scene)
-  return routeOf(line) === 'elbow'
-    ? elbowRoute(from, to)
-    : [from.point, to.point]
+  switch (routeOf(line)) {
+    case 'elbow':
+      return elbowRoute(from, to)
+    case 'curved':
+      return curvedRoute(from, to)
+    default:
+      return [from.point, to.point]
+  }
+}
+
+// ---- Curved routes ----------------------------------------------------------------
+
+/** How many pieces a curved line is drawn and hit-tested as. */
+export const CURVE_STEPS = 32
+
+/**
+ * Which way a curve leaves an end: out of its side when it is docked, else
+ * horizontally or vertically, whichever is the longer way to the other end.
+ */
+function curveDirection(end: RouteEnd, other: Point): Point {
+  if (end.side !== undefined) {
+    return SIDE_NORMAL[end.side]
+  }
+  const dx = other.x - end.point.x
+  const dy = other.y - end.point.y
+  return Math.abs(dx) >= Math.abs(dy)
+    ? { x: Math.sign(dx) || 1, y: 0 }
+    : { x: 0, y: Math.sign(dy) }
+}
+
+/** A smooth curve between two ends, as a row of points close enough to look round. */
+export function curvedRoute(start: RouteEnd, end: RouteEnd): Point[] {
+  const a = start.point
+  const b = end.point
+  const length = Math.hypot(b.x - a.x, b.y - a.y)
+  if (length === 0) {
+    return [a, b]
+  }
+  const reach = Math.max(length * 0.4, ELBOW_STUB)
+  const outA = curveDirection(start, b)
+  const outB = curveDirection(end, a)
+  const c1 = { x: a.x + outA.x * reach, y: a.y + outA.y * reach }
+  const c2 = { x: b.x + outB.x * reach, y: b.y + outB.y * reach }
+  const points: Point[] = []
+  for (let i = 0; i <= CURVE_STEPS; i++) {
+    const t = i / CURVE_STEPS
+    const u = 1 - t
+    const w0 = u * u * u
+    const w1 = 3 * u * u * t
+    const w2 = 3 * u * t * t
+    const w3 = t * t * t
+    points.push({
+      x: w0 * a.x + w1 * c1.x + w2 * c2.x + w3 * b.x,
+      y: w0 * a.y + w1 * c1.y + w2 * c2.y + w3 * b.y,
+    })
+  }
+  return points
 }
 
 /** The two points a line is drawn between. */
@@ -791,6 +846,130 @@ export function strokePath(points: readonly number[]): string {
   }
   path += `L${points[points.length - 2]} ${points[points.length - 1]}`
   return path
+}
+
+/** The length of a path of points. */
+export function pathLength(points: readonly Point[]): number {
+  let length = 0
+  for (let i = 1; i < points.length; i++) {
+    length += Math.hypot(
+      points[i].x - points[i - 1].x,
+      points[i].y - points[i - 1].y,
+    )
+  }
+  return length
+}
+
+/** The path with `atStart` cut off its start and `atEnd` off its end, measured along it. */
+export function trimmedPath(
+  points: readonly Point[],
+  atStart: number,
+  atEnd: number,
+): Point[] {
+  const fromStart = (path: Point[], cut: number): Point[] => {
+    let left = cut
+    for (let i = 1; i < path.length; i++) {
+      const step = Math.hypot(
+        path[i].x - path[i - 1].x,
+        path[i].y - path[i - 1].y,
+      )
+      if (step >= left) {
+        const start =
+          step === 0
+            ? path[i - 1]
+            : {
+                x: path[i - 1].x + ((path[i].x - path[i - 1].x) * left) / step,
+                y: path[i - 1].y + ((path[i].y - path[i - 1].y) * left) / step,
+              }
+        return [start, ...path.slice(i)]
+      }
+      left -= step
+    }
+    return [path[path.length - 1]]
+  }
+  let path = atStart > 0 ? fromStart([...points], atStart) : [...points]
+  if (atEnd > 0) {
+    path = fromStart(path.reverse(), atEnd).reverse()
+  }
+  return path
+}
+
+/** What a head is drawn as: an SVG path, filled or stroked, and how far before the tip the line stops. */
+export interface HeadShape {
+  d: string
+  filled: boolean
+  inset: number
+}
+
+/** The head of a kind at `tip`, for a line that comes from `from`. */
+export function headShape(
+  kind: HeadKind,
+  from: Point,
+  tip: Point,
+  width: number,
+): HeadShape {
+  const angle = Math.atan2(tip.y - from.y, tip.x - from.x)
+  const u = { x: Math.cos(angle), y: Math.sin(angle) }
+  const n = { x: -u.y, y: u.x }
+  const at = (back: number, across: number) =>
+    `${tip.x - u.x * back + n.x * across} ${tip.y - u.y * back + n.y * across}`
+  switch (kind) {
+    case 'arrow': {
+      const length = 8 + width * 2.5
+      const back = length * Math.cos(0.45)
+      const across = length * Math.sin(0.45)
+      return {
+        d: `M${at(0, 0)}L${at(back, across)}L${at(back, -across)}Z`,
+        filled: true,
+        inset: 4 + width,
+      }
+    }
+    case 'open': {
+      const length = 8 + width * 2.5
+      const back = length * Math.cos(0.45)
+      const across = length * Math.sin(0.45)
+      return {
+        d: `M${at(back, across)}L${at(0, 0)}L${at(back, -across)}`,
+        filled: false,
+        inset: width / 2,
+      }
+    }
+    case 'circle': {
+      const r = 3 + width * 1.5
+      return {
+        d: `M${at(0, 0)}A${r} ${r} 0 1 1 ${at(2 * r, 0)}A${r} ${r} 0 1 1 ${at(0, 0)}Z`,
+        filled: true,
+        inset: r,
+      }
+    }
+    case 'diamond': {
+      const length = 12 + width * 3
+      const half = 5 + width * 1.5
+      return {
+        d: `M${at(0, 0)}L${at(length / 2, half)}L${at(length, 0)}L${at(length / 2, -half)}Z`,
+        filled: true,
+        inset: length / 2,
+      }
+    }
+    case 'bar': {
+      const half = 5 + width * 1.5
+      const back = 2 + width
+      return {
+        d: `M${at(back, half)}L${at(back, -half)}`,
+        filled: false,
+        inset: width / 2,
+      }
+    }
+    case 'crowfoot': {
+      const length = 10 + width * 2.5
+      const half = 6 + width * 1.5
+      return {
+        d: `M${at(length, 0)}L${at(0, half)}M${at(length, 0)}L${at(0, 0)}M${at(length, 0)}L${at(0, -half)}`,
+        filled: false,
+        inset: width / 2,
+      }
+    }
+  }
 }
 
 /** The three corners of an arrowhead at `tip` for a line that comes from `from`. */

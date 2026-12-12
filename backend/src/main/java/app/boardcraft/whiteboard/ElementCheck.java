@@ -44,7 +44,12 @@ final class ElementCheck {
 
     private static final Set<String> SIDES = Set.of("top", "right", "bottom", "left");
 
-    private static final Set<String> ROUTES = Set.of("straight", "elbow");
+    private static final Set<String> ROUTES = Set.of("straight", "elbow", "curved");
+
+    /** What can sit at an end of a line; arrow is the filled triangle lines always had. */
+    private static final Set<String> HEAD_KINDS = Set.of("arrow", "open", "circle", "diamond", "bar", "crowfoot");
+
+    private static final Set<String> DASHES = Set.of("solid", "dashed", "dotted");
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -166,9 +171,16 @@ final class ElementCheck {
         clean.put("width", strokeWidth(data.get("width")));
         clean.put("startHead", bool(data.get("startHead")));
         clean.put("endHead", bool(data.get("endHead")));
-        JsonNode route = data.get("route");
-        clean.put("route", route == null || route.isNull() ? "straight" : oneOf(route, ROUTES));
+        // Lines from before forms, kinds of heads and styles are straight, solid and have arrows.
+        clean.put("route", oneOrDefault(data.get("route"), ROUTES, "straight"));
+        clean.put("startKind", oneOrDefault(data.get("startKind"), HEAD_KINDS, "arrow"));
+        clean.put("endKind", oneOrDefault(data.get("endKind"), HEAD_KINDS, "arrow"));
+        clean.put("dash", oneOrDefault(data.get("dash"), DASHES, "solid"));
         return clean;
+    }
+
+    private static String oneOrDefault(JsonNode node, Set<String> allowed, String missing) {
+        return node == null || node.isNull() ? missing : oneOf(node, allowed);
     }
 
     /**

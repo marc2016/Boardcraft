@@ -566,25 +566,32 @@ describe('editing elements', () => {
     click(512, 334)
     click(512, 434, { shiftKey: true })
     const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
-    const straight = within(bar()).getByRole('button', { name: 'Straight' })
-    expect(straight).toHaveAttribute('aria-pressed', 'true')
+    // Start, end and line are reached with the keyboard, one after the other.
+    within(bar()).getByRole('button', { name: 'Head at the start' }).focus()
+    await userEvent.tab()
     expect(
-      within(bar()).getByRole('button', { name: 'Elbow' }),
+      within(bar()).getByRole('button', { name: 'Head at the end' }),
+    ).toHaveFocus()
+    await userEvent.tab()
+    expect(within(bar()).getByRole('button', { name: 'Line' })).toHaveFocus()
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Line' }))
+    const popover = () => screen.getByRole('dialog', { name: 'Line' })
+    const form = () => within(popover()).getByRole('group', { name: 'Form' })
+    expect(
+      within(form()).getByRole('button', { name: 'Straight' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      within(form()).getByRole('button', { name: 'Elbow' }),
     ).toHaveAttribute('aria-pressed', 'false')
 
-    // Both are reached with the keyboard, right after the arrowhead.
-    within(bar()).getByRole('button', { name: 'Arrowhead' }).focus()
-    await userEvent.tab()
-    expect(straight).toHaveFocus()
-    await userEvent.tab()
-    expect(within(bar()).getByRole('button', { name: 'Elbow' })).toHaveFocus()
-
-    await userEvent.click(within(bar()).getByRole('button', { name: 'Elbow' }))
+    await userEvent.click(within(form()).getByRole('button', { name: 'Elbow' }))
     expect((stored('l1') as LineElement).data.route).toBe('elbow')
     expect((stored('l2') as LineElement).data.route).toBe('elbow')
     expect(
-      within(bar()).getByRole('button', { name: 'Elbow' }),
+      within(form()).getByRole('button', { name: 'Elbow' }),
     ).toHaveAttribute('aria-pressed', 'true')
+    key('Escape')
 
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect((stored('l1') as LineElement).data.route).toBeUndefined()
@@ -599,6 +606,98 @@ describe('editing elements', () => {
         (element) => element.id !== 'l1' && element.id !== 'l2',
       ) as LineElement
     expect(drawn.data.route).toBe('elbow')
+  })
+
+  it('chooses the heads at both ends, the style and the width of selected lines in one step each', async () => {
+    await openBoard(
+      'owner',
+      line('l1', { from: { x: 0, y: 0 }, to: { x: 200, y: 0 } }),
+      line('l2', {
+        from: { x: 0, y: 100 },
+        to: { x: 200, y: 100 },
+        startHead: true,
+        startKind: 'diamond',
+      }),
+    )
+
+    click(512, 334)
+    click(512, 434, { shiftKey: true })
+    const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+    const lines = () =>
+      ['l1', 'l2'].map((id) => (stored(id) as LineElement).data)
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the start' }),
+    )
+    const heads = screen.getByRole('group', { name: 'Head at the start' })
+    // The two start differently, so nothing is marked as chosen.
+    for (const button of within(heads).getAllByRole('button')) {
+      expect(button).toHaveAttribute('aria-pressed', 'false')
+    }
+    await userEvent.click(within(heads).getByRole('button', { name: 'Circle' }))
+    expect(lines()).toMatchObject([
+      { startHead: true, startKind: 'circle' },
+      { startHead: true, startKind: 'circle' },
+    ])
+    expect(
+      within(heads).getByRole('button', { name: 'Circle' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the start' }),
+    )
+
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the end' }),
+    )
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Head at the end' })).getByRole(
+        'button',
+        { name: 'None' },
+      ),
+    )
+    expect(lines().map((data) => data.endHead)).toEqual([false, false])
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Head at the end' }),
+    )
+
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Line' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Dotted' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Thick' }))
+    expect(lines()).toMatchObject([
+      { dash: 'dotted', width: 6 },
+      { dash: 'dotted', width: 6 },
+    ])
+    await userEvent.click(within(bar()).getByRole('button', { name: 'Line' }))
+
+    // Each choice is one step for both lines.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines().map((data) => data.width)).toEqual([2, 2])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines().map((data) => data.dash)).toEqual([undefined, undefined])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines().map((data) => data.endHead)).toEqual([true, true])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(lines()).toMatchObject([
+      { startHead: false },
+      { startHead: true, startKind: 'diamond' },
+    ])
+
+    // The next arrow takes the choices made last.
+    key('Escape')
+    key('a')
+    drag({ x: 300, y: 600 }, { x: 500, y: 650 })
+    const drawn = boardServer
+      .live()
+      .find(
+        (element) => element.id !== 'l1' && element.id !== 'l2',
+      ) as LineElement
+    expect(drawn.data).toMatchObject({
+      startHead: true,
+      startKind: 'circle',
+      endHead: false,
+      dash: 'dotted',
+      width: 6,
+    })
   })
 
   it('keeps the bar further away while the selection shows its docking points', async () => {
