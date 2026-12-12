@@ -95,7 +95,7 @@ export function TemplateTile({
           <DropdownMenuTrigger
             ref={trigger}
             aria-label={`Menu of ${template.name}`}
-            className="pressable absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-ring data-[state=open]:bg-white data-[state=open]:text-foreground"
+            className="paper pressable absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-ring data-[state=open]:bg-white data-[state=open]:text-foreground"
           >
             <Icon path={mdiDotsHorizontal} className="size-5" />
           </DropdownMenuTrigger>

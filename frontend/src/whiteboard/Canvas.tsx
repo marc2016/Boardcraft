@@ -2190,7 +2190,10 @@ export function Canvas() {
   })
 
   return (
-    <div ref={root} className="absolute inset-0 overflow-hidden">
+    <div
+      ref={root}
+      className="paper absolute inset-0 overflow-hidden bg-background"
+    >
       {binShown && <Bin ref={bin} open={overBin} />}
       <div
         ref={surface}
