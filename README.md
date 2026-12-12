@@ -211,7 +211,8 @@ compose.yaml         PostgreSQL for development, plus both containers behind a p
 .env.example         The settings of compose.yaml; copy to .env to change them
 deploy/              Runs the published images on a server: install.sh, update.sh,
                      compose.yaml and .env.example
-scripts/             Smoke test that starts both containers and checks them together
+scripts/             Smoke test that starts both containers and checks them together,
+                     and a test of the setup and update scripts
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
 .github/workflows/   CI, image publishing and the website
@@ -342,7 +343,9 @@ curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/in
 sh install.sh
 ```
 
-It asks for a folder, downloads `compose.yaml` and the settings template into it,
+It asks whether to install into the current folder or into a subfolder of it
+(`boardcraft` unless you name another), downloads `compose.yaml`, `update.sh` and the
+settings template into it,
 creates the `data` folder for the database, asks for the version, the port, the
 address under which browsers will reach Boardcraft and the database password (or
 generates one), writes them to `.env` and offers to start Boardcraft. It can be run again to change the settings or to fetch a newer
@@ -350,18 +353,34 @@ generates one), writes them to `.env` and offers to start Boardcraft. It can be 
 
 ### Updating
 
-The setup also puts `update.sh` into the folder. It fetches the current
-`compose.yaml`, pulls the images of the version in `.env` and restarts the containers
-that changed; the database and your settings are kept.
+The setup also puts `update.sh` into the folder. Run it in that folder: it fetches the
+current `compose.yaml`, brings `.env` up to date with you, pulls the images of the
+version in `.env` and restarts the containers that changed. The database is kept.
 
 ```bash
 sh update.sh
 ```
 
+For `.env` it compares your settings with the current template and asks about each
+difference: a new setting (with its description, offering the template's value; an
+optional one can be left out and is then added as a comment), a setting that is only
+commented out but is required now, and a setting Boardcraft no longer uses (which it
+offers to comment out). Passwords and secrets are typed without being shown. It then
+shows every change and writes `.env` only after your yes; the one from before is kept
+as `.env.previous`. Values you have set are never changed.
+
 `sh update.sh 1.2.3` switches to another version (a release, `latest` or `edge`), and
-`sh update.sh --keep-compose` leaves a `compose.yaml` you changed as it is. The script
-asks nothing, so it can run from a timer. If your folder is older than the script,
-fetch it once:
+`sh update.sh --keep-compose` leaves a `compose.yaml` you changed as it is. Without a
+terminal, for example from a timer, or with `--no-questions`, it asks nothing and only
+names the settings to look at. The script finds the installation in the folder you
+run it in, or else in the folder it lies in, so it can also come straight from the
+repository:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/update.sh | sh
+```
+
+If your folder is older than the script, fetch it once:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/update.sh

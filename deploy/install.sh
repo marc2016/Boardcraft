@@ -1,8 +1,9 @@
 #!/bin/sh
 #
-# Sets up Boardcraft on a server: downloads compose.yaml and the settings
-# template, creates the data folder, asks for the settings and writes them to
-# .env. Run it in a terminal on the server, with Docker installed:
+# Sets up Boardcraft on a server: asks whether to install into this folder or a
+# subfolder, downloads compose.yaml, update.sh and the settings template, creates
+# the data folder, asks for the settings and writes them to .env. Run it in a
+# terminal on the server, with Docker installed:
 #
 #   curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/install.sh
 #   sh install.sh
@@ -13,7 +14,7 @@
 set -eu
 
 source_url="${BOARDCRAFT_SOURCE:-https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy}"
-tags_url="https://api.github.com/repos/marc2016/Boardcraft/tags"
+tags_url="${BOARDCRAFT_TAGS:-https://api.github.com/repos/marc2016/Boardcraft/tags}"
 
 # Answers come from the terminal, also when the script itself arrives on standard
 # input (curl ... | sh).
@@ -53,13 +54,45 @@ setting() {
 echo "Boardcraft setup"
 echo
 
-folder="$(ask "Folder to install into" "boardcraft")"
-mkdir -p "$folder"
-cd "$folder"
+# Where to install: this folder or a subfolder of it. A folder that holds an
+# installation already is offered first, so that running the script again there
+# changes that installation.
+here="$(pwd)"
+if [ -f compose.yaml ] || [ -f .env ]; then
+  default_place=1
+else
+  default_place=2
+fi
+echo "Where should Boardcraft be installed?"
+echo "  1) in this folder: $here"
+echo "  2) in a subfolder of it"
+place="$(ask "Choose 1 or 2" "$default_place")"
+case "$place" in
+  1) ;;
+  2)
+    folder="$(ask "Name of the subfolder" "boardcraft")"
+    mkdir -p "$folder"
+    cd "$folder"
+    ;;
+  *)
+    echo "Answer 1 or 2." >&2
+    exit 1
+    ;;
+esac
+echo "Installing into $(pwd)"
+echo
 
 echo "Downloading compose.yaml"
 curl -fsSL -o compose.yaml "$source_url/compose.yaml"
-curl -fsSL -o update.sh "$source_url/update.sh" && chmod +x update.sh
+if curl -fsSL -o update.sh.new "$source_url/update.sh" 2>/dev/null; then
+  mv update.sh.new update.sh
+  chmod +x update.sh
+  echo "Downloading update.sh, which updates this installation later"
+else
+  rm -f update.sh.new
+  echo "update.sh could not be downloaded. To fetch it later, run in $(pwd):" >&2
+  echo "  curl -fsSLO $source_url/update.sh" >&2
+fi
 
 if [ -f .env ]; then
   echo "Keeping the existing .env; your answers below update it"
@@ -148,7 +181,9 @@ case "$start" in
       echo
       echo "Boardcraft is starting on port $port. Put your reverse proxy with TLS in front of it."
       echo "Then open $address and register: the first account becomes the administrator."
-      echo "To update Boardcraft later, run in $(pwd):  sh update.sh"
+      if [ -f update.sh ]; then
+        echo "To update Boardcraft later, run in $(pwd):  sh update.sh"
+      fi
     else
       echo
       echo "Starting failed. If the images could not be pulled, the packages may still be" >&2

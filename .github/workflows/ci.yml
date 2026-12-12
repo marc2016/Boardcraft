@@ -74,9 +74,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Check the shell scripts
-        run: shellcheck scripts/sync-issue-status.sh scripts/sync-issue-status.test.sh
+        run: |
+          shellcheck scripts/sync-issue-status.sh scripts/sync-issue-status.test.sh
+          shellcheck -s sh deploy/install.sh deploy/update.sh scripts/update-test.sh
       - name: Test the issue status script
         run: scripts/sync-issue-status.test.sh
+      - name: Test the setup and update scripts
+        run: scripts/update-test.sh
 
   images:
     name: Container images
