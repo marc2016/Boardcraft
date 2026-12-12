@@ -408,6 +408,39 @@ test.describe('layout', () => {
   })
 })
 
+test.describe('flyouts by finger', () => {
+  test('two notes dragged out with a finger leave the flyout open, a tap on the tool closes it', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page)
+    await tool(page, 'Sticky note').tap()
+    const flyout = page.getByRole('group', {
+      name: 'Colour of the sticky note',
+    })
+    await expect(flyout).toBeVisible()
+    const { width, height } = page.viewportSize()!
+    const drops = [
+      { name: 'Pink', at: { x: width * 0.3, y: height * 0.35 } },
+      { name: 'Green', at: { x: width * 0.7, y: height * 0.35 } },
+    ]
+    for (const [index, { name, at }] of drops.entries()) {
+      // A swipe lets go while still moving, as a hand does.
+      await swipe(
+        page,
+        await centreOf(flyout.getByRole('button', { name })),
+        at,
+      )
+      await expect(elements(page, 'note')).toHaveCount(index + 1)
+      await expect(flyout).toBeVisible()
+    }
+
+    // The first tap counts: the browser does not spend it on a fling.
+    await tool(page, 'Sticky note').tap()
+    await expect(flyout).toHaveCount(0)
+  })
+})
+
 test.describe('the bin', () => {
   const bin = (page: Page) => page.locator('[data-slot="bin"]')
 

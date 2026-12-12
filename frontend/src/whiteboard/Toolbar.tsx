@@ -331,6 +331,7 @@ export function Toolbar({
                   store.toBoard(point),
                   color,
                   gridPlacement(store),
+                  'flyout',
                 )
               }}
               ghost={
@@ -363,6 +364,7 @@ export function Toolbar({
                   store.toBoard(point),
                   kind,
                   gridPlacement(store),
+                  'flyout',
                 )
               }}
               ghost={<Icon path={SHAPE_ICONS[kind]} className="size-12" />}

@@ -127,7 +127,12 @@ export function useEmojiSource(
           ? undefined
           : (base, point) => {
               store.setEmoji({ emoji: shownAs(base), base })
-              placeEmoji(store, store.toBoard(point), gridPlacement(store))
+              placeEmoji(
+                store,
+                store.toBoard(point),
+                gridPlacement(store),
+                'flyout',
+              )
             },
       footer: (
         <>

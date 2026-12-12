@@ -489,6 +489,35 @@ describe('placing', () => {
     })
   })
 
+  it('puts the tool down and selects the element after a click on the board', () => {
+    store.setTool('note')
+    placeNote(store, { x: 0, y: 0 }, 'yellow')
+    expect(store.tool).toBe('select')
+    expect(store.selection).toEqual([store.all()[0].id])
+    expect(store.editing).toBe(store.all()[0].id)
+  })
+
+  it('keeps the tool and selects nothing after a drag out of the flyout', () => {
+    store.setTool('note')
+    placeNote(store, { x: 0, y: 0 }, 'yellow', undefined, 'flyout')
+    placeNote(store, { x: 300, y: 0 }, 'pink', undefined, 'flyout')
+    expect(store.all()).toHaveLength(2)
+    expect(store.tool).toBe('note')
+    expect(store.selection).toEqual([])
+    expect(store.editing).toBeNull()
+
+    store.setTool('shape')
+    placeShape(store, { x: 0, y: 300 }, 'ellipse', undefined, 'flyout')
+    expect(store.tool).toBe('shape')
+    expect(store.selection).toEqual([])
+
+    store.setTool('icon')
+    store.setIconName('server')
+    expect(placeIcon(store, { x: 0, y: 600 }, undefined, 'flyout')).toBe(true)
+    expect(store.tool).toBe('icon')
+    expect(store.selection).toEqual([])
+  })
+
   it('has no grid placement on a plain board or when the grid is switched off', () => {
     store.setBoard('Plan', 'plain')
     expect(gridPlacement(store)).toBeUndefined()
