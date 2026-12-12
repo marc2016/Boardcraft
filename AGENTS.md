@@ -32,6 +32,7 @@ them only for questions, reviews and other work that changes nothing.
    what and why, an area label and `status: open`.
 4. **Mark it as in progress** when you start: replace `status: open` with
    `status: in progress`, assign the user, and comment with the branch you work on.
+   The user's GitHub login is the one the session acts as: `gh api user --jq .login`.
    ```bash
    gh api -X DELETE 'repos/marc2016/boardcraft/issues/<n>/labels/status:%20open'
    gh api repos/marc2016/boardcraft/issues/<n>/labels -f 'labels[]=status: in progress'
