@@ -55,11 +55,18 @@ export function IconButton({
   )
 }
 
-export function IslandDivider({ vertical = false }: { vertical?: boolean }) {
+export function IslandDivider({
+  vertical = false,
+  className,
+}: {
+  vertical?: boolean
+  className?: string
+}) {
   return (
     <span
       aria-hidden="true"
       className={cn(
+        className,
         'shrink-0 bg-border',
         vertical
           ? 'mx-1.5 my-1 h-px self-stretch'
