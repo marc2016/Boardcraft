@@ -114,6 +114,22 @@ export function useBoardKeys(store: BoardStore) {
         event.preventDefault()
         return
       }
+      // Letters typed after the colon, before the picker has loaded, belong to its search.
+      if (
+        store.glyphSearch !== null &&
+        store.tool === 'icon' &&
+        event.key.length === 1
+      ) {
+        event.preventDefault()
+        store.typeIntoEmojiSearch(event.key)
+        return
+      }
+      // A colon starts a search of emoji, as in chat apps; the letters after it go into the search.
+      if (event.key === ':' && store.canEdit) {
+        event.preventDefault()
+        store.searchEmojiFor(':')
+        return
+      }
       if (key in TOOL_KEYS) {
         // The tool may open a field that takes the focus; the letter is not meant for it.
         event.preventDefault()
