@@ -24,11 +24,13 @@ import {
 
 import { cn } from '@/lib/utils'
 
+import { gridPlacement, placeEmoji } from './actions'
 import { useBoard } from './BoardContext'
 import type { PickerTab } from './emojiChoice'
 import { useEmojiSource } from './emojiSource'
 import { Flyout } from './Flyout'
 import { useIconSource } from './iconSource'
+import { viewCenter } from './images'
 import type { Edge } from './toolbarEdge'
 import { useDragOut } from './useDragOut'
 
@@ -154,16 +156,22 @@ export function PickerFrame({
   tab,
   onTab,
   onClose,
+  initialQuery = '',
+  onChosen,
 }: {
   sources: PickerSource[]
   tab: PickerTab
   onTab: (tab: PickerTab) => void
   /** Escape: the picker is closed. */
   onClose: () => void
+  /** What the search starts with. */
+  initialQuery?: string
+  /** Called after the source chose a key, by click or Enter. */
+  onChosen?: (key: string) => void
 }) {
   const source =
     sources.find((candidate) => candidate.tab === tab) ?? sources[0]
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const [category, setCategory] = useState(-1)
   const [active, setActive] = useState(0)
   const [scrollTop, setScrollTop] = useState(0)
@@ -172,6 +180,16 @@ export function PickerFrame({
   const searchField = useRef<HTMLInputElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
   const ids = useId()
+
+  // Letters typed before the picker was there, or while the focus was on the board, join the search.
+  const [startedWith, setStartedWith] = useState(initialQuery)
+  if (startedWith !== initialQuery) {
+    setStartedWith(initialQuery)
+    setQuery(initialQuery)
+  }
+  useEffect(() => {
+    searchField.current?.focus()
+  }, [initialQuery])
 
   const { rows, options, height } = useMemo(
     () =>
@@ -254,6 +272,7 @@ export function PickerFrame({
     } else if (event.key === 'Enter' && activeKey !== undefined) {
       event.preventDefault()
       source.choose(activeKey)
+      onChosen?.(activeKey)
     }
   }
 
@@ -413,6 +432,7 @@ export function PickerFrame({
                       onChoose={() => {
                         setActive(row.first + offset)
                         source.choose(key)
+                        onChosen?.(key)
                       }}
                     />
                   ))}
@@ -443,6 +463,8 @@ export default function GlyphPicker({
   const tab = store.emojiChoice.tab
   const emoji = useEmojiSource(tab === 'emoji')
   const icons = useIconSource(tab === 'icon')
+  // Opened by typing a colon on the board: the choice goes at once where the pointer was.
+  const search = store.glyphSearch
   return (
     <Flyout
       edge={edge}
@@ -450,10 +472,30 @@ export default function GlyphPicker({
       className="w-[17.5rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2 p-2"
     >
       <PickerFrame
+        // A new colon starts a new search, also when the picker is open already.
+        key={search?.id ?? 0}
         sources={[emoji, icons]}
         tab={tab}
         onTab={(next) => store.setPickerTab(next)}
         onClose={onClose}
+        initialQuery={search?.query}
+        onChosen={
+          search === null
+            ? undefined
+            : () => {
+                if (store.emojiChosen === null) {
+                  return
+                }
+                placeEmoji(
+                  store,
+                  store.lastPointer ?? viewCenter(store),
+                  gridPlacement(store),
+                )
+                document
+                  .querySelector<HTMLElement>('[data-board-canvas]')
+                  ?.focus()
+              }
+        }
       />
     </Flyout>
   )

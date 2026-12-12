@@ -1673,3 +1673,28 @@ describe('to-do lists', () => {
     expect(entries()).toEqual(['Book room'])
   })
 })
+
+describe('the emoji search opened with a colon', () => {
+  it('chooses the emoji tab, keeps what is typed, and ends with another tool', () => {
+    store.setPickerTab('icon')
+    store.searchEmojiFor(':')
+    expect(store.tool).toBe('icon')
+    expect(store.emojiChoice.tab).toBe('emoji')
+    store.typeIntoEmojiSearch('ta')
+    expect(store.glyphSearch?.query).toBe(':ta')
+    const first = store.glyphSearch?.id
+    store.searchEmojiFor(':')
+    expect(store.glyphSearch?.id).not.toBe(first)
+    store.setTool('select')
+    expect(store.glyphSearch).toBeNull()
+    store.typeIntoEmojiSearch('x')
+    expect(store.glyphSearch).toBeNull()
+  })
+
+  it('does nothing for a viewer', () => {
+    store.setRole('viewer')
+    store.searchEmojiFor(':')
+    expect(store.tool).toBe('select')
+    expect(store.glyphSearch).toBeNull()
+  })
+})

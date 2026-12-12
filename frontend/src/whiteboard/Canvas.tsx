@@ -1494,6 +1494,7 @@ export function Canvas() {
     const point = store.toBoard(screen)
     showStylusHover(event, point)
     sync?.pointerAt(point)
+    store.pointerOnBoard(point)
     if (
       longPress.current !== null &&
       distance(screen, longPress.current.at) >= DRAG_THRESHOLD
@@ -2552,7 +2553,8 @@ export function Canvas() {
         is selected, Enter edits its text, Delete removes it, Control or Command
         with Shift and L locks or unlocks it, and Shift+F10 or the context-menu
         key opens its menu, which duplicates, arranges, aligns and distributes
-        it. A list of everything on the board follows.
+        it. A colon followed by the name of an emoji, and Enter, places that
+        emoji. A list of everything on the board follows.
       </p>
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
