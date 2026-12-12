@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-pen-eraser. Update Purpose after archive.
+An eraser that rubs out the touched parts of pen strokes, live and undoable, also with the eraser end of a stylus.
 
 ## Requirements
 
