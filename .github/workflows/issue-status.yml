@@ -11,9 +11,10 @@ name: Issue status
 on:
   issues:
     types: [opened, closed, reopened, labeled, unlabeled]
-  # pull_request_target, so that pull requests from forks can label issues too.
-  # The pull request's code is never checked out: only the default branch runs.
-  pull_request_target:
+  # pull_request, not pull_request_target: GitHub refuses pull_request_target on
+  # public repositories by default. Pull requests from forks get a read-only token
+  # and no secrets, so for them the issues are left alone.
+  pull_request:
     types: [opened, reopened, edited, ready_for_review, converted_to_draft, closed]
   workflow_dispatch:
 
@@ -45,17 +46,20 @@ jobs:
 
   pull-request:
     name: Pull request
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
       pull-requests: read
     steps:
+      - name: Pull request from a fork
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "::notice::Pull request from a fork; its issues are left alone. Move them by label."
       - uses: actions/checkout@v5
-        with:
-          ref: ${{ github.event.repository.default_branch }}
+        if: github.event.pull_request.head.repo.full_name == github.repository
       - name: Move the closed issues and update the board
+        if: github.event.pull_request.head.repo.full_name == github.repository
         run: scripts/sync-issue-status.sh --pr
         env:
           PR_ACTION: ${{ github.event.action }}

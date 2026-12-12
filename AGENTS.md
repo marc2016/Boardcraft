@@ -26,7 +26,8 @@ Done. The labels lead and the board follows, so change the label, not the card; 
 moved by hand goes back on the next change of its issue. New issues are added to the
 board on their own. A pull request that says `Closes #<n>` sets `status: in review` while
 it is open and not a draft, and sets `status: in progress` again if it is closed without
-merging.
+merging. This works for pull requests from branches of this repository; for one
+from a fork, set the labels by hand.
 
 One-time setup by the board's owner:
 

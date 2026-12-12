@@ -22,6 +22,7 @@ import {
   type ShapeKind,
 } from './model'
 import { readLineRoute, storeLineRoute } from './lineRoute'
+import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -115,6 +116,8 @@ export class BoardStore {
   shapeKind: ShapeKind = 'rectangle'
   /** The form of the next line, as the person chose it last on this device. */
   lineRoute: LineRoute = readLineRoute()
+  /** The colour and width of the next stroke, as the person chose them last on this device. */
+  penStyle: PenStyle = readPenStyle()
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
@@ -615,6 +618,12 @@ export class BoardStore {
 
   setShapeKind(kind: ShapeKind) {
     this.shapeKind = kind
+    this.notify()
+  }
+
+  setPenStyle(change: Partial<PenStyle>) {
+    this.penStyle = { ...this.penStyle, ...change }
+    storePenStyle(this.penStyle)
     this.notify()
   }
 

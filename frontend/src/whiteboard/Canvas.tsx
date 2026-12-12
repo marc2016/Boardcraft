@@ -53,8 +53,8 @@ import {
   isBox,
   MIN_SIZE,
   newId,
+  PEN_WIDTHS,
   PERSON_COLORS,
-  STROKE_WIDTH,
   SIDES,
   TEXT_COLOR,
   type BoardElement,
@@ -807,8 +807,11 @@ export function Canvas() {
             version: 0,
             data: {
               points: [round(point.x), round(point.y)],
-              color: 'ink',
-              width: STROKE_WIDTH,
+              color: store.penStyle.color,
+              width: PEN_WIDTHS[store.penStyle.width],
+              ...(store.penStyle.width === 'highlighter' && {
+                highlight: true,
+              }),
             },
           }
           store.begin()

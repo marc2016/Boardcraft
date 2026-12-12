@@ -255,6 +255,42 @@ test.describe('toolbar', () => {
       '#fbcfe8',
     )
   })
+
+  test('the highlighter lays a see-through band over text, also in the exported image', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', shape('s1', { text: 'Readable' }))
+    await openBoard(page)
+    const words = await boxOf(element(page, 's1').getByText('Readable'))
+
+    await tool(page, 'Pen').click()
+    const flyout = page.getByRole('group', { name: 'Pen', exact: true })
+    await flyout.getByRole('button', { name: 'Orange' }).click()
+    await flyout.getByRole('button', { name: 'Highlighter' }).click()
+    const y = words.y + words.height / 2
+    await drag(
+      page,
+      { x: words.x - 10, y },
+      { x: words.x + words.width + 10, y },
+    )
+
+    const band = elements(page, 'pen')
+    await expect(band).toHaveCount(1)
+    await expect(band).toHaveAttribute('stroke-width', '16')
+    expect(Number(await css(band, 'stroke-opacity'))).toBeCloseTo(0.35)
+    // The band tints the words orange, and the letters still stand out dark.
+    const seen = await distinctColours(page, words)
+    expect(seen.some(([r, , b]) => r - b > 60 && r > 200)).toBe(true)
+    expect(seen.some((rgb) => Math.max(...rgb) < 120)).toBe(true)
+
+    await boardMenu(page).click()
+    const download = page.waitForEvent('download')
+    await page.getByRole('menuitem', { name: 'Export as image' }).click()
+    const bytes = await readFile(await (await download).path())
+    expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
 })
 
 test.describe('drawing on the board', () => {
@@ -1123,6 +1159,22 @@ test.describe('board screen on a window of medium width', () => {
       await expectApart(page, 5)
     }
   })
+
+  test('the flyout of the pen finds room at every edge', async ({ page }) => {
+    await openBoard(page)
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+    await tool(page, 'Pen').click()
+    await expect(
+      page.getByRole('group', { name: 'Pen', exact: true }),
+    ).toBeVisible()
+    await expectApart(page, 5)
+
+    for (const key of ['ArrowLeft', 'ArrowUp', 'ArrowRight']) {
+      await handle.focus()
+      await page.keyboard.press(key)
+      await expectApart(page, 5)
+    }
+  })
 })
 
 test.describe('board screen on a narrow screen', () => {
@@ -1166,6 +1218,16 @@ test.describe('board screen on a narrow screen', () => {
     const status = page.locator('[data-slot="connection-status"]')
     await expect(status).toHaveRole('status')
     await expect(status).toHaveAttribute('title', 'Reconnecting…')
+    await expectApart(page, 5)
+  })
+
+  test('the flyout of the pen fits on the screen', async ({ page }) => {
+    await openBoard(page)
+
+    await tool(page, 'Pen').click()
+    await expect(
+      page.getByRole('group', { name: 'Pen', exact: true }),
+    ).toBeVisible()
     await expectApart(page, 5)
   })
 
