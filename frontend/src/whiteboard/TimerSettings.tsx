@@ -121,15 +121,16 @@ function SettingsForm({
         aria-label="Mode"
         value={mode}
         onValueChange={(value) => setMode(value as TimerMode)}
-        className="flex gap-4"
+        className="flex gap-2"
       >
         {(['countdown', 'stopwatch'] as const).map((value) => (
-          <div key={value} className="flex items-center gap-2">
-            <RadioGroupItem id={`timer-mode-${value}`} value={value} />
-            <Label htmlFor={`timer-mode-${value}`} className="font-normal">
-              {TIMER_MODE_NAMES[value]}
-            </Label>
-          </div>
+          <RadioGroupItem
+            key={value}
+            value={value}
+            className="h-9 border border-border px-3 text-sm data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+          >
+            {TIMER_MODE_NAMES[value]}
+          </RadioGroupItem>
         ))}
       </RadioGroup>
       {mode === 'countdown' && (
