@@ -1368,6 +1368,62 @@ test.describe('picture of the board', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
+  test('"Export as PDF" lays the board out on pages and opens the print dialog', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'Idea' }),
+      shape('s1', { x: 1400, y: 0 }),
+    )
+    await page.addInitScript(() => {
+      // Counts the print dialogs instead of opening one.
+      ;(window as unknown as { printed: number }).printed = 0
+      HTMLIFrameElement.prototype.addEventListener = new Proxy(
+        HTMLIFrameElement.prototype.addEventListener,
+        {
+          apply(target, frame: HTMLIFrameElement, args) {
+            if (args[0] === 'load') {
+              const listener = args[1] as () => void
+              args[1] = () => {
+                frame.contentWindow!.print = () => {
+                  ;(window as unknown as { printed: number }).printed++
+                }
+                listener()
+              }
+            }
+            return Reflect.apply(target, frame, args)
+          },
+        },
+      )
+    })
+    await openBoard(page)
+
+    await boardMenu(page).click()
+    await page.getByRole('menuitem', { name: 'Export as PDF…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Export as PDF' })
+    await dialog.getByLabel('Paper').selectOption('A4')
+    await dialog.getByLabel('Orientation').selectOption('Landscape')
+    await dialog.getByRole('button', { name: 'Open print dialog' }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { printed: number }).printed),
+      )
+      .toBe(1)
+    const printed = page.frameLocator('iframe[aria-hidden="true"]')
+    await expect(printed.locator('.page')).toHaveCount(2)
+    await expect(printed.locator('.page').first()).toContainText('Idea')
+    const html = await page
+      .locator('iframe[aria-hidden="true"]')
+      .getAttribute('srcdoc')
+    expect(html).toContain('@page{size:297mm 210mm;margin:10mm}')
+    expect(html).toContain('<title>Sprint planning</title>')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
   test('a docked elbow arrow is part of the exported image', async ({
     page,
     boardServer,

@@ -1080,6 +1080,7 @@ describe('a viewer', () => {
         .map((item) => item.textContent),
     ).toEqual([
       'Export as image',
+      'Export as PDF…',
       'Export as Boardcraft file',
       'Board settings',
     ])
@@ -1102,6 +1103,7 @@ describe('the menu of the board', () => {
       'Rename',
       'Timer',
       'Export as image',
+      'Export as PDF…',
       'Export as Boardcraft file',
       'Board settings',
     ])
