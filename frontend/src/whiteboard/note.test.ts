@@ -42,6 +42,11 @@ describe('noteFlap', () => {
   it('lies inside the note against the cut', () => {
     expect(noteFlap(10, 20, 100, 80, 12)).toBe('M98 100 L98 88 L110 88 Z')
   })
+
+  it('moves the tip toward the fold line as the corner stands up, and away for a shadow', () => {
+    expect(noteFlap(10, 20, 100, 80, 12, 0.5)).toBe('M98 100 L101 91 L110 88 Z')
+    expect(noteFlap(10, 20, 100, 80, 12, 1.5)).toBe('M98 100 L95 85 L110 88 Z')
+  })
 })
 
 describe('NOTE_BACK_COLORS', () => {

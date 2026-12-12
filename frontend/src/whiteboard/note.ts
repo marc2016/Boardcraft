@@ -49,8 +49,10 @@ export function notePaper(
 }
 
 /**
- * The folded-over corner as an SVG path: a right triangle whose long side is
- * the fold line, lying on the paper with its right angle toward the note's middle.
+ * The folded-over corner as an SVG path: a triangle whose long side is the
+ * fold line. Its tip lies toward the note's middle; `reach` moves the tip
+ * along the line through the middle of the fold: 1 is a flat fold, less is a
+ * corner that stands up off the paper, more is a shadow that reaches further.
  */
 export function noteFlap(
   x: number,
@@ -58,8 +60,12 @@ export function noteFlap(
   w: number,
   h: number,
   fold: number,
+  reach = 1,
 ): string {
   const right = x + w
   const bottom = y + h
-  return `M${right - fold} ${bottom} L${right - fold} ${bottom - fold} L${right} ${bottom - fold} Z`
+  const tip = (fold / 2) * reach
+  const middle = { x: right - fold / 2, y: bottom - fold / 2 }
+  const round = (value: number) => Math.round(value * 100) / 100
+  return `M${right - fold} ${bottom} L${round(middle.x - tip)} ${round(middle.y - tip)} L${right} ${bottom - fold} Z`
 }
