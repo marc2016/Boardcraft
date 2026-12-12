@@ -159,6 +159,38 @@ describe('timer elements', () => {
       document.querySelector('[data-element="t"] [data-slot="timer-status"]'),
     ).toHaveTextContent("Time's up")
     expect(controlsOf("Break, countdown, time's up")).toBeInTheDocument()
+    expect(
+      document.querySelector('[data-element="t"] [data-slot="timer-progress"]'),
+    ).toHaveAttribute('data-progress', '0.000')
+    expect(
+      document.querySelector('[data-element="t"] [data-slot="timer-end"]'),
+    ).toBeInTheDocument()
+  })
+
+  it('look like a board object, with a bar of the time left', async () => {
+    await openBoard('owner', timer('t', { label: 'Break' }))
+    const progress = () =>
+      document.querySelector('[data-element="t"] [data-slot="timer-progress"]')
+    const card = document.querySelectorAll('[data-element="t"] > rect')
+    // A shadow below and the card itself, without an outline.
+    expect(card[0]).toHaveClass('note-shadow')
+    expect(card[1]).not.toHaveAttribute('stroke')
+    expect(
+      document.querySelector('[data-element="t"] [data-slot="timer-icon"]'),
+    ).toBeInTheDocument()
+    expect(progress()).toBeNull()
+    expect(screen.getByRole('button', { name: 'Start Break' })).toHaveClass(
+      'bg-primary',
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Start Break' }))
+
+    expect(Number(progress()?.getAttribute('data-progress'))).toBeGreaterThan(
+      0.9,
+    )
+    expect(screen.getByRole('button', { name: 'Pause Break' })).not.toHaveClass(
+      'bg-primary',
+    )
   })
 
   it('count up as a stopwatch, without a minute to add', async () => {
@@ -168,6 +200,9 @@ describe('timer elements', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start Task' }))
 
     expect(boardServer.elementTimers.get('s')?.mode).toBe('stopwatch')
+    expect(
+      document.querySelector('[data-element="s"] [data-slot="timer-progress"]'),
+    ).toBeNull()
     expect(
       screen.queryByRole('button', { name: '+1 min Task' }),
     ).not.toBeInTheDocument()

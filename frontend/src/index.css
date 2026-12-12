@@ -515,10 +515,10 @@
   }
 }
 
-/* A timer at its end: its outline beats a few times, unless motion is reduced. */
+/* A timer at its end: its red ring beats a few times, unless motion is reduced. */
 @keyframes timer-ended {
   50% {
-    stroke-width: 8;
+    stroke-width: 7;
   }
 }
 
