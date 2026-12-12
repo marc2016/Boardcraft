@@ -128,7 +128,8 @@ test.describe('settings page', () => {
     const appearance = page.getByRole('region', { name: 'Appearance' })
     await expect(appearance.getByRole('switch')).toHaveCount(1)
     await expect(appearance.getByRole('slider')).toHaveCount(0)
-    await expect(appearance.getByRole('radio')).toHaveCount(0)
+    // The colour scheme is a choice of three, not a level.
+    await expect(appearance.getByRole('radio')).toHaveCount(3)
     await expect(appearance.getByRole('combobox')).toHaveCount(0)
   })
 

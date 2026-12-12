@@ -36,7 +36,7 @@ export function BoardTile({
       <BoardMenu
         board={board}
         onAction={onAction}
-        className="absolute top-2 right-2"
+        className="paper absolute top-2 right-2"
       />
     </li>
   )
