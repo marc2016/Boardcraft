@@ -254,9 +254,9 @@ frontend/            React web app (Vite), the Dockerfile of the frontend image 
 compose.yaml         PostgreSQL for development, plus both containers behind a profile
 .env.example         The settings of compose.yaml; copy to .env to change them
 deploy/              Runs the published images on a server: install.sh, update.sh,
-                     compose.yaml and .env.example
+                     backup.sh, restore.sh, compose.yaml and .env.example
 scripts/             Smoke test that starts both containers and checks them together,
-                     and a test of the setup and update scripts
+                     and tests of the setup, update, backup and restore scripts
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
 .github/workflows/   CI, image publishing and the website
@@ -407,8 +407,8 @@ sh install.sh
 ```
 
 It asks whether to install into the current folder or into a subfolder of it
-(`boardcraft` unless you name another), downloads `compose.yaml`, `update.sh` and the
-settings template into it,
+(`boardcraft` unless you name another), downloads `compose.yaml`, `update.sh`, `backup.sh`,
+`restore.sh` and the settings template into it,
 creates the `data` folder for the database, asks for the version, the port, the
 address under which browsers will reach Boardcraft and the database password (or
 generates one), writes them to `.env` and offers to start Boardcraft. It can be run again to change the settings or to fetch a newer
@@ -417,7 +417,7 @@ generates one), writes them to `.env` and offers to start Boardcraft. It can be 
 ### Updating
 
 The setup also puts `update.sh` into the folder. Run it in that folder: it fetches the
-current `compose.yaml`, brings `.env` up to date with you, pulls the images of the
+current `compose.yaml`, `backup.sh` and `restore.sh`, brings `.env` up to date with you, pulls the images of the
 version in `.env` and restarts the containers that changed. The database is kept.
 
 ```bash
@@ -485,10 +485,59 @@ All settings live in `.env`; `compose.yaml` itself does not have to be changed:
 The optional settings for single sign-on and email are described under
 [Accounts and sign-in](#accounts-and-sign-in).
 
-The database keeps its files in `data` next to `compose.yaml`. Back up that
-folder, and keep it when you move the installation. The password is set when the
+The database keeps its files in `data` next to `compose.yaml`, uploaded images are in
+`files`. Back them up with `backup.sh`, see [Backup and restore](#backup-and-restore);
+a copy of `data` taken while the database runs may not start. The password is set when the
 database is created on first start; changing it in `.env` later does not change it in
 an existing database.
+
+### Backup and restore
+
+The setup puts `backup.sh` and `restore.sh` next to `update.sh` (`update.sh` fetches
+them into older installations). Run them in the installation folder.
+
+```bash
+sh backup.sh
+```
+
+writes one archive `backups/boardcraft-<date>-<time>.tar.gz` while Boardcraft keeps
+running. It holds a dump of the database (made with `pg_dump` in the database
+container, so it is consistent), the uploaded images from `files`, and `.env` and
+`compose.yaml`. Only its owner can read it: the dump and `.env` hold password hashes
+and secrets. `--to <folder>` writes it elsewhere, `--keep <n>` then deletes all but the
+newest `n` backups there. When images are kept in an S3 bucket, the archive holds the
+database only; back up the bucket with the tools of its provider.
+
+The script asks nothing, so a timer can run it. A nightly backup at 3:00 that keeps
+two weeks, in the crontab of the user that owns the folder (`crontab -e`):
+
+```
+0 3 * * * cd /srv/boardcraft && sh backup.sh --keep 14 >>backups/backup.log 2>&1
+```
+
+Copy the archives to another machine as well; a backup on the same disk does not
+help when the disk fails.
+
+```bash
+sh restore.sh backups/boardcraft-20261212-030000.tar.gz
+```
+
+shows the date and version of the backup and asks before it changes anything. Then it
+stops the server and the frontend, replaces the database and the images with those of
+the backup, and starts everything again. All changes since the backup are lost, so
+make a fresh backup first if you may want them. `.env` is not changed; `tar -xzOf
+<archive> .env` shows the one from the backup. `--yes` skips the question, for
+scripts.
+
+**Moving to a new server.** Make a backup on the old one, run `install.sh` on the new
+one (its own database password is fine), copy the archive over and run `sh restore.sh
+<archive>` there. Take over settings such as the address, mail or single sign-on from
+the `.env` in the archive.
+
+**Versions.** A backup goes back into the same or a newer version of Boardcraft: the
+server updates the restored database when it starts. Restoring into an older version
+fails when the server starts, and `restore.sh` says so: set the version of the backup
+(`BOARDCRAFT_VERSION` in `.env`) and run `sh update.sh`.
 
 ### Accounts and sign-in
 
@@ -601,7 +650,8 @@ paths, for example `rclone copy ./files gcs:boardcraft-images`, then change the
 settings as above and restart.
 
 **Backups.** A backup of Boardcraft is the database together with `./files` (or the
-bucket). Images that no board uses any more are removed after a day.
+bucket); `backup.sh` takes both, see [Backup and restore](#backup-and-restore). Images
+that no board uses any more are removed after a day.
 
 **If the server stops because it "cannot create or write to" the folder.** The folder belongs to
 another user, for example when you mount your own folder. The server runs as user
