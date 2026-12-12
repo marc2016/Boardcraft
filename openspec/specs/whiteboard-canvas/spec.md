@@ -117,8 +117,23 @@ An editor SHALL be able to select one or several elements, move them, resize the
 
 #### Scenario: Selecting
 
-- **WHEN** an editor clicks an element, Shift-clicks further elements or drags a frame over the empty board
+- **WHEN** an editor clicks an element, then Shift-clicks further elements, or ⌘-clicks them on a Mac, or Ctrl-clicks them on Windows or Linux, or drags a frame over the empty board
 - **THEN** these elements are selected and marked
+
+#### Scenario: Taking an element out of the selection
+
+- **WHEN** an editor Shift-clicks, ⌘-clicks on a Mac or Ctrl-clicks on Windows or Linux an element that is already selected
+- **THEN** that element is no longer selected, the others stay selected, and nothing moves
+
+#### Scenario: Adding with a frame
+
+- **WHEN** an editor holds Shift, or ⌘ on a Mac, or Ctrl on Windows or Linux, and drags a frame over the empty board
+- **THEN** the elements the frame touches are added to the elements already selected
+
+#### Scenario: Ctrl-click on a Mac
+
+- **WHEN** an editor on a Mac holds Ctrl and clicks an element
+- **THEN** the menu of the selection opens as with a right click, and the click does not add or take out an element
 
 #### Scenario: Selecting by finger
 

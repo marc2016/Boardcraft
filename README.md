@@ -104,7 +104,9 @@
 
 Tools sit in a bar that snaps to any edge of the window. The sticky note and the
 shape tool open a small flyout to choose from, and a bar at the selection offers
-colour, duplicate, order and delete. The tool for emoji and icons (`I`) opens a
+colour, duplicate, order and delete. Shift-click, ⌘-click on a Mac or Ctrl-click on
+Windows and Linux adds an element to the selection or takes it out, and holding the
+same key while dragging a frame adds to it. The tool for emoji and icons (`I`) opens a
 picker with two tabs: every emoji, flags and skin tones included, drawn the same on
 every device, and more than 7,000 Material Design Icons in the 15 colours of
 shapes. Sticky notes take reactions: six quick ones, or any emoji from the same

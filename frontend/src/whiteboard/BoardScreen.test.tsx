@@ -509,6 +509,47 @@ describe('editing elements', () => {
     expect(boardServer.live().map((element) => element.id)).toEqual(['b'])
   })
 
+  it('selects several elements with Ctrl outside a Mac, and takes one out again', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    click(362, 384)
+    click(662, 384, { ctrlKey: true })
+    click(662, 384, { ctrlKey: true })
+    key('Delete')
+    expect(boardServer.live().map((element) => element.id)).toEqual(['b'])
+
+    click(662, 384)
+    pointer('pointerDown', 300, 300, { ctrlKey: true })
+    pointer('pointerMove', 360, 370, { ctrlKey: true })
+    pointer('pointerMove', 430, 450, { ctrlKey: true })
+    pointer('pointerUp', 430, 450, { ctrlKey: true })
+    key('Delete')
+    expect(boardServer.live()).toHaveLength(0)
+  })
+
+  it('leaves the Windows key out of selecting', async () => {
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    click(362, 384)
+    click(662, 384, { metaKey: true })
+    key('Delete')
+
+    expect(boardServer.live().map((element) => element.id)).toEqual(['a'])
+  })
+
+  it('selects several elements with ⌘ on a Mac', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    )
+    await openBoard('owner', note('a'), note('b', { x: 300 }))
+
+    click(362, 384)
+    click(662, 384, { metaKey: true })
+    key('Delete')
+
+    expect(boardServer.live()).toHaveLength(0)
+  })
+
   it('offers what can be done to the selection in a bar next to it', async () => {
     await openBoard('owner', note('a'))
     expect(
@@ -1180,6 +1221,41 @@ describe('the menu of the selection', () => {
     await screen.findByRole('menu', { name: 'Selection' })
     expect(enabled('Align top')).toBe(true)
     expect(enabled('Distribute horizontally')).toBe(false)
+  })
+
+  it('opens on a Mac with Ctrl and a click, which selects nothing more', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    )
+    await openBoard('editor', ...row())
+    click(A.x, A.y)
+    click(B.x, B.y, { metaKey: true })
+    const both = frame()
+
+    pointer('pointerDown', C.x, C.y, { ctrlKey: true })
+    fireEvent.contextMenu(canvas(), {
+      clientX: C.x,
+      clientY: C.y,
+      button: 0,
+      ctrlKey: true,
+    })
+    pointer('pointerUp', C.x, C.y, { ctrlKey: true })
+    await screen.findByRole('menu', { name: 'Selection' })
+    key('Escape')
+
+    click(A.x, A.y)
+    click(B.x, B.y, { metaKey: true })
+    pointer('pointerDown', B.x, B.y, { ctrlKey: true })
+    fireEvent.contextMenu(canvas(), {
+      clientX: B.x,
+      clientY: B.y,
+      button: 0,
+      ctrlKey: true,
+    })
+    pointer('pointerUp', B.x, B.y, { ctrlKey: true })
+
+    await screen.findByRole('menu', { name: 'Selection' })
+    expect(frame()).toBe(both)
   })
 
   it('clears the selection on the empty board and opens nothing', async () => {
