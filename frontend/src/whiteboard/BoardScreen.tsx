@@ -24,6 +24,7 @@ import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
 import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
+import { FollowFrame } from './FollowFrame'
 import { HistoryIsland } from './HistoryIsland'
 import {
   ELEMENTS_TYPE,
@@ -475,6 +476,7 @@ function Screen({ onGone }: { onGone: () => void }) {
         onShare={(opener) => setDialog({ kind: 'settings', opener })}
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
+      <FollowFrame />
       {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <Toolbar
