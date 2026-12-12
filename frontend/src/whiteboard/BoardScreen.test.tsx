@@ -1744,13 +1744,15 @@ describe('other people on the board', () => {
       screen.getByRole('button', { name: 'Follow Grace Hopper' }),
     ).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText('Following Grace Hopper')).toBeInTheDocument()
-    // Twice the zoom: Grace sees a quarter of what fits here.
-    expect(mine.sentOf('view').at(-1)).toMatchObject({
-      x: 2000,
-      y: 1000,
-      w: 512,
-      h: 384,
-    })
+    // Twice the zoom: Grace sees a quarter of what fits here. The view goes out throttled.
+    await waitFor(() =>
+      expect(mine.sentOf('view').at(-1)).toMatchObject({
+        x: 2000,
+        y: 1000,
+        w: 512,
+        h: 384,
+      }),
+    )
 
     await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
     expect(screen.queryByText('Following Grace Hopper')).toBeNull()

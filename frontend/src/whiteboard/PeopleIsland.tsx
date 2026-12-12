@@ -70,46 +70,38 @@ export function PeopleIsland({
         {shown.map((person) => {
           const mine = person.accountId === store.me?.accountId
           const followed = store.following === person.id
-          const avatar = (
-            <>
-              <span aria-hidden="true">{initials(person.name)}</span>
-              {mine && <span className="sr-only">{person.name} (you)</span>}
-            </>
-          )
-          const look = cn(
-            'flex size-7 items-center justify-center rounded-full text-[0.6875rem] font-semibold text-white ring-2 ring-white select-none',
-            followed && 'ring-primary',
-          )
-          const colour = {
-            backgroundColor: PERSON_COLORS[person.color % PERSON_COLORS.length],
-          }
           return (
             <li
               key={person.accountId}
               title={mine ? `${person.name} (you)` : person.name}
-              className={mine ? look : undefined}
-              style={mine ? colour : undefined}
+              className={cn(
+                'relative flex size-7 items-center justify-center rounded-full text-[0.6875rem] font-semibold text-white ring-2 ring-white select-none',
+                followed && 'ring-primary',
+              )}
+              style={{
+                backgroundColor:
+                  PERSON_COLORS[person.color % PERSON_COLORS.length],
+              }}
             >
-              {mine ? (
-                avatar
-              ) : (
+              <span aria-hidden="true">{initials(person.name)}</span>
+              <span className="sr-only">
+                {mine ? `${person.name} (you)` : person.name}
+              </span>
+              {!mine && (
                 <button
                   type="button"
                   aria-label={`Follow ${person.name}`}
+                  aria-pressed={followed}
                   title={
                     followed
                       ? `Stop following ${person.name}`
                       : `Follow ${person.name}`
                   }
-                  aria-pressed={followed}
-                  className={cn(look, 'pressable outline-none focus-ring')}
-                  style={colour}
+                  className="pressable absolute inset-0 rounded-full outline-none focus-ring"
                   onClick={() =>
                     followed ? store.stopFollowing() : store.follow(person.id)
                   }
-                >
-                  {avatar}
-                </button>
+                />
               )}
             </li>
           )
