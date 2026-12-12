@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
+import { EmojiImage } from './EmojiParts'
 import {
   PERSON_COLORS,
-  REACTION_EMOJI,
-  REACTION_NAMES,
+  reactionEmoji,
+  reactionName,
   type NoteElement,
 } from './model'
 import { namesOf, toggleReaction } from './reactions'
@@ -83,7 +84,7 @@ function Chip({ note, chip }: { note: string; chip: ReactionChip }) {
       : undefined
   const names = namesOf(chip, store)
   const count = chip.people.length
-  const name = REACTION_NAMES[chip.emoji]
+  const name = reactionName(chip.emoji)
 
   function later(after: number, then: () => void) {
     clearTimeout(timer.current)
@@ -144,7 +145,7 @@ function Chip({ note, chip }: { note: string; chip: ReactionChip }) {
           toggleReaction(store, note, chip.emoji)
         }}
       >
-        <span aria-hidden="true">{REACTION_EMOJI[chip.emoji]}</span>
+        <EmojiImage emoji={reactionEmoji(chip.emoji)} className="size-4" />
         <span aria-hidden="true">{count}</span>
       </button>
       {showNames && (

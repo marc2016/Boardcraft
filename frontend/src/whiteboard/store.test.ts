@@ -1,6 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { icon, line, note, parking, pen, shape, text } from '@/test/elements'
+import {
+  icon,
+  line,
+  note,
+  parking,
+  pen,
+  shape,
+  text,
+  todo,
+} from '@/test/elements'
 
 import {
   alignSelection,
@@ -1529,5 +1538,92 @@ describe('ink on sticky notes', () => {
 
     nudgeSelection(store, -400, 0)
     expect(store.get('word')).toMatchObject({ data: { note: 'card' } })
+  })
+})
+
+describe('to-do lists', () => {
+  function entries(id = 't') {
+    const list = store.get(id)
+    return list?.type === 'todo'
+      ? list.data.entries.map((entry) =>
+          entry.done ? `[x] ${entry.text}` : entry.text,
+        )
+      : []
+  }
+
+  it('change one entry at a time, each a step, and tell who sends them', () => {
+    const changedTodo = vi.fn()
+    store.listener = { ...listener, changedTodo }
+    add(todo('t', ['Book room', 'Send invite']))
+    store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    expect(entries()).toEqual(['[x] Book room', 'Send invite'])
+    expect(changedTodo).toHaveBeenCalledWith('t', {
+      op: 'done',
+      entry: 'e1',
+      done: true,
+    })
+    store.undo()
+    expect(entries()).toEqual(['Book room', 'Send invite'])
+    store.redo()
+    expect(entries()).toEqual(['[x] Book room', 'Send invite'])
+  })
+
+  it("undo takes back only one's own tick", () => {
+    add(todo('t', ['Book room', 'Send invite']))
+    store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    // Somebody else ticks the second entry.
+    const list = store.get('t')!
+    store.applyRemote(
+      {
+        ...todo('t', ['[x] Book room', '[x] Send invite']),
+        version: list.version + 5,
+      },
+      false,
+    )
+    store.undo()
+    expect(entries()).toEqual(['Book room', '[x] Send invite'])
+  })
+
+  it('undoing a removal brings the entry back at its place', () => {
+    add(todo('t', ['Book room', '[x] Send invite', 'Order food']))
+    store.changeTodo('t', { op: 'remove', entry: 'e2' })
+    expect(entries()).toEqual(['Book room', 'Order food'])
+    store.undo()
+    expect(entries()).toEqual(['Book room', '[x] Send invite', 'Order food'])
+  })
+
+  it('undoing a move of the list keeps the entries as they are now', () => {
+    add(todo('t', ['Book room']))
+    add(todo('t', ['Book room'], { x: 300 }))
+    store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    store.undo()
+    store.undo()
+    expect(store.get('t')?.data).toMatchObject({ x: 0 })
+    expect(entries()).toEqual(['Book room'])
+    store.redo()
+    store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    store.undo()
+    store.undo()
+    expect(store.get('t')?.data).toMatchObject({ x: 0 })
+  })
+
+  it('typing is one step when recorded', () => {
+    add(todo('t', ['Book']))
+    store.changeTodo('t', { op: 'text', entry: 'e1', text: 'Boo' }, false)
+    store.changeTodo('t', { op: 'text', entry: 'e1', text: 'Book room' }, false)
+    store.recordTodo(
+      't',
+      { op: 'text', entry: 'e1', text: 'Book room' },
+      { op: 'text', entry: 'e1', text: 'Book' },
+    )
+    store.undo()
+    expect(entries()).toEqual(['Book'])
+  })
+
+  it('are not changed by viewers', () => {
+    add(todo('t', ['Book room']))
+    store.setRole('viewer')
+    store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
+    expect(entries()).toEqual(['Book room'])
   })
 })

@@ -211,6 +211,36 @@ class ElementCheckTests {
     }
 
     @Test
+    void anEmojiIsAnEmojiOfTheShippedSetAndKeptSquare() {
+        Incoming emoji = check("emoji", "{'x':10,'y':20,'w':50,'h':80,'emoji':'👍🏽','color':'red','text':'x'}");
+
+        assertThat(emoji.type()).isEqualTo("emoji");
+        assertThat(emoji.data().toString())
+            .isEqualTo("{\"x\":10.0,\"y\":20.0,\"w\":50.0,\"h\":50.0,\"emoji\":\"👍🏽\"}");
+        assertThat(check("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'🇩🇪'}").data().get("emoji").stringValue())
+            .isEqualTo("🇩🇪");
+    }
+
+    @Test
+    void refusesWhatIsNotOneEmojiOfTheSet() {
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'ab'}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'🎉🎉'}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'❤'}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':''}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':7}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64}");
+        refused("emoji", "{'x':0,'y':0,'w':64,'h':64,'emoji':'" + "🎉".repeat(20) + "'}");
+    }
+
+    @Test
+    void knowsTheWholeEmojiSet() {
+        assertThat(EmojiSet.count()).isGreaterThan(3500);
+        assertThat(EmojiSet.contains("❤️")).isTrue();
+        assertThat(EmojiSet.contains("👋🏾")).isTrue();
+        assertThat(EmojiSet.contains("🏽")).isFalse();
+    }
+
+    @Test
     void dropsWhatAnElementOfItsTypeDoesNotHave() {
         Incoming note = check("note",
                 "{'x':0,'y':0,'w':10,'h':10,'color':'pink','text':'','html':'<script>','points':[1,2]}");
@@ -310,6 +340,37 @@ class ElementCheckTests {
         refused("parking", "{'x':0,'y':0,'w':320,'h':200,'label':'Two\\nlines','color':'green'}");
         refused("parking", "{'x':0,'y':0,'w':320,'h':200,'color':'green'}");
         refused("parking", "{'x':0,'y':0,'w':320,'h':200,'label':'Done','color':'yellowish'}");
+    }
+
+    @Test
+    void acceptsAToDoListAndDropsUnknownFields() {
+        String entry = UUID.randomUUID().toString();
+        Incoming todo = check("todo", "{'x':5,'y':6,'w':240,'h':99,'color':'green','title':'Plan','hideDone':true,"
+                + "'extra':1,'entries':[{'id':'" + entry + "','text':'Book room','done':true,'owner':'x'}]}");
+
+        assertThat(todo.data().toString()).isEqualTo("{\"x\":5.0,\"y\":6.0,\"w\":240.0,\"color\":\"green\","
+                + "\"title\":\"Plan\",\"hideDone\":true,\"entries\":[{\"id\":\"" + entry
+                + "\",\"text\":\"Book room\",\"done\":true}]}");
+        assertThat(check("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[]}").data().get("title").stringValue())
+            .isEmpty();
+    }
+
+    @Test
+    void refusesToDoListsBeyondTheirLimits() {
+        String id = UUID.randomUUID().toString();
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'ink','entries':[]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow'}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','title':'" + "x".repeat(201) + "','entries':[]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[{'id':'" + id + "','text':'"
+                + "x".repeat(1_001) + "','done':false}]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[{'id':'" + id + "','text':'a','done':false},"
+                + "{'id':'" + id + "','text':'b','done':false}]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[{'id':'nope','text':'a','done':false}]}");
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i <= ElementCheck.MAX_TODO_ENTRIES; i++) {
+            many.append(i == 0 ? "" : ",").append("{'id':'").append(UUID.randomUUID()).append("','text':'','done':false}");
+        }
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[" + many + "]}");
     }
 
     private static Incoming check(String type, String data) {

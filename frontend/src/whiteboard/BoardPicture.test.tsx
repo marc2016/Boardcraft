@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { line, note, pen, shape } from '@/test/elements'
+import { line, note, pen, shape, todo } from '@/test/elements'
 
 import { BoardPicture } from './BoardPicture'
 import { BoardStore } from './store'
@@ -82,5 +82,35 @@ describe('the picture of a board', () => {
     expect(
       container.querySelector('[data-element="loose"]')!.closest('[data-ink]'),
     ).toBeNull()
+  })
+
+  it('shows a to-do list with its progress and struck-through done entries', () => {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() =>
+      store.set(
+        todo('t', ['a', '[x] b', 'c', '[x] d', 'e'], { title: 'Plan' }),
+      ),
+    )
+
+    const { container } = render(
+      <BoardPicture
+        store={store}
+        box={{ x: -20, y: -20, w: 300, h: 300 }}
+        width={300}
+        height={300}
+        styles=""
+      />,
+    )
+
+    const drawn = container.querySelector('[data-element="t"]')!
+    expect(
+      drawn.querySelector('[data-slot="todo-progress"]'),
+    ).toHaveTextContent('2 of 5')
+    const done = drawn.querySelectorAll('[data-done] text')
+    expect(done).toHaveLength(2)
+    done.forEach((text) =>
+      expect(text).toHaveAttribute('text-decoration', 'line-through'),
+    )
   })
 })

@@ -18,6 +18,7 @@ import {
 import {
   hasText,
   isAttachable,
+  EMOJI_SIZE,
   ICON_SIZE,
   NOTE_SIZE,
   OPPOSITE,
@@ -25,6 +26,7 @@ import {
   PARKING_SIZE,
   SHAPE_SIZE,
   TEXT_WIDTH,
+  TODO_WIDTH,
   newId,
   dashOf,
   headOf,
@@ -35,6 +37,7 @@ import {
   type BoardElement,
   type BoxElement,
   type FillOpacity,
+  type EmojiElement,
   type IconElement,
   type InkColor,
   type LineElement,
@@ -50,8 +53,10 @@ import {
   type ShapeKind,
   type Side,
   type TextElement,
+  type TodoElement,
   type TextSize,
 } from './model'
+import { newTodoData } from './todo'
 import {
   inkedNotes,
   setCarrying,
@@ -170,6 +175,54 @@ export function placeIcon(
   return true
 }
 
+export function newEmoji(
+  center: Point,
+  emoji: string,
+  z: number,
+  snap?: PlaceSnap,
+): EmojiElement {
+  const corner = cornerAt(
+    { x: center.x - EMOJI_SIZE / 2, y: center.y - EMOJI_SIZE / 2 },
+    snap,
+  )
+  return {
+    id: newId(),
+    type: 'emoji',
+    z,
+    version: 0,
+    data: { ...corner, w: EMOJI_SIZE, h: EMOJI_SIZE, emoji },
+  }
+}
+
+/** Puts the emoji chosen in the picker on the board and selects it. */
+export function placeEmoji(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  const chosen = store.emojiChosen
+  if (!store.canEdit || chosen === null) {
+    return false
+  }
+  const element = newEmoji(center, chosen.emoji, store.top(), snap)
+  store.run(() => store.set(element))
+  store.usedEmoji(chosen.base)
+  store.select([element.id])
+  store.setTool('select')
+  return true
+}
+
+/** Puts what was chosen last in the picker of emoji and icons on the board. */
+export function placeGlyph(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  return store.emojiChosen !== null
+    ? placeEmoji(store, center, snap)
+    : placeIcon(store, center, snap)
+}
+
 export function newText(at: Point, z: number, snap?: PlaceSnap): TextElement {
   return {
     id: newId(),
@@ -249,6 +302,26 @@ export function placeParking(
   store.setTool('select')
 }
 
+/** Puts a new to-do list on the board, yellow with one empty entry, and opens that entry for typing. */
+export function placeTodo(store: BoardStore, at: Point, snap?: PlaceSnap) {
+  if (!store.canEdit) {
+    return
+  }
+  const entry = newId()
+  const corner = cornerAt(at, snap)
+  const list: TodoElement = {
+    id: newId(),
+    type: 'todo',
+    z: store.top(),
+    version: 0,
+    data: newTodoData(corner.x, corner.y, TODO_WIDTH, entry),
+  }
+  store.run(() => store.set(list))
+  store.select([list.id])
+  store.setTool('select')
+  store.startEditingTodo(list.id, entry)
+}
+
 /** Puts a shape of the standard size on the board. */
 export function placeShape(
   store: BoardStore,
@@ -298,15 +371,16 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
 
 /**
  * What a connected copy of `source` starts as: the element again without its
- * text, or for an image a sticky note in the colour chosen last, because a
- * second copy of the same picture is rarely what is wanted.
+ * text, or for an image or a to-do list a sticky note in the colour chosen
+ * last, because a second copy of the same picture or list is rarely what is
+ * wanted.
  */
 export function connectedBlank(
   source: AttachableElement,
   z: number,
   noteColor: NoteColor,
 ): BoxElement {
-  return source.type === 'image'
+  return source.type === 'image' || source.type === 'todo'
     ? newNote({ x: 0, y: 0 }, noteColor, z)
     : blankCopy(source, z)
 }
@@ -826,6 +900,15 @@ export function cycleTextSize(store: BoardStore) {
           ...element,
           data: { ...element.data, size: NEXT_SIZE[element.data.size] },
         }
+      : element,
+  )
+}
+
+/** Hides the done entries of the selected to-do lists, or shows them again. */
+export function setDoneHidden(store: BoardStore, hidden: boolean) {
+  changeSelection(store, (element) =>
+    element.type === 'todo' && element.data.hideDone !== hidden
+      ? { ...element, data: { ...element.data, hideDone: hidden } }
       : element,
   )
 }
