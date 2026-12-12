@@ -97,9 +97,10 @@ export function TopicControls({
             : '+'
         return (
           <g
-            key={`${control.kind}-${control.topic}`}
+            key={`${control.kind}-${control.topic}-${control.side ?? ''}`}
             data-topic-control={control.kind}
             data-control-of={control.topic}
+            data-side={control.side}
             data-count={control.count}
             style={{ cursor: 'pointer' }}
           >

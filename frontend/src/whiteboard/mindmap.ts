@@ -16,6 +16,7 @@ import {
   type TopicData,
   type TopicElement,
   type TopicSide,
+  TOPIC_SIDES,
 } from './model'
 import { linesHeight, textWidth, wrapText } from './text'
 
@@ -174,7 +175,7 @@ export function forestOf(elements: Iterable<BoardElement>): Forest {
     })
     for (const child of below) {
       const childMain = depth === 0 ? child.id : main
-      const childSide = depth === 0 ? child.data.side : side
+      const childSide = depth === 0 ? sideOf(child.data.side) : side
       visit(child, depth + 1, centre, childMain, childSide)
     }
   }
@@ -397,16 +398,69 @@ export function orderAt(
   return (orders[index - 1] + orders[index]) / 2
 }
 
-/** The side for a new main topic: the side with fewer topics, the right one when even. */
+// ---- Directions -------------------------------------------------------------------------
+
+/** The side a topic says it lies on; anything unknown, from a newer browser, is the right. */
+export function sideOf(value: unknown): TopicSide {
+  return TOPIC_SIDES.includes(value as TopicSide)
+    ? (value as TopicSide)
+    : 'right'
+}
+
+/** Whether a branch on this side grows up or down, its children side by side. */
+export function isVertical(side: TopicSide): boolean {
+  return side === 'up' || side === 'down'
+}
+
+/** +1 where a branch grows towards larger coordinates (right, down), -1 otherwise. */
+export function signOf(side: TopicSide): 1 | -1 {
+  return side === 'right' || side === 'down' ? 1 : -1
+}
+
+export function oppositeSide(side: TopicSide): TopicSide {
+  return side === 'right'
+    ? 'left'
+    : side === 'left'
+      ? 'right'
+      : side === 'up'
+        ? 'down'
+        : 'up'
+}
+
+/**
+ * The side of a box a point lies on: by how far it lies outside the box along
+ * each axis, so that a point just below the right end of a wide centre is on
+ * its right. Inside the box, by the nearer edge relative to the box's size.
+ */
+export function sideAround(
+  box: Pick<TopicData, 'x' | 'y' | 'w' | 'h'>,
+  point: { x: number; y: number },
+): TopicSide {
+  const dx = point.x - (box.x + box.w / 2)
+  const dy = point.y - (box.y + box.h / 2)
+  const outX = Math.abs(dx) - box.w / 2
+  const outY = Math.abs(dy) - box.h / 2
+  const vertical =
+    outX <= 0 && outY <= 0
+      ? Math.abs(dy) / Math.max(1, box.h) > Math.abs(dx) / Math.max(1, box.w)
+      : outY > outX
+  return vertical ? (dy < 0 ? 'up' : 'down') : dx < 0 ? 'left' : 'right'
+}
+
+/**
+ * The side for a new main topic that the editor did not choose: the right or
+ * the left, whichever holds fewer topics, the right one when even. Up and down
+ * are only ever chosen by the editor.
+ */
 export function sideForNewMain(forest: Forest, centre: string): TopicSide {
   let right = 0
   let left = 0
   for (const id of forest.get(centre)?.children ?? []) {
-    const count = branchOf(forest, id).length
-    if (forest.get(id)!.topic.data.side === 'left') {
-      left += count
-    } else {
-      right += count
+    const side = sideOf(forest.get(id)!.topic.data.side)
+    if (side === 'left') {
+      left += branchOf(forest, id).length
+    } else if (side === 'right') {
+      right += branchOf(forest, id).length
     }
   }
   return left < right ? 'left' : 'right'
@@ -426,7 +480,7 @@ export function childrenOnSide(
     return node.children
   }
   return node.children.filter(
-    (child) => (forest.get(child)!.topic.data.side ?? 'right') === side,
+    (child) => sideOf(forest.get(child)!.topic.data.side) === side,
   )
 }
 
@@ -441,18 +495,35 @@ export function siblingsOf(forest: Forest, id: string): string[] {
 
 // ---- Layout -----------------------------------------------------------------------------
 
-/** The space between a topic and its children, from the centre and further out. */
+/** The space between a topic and its children on the right and left, from the centre and further out. */
 export const MAIN_GAP_X = 72
 export const GAP_X = 40
+/** The space between a topic and its children above and below, from the centre and further out. */
+export const MAIN_GAP_V = 48
+export const GAP_V = 28
 /** The space between the branches of siblings, of main topics and further out. */
 export const MAIN_GAP_Y = 24
 export const GAP_Y = 10
 
+type Box = Pick<TopicData, 'x' | 'y' | 'w' | 'h'>
+
+/** The coordinate along the direction of a branch, and the size that way. */
+function along(box: Box, vertical: boolean): { at: number; size: number } {
+  return vertical ? { at: box.y, size: box.h } : { at: box.x, size: box.w }
+}
+
+/** The coordinate across the direction of a branch, and the size that way. */
+function across(box: Box, vertical: boolean): { at: number; size: number } {
+  return vertical ? { at: box.x, size: box.w } : { at: box.y, size: box.h }
+}
+
 /**
  * Where every shown topic of the map with the centre `centre` goes: main topics
- * to the right and left of the centre, children beside their topic away from
- * the centre, stacked in their order and centred on it. The centre stays where
- * it is. Topics in folded branches are left out.
+ * right, left, above and below the centre as their side says, and children
+ * away from the centre beside their topic, stacked in their order across the
+ * direction of their branch and centred on it. Branches above and below keep
+ * clear of those on the right and left. The centre stays where it is. Topics in
+ * folded branches are left out.
  */
 export function layoutOf(
   forest: Forest,
@@ -463,63 +534,116 @@ export function layoutOf(
   if (root === undefined) {
     return positions
   }
-  const heights = new Map<string, number>()
-  const heightOf = (id: string): number => {
-    const known = heights.get(id)
+  // The room a branch takes across its direction; every topic lies on one side only.
+  const blocks = new Map<string, number>()
+  const blockOf = (id: string, vertical: boolean): number => {
+    const known = blocks.get(id)
     if (known !== undefined) {
       return known
     }
     const node = forest.get(id)!
-    let height = node.topic.data.h
+    let block = across(node.topic.data, vertical).size
     if (!isFolded(node) && node.children.length > 0) {
-      height = Math.max(height, stackHeight(node.children, node.depth + 1))
+      block = Math.max(block, stackOf(node.children, node.depth + 1, vertical))
     }
-    heights.set(id, height)
-    return height
+    blocks.set(id, block)
+    return block
   }
-  const stackHeight = (ids: readonly string[], depth: number): number =>
-    ids.reduce((sum, id) => sum + heightOf(id), 0) +
+  const stackOf = (
+    ids: readonly string[],
+    depth: number,
+    vertical: boolean,
+  ): number =>
+    ids.reduce((sum, id) => sum + blockOf(id, vertical), 0) +
     Math.max(0, ids.length - 1) * (depth <= 1 ? MAIN_GAP_Y : GAP_Y)
 
+  /**
+   * Places `ids` beyond `edge`, the line along the branch where the gap to
+   * them begins, stacked across it and centred on `middle`.
+   */
   const place = (
     ids: readonly string[],
-    from: TopicData,
+    edge: number,
+    middle: number,
     depth: number,
     side: TopicSide,
   ) => {
-    const gapX = depth <= 1 ? MAIN_GAP_X : GAP_X
-    const gapY = depth <= 1 ? MAIN_GAP_Y : GAP_Y
-    let top = from.y + from.h / 2 - stackHeight(ids, depth) / 2
+    const vertical = isVertical(side)
+    const sign = signOf(side)
+    const gap = vertical
+      ? depth <= 1
+        ? MAIN_GAP_V
+        : GAP_V
+      : depth <= 1
+        ? MAIN_GAP_X
+        : GAP_X
+    const gapAcross = depth <= 1 ? MAIN_GAP_Y : GAP_Y
+    let start = middle - stackOf(ids, depth, vertical) / 2
     for (const id of ids) {
       const node = forest.get(id)!
-      const { w, h } = node.topic.data
-      const block = heightOf(id)
-      const x = side === 'right' ? from.x + from.w + gapX : from.x - gapX - w
-      const y = top + (block - h) / 2
-      const at = { x: Math.round(x), y: Math.round(y) }
+      const own = along(node.topic.data, vertical).size
+      const size = across(node.topic.data, vertical).size
+      const block = blockOf(id, vertical)
+      const a = sign > 0 ? edge + gap : edge - gap - own
+      const c = start + (block - size) / 2
+      const at = vertical
+        ? { x: Math.round(c), y: Math.round(a) }
+        : { x: Math.round(a), y: Math.round(c) }
       positions.set(id, at)
       if (!isFolded(node) && node.children.length > 0) {
+        const placed = { ...node.topic.data, ...at }
+        const there = along(placed, vertical)
         place(
           node.children,
-          { ...node.topic.data, x: at.x, y: at.y },
+          sign > 0 ? there.at + there.size : there.at,
+          across(placed, vertical).at + size / 2,
           depth + 1,
           side,
         )
       }
-      top += block + gapY
+      start += block + gapAcross
     }
   }
 
-  positions.set(centre, { x: root.topic.data.x, y: root.topic.data.y })
+  const middle = (box: Box, vertical: boolean) =>
+    across(box, vertical).at + across(box, vertical).size / 2
+  const data = root.topic.data
+  positions.set(centre, { x: data.x, y: data.y })
   for (const side of ['right', 'left'] as const) {
-    place(childrenOnSide(forest, centre, side), root.topic.data, 1, side)
+    place(
+      childrenOnSide(forest, centre, side),
+      side === 'right' ? data.x + data.w : data.x,
+      middle(data, false),
+      1,
+      side,
+    )
+  }
+  // Above and below: as close to the centre as the branches on the right and left allow.
+  const besides = [...positions].filter(([id]) => id !== centre)
+  for (const side of ['down', 'up'] as const) {
+    const ids = childrenOnSide(forest, centre, side)
+    if (ids.length === 0) {
+      continue
+    }
+    const width = stackOf(ids, 1, true)
+    const left = middle(data, true) - width / 2
+    const right = left + width
+    let edge = side === 'down' ? data.y + data.h : data.y
+    for (const [id, at] of besides) {
+      const { w, h } = forest.get(id)!.topic.data
+      if (at.x >= right || at.x + w <= left) {
+        continue
+      }
+      edge = side === 'down' ? Math.max(edge, at.y + h) : Math.min(edge, at.y)
+    }
+    place(ids, edge, middle(data, true), 1, side)
   }
   return positions
 }
 
 // ---- Moving along the tree --------------------------------------------------------------
 
-export type TreeKey = 'left' | 'right' | 'up' | 'down'
+export type TreeKey = TopicSide
 
 /** The topic an arrow key goes to from a topic, or the topic itself where there is none. */
 export function topicTowards(forest: Forest, id: string, key: TreeKey): string {
@@ -528,20 +652,17 @@ export function topicTowards(forest: Forest, id: string, key: TreeKey): string {
     return id
   }
   if (node.depth === 0) {
-    if (key === 'up' || key === 'down') {
-      return id
-    }
     return childrenOnSide(forest, id, key)[0] ?? id
   }
   const side = node.side ?? 'right'
-  const towardsCentre = side === 'right' ? 'left' : 'right'
-  if (key === towardsCentre) {
+  if (key === oppositeSide(side)) {
     return node.parent ?? id
   }
-  if (key === 'left' || key === 'right') {
+  if (key === side) {
     return isFolded(node) ? id : (node.children[0] ?? id)
   }
+  // Across the branch: left and up go to the sibling before, right and down to the one after.
   const siblings = siblingsOf(forest, id)
-  const index = siblings.indexOf(id) + (key === 'up' ? -1 : 1)
+  const index = siblings.indexOf(id) + signOf(key)
   return siblings[index] ?? id
 }

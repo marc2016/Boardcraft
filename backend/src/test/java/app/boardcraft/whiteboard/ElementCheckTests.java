@@ -258,9 +258,18 @@ class ElementCheckTests {
     }
 
     @Test
+    void acceptsTopicsAboveAndBelowTheCentre() {
+        for (String side : new String[] {"up", "down"}) {
+            Incoming topic = check("topic", "{'x':0,'y':0,'w':80,'h':40,'text':'a','side':'" + side + "','order':0}");
+
+            assertThat(topic.data().get("side").stringValue()).isEqualTo(side);
+        }
+    }
+
+    @Test
     void refusesATopicWithAWrongField() {
         String box = "'x':0,'y':0,'w':80,'h':40,'text':'a'";
-        refused("topic", "{" + box + ",'side':'up','order':0}");
+        refused("topic", "{" + box + ",'side':'diagonal','order':0}");
         refused("topic", "{" + box + ",'order':0}");
         refused("topic", "{" + box + ",'side':'left'}");
         refused("topic", "{" + box + ",'side':'left','order':'first'}");

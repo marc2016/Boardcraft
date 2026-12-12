@@ -1,10 +1,14 @@
+import { mdiCarArrowLeft, mdiCarArrowRight } from '@mdi/js'
 import { useEffect, useRef, useState } from 'react'
 
+import { Icon } from '@/components/Icon'
+import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
 import { PERSON_COLORS, type ParkingElement } from './model'
 import {
+  BAY_PADDING,
   countText,
   PARKED_HEIGHT,
   PARKING_BUTTON,
@@ -23,7 +27,7 @@ const AWAY_COLOR = '#9ca3af'
 /**
  * What a parking lot shows above the board: the count, the parked cursors and
  * the button that parks the person or takes them out. It moves and zooms with
- * the lot; the box and the label are drawn on the board.
+ * the lot; the card, the sign, the label and the dashed bay are drawn on the board.
  */
 export function ParkingLots() {
   const { store } = useBoard()
@@ -79,7 +83,7 @@ function Lot({ lot }: { lot: ParkingElement }) {
         <span
           data-slot="parking-count"
           aria-live="polite"
-          className="rounded-full bg-white/80 px-2 py-0.5 text-xs font-medium text-gray-700 tabular-nums"
+          className="rounded-full bg-white px-2 py-0.5 text-xs font-medium text-gray-700 tabular-nums shadow-xs"
         >
           {count}
         </span>
@@ -87,7 +91,16 @@ function Lot({ lot }: { lot: ParkingElement }) {
       <ul
         aria-label={`Parked in ${lot.data.label || 'parking lot'}`}
         className="flex min-h-0 flex-1 flex-wrap content-start gap-1.5 overflow-hidden"
+        style={{ padding: BAY_PADDING }}
       >
+        {people.length === 0 && (
+          <li
+            data-slot="parking-empty"
+            className="flex h-full w-full items-center justify-center text-xs text-gray-500 select-none"
+          >
+            Nobody parked yet
+          </li>
+        )}
         {shown.map((person) => (
           <li key={person.accountId}>
             <ParkedCursor lot={lot.id} person={person} />
@@ -100,17 +113,19 @@ function Lot({ lot }: { lot: ParkingElement }) {
         )}
       </ul>
       {store.me !== null && (
-        <button
+        <Button
           type="button"
           data-slot="parking-button"
           aria-pressed={parked}
-          className="pointer-events-auto shrink-0 self-start rounded-md border border-black/10 bg-white px-3 text-xs font-medium text-gray-900 shadow-sm outline-none select-none hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          variant={parked ? 'outline' : 'default'}
+          className="pointer-events-auto gap-1.5 self-start rounded-full px-3 text-xs shadow-sm select-none has-[>svg]:px-3"
           style={{ height: PARKING_BUTTON }}
           {...shield}
           onClick={() => toggleParking(store, lot.id)}
         >
+          <Icon path={parked ? mdiCarArrowLeft : mdiCarArrowRight} />
           {parked ? 'Unpark me' : 'Park me'}
-        </button>
+        </Button>
       )}
     </div>
   )
@@ -151,7 +166,7 @@ function ParkedCursor({ lot, person }: { lot: string; person: ParkedView }) {
     </>
   )
   const className = cn(
-    'flex max-w-24 items-center gap-1 rounded-md bg-white/90 px-1.5 text-xs font-medium text-gray-900 shadow-sm',
+    'flex max-w-24 items-center gap-1 rounded-full bg-white pr-2 pl-1.5 text-xs font-medium text-gray-900 shadow-sm',
     person.present === undefined && 'opacity-50',
   )
   const style = { height: PARKED_HEIGHT }
@@ -165,7 +180,7 @@ function ParkedCursor({ lot, person }: { lot: string; person: ParkedView }) {
         title="Unpark me"
         className={cn(
           className,
-          'pointer-events-auto ring-2 outline-none hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+          'pointer-events-auto ring-[1.5px] outline-none ring-inset hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50',
         )}
         style={{ ...style, '--tw-ring-color': color } as React.CSSProperties}
         {...shield}
@@ -205,7 +220,7 @@ function More({ people }: { people: readonly ParkedView[] }) {
         data-slot="parked-more"
         aria-label={`${people.length} more: ${names}`}
         aria-expanded={open}
-        className="pointer-events-auto flex items-center rounded-md bg-white/90 px-1.5 text-xs font-medium text-gray-700 tabular-nums shadow-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="pointer-events-auto flex items-center rounded-full bg-white px-2 text-xs font-medium text-gray-700 tabular-nums shadow-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         style={{ height: PARKED_HEIGHT }}
         onPointerDown={(event) => {
           event.stopPropagation()
