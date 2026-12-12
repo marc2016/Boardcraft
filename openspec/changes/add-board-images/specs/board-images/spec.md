@@ -2,29 +2,54 @@
 
 ## Purpose
 
-Lets editors upload image files for a board and has the server keep them in an S3-compatible object store, deliver them only to members of the board and remove them once nothing uses them.
+Lets editors upload image files for a board and has the server keep them in an S3-compatible object store or a folder of its own, deliver them only to members of the board and remove them once nothing uses them.
 
 ## ADDED Requirements
 
 ### Requirement: Image storage is configured by environment
-The server SHALL keep image files in an S3-compatible object store given by environment variables: endpoint address, region, bucket, access key, secret key and whether to use path-style addresses. Image storage SHALL be off unless configured, a setting with an empty value SHALL count as not given, and the server SHALL report to the web app whether images are available.
+The server SHALL keep image files either in an S3-compatible object store or in a folder of its own file system, chosen by environment variables: for S3 the endpoint, region, bucket, access key, secret key and path-style addresses; for the file system the folder. Image storage SHALL be off unless one of them is configured, a setting with an empty value SHALL count as not given, and the server SHALL report to the web app whether images are available.
 
 #### Scenario: Nothing configured
 - **WHEN** the server part starts without any image storage setting
 - **THEN** it starts, and reports to the web app that images are not available
 
-#### Scenario: Store configured
+#### Scenario: S3 store configured
 - **WHEN** the server part starts with endpoint, bucket, access key and secret key of an S3-compatible store
-- **THEN** it reports to the web app that images are available
+- **THEN** it keeps images in that store and reports to the web app that images are available
 
-#### Scenario: Incomplete configuration
+#### Scenario: Folder configured
+- **WHEN** the server part starts with a folder for images and no S3 settings
+- **THEN** it keeps images in that folder and reports to the web app that images are available
+
+#### Scenario: Both configured
+- **WHEN** the server part starts with a folder for images and S3 settings
+- **THEN** it exits with a non-zero status without serving requests
+- **AND** it logs an error saying that only one kind of image storage can be used
+
+#### Scenario: Incomplete S3 configuration
 - **WHEN** the server part starts with some but not all of endpoint, bucket, access key and secret key
 - **THEN** it exits with a non-zero status without serving requests
 - **AND** it logs an error naming the missing settings
 
+#### Scenario: Folder not writable
+- **WHEN** the server part starts with a folder for images that does not exist and cannot be created, or that it cannot write to
+- **THEN** it exits with a non-zero status without serving requests
+- **AND** it logs an error naming the folder
+
 #### Scenario: Store not reachable at start
-- **WHEN** the server part starts with a complete configuration while the store is not reachable
+- **WHEN** the server part starts with a complete S3 configuration while the store is not reachable
 - **THEN** it starts, and everything except uploading and showing images works
+
+### Requirement: Images in the published containers by default
+The compose files of the repository SHALL configure the server to keep images in a folder on a volume next to the database files, so that a new installation and local development have images without an object store. Switching to an S3-compatible store SHALL need only the S3 settings and an empty folder setting.
+
+#### Scenario: New installation
+- **WHEN** an administrator installs Boardcraft with the published compose file and sets no image storage setting of their own
+- **THEN** images are available and their files are kept in the folder `./files` next to the compose file
+
+#### Scenario: Development
+- **WHEN** a developer starts the server with `./mvnw spring-boot:run` or the whole application with Docker Compose
+- **THEN** images are available without an object store
 
 ### Requirement: Uploading an image
 An editor or owner of a board SHALL be able to upload an image file for that board. The server SHALL accept PNG, JPEG, GIF and WebP files of at most 10 MB, SHALL decide the format from the content of the file and not from what the browser claims, and SHALL answer with the identity of the stored image and its width and height in pixels.
@@ -54,7 +79,7 @@ An editor or owner of a board SHALL be able to upload an image file for that boa
 - **THEN** the server refuses because images are not available
 
 #### Scenario: Store not reachable
-- **WHEN** an editor uploads an image while the object store cannot be reached
+- **WHEN** an editor uploads an image while the S3 store cannot be reached or the folder cannot be written
 - **THEN** the server answers that the image could not be stored, and no image is recorded
 
 ### Requirement: Delivering an image to members only
@@ -77,7 +102,7 @@ The server SHALL deliver an image file only to a signed-in member of the board i
 - **THEN** the server answers that there is nothing at this address
 
 ### Requirement: Unused images are removed
-The server SHALL remove an image from the object store and from its records once no element of its board, deleted ones included, has referred to it for at least a day after its upload, and SHALL remove all images of a board that is deleted for good. An image that an element of its board still refers to SHALL be kept, so that undoing a deletion brings the picture back.
+The server SHALL remove an image from its storage and from its records once no element of its board, deleted ones included, has referred to it for at least a day after its upload, and SHALL remove all images of a board that is deleted for good. An image that an element of its board still refers to SHALL be kept, so that undoing a deletion brings the picture back.
 
 #### Scenario: Uploaded but never placed
 - **WHEN** an image was uploaded more than a day ago and no element refers to it
