@@ -19,6 +19,8 @@ import { ServerClock } from '@/timer/serverClock'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import {
   inOrder,
+  isQuickReaction,
+  MAX_REACTIONS,
   REACTIONS,
   type Background,
   type BoardElement,
@@ -301,14 +303,15 @@ export class BoardStore {
     return this.role !== 'viewer'
   }
 
-  /** The reactions of a note, in the order of the emoji. */
+  /** The reactions of a note: the six quick ones in their order, then the others as they were first given. */
   reactionsOf(id: string): ReactionChip[] {
     const known = this.reactions.get(id)
     if (known === undefined) {
       return []
     }
     const me = this.me?.accountId
-    return REACTIONS.flatMap((emoji) => {
+    const others = [...known.keys()].filter((emoji) => !isQuickReaction(emoji))
+    return [...REACTIONS, ...others].flatMap((emoji) => {
       const people = known.get(emoji) ?? []
       return people.length === 0
         ? []
@@ -1060,6 +1063,13 @@ export class BoardStore {
       this.elements.get(element)?.type !== 'note' ||
       this.hasReacted(element, emoji) === on
     ) {
+      return
+    }
+    const known = this.reactions.get(element)
+    if (on && !known?.has(emoji) && (known?.size ?? 0) >= MAX_REACTIONS) {
+      this.announce(
+        `This note already has ${MAX_REACTIONS} different reactions, as many as it can show.`,
+      )
       return
     }
     this.setOwnReaction(element, emoji, on)

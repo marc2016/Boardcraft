@@ -33,6 +33,7 @@ import {
   type EmojiIndexFile,
 } from './emojiSearch'
 import { readEmojiChoice, withRecentEmoji } from './emojiChoice'
+import { isReaction, reactionFor } from './model'
 
 const built = () =>
   emojiIndex(
@@ -185,5 +186,17 @@ describe('what the picker remembers', () => {
 
   it('puts the emoji used last first', () => {
     expect(withRecentEmoji(['🎉', '👍'], '👍')).toEqual(['👍', '🎉'])
+  })
+})
+
+describe('reactions with any emoji', () => {
+  it('give a quick reaction by its name and any other as the emoji', () => {
+    expect(reactionFor('👍')).toBe('thumbs-up')
+    expect(reactionFor('❤')).toBe('heart')
+    expect(reactionFor('❤️')).toBe('heart')
+    expect(reactionFor('🚀')).toBe('🚀')
+    expect(isReaction('🚀')).toBe(true)
+    expect(isReaction('party')).toBe(true)
+    expect(isReaction('rocket')).toBe(false)
   })
 })

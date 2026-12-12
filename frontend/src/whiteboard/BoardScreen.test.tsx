@@ -1999,6 +1999,72 @@ describe('reactions', () => {
     expect(chip(/^Heart: 2/)).toBeInTheDocument()
   })
 
+  it('are given with any emoji from the picker, after the quick ones in the order given', async () => {
+    forgetEmojiIndex()
+    server.on('GET', `${EMOJI_BASE}index.json`, {
+      groups: ['Smileys & Emotion', 'Travel & Places'],
+      emoji: [
+        ['👍', 'thumbs up', ['yes'], ['+1'], 0],
+        ['🚀', 'rocket', ['space'], ['rocket'], 1],
+        ['🌮', 'taco', ['food'], ['taco'], 0],
+      ],
+    })
+    await openBoard('owner', note('a'))
+    act(() =>
+      boardServer.react('a', '🌮', { accountId: 'grace', name: 'Grace' }),
+    )
+    click(CENTER.x, CENTER.y)
+    await react('More emoji…')
+    const picker = await screen.findByRole('dialog', {
+      name: 'React with an emoji',
+    })
+    await userEvent.click(
+      await within(picker).findByRole('option', { name: 'Rocket' }),
+    )
+    expect(
+      screen.queryByRole('dialog', { name: 'React with an emoji' }),
+    ).not.toBeInTheDocument()
+    expect(chip(/^🚀: 1, You$/)).toHaveAttribute('aria-pressed', 'true')
+
+    // A picked 👍 is the quick 👍.
+    await react('More emoji…')
+    await userEvent.click(
+      await within(
+        await screen.findByRole('dialog', { name: 'React with an emoji' }),
+      ).findByRole('option', { name: 'Thumbs up' }),
+    )
+    expect(
+      [...document.querySelectorAll('[data-slot="reaction"]')].map((button) =>
+        button.getAttribute('data-emoji'),
+      ),
+    ).toEqual(['thumbs-up', '🌮', '🚀'])
+    expect(boardServer.reactionsOf(['a']).map((r) => r.emoji)).toContain(
+      'thumbs-up',
+    )
+  })
+
+  it('hold at most twenty different emoji on a note', async () => {
+    await openBoard('owner', note('a'))
+    const many = [...'😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙']
+    expect(many).toHaveLength(20)
+    act(() => {
+      for (const emoji of many) {
+        boardServer.react('a', emoji, { accountId: 'grace', name: 'Grace' })
+      }
+    })
+    click(CENTER.x, CENTER.y)
+    await react('Thumbs up')
+    expect(
+      document.querySelector('[data-emoji="thumbs-up"]'),
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByText(/already has 20 different reactions/),
+    ).toBeInTheDocument()
+    // Joining one of them still works.
+    await userEvent.click(chip(/^😀: 1/))
+    expect(chip(/^😀: 2, You, Grace$/)).toBeInTheDocument()
+  })
+
   it('show who reacted on hover and on a long press, without reacting', async () => {
     await openBoard('owner', note('a'))
     act(() =>

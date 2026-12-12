@@ -482,7 +482,7 @@ export function withColor(element: BoardElement, color: string): BoardElement {
   return { ...element, data: { ...element.data, color } } as BoardElement
 }
 
-/** The emoji a person can react to a sticky note with, in the order they are shown. */
+/** The six quick reactions to a sticky note, in the order they are shown. */
 export const REACTIONS = [
   'thumbs-up',
   'thumbs-down',
@@ -491,9 +491,17 @@ export const REACTIONS = [
   'laugh',
   'thinking',
 ] as const
-export type Reaction = (typeof REACTIONS)[number]
+export type QuickReaction = (typeof REACTIONS)[number]
+/**
+ * A reaction: one of the six quick ones by its name, or any other emoji of the
+ * shipped set as the emoji itself.
+ */
+export type Reaction = string
 
-export const REACTION_EMOJI: Record<Reaction, string> = {
+/** No note holds reactions with more different emoji; the server refuses more. */
+export const MAX_REACTIONS = 20
+
+export const REACTION_EMOJI: Record<QuickReaction, string> = {
   'thumbs-up': '👍',
   'thumbs-down': '👎',
   heart: '❤️',
@@ -502,7 +510,7 @@ export const REACTION_EMOJI: Record<Reaction, string> = {
   thinking: '🤔',
 }
 
-export const REACTION_NAMES: Record<Reaction, string> = {
+export const REACTION_NAMES: Record<QuickReaction, string> = {
   'thumbs-up': 'Thumbs up',
   'thumbs-down': 'Thumbs down',
   heart: 'Heart',
@@ -511,8 +519,40 @@ export const REACTION_NAMES: Record<Reaction, string> = {
   thinking: 'Thinking',
 }
 
-export function isReaction(value: string): value is Reaction {
+export function isQuickReaction(value: string): value is QuickReaction {
   return (REACTIONS as readonly string[]).includes(value)
+}
+
+/** Whether a value from the server can be a reaction: a quick one, or an emoji. */
+export function isReaction(value: string): value is Reaction {
+  return (
+    isQuickReaction(value) ||
+    (value.length <= 32 &&
+      /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(value))
+  )
+}
+
+/** The emoji a reaction shows. */
+export function reactionEmoji(reaction: Reaction): string {
+  return isQuickReaction(reaction) ? REACTION_EMOJI[reaction] : reaction
+}
+
+/** The name of a reaction: that of a quick one, otherwise the emoji itself. */
+export function reactionName(reaction: Reaction): string {
+  return isQuickReaction(reaction) ? REACTION_NAMES[reaction] : reaction
+}
+
+/**
+ * The reaction an emoji picked in the picker gives: one of the six by its
+ * name, so that a picked 👍 joins the quick 👍, otherwise the emoji itself.
+ */
+export function reactionFor(emoji: string): Reaction {
+  const plain = emoji.replace(/\ufe0f/g, '')
+  return (
+    REACTIONS.find(
+      (quick) => REACTION_EMOJI[quick].replace(/\ufe0f/g, '') === plain,
+    ) ?? emoji
+  )
 }
 
 /** Somebody who gave a reaction. */
