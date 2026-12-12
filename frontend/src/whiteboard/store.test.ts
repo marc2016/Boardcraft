@@ -1698,3 +1698,36 @@ describe('the emoji search opened with a colon', () => {
     expect(store.glyphSearch).toBeNull()
   })
 })
+
+describe('following a view', () => {
+  it('shows the followed view and ends when the person moves the view or the other leaves', () => {
+    store.personJoined({ id: 'g', accountId: 'grace', name: 'Grace', color: 1 })
+    store.viewOf('g', {
+      x: 100,
+      y: 50,
+      w: window.innerWidth,
+      h: window.innerHeight,
+    })
+    store.follow('g')
+    expect(store.following).toBe('g')
+    expect(store.view.zoom).toBe(1)
+    expect(
+      store.toBoard({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+    ).toEqual({ x: 100, y: 50 })
+
+    store.viewOf('g', {
+      x: 300,
+      y: 50,
+      w: window.innerWidth / 2,
+      h: window.innerHeight / 2,
+    })
+    expect(store.view.zoom).toBe(2)
+
+    store.panBy(10, 0)
+    expect(store.following).toBeNull()
+
+    store.follow('g')
+    store.personLeft('g')
+    expect(store.following).toBeNull()
+  })
+})
