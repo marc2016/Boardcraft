@@ -4,7 +4,7 @@
 
 - [x] 1.1 Check the type `timer` in `ElementCheck` (box with a minimum of 96 × 64, label up to 80 characters, 15 shape colours, mode, `seconds` from 5 to 10 800); `ElementCheckTests` for a valid timer and each refusal.
 - [x] 1.2 Add the record `Stopwatch` with `start`, `pause`, `resume` and `elapsed`; plain unit test with a fixed clock, including pause and resume.
-- [x] 1.3 Add `V11__element_timers.sql` with the table from design.md (check constraints per mode and state, foreign key to `board_elements` with cascade) and a repository `ElementTimers` (read a board's timers, save, delete by ids); repository tests for both modes, for deleting, and that purging a tombstone and deleting a board remove the row.
+- [x] 1.3 Add `V12__element_timers.sql` with the table from design.md (check constraints per mode and state, foreign key to `board_elements` with cascade) and a repository `ElementTimers` (read a board's timers, save, delete by ids); repository tests for both modes, for deleting, and that purging a tombstone and deleting a board remove the row.
 
 ## 2. Server messages and the end
 

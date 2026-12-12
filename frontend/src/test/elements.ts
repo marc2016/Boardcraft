@@ -9,6 +9,8 @@ import type {
   LineElement,
   NoteData,
   NoteElement,
+  ParkingData,
+  ParkingElement,
   PenData,
   PenElement,
   ShapeData,
@@ -17,11 +19,35 @@ import type {
   TextElement,
   TimerData,
   TimerElement,
+  TopicData,
+  TopicElement,
   TodoData,
   TodoElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
+
+/** A parking lot: 320 by 200 at the origin unless the test says otherwise. */
+export function parking(
+  id: string,
+  data: Partial<ParkingData> = {},
+): ParkingElement {
+  return {
+    id,
+    type: 'parking',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 320,
+      h: 200,
+      label: 'Done',
+      color: 'green',
+      ...data,
+    },
+  }
+}
 
 export function image(id: string, data: Partial<ImageData> = {}): ImageElement {
   return {
@@ -171,6 +197,26 @@ export function emoji(id: string, data: Partial<EmojiData> = {}): EmojiElement {
     z: 1,
     version: 1,
     data: { x: 0, y: 0, w: 64, h: 64, emoji: '🎉', ...data },
+  }
+}
+
+export function topic(id: string, data: Partial<TopicData> = {}): TopicElement {
+  return {
+    id,
+    type: 'topic',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 100,
+      h: 30,
+      text: id,
+      side: 'right',
+      order: 0,
+      folded: false,
+      ...data,
+    },
   }
 }
 

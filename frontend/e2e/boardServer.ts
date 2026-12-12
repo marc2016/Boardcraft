@@ -50,6 +50,13 @@ interface Room {
   elements: Map<string, StoredElement>
   connections: Connection[]
   timers: Map<string, ElementTimer>
+  /** Per parking lot, who is parked in it, the first first. */
+  parkings: Map<string, Parked[]>
+}
+
+interface Parked {
+  accountId: string
+  name: string
 }
 
 /** What the mocked backend of one page knows about a board. */
@@ -80,6 +87,7 @@ export class BoardServer {
         elements: new Map(),
         connections: [],
         timers: new Map(),
+        parkings: new Map(),
       }
       this.rooms.set(boardId, room)
     }
@@ -175,6 +183,12 @@ export class BoardServer {
           element,
           timer,
         })),
+        parkings: [...room.parkings]
+          .filter(
+            ([lot, people]) =>
+              people.length > 0 && !room.elements.get(lot)?.deleted,
+          )
+          .map(([element, people]) => ({ element, people })),
       })
       broadcast(room, { type: 'joined', ...connection.person })
       room.connections.push(connection)
@@ -288,6 +302,60 @@ export class BoardServer {
           seq: message.seq,
           elements: changed,
         })
+        break
+      }
+      case 'park':
+      case 'unpark-all': {
+        const element = message.element as string
+        const stored = room.elements.get(element)
+        if (stored === undefined || stored.deleted) {
+          send(from, {
+            type: 'parking',
+            by,
+            seq: message.seq,
+            lots: [{ element, people: [] }],
+          })
+          return
+        }
+        if (stored.type !== 'parking') {
+          send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'invalid_parking',
+          })
+          return
+        }
+        if (message.type === 'unpark-all' && from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const me = from.person.accountId
+        const changed = new Set<string>([element])
+        if (message.type === 'unpark-all') {
+          room.parkings.delete(element)
+        } else {
+          for (const [lot, people] of room.parkings) {
+            if (people.some((person) => person.accountId === me)) {
+              room.parkings.set(
+                lot,
+                people.filter((person) => person.accountId !== me),
+              )
+              changed.add(lot)
+            }
+          }
+          if (message.on) {
+            room.parkings.set(element, [
+              ...(room.parkings.get(element) ?? []),
+              { accountId: me, name: from.person.name },
+            ])
+          }
+        }
+        const lots = [...changed].map((lot) => ({
+          element: lot,
+          people: room.parkings.get(lot) ?? [],
+        }))
+        broadcast(room, { type: 'parking', by, lots }, from)
+        send(from, { type: 'parking', by, seq: message.seq, lots })
         break
       }
       case 'todo': {
@@ -546,6 +614,27 @@ export function icon(
       h: 96,
       icon: 'server',
       color: 'ink',
+      ...data,
+    },
+  }
+}
+
+export function parking(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'parking',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 320,
+      h: 200,
+      label: 'Done',
+      color: 'green',
       ...data,
     },
   }

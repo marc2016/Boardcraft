@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { icon, image, timer } from '@/test/elements'
+import { icon, image, parking, timer } from '@/test/elements'
 import { server } from '@/test/server'
 
 import { iconUrl } from './icons'
@@ -26,6 +26,21 @@ describe('a picture of a board', () => {
     expect(fetch).toHaveBeenCalledWith(iconUrl('rocket-launch'))
     expect(svg).toContain('d="M5,5L9,9Z"')
     expect(svg).toContain('fill="#dc2626"')
+  })
+})
+
+describe('a picture of a board with a parking lot', () => {
+  it('shows its box and label, but nobody parked in it', () => {
+    const store = new BoardStore()
+    store.applyRemote(parking('p', { label: 'Task 1 done' }), false)
+    store.applyParking('p', [{ accountId: 'grace', name: 'Grace' }])
+
+    const svg = pictureSvg(store, { x: 0, y: 0, w: 320, h: 200 }, 320, 200, '')
+
+    expect(svg).toContain('Task 1 done')
+    expect(svg).toContain('stroke-dasharray="10 6"')
+    expect(svg).not.toContain('Grace')
+    expect(svg).not.toContain(' of 0 done')
   })
 })
 

@@ -14,6 +14,7 @@ import {
   union,
   type Box,
   type Point,
+  type Scene,
 } from './geometry'
 import {
   hasText,
@@ -22,6 +23,8 @@ import {
   ICON_SIZE,
   NOTE_SIZE,
   OPPOSITE,
+  PARKING_LABEL_MAX,
+  PARKING_SIZE,
   SHAPE_SIZE,
   TEXT_WIDTH,
   TODO_WIDTH,
@@ -67,6 +70,8 @@ import {
   withoutCarried,
 } from './ink'
 import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
+import { copiedTopics, relayoutAround, typeTopicText } from './mindmapActions'
+import { newParking } from './parking'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
@@ -323,6 +328,27 @@ export function placeNote(
   store.startEditing(note.id)
 }
 
+/** Puts a parking lot of the standard size on the board, its middle at the point. */
+export function placeParking(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+) {
+  if (!store.canEdit) {
+    return
+  }
+  const lot = newParking(
+    cornerAt(
+      { x: center.x - PARKING_SIZE.w / 2, y: center.y - PARKING_SIZE.h / 2 },
+      snap,
+    ),
+    store.top(),
+  )
+  store.run(() => store.set(lot))
+  store.select([lot.id])
+  store.setTool('select')
+}
+
 /** Puts a new to-do list on the board, yellow with one empty entry, and opens that entry for typing. */
 export function placeTodo(store: BoardStore, at: Point, snap?: PlaceSnap) {
   if (!store.canEdit) {
@@ -513,11 +539,15 @@ export function deleteSelection(store: BoardStore) {
     return
   }
   const ids = [...store.selection]
-  // The ink of a note goes with it.
-  const going = withInk(store.selected(), store.all(), store.scene).map(
+  // The ink of a note goes with it, and the branch of a topic.
+  const going = withInk(store.selected(), store.everything(), store.scene).map(
     (element) => element.id,
   )
-  store.run(() => store.removeWithLines(going))
+  const forest = store.forest()
+  store.run(() => {
+    store.removeWithLines(going)
+    relayoutAround(store, forest, going)
+  })
   store.announce(
     ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
   )
@@ -529,15 +559,16 @@ export function duplicateSelection(store: BoardStore) {
   if (!store.canEdit || selected.length === 0) {
     return
   }
-  // The ink of a note is copied onto the copy of the note.
-  const originals = withInk(selected, store.all(), store.scene)
+  // The ink of a note is copied onto the copy of the note, and the branch of a topic with it.
+  const originals = withInk(selected, store.everything(), store.scene)
+  const forest = store.forest()
   const ids = new Map(originals.map((element) => [element.id, newId()]))
   const end = (lineEnd: LineElement['data']['from']) =>
     lineEnd.element !== undefined && ids.has(lineEnd.element)
       ? { ...lineEnd, element: ids.get(lineEnd.element) }
       : lineEnd
   const top = store.top()
-  const copies = originals.map((element, index) => {
+  const made = originals.map((element, index) => {
     const copy = {
       ...moved(element, COPY_OFFSET, COPY_OFFSET),
       id: ids.get(element.id)!,
@@ -562,6 +593,7 @@ export function duplicateSelection(store: BoardStore) {
         }
       : copy
   })
+  const copies = copiedTopics(forest, originals, made as BoardElement[], ids)
   // A copied note takes its reactions along. The server copies them; until it
   // says so, they are shown here.
   originals.forEach((element) => {
@@ -569,7 +601,14 @@ export function duplicateSelection(store: BoardStore) {
       store.copiedNote(element.id, ids.get(element.id)!)
     }
   })
-  store.run(() => copies.forEach((copy) => store.set(copy)))
+  store.run(() => {
+    copies.forEach((copy) => store.set(copy))
+    relayoutAround(
+      store,
+      store.forest(),
+      copies.filter((copy) => copy.type === 'topic').map((copy) => copy.id),
+    )
+  })
   store.select(selected.map((element) => ids.get(element.id)!))
 }
 
@@ -634,7 +673,7 @@ export function moveKeyboardFocus(
   store.setKeyboardFocus(element.id)
   const selected = store.selection.includes(element.id)
   store.announce(
-    `${describeElement(element, store.scene, inkedNotes(store.all(), store.scene))}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
+    `${describeElement(element, store.scene, inkedNotes(store.all(), store.scene), store.forest())}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
   )
   return true
 }
@@ -682,15 +721,25 @@ const ALIGNED: Record<AlignEdge, string> = {
   bottom: 'Aligned bottom',
 }
 
-/** The elements that aligning and distributing move. A line attached to an element at either end follows that element instead. */
+/**
+ * The elements that aligning and distributing move. A line attached to an
+ * element at either end follows that element instead, and a topic of a mind map
+ * other than its centre keeps the place the layout gives it.
+ */
 export function participants(
   elements: readonly BoardElement[],
+  scene?: Scene,
 ): BoardElement[] {
   return elements.filter(
     (element) =>
-      element.type !== 'line' ||
-      (element.data.from.element === undefined &&
-        element.data.to.element === undefined),
+      (element.type !== 'line' ||
+        (element.data.from.element === undefined &&
+          element.data.to.element === undefined)) &&
+      !(
+        element.type === 'topic' &&
+        element.data.parent !== undefined &&
+        scene?.(element.data.parent)?.type === 'topic'
+      ),
   )
 }
 
@@ -707,7 +756,10 @@ function extent(box: Box, axis: Axis): { start: number; size: number } {
 
 /** Puts two or more selected elements on one edge or centre line, each moving along one axis only, as one step. */
 export function alignSelection(store: BoardStore, edge: AlignEdge) {
-  const elements = withoutCarried(participants(store.selected()), store.scene)
+  const elements = withoutCarried(
+    participants(store.selected(), store.scene),
+    store.scene,
+  )
   if (!store.canEdit || elements.length < 2) {
     return
   }
@@ -745,7 +797,10 @@ export function alignSelection(store: BoardStore, edge: AlignEdge) {
  * when they overlap.
  */
 export function distributeSelection(store: BoardStore, axis: Axis) {
-  const elements = withoutCarried(participants(store.selected()), store.scene)
+  const elements = withoutCarried(
+    participants(store.selected(), store.scene),
+    store.scene,
+  )
   if (!store.canEdit || elements.length < 3) {
     return
   }
@@ -941,8 +996,11 @@ export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
   if (!store.canEdit) {
     return
   }
-  // The ink of a moved note goes with the note, not on its own.
-  const elements = withoutCarried(store.selected(), store.scene)
+  // The ink of a moved note goes with the note, not on its own; topics other than a centre keep their place in the map.
+  const elements = withoutCarried(
+    participants(store.selected(), store.scene),
+    store.scene,
+  )
   store.run(() => {
     elements.forEach((element) => setCarrying(store, moved(element, dx, dy)))
     settleStrokes(store, strokeIds(elements))
@@ -954,9 +1012,28 @@ export function selectAll(store: BoardStore) {
 }
 
 /** Sets the text of the element that is open for typing. */
+/** The label of the parking lot being edited, as typed: one line, cut at the longest label. */
+export function typeLabel(store: BoardStore, label: string) {
+  const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element?.type !== 'parking') {
+    return
+  }
+  store.set({
+    ...element,
+    data: {
+      ...element.data,
+      label: label.replace(/[\r\n]+/g, ' ').slice(0, PARKING_LABEL_MAX),
+    },
+  })
+}
+
 export function typeText(store: BoardStore, text: string) {
   const element = store.editing !== null ? store.get(store.editing) : undefined
   if (element === undefined || !('text' in element.data)) {
+    return
+  }
+  if (element.type === 'topic') {
+    typeTopicText(store, element.id, text)
     return
   }
   store.set(

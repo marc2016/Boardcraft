@@ -113,6 +113,14 @@ shapes. Sticky notes take reactions: six quick ones, or any emoji from the same
 picker. Viewers see everything and can move around,
 but not change the board.
 
+The mind map tool (`M`) starts a map with a central topic. With a topic selected,
+`Tab` adds a child, `Enter` a sibling, typing replaces its text, `F2` edits it, the
+arrow keys walk the tree and `Ctrl`+`/` (`Cmd`+`/` on a Mac) folds a branch; `Escape`
+gives the keys back to the board. While typing in a topic, `Tab` and `Enter` add the
+next one. The map lays itself out to both sides of the centre, draws curved branch
+lines in one colour per main branch, and moves a branch wherever it is dropped. On a
+touch screen a selected topic shows buttons to add topics.
+
 <p>
   <img src="docs/screenshots/board-editing.png" width="860" alt="The same board with one sticky note selected: handles at its corners, a small bar above it, and the colours of the sticky note in a flyout above the toolbar">
 </p>

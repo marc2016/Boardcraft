@@ -13,6 +13,7 @@ import {
 } from './geometry'
 import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
+import { lookOf } from './mindmap'
 import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
@@ -31,9 +32,13 @@ import {
   type IconElement,
   type ImageElement,
   type NoteElement,
+  type ParkingElement,
+  type ShapeColor,
   type TextBoxElement,
   type TodoElement,
+  type TopicElement,
 } from './model'
+import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -200,6 +205,62 @@ function Lines({
   )
 }
 
+/** Corner radius of the boxes of the centre and of main topics. */
+const TOPIC_RADIUS = 10
+
+/**
+ * A topic of a mind map, drawn by its depth: the centre filled, a main topic
+ * outlined in the colour of its branch on a pale tint of it, a deeper topic as
+ * text on a line in that colour.
+ */
+function Topic({
+  element,
+  hideText,
+  depth,
+  color,
+}: {
+  element: TopicElement
+  hideText: boolean
+  depth: number
+  color: ShapeColor
+}) {
+  const { x, y, w, h } = element.data
+  const look = lookOf(depth, color)
+  const layout =
+    hideText || element.data.text === '' ? null : textLayout(element)
+  return (
+    <>
+      {depth <= 1 ? (
+        <rect
+          x={x}
+          y={y}
+          width={w}
+          height={h}
+          rx={depth === 0 ? h / 2 : TOPIC_RADIUS}
+          fill={look.fill ?? 'none'}
+          stroke={look.stroke ?? 'none'}
+          strokeWidth={look.stroke === null ? 0 : 2}
+        />
+      ) : (
+        <>
+          {/* The whole box can be hit, not only the text. */}
+          <rect x={x} y={y} width={w} height={h} fill="transparent" />
+          <line
+            x1={x}
+            y1={y + h}
+            x2={x + w}
+            y2={y + h}
+            stroke={look.stroke ?? 'none'}
+            strokeWidth={2}
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {layout && <Lines layout={layout} centered color={look.text} />}
+    </>
+  )
+}
+
 function Box({
   element,
   hideText,
@@ -272,6 +333,10 @@ function Box({
         </>
       )
     }
+    case 'topic':
+      return (
+        <Topic element={element} hideText={hideText} depth={0} color="ink" />
+      )
     case 'text':
       return (
         layout && (
@@ -417,6 +482,8 @@ export const ElementView = memo(function ElementView({
   leaving = null,
   images,
   ink,
+  topicDepth = 0,
+  topicColor = 'ink',
 }: {
   element: BoardElement
   /** The points of a line, from `pathKey`. */
@@ -439,8 +506,27 @@ export const ElementView = memo(function ElementView({
   images?: ReadonlyMap<string, string>
   /** The ink of a sticky note, drawn inside it so that it moves and lifts with it: see `NoteInk`. */
   ink?: ReactNode
+  /** For a topic of a mind map: how far it lies from the centre and the colour of its branch. */
+  topicDepth?: number
+  topicColor?: ShapeColor
 }) {
   switch (element.type) {
+    case 'topic':
+      return (
+        <g
+          data-element={element.id}
+          data-type="topic"
+          data-depth={topicDepth}
+          data-motion={entering ? 'enter' : undefined}
+        >
+          <Topic
+            element={element}
+            hideText={hideText}
+            depth={topicDepth}
+            color={topicColor}
+          />
+        </g>
+      )
     case 'note':
     case 'shape':
     case 'text':
@@ -481,6 +567,12 @@ export const ElementView = memo(function ElementView({
           data-icon={element.data.icon}
         >
           <Icon element={element} />
+        </g>
+      )
+    case 'parking':
+      return (
+        <g data-element={element.id} data-type="parking">
+          <ParkingBody element={element} hideText={hideText} />
         </g>
       )
     case 'emoji':
@@ -640,5 +732,55 @@ export function NoteInk({
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
+  )
+}
+
+/**
+ * The box and the label of a parking lot. Who is parked, the count and the
+ * buttons lie above the board in an overlay, and so are not in pictures.
+ */
+function ParkingBody({
+  element,
+  hideText,
+}: {
+  element: ParkingElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, label } = element.data
+  const { stroke, fill } = SHAPE_COLORS[color]
+  const at = labelBox(element)
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={12}
+        fill={fill}
+        fillOpacity={0.12}
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+        strokeDasharray="10 6"
+      />
+      <clipPath id={`parking-label-${element.id}`}>
+        <rect x={at.x} y={at.y} width={at.w} height={at.h} />
+      </clipPath>
+      {!hideText && (
+        <text
+          clipPath={`url(#parking-label-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={PARKING_LABEL_SIZE}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   )
 }

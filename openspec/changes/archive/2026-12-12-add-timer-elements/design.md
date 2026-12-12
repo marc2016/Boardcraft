@@ -33,7 +33,7 @@ Element data of type `timer`:
 
 `seconds` is kept for a stopwatch too (so switching back keeps the time) but not used by it. New timers are 200 × 120; no timer is smaller than 96 × 64, so the label and the time stay readable.
 
-The running state is a row in a new table `element_timers` (migration `V11__element_timers.sql`):
+The running state is a row in a new table `element_timers` (migration `V12__element_timers.sql`):
 
 | Column        | Meaning                                                                                       |
 | ------------- | --------------------------------------------------------------------------------------------- |
@@ -52,7 +52,7 @@ _Alternative:_ keep the running state in the element's data, as the issue sketch
 
 _Alternative:_ one more column `timer jsonb` on `board_elements`. Rejected for the same reason a separate table is clearer: rows of `board_elements` are written by `put` as a whole.
 
-**Migration number:** planned as `V10`; it became `V11` because #67 took `V10` first. #44, #67 and #74 run in parallel; whichever of those adds a migration and merges second renumbers its file and runs `./mvnw clean verify` (a stale `target/classes` keeps the old file).
+**Migration number:** planned as `V10`; it became `V12` because #67 took `V10` and #72 took `V11` first. #44, #67 and #74 run in parallel; whichever of those adds a migration and merges second renumbers its file and runs `./mvnw clean verify` (a stale `target/classes` keeps the old file).
 
 ### 2. A pure `Stopwatch` next to `Countdown`
 
@@ -112,4 +112,4 @@ The tool "Timer" with key `C` and the clock icon of the set places a countdown o
 
 ## Migration Plan
 
-`V11__element_timers.sql` adds the table; no existing data changes. Rolling back the code leaves an unused table and timer elements that the old browser code does not know how to draw; before rolling back, delete the timer elements (`DELETE FROM board_elements WHERE type = 'timer'`), since the old server would refuse changes to them anyway. Older browsers open during the update ignore `elementTimer` messages until they reload.
+`V12__element_timers.sql` adds the table; no existing data changes. Rolling back the code leaves an unused table and timer elements that the old browser code does not know how to draw; before rolling back, delete the timer elements (`DELETE FROM board_elements WHERE type = 'timer'`), since the old server would refuse changes to them anyway. Older browsers open during the update ignore `elementTimer` messages until they reload.

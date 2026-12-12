@@ -92,6 +92,8 @@ public class BoardRooms {
 
     private final ElementReactions reactions;
 
+    private final ElementParkings parkings;
+
     private final BoardTimers timers;
 
     private final ElementTimers elementTimers;
@@ -108,13 +110,15 @@ public class BoardRooms {
 
     private final Clock clock;
 
-    BoardRooms(BoardElements elements, ElementReactions reactions, BoardTimers timers, ElementTimers elementTimers,
+    BoardRooms(BoardElements elements, ElementReactions reactions, ElementParkings parkings, BoardTimers timers,
+            ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
             Clock clock, BoardImages images) {
         this.elementTimers = elementTimers;
         this.images = images;
         this.elements = elements;
         this.reactions = reactions;
+        this.parkings = parkings;
         this.timers = timers;
         this.access = access;
         this.boards = boards;
@@ -292,6 +296,8 @@ public class BoardRooms {
                 case "cursor" -> cursor(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
+                case "park" -> park(room, connection, seq, message);
+                case "unpark-all" -> unparkAll(room, connection, seq, message);
                 case "timer" -> timer(room, connection, seq, message);
                 case "todo" -> todo(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
@@ -346,6 +352,14 @@ public class BoardRooms {
             List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
             if (!brought.isEmpty()) {
                 sendToAll(room, reactions(connection, null, brought));
+            }
+            // And a parking lot brings the people parked in it.
+            List<ElementParkings.Lot> lots = this.parkings.of(room.boardId, arriving)
+                .stream()
+                .filter((lot) -> !lot.people().isEmpty())
+                .toList();
+            if (!lots.isEmpty()) {
+                sendToAll(room, parking(connection, null, lots));
             }
         }
     }
@@ -465,6 +479,88 @@ public class BoardRooms {
             else {
                 send(connection, answer);
             }
+        }
+    }
+
+    /**
+     * Parks the sender's cursor in a parking lot, taking it out of any other lot
+     * of the board, or takes it out again. Every role may do this. The answer is
+     * the complete list of people in each lot that changed, so that a browser
+     * that missed a message still ends right.
+     */
+    private void park(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID elementId = lotId(message);
+        JsonNode on = message.get("on");
+        if (on == null || !on.isBoolean()) {
+            throw new Refused("invalid_parking");
+        }
+        synchronized (room) {
+            if (!liveLot(room, connection, seq, elementId)) {
+                return;
+            }
+            List<UUID> changed = new ArrayList<>();
+            if (on.booleanValue()) {
+                UUID before = this.parkings.lotOf(room.boardId, connection.accountId);
+                if (!elementId.equals(before)) {
+                    this.parkings.park(room.boardId, elementId, connection.accountId);
+                    if (before != null && room.live.contains(before)) {
+                        changed.add(before);
+                    }
+                    changed.add(elementId);
+                }
+            }
+            else if (this.parkings.unpark(room.boardId, elementId, connection.accountId)) {
+                changed.add(elementId);
+            }
+            answerParking(room, connection, seq, elementId, changed);
+        }
+    }
+
+    /** Takes everybody out of a parking lot. Editors and the owner may. */
+    private void unparkAll(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID elementId = lotId(message);
+        synchronized (room) {
+            if (!liveLot(room, connection, seq, elementId)) {
+                return;
+            }
+            boolean emptied = this.parkings.empty(room.boardId, elementId);
+            answerParking(room, connection, seq, elementId, emptied ? List.of(elementId) : List.of());
+        }
+    }
+
+    private static UUID lotId(JsonNode message) {
+        try {
+            return UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_parking");
+        }
+    }
+
+    /**
+     * Whether the element is a parking lot on the board. One that was deleted at
+     * the same moment, or never there, is answered with an empty lot and nothing
+     * is stored; any other element is refused.
+     */
+    private boolean liveLot(Room room, Connection connection, Long seq, UUID elementId) {
+        if (!room.live.contains(elementId)) {
+            send(connection, parking(connection, seq, List.of(new ElementParkings.Lot(elementId, List.of()))));
+            return false;
+        }
+        if (!"parking".equals(this.elements.typeOf(room.boardId, elementId))) {
+            throw new Refused("invalid_parking");
+        }
+        return true;
+    }
+
+    /** Tells everybody about the lots that changed, or only the sender about the lot it named if none did. */
+    private void answerParking(Room room, Connection connection, Long seq, UUID named, List<UUID> changed) {
+        if (changed.isEmpty()) {
+            send(connection, parking(connection, seq, this.parkings.of(room.boardId, List.of(named))));
+        }
+        else {
+            sendToAll(room, parking(connection, seq, this.parkings.of(room.boardId, changed)));
         }
     }
 
@@ -847,6 +943,8 @@ public class BoardRooms {
         }
         room.connections.forEach(this::recheck);
         sendToAll(room, board.get());
+        // A member who was removed is taken out of the parking lots.
+        sendToAll(room, putParkings(message("parkings"), this.parkings.of(event.boardId())));
     }
 
     /** After all sessions of an account were ended: what the person has open closes at once. */
@@ -909,6 +1007,7 @@ public class BoardRooms {
         ArrayNode people = init.putArray("people");
         room.connections.forEach((other) -> person(people.addObject(), other));
         putReactions(init, this.reactions.of(room.boardId));
+        putParkings(init, this.parkings.of(room.boardId));
         Instant now = this.clock.instant();
         init.put("now", now.toEpochMilli());
         putTimer(init, room.timer, now);
@@ -1032,6 +1131,32 @@ public class BoardRooms {
                     .put("name", person.name()));
         }
         return message;
+    }
+
+    private static ObjectNode parking(Connection by, Long seq, List<ElementParkings.Lot> lots) {
+        ObjectNode message = message("parking").put("by", by.id);
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        ArrayNode list = message.putArray("lots");
+        lots.forEach((lot) -> putLot(list.addObject(), lot));
+        return message;
+    }
+
+    /** Every lot of the board with somebody in it; lots that are not listed are empty. */
+    private static ObjectNode putParkings(ObjectNode message, List<ElementParkings.Lot> lots) {
+        ArrayNode list = message.putArray("parkings");
+        lots.forEach((lot) -> putLot(list.addObject(), lot));
+        return message;
+    }
+
+    private static void putLot(ObjectNode node, ElementParkings.Lot lot) {
+        node.put("element", lot.elementId().toString());
+        ArrayNode people = node.putArray("people");
+        lot.people()
+            .forEach((person) -> people.addObject()
+                .put("accountId", person.accountId().toString())
+                .put("name", person.name()));
     }
 
     private static ObjectNode person(ObjectNode node, Connection connection) {
