@@ -9,6 +9,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
+import app.boardcraft.videos.VideoLinks;
+
 /**
  * Decides whether what a browser sent is an element, and keeps only the fields
  * an element of its type has. Whatever else was sent along is dropped, so that
@@ -73,6 +75,14 @@ final class ElementCheck {
 
     private static final Set<String> TIMER_MODES = Set.of("countdown", "stopwatch");
 
+    /** The longest title of a video. */
+    static final int MAX_VIDEO_TITLE = 200;
+
+    /** The smallest video, so that its frame and play button stay usable. */
+    static final double MIN_VIDEO_WIDTH = 160;
+
+    static final double MIN_VIDEO_HEIGHT = 90;
+
     /** The longest label of a timer. */
     static final int MAX_TIMER_LABEL = 80;
     /** Where a main topic of a mind map lies from its centre. */
@@ -116,6 +126,7 @@ final class ElementCheck {
             case "emoji" -> emoji(data);
             case "image" -> image(data);
             case "timer" -> timer(data);
+            case "video" -> video(data);
             case "topic" -> topic(data);
             case "parking" -> parking(data);
             case "todo" -> todo(data);
@@ -214,6 +225,49 @@ final class ElementCheck {
     }
 
     /**
+     * A video of YouTube or Vimeo: its box, the provider, the video's id and for
+     * Vimeo its private hash, where it starts, its title, the preview picture
+     * kept as an image of the board (or null), and whether it is played for
+     * everybody. The player's address is built from these checked parts only.
+     */
+    private static ObjectNode video(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_VIDEO_WIDTH || clean.get("h").doubleValue() < MIN_VIDEO_HEIGHT) {
+            throw invalid();
+        }
+        String provider = oneOf(data.get("provider"), VideoLinks.PROVIDERS);
+        String video = string(data.get("video"), 20);
+        JsonNode hashNode = data.get("hash");
+        String hash = hashNode == null || hashNode.isNull() ? null : string(hashNode, 20);
+        if (!VideoLinks.validId(provider, video) || !VideoLinks.validHash(provider, hash)) {
+            throw invalid();
+        }
+        clean.put("provider", provider);
+        clean.put("video", video);
+        if (hash == null) {
+            clean.putNull("hash");
+        }
+        else {
+            clean.put("hash", hash);
+        }
+        double start = number(data.get("start"), VideoLinks.MAX_START);
+        if (start < 0 || start != Math.floor(start)) {
+            throw invalid();
+        }
+        clean.put("start", (long) start);
+        clean.put("title", string(data.get("title"), MAX_VIDEO_TITLE));
+        JsonNode image = data.get("image");
+        if (image == null || image.isNull()) {
+            clean.putNull("image");
+        }
+        else {
+            clean.put("image", id(image).toString());
+        }
+        clean.put("together", bool(data.get("together")));
+        return clean;
+    }
+
+    /**
      * A timer: its box, label, colour, mode and the time a countdown is set to,
      * in whole seconds. A stopwatch keeps that time too, for when it becomes a
      * countdown again. Whether it runs is not part of the element.
@@ -300,10 +354,17 @@ final class ElementCheck {
         return string(node, MAX_TODO_TEXT);
     }
 
-    /** The image an image element shows, or null for other elements. */
+    /** The image an image element shows or a video shows as its preview picture, or null. */
     static UUID imageOf(Incoming element) {
-        return element.type().equals("image") ? UUID.fromString(element.data().get("image").stringValue()) : null;
+        if (!SHOWS_IMAGE.contains(element.type())) {
+            return null;
+        }
+        JsonNode image = element.data().get("image");
+        return image == null || image.isNull() ? null : UUID.fromString(image.stringValue());
     }
+
+    /** The types of elements whose data may name an image of the board under {@code image}. */
+    static final Set<String> SHOWS_IMAGE = Set.of("image", "video");
 
     /**
      * A topic of a mind map: its box, its text, the side and order among its

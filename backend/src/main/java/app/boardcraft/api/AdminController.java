@@ -44,7 +44,11 @@ class AdminController {
     record AdminRequest(boolean admin) {
     }
 
-    record Settings(boolean registrationOpen) {
+    record Settings(boolean registrationOpen, boolean videosEnabled) {
+    }
+
+    /** A change of settings: what is left out stays as it is. */
+    record SettingsChange(Boolean registrationOpen, Boolean videosEnabled) {
     }
 
     private final AccountRepository accounts;
@@ -101,12 +105,17 @@ class AdminController {
 
     @GetMapping("/settings")
     Settings settings() {
-        return new Settings(this.instanceSettings.registrationOpen());
+        return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.videosEnabled());
     }
 
     @PutMapping("/settings")
-    Settings updateSettings(@RequestBody Settings settings) {
-        this.instanceSettings.setRegistrationOpen(settings.registrationOpen());
+    Settings updateSettings(@RequestBody SettingsChange change) {
+        if (change.registrationOpen() != null) {
+            this.instanceSettings.setRegistrationOpen(change.registrationOpen());
+        }
+        if (change.videosEnabled() != null) {
+            this.instanceSettings.setVideosEnabled(change.videosEnabled());
+        }
         return settings();
     }
 

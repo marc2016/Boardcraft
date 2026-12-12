@@ -35,6 +35,7 @@ import tools.jackson.databind.node.ObjectNode;
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountSessions;
+import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.accounts.SessionsEnded;
 import app.boardcraft.boards.Board;
 import app.boardcraft.boards.BoardAccess;
@@ -110,10 +111,13 @@ public class BoardRooms {
 
     private final Clock clock;
 
+    private final InstanceSettings settings;
+
     BoardRooms(BoardElements elements, ElementReactions reactions, ElementParkings parkings, BoardTimers timers,
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
-            Clock clock, BoardImages images) {
+            Clock clock, BoardImages images, InstanceSettings settings) {
+        this.settings = settings;
         this.elementTimers = elementTimers;
         this.images = images;
         this.elements = elements;
@@ -183,6 +187,12 @@ public class BoardRooms {
 
         /** The runs of timer elements whose end everybody was told of. */
         private final Set<UUID> elementEndsTold = new HashSet<>();
+
+        /**
+         * Where the videos played for everybody are, by element. Kept only while
+         * the room is open: when everybody has left, they are forgotten.
+         */
+        private final Map<UUID, Playback> videos = new HashMap<>();
 
         private Room(UUID boardId, Set<UUID> live, BoardTimer timer, List<ElementTimer> elementTimers, Instant now) {
             this.boardId = boardId;
@@ -300,6 +310,7 @@ public class BoardRooms {
                 case "park" -> park(room, connection, seq, message);
                 case "unpark-all" -> unparkAll(room, connection, seq, message);
                 case "timer" -> timer(room, connection, seq, message);
+                case "video" -> video(room, connection, seq, message);
                 case "todo" -> todo(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
                 default -> refuse(connection, seq, "invalid_message");
@@ -341,13 +352,20 @@ public class BoardRooms {
                     arriving.add(element.id());
                 }
             });
+            // While videos are switched off, no video comes onto the board; those on it can still be changed.
+            if (incoming.stream().anyMatch((element) -> element.type().equals("video") && arriving.contains(element.id()))
+                    && !this.settings.videosEnabled()) {
+                throw new Refused("videos_off");
+            }
             incoming = keepTodoEntries(room, incoming);
             List<UUID> unsettled = unsettledTimers(room, incoming);
+            List<UUID> stoppedVideos = unsettledVideos(room, incoming);
             List<Element> stored = this.elements.put(room.boardId, connection.accountId, incoming);
             copyReactions(room, incoming, stored);
             stored.forEach((element) -> room.live.add(element.id()));
             changed(room, connection, seq, stored);
             resetElementTimers(room, unsettled);
+            stopVideos(room, stoppedVideos);
             // A note that comes onto the board, new or restored, brings its reactions.
             arriving.retainAll(stored.stream().map(Element::id).toList());
             List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
@@ -811,6 +829,105 @@ public class BoardRooms {
         }
     }
 
+    // ---- Videos played for everybody ------------------------------------------------
+
+    /**
+     * Plays, pauses or moves a video that is played for everybody. Editors and
+     * the owner may. The position is the one the sender's player was at or is
+     * to jump to: only browsers know where a video really is. It is no change
+     * of the board.
+     */
+    private void video(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID element = uuid(message.get("element"));
+        String action = string(message.get("action"));
+        JsonNode at = message.get("at");
+        if (element == null || !Set.of("play", "pause", "seek").contains(action) || at == null || !at.isNumber()
+                || !Double.isFinite(at.doubleValue())) {
+            throw new Refused("invalid_video");
+        }
+        Duration position = Duration.ofMillis(Math.round(at.doubleValue()));
+        synchronized (room) {
+            if (!room.live.contains(element) || !this.settings.videosEnabled()) {
+                throw new Refused("invalid_video");
+            }
+            List<Element> found = this.elements.liveOf(room.boardId, List.of(element));
+            if (found.isEmpty() || !"video".equals(found.getFirst().type())
+                    || !found.getFirst().data().path("together").asBoolean(false)) {
+                throw new Refused("invalid_video");
+            }
+            Instant now = this.clock.instant();
+            Playback current = room.videos.getOrDefault(element, Playback.paused(Duration.ZERO, now));
+            Playback next = switch (action) {
+                case "play" -> current.play(position, now);
+                case "pause" -> current.pause(position, now);
+                default -> current.seek(position, now);
+            };
+            room.videos.put(element, next);
+            sendToAll(room, videoMessage(room, element, connection, seq, now));
+        }
+    }
+
+    /**
+     * The videos among these that are played for everybody and stop being so:
+     * no longer a video, no longer played for everybody, or another video. The
+     * room's lock is held.
+     */
+    private List<UUID> unsettledVideos(Room room, List<Incoming> incoming) {
+        List<Incoming> playing = incoming.stream().filter((element) -> room.videos.containsKey(element.id())).toList();
+        if (playing.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Element> stored = new HashMap<>();
+        this.elements.liveOf(room.boardId, playing.stream().map(Incoming::id).toList())
+            .forEach((element) -> stored.put(element.id(), element));
+        List<UUID> unsettled = new ArrayList<>();
+        for (Incoming element : playing) {
+            Element before = stored.get(element.id());
+            if (before == null || !"video".equals(element.type())
+                    || !element.data().path("together").asBoolean(false)
+                    || !before.data().path("provider").equals(element.data().path("provider"))
+                    || !before.data().path("video").equals(element.data().path("video"))) {
+                unsettled.add(element.id());
+            }
+        }
+        return unsettled;
+    }
+
+    /** Forgets where these videos are and tells everybody that they do not play. The room's lock is held. */
+    private void stopVideos(Room room, List<UUID> videos) {
+        Instant now = this.clock.instant();
+        for (UUID element : videos) {
+            room.videos.remove(element);
+            sendToAll(room, videoMessage(room, element, null, null, now));
+        }
+    }
+
+    /** Where a video played for everybody is now, or that it does not play, with the server's time. */
+    private static ObjectNode videoMessage(Room room, UUID element, Connection by, Long seq, Instant now) {
+        ObjectNode message = message("elementVideo").put("element", element.toString());
+        if (by != null) {
+            message.put("by", by.id);
+        }
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        message.put("now", now.toEpochMilli());
+        return putPlayback(message, room.videos.get(element));
+    }
+
+    private static ObjectNode putPlayback(ObjectNode message, Playback playback) {
+        if (playback == null) {
+            message.putNull("playback");
+            return message;
+        }
+        message.putObject("playback")
+            .put("state", playback.state() == Playback.State.PLAYING ? "playing" : "paused")
+            .put("positionMs", playback.position().toMillis())
+            .put("since", playback.since().toEpochMilli());
+        return message;
+    }
+
     /** Stores the room's timer, or deletes it for null. The room's lock is held. */
     private void setTimer(Room room, BoardTimer timer) {
         if (timer == null) {
@@ -877,6 +994,8 @@ public class BoardRooms {
                 .toList();
             this.elementTimers.delete(room.boardId, stopped);
             stopped.forEach(room.elementTimers::remove);
+            // Browsers close the players of what is gone; a video brought back is not playing.
+            tombstones.forEach((element) -> room.videos.remove(element.id()));
             changed(room, connection, seq, tombstones);
         }
     }
@@ -1070,6 +1189,9 @@ public class BoardRooms {
             ObjectNode entry = elementTimers.addObject().put("element", timer.element().toString());
             putElementTimer(entry, timer, now);
         });
+        ArrayNode videos = init.putArray("elementVideos");
+        room.videos.forEach((element, playback) -> putPlayback(videos.addObject().put("element", element.toString()),
+                playback));
         return init;
     }
 

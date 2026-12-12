@@ -433,6 +433,43 @@ class ElementCheckTests {
         refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[" + many + "]}");
     }
 
+    @Test
+    void videosKeepTheirCheckedParts() {
+        String image = UUID.randomUUID().toString();
+        Incoming video = check("video", "{'x':0,'y':0,'w':480,'h':270,'provider':'youtube','video':'dQw4w9WgXcQ',"
+                + "'start':43,'title':'A song','image':'" + image + "','together':true,'extra':1}");
+        assertThat(video.data().toString()).isEqualTo("{\"x\":0.0,\"y\":0.0,\"w\":480.0,\"h\":270.0,"
+                + "\"provider\":\"youtube\",\"video\":\"dQw4w9WgXcQ\",\"hash\":null,\"start\":43,"
+                + "\"title\":\"A song\",\"image\":\"" + image + "\",\"together\":true}");
+        assertThat(ElementCheck.imageOf(video)).hasToString(image);
+
+        Incoming vimeo = check("video", "{'x':0,'y':0,'w':160,'h':90,'provider':'vimeo','video':'76979871',"
+                + "'hash':'8272103f6e','start':0,'title':'','image':null,'together':false}");
+        assertThat(vimeo.data().get("hash").stringValue()).isEqualTo("8272103f6e");
+        assertThat(ElementCheck.imageOf(vimeo)).isNull();
+    }
+
+    @Test
+    void refusesVideosThatAreNotOfYoutubeOrVimeo() {
+        String valid = "'x':0,'y':0,'w':480,'h':270,'start':0,'title':'','image':null,'together':false";
+        refused("video", "{" + valid + ",'provider':'example.com','video':'dQw4w9WgXcQ'}");
+        refused("video", "{" + valid + ",'provider':'youtube','video':'dQw4w9WgX/Q'}");
+        refused("video", "{" + valid + ",'provider':'youtube','video':'dQw4w9WgX?Q'}");
+        refused("video", "{" + valid + ",'provider':'youtube','video':'dQw4w9WgXcQ','hash':'abcdef'}");
+        refused("video", "{" + valid + ",'provider':'vimeo','video':'dQw4w9WgXcQ'}");
+        refused("video", "{" + valid + ",'provider':'vimeo','video':'1','hash':'../../x'}");
+        String box = "'x':0,'y':0,'w':480,'h':270,'provider':'youtube','video':'dQw4w9WgXcQ','image':null,"
+                + "'together':false";
+        refused("video", "{" + box + ",'start':-1,'title':''}");
+        refused("video", "{" + box + ",'start':86401,'title':''}");
+        refused("video", "{" + box + ",'start':1.5,'title':''}");
+        refused("video", "{" + box + ",'start':0,'title':'" + "x".repeat(201) + "'}");
+        refused("video", "{'x':0,'y':0,'w':100,'h':90,'provider':'youtube','video':'dQw4w9WgXcQ','image':null,"
+                + "'together':false,'start':0,'title':''}");
+        refused("video", "{'x':0,'y':0,'w':480,'h':270,'provider':'youtube','video':'dQw4w9WgXcQ','image':'nope',"
+                + "'together':false,'start':0,'title':''}");
+    }
+
     private static Incoming check(String type, String data) {
         return ElementCheck.check(element(type, data));
     }
