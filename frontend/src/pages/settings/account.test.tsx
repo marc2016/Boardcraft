@@ -225,6 +225,90 @@ describe('password', () => {
   })
 })
 
+describe('removing the password', () => {
+  async function remove(current = 'correct horse') {
+    await userEvent.click(
+      section('Password').getByRole('button', { name: 'Remove password' }),
+    )
+    const dialog = within(
+      await screen.findByRole('dialog', { name: 'Remove your password?' }),
+    )
+    await userEvent.type(dialog.getByLabelText('Current password'), current)
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Remove password' }),
+    )
+    return dialog
+  }
+
+  it('removes the password with the current one and offers to set one', async () => {
+    server.on('POST', '/api/account/password/remove', {
+      ...ADA,
+      hasPassword: false,
+    })
+    await renderAppAt('/settings')
+
+    await remove()
+
+    const password = section('Password')
+    expect(await password.findByRole('status')).toHaveTextContent(
+      'Your password has been removed.',
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(
+      server.requests('POST', '/api/account/password/remove')[0].body,
+    ).toEqual({ currentPassword: 'correct horse' })
+    expect(
+      password.getByRole('button', { name: 'Set password' }),
+    ).toBeInTheDocument()
+    expect(
+      password.queryByRole('button', { name: 'Remove password' }),
+    ).not.toBeInTheDocument()
+    expect(
+      password.queryByLabelText('Current password'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps the password when it is the only way to sign in, and says why', async () => {
+    server.on('POST', '/api/account/password/remove', () =>
+      refusal(409, 'last_sign_in_method', 'Last one.'),
+    )
+    await renderAppAt('/settings')
+
+    const dialog = await remove()
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'This is the only way to sign in to your account.',
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    expect(
+      section('Password').getByRole('button', { name: 'Change password' }),
+    ).toBeInTheDocument()
+  })
+
+  it('says that the current password is wrong', async () => {
+    server.on('POST', '/api/account/password/remove', () =>
+      refusal(403, 'wrong_password', 'Wrong.'),
+    )
+    await renderAppAt('/settings')
+
+    const dialog = await remove('not it')
+
+    expect(await dialog.findByRole('alert')).toHaveTextContent(
+      'The current password is wrong.',
+    )
+  })
+
+  it('is not offered to an account without a password', async () => {
+    server.signedIn({ ...ADA, hasPassword: false })
+
+    await renderAppAt('/settings')
+
+    expect(
+      section('Password').queryByRole('button', { name: 'Remove password' }),
+    ).not.toBeInTheDocument()
+  })
+})
+
 describe('passkeys', () => {
   it('lists the passkeys of the account', async () => {
     server.on('GET', '/api/account/passkeys', [LAPTOP])
