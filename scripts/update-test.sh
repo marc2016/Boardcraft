@@ -32,12 +32,19 @@ expect_no_line() {
 # in_terminal <answers file> <command>: runs the command in a pseudo terminal,
 # typing the answers one by one, and prints what the terminal showed. The pause
 # keeps an answer from arriving before its question, as it would when typed.
+# A command that asks more than the answers cover would wait for ever; after
+# a minute it is stopped and the run counts as failed.
 in_terminal() {
   while IFS= read -r answer; do
     sleep 0.4
     printf '%s\n' "$answer"
   done <"$1" | {
-    script -qec "$2" /dev/null
+    status=0
+    timeout 60 script -qec "$2" /dev/null || status=$?
+    if [ "$status" = 124 ]; then
+      echo "  FAIL: stopped after a minute, still waiting for an answer: $2" >&2
+      echo "$2" >>"$work/timeouts"
+    fi
     sleep 0.2
   } | tr -d '\r'
 }
@@ -113,9 +120,11 @@ echo "update.sh in a terminal asks and writes after a yes"
 folder="$work/asked"
 installation "$folder"
 cp "$folder/.env" "$work/env.before"
-# In the order of the questions: the OIDC name (required now), the mail server
-# settings, the test setting, the unused setting, the summary.
-printf '%s\n' "Example Corp" "smtp.test" "" "" "s3cret pw" "" "" "" "y" "y" >"$work/answers"
+# In the order of the questions: the OIDC name (required now), whether to set up
+# the mail server, its settings, the folder for images (alone in its paragraph,
+# so asked directly), whether to set up S3 (no), the test setting, the unused
+# setting, the summary.
+printf '%s\n' "Example Corp" "y" "smtp.test" "" "" "s3cret pw" "" "" "" "" "" "y" "y" >"$work/answers"
 in_terminal "$work/answers" "cd '$folder' && sh '$source/update.sh'" >"$work/out"
 expect_line "$folder/.env" "BOARDCRAFT_OIDC_NAME='Example Corp'"
 expect_no_line "$folder/.env" "^#BOARDCRAFT_OIDC_NAME="
@@ -123,6 +132,11 @@ expect_line "$folder/.env" "BOARDCRAFT_SMTP_HOST=smtp.test"
 expect_line "$folder/.env" "#BOARDCRAFT_SMTP_PORT=587"
 expect_line "$folder/.env" "BOARDCRAFT_SMTP_PASSWORD='s3cret pw'"
 expect_line "$folder/.env" "#BOARDCRAFT_MAIL_FROM=Boardcraft <boardcraft@example.com>"
+expect_line "$folder/.env" "#BOARDCRAFT_FILES_DIR=/var/lib/boardcraft/files"
+expect_line "$folder/.env" "#BOARDCRAFT_S3_BUCKET=boardcraft-images"
+expect_line "$folder/.env" "#BOARDCRAFT_S3_SECRET_KEY="
+expect_line "$work/out" "      BOARDCRAFT_S3_ENDPOINT"
+expect_no_line "$work/out" "Value for BOARDCRAFT_S3_"
 expect_line "$folder/.env" "BOARDCRAFT_TEST_REQUIRED=default-value"
 expect_line "$folder/.env" "# A setting only the test knows."
 expect_line "$folder/.env" "#BOARDCRAFT_OLD_SETTING=1"
@@ -143,8 +157,11 @@ echo "update.sh leaves .env as it was when the changes are declined"
 folder="$work/declined"
 installation "$folder"
 cp "$folder/.env" "$work/env.before"
-printf '%s\n' "" "" "" "" "" "" "" "" "n" "n" >"$work/answers"
+# The OIDC name, the mail server (no), the image folder, S3 (no), the test
+# setting, the unused setting, the summary.
+printf '%s\n' "" "" "" "" "" "n" "n" >"$work/answers"
 in_terminal "$work/answers" "cd '$folder' && sh '$source/update.sh'" >"$work/out"
+expect_no_line "$work/out" "Value for BOARDCRAFT_SMTP_"
 cmp -s "$folder/.env" "$work/env.before" || fail ".env was changed"
 [ ! -f "$folder/.env.previous" ] || fail ".env.previous was made"
 expect_line "$work/out" ".env was left as it was; you will be asked again at the next update."
@@ -152,7 +169,7 @@ expect_line "$work/out" ".env was left as it was; you will be asked again at the
 echo "update.sh refuses a value with a single quote and asks again"
 folder="$work/quote"
 installation "$folder"
-printf '%s\n' "it's" "Its" "" "" "" "" "" "" "" "n" "y" >"$work/answers"
+printf '%s\n' "it's" "Its" "" "" "" "" "n" "y" >"$work/answers"
 in_terminal "$work/answers" "cd '$folder' && sh '$source/update.sh'" >"$work/out"
 expect_line "$work/out" "The value must not contain a single quote (')."
 expect_line "$folder/.env" "BOARDCRAFT_OIDC_NAME=Its"
@@ -176,7 +193,7 @@ expect_line "$work/out" "Run this script in the folder Boardcraft was installed 
 echo "update.sh sets only the version back when the pull fails"
 folder="$work/pull"
 installation "$folder"
-printf '%s\n' "Example Corp" "" "" "" "" "" "" "" "n" "y" >"$work/answers"
+printf '%s\n' "Example Corp" "" "" "" "" "n" "y" >"$work/answers"
 in_terminal "$work/answers" "cd '$folder' && DOCKER_PULL_FAILS=1 sh '$source/update.sh' 2.0.0" >"$work/out"
 expect_line "$work/out" "The version in .env is the one from before again."
 expect_line "$folder/.env" "BOARDCRAFT_VERSION=1.0.0"
@@ -215,6 +232,10 @@ answering "$work/answers" "cd '$folder' && sh '$repository/deploy/install.sh'" >
 [ -f "$folder/compose.yaml" ] && [ -f "$folder/.env" ] || fail "not installed into this folder"
 [ ! -e "$folder/update.sh" ] || fail "update.sh is there"
 expect_line "$work/out" "update.sh could not be downloaded. To fetch it later, run in $folder:"
+
+if [ -s "$work/timeouts" ]; then
+  fail "$(wc -l <"$work/timeouts") run(s) in a terminal waited for more answers"
+fi
 
 echo
 if [ "$failures" -gt 0 ]; then
