@@ -3427,3 +3427,60 @@ describe('the markers of docking points', () => {
     expect(document.querySelector('[data-hovered]')).toBeNull()
   })
 })
+
+describe('ink on sticky notes', () => {
+  /** A note of 200 at the origin. The board opens with its middle in the middle of the window. */
+  const card = () => note('card', { x: 0, y: 0, w: 200, h: 200 })
+  /** Where a point of the board is on the screen while the card is in the middle. */
+  const on = (x: number, y: number) => ({
+    x: CENTER.x - 100 + x,
+    y: CENTER.y - 100 + y,
+  })
+
+  function write(...points: [number, number][]) {
+    const [first, ...rest] = points.map(([x, y]) => on(x, y))
+    pointer('pointerDown', first.x, first.y)
+    rest.forEach((point) => pointer('pointerMove', point.x, point.y))
+    const last = rest.at(-1) ?? first
+    pointer('pointerUp', last.x, last.y)
+  }
+
+  const strokes = () =>
+    boardServer.live().filter((element) => element.type === 'pen')
+
+  it('gives a stroke written on a note to the note', async () => {
+    await openBoard('owner', card())
+
+    key('p')
+    write([30, 40], [70, 80], [110, 50])
+
+    expect(strokes()).toMatchObject([
+      { data: { points: [30, 40, 70, 80, 110, 50], note: 'card' } },
+    ])
+  })
+
+  it('leaves a stroke free that starts beside the note or runs off it', async () => {
+    await openBoard('owner', card())
+
+    key('p')
+    write([-30, 50], [40, 50], [100, 50])
+    write([180, 50], [250, 50], [310, 50], [370, 50])
+
+    expect(strokes()).toHaveLength(2)
+    strokes().forEach((stroke) =>
+      expect(stroke.data).not.toHaveProperty('note'),
+    )
+  })
+
+  it('gives a highlighter stroke on a note to the note', async () => {
+    await openBoard('owner', card())
+
+    await userEvent.click(tool('Pen'))
+    await userEvent.click(screen.getByRole('button', { name: 'Highlighter' }))
+    write([20, 60], [90, 60], [170, 60])
+
+    expect(strokes()).toMatchObject([
+      { data: { highlight: true, note: 'card' } },
+    ])
+  })
+})

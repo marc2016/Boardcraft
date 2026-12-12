@@ -14,8 +14,8 @@
 
 ## 3. Drawing a stroke onto a note
 
-- [ ] 3.1 In the pen gesture in `Canvas.tsx`, set `note` from `owningNote` with the start point before `commit`; verify `BoardScreen.test.tsx` tests that writing on a note sends one stroke with the note, and a stroke beside or mostly off the note is free
-- [ ] 3.2 Make highlighter strokes follow the same rule; verify a `BoardScreen.test.tsx` test with the highlighter on a note
+- [x] 3.1 In the pen gesture in `Canvas.tsx`, set `note` from `owningNote` with the start point before `commit`; verify `BoardScreen.test.tsx` tests that writing on a note sends one stroke with the note, and a stroke beside or mostly off the note is free
+- [x] 3.2 Make highlighter strokes follow the same rule; verify a `BoardScreen.test.tsx` test with the highlighter on a note
 
 ## 4. Moving, resizing, duplicating, deleting
 

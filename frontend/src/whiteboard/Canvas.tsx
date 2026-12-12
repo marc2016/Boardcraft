@@ -32,6 +32,7 @@ import {
   MARKER_RADIUS,
 } from './docking'
 import { ElementView } from './ElementView'
+import { settled } from './ink'
 import {
   boundsOf,
   dockPoint,
@@ -1212,9 +1213,21 @@ export function Canvas() {
           )
         }
         break
-      case 'pen':
+      case 'pen': {
+        // A stroke written on a sticky note belongs to it, and is sent once, with its note.
+        const stroke = store.get(current.element.id)
+        if (stroke?.type === 'pen') {
+          const next = settled(stroke, store.all(), store.scene, {
+            point: { x: stroke.data.points[0], y: stroke.data.points[1] },
+            tolerance: HIT_TOLERANCE / store.view.zoom,
+          })
+          if (next !== stroke) {
+            store.set(next)
+          }
+        }
         store.commit()
         break
+      }
       case 'arrow': {
         const source =
           current.fromMarker !== null
