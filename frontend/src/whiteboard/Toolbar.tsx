@@ -13,6 +13,7 @@ import {
   mdiDragVertical,
   mdiEllipseOutline,
   mdiFormatText,
+  mdiGraphOutline,
   mdiHandBackRightOutline,
   mdiImageOutline,
   mdiNoteOutline,
@@ -70,6 +71,7 @@ const TOOLS: readonly {
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
   { tool: 'icon', name: 'Icon', shortcut: 'I', icon: mdiStarFourPointsOutline },
+  { tool: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
 ]
 
 /** The picker and its list of icons are loaded when the icon tool is chosen first. */

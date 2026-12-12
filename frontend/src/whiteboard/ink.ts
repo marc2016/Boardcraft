@@ -13,6 +13,7 @@ import {
   type Point,
   type Scene,
 } from './geometry'
+import { branchOf, forestOf } from './mindmap'
 import type { BoardElement, NoteElement, PenElement } from './model'
 import type { BoardStore } from './store'
 
@@ -188,13 +189,24 @@ export function settleStrokes(store: BoardStore, ids: Iterable<string>) {
   }
 }
 
-/** The elements and the ink of every note among them, without doubles, in board order. */
+/**
+ * The elements with what they carry, without doubles, in board order: the ink of
+ * every note among them and the branch of every topic of a mind map among them.
+ */
 export function withInk(
   elements: readonly BoardElement[],
   all: readonly BoardElement[],
   scene: Scene,
 ): BoardElement[] {
   const ids = new Set(elements.map((element) => element.id))
+  if (elements.some((element) => element.type === 'topic')) {
+    const forest = forestOf(all)
+    for (const element of elements) {
+      if (element.type === 'topic') {
+        branchOf(forest, element.id).forEach((id) => ids.add(id))
+      }
+    }
+  }
   return all.filter((element) => {
     if (ids.has(element.id)) {
       return true
@@ -204,7 +216,35 @@ export function withInk(
   })
 }
 
-/** The elements without the strokes whose note is among them: those go with the note. */
+/** Whether a topic hangs, through any number of topics, from one of `ids`. */
+function hangsFrom(
+  element: BoardElement,
+  ids: ReadonlySet<string>,
+  scene: Scene,
+): boolean {
+  const seen = new Set<string>()
+  let at = element
+  while (at.type === 'topic' && at.data.parent !== undefined) {
+    if (seen.has(at.id)) {
+      return false
+    }
+    seen.add(at.id)
+    const above = scene(at.data.parent)
+    if (above?.type !== 'topic') {
+      return false
+    }
+    if (ids.has(above.id)) {
+      return true
+    }
+    at = above
+  }
+  return false
+}
+
+/**
+ * The elements without what one of them carries: the strokes whose note is
+ * among them, and the topics whose topic above is.
+ */
 export function withoutCarried(
   elements: readonly BoardElement[],
   scene: Scene,
@@ -212,7 +252,10 @@ export function withoutCarried(
   const ids = new Set(elements.map((element) => element.id))
   return elements.filter((element) => {
     const note = noteOf(element, scene)
-    return note === undefined || !ids.has(note.id)
+    return (
+      (note === undefined || !ids.has(note.id)) &&
+      !hangsFrom(element, ids, scene)
+    )
   })
 }
 
@@ -223,11 +266,27 @@ function middleOf(element: BoardElement): Point {
 
 /**
  * Sets an element, and when it is a note that moved, moves its ink by as much as
- * the middle of the note moved, at its size. Inside a step. A note resized on its
- * own is set without this, so that its ink stays where it is.
+ * the middle of the note moved, at its size. A topic of a mind map that moved
+ * takes its branch along by as much. Inside a step. A note resized on its own is
+ * set without this, so that its ink stays where it is.
  */
 export function setCarrying(store: BoardStore, next: BoardElement) {
   const before = store.get(next.id)
+  if (before?.type === 'topic' && next.type === 'topic') {
+    const dx = next.data.x - before.data.x
+    const dy = next.data.y - before.data.y
+    const below = branchOf(store.forest(), next.id).slice(1)
+    store.set(next)
+    if (dx !== 0 || dy !== 0) {
+      for (const id of below) {
+        const topic = store.get(id)
+        if (topic !== undefined) {
+          store.set(moved(topic, dx, dy))
+        }
+      }
+    }
+    return
+  }
   store.set(next)
   if (before?.type !== 'note' || next.type !== 'note') {
     return

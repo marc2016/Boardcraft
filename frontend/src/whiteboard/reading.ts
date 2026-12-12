@@ -119,7 +119,11 @@ export function describeTopic(id: string, forest: Forest): string {
   }
   const children = node.children.length
   const parts = [
-    withText(node.depth === 0 ? 'Mind map centre' : 'Topic', node.topic.data.text, Infinity),
+    withText(
+      node.depth === 0 ? 'Mind map centre' : 'Topic',
+      node.topic.data.text,
+      Infinity,
+    ),
   ]
   if (node.depth > 0) {
     parts.push(`level ${node.depth}`)

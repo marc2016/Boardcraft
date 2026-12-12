@@ -40,7 +40,9 @@ function overlap(
   a: { x: number; y: number; w: number; h: number },
   b: { x: number; y: number; w: number; h: number },
 ): boolean {
-  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  return (
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+  )
 }
 
 /** The topics at the places the layout gives them. */
@@ -135,7 +137,10 @@ describe('the layout of a mind map', () => {
     expect(at('pasta').y).toBeLessThan(at('pizza').y)
     // A topic lies in the middle of its children.
     const middle = (id: string) => at(id).y + at(id).h / 2
-    expect(middle('food')).toBeCloseTo((middle('pasta') + middle('pizza')) / 2, 0)
+    expect(middle('food')).toBeCloseTo(
+      (middle('pasta') + middle('pizza')) / 2,
+      0,
+    )
   })
 
   it('never lets two shown topics overlap, whatever the map', () => {

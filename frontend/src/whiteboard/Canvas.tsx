@@ -79,6 +79,18 @@ import {
   type PenElement,
   type Side,
 } from './model'
+import { topicColor, type Forest } from './mindmap'
+import {
+  addChild,
+  addSibling,
+  dropBranch,
+  placeCentre,
+  relayoutAround,
+  selectedTopic,
+  toggleFold,
+} from './mindmapActions'
+import { controlAt, topicControls, type TopicControl } from './mindmapControls'
+import { BranchLines, TopicControls } from './MindMapLayer'
 import { Motion, type ExitVariant } from './motion'
 import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
@@ -173,6 +185,11 @@ type Gesture =
 
 const NONE: ReadonlySet<string> = new Set()
 
+/** Whether a topic is shown as the centre of its map. */
+function isCentre(element: BoardElement, forest: Forest): boolean {
+  return forest.get(element.id)?.depth === 0
+}
+
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
@@ -254,8 +271,12 @@ function selectionOf(store: BoardStore) {
   const single = selected.length === 1 ? selected[0] : null
   const box = union(selected.map((element) => boundsOf(element, store.scene)))
   const line = single?.type === 'line' ? single : null
+  // A topic of a mind map takes the size of its text: it has no handles.
   const handles: readonly Handle[] =
-    line !== null || box === null || !store.canEdit
+    line !== null ||
+    box === null ||
+    !store.canEdit ||
+    selected.some((element) => element.type === 'topic')
       ? []
       : single?.type === 'text'
         ? ['e', 'w']
@@ -366,6 +387,8 @@ export function Canvas() {
   const lastTap = useRef<{ id: string; time: number; at: Point } | null>(null)
   /** When a finger last left the board: a double click the browser makes of two taps comes after. */
   const lastTouchUp = useRef(-Infinity)
+  /** Whether the last pointer on the board was a finger: topics then show buttons to add topics. */
+  const [touchUsed, setTouchUsed] = useState(false)
 
   const { x, y, zoom } = store.view
   const selection = selectionOf(store)
@@ -420,18 +443,70 @@ export function Canvas() {
     return snapTargets(store.all(), new Set(ids), window_, store.scene)
   }
 
+  /** Where topics are drawn, so that lines and controls glide with them. */
+  function shownTopic(id: string): BoardElement | undefined {
+    const element = store.get(id)
+    return element === undefined ? undefined : motion.displayed(element)
+  }
+
+  /** The fold buttons, and on touch screens the buttons to add topics, as they are drawn now. */
+  function controlsNow(forest: Forest = store.forest()): TopicControl[] {
+    if (store.tool !== 'select') {
+      return []
+    }
+    return topicControls(
+      forest,
+      shownTopic,
+      (id) => !store.isHidden(id),
+      (point) => store.toScreen(point),
+      {
+        canEdit: store.canEdit,
+        selected: selectedTopic(store)?.id,
+        touch: touchUsed,
+      },
+    )
+  }
+
+  /** Acts on a control of a topic, if the pointer pressed one. */
+  function pressControl(screen: Point, finger: boolean): boolean {
+    if (!store.canEdit) {
+      return false
+    }
+    const control = controlAt(
+      controlsNow(),
+      screen,
+      finger ? FINGER_REACH : HANDLE_REACH,
+    )
+    if (control === undefined) {
+      return false
+    }
+    if (control.kind === 'fold') {
+      toggleFold(store, control.topic)
+    } else if (control.kind === 'child') {
+      addChild(store, control.topic)
+    } else {
+      addSibling(store, control.topic)
+    }
+    return true
+  }
+
   /** The elements whose markers can be pressed: the one under the pointer, and the one selected. */
   function markerElements(): AttachableElement[] {
     if (!store.canEdit || (store.tool !== 'select' && store.tool !== 'arrow')) {
       return []
     }
+    // Topics of a mind map grow with their own keys and buttons, not with connected copies.
     const shown: AttachableElement[] = []
     const under = hovered !== null ? store.get(hovered) : undefined
-    if (under !== undefined && isAttachable(under)) {
+    if (under !== undefined && isAttachable(under) && under.type !== 'topic') {
       shown.push(under)
     }
     const selected = dockableSelection(store)
-    if (selected !== undefined && selected.id !== under?.id) {
+    if (
+      selected !== undefined &&
+      selected.id !== under?.id &&
+      selected.type !== 'topic'
+    ) {
       shown.push(selected)
     }
     return shown
@@ -870,6 +945,7 @@ export function Canvas() {
     store.setKeyboardFocus(null)
     const screen = at(event)
     const point = store.toBoard(screen)
+    setTouchUsed(event.pointerType === 'touch')
 
     if (event.pointerType === 'touch') {
       touches.current.set(event.pointerId, screen)
@@ -902,6 +978,10 @@ export function Canvas() {
     } else {
       switch (store.tool) {
         case 'select':
+          if (pressControl(screen, event.pointerType === 'touch')) {
+            gesture.current = { kind: 'none' }
+            break
+          }
           gesture.current = startSelecting(event, screen, point)
           if (
             event.pointerType === 'touch' &&
@@ -914,6 +994,7 @@ export function Canvas() {
         case 'note':
         case 'text':
         case 'icon':
+        case 'mindmap':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -1019,9 +1100,18 @@ export function Canvas() {
           }
           // The ink of a moved note goes with the note, not on its own.
           current.originals = withoutCarried(store.selected(), store.scene)
-          current.startBox = union(
-            current.originals.map((element) => boundsOf(element, store.scene)),
+          // A branch of a mind map goes where it is dropped; only a centre snaps.
+          const branchMoves = current.originals.some(
+            (element) =>
+              element.type === 'topic' && !isCentre(element, store.forest()),
           )
+          current.startBox = branchMoves
+            ? null
+            : union(
+                current.originals.map((element) =>
+                  boundsOf(element, store.scene),
+                ),
+              )
           current.targets = targetsApartFrom(
             withInk(current.originals, store.all(), store.scene).map(
               (element) => element.id,
@@ -1239,6 +1329,23 @@ export function Canvas() {
         if (current.originals !== null) {
           // A stroke moved on its own belongs to the note it now lies in, or to none.
           settleStrokes(store, strokeIds(current.originals))
+          // A branch dragged alone is hung where it was let go; every moved map is laid out again.
+          const forest = store.forest()
+          const topics = current.originals.filter(
+            (element) => element.type === 'topic',
+          )
+          const branches = topics.filter(
+            (element) => !isCentre(element, forest),
+          )
+          if (current.originals.length === 1 && branches.length === 1) {
+            dropBranch(store, branches[0].id, point)
+          } else if (topics.length > 0) {
+            relayoutAround(
+              store,
+              forest,
+              topics.map((element) => element.id),
+            )
+          }
           store.commit()
           lastTap.current = null
         } else if (finger && doubleTapped(screen, point)) {
@@ -1323,6 +1430,8 @@ export function Canvas() {
             if (!placeIcon(store, point, snap)) {
               store.announce('Choose an icon in the picker first')
             }
+          } else if (store.tool === 'mindmap') {
+            placeCentre(store, point)
           } else if (store.tool === 'text') {
             const text = newText(point, store.top(), snap)
             store.startEditing(text.id, text)
@@ -1428,6 +1537,10 @@ export function Canvas() {
         ? []
         : markerElements()
 
+  const forest = store.forest()
+  const linedMaps = new Set<string>()
+  const controls = store.busy ? [] : controlsNow(forest)
+
   // What is drawn: every element where it is on its way, and the sticky notes still leaving.
   const shownScene: Scene = (id) => {
     const element = store.get(id)
@@ -1488,6 +1601,43 @@ export function Canvas() {
           <Background store={store} />
           <g transform={`translate(${x} ${y}) scale(${zoom})`}>
             {drawn.map(({ element, leaving, ink }) => {
+              // The branch lines of a map are drawn right below its lowest topic.
+              const node =
+                element.type === 'topic' && leaving === null
+                  ? forest.get(element.id)
+                  : undefined
+              if (node !== undefined && !linedMaps.has(node.centre)) {
+                linedMaps.add(node.centre)
+                return [
+                  <BranchLines
+                    key={`branches:${node.centre}`}
+                    forest={forest}
+                    centre={node.centre}
+                    shown={shownTopic}
+                    visible={(id) => !store.isHidden(id)}
+                  />,
+                  <ElementView
+                    key={element.id}
+                    element={element}
+                    hideText={store.editing === element.id}
+                    entering={motion.isEntering(element.id)}
+                    topicDepth={node.depth}
+                    topicColor={topicColor(forest, element.id)}
+                  />,
+                ]
+              }
+              if (node !== undefined) {
+                return (
+                  <ElementView
+                    key={element.id}
+                    element={element}
+                    hideText={store.editing === element.id}
+                    entering={motion.isEntering(element.id)}
+                    topicDepth={node.depth}
+                    topicColor={topicColor(forest, element.id)}
+                  />
+                )
+              }
               if (leaving !== null) {
                 return (
                   <ElementView
@@ -1677,6 +1827,7 @@ export function Canvas() {
               )
             }),
           )}
+          <TopicControls controls={controls} />
           {focused && keyboardFocus !== undefined && (
             <KeyboardFocusRing element={keyboardFocus} store={store} />
           )}

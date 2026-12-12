@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { typeText } from './actions'
 import { useBoard } from './BoardContext'
 import { textLayout } from './geometry'
+import { topicLook } from './mindmap'
+import { addChild, addSibling } from './mindmapActions'
 import {
   INK_COLORS,
   TEXT_COLOR,
@@ -65,6 +67,23 @@ function Field({
           event.stopPropagation()
           store.stopEditing()
           onDone()
+          return
+        }
+        // In a topic of a mind map, Tab and Enter finish the text and add the next topic.
+        if (
+          element.type === 'topic' &&
+          (event.key === 'Tab' || event.key === 'Enter') &&
+          !event.shiftKey &&
+          !event.nativeEvent.isComposing
+        ) {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          if (event.key === 'Tab') {
+            addChild(store, element.id)
+          } else {
+            addSibling(store, element.id)
+          }
         }
       }}
       className="absolute m-0 resize-none overflow-hidden border-0 bg-transparent p-0 break-words whitespace-pre-wrap outline-none"
@@ -81,9 +100,11 @@ function Field({
         color:
           element.type === 'text'
             ? INK_COLORS[element.data.color].stroke
-            : element.type === 'shape'
-              ? shapeTextColor(element)
-              : TEXT_COLOR,
+            : element.type === 'topic'
+              ? topicLook(store.forest(), element.id).text
+              : element.type === 'shape'
+                ? shapeTextColor(element)
+                : TEXT_COLOR,
       }}
     />
   )

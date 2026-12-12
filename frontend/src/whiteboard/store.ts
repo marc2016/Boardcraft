@@ -332,12 +332,13 @@ export class BoardStore {
       return
     }
     if (this.selection.some((id) => this.hiddenCache.has(id))) {
-      this.selection = this.selection.filter(
-        (id) => !this.hiddenCache.has(id),
-      )
+      this.selection = this.selection.filter((id) => !this.hiddenCache.has(id))
       this.listener?.selected(this.selection)
     }
-    if (this.keyboardFocus !== null && this.hiddenCache.has(this.keyboardFocus)) {
+    if (
+      this.keyboardFocus !== null &&
+      this.hiddenCache.has(this.keyboardFocus)
+    ) {
       this.keyboardFocus = null
     }
   }

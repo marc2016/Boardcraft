@@ -9,6 +9,14 @@ import {
   toggleKeyboardFocus,
 } from './actions'
 import { boundsOf, union } from './geometry'
+import {
+  addChild,
+  addSibling,
+  editTopic,
+  moveAlongTree,
+  selectedTopic,
+  toggleFold,
+} from './mindmapActions'
 import { hasText } from './model'
 import type { BoardStore, Tool } from './store'
 
@@ -21,6 +29,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   p: 'pen',
   a: 'arrow',
   i: 'icon',
+  m: 'mindmap',
 }
 
 /** How far an arrow key moves the selection, alone and with Shift. */
@@ -57,10 +66,25 @@ export function useBoardKeys(store: BoardStore) {
         } else if (key === 'a') {
           event.preventDefault()
           selectAll(store)
+        } else if (event.key === '/') {
+          const topic = selectedTopic(store)
+          if (topic !== undefined) {
+            event.preventDefault()
+            toggleFold(store, topic.id)
+          }
         }
         return
       }
       if (event.altKey) {
+        return
+      }
+      // With one topic of a mind map selected, the keys grow and walk the map.
+      if (
+        (from === document.body ||
+          from.closest?.('[data-board-canvas]') != null) &&
+        topicKey(store, event)
+      ) {
+        event.preventDefault()
         return
       }
       if (key in TOOL_KEYS) {
@@ -155,6 +179,48 @@ export function useBoardKeys(store: BoardStore) {
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [store])
+}
+
+const TREE_KEYS = {
+  ArrowLeft: 'left',
+  ArrowRight: 'right',
+  ArrowUp: 'up',
+  ArrowDown: 'down',
+} as const
+
+/**
+ * The keys for the one selected topic: Tab adds a child, Enter a sibling, F2 and
+ * typing edit it, the arrow keys walk the tree. Whether the key was taken.
+ */
+function topicKey(store: BoardStore, event: KeyboardEvent): boolean {
+  const topic = selectedTopic(store)
+  if (topic === undefined) {
+    return false
+  }
+  if (event.key in TREE_KEYS) {
+    return moveAlongTree(store, TREE_KEYS[event.key as keyof typeof TREE_KEYS])
+  }
+  if (!store.canEdit) {
+    return false
+  }
+  if (event.key === 'Tab' && !event.shiftKey) {
+    addChild(store, topic.id)
+    return true
+  }
+  if (event.key === 'Enter' && !event.shiftKey) {
+    addSibling(store, topic.id)
+    return true
+  }
+  if (event.key === 'F2') {
+    editTopic(store, topic.id)
+    return true
+  }
+  // A printable character starts the text anew; the space bar keeps its meaning on the board.
+  if (event.key.length === 1 && event.key !== ' ' && !event.repeat) {
+    editTopic(store, topic.id, event.key)
+    return true
+  }
+  return false
 }
 
 /** How far inside the board an element reached with Tab has to lie, clear of most of the islands. */

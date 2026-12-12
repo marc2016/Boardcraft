@@ -396,10 +396,7 @@ export type ElementType = BoardElement['type']
 
 /** Elements that carry text. */
 export type TextBoxElement =
-  | NoteElement
-  | ShapeElement
-  | TextElement
-  | TopicElement
+  NoteElement | ShapeElement | TextElement | TopicElement
 
 export function hasText(element: BoardElement): element is TextBoxElement {
   return (
@@ -410,7 +407,9 @@ export function hasText(element: BoardElement): element is TextBoxElement {
   )
 }
 
-export function isTopic(element: BoardElement | undefined): element is TopicElement {
+export function isTopic(
+  element: BoardElement | undefined,
+): element is TopicElement {
   return element?.type === 'topic'
 }
 

@@ -5,8 +5,12 @@
  * What changes the board is in `mindmapActions.ts`.
  */
 
+import { contrast, rgbOf } from './contrast'
 import {
+  LIGHT_TEXT_COLOR,
   SHAPE_COLORS,
+  TEXT_COLOR,
+  shapeBackground,
   type BoardElement,
   type ShapeColor,
   type TopicData,
@@ -46,9 +50,10 @@ export function topicPadding(data: Pick<TopicData, 'parent'>): {
 }
 
 /** The size a topic takes for its text: as wide as its longest line, up to the largest width. */
-export function topicSize(
-  data: Pick<TopicData, 'parent' | 'text'>,
-): { w: number; h: number } {
+export function topicSize(data: Pick<TopicData, 'parent' | 'text'>): {
+  w: number
+  h: number
+} {
   const fontSize = topicFontSize(data)
   const padding = topicPadding(data)
   const max = storedAsCentre(data) ? CENTRE_MAX_WIDTH : TOPIC_MAX_WIDTH
@@ -306,6 +311,54 @@ export function branchStroke(color: ShapeColor): string {
   return SHAPE_COLORS[color].stroke
 }
 
+/** How a topic is drawn, from its place in its map. */
+export interface TopicLook {
+  depth: number
+  color: ShapeColor
+  /** The background, or none for topics further out than the main topics. */
+  fill: string | null
+  /** The outline of a main topic, the underline of a deeper one; none on the centre. */
+  stroke: string | null
+  text: string
+}
+
+/** The background of a main topic: a pale tint of its colour. */
+const MAIN_FILL_OPACITY = 20
+
+export function topicLook(forest: Forest, id: string): TopicLook {
+  return lookOf(forest.get(id)?.depth ?? 0, topicColor(forest, id))
+}
+
+/** How a topic of a depth and colour is drawn. */
+export function lookOf(depth: number, color: ShapeColor): TopicLook {
+  if (depth === 0) {
+    const background = shapeBackground(color, 100)
+    const text =
+      contrast(rgbOf(LIGHT_TEXT_COLOR), background) >
+      contrast(rgbOf(TEXT_COLOR), background)
+        ? LIGHT_TEXT_COLOR
+        : TEXT_COLOR
+    return { depth, color, fill: SHAPE_COLORS[color].fill, stroke: null, text }
+  }
+  if (depth === 1) {
+    const [r, g, b] = shapeBackground(color, MAIN_FILL_OPACITY)
+    return {
+      depth,
+      color,
+      fill: `rgb(${Math.round(r)} ${Math.round(g)} ${Math.round(b)})`,
+      stroke: branchStroke(color),
+      text: TEXT_COLOR,
+    }
+  }
+  return {
+    depth,
+    color,
+    fill: null,
+    stroke: branchStroke(color),
+    text: TEXT_COLOR,
+  }
+}
+
 // ---- Order and sides --------------------------------------------------------------------
 
 /** The order for a topic right after `after` among `siblings`, or at the end without `after`. */
@@ -469,11 +522,7 @@ export function layoutOf(
 export type TreeKey = 'left' | 'right' | 'up' | 'down'
 
 /** The topic an arrow key goes to from a topic, or the topic itself where there is none. */
-export function topicTowards(
-  forest: Forest,
-  id: string,
-  key: TreeKey,
-): string {
+export function topicTowards(forest: Forest, id: string, key: TreeKey): string {
   const node = forest.get(id)
   if (node === undefined) {
     return id

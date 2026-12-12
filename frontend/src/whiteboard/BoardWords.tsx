@@ -34,6 +34,7 @@ export function BoardAnnouncer() {
               store.selected(),
               store.scene,
               inkedNotes(store.all(), store.scene),
+              store.forest(),
             )
           : null
     if (text !== null) {
@@ -64,7 +65,7 @@ export function BoardContent() {
   const words = useMemo(() => {
     const inked = inkedNotes(shown, store.scene)
     return readingOrder(shown, store.scene).map((element) =>
-      describeElement(element, store.scene, inked),
+      describeElement(element, store.scene, inked, store.forest()),
     )
   }, [shown, store])
 

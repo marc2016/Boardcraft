@@ -85,7 +85,7 @@ export function SelectionMenu() {
   const onBoard = store.menuKind === 'board'
   const open =
     at !== null && store.canEdit && (onBoard || store.selection.length > 0)
-  const count = participants(store.selected()).length
+  const count = participants(store.selected(), store.scene).length
   const apple = onApple()
 
   return (
