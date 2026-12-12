@@ -24,9 +24,10 @@ export default function AuthLayout() {
       footer={
         <p className="min-h-5 text-xs text-muted-foreground">
           {version !== null && (
-            <>
+            // On the backdrop's colour, so that no line of the grid runs through the text.
+            <span className="rounded-sm bg-background px-1.5 py-0.5">
               Version <span className="font-mono">{version}</span>
-            </>
+            </span>
           )}
         </p>
       }
