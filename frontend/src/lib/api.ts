@@ -421,6 +421,8 @@ export interface Board {
   background: BoardBackground
   /** Changes with every new preview picture; null while the board has none. */
   previewVersion: number | null
+  /** The template the person published from this board, or null. */
+  templateId: string | null
 }
 
 /** What lies behind the elements of a board. */
@@ -520,6 +522,11 @@ export function reportBoardOpened(id: string) {
   return request<void>('POST', `/api/boards/${id}/opened`)
 }
 
+/** Makes a copy of the board that belongs to the person alone. */
+export function duplicateBoard(id: string) {
+  return request<Board>('POST', `/api/boards/${id}/duplicate`)
+}
+
 /** Moves a board to the trash of its owner. */
 export function deleteBoard(id: string) {
   return request<void>('DELETE', `/api/boards/${id}`)
@@ -611,4 +618,81 @@ export function renameFolder(id: string, name: string) {
 /** Deletes a folder. The boards in it return to the top level. */
 export function deleteFolder(id: string) {
   return request<void>('DELETE', `/api/folders/${id}`)
+}
+
+// ---- Templates -----------------------------------------------------------------
+
+/** A snapshot of a board that every user of the instance can start a board from. */
+export interface Template {
+  id: string
+  name: string
+  description: string
+  /** Null when the author's account was deleted. */
+  author: Person | null
+  /** Whether the signed-in person published it. */
+  mine: boolean
+  /** The board it was published from; only the author learns it, and null once it is gone. */
+  sourceBoardId: string | null
+  publishedAt: string
+  updatedAt: string
+  /** Changes with every new picture; null while the template has none. */
+  previewVersion: number | null
+  /** Null while nobody has rated it. */
+  average: number | null
+  ratingCount: number
+  /** The signed-in person's own rating, or null. */
+  myStars: number | null
+}
+
+export function fetchTemplates(signal?: AbortSignal) {
+  return request<Template[]>('GET', '/api/templates', { signal })
+}
+
+/** Where the picture of a template is. */
+export function templatePreviewUrl(
+  template: Pick<Template, 'id' | 'previewVersion'>,
+) {
+  return `/api/templates/${template.id}/preview?v=${template.previewVersion}`
+}
+
+export function publishTemplate(
+  boardId: string,
+  name: string,
+  description: string,
+) {
+  return request<Template>('POST', '/api/templates', {
+    body: { boardId, name, description },
+  })
+}
+
+export function changeTemplate(id: string, name: string, description: string) {
+  return request<Template>('PATCH', `/api/templates/${id}`, {
+    body: { name, description },
+  })
+}
+
+/** Takes a new snapshot of the board the template was published from. */
+export function updateTemplate(id: string) {
+  return request<Template>('PUT', `/api/templates/${id}/snapshot`)
+}
+
+export function removeTemplate(id: string) {
+  return request<void>('DELETE', `/api/templates/${id}`)
+}
+
+/** Starts a board of the person's own from the template. */
+export function startFromTemplate(id: string, name: string) {
+  return request<Board>('POST', `/api/templates/${id}/boards`, {
+    body: { name },
+  })
+}
+
+export function rateTemplate(id: string, stars: number) {
+  return request<Template>('PUT', `/api/templates/${id}/rating`, {
+    body: { stars },
+  })
+}
+
+export function unrateTemplate(id: string) {
+  return request<Template>('DELETE', `/api/templates/${id}/rating`)
 }

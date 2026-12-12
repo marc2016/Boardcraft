@@ -20,6 +20,7 @@ describe('navigation entries', () => {
       'Recent',
       'Shared with me',
       'Trash',
+      'Templates',
       'Settings',
     ])
   })
@@ -36,6 +37,7 @@ describe('navigation entries', () => {
       'Recent',
       'Shared with me',
       'Trash',
+      'Templates',
       'Settings',
       'Administration',
     ])
