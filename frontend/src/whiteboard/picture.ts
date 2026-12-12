@@ -12,6 +12,7 @@ import latinExtended from '@fontsource-variable/inter/files/inter-latin-ext-wght
 import latin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
 
 import { BoardPicture } from './BoardPicture'
+import { loadIcons } from './icons'
 import { boundsOf, union, type Box } from './geometry'
 import { imageUrl } from './model'
 import type { BoardStore } from './store'
@@ -80,6 +81,17 @@ function embeddedTypeface(): Promise<string> {
     },
   )
   return typeface
+}
+
+/** The drawings of the icons on the board, which a picture holds inline. */
+export function iconsOf(store: BoardStore): Promise<void> {
+  return loadIcons(
+    store
+      .all()
+      .flatMap((element) =>
+        element.type === 'icon' ? [element.data.icon] : [],
+      ),
+  )
 }
 
 /**
@@ -223,6 +235,7 @@ export async function exportBoard(store: BoardStore): Promise<void> {
   const [styles, images] = await Promise.all([
     embeddedTypeface(),
     embeddedImages(store),
+    iconsOf(store),
   ])
   const frame = exportFrame(store)
   if (frame === null) {
@@ -252,6 +265,7 @@ export async function previewOf(store: BoardStore): Promise<Blob | null> {
   const [styles, images] = await Promise.all([
     embeddedTypeface(),
     embeddedImages(store),
+    iconsOf(store),
   ])
   const svg = pictureSvg(
     store,

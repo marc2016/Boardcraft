@@ -100,7 +100,8 @@
 
 Tools sit in a bar that snaps to any edge of the window. The sticky note and the
 shape tool open a small flyout to choose from, and a bar at the selection offers
-colour, duplicate, order and delete. Viewers see everything and can move around,
+colour, duplicate, order and delete. The icon tool (`I`) opens a picker with more
+than 7,000 Material Design Icons to search, in the 15 colours of shapes. Viewers see everything and can move around,
 but not change the board.
 
 <p>
@@ -305,7 +306,12 @@ everywhere else:
   in their outline variants, imported from `@mdi/js` and rendered with
   `frontend/src/components/Icon.tsx`. The shadcn/ui CLI ships its components with
   Lucide icons, and `lucide-react` is not installed: replace the icons of every
-  component you add.
+  component you add. Icons on a board come from the same set: `npm run icons`
+  (part of `dev` and `build`) copies every icon of `@mdi/svg` into
+  `public/assets/icons/`, with its Apache-2.0 licence, and writes the names the
+  server accepts to `backend/src/main/resources/icons/mdi-names.txt`, which is
+  checked in. Keep `@mdi/js`, `@mdi/svg` and `ICON_SET_VERSION` in
+  `frontend/src/whiteboard/icons.ts` at the same version; a unit test checks it.
 - **Surfaces**: anything that floats above the page (cards, the sidebar, later
   toolbars and tiles) uses the `surface` utility class. It carries the radius, the
   shadow and the glass look, which is switched by the `data-glass` attribute on

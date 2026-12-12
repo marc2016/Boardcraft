@@ -23,12 +23,18 @@ import {
   type Background,
   type BoardElement,
   type NoteColor,
-  type LineRoute,
   type Reaction,
   type Reactor,
+  type ShapeColor,
   type ShapeKind,
 } from './model'
-import { readLineRoute, storeLineRoute } from './lineRoute'
+import { readLineStyle, storeLineStyle, type LineStyle } from './lineStyle'
+import {
+  readIconChoice,
+  storeIconChoice,
+  withRecent,
+  type IconChoice,
+} from './iconChoice'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import {
   readSnapping,
@@ -38,7 +44,7 @@ import {
 } from './snapping'
 
 export type Tool =
-  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow'
+  'select' | 'hand' | 'note' | 'shape' | 'text' | 'pen' | 'arrow' | 'icon'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
@@ -157,10 +163,14 @@ export class BoardStore {
   tool: Tool = 'select'
   noteColor: NoteColor = 'yellow'
   shapeKind: ShapeKind = 'rectangle'
-  /** The form of the next line, as the person chose it last on this device. */
-  lineRoute: LineRoute = readLineRoute()
+  /** The heads, style, width and form of the next line, as the person chose them last on this device. */
+  lineStyle: LineStyle = readLineStyle()
   /** The colour and width of the next stroke, as the person chose them last on this device. */
   penStyle: PenStyle = readPenStyle()
+  /** The icon the next click places, chosen in the picker; null before a choice. */
+  iconName: string | null = null
+  /** The colour of the next icon and the icons used last, as the device remembers them. */
+  iconChoice: IconChoice = readIconChoice()
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
@@ -771,9 +781,30 @@ export class BoardStore {
     this.notify()
   }
 
-  setLineRoute(route: LineRoute) {
-    this.lineRoute = route
-    storeLineRoute(route)
+  setIconName(name: string | null) {
+    this.iconName = name
+    this.notify()
+  }
+
+  setIconColor(color: ShapeColor) {
+    this.iconChoice = { ...this.iconChoice, color }
+    storeIconChoice(this.iconChoice)
+    this.notify()
+  }
+
+  /** An icon was placed: it goes first among the recent ones. */
+  usedIcon(name: string) {
+    this.iconChoice = {
+      ...this.iconChoice,
+      recent: withRecent(this.iconChoice.recent, name),
+    }
+    storeIconChoice(this.iconChoice)
+    this.notify()
+  }
+
+  setLineStyle(change: Partial<LineStyle>) {
+    this.lineStyle = { ...this.lineStyle, ...change }
+    storeLineStyle(this.lineStyle)
     this.notify()
   }
 

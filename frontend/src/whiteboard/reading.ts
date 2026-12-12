@@ -75,9 +75,16 @@ function name(element: BoardElement, longest: number): string {
       return `${COLOR_NAMES[element.data.color]} drawing`
     case 'line':
       return element.data.startHead || element.data.endHead ? 'Arrow' : 'Line'
+    case 'icon':
+      return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
     case 'image':
       return withText('Image', element.data.name, longest)
   }
+}
+
+/** The name of an icon as words: `lightbulb-outline` is "lightbulb outline". */
+export function iconLabel(name: string): string {
+  return name.replace(/-/g, ' ')
 }
 
 function withText(kind: string, text: string, longest: number): string {
