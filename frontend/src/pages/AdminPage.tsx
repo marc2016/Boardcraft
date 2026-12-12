@@ -38,6 +38,7 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 import { DEFAULT_NOTE_SIZE, NOTE_SIZE_RANGE } from '@/whiteboard/model'
 
+import { AdminLogSection } from './AdminLogSection'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
 
@@ -55,6 +56,7 @@ export default function AdminPage() {
       <StickyNotesSection />
       <VideosSection />
       <AccountsSection />
+      <AdminLogSection />
     </div>
   )
 }

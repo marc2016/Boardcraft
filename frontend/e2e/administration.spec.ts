@@ -35,6 +35,20 @@ test.describe('accounts in the administration', () => {
     ])
   })
 
+  test('shows the log of what administrators did, newest first', async ({
+    page,
+  }) => {
+    await mockAdministration(page)
+    await page.goto('/admin')
+    const log = page
+      .getByRole('region', { name: 'Log' })
+      .getByRole('list', { name: 'Log entries' })
+    await expect(log.getByRole('listitem')).toHaveText([
+      /Ada Lovelace \(ada@example.com\) deleted Grace Hopper \(grace@example.com\) and took over 2 boards/,
+      /Ada Lovelace \(ada@example.com\) closed registration/,
+    ])
+  })
+
   test('sets the size of new sticky notes within the grid', async ({
     page,
   }) => {
