@@ -18,6 +18,8 @@ class BoardTests extends IntegrationTest {
 
     private static final String NO_FOLDER = "{\"folderId\":null}";
 
+    private static final String NO_PARENT = "{\"parentId\":null}";
+
     @Autowired
     Boards boards;
 
@@ -172,6 +174,63 @@ class BoardTests extends IntegrationTest {
         assertThat(overview.<List<String>>read("$.boards[*].name")).containsExactlyInAnyOrder("Shared",
                 "Created inside");
         assertThat(overview.<List<Object>>read("$.boards[*].folderId")).containsOnlyNulls();
+    }
+
+    @Test
+    void foldersLieInsideFoldersAndGiveWhatTheyHoldOneLevelUpWhenDeleted() {
+        Browser grace = signedIn("grace@example.com");
+        Browser ada = signedIn("ada@example.com");
+        String clients = grace.post("/api/folders", Map.of("name", "Clients")).read("$.id");
+        Browser.Response created = grace.post("/api/folders", Map.of("name", "Acme", "parentId", clients));
+        assertThat(created.status()).isEqualTo(201);
+        assertThat(created.<String>read("$.parentId")).isEqualTo(clients);
+        String acme = created.read("$.id");
+        String offers = grace.post("/api/folders", Map.of("name", "Offers", "parentId", acme)).read("$.id");
+        String board = createBoard(grace, "Offer 1");
+        grace.put("/api/boards/" + board + "/folder", Map.of("folderId", offers));
+        assertThat(grace.get("/api/boards").<List<String>>read("$.folders[?(@.name == 'Offers')].parentId"))
+            .containsExactly(acme);
+
+        // Not into itself, not into a folder inside it, not into somebody else's.
+        assertThat(grace.put("/api/folders/" + clients + "/parent", Map.of("parentId", clients)).code())
+            .isEqualTo("folder_into_itself");
+        assertThat(grace.put("/api/folders/" + clients + "/parent", Map.of("parentId", offers)).code())
+            .isEqualTo("folder_into_itself");
+        String adas = ada.post("/api/folders", Map.of("name", "Ada's")).read("$.id");
+        assertThat(grace.put("/api/folders/" + acme + "/parent", Map.of("parentId", adas)).status()).isEqualTo(404);
+        assertThat(grace.post("/api/folders", Map.of("name", "Sneaky", "parentId", adas)).status()).isEqualTo(404);
+        assertThat(ada.put("/api/folders/" + acme + "/parent", NO_PARENT).status()).isEqualTo(404);
+
+        // Moved to the top level with what is inside it.
+        Browser.Response moved = grace.put("/api/folders/" + acme + "/parent", NO_PARENT);
+        assertThat(moved.status()).isEqualTo(200);
+        assertThat(moved.<Object>read("$.parentId")).isNull();
+        grace.put("/api/folders/" + acme + "/parent", Map.of("parentId", clients));
+
+        // Deleting Acme moves Offers and nothing else into Clients; the board stays in Offers.
+        assertThat(grace.delete("/api/folders/" + acme).status()).isEqualTo(204);
+        Browser.Response overview = grace.get("/api/boards");
+        assertThat(overview.<List<String>>read("$.folders[*].name")).containsExactly("Clients", "Offers");
+        assertThat(overview.<List<String>>read("$.folders[?(@.name == 'Offers')].parentId")).containsExactly(clients);
+        assertThat(overview.<List<String>>read("$.boards[*].folderId")).containsExactly(offers);
+        // Deleting Offers files its board in Clients.
+        grace.delete("/api/folders/" + offers);
+        assertThat(grace.get("/api/boards").<List<String>>read("$.boards[*].folderId")).containsExactly(clients);
+
+        // At most eight levels.
+        String parent = null;
+        for (int level = 1; level <= 8; level++) {
+            Map<String, Object> body = new java.util.HashMap<>();
+            body.put("name", "Level " + level);
+            body.put("parentId", parent);
+            Browser.Response made = grace.post("/api/folders", body);
+            assertThat(made.status()).as("level " + level).isEqualTo(201);
+            parent = made.read("$.id");
+        }
+        assertThat(grace.post("/api/folders", Map.of("name", "Level 9", "parentId", parent)).code())
+            .isEqualTo("folders_too_deep");
+        assertThat(grace.put("/api/folders/" + clients + "/parent", Map.of("parentId", parent)).code())
+            .isEqualTo("folders_too_deep");
     }
 
     @Test

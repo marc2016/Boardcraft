@@ -34,7 +34,11 @@ export function sharedBoard(changes: Partial<Board> = {}): Board {
   })
 }
 
-export const CLIENTS: Folder = { id: 'f-clients', name: 'Clients' }
+export const CLIENTS: Folder = {
+  id: 'f-clients',
+  name: 'Clients',
+  parentId: null,
+}
 
 /** What the settings dialog learns about a board that Ada owns and Grace edits. */
 export function details(changes: Partial<BoardDetails> = {}): BoardDetails {

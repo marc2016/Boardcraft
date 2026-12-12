@@ -259,9 +259,10 @@ describe('folders', () => {
         { name: 'All boards' },
       ),
     ).toHaveAttribute('aria-current', 'page')
+    // Folders go inside folders, too.
     expect(
-      screen.queryByRole('button', { name: 'New folder' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: 'New folder' }),
+    ).toBeInTheDocument()
   })
 
   it('creates a board inside the open folder', async () => {
@@ -330,7 +331,9 @@ describe('folders', () => {
     const dialog = screen.getByRole('dialog', {
       name: 'Delete folder “Customers”?',
     })
-    expect(dialog).toHaveTextContent('The boards in it are kept')
+    expect(dialog).toHaveTextContent(
+      'The boards and folders in it are kept and move to “All boards”.',
+    )
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Delete folder' }),
     )

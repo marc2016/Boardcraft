@@ -169,6 +169,51 @@ test.describe('folders and views', () => {
     await expect(boards(page).getByRole('listitem')).toHaveCount(4)
   })
 
+  test('folders go inside folders, show their path, and move up when deleted', async ({
+    page,
+  }) => {
+    await page.goto('/folders/f-clients')
+
+    // A folder inside Clients.
+    await page.getByRole('button', { name: 'New folder' }).click()
+    await page.getByLabel('Name').fill('Acme')
+    await page.getByRole('button', { name: 'Create folder' }).click()
+    const acme = folders(page).getByRole('link', { name: /Acme/ })
+    await expect(acme).toContainText('0 boards')
+    await page.goto('/')
+    await expect(
+      folders(page).getByRole('link', { name: /Clients/ }),
+    ).toContainText('1 folder, 1 board')
+    await expect(folders(page).getByRole('link', { name: /Acme/ })).toHaveCount(
+      0,
+    )
+
+    // A board dragged into it from the path above.
+    await page.goto('/folders/f-clients')
+    await boardTile(page, 'Offer for Lovelace Ltd').dragTo(acme)
+    await expect(acme).toContainText('1 board')
+    await acme.click()
+    const path = page.getByRole('navigation', { name: 'Path' })
+    await expect(path.getByRole('link')).toHaveText(['All boards', 'Clients'])
+    await expect(boardTile(page, 'Offer for Lovelace Ltd')).toBeVisible()
+
+    // Moved to the top level through its menu, then deleted: its board goes with it to the top.
+    await path.getByRole('link', { name: 'Clients' }).click()
+    await menuOf(page, 'folder Acme').click()
+    await page.getByRole('menuitem', { name: 'Move to folder' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Move “Acme”' })
+    // Not into itself.
+    await expect(dialog.getByRole('radio')).toHaveCount(2)
+    await dialog.getByRole('radio', { name: 'No folder' }).check()
+    await dialog.getByRole('button', { name: 'Move' }).click()
+    await expect(folders(page)).toHaveCount(0)
+    await page.goto('/')
+    await menuOf(page, 'folder Acme').click()
+    await page.getByRole('menuitem', { name: 'Delete' }).click()
+    await page.getByRole('button', { name: 'Delete folder' }).click()
+    await expect(boardTile(page, 'Offer for Lovelace Ltd')).toBeVisible()
+  })
+
   test('a board moves into a folder through its menu', async ({ page }) => {
     await page.goto('/')
 

@@ -9,28 +9,40 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { Board, Folder } from '@/lib/api'
+import type { Folder } from '@/lib/api'
 import { focusOnClose } from '@/lib/focus'
 import { useAction } from '@/lib/useAction'
 
 const TOP_LEVEL = ''
 
-/** Lets the person choose where a board is filed: in one of their folders, or in none. */
+import { pathName } from './folders'
+
+/**
+ * Lets the person choose where a board or a folder goes: into one of their
+ * folders, or to the top level. Folders are listed with the folders they lie
+ * in; `excluded` are left out, such as a folder itself and those inside it.
+ */
 export function MoveDialog({
-  board,
+  name,
+  current,
   folders,
+  excluded,
   onSubmit,
   onClose,
   opener,
 }: {
-  board: Board
+  /** The name of the board or folder that is moved. */
+  name: string
+  /** Where it is now: a folder, or null at the top level. */
+  current: string | null
   folders: Folder[]
+  excluded?: ReadonlySet<string>
   /** Files the board; the dialog closes when it has succeeded. */
   onSubmit: (folderId: string | null) => Promise<void>
   onClose: () => void
   opener?: HTMLElement | null
 }) {
-  const [choice, setChoice] = useState(board.folderId ?? TOP_LEVEL)
+  const [choice, setChoice] = useState(current ?? TOP_LEVEL)
   const { pending, error, run } = useAction()
 
   function submit(event: FormEvent) {
@@ -41,12 +53,16 @@ export function MoveDialog({
     })
   }
 
-  const options = [{ id: TOP_LEVEL, name: 'No folder' }, ...folders]
+  const targets = folders
+    .filter((folder) => !excluded?.has(folder.id))
+    .map((folder) => ({ id: folder.id, name: pathName(folders, folder.id) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const options = [{ id: TOP_LEVEL, name: 'No folder' }, ...targets]
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Move “{board.name}”</DialogTitle>
+        <DialogTitle>Move “{name}”</DialogTitle>
         <DialogDescription>
           Folders are your own order. Other members do not see where you file a
           board.
@@ -72,7 +88,7 @@ export function MoveDialog({
               </label>
             ))}
           </fieldset>
-          {folders.length === 0 && (
+          {targets.length === 0 && (
             <p className="text-sm text-muted-foreground">
               You have no folders yet. Create one with “New folder” in the
               overview.
