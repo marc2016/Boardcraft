@@ -119,11 +119,15 @@ All controls of the shell SHALL be reachable and operable with a keyboard alone,
 - **THEN** the entry's page is shown
 
 ### Requirement: Browser tab shows the Boardcraft logo
-The web app SHALL identify itself in the browser tab with the Boardcraft mark as its icon and "Boardcraft" in its title.
+The web app SHALL identify itself in the browser tab with the Boardcraft mark as its icon and "Boardcraft" in its title. The icon SHALL use a lighter blue when the browser uses a dark scheme, so that it stays visible in a dark tab bar.
 
 #### Scenario: Tab icon
 - **WHEN** a user opens the web app in a browser tab
 - **THEN** the tab shows the Boardcraft mark as its icon and a title containing "Boardcraft"
+
+#### Scenario: Dark tab bar
+- **WHEN** a user whose browser uses a dark scheme opens the web app
+- **THEN** the tab icon is drawn in a lighter blue
 
 ### Requirement: Pages require a signed-in user
 The web app SHALL show its pages only to a signed-in user. A person who is not signed in and opens any other address SHALL be led to the sign-in page, and after signing in or registering SHALL arrive at the address originally opened. The pages needed before signing in (sign-in, registration, password reset and email confirmation) SHALL be reachable without an account.
@@ -232,3 +236,20 @@ The settings page SHALL fit a phone and a tablet in portrait and in landscape wi
 #### Scenario: Typing a new password
 - **WHEN** a user taps a password field near the bottom of the page on a phone
 - **THEN** the page scrolls so that the field stays visible above the on-screen keyboard
+
+### Requirement: Logo variants
+
+The Boardcraft mark SHALL exist in three variants: in colour (the accent blue with a
+lighter upper note, the default), in one solid colour, and in white for dark or coloured
+backgrounds. The web app's logo SHALL offer all three, and the repository SHALL contain
+each as an SVG file.
+
+#### Scenario: Single colour
+
+- **WHEN** the logo is shown in the single-colour variant
+- **THEN** both notes are drawn solid in the colour of the surrounding text
+
+#### Scenario: Dark background
+
+- **WHEN** the logo is shown in the variant for dark backgrounds
+- **THEN** the mark and the name are white
