@@ -17,6 +17,21 @@ The update script SHALL fetch the current `compose.yaml`, keep the one it replac
 - **WHEN** the script is run with `--keep-compose`
 - **THEN** it leaves `compose.yaml` as it is
 
+### Requirement: Update runs in the installation folder
+The update script SHALL work on the folder it is run in when that folder holds `compose.yaml` and `.env`, wherever the script itself lies, and otherwise on the folder the script lies in. It SHALL also work when it arrives on standard input (`curl ... | sh`). When neither folder holds both files, it SHALL stop without changing anything and say so.
+
+#### Scenario: Run in the installation folder
+- **WHEN** the person runs the script from another place while in the folder with `compose.yaml` and `.env`
+- **THEN** the script updates that folder
+
+#### Scenario: Run through a pipe
+- **WHEN** the person runs `curl -fsSL <address of update.sh> | sh` in the folder with `compose.yaml` and `.env`
+- **THEN** the script updates that folder and can still ask its questions in the terminal
+
+#### Scenario: Wrong folder
+- **WHEN** neither the current folder nor the script's folder holds both files
+- **THEN** the script stops, names the folder it looked in, and changes nothing
+
 ### Requirement: New settings are asked for
 When run in a terminal, the update script SHALL ask for each setting of the current settings template that `.env` does not mention, showing the setting's description and offering the template's value. A setting the template marks as optional SHALL be left out when the answer is empty.
 

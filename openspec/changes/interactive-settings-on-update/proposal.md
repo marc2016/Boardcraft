@@ -8,6 +8,7 @@ Issue: #34
 
 ## What Changes
 
+- `update.sh` works on the folder it is run in when that folder holds `compose.yaml` and `.env`, also when the script lies elsewhere or comes through `curl ... | sh`; otherwise on its own folder as today.
 - When `update.sh` runs in a terminal, it compares `.env` with the current `.env.example` and asks about each difference:
   - a setting that is new: it shows the description from the template and asks for a value, offering the template's value; an optional one can be left out;
   - a setting that is only commented out in `.env` but is required now: it asks for a value;
