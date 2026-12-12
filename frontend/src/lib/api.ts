@@ -646,6 +646,20 @@ export function deleteBoardForGood(id: string) {
   return request<void>('DELETE', `/api/boards/trash/${id}`)
 }
 
+/** Where the board can be downloaded as a file that can be imported again. */
+export function boardFileAddress(boardId: string) {
+  return `/api/boards/${boardId}/export`
+}
+
+/** A new board from a file exported from Boardcraft, and how many of its elements were left out. */
+export function importBoard(file: File) {
+  return request<{ board: Board; skipped: number }>(
+    'POST',
+    '/api/boards/import',
+    { raw: new Blob([file], { type: 'application/zip' }) },
+  )
+}
+
 export function addMember(
   boardId: string,
   email: string,

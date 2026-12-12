@@ -1,6 +1,7 @@
 import {
   mdiChevronDown,
   mdiCogOutline,
+  mdiFileDownloadOutline,
   mdiImageOutline,
   mdiMagnet,
   mdiMagnetOn,
@@ -27,7 +28,8 @@ import { useBoard } from './BoardContext'
 import { IconButton, Island } from './Island'
 import type { Background } from './model'
 
-export type BoardCommand = 'rename' | 'timer' | 'export' | 'settings'
+export type BoardCommand =
+  'rename' | 'timer' | 'export' | 'export-file' | 'settings'
 
 /** The way back to the overview and the board's name, with a menu of what concerns the board as a whole. */
 export function BoardIsland({
@@ -109,6 +111,10 @@ export function BoardIsland({
               Export as image
             </DropdownMenuItem>
           )}
+          <DropdownMenuItem onSelect={() => onCommand('export-file', null)}>
+            <Icon path={mdiFileDownloadOutline} />
+            Export as Boardcraft file
+          </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() =>
               onCommand(
