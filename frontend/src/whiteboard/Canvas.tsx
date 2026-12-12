@@ -106,6 +106,7 @@ import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { TimerControls } from './TimerControls'
 import { LockBadges } from './LockBadges'
+import { VideoPlayers } from './VideoPlayers'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -1856,6 +1857,8 @@ export function Canvas() {
         ref={surface}
         data-board-canvas=""
         data-tool={store.tool}
+        // Without videos, a video shows its picture and nothing that looks like it plays.
+        data-videos={store.videosEnabled ? undefined : 'off'}
         role="application"
         aria-label="Board"
         aria-describedby="board-canvas-description"
@@ -1880,7 +1883,19 @@ export function Canvas() {
         onBlur={() => setFocused(false)}
       >
         <LiveTimers.Provider value={store}>
-          <svg className="block size-full" aria-hidden="true">
+          <svg
+            className="block size-full"
+            aria-hidden="true"
+            style={
+              {
+                // The labels of lines lie on the colour of the board.
+                '--line-label-paper':
+                  store.background === 'plain'
+                    ? '#ffffff'
+                    : 'var(--background)',
+              } as CSSProperties
+            }
+          >
             <Background store={store} />
             <g transform={`translate(${x} ${y}) scale(${zoom})`}>
               {drawn.map(({ element, leaving, ink }) => {
@@ -2170,6 +2185,7 @@ export function Canvas() {
       />
       <ReactionChips />
       <TimerControls />
+      <VideoPlayers />
       <LockBadges hovered={hovered} />
       <ParkingLots />
       <InboxOverlays />

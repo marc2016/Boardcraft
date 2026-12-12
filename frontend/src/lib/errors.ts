@@ -45,6 +45,9 @@ const MESSAGES: Record<string, string> = {
     'Only PNG, JPEG, GIF and WebP images can be put on a board.',
   images_unavailable: 'This instance has no storage for images.',
   image_not_stored: 'The image could not be stored. Try again later.',
+  not_a_video: 'Only videos of YouTube and Vimeo can be shown.',
+  video_unavailable: 'This video is not available to the public.',
+  videos_off: 'Videos are switched off on this instance.',
 }
 
 const FALLBACK = 'Something went wrong. Try again.'

@@ -9,6 +9,7 @@ import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
   TIMER_MODE_NAMES,
+  VIDEO_PROVIDER_NAMES,
   SHAPE_NAMES,
   isLocked,
   type BoardElement,
@@ -110,13 +111,23 @@ function name(element: BoardElement, longest: number): string {
     case 'pen':
       return `${COLOR_NAMES[element.data.color]} drawing`
     case 'line':
-      return element.data.startHead || element.data.endHead ? 'Arrow' : 'Line'
+      return withText(
+        element.data.startHead || element.data.endHead ? 'Arrow' : 'Line',
+        element.data.label ?? '',
+        longest,
+      )
     case 'icon':
       return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
     case 'emoji':
       return `Emoji ${element.data.emoji}`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'video':
+      return withText(
+        `${VIDEO_PROVIDER_NAMES[element.data.provider]} video`,
+        element.data.title,
+        longest,
+      )
     case 'timer':
       return withText(
         `${COLOR_NAMES[element.data.color]} ${TIMER_MODE_NAMES[element.data.mode].toLowerCase()}`,

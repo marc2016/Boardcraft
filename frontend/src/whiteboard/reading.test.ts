@@ -101,6 +101,19 @@ describe('the words for an element', () => {
     expect(describeElement(line('l'), scene)).toBe('Arrow')
   })
 
+  it('name the label of a line with the elements it joins', () => {
+    const a = note('a', { text: 'Start' })
+    const b = note('b', { x: 300, text: 'Done' })
+    const labelled = line('l', {
+      from: { x: 100, y: 50, element: 'a' },
+      to: { x: 300, y: 50, element: 'b' },
+      label: 'yes\nplease',
+    })
+    expect(describeElement(labelled, sceneOf(a, b))).toBe(
+      'Arrow “yes please” from Yellow sticky note “Start” to Yellow sticky note “Done”',
+    )
+  })
+
   it('cut a long text short at the end of a line', () => {
     const long = note('a', { text: 'word '.repeat(20) })
     const words = describeElement(

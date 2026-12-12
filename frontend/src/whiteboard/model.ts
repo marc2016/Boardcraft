@@ -242,6 +242,38 @@ export interface ImageData extends Lockable {
   name: string
 }
 
+/** Where a video comes from. */
+export type VideoProvider = 'youtube' | 'vimeo'
+export const VIDEO_PROVIDER_NAMES: Record<VideoProvider, string> = {
+  youtube: 'YouTube',
+  vimeo: 'Vimeo',
+}
+
+/**
+ * A video of YouTube or Vimeo. The board shows its preview picture, kept as an
+ * image of the board, so that nothing is loaded from the provider until
+ * somebody plays it. Where a video played for everybody is, is not part of it:
+ * the server keeps that apart, as for timers.
+ */
+export interface VideoData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  provider: VideoProvider
+  /** The video's id at its provider. */
+  video: string
+  /** Vimeo's private hash of an unlisted video, or null. */
+  hash: string | null
+  /** Where it starts, in whole seconds. */
+  start: number
+  title: string
+  /** The preview picture, an image of the board, or null for a placeholder. */
+  image: string | null
+  /** Played for everybody: editors start, pause and jump, everybody follows. */
+  together: boolean
+}
+
 /** Whether a timer counts down from its set time or up from nothing. */
 export type TimerMode = 'countdown' | 'stopwatch'
 export const TIMER_MODE_NAMES: Record<TimerMode, string> = {
@@ -436,7 +468,12 @@ export interface LineData extends Lockable {
   endKind?: HeadKind
   /** Missing on lines stored before lines had a style: they are solid. */
   dash?: LineDash
+  /** Words at the middle of the line. Missing when the line has none, never empty. */
+  label?: string
 }
+
+/** The longest label of a line, as the server allows it. */
+export const LINE_LABEL_MAX = 200
 
 export function routeOf(line: LineElement): LineRoute {
   return line.data.route ?? 'straight'
@@ -497,6 +534,7 @@ export type IconElement = Common & { type: 'icon'; data: IconData }
 export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type TimerElement = Common & { type: 'timer'; data: TimerData }
+export type VideoElement = Common & { type: 'video'; data: VideoData }
 export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
@@ -511,6 +549,7 @@ export type BoardElement =
   | EmojiElement
   | ImageElement
   | TimerElement
+  | VideoElement
   | TopicElement
   | ParkingElement
   | TodoElement
@@ -581,9 +620,9 @@ export function isLabelled(
   return element?.type === 'parking' || element?.type === 'inbox'
 }
 
-/** Elements whose words are typed in place: text boxes, and the label of a parking lot or an inbox. */
+/** Elements whose words are typed in place: text boxes, and the label of a parking lot, an inbox or a line. */
 export function isEditable(element: BoardElement): boolean {
-  return hasText(element) || isLabelled(element)
+  return hasText(element) || isLabelled(element) || element.type === 'line'
 }
 
 /** Elements that are square and carry no text: icons and emoji. */
@@ -600,9 +639,9 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), images, timers and to-do lists. */
+/** Elements that lines attach and dock to: boxes (with text, and icons), images, videos, timers and to-do lists. */
 export type AttachableElement =
-  BoxElement | ImageElement | TimerElement | TodoElement
+  BoxElement | ImageElement | VideoElement | TimerElement | TodoElement
 
 export function isAttachable(
   element: BoardElement,
@@ -610,6 +649,7 @@ export function isAttachable(
   return (
     isBox(element) ||
     element.type === 'image' ||
+    element.type === 'video' ||
     element.type === 'timer' ||
     element.type === 'todo'
   )
@@ -690,7 +730,7 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'timer' ||
         type === 'topic'
       ? Object.keys(SHAPE_COLORS)
-      : type === 'image' || type === 'emoji'
+      : type === 'image' || type === 'emoji' || type === 'video'
         ? []
         : Object.keys(INK_COLORS)
 }
@@ -718,6 +758,13 @@ export interface Parked {
 
 /** No image is placed larger than this on its longer side. */
 export const IMAGE_MAX_SIZE = 640
+
+/** The box of a new video: 16 to 9. */
+export const VIDEO_SIZE = { w: 480, h: 270 }
+/** The height of the frame at the top of a video, with its title, in board units. It selects and moves the video. */
+export const VIDEO_FRAME = 28
+/** No video is made smaller than this, so that its frame and play button stay usable. */
+export const VIDEO_MIN_SIZE = { w: 160, h: 90 }
 
 /** Where the file of an uploaded image is. */
 export function imageUrl(image: string): string {

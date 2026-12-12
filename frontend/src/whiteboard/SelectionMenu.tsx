@@ -17,6 +17,7 @@ import {
   mdiTrashCanOutline,
   mdiSelectAll,
   mdiSelectionMultiple,
+  mdiTagTextOutline,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -119,6 +120,10 @@ export function SelectionMenu() {
         // The focus goes back to the board, not to the invisible anchor.
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          // A label opened from the menu keeps the focus in its field.
+          if (store.editing !== null) {
+            return
+          }
           document
             .querySelector<HTMLElement>('[data-board-canvas]')
             ?.focus({ preventScroll: true })
@@ -156,8 +161,26 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
   const lot = selectedLot(store)
   const locked = selectionLocked(store)
   const open = unlocked(store.selected()).length > 0
+  const selected = store.selected()
+  const line =
+    selected.length === 1 && selected[0].type === 'line' && open
+      ? selected[0]
+      : null
   return (
     <>
+      {line !== null && (
+        <>
+          <Item
+            icon={mdiTagTextOutline}
+            keys="Enter"
+            ariaKeys="Enter"
+            onSelect={() => store.startEditing(line.id)}
+          >
+            Edit label
+          </Item>
+          <DropdownMenuSeparator />
+        </>
+      )}
       {lot !== null && (
         <>
           <Item

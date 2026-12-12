@@ -11,6 +11,8 @@ public class InstanceSettings {
 
     private static final String REGISTRATION_OPEN = "registration_open";
 
+    private static final String VIDEOS_ENABLED = "videos_enabled";
+
     private static final String NOTE_SIZE = "note_size";
 
     /** The side of a new sticky note, in board units, until an administrator changes it. */
@@ -33,19 +35,37 @@ public class InstanceSettings {
 
     /** Open unless an administrator closed it. */
     public boolean registrationOpen() {
+        return flag(REGISTRATION_OPEN);
+    }
+
+    public void setRegistrationOpen(boolean open) {
+        setFlag(REGISTRATION_OPEN, open);
+    }
+
+    /** Whether videos of YouTube and Vimeo may be put on boards and played: on unless an administrator switched them off. */
+    public boolean videosEnabled() {
+        return flag(VIDEOS_ENABLED);
+    }
+
+    public void setVideosEnabled(boolean enabled) {
+        setFlag(VIDEOS_ENABLED, enabled);
+    }
+
+    /** A setting that is on unless it was switched off. */
+    private boolean flag(String key) {
         return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
-            .param(REGISTRATION_OPEN)
+            .param(key)
             .query(String.class)
             .optional()
             .map(Boolean::parseBoolean)
             .orElse(true);
     }
 
-    public void setRegistrationOpen(boolean open) {
+    private void setFlag(String key, boolean on) {
         this.jdbc.sql("""
                 INSERT INTO instance_settings (key, value) VALUES (?, ?)
                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
-                """).params(REGISTRATION_OPEN, Boolean.toString(open)).update();
+                """).params(key, Boolean.toString(on)).update();
     }
 
     /** The side of a new sticky note, in board units. */

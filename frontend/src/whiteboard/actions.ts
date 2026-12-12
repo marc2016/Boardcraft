@@ -63,6 +63,7 @@ import {
   TIMER_SECONDS,
   TIMER_SIZE,
   type TimerElement,
+  LINE_LABEL_MAX,
 } from './model'
 import { newTodoData } from './todo'
 import {
@@ -481,6 +482,7 @@ export function connectedBlank(
   noteSize?: { w: number; h: number },
 ): BoxElement {
   return source.type === 'image' ||
+    source.type === 'video' ||
     source.type === 'timer' ||
     source.type === 'todo'
     ? newNote({ x: 0, y: 0 }, noteColor, z, undefined, noteSize)
@@ -1075,6 +1077,15 @@ export function setDoneHidden(store: BoardStore, hidden: boolean) {
   )
 }
 
+/** Plays the selected videos for everybody, or lets everybody play them alone again. */
+export function setPlayedTogether(store: BoardStore, together: boolean) {
+  changeSelection(store, (element) =>
+    element.type === 'video' && element.data.together !== together
+      ? { ...element, data: { ...element.data, together } }
+      : element,
+  )
+}
+
 /** Moves the selection by a step, as the arrow keys do. */
 export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
   if (!store.canEdit) {
@@ -1160,6 +1171,20 @@ export function typeLabel(store: BoardStore, label: string) {
       label: label.replace(/[\r\n]+/g, ' ').slice(0, most),
     },
   } as BoardElement)
+}
+
+/** Types the label of the line being edited: an empty label is no label. */
+export function typeLineLabel(store: BoardStore, label: string) {
+  const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element?.type !== 'line') {
+    return
+  }
+  const { label: _old, ...rest } = element.data
+  const text = label.replace(/\r\n?/g, '\n').slice(0, LINE_LABEL_MAX)
+  store.set({
+    ...element,
+    data: text === '' ? rest : { ...rest, label: text },
+  })
 }
 
 export function typeText(store: BoardStore, text: string) {

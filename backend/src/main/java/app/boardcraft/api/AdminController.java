@@ -45,7 +45,7 @@ class AdminController {
     }
 
     /** The settings of the instance; a field left out of a change stays as it is. */
-    record Settings(Boolean registrationOpen, Integer noteSize) {
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled) {
     }
 
     private final AccountRepository accounts;
@@ -102,7 +102,8 @@ class AdminController {
 
     @GetMapping("/settings")
     Settings settings() {
-        return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize());
+        return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
+                this.instanceSettings.videosEnabled());
     }
 
     @PutMapping("/settings")
@@ -115,6 +116,9 @@ class AdminController {
         }
         if (settings.registrationOpen() != null) {
             this.instanceSettings.setRegistrationOpen(settings.registrationOpen());
+        }
+        if (settings.videosEnabled() != null) {
+            this.instanceSettings.setVideosEnabled(settings.videosEnabled());
         }
         if (settings.noteSize() != null) {
             this.instanceSettings.setNoteSize(settings.noteSize());

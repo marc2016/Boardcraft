@@ -13,6 +13,8 @@ export type Auth = {
   emailDelivery: boolean
   /** Whether images can be put on boards. */
   images: boolean
+  /** Whether videos of YouTube and Vimeo can be put on boards and played. */
+  videos?: boolean
   /** Set right after registering: the next page offers to set up a passkey. */
   offerPasskey: boolean
   /** Set after "Sign out": the sign-in page does not lead back to the page left. */

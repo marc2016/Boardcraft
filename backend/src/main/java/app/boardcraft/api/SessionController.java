@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.accounts.Mailer;
 import app.boardcraft.images.BoardImages;
 import app.boardcraft.security.AccountPrincipal;
@@ -22,7 +23,7 @@ class SessionController {
     }
 
     record SessionView(AccountView account, boolean registrationOpen, OidcView oidc, boolean emailDelivery,
-            boolean images) {
+            boolean images, boolean videos) {
     }
 
     private final AccountService accounts;
@@ -33,7 +34,11 @@ class SessionController {
 
     private final BoardImages images;
 
-    SessionController(AccountService accounts, OidcSignIn oidc, Mailer mailer, BoardImages images) {
+    private final InstanceSettings instanceSettings;
+
+    SessionController(AccountService accounts, OidcSignIn oidc, Mailer mailer, BoardImages images,
+            InstanceSettings instanceSettings) {
+        this.instanceSettings = instanceSettings;
         this.accounts = accounts;
         this.oidc = oidc;
         this.mailer = mailer;
@@ -46,6 +51,7 @@ class SessionController {
         csrfToken.getToken();
         AccountView account = principal != null ? AccountView.of(this.accounts.require(principal.id())) : null;
         return new SessionView(account, this.accounts.registrationOpen(), this.oidc.name().map(OidcView::new).orElse(null),
-                this.mailer.enabled(), this.images.available());
+                this.mailer.enabled(), this.images.available(),
+                this.instanceSettings.videosEnabled());
     }
 }

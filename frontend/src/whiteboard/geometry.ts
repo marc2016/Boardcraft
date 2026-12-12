@@ -8,6 +8,7 @@ import {
   isAttachable,
   MIN_SIZE,
   TIMER_MIN_SIZE,
+  VIDEO_MIN_SIZE,
   PARKING_MIN,
   routeOf,
   TEXT_SIZES,
@@ -20,7 +21,7 @@ import {
   type Side,
 } from './model'
 import { topicFontSize, topicPadding } from './mindmap'
-import { linesHeight, wrapText } from './text'
+import { linesHeight, textWidth, wrapText } from './text'
 import { INBOX_MIN } from './inbox'
 import { todoLayout } from './todo'
 
@@ -132,6 +133,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'video':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -181,7 +183,9 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
       const ys = path.map((point) => point.y)
       const x = Math.min(...xs)
       const y = Math.min(...ys)
-      return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+      const around = { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+      const label = lineLabelLayout(element, scene)
+      return label === null ? around : union([around, label.box])!
     }
   }
 }
@@ -699,6 +703,7 @@ export function hits(
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'video':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -728,7 +733,8 @@ export function hits(
           return true
         }
       }
-      return false
+      const label = lineLabelLayout(element, scene)
+      return label !== null && contains(label.box, point, tolerance)
     }
   }
 }
@@ -763,6 +769,7 @@ export function moved<T extends BoardElement>(
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'video':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -863,6 +870,18 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE),
           h: Math.max(neat(element.data.h * scaleY), MIN_SIZE),
+        },
+      }
+    case 'video':
+      // A video keeps room for its frame and its play button, as the server asks.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), VIDEO_MIN_SIZE.w),
+          h: Math.max(neat(element.data.h * scaleY), VIDEO_MIN_SIZE.h),
         },
       }
     case 'timer':
@@ -1004,6 +1023,74 @@ export function strokePath(points: readonly number[]): string {
   }
   path += `L${points[points.length - 2]} ${points[points.length - 1]}`
   return path
+}
+
+/** The point halfway along a path, measured along it. */
+export function pathMiddle(points: readonly Point[]): Point {
+  let left = pathLength(points) / 2
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1]
+    const b = points[i]
+    const step = Math.hypot(b.x - a.x, b.y - a.y)
+    if (step >= left && step > 0) {
+      return {
+        x: a.x + ((b.x - a.x) * left) / step,
+        y: a.y + ((b.y - a.y) * left) / step,
+      }
+    }
+    left -= step
+  }
+  return points[0]
+}
+
+/** The size of the words on a line. */
+export const LINE_LABEL_SIZE = 16
+/** How wide a line of a label grows before it wraps. */
+export const LINE_LABEL_WIDTH = 240
+/**
+ * What a label lies on, so that its line does not run through the words: the colour
+ * of the board, which the board sets; white in a picture of it.
+ */
+export const LINE_LABEL_BACKGROUND = 'var(--line-label-paper, #ffffff)'
+/** The room between the words of a label and the edge of its background. */
+export const LINE_LABEL_PADDING = 4
+
+export interface LineLabelLayout {
+  lines: string[]
+  /** The background, which holds the lines with padding around them. */
+  box: Box
+  /** The middle of the line, where the label is centred. */
+  center: Point
+}
+
+/** Where the label of a line lies, or null when the line has none. */
+export function lineLabelLayout(
+  line: LineElement,
+  scene: Scene,
+  text: string | undefined = line.data.label,
+): LineLabelLayout | null {
+  return labelOnPath(linePath(line, scene), text)
+}
+
+/** Where a label lies on a path of points, or null when there is no text. */
+export function labelOnPath(
+  points: readonly Point[],
+  text: string | undefined,
+): LineLabelLayout | null {
+  if (text === undefined || text === '' || points.length === 0) {
+    return null
+  }
+  const center = pathMiddle(points)
+  const lines = wrapText(text, LINE_LABEL_WIDTH, LINE_LABEL_SIZE)
+  const w =
+    Math.max(...lines.map((row) => textWidth(row, LINE_LABEL_SIZE))) +
+    2 * LINE_LABEL_PADDING
+  const h = linesHeight(lines.length, LINE_LABEL_SIZE) + 2 * LINE_LABEL_PADDING
+  return {
+    lines,
+    center,
+    box: { x: center.x - w / 2, y: center.y - h / 2, w, h },
+  }
 }
 
 /** The length of a path of points. */

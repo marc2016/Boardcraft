@@ -53,6 +53,7 @@ export default function AdminPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Administration</h1>
       <RegistrationSection />
       <StickyNotesSection />
+      <VideosSection />
       <AccountsSection />
     </div>
   )
@@ -215,6 +216,66 @@ function StickyNotesSection() {
           )}
         </div>
       </form>
+    </SettingsSection>
+  )
+}
+
+function VideosSection() {
+  const { refresh, videos } = useAuth()
+  const { pending, error, setError, run } = useAction()
+  const [enabled, setEnabled] = useState(videos !== false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => setEnabled(settings.videosEnabled !== false))
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(videosEnabled: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ videosEnabled })
+      setEnabled(settings.videosEnabled !== false)
+      // Boards opened in this browser from now on follow the setting.
+      await refresh().catch(() => undefined)
+    })
+  }
+
+  return (
+    <SettingsSection
+      title="Videos"
+      description="Videos from YouTube and Vimeo on boards."
+    >
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="videos-enabled" className="text-sm font-medium">
+              Allow videos
+            </label>
+            <p
+              id="videos-enabled-description"
+              className="text-sm text-muted-foreground"
+            >
+              Editors can put videos from YouTube and Vimeo on boards. Nothing
+              is loaded from there until somebody plays a video. While it is
+              off, videos on boards show only their preview picture.
+            </p>
+          </div>
+          <Switch
+            id="videos-enabled"
+            checked={enabled}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="videos-enabled-description"
+          />
+        </div>
+      </div>
     </SettingsSection>
   )
 }

@@ -301,6 +301,7 @@ export async function mockBackend(
         registrationOpen: true,
         oidc: null,
         emailDelivery: false,
+        videos: true,
       },
       headers: { 'Set-Cookie': 'XSRF-TOKEN=e2e-token; Path=/; SameSite=Lax' },
     }),

@@ -26,11 +26,13 @@ import {
   inProportion,
   intersects,
   lineEnds,
+  lineLabelLayout,
   linePath,
   moved,
   normalized,
   outlinePoint,
   pathLength,
+  pathMiddle,
   resized,
   strokePath,
   textLayout,
@@ -865,5 +867,71 @@ describe('images', () => {
   it('take no colour', () => {
     const picture = image('p')
     expect(withColor(picture, 'red')).toBe(picture)
+  })
+})
+
+describe('labels on lines', () => {
+  it('lie halfway along the path, not at the middle of its bounds', () => {
+    expect(
+      pathMiddle([
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 300 },
+      ]),
+    ).toEqual({ x: 100, y: 100 })
+    expect(pathMiddle([{ x: 5, y: 5 }])).toEqual({ x: 5, y: 5 })
+  })
+
+  const a = note('a')
+  const b = note('b', { x: 300, y: 200 })
+  const scene = sceneOf(a, b)
+  const ends = {
+    from: { x: 0, y: 0, element: 'a', side: 'right' as const },
+    to: { x: 0, y: 0, element: 'b', side: 'left' as const },
+  }
+
+  it('sit at the middle of straight, elbow and curved lines', () => {
+    const straight = line('s', { ...ends, label: 'yes' })
+    const elbow = line('e', { ...ends, route: 'elbow', label: 'yes' })
+    const curved = line('c', { ...ends, route: 'curved', label: 'yes' })
+    expect(lineLabelLayout(straight, scene)!.center).toEqual(
+      pathMiddle(linePath(straight, scene)),
+    )
+    expect(lineLabelLayout(elbow, scene)!.center).toEqual({ x: 200, y: 150 })
+    const middle = lineLabelLayout(curved, scene)!.center
+    // The curve is symmetric about the middle between the two docking points.
+    expect(middle.x).toBeCloseTo(200, 0)
+    expect(middle.y).toBeCloseTo(150, 0)
+  })
+
+  it('are centred on the middle and hold every line of the text', () => {
+    const labelled = line('l', { ...ends, route: 'elbow', label: 'yes\nno' })
+    const layout = lineLabelLayout(labelled, scene)!
+    expect(layout.lines).toEqual(['yes', 'no'])
+    expect(layout.box.x + layout.box.w / 2).toBeCloseTo(200)
+    expect(layout.box.y + layout.box.h / 2).toBeCloseTo(150)
+    expect(lineLabelLayout(line('n', ends), scene)).toBeNull()
+  })
+
+  it('can be clicked and widen the bounds of their line', () => {
+    const labelled = line('l', {
+      from: { x: 0, y: 0 },
+      to: { x: 100, y: 0 },
+      label: 'a long label on a short line',
+    })
+    const box = lineLabelLayout(labelled, scene)!.box
+    const inside = { x: box.x + 2, y: box.y + 2 }
+    expect(hits(labelled, inside, 0, scene)).toBe(true)
+    expect(
+      hits(
+        line('n', { from: { x: 0, y: 0 }, to: { x: 100, y: 0 } }),
+        inside,
+        0,
+        scene,
+      ),
+    ).toBe(false)
+    const bounds = boundsOf(labelled, scene)
+    expect(bounds.y).toBeCloseTo(box.y)
+    expect(bounds.h).toBeCloseTo(box.h)
   })
 })

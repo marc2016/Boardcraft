@@ -61,6 +61,12 @@
   and show in the exported PNG. They are kept in a folder next to the database or in
   an S3-compatible object store such as Google Cloud Storage, see
   [Images and uploaded files](#images-and-uploaded-files).
+- **Videos on the board.** Paste a link to a YouTube or Vimeo video, or add it with
+  the toolbar button. The board shows its title and preview picture, which the server
+  fetches once and keeps like an image, so nothing is loaded from YouTube or Vimeo
+  until somebody presses play; then their privacy-enhanced player opens in place.
+  Switch a video to _Play for everybody_ and editors start, pause and jump for the
+  whole board, in step. See [Videos](#videos).
 - **Together, live.** Everybody on a board sees every change at once, the pointers
   of the others with their names, and what each of them has selected. A lost
   connection is said, work goes on, and it arrives when the connection is back.
@@ -603,6 +609,21 @@ another user, for example when you mount your own folder. The server runs as use
 
 When no storage is configured at all (your own compose file without these
 settings), Boardcraft runs as before and the image button is hidden.
+
+### Videos
+
+Videos come from YouTube and Vimeo; Boardcraft stores no video files. When an editor
+adds a link, the server asks the provider once for the title and the preview picture
+and keeps the picture with the images of the board. For that the server needs
+outgoing HTTPS to `www.youtube.com`, `vimeo.com`, `i.ytimg.com` and `i.vimeocdn.com`
+(through the proxy of the JVM, if one is set). Without it, or without image storage,
+videos show a placeholder with the provider's name and still play.
+
+Browsers contact the provider only when somebody presses play, and then only
+`www.youtube-nocookie.com` or `player.vimeo.com` with `dnt=1`. Where even that is not
+wanted, an administrator switches videos off under _Administration → Videos_: the
+button goes away, links are no longer turned into videos, and videos already on
+boards show only their picture.
 
 ### Running the containers yourself
 
