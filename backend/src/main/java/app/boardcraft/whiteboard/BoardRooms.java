@@ -80,6 +80,8 @@ public class BoardRooms {
 
     private final BoardElements elements;
 
+    private final ElementReactions reactions;
+
     private final BoardAccess access;
 
     private final Boards boards;
@@ -92,9 +94,10 @@ public class BoardRooms {
 
     private final Clock clock;
 
-    BoardRooms(BoardElements elements, BoardAccess access, Boards boards, AccountRepository accounts,
+    BoardRooms(BoardElements elements, ElementReactions reactions, BoardAccess access, Boards boards, AccountRepository accounts,
             AccountSessions sessions, JdbcClient jdbc, Clock clock) {
         this.elements = elements;
+        this.reactions = reactions;
         this.access = access;
         this.boards = boards;
         this.accounts = accounts;
@@ -246,6 +249,7 @@ public class BoardRooms {
                 case "delete" -> delete(room, connection, seq, message.get("ids"));
                 case "cursor" -> cursor(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
+                case "react" -> react(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong"));
                 default -> refuse(connection, seq, "invalid_message");
             }
@@ -269,9 +273,79 @@ public class BoardRooms {
             if (room.live.size() + added > MAX_ELEMENTS) {
                 throw new Refused("too_many_elements");
             }
+            Set<UUID> arriving = new HashSet<>();
+            incoming.forEach((element) -> {
+                if (!room.live.contains(element.id())) {
+                    arriving.add(element.id());
+                }
+            });
             List<Element> stored = this.elements.put(room.boardId, connection.accountId, incoming);
+            copyReactions(room, incoming, stored);
             stored.forEach((element) -> room.live.add(element.id()));
             changed(room, connection, seq, stored);
+            // A note that comes onto the board, new or restored, brings its reactions.
+            arriving.retainAll(stored.stream().map(Element::id).toList());
+            List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
+            if (!brought.isEmpty()) {
+                sendToAll(room, reactions(connection, null, brought));
+            }
+        }
+    }
+
+    /** A new note that was duplicated from a note on the board gets the reactions of that note. */
+    private void copyReactions(Room room, List<Incoming> incoming, List<Element> stored) {
+        Set<UUID> created = new HashSet<>();
+        stored.forEach((element) -> {
+            if (element.version() == 1) {
+                created.add(element.id());
+            }
+        });
+        for (Incoming element : incoming) {
+            UUID source = element.copyOf();
+            if (source != null && created.contains(element.id()) && room.live.contains(source)
+                    && "note".equals(this.elements.typeOf(room.boardId, source))) {
+                this.reactions.copy(room.boardId, source, element.id());
+            }
+        }
+    }
+
+    /**
+     * Gives or takes back one's own reaction to a note. Every role may do this.
+     * The answer is the complete list of people behind that emoji on that note,
+     * so that a browser that missed a message still ends right.
+     */
+    private void react(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID elementId;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_reaction");
+        }
+        String emoji = string(message.get("emoji"));
+        JsonNode on = message.get("on");
+        if (!ElementReactions.known(emoji) || on == null || !on.isBoolean()) {
+            throw new Refused("invalid_reaction");
+        }
+        synchronized (room) {
+            if (!room.live.contains(elementId)) {
+                // Deleted at the same moment, or never there: nothing is stored, and the sender learns it is handled.
+                send(connection, reactions(connection, seq, List.of(new ElementReactions.Reaction(elementId, emoji,
+                        List.of()))));
+                return;
+            }
+            if (!"note".equals(this.elements.typeOf(room.boardId, elementId))) {
+                throw new Refused("invalid_reaction");
+            }
+            boolean changed = this.reactions.set(room.boardId, elementId, emoji, connection.accountId,
+                    on.booleanValue());
+            ObjectNode answer = reactions(connection, seq, List.of(this.reactions.of(room.boardId, elementId, emoji)));
+            if (changed) {
+                sendToAll(room, answer);
+            }
+            else {
+                send(connection, answer);
+            }
         }
     }
 
@@ -442,7 +516,31 @@ public class BoardRooms {
         this.elements.of(room.boardId).forEach((element) -> list.add(json(element)));
         ArrayNode people = init.putArray("people");
         room.connections.forEach((other) -> person(people.addObject(), other));
+        putReactions(init, this.reactions.of(room.boardId));
         return init;
+    }
+
+    private static ObjectNode reactions(Connection by, Long seq, List<ElementReactions.Reaction> reactions) {
+        ObjectNode message = message("reactions").put("by", by.id);
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        return putReactions(message, reactions);
+    }
+
+    private static ObjectNode putReactions(ObjectNode message, List<ElementReactions.Reaction> reactions) {
+        ArrayNode list = message.putArray("reactions");
+        for (ElementReactions.Reaction reaction : reactions) {
+            ObjectNode node = list.addObject()
+                .put("element", reaction.elementId().toString())
+                .put("emoji", reaction.emoji());
+            ArrayNode people = node.putArray("people");
+            reaction.people()
+                .forEach((person) -> people.addObject()
+                    .put("accountId", person.accountId().toString())
+                    .put("name", person.name()));
+        }
+        return message;
     }
 
     private static ObjectNode person(ObjectNode node, Connection connection) {

@@ -12,7 +12,13 @@
 import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
-import type { Background, BoardElement } from './model'
+import {
+  isReaction,
+  type Background,
+  type BoardElement,
+  type Reaction,
+  type Reactor,
+} from './model'
 import type { BoardStore, ChangeListener, Person } from './store'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
@@ -42,6 +48,12 @@ interface WireElement {
   data?: BoardElement['data']
 }
 
+interface WireReaction {
+  element: string
+  emoji: string
+  people: Reactor[]
+}
+
 type ServerMessage =
   | {
       type: 'init'
@@ -50,7 +62,10 @@ type ServerMessage =
       board: { name: string; background: Background }
       elements: WireElement[]
       people: Person[]
+      /** Missing from a server before reactions. */
+      reactions?: WireReaction[]
     }
+  | { type: 'reactions'; by: string; seq?: number; reactions: WireReaction[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
   | ({ type: 'joined' } & Person)
   | { type: 'left'; id: string }
@@ -66,6 +81,12 @@ interface OutboxEntry {
   message: string
   puts: string[]
   deletes: string[]
+  /** The note and emoji of a reaction, as `reactionKey` makes it. */
+  reaction?: string
+}
+
+function reactionKey(element: string, emoji: string): string {
+  return `${element} ${emoji}`
 }
 
 const SEND_EVERY = 50
@@ -103,6 +124,8 @@ export class BoardSync implements ChangeListener {
   private seq = 0
   private outbox: OutboxEntry[] = []
   private pending = new Map<string, number>()
+  /** The person's own reactions that are on their way: whether given, and how many messages. */
+  private pendingReactions = new Map<string, { on: boolean; count: number }>()
   /** Elements changed here and not sent yet; the value says whether to restore. */
   private dirty = new Map<string, boolean>()
   private sendTimer: ReturnType<typeof setTimeout> | undefined
@@ -144,6 +167,15 @@ export class BoardSync implements ChangeListener {
   /** Whether everything the person did has reached the server. */
   get settled(): boolean {
     return this.outbox.length === 0 && this.dirty.size === 0
+  }
+
+  reacted(element: string, emoji: Reaction, on: boolean) {
+    // What waits for its turn goes first, so that a reaction never overtakes its note.
+    this.flush()
+    const key = reactionKey(element, emoji)
+    const known = this.pendingReactions.get(key)
+    this.pendingReactions.set(key, { on, count: (known?.count ?? 0) + 1 })
+    this.enqueue({ type: 'react', element, emoji, on }, [], [], key)
   }
 
   // ---- What the person does -------------------------------------------------------
@@ -207,12 +239,14 @@ export class BoardSync implements ChangeListener {
         deletes.push(id)
         continue
       }
+      const copyOf = this.store.takeCopyOf(id)
       const wire = {
         id,
         type: element.type,
         z: element.z,
         data: element.data,
         ...(restore ? { restore: true } : {}),
+        ...(copyOf !== undefined ? { copyOf } : {}),
       }
       const size = JSON.stringify(wire).length
       if (length + size > MAX_MESSAGE_LENGTH || batch.length >= MAX_BATCH) {
@@ -230,13 +264,19 @@ export class BoardSync implements ChangeListener {
     }
   }
 
-  private enqueue(message: object, puts: string[], deletes: string[]) {
+  private enqueue(
+    message: object,
+    puts: string[],
+    deletes: string[],
+    reaction?: string,
+  ) {
     const seq = ++this.seq
-    const entry = {
+    const entry: OutboxEntry = {
       seq,
       message: JSON.stringify({ ...message, seq }),
       puts,
       deletes,
+      reaction,
     }
     this.outbox.push(entry)
     for (const id of [...puts, ...deletes]) {
@@ -248,6 +288,17 @@ export class BoardSync implements ChangeListener {
   }
 
   private settle(entry: OutboxEntry) {
+    if (entry.reaction !== undefined) {
+      const known = this.pendingReactions.get(entry.reaction)
+      if (known !== undefined && known.count > 1) {
+        this.pendingReactions.set(entry.reaction, {
+          ...known,
+          count: known.count - 1,
+        })
+      } else {
+        this.pendingReactions.delete(entry.reaction)
+      }
+    }
     for (const id of [...entry.puts, ...entry.deletes]) {
       const left = (this.pending.get(id) ?? 1) - 1
       if (left <= 0) {
@@ -346,6 +397,26 @@ export class BoardSync implements ChangeListener {
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(message.you, message.people)
         store.reset(message.elements.map(fromWire), keep, deletedHere)
+        store.resetReactions(
+          (message.reactions ?? []).flatMap((reaction) =>
+            isReaction(reaction.emoji)
+              ? [{ ...reaction, emoji: reaction.emoji }]
+              : [],
+          ),
+        )
+        // One's own reactions on their way are sent again below and count as given.
+        for (const [key, { on }] of this.pendingReactions) {
+          const [element, emoji] = key.split(' ')
+          if (isReaction(emoji)) {
+            store.applyReactions(
+              element,
+              emoji,
+              store.reactionsOf(element).find((chip) => chip.emoji === emoji)
+                ?.people ?? [],
+              on,
+            )
+          }
+        }
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
@@ -379,6 +450,26 @@ export class BoardSync implements ChangeListener {
             }
           }
         })
+        break
+      }
+      case 'reactions': {
+        if (message.by === store.me?.id && message.seq !== undefined) {
+          while (this.outbox.length > 0 && this.outbox[0].seq <= message.seq) {
+            this.settle(this.outbox.shift()!)
+          }
+        }
+        for (const reaction of message.reactions) {
+          if (isReaction(reaction.emoji)) {
+            store.applyReactions(
+              reaction.element,
+              reaction.emoji,
+              reaction.people,
+              this.pendingReactions.get(
+                reactionKey(reaction.element, reaction.emoji),
+              )?.on,
+            )
+          }
+        }
         break
       }
       case 'refused': {
