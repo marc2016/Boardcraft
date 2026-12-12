@@ -40,11 +40,15 @@ When a pull request whose description says `Closes #<n>` (or `Fixes` or `Resolve
 - **THEN** issue #35 has the label `status: in progress` and shows as In Progress
 
 ### Requirement: Bring the whole board up to date
-The owner SHALL be able to start the status update by hand for all issues of the repository at once.
+The owner SHALL be able to start the status update by hand for all issues of the repository at once. Before the board is updated, open issues without a status label SHALL get `status: open`, and open issues that an open, non-draft pull request closes SHALL get `status: in review`, so that issues from before the workflow existed are labelled correctly too.
 
 #### Scenario: After setup
 - **WHEN** the owner starts the workflow by hand
 - **THEN** every issue is on the board with the status its state and labels call for
+
+#### Scenario: Old issue with a pull request
+- **WHEN** an issue has `status: in progress` and an open pull request says `Closes` for it, and the owner starts the workflow by hand
+- **THEN** the issue has `status: in review` and shows as In Review
 
 ### Requirement: Missing setup does not break the repository
 If the token or the board address is not configured, the status update SHALL leave the board alone and end successfully with a notice that names what is missing; the labels SHALL still be kept as described above. If the board's Status field lacks one of the needed options, the update SHALL fail and name the missing option.

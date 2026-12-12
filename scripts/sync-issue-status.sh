@@ -9,7 +9,11 @@
 #
 # Usage:
 #   sync-issue-status.sh <issue number>...   update these issues on the board
-#   sync-issue-status.sh --all               update every issue of the repository
+#   sync-issue-status.sh --all               bring every issue up to date: open
+#                                            issues without a status label get
+#                                            `status: open`, issues that an open
+#                                            pull request closes get `status: in
+#                                            review`, then all go on the board
 #   sync-issue-status.sh --pr                move the issues a pull request closes
 #                                            (reads PR_ACTION, PR_BODY, PR_DRAFT,
 #                                            PR_MERGED), then update them
@@ -206,6 +210,16 @@ case "${1:-}" in
   --closes) closed_issues ;;
   --pr) sync_pull_request ;;
   --all)
+    # Labels first, so that the board below follows the corrected labels.
+    for n in $(repo_api "repos/$REPO/issues?state=open&per_page=100" \
+        --jq '.[] | select(has("pull_request") | not)
+              | select([.labels[].name | startswith("status: ")] | any | not) | .number'); do
+      set_status_label "$n" "status: open"
+    done
+    for n in $(repo_api "repos/$REPO/pulls?state=open&per_page=100" \
+        --jq '.[] | select(.draft | not) | .body // ""' | closed_issues); do
+      set_status_label "$n" "status: in review" || true
+    done
     page=1
     while :; do
       page_json=$(repo_api "repos/$REPO/issues?state=all&per_page=100&page=$page")

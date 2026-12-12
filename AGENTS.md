@@ -37,7 +37,9 @@ One-time setup by the board's owner:
    secret `PROJECT_TOKEN`.
 3. Store the board's address, such as `https://github.com/users/marc2016/projects/1`,
    as the repository variable `PROJECT_URL`.
-4. Start the workflow `Issue status` by hand once, to put every issue on the board.
+4. Start the workflow `Issue status` by hand once, to put every issue on the board. The
+   run also corrects the labels of older issues: an open issue without a status label
+   gets `status: open`, and one that an open pull request closes gets `status: in review`.
 
 Without the secret or the variable the labels are still kept, and each run says what
 is missing.
