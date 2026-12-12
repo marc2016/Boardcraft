@@ -13,6 +13,7 @@ import {
   type BoardDetails,
 } from '@/lib/api'
 import { describeError } from '@/lib/errors'
+import { updates } from '@/lib/updates'
 import { useCoarsePointer, useMediaQuery } from '@/lib/useMediaQuery'
 import { useVisualViewport } from '@/lib/useVisualViewport'
 import { cn } from '@/lib/utils'
@@ -97,6 +98,26 @@ export function BoardScreen({
   useEffect(() => {
     open.sync?.start()
     return () => open.sync?.stop()
+  }, [open])
+
+  // A new build is loaded only once the person's changes have reached the server.
+  useEffect(() => {
+    const { store, sync } = open
+    if (!sync) {
+      return
+    }
+    return updates.registerGuard({
+      settled: () => sync.settled,
+      offline: () => store.status === 'reconnecting',
+      subscribe: (onChange) => {
+        const fromSync = sync.onSettledChange(onChange)
+        const fromStore = store.subscribe(onChange)
+        return () => {
+          fromSync()
+          fromStore()
+        }
+      },
+    })
   }, [open])
 
   return (
@@ -188,6 +209,14 @@ function Screen({ onGone }: { onGone: () => void }) {
   }, [])
 
   const { status, loaded } = store
+  // A lost connection is the usual sign of an update; ask once it is back.
+  const previousStatus = useRef(status)
+  useEffect(() => {
+    if (previousStatus.current === 'reconnecting' && status === 'connected') {
+      void updates.check()
+    }
+    previousStatus.current = status
+  }, [status])
   useEffect(() => {
     if (status === 'gone') {
       onGone()
@@ -261,7 +290,15 @@ function Screen({ onGone }: { onGone: () => void }) {
     const files = imageFiles(event.dataTransfer.files)
     if (files.length > 0) {
       event.preventDefault()
-      putImages(files, store.toBoard({ x: event.clientX, y: event.clientY }))
+      // The board starts below the update notice, when there is one.
+      const surface = event.currentTarget.getBoundingClientRect()
+      putImages(
+        files,
+        store.toBoard({
+          x: event.clientX - surface.left,
+          y: event.clientY - surface.top,
+        }),
+      )
     }
   }
 
@@ -305,10 +342,15 @@ function Screen({ onGone }: { onGone: () => void }) {
   return (
     <main
       data-slot="board-screen"
-      className="fixed inset-0 overflow-hidden"
+      // Below the update notice, when there is one, and above an on-screen keyboard.
+      className="fixed inset-x-0 top-(--update-notice-height) bottom-0 overflow-hidden"
       style={
         keyboardOpen
-          ? { top: visible.top, height: visible.height, bottom: 'auto' }
+          ? {
+              top: `calc(var(--update-notice-height) + ${visible.top}px)`,
+              height: `calc(${visible.height}px - var(--update-notice-height))`,
+              bottom: 'auto',
+            }
           : undefined
       }
       onDragOver={onDragOver}

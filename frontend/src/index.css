@@ -341,8 +341,13 @@
   * {
     @apply border-border outline-ring/50;
   }
+  :root {
+    /* The room the update notice takes at the top of the window, set while it shows. */
+    --update-notice-height: 0px;
+  }
   body {
     @apply bg-background text-foreground;
+    padding-top: var(--update-notice-height);
     /* A double tap does not zoom the page; two fingers still do, outside the board. */
     touch-action: manipulation;
     background-image:

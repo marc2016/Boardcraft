@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet } from 'react-router'
 
 import { fetchAppInfo } from '@/lib/api'
+import { OWN_BUILD, versionsDiffer } from '@/lib/updates'
 
 import { AuthFrame } from './AuthFrame'
 
@@ -26,7 +27,17 @@ export default function AuthLayout() {
           {version !== null && (
             // On the backdrop's colour, so that no line of the grid runs through the text.
             <span className="rounded-sm bg-background px-1.5 py-0.5">
-              Version <span className="font-mono">{version}</span>
+              {versionsDiffer(OWN_BUILD, version) ? (
+                <>
+                  Web app <span className="font-mono">{OWN_BUILD.version}</span>{' '}
+                  · Server <span className="font-mono">{version}</span> ·
+                  versions differ
+                </>
+              ) : (
+                <>
+                  Version <span className="font-mono">{version}</span>
+                </>
+              )}
             </span>
           )}
         </p>

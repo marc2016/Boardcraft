@@ -110,6 +110,14 @@ else
   fi
 fi
 
+check "/version.json answers 200" "$(status /version.json)" "200"
+check "/version.json must be revalidated" "$(header Cache-Control)" "no-cache"
+if body_has '"version":"' && body_has '"commit":"'; then
+  pass "/version.json reports the version and the commit of the web app"
+else
+  fail "/version.json reports the version and the commit of the web app (got '$(head -c 200 "$work/body")')"
+fi
+
 for path in /assets/missing.js /missing.png; do
   check "$path answers 404" "$(status "$path")" "404"
   if is_entry_page; then fail "$path is not the entry page"; else pass "$path is not the entry page"; fi

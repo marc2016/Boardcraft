@@ -153,6 +153,7 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
@@ -192,6 +193,18 @@ export class BoardSync implements ChangeListener {
     return this.outbox.length === 0 && this.dirty.size === 0
   }
 
+  /** Calls back whenever `settled` may have changed; returns the unsubscribe. */
+  onSettledChange(listener: () => void): () => void {
+    this.settledListeners.add(listener)
+    return () => this.settledListeners.delete(listener)
+  }
+
+  private reportSettled() {
+    for (const listener of [...this.settledListeners]) {
+      listener()
+    }
+  }
+
   /**
    * Sends a command for the board's timer. It is not kept for later: a pause
    * played after a lost connection would be wrong, so it is dropped with a word.
@@ -222,6 +235,7 @@ export class BoardSync implements ChangeListener {
   changed(id: string, restore: boolean) {
     this.dirty.set(id, restore || this.dirty.get(id) === true)
     this.sendTimer ??= setTimeout(() => this.flush(), SEND_EVERY)
+    this.reportSettled()
   }
 
   committed() {
@@ -326,6 +340,7 @@ export class BoardSync implements ChangeListener {
     }
   }
 
+  /** Called after the entry has left the outbox. */
   private settle(entry: OutboxEntry) {
     if (entry.reaction !== undefined) {
       const known = this.pendingReactions.get(entry.reaction)
@@ -346,6 +361,7 @@ export class BoardSync implements ChangeListener {
         this.pending.set(id, left)
       }
     }
+    this.reportSettled()
   }
 
   private ping() {

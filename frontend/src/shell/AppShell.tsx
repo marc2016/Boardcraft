@@ -26,7 +26,7 @@ export default function AppShell({ children }: { children?: ReactNode }) {
       {narrow ? (
         <NarrowNavigation />
       ) : (
-        <aside className="surface sticky top-4 flex h-[calc(100svh-2rem)] w-60 shrink-0 flex-col p-3">
+        <aside className="surface sticky top-[calc(1rem+var(--update-notice-height))] flex h-[calc(100svh-2rem-var(--update-notice-height))] w-60 shrink-0 flex-col p-3">
           <Sidebar />
         </aside>
       )}
