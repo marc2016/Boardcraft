@@ -207,6 +207,36 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void aLockIsStoredPassedOnAndKeptInTemplates() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Agenda");
+        String note = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        Socket second = ada.socket(board);
+        first.next("init");
+        second.next("init");
+        first.put(Map.of("id", note, "type", "note", "z", 1, "data", Map.of("x", 0, "y", 0, "w", 160, "h", 160,
+                "color", "yellow", "text", "Agenda", "locked", true)));
+        first.next("elements");
+        String passedOn = second.next("elements");
+        assertThat(JsonPath.<Boolean>read(passedOn, "$.elements[0].data.locked")).isTrue();
+        first.close();
+        second.close();
+
+        String locked = "$.elements[?(@.id == '" + note + "')].data.locked";
+        assertThat(JsonPath.<List<Boolean>>read(ada.socket(board).next("init"), locked)).containsExactly(true);
+        String template = ada.post("/api/templates", Map.of("boardId", board, "name", "Agenda")).read("$.id");
+        String fromTemplate = ada.post("/api/templates/" + template + "/boards", Map.of()).read("$.id");
+        assertThat(JsonPath.<List<Boolean>>read(ada.socket(fromTemplate).next("init"), locked)).containsExactly(true);
+
+        Socket again = ada.socket(board);
+        again.put(note(note, 1, "Agenda"));
+        again.next("elements");
+        again.close();
+        assertThat(JsonPath.<List<Object>>read(ada.socket(board).next("init"), locked)).isEmpty();
+    }
+
+    @Test
     void aShapeKeepsItsColourAndTheOpacityOfItsBackground() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Areas");
@@ -364,6 +394,36 @@ class WhiteboardTests extends IntegrationTest {
         assertThat(gracesTab.next("pong")).isNotNull();
 
         assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void viewsArePassedOnAndFollowingIsToldToTheOneFollowed() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "viewer");
+        Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
+        Socket gracesTab = grace.socket(board);
+        String gracesId = JsonPath.read(gracesTab.next("init"), "$.you.id");
+        adasTab.next("joined");
+
+        adasTab.send("view", Map.of("x", 10.5, "y", -20, "w", 1440, "h", 900));
+        String view = gracesTab.next("view");
+        assertThat(JsonPath.<String>read(view, "$.id")).isEqualTo(adasId);
+        assertThat(JsonPath.<Double>read(view, "$.x")).isEqualTo(10.5);
+        assertThat(JsonPath.<Double>read(view, "$.w")).isEqualTo(1440.0);
+        assertThat(adasTab.receives("view", A_MOMENT)).isFalse();
+
+        // Nonsense is dropped.
+        adasTab.send("view", Map.of("x", 0, "y", 0, "w", -1, "h", 900));
+        assertThat(gracesTab.receives("view", A_MOMENT)).isFalse();
+
+        gracesTab.send("follow", Map.of("id", adasId, "on", true));
+        String followed = adasTab.next("followed");
+        assertThat(JsonPath.<String>read(followed, "$.by")).isEqualTo(gracesId);
+        assertThat(JsonPath.<Boolean>read(followed, "$.on")).isTrue();
+        gracesTab.send("follow", Map.of("id", "somebody else", "on", true));
+        assertThat(adasTab.receives("followed", A_MOMENT)).isFalse();
     }
 
     @Test

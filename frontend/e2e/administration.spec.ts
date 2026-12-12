@@ -35,6 +35,45 @@ test.describe('accounts in the administration', () => {
     ])
   })
 
+  test('shows the log of what administrators did, newest first', async ({
+    page,
+  }) => {
+    await mockAdministration(page)
+    await page.goto('/admin')
+    const log = page
+      .getByRole('region', { name: 'Log' })
+      .getByRole('list', { name: 'Log entries' })
+    await expect(log.getByRole('listitem')).toHaveText([
+      /Ada Lovelace \(ada@example.com\) deleted Grace Hopper \(grace@example.com\) and took over 2 boards/,
+      /Ada Lovelace \(ada@example.com\) closed registration/,
+    ])
+  })
+
+  test('sets the size of new sticky notes within the grid', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+    const size = page.getByRole('spinbutton', {
+      name: 'Size of new sticky notes',
+    })
+    const save = page
+      .getByRole('region', { name: 'Sticky notes' })
+      .getByRole('button', { name: 'Save' })
+    await expect(size).toHaveValue('144')
+    await expect(save).toBeDisabled()
+
+    await size.fill('100')
+    await expect(save).toBeDisabled()
+    await size.fill('120')
+    await save.click()
+
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Saved' }),
+    ).toBeVisible()
+    expect(changes).toContain('PUT settings {"noteSize":120}')
+  })
+
   test('disables an account and enables it again', async ({ page }) => {
     const { changes } = await mockAdministration(page)
     await page.goto('/admin')

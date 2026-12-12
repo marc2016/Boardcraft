@@ -19,15 +19,18 @@ import {
   newText,
   placedAt,
   placeGlyph,
+  placeInbox,
   placeParking,
   placeTimer,
   placeNote,
   placeTodo,
   placeShape,
+  unlocked,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { Bin } from './Bin'
 import { BIN_FINGER_REACH, onBin } from './binArea'
+import { settleStacks, stackPlaces } from './stacks'
 import {
   dockableSelection,
   DOCK_REACH,
@@ -64,16 +67,32 @@ import {
   moved,
   resized,
   union,
+  centerOf,
+  cornersOf,
+  frameOf,
+  intoFrame,
+  outOfFrame,
+  rotationOf,
+  turned,
+  withRotation,
   type Box,
   type Point,
   type Scene,
 } from './geometry'
+import {
+  canRotate,
+  pivotOf,
+  snappedAngle,
+  turnedAround,
+  turning,
+} from './rotation'
 import {
   isEditable,
   inOrder,
   isAttachable,
   MIN_SIZE,
   newId,
+  INK_COLORS,
   PEN_WIDTHS,
   PERSON_COLORS,
   SIDES,
@@ -84,6 +103,7 @@ import {
   type LineEnd,
   type PenElement,
   type Side,
+  isLocked,
 } from './model'
 import { topicColor, type Forest } from './mindmap'
 import {
@@ -98,9 +118,13 @@ import {
 import { controlAt, topicControls, type TopicControl } from './mindmapControls'
 import { BranchLines, TopicControls } from './MindMapLayer'
 import { BIN_EXIT_MS, Motion, type Leaving } from './motion'
+import { InboxOverlays } from './InboxOverlays'
 import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { TimerControls } from './TimerControls'
+import { LockBadges } from './LockBadges'
+import { CommentBadges } from './CommentBadges'
+import { VideoPlayers } from './VideoPlayers'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -115,6 +139,14 @@ import {
   type SnapTarget,
 } from './snapping'
 import { togglesSelection } from './platform'
+import {
+  collapsedTo,
+  membersOf,
+  openGroup,
+  pickFor,
+  withGroups,
+} from './groups'
+import { fingersOnlyMove, PALM_GRACE, storedPressure } from './stylus'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 import { entryBoxAt, todoFocusAt } from './todo'
@@ -122,6 +154,17 @@ import { TodoEditor } from './TodoEditor'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 type Handle = (typeof HANDLES)[number]
+const CORNERS: readonly Handle[] = ['nw', 'ne', 'se', 'sw']
+const OPPOSITE_HANDLE: Record<Handle, Handle> = {
+  nw: 'se',
+  n: 's',
+  ne: 'sw',
+  e: 'w',
+  se: 'nw',
+  s: 'n',
+  sw: 'ne',
+  w: 'e',
+}
 
 /** How close, in pixels of the screen, the pointer has to be to something to hit it. */
 const HANDLE_REACH = 9
@@ -160,21 +203,40 @@ type Gesture =
       startBox: Box | null
       /** The elements it can snap to, found when the drag begins. */
       targets: SnapTarget[]
-      /** Pressed without dragging on one of several selected elements: only it stays selected. */
-      collapse: string | null
+      /** Pressed without dragging on one of several selected elements: only it (or its group) stays selected. */
+      collapse: readonly string[] | null
     }
   | {
       kind: 'resize'
       handle: Handle
       from: Box
+      /** A single turned element resizes in its own frame, not in the bounds. */
+      turned: BoardElement | null
       /** How far the handle lay from where it was pressed, on the board: a finger seldom hits it exactly. */
       grab: Point
       originals: BoardElement[]
       started: boolean
       targets: SnapTarget[]
     }
+  | {
+      kind: 'rotate'
+      /** What turns, as it was when the press began: the selection and the ink of its notes. */
+      originals: BoardElement[]
+      pivot: Point
+      /** The angle of the pointer around the pivot when pressed, in degrees. */
+      startAngle: number
+      /** The angle of a single turned element when pressed: steps and snapping count from upright. */
+      base: number
+      started: boolean
+    }
   | { kind: 'end'; id: string; which: 'from' | 'to'; started: boolean }
-  | { kind: 'marquee'; start: Point; base: readonly string[] }
+  | {
+      kind: 'marquee'
+      start: Point
+      base: readonly string[]
+      /** The locked element the press began on: it stays selected until the pointer moves away. */
+      locked?: string
+    }
   | {
       kind: 'shape'
       startScreen: Point
@@ -200,6 +262,20 @@ const NONE: ReadonlySet<string> = new Set()
 /** Whether a topic is shown as the centre of its map. */
 function isCentre(element: BoardElement, forest: Forest): boolean {
   return forest.get(element.id)?.depth === 0
+}
+
+/** After a single sticky note was resized, new notes on this device take its size. */
+function rememberNoteSize(
+  store: BoardStore,
+  originals: readonly BoardElement[],
+) {
+  if (originals.length !== 1 || originals[0].type !== 'note') {
+    return
+  }
+  const note = store.get(originals[0].id)
+  if (note?.type === 'note') {
+    store.rememberNoteSize({ w: note.data.w, h: note.data.h })
+  }
 }
 
 function distance(a: Point, b: Point): number {
@@ -283,17 +359,69 @@ function selectionOf(store: BoardStore) {
   const single = selected.length === 1 ? selected[0] : null
   const box = union(selected.map((element) => boundsOf(element, store.scene)))
   const line = single?.type === 'line' ? single : null
+  // A single turned element shows its frame and handles turned with it.
+  const turned = single !== null && rotationOf(single) !== 0 ? single : null
   // A topic of a mind map takes the size of its text: it has no handles.
   const handles: readonly Handle[] =
     line !== null ||
     box === null ||
     !store.canEdit ||
-    selected.some((element) => element.type === 'topic')
+    selected.some((element) => element.type === 'topic' || isLocked(element))
       ? []
       : single?.type === 'text'
         ? ['e', 'w']
-        : HANDLES
-  return { selected, box, line, handles }
+        : turned === null &&
+            selected.some((element) => rotationOf(element) !== 0)
+          ? // Among others, a turned element only grows evenly.
+            CORNERS
+          : HANDLES
+  const rotates = line === null && box !== null && canRotate(store)
+  return { selected, box, line, handles, turned, rotates }
+}
+
+/** Where a handle of the selection lies on the screen: on the turned frame of a single turned element. */
+function handleOnScreen(
+  store: BoardStore,
+  selection: ReturnType<typeof selectionOf>,
+  handle: Handle,
+): Point {
+  if (selection.turned !== null) {
+    const frame = frameOf(selection.turned, store.scene)
+    return store.toScreen(
+      outOfFrame(selection.turned, handlePoint(frame, handle), store.scene),
+    )
+  }
+  const box = store.boxToScreen(selection.box!)
+  return handlePoint(
+    { x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 },
+    handle,
+  )
+}
+
+/** How far the rotation handle lies beyond the top right corner of the selection, in pixels. */
+const ROTATE_HANDLE_OFFSET = 22
+
+/** Where the rotation handle lies on the screen: beyond the top right corner, out along its diagonal. */
+function rotateHandleOnScreen(
+  store: BoardStore,
+  selection: ReturnType<typeof selectionOf>,
+): Point {
+  const corner = handleOnScreen(store, selection, 'ne')
+  const degrees = selection.turned !== null ? rotationOf(selection.turned) : 0
+  const out = turned(
+    { x: Math.SQRT1_2, y: -Math.SQRT1_2 },
+    { x: 0, y: 0 },
+    degrees,
+  )
+  return {
+    x: corner.x + out.x * ROTATE_HANDLE_OFFSET,
+    y: corner.y + out.y * ROTATE_HANDLE_OFFSET,
+  }
+}
+
+/** The angle of a point around a centre, in degrees clockwise from the right. */
+function angleAround(center: Point, point: Point): number {
+  return (Math.atan2(point.y - center.y, point.x - center.x) * 180) / Math.PI
 }
 
 function Background({ store }: { store: BoardStore }) {
@@ -389,9 +517,20 @@ function LeavingView({
 export function Canvas() {
   const { store, sync } = useBoard()
   const surface = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
+  /** The stylus that touches the board, if one does. */
+  const stylusDown = useRef<number | null>(null)
+  /** When the stylus last lifted, in the time of `performance.now()`. */
+  const stylusUpAt = useRef(-Infinity)
+  /** Fingers taken for the hand that holds the stylus: they do nothing until they lift. */
+  const palms = useRef(new Set<number>())
+  /** Where a stylus held above the board with the pen tool will land, on the board. */
+  const [stylusHover, setStylusHover] = useState<Point | null>(null)
+  /** A pinch on a Mac trackpad in Safari: the zoom when it began. */
+  const trackpadPinch = useRef<{ zoom: number } | null>(null)
   const [marquee, setMarquee] = useState<Box | null>(null)
   /** The guide lines of what snaps to other elements in the current gesture. */
   const [guides, setGuides] = useState<readonly Guide[]>([])
@@ -450,7 +589,7 @@ export function Canvas() {
   const lastTap = useRef<{ id: string; time: number; at: Point } | null>(null)
   /** When a finger last left the board: a double click the browser makes of two taps comes after. */
   const lastTouchUp = useRef(-Infinity)
-  /** Whether the last pointer on the board was a finger: topics then show buttons to add topics. */
+  /** Whether the last pointer on the board was a finger: the buttons to add topics are then large enough for it. */
   const [touchUsed, setTouchUsed] = useState(false)
 
   const { x, y, zoom } = store.view
@@ -590,7 +729,7 @@ export function Canvas() {
     return element === undefined ? undefined : motion.displayed(element)
   }
 
-  /** The fold buttons, and on touch screens the buttons to add topics, as they are drawn now. */
+  /** The fold buttons and the buttons to add topics, as they are drawn now. */
   function controlsNow(forest: Forest = store.forest()): TopicControl[] {
     if (store.tool !== 'select') {
       return []
@@ -624,7 +763,7 @@ export function Canvas() {
     if (control.kind === 'fold') {
       toggleFold(store, control.topic)
     } else if (control.kind === 'child') {
-      addChild(store, control.topic)
+      addChild(store, control.topic, control.side)
     } else {
       addSibling(store, control.topic)
     }
@@ -756,7 +895,7 @@ export function Canvas() {
     setGhost(
       copyOf !== null && source !== undefined && isAttachable(source)
         ? placedAt(
-            connectedBlank(source, 0, store.noteColor),
+            connectedBlank(source, 0, store.noteColor, store.newNoteSize()),
             copyOf.side,
             point,
             store,
@@ -767,6 +906,16 @@ export function Canvas() {
   }
 
   /** Remembers the note, shape or text under a mouse or a pen, so that its markers are shown. */
+  /** Shows where a stylus held above the board will land, while the pen tool is chosen. */
+  function showStylusHover(event: ReactPointerEvent, point: Point) {
+    const above =
+      event.pointerType === 'pen' &&
+      event.buttons === 0 &&
+      store.tool === 'pen' &&
+      store.canEdit
+    setStylusHover(above ? point : null)
+  }
+
   function unhover() {
     setHovered(null)
     setHoveredMarker(null)
@@ -837,6 +986,9 @@ export function Canvas() {
       const dx = event.deltaX * unit
       const dy = event.deltaY * unit
       if (event.ctrlKey || event.metaKey) {
+        if (trackpadPinch.current !== null) {
+          return
+        }
         const rect = element.getBoundingClientRect()
         store.zoomAt(
           { x: event.clientX - rect.left, y: event.clientY - rect.top },
@@ -852,15 +1004,75 @@ export function Canvas() {
     return () => element.removeEventListener('wheel', onWheel)
   }, [store])
 
-  // Safari zooms the page with two fingers even where touch-action forbids it, through its own gesture events.
+  // Safari starts a text selection on a press despite select-none, on the text drawn on the board and on the layers
+  // above it, and shows it until the drag is over. The board never selects text: only the editors may.
+  useEffect(() => {
+    const element = root.current!
+    const stop = (event: Event) => {
+      if (!isTyping(event.target)) {
+        event.preventDefault()
+      }
+    }
+    element.addEventListener('selectstart', stop)
+    return () => element.removeEventListener('selectstart', stop)
+  }, [])
+
+  // iPadOS takes an Apple Pencil's touches for itself where it can: for handwriting
+  // (Scribble), or as a double tap. Safari then swallows the stylus's pointerdown or
+  // cancels its pointer, and a stroke is lost. Cancelling the stylus's own touch events
+  // keeps them for the board; fingers and controls on the board are left alone.
   useEffect(() => {
     const element = surface.current!
-    const stop = (event: Event) => event.preventDefault()
-    const kinds = ['gesturestart', 'gesturechange', 'gestureend']
-    kinds.forEach((kind) => element.addEventListener(kind, stop))
-    return () =>
-      kinds.forEach((kind) => element.removeEventListener(kind, stop))
+    const keep = (event: TouchEvent) => {
+      const stylus = [...event.changedTouches].some(
+        (touch) =>
+          (touch as Touch & { touchType?: string }).touchType === 'stylus',
+      )
+      if (stylus && !isControl(event.target)) {
+        event.preventDefault()
+      }
+    }
+    element.addEventListener('touchstart', keep, { passive: false })
+    element.addEventListener('touchmove', keep, { passive: false })
+    return () => {
+      element.removeEventListener('touchstart', keep)
+      element.removeEventListener('touchmove', keep)
+    }
   }, [])
+
+  // Safari zooms the page with two fingers even where touch-action forbids it, through its own
+  // gesture events, so they are always cancelled. A pinch on a Mac trackpad comes only as these
+  // events in Safari (other browsers send it as a wheel with Ctrl), so they zoom the board at the
+  // fingers. On touch screens the fingers' pointers zoom it already, and the events are ignored.
+  useEffect(() => {
+    const element = surface.current!
+    type Gesture = Event & { scale: number; clientX: number; clientY: number }
+    const onGesture = (event: Event) => {
+      event.preventDefault()
+      const { scale, clientX, clientY } = event as Gesture
+      if (event.type === 'gestureend') {
+        trackpadPinch.current = null
+        return
+      }
+      if (touches.current.size > 0 || typeof scale !== 'number') {
+        return
+      }
+      if (event.type === 'gesturestart' || trackpadPinch.current === null) {
+        trackpadPinch.current = { zoom: store.view.zoom / (scale || 1) }
+      }
+      if (event.type === 'gesturechange') {
+        const rect = element.getBoundingClientRect()
+        store.zoomAt(
+          { x: clientX - rect.left, y: clientY - rect.top },
+          trackpadPinch.current.zoom * scale,
+        )
+      }
+    }
+    const kinds = ['gesturestart', 'gesturechange', 'gestureend']
+    kinds.forEach((kind) => element.addEventListener(kind, onGesture))
+    return () =>
+      kinds.forEach((kind) => element.removeEventListener(kind, onGesture))
+  }, [store])
 
   // Holding the space bar turns the pointer into the move tool.
   useEffect(() => {
@@ -909,8 +1121,10 @@ export function Canvas() {
       timer: setTimeout(() => {
         longPress.current = null
         const current = gesture.current
-        const onElement = current?.kind === 'move' && current.originals === null
-        const onBoard = current?.kind === 'marquee'
+        const onElement =
+          (current?.kind === 'move' && current.originals === null) ||
+          (current?.kind === 'marquee' && current.locked !== undefined)
+        const onBoard = current?.kind === 'marquee' && !onElement
         if (!onElement && !onBoard) {
           return
         }
@@ -962,7 +1176,7 @@ export function Canvas() {
       return
     }
     if (!store.selection.includes(hit.id)) {
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
     }
     store.openMenu({ x: event.clientX, y: event.clientY })
   }
@@ -974,7 +1188,7 @@ export function Canvas() {
   ): Gesture {
     const finger = event.pointerType === 'touch'
     const reach = finger ? FINGER_REACH : HANDLE_REACH
-    if (selection.line !== null && store.canEdit) {
+    if (selection.line !== null && store.canEdit && !isLocked(selection.line)) {
       const ends = lineEnds(selection.line, store.scene)
       for (const which of ['to', 'from'] as const) {
         const end = store.toScreen(ends[which === 'from' ? 0 : 1])
@@ -987,13 +1201,30 @@ export function Canvas() {
       ? markerUnder(screen, finger ? FINGER_REACH : MARKER_REACH)
       : undefined
     if (selection.box !== null) {
-      const box = store.boxToScreen(selection.box)
       // The nearest handle wins, so that a finger on a small selection still gets the one it means.
       let nearest: { handle: Handle; distance: number } | null = null
       for (const handle of selection.handles) {
-        const away = distance(screen, handlePoint(box, handle))
+        const away = distance(screen, handleOnScreen(store, selection, handle))
         if (away <= reach && (nearest === null || away < nearest.distance)) {
           nearest = { handle, distance: away }
+        }
+      }
+      if (selection.rotates) {
+        const away = distance(screen, rotateHandleOnScreen(store, selection))
+        const pivot = pivotOf(selection.selected, store.scene)
+        if (
+          pivot !== null &&
+          away <= reach &&
+          (nearest === null || away < nearest.distance)
+        ) {
+          return {
+            kind: 'rotate',
+            originals: turning(store),
+            pivot,
+            startAngle: angleAround(pivot, point),
+            base: selection.turned !== null ? rotationOf(selection.turned) : 0,
+            started: false,
+          }
         }
       }
       const markerCloser =
@@ -1006,13 +1237,23 @@ export function Canvas() {
           ),
         ) < nearest.distance
       if (nearest !== null && !markerCloser) {
+        // A turned element is resized in its own frame: the press is taken there too.
+        const from =
+          selection.turned !== null
+            ? frameOf(selection.turned, store.scene)
+            : selection.box
+        const pressed =
+          selection.turned !== null
+            ? intoFrame(selection.turned, point, store.scene)
+            : point
         return {
           kind: 'resize',
           handle: nearest.handle,
-          from: selection.box,
+          from,
+          turned: selection.turned,
           grab: {
-            x: handlePoint(selection.box, nearest.handle).x - point.x,
-            y: handlePoint(selection.box, nearest.handle).y - point.y,
+            x: handlePoint(from, nearest.handle).x - pressed.x,
+            y: handlePoint(from, nearest.handle).y - pressed.y,
           },
           originals: selection.selected,
           started: false,
@@ -1049,19 +1290,23 @@ export function Canvas() {
       store.select(base)
       return { kind: 'marquee', start: point, base }
     }
+    if (!adding && isLocked(hit)) {
+      // A click selects a locked element; a drag from it selects around it, as on the empty board.
+      store.select(pickFor(store, hit.id, false))
+      return { kind: 'marquee', start: point, base: [], locked: hit.id }
+    }
     if (adding) {
-      store.select(
-        store.selection.includes(hit.id)
-          ? store.selection.filter((id) => id !== hit.id)
-          : [...store.selection, hit.id],
-      )
+      // A group comes and goes as a whole, unless it is open.
+      store.select(pickFor(store, hit.id, true))
       return { kind: 'none' }
     }
-    let collapse: string | null = strokeOfSelectedNote
+    let collapse: readonly string[] | null =
+      strokeOfSelectedNote !== null ? [strokeOfSelectedNote] : null
     if (!store.selection.includes(hit.id)) {
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
     } else if (store.selection.length > 1) {
-      collapse = hit.id
+      // A second click on a selected group opens it at the element.
+      collapse = collapsedTo(store, hit.id)
     }
     if (!store.canEdit && strokeOfSelectedNote !== null) {
       store.select([strokeOfSelectedNote])
@@ -1079,10 +1324,68 @@ export function Canvas() {
       : { kind: 'none' }
   }
 
+  /**
+   * Whether a pointer is the hand that holds the stylus: a finger that touches the
+   * board while the stylus does, or shortly after it lifted. A stylus that touches
+   * the board stops what fingers were doing, and they are ignored until they lift.
+   */
+  function rejectPalm(event: ReactPointerEvent): boolean {
+    if (event.pointerType === 'touch') {
+      if (
+        stylusDown.current !== null ||
+        performance.now() - stylusUpAt.current < PALM_GRACE
+      ) {
+        palms.current.add(event.pointerId)
+        return true
+      }
+      return false
+    }
+    if (event.pointerType !== 'pen') {
+      return false
+    }
+    store.setStylus({ seen: true })
+    stylusDown.current = event.pointerId
+    setStylusHover(null)
+    if (touches.current.size > 0) {
+      for (const id of touches.current.keys()) {
+        palms.current.add(id)
+      }
+      touches.current.clear()
+      clearLongPress()
+      if (pinch.current !== null || gesture.current !== null) {
+        pinch.current = null
+        gesture.current = null
+        store.cancel()
+        setMarquee(null)
+        setLifted(NONE)
+        setBinShown(false)
+        setOverBin(false)
+        setGuides([])
+        clearTarget()
+        store.setBusy(false)
+      }
+    }
+    return false
+  }
+
+  /** Forgets a pointer that lifted: a stylus starts the time in which fingers are still a palm. */
+  function liftPalm(event: ReactPointerEvent): boolean {
+    if (event.pointerId === stylusDown.current) {
+      stylusDown.current = null
+      stylusUpAt.current = performance.now()
+    }
+    return palms.current.delete(event.pointerId)
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (rejectPalm(event)) {
+      return
+    }
     // Whatever was being typed is finished before anything else happens.
     surface.current!.focus({ preventScroll: true })
     store.stopEditing()
+    // A selection left from before, also outside the board, would only flicker while the pointer moves.
+    window.getSelection()?.removeAllRanges()
     // The pointer takes over from the keys.
     store.setKeyboardFocus(null)
     const screen = at(event)
@@ -1113,7 +1416,13 @@ export function Canvas() {
       return
     }
     surface.current!.setPointerCapture(event.pointerId)
-    if (event.button === 1 || spaceHeld || store.tool === 'hand') {
+    if (
+      event.button === 1 ||
+      spaceHeld ||
+      store.tool === 'hand' ||
+      // Once a stylus draws, one finger only moves the view.
+      (event.pointerType === 'touch' && fingersOnlyMove(store.stylus))
+    ) {
       gesture.current = { kind: 'pan', last: screen }
     } else if (event.button !== 0) {
       return
@@ -1141,6 +1450,7 @@ export function Canvas() {
         case 'icon':
         case 'mindmap':
         case 'parking':
+        case 'inbox':
         case 'timer':
         case 'todo':
           gesture.current = { kind: 'click', startScreen: screen }
@@ -1155,6 +1465,7 @@ export function Canvas() {
           }
           break
         case 'pen': {
+          const highlight = store.penStyle.width === 'highlighter'
           const element: PenElement = {
             id: newId(),
             type: 'pen',
@@ -1164,9 +1475,10 @@ export function Canvas() {
               points: [round(point.x), round(point.y)],
               color: store.penStyle.color,
               width: PEN_WIDTHS[store.penStyle.width],
-              ...(store.penStyle.width === 'highlighter' && {
-                highlight: true,
-              }),
+              ...(highlight && { highlight: true }),
+              // A stylus's stroke follows how hard it is pressed; a highlighter keeps one width.
+              ...(event.pointerType === 'pen' &&
+                !highlight && { pressures: [storedPressure(event.pressure)] }),
             },
           }
           store.begin()
@@ -1200,9 +1512,14 @@ export function Canvas() {
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (palms.current.has(event.pointerId)) {
+      return
+    }
     const screen = at(event)
     const point = store.toBoard(screen)
+    showStylusHover(event, point)
     sync?.pointerAt(point)
+    store.pointerOnBoard(point)
     if (
       longPress.current !== null &&
       distance(screen, longPress.current.at) >= DRAG_THRESHOLD
@@ -1247,7 +1564,11 @@ export function Canvas() {
             return
           }
           // The ink of a moved note goes with the note, not on its own.
-          current.originals = withoutCarried(store.selected(), store.scene)
+          // Locked elements of the selection stay where they are.
+          current.originals = withoutCarried(
+            unlocked(store.selected()),
+            store.scene,
+          )
           // A branch of a mind map goes where it is dropped; only a centre snaps.
           const branchMoves = current.originals.some(
             (element) =>
@@ -1305,10 +1626,43 @@ export function Canvas() {
       case 'resize': {
         if (!current.started) {
           current.started = true
-          current.targets = targetsApartFrom(
-            current.originals.map((element) => element.id),
-          )
+          current.targets =
+            current.turned !== null
+              ? []
+              : targetsApartFrom(current.originals.map((element) => element.id))
           store.begin()
+        }
+        if (current.turned !== null) {
+          // In the element's own frame, without snapping; the handle across stays where it is on the board.
+          const original = current.turned
+          const local = intoFrame(original, point, store.scene)
+          const free = dragged(current.from, current.handle, {
+            x: local.x + current.grab.x,
+            y: local.y + current.grab.y,
+          })
+          const to =
+            original.type === 'image'
+              ? inProportion(current.from, current.handle, free)
+              : free
+          const upright = grownToFitText(
+            resized(withRotation(original, 0), current.from, to, store.scene),
+          )
+          const degrees = rotationOf(original)
+          const across = handlePoint(
+            current.from,
+            OPPOSITE_HANDLE[current.handle],
+          )
+          const oldCenter = centerOf(current.from)
+          const newCenter = centerOf(frameOf(upright, store.scene))
+          const before = turned(across, oldCenter, degrees)
+          const after = turned(across, newCenter, degrees)
+          store.set(
+            withRotation(
+              moved(upright, before.x - after.x, before.y - after.y),
+              degrees,
+            ),
+          )
+          break
         }
         const snapped = snappedHandle(
           current.from,
@@ -1320,9 +1674,11 @@ export function Canvas() {
         setGuides(snapped.guides)
         const free = dragged(current.from, current.handle, snapped.point)
         // A single image keeps its proportions at a corner; at a side it stretches.
+        // A selection with a turned element always keeps them.
         const to =
-          current.originals.length === 1 &&
-          current.originals[0].type === 'image'
+          (current.originals.length === 1 &&
+            current.originals[0].type === 'image') ||
+          current.originals.some((element) => rotationOf(element) !== 0)
             ? inProportion(current.from, current.handle, free)
             : free
         // The ink of a note resized on its own stays where it is, so that the note gives more
@@ -1337,6 +1693,20 @@ export function Canvas() {
           } else {
             setCarrying(store, next)
           }
+        }
+        break
+      }
+      case 'rotate': {
+        if (!current.started) {
+          current.started = true
+          store.begin()
+        }
+        const free = angleAround(current.pivot, point) - current.startAngle
+        // Steps and snapping count from upright for a single element, from where it was for several.
+        const delta =
+          snappedAngle(current.base + free, event.shiftKey) - current.base
+        for (const original of current.originals) {
+          store.set(turnedAround(original, current.pivot, delta, store.scene))
         }
         break
       }
@@ -1360,18 +1730,28 @@ export function Canvas() {
         break
       }
       case 'marquee': {
+        if (current.locked !== undefined) {
+          if (
+            distance(screen, store.toScreen(current.start)) < DRAG_THRESHOLD
+          ) {
+            return
+          }
+          current.locked = undefined
+        }
         const box = boxFrom(current.start, point)
         setMarquee(box)
-        // The ink of a note comes along with the note; it is not selected on its own.
+        // The ink of a note comes along with the note; it is not selected on its own. Locked elements stay out.
         const inside = store
           .all()
           .filter(
             (element) =>
               !isInk(element, store.scene) &&
+              !isLocked(element) &&
               intersects(boundsOf(element, store.scene), box),
           )
           .map((element) => element.id)
-        store.select([...new Set([...current.base, ...inside])])
+        // Whatever the frame touches of a group brings the whole group.
+        store.select(withGroups(store, [...current.base, ...inside]))
         break
       }
       case 'shape': {
@@ -1406,19 +1786,34 @@ export function Canvas() {
         break
       }
       case 'pen': {
-        const { points } = current.element.data
-        const last = { x: points.at(-2)!, y: points.at(-1)! }
-        if (
-          points.length >= MAX_PEN_POINTS * 2 ||
-          distance(point, last) * store.view.zoom < 1.5
-        ) {
+        // All the points the browser saw since the last event, so that a fast stroke keeps its shape.
+        const steps = event.nativeEvent.getCoalescedEvents?.() ?? []
+        const points = [...current.element.data.points]
+        const pressures =
+          current.element.data.pressures !== undefined
+            ? [...current.element.data.pressures]
+            : undefined
+        for (const step of steps.length > 0 ? steps : [event.nativeEvent]) {
+          const next = store.toBoard(at(step))
+          const last = { x: points.at(-2)!, y: points.at(-1)! }
+          if (
+            points.length >= MAX_PEN_POINTS * 2 ||
+            distance(next, last) * store.view.zoom < 1.5
+          ) {
+            continue
+          }
+          points.push(round(next.x), round(next.y))
+          pressures?.push(storedPressure(step.pressure))
+        }
+        if (points.length === current.element.data.points.length) {
           return
         }
         current.element = {
           ...current.element,
           data: {
             ...current.element.data,
-            points: [...points, round(point.x), round(point.y)],
+            points,
+            ...(pressures !== undefined && { pressures }),
           },
         }
         store.set(current.element)
@@ -1454,6 +1849,9 @@ export function Canvas() {
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (liftPalm(event)) {
+      return
+    }
     clearLongPress()
     touches.current.delete(event.pointerId)
     if (pinch.current !== null) {
@@ -1488,6 +1886,12 @@ export function Canvas() {
             lastTap.current = null
             break
           }
+          // Notes let go on a note are piled on it; notes pulled off a stack leave it.
+          settleStacks(
+            store,
+            current.originals.map((element) => element.id),
+            point,
+          )
           // A stroke moved on its own belongs to the note it now lies in, or to none.
           settleStrokes(store, strokeIds(current.originals))
           // A branch dragged alone is hung where it was let go; every moved map is laid out again.
@@ -1512,10 +1916,20 @@ export function Canvas() {
         } else if (finger && doubleTapped(screen, point)) {
           break
         } else if (current.collapse !== null) {
-          store.select([current.collapse])
+          store.select(current.collapse)
         }
         break
       case 'resize':
+        if (current.started) {
+          store.commit()
+          rememberNoteSize(store, current.originals)
+        }
+        break
+      case 'rotate':
+        if (current.started) {
+          store.commit()
+        }
+        break
       case 'end':
         if (current.started) {
           store.commit()
@@ -1595,6 +2009,8 @@ export function Canvas() {
             placeTimer(store, point, snap)
           } else if (store.tool === 'parking') {
             placeParking(store, point, snap)
+          } else if (store.tool === 'inbox') {
+            placeInbox(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -1658,6 +2074,15 @@ export function Canvas() {
   }
 
   function onPointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    if (liftPalm(event)) {
+      return
+    }
+    // Safari cancels a stylus when iPadOS takes its touch for itself, such as for
+    // handwriting: what was drawn by then stays, as if the stylus had lifted.
+    if (event.pointerType === 'pen' && gesture.current?.kind === 'pen') {
+      onPointerUp(event)
+      return
+    }
     clearLongPress()
     touches.current.delete(event.pointerId)
     if (touches.current.size < 2) {
@@ -1709,6 +2134,19 @@ export function Canvas() {
           : 'crosshair'
   const selectionBox =
     selection.box !== null ? store.boxToScreen(selection.box) : null
+  // The group a member was picked in shows where it ends.
+  const openedGroup = openGroup(store)
+  const openGroupBounds =
+    openedGroup === null
+      ? null
+      : union(
+          membersOf(store.all(), openedGroup).flatMap((id) => {
+            const member = store.get(id)
+            return member === undefined ? [] : [boundsOf(member, store.scene)]
+          }),
+        )
+  const openGroupBox =
+    openGroupBounds !== null ? store.boxToScreen(openGroupBounds) : null
   const targetElement = target !== null ? store.get(target) : undefined
   const keyboardFocus =
     store.keyboardFocus !== null ? store.get(store.keyboardFocus) : undefined
@@ -1730,6 +2168,7 @@ export function Canvas() {
     return element === undefined ? undefined : motion.displayed(element)
   }
   const leavingNow = motion.leavingElements()
+  const stacks = stackPlaces(store.all())
   // The ink of a note is drawn right above it, in its group; a stroke whose note is gone is free.
   const drawn: {
     element: BoardElement
@@ -1752,12 +2191,17 @@ export function Canvas() {
   })
 
   return (
-    <div className="absolute inset-0 overflow-hidden">
+    <div
+      ref={root}
+      className="paper absolute inset-0 overflow-hidden bg-background"
+    >
       {binShown && <Bin ref={bin} open={overBin} />}
       <div
         ref={surface}
         data-board-canvas=""
         data-tool={store.tool}
+        // Without videos, a video shows its picture and nothing that looks like it plays.
+        data-videos={store.videosEnabled ? undefined : 'off'}
         role="application"
         aria-label="Board"
         aria-describedby="board-canvas-description"
@@ -1772,6 +2216,7 @@ export function Canvas() {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerCancel}
         onPointerLeave={() => {
+          setStylusHover(null)
           if (gesture.current === null) {
             unhover()
           }
@@ -1782,7 +2227,19 @@ export function Canvas() {
         onBlur={() => setFocused(false)}
       >
         <LiveTimers.Provider value={store}>
-          <svg className="block size-full" aria-hidden="true">
+          <svg
+            className="block size-full"
+            aria-hidden="true"
+            style={
+              {
+                // The labels of lines lie on the colour of the board.
+                '--line-label-paper':
+                  store.background === 'plain'
+                    ? '#ffffff'
+                    : 'var(--background)',
+              } as CSSProperties
+            }
+          >
             <Background store={store} />
             <g transform={`translate(${x} ${y}) scale(${zoom})`}>
               {drawn.map(({ element, leaving, ink }) => {
@@ -1840,6 +2297,7 @@ export function Canvas() {
                       hideText={store.editing === element.id}
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
+                      stack={stacks.get(element.id)}
                       ink={
                         element.type === 'note' && ink.length > 0 ? (
                           <NoteInk note={element} idPrefix="ink-">
@@ -1863,6 +2321,24 @@ export function Canvas() {
             </g>
 
             {/* Everything below is drawn in pixels of the screen, so that it stays as fine as it is at any zoom. */}
+            {stylusHover !== null &&
+              (() => {
+                const tip = store.toScreen(stylusHover)
+                return (
+                  <circle
+                    data-slot="stylus-hover"
+                    cx={tip.x}
+                    cy={tip.y}
+                    r={Math.max(
+                      (PEN_WIDTHS[store.penStyle.width] * store.view.zoom) / 2,
+                      1.5,
+                    )}
+                    fill={INK_COLORS[store.penStyle.color].stroke}
+                    fillOpacity={0.5}
+                    pointerEvents="none"
+                  />
+                )
+              })()}
             {guides.map((guide, index) => {
               const a = store.toScreen({ x: guide.x1, y: guide.y1 })
               const b = store.toScreen({ x: guide.x2, y: guide.y2 })
@@ -1923,30 +2399,87 @@ export function Canvas() {
                   />
                 )
               })}
-            {selection.line === null && selectionBox !== null && (
+            {openGroupBox !== null && (
               <rect
+                data-slot="open-group"
+                x={openGroupBox.x - 8}
+                y={openGroupBox.y - 8}
+                width={openGroupBox.w + 16}
+                height={openGroupBox.h + 16}
+                rx={6}
+                fill="none"
+                className="stroke-primary/60"
+                strokeWidth={1}
+                strokeDasharray="4 4"
+              />
+            )}
+            {selection.turned !== null && (
+              <polygon
                 data-slot="selection-frame"
-                x={selectionBox.x - 3}
-                y={selectionBox.y - 3}
-                width={selectionBox.w + 6}
-                height={selectionBox.h + 6}
-                rx={3}
+                points={cornersOf(selection.turned, store.scene)
+                  .map((corner) => {
+                    const at = store.toScreen(corner)
+                    return `${at.x},${at.y}`
+                  })
+                  .join(' ')}
                 fill="none"
                 className="stroke-primary"
                 strokeWidth={1.5}
               />
             )}
+            {selection.line === null &&
+              selection.turned === null &&
+              selectionBox !== null && (
+                <rect
+                  data-slot="selection-frame"
+                  x={selectionBox.x - 3}
+                  y={selectionBox.y - 3}
+                  width={selectionBox.w + 6}
+                  height={selectionBox.h + 6}
+                  rx={3}
+                  fill="none"
+                  className="stroke-primary"
+                  strokeWidth={1.5}
+                />
+              )}
+            {selectionBox !== null &&
+              selection.rotates &&
+              !store.busy &&
+              (() => {
+                const corner = handleOnScreen(store, selection, 'ne')
+                const point = rotateHandleOnScreen(store, selection)
+                return (
+                  <g data-slot="rotate-handle" style={{ cursor: 'grab' }}>
+                    <line
+                      x1={corner.x}
+                      y1={corner.y}
+                      x2={point.x}
+                      y2={point.y}
+                      className="stroke-primary/60"
+                      strokeWidth={1}
+                    />
+                    <circle
+                      data-handle="rotate"
+                      cx={point.x}
+                      cy={point.y}
+                      r={6}
+                      fill="#ffffff"
+                      className="stroke-primary"
+                      strokeWidth={1.5}
+                    />
+                    <path
+                      d={`M ${point.x - 2.5} ${point.y + 1.5} A 3 3 0 1 1 ${point.x + 1.5} ${point.y + 2.6}`}
+                      fill="none"
+                      className="stroke-primary"
+                      strokeWidth={1.2}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )
+              })()}
             {selectionBox !== null &&
               selection.handles.map((handle) => {
-                const point = handlePoint(
-                  {
-                    x: selectionBox.x - 3,
-                    y: selectionBox.y - 3,
-                    w: selectionBox.w + 6,
-                    h: selectionBox.h + 6,
-                  },
-                  handle,
-                )
+                const point = handleOnScreen(store, selection, handle)
                 return (
                   <rect
                     key={handle}
@@ -2058,10 +2591,15 @@ export function Canvas() {
         The board. Elements are created, moved and resized with a pointer. Tab
         and Shift+Tab go from element to element in reading order, and Space
         adds the element to the selection or takes it out. Control or Command
-        with A selects everything. The arrow keys move what is selected, Enter
-        edits its text, Delete removes it, and Shift+F10 or the context-menu key
-        opens its menu, which duplicates, arranges, aligns and distributes it. A
-        list of everything on the board follows.
+        with A selects everything that is not locked. The arrow keys move what
+        is selected, Enter edits its text, Delete removes it, Control or Command
+        with Shift and L locks or unlocks it, and Shift+F10 or the context-menu
+        key opens its menu, which duplicates, arranges, aligns and distributes
+        it. With several elements selected, the menu connects them with arrows
+        in the order they were selected, and Alt+Shift with an arrow key adds a
+        connected copy beside the one selected element. A colon followed by the
+        name of an emoji, and Enter, places that emoji. A list of everything on
+        the board follows.
       </p>
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
@@ -2071,7 +2609,11 @@ export function Canvas() {
       />
       <ReactionChips />
       <TimerControls />
+      <VideoPlayers />
+      <LockBadges hovered={hovered} />
+      <CommentBadges />
       <ParkingLots />
+      <InboxOverlays />
       <RemoteCursors />
     </div>
   )
@@ -2152,4 +2694,34 @@ function GhostOutline({
 /** One decimal is finer than any screen shows and keeps strokes short to send. */
 function round(value: number): number {
   return Math.round(value * 10) / 10
+}
+
+/** Whether an event comes from a control on the board, such as a button, which a stylus may press. */
+function isControl(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  return (
+    element?.closest(
+      'button, a, input, textarea, select, iframe, video, [contenteditable]:not([contenteditable="false"])',
+    ) != null
+  )
+}
+
+/** Whether an event comes from a field where text is typed, whose text may be selected. */
+function isTyping(target: EventTarget | null): boolean {
+  const element =
+    target instanceof Element
+      ? target
+      : target instanceof Node
+        ? target.parentElement
+        : null
+  return (
+    element?.closest(
+      'input, textarea, [contenteditable]:not([contenteditable="false"])',
+    ) != null
+  )
 }

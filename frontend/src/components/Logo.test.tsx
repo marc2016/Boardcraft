@@ -16,4 +16,15 @@ describe('Logo', () => {
 
     expect(screen.getByText('Boardcraft')).toHaveClass('sr-only')
   })
+
+  it('comes in one solid colour and in white for dark backgrounds', () => {
+    const { container, rerender } = render(<Logo variant="mono" />)
+    const mark = () => container.querySelector('[data-slot="logo-mark"]')!
+
+    expect(mark()).toHaveClass('text-current')
+    expect(mark().querySelector('path')).not.toHaveAttribute('fill-opacity')
+    rerender(<Logo variant="inverse" />)
+    expect(mark()).toHaveClass('text-white')
+    expect(screen.getByText('Boardcraft')).toHaveClass('text-white')
+  })
 })

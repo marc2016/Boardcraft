@@ -73,13 +73,35 @@ class ImageTests extends IntegrationTest {
     }
 
     @Test
+    void svgImagesAreCleanedAndDeliveredSoThatNothingInThemRuns() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Pictures");
+
+        Browser.Response svg = ada.postBytes("/api/boards/" + board + "/images", """
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" onload="alert(1)">
+                  <script>alert(2)</script><rect width="40" height="20" fill="teal"/>
+                </svg>
+                """.getBytes(), "image/svg+xml");
+
+        assertThat(svg.status()).isEqualTo(201);
+        assertThat(svg.<String>read("$.contentType")).isEqualTo("image/svg+xml");
+        assertThat(svg.<Integer>read("$.width")).isEqualTo(40);
+        assertThat(svg.<Integer>read("$.height")).isEqualTo(20);
+        var delivered = ada.getBytes("/api/images/" + svg.read("$.id"));
+        String body = new String(delivered.body());
+        assertThat(body).contains("<rect", "teal").doesNotContain("alert", "script", "onload");
+        assertThat(delivered.headers().firstValue("Content-Type")).contains("image/svg+xml");
+        assertThat(delivered.headers().firstValue("Content-Security-Policy").orElseThrow()).contains("sandbox",
+                "default-src 'none'");
+    }
+
+    @Test
     void filesThatAreNotAcceptedImagesAreRefused() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Pictures");
         String path = "/api/boards/" + board + "/images";
 
-        Browser.Response svg = ada.postBytes(path,
-                "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>".getBytes(),
+        Browser.Response svg = ada.postBytes(path, "<svg><script>alert(1)</script></svg>".getBytes(),
                 "image/svg+xml");
         Browser.Response text = ada.postBytes(path, "not a picture".getBytes(), "image/png");
         Browser.Response pdf = ada.postBytes(path, "%PDF-1.7".getBytes(), "application/pdf");
@@ -175,6 +197,37 @@ class ImageTests extends IntegrationTest {
             assertThat(JsonPath.<Integer>read(refused, "$.seq")).isEqualTo((int) seq);
         }
         assertThat(JsonPath.<List<Object>>read(ada.socket(board).next("init"), "$.elements")).isEmpty();
+    }
+
+    @Test
+    void imagesOfOtherBoardsAreCopiedForPasting() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String from = createBoard(ada, "From");
+        String to = shared(ada, "grace@example.com", "editor");
+        String mine = upload(ada, from);
+        String already = upload(ada, to);
+
+        Browser.Response copied = ada.post("/api/boards/" + to + "/images/copies",
+                Map.of("images", List.of(mine, already)));
+
+        assertThat(copied.status()).isEqualTo(200);
+        String copy = copied.read("$.images['" + mine + "']");
+        assertThat(copy).isNotEqualTo(mine);
+        assertThat(copied.<String>read("$.images['" + already + "']")).isEqualTo(already);
+        assertThat(grace.getBytes("/api/images/" + copy).body()).isEqualTo(ada.getBytes("/api/images/" + mine).body());
+        Socket tab = ada.socket(to);
+        tab.next("init");
+        tab.put(imageElement(UUID.randomUUID().toString(), copy, "pasted.png"));
+        assertThat(tab.next("elements")).isNotNull();
+
+        // Grace may edit the target, but cannot see Ada's other board.
+        Browser.Response refused = grace.post("/api/boards/" + to + "/images/copies",
+                Map.of("images", List.of(mine)));
+        assertThat(refused.status()).isEqualTo(404);
+        // Nobody copies onto a board they cannot edit.
+        assertThat(grace.post("/api/boards/" + from + "/images/copies", Map.of("images", List.of(already)))
+            .status()).isEqualTo(404);
     }
 
     @Test

@@ -7,25 +7,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import {
-  mdiArrowTopRight,
   mdiDotsHorizontal,
-  mdiCursorDefaultOutline,
   mdiDragHorizontal,
   mdiDragVertical,
   mdiEllipseOutline,
-  mdiFormatListChecks,
-  mdiEmoticonHappyOutline,
-  mdiFormatText,
-  mdiGraphOutline,
-  mdiHandBackRightOutline,
-  mdiImageOutline,
-  mdiNoteOutline,
-  mdiPencilOutline,
+  mdiHandBackRightOffOutline,
   mdiRectangleOutline,
   mdiRhombusOutline,
-  mdiShapeOutline,
-  mdiTimerOutline,
-  mdiParking,
+  mdiTuneVariant,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -33,6 +22,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
@@ -55,50 +45,13 @@ import {
   type ShapeKind,
 } from './model'
 import type { Tool } from './store'
+import { ToolbarCustomizerDialog } from './ToolbarCustomizer'
 import { nearestEdge, type Edge } from './toolbarEdge'
+import { arrange, TOOLBAR_ENTRIES, type ToolbarEntry } from './toolbarLayout'
+import { useToolbarLayout } from './useToolbarLayout'
 
 /** The most buttons the toolbar shows where there is little room, a menu for the rest included. */
 const CRAMPED_BUTTONS = 8
-
-const TOOLS: readonly {
-  tool: Tool
-  name: string
-  shortcut: string
-  icon: string
-}[] = [
-  {
-    tool: 'select',
-    name: 'Select',
-    shortcut: 'V',
-    icon: mdiCursorDefaultOutline,
-  },
-  {
-    tool: 'hand',
-    name: 'Move the view',
-    shortcut: 'H',
-    icon: mdiHandBackRightOutline,
-  },
-  { tool: 'note', name: 'Sticky note', shortcut: 'N', icon: mdiNoteOutline },
-  { tool: 'shape', name: 'Shape', shortcut: 'S', icon: mdiShapeOutline },
-  { tool: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
-  { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
-  { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
-  {
-    tool: 'icon',
-    name: 'Emoji and icons',
-    shortcut: 'I',
-    icon: mdiEmoticonHappyOutline,
-  },
-  { tool: 'timer', name: 'Timer', shortcut: 'C', icon: mdiTimerOutline },
-  {
-    tool: 'todo',
-    name: 'To-do list',
-    shortcut: 'K',
-    icon: mdiFormatListChecks,
-  },
-  { tool: 'parking', name: 'Parking lot', shortcut: 'L', icon: mdiParking },
-  { tool: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
-]
 
 /** The picker and its lists are loaded when the tool for emoji and icons is chosen first. */
 const GlyphPicker = lazy(() => import('./GlyphPicker'))
@@ -129,6 +82,7 @@ export function Toolbar({
   fixed,
   onMove,
   onImages,
+  onVideo,
   uploading = false,
 }: {
   edge: Edge
@@ -137,6 +91,8 @@ export function Toolbar({
   onMove: (edge: Edge) => void
   /** Takes the image files the person chose. Without it, there is no "Image" button. */
   onImages?: (files: File[]) => void
+  /** Opens the dialog that puts a video on the board. Without it, there is no "Video" button. */
+  onVideo?: (opener: HTMLElement | null) => void
   /** Images are being uploaded. */
   uploading?: boolean
 }) {
@@ -154,14 +110,44 @@ export function Toolbar({
     setFolded(false)
   }
   const flyout = drag === null && !folded
-  const tools = store.canEdit
-    ? TOOLS
-    : TOOLS.filter(({ tool }) => tool === 'select' || tool === 'hand')
-  // Where there is little room, the tools that do not fit go into a menu of their own.
-  const crowded =
-    fixed && tools.length + (onImages !== undefined ? 1 : 0) > CRAMPED_BUTTONS
-  const shown = crowded ? tools.slice(0, CRAMPED_BUTTONS - 1) : tools
-  const more = crowded ? tools.slice(CRAMPED_BUTTONS - 1) : []
+  const { layout } = useToolbarLayout()
+  // The dialog for customizing, with the button to give the focus back to.
+  const [customizing, setCustomizing] = useState<HTMLElement | null | false>(
+    false,
+  )
+  const moreButton = useRef<HTMLButtonElement>(null)
+  const available = TOOLBAR_ENTRIES.filter(({ item }) =>
+    item === 'image'
+      ? store.canEdit && onImages !== undefined
+      : item === 'video'
+        ? store.canEdit && onVideo !== undefined
+        : store.canEdit || item === 'select' || item === 'hand',
+  )
+  // Viewers keep the bar as it is; editors get the order and the choice they saved.
+  const arranged = store.canEdit
+    ? arrange(layout, available)
+    : { shown: available, hidden: [] }
+  // Where there is little room, the buttons that do not fit go into the menu as well.
+  const crowded = fixed && arranged.shown.length > CRAMPED_BUTTONS
+  const shown = crowded
+    ? arranged.shown.slice(0, CRAMPED_BUTTONS - 1)
+    : arranged.shown
+  const more = [
+    ...(crowded ? arranged.shown.slice(CRAMPED_BUTTONS - 1) : []),
+    ...arranged.hidden,
+  ]
+
+  function choose({ item }: ToolbarEntry, opener: HTMLElement | null) {
+    if (item === 'image') {
+      fileInput.current?.click()
+    } else if (item === 'video') {
+      onVideo?.(opener)
+    } else if (store.tool === item && WITH_FLYOUT.has(item)) {
+      setFolded(!folded)
+    } else {
+      store.setTool(item)
+    }
+  }
 
   function onHandleDown(event: ReactPointerEvent<HTMLButtonElement>) {
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -241,80 +227,93 @@ export function Toolbar({
           <IslandDivider vertical={upright} />
         </>
       )}
-      {shown.map(({ tool, name, shortcut, icon }) => (
-        <IconButton
-          key={tool}
-          icon={icon}
-          name={name}
-          shortcut={shortcut}
-          pressed={store.tool === tool}
-          aria-expanded={
-            WITH_FLYOUT.has(tool) && store.tool === tool ? !folded : undefined
-          }
-          onClick={() => {
-            if (store.tool === tool && WITH_FLYOUT.has(tool)) {
-              setFolded(!folded)
-            } else {
-              store.setTool(tool)
+      {shown.map((entry) => {
+        const { item, name, shortcut, icon } = entry
+        const tool = item === 'image' || item === 'video' ? null : item
+        return (
+          <IconButton
+            key={item}
+            icon={icon}
+            name={name}
+            shortcut={shortcut}
+            pressed={tool === null ? undefined : store.tool === tool}
+            aria-expanded={
+              tool !== null && WITH_FLYOUT.has(tool) && store.tool === tool
+                ? !folded
+                : undefined
             }
-          }}
-        />
-      ))}
-      {crowded && (
+            aria-busy={(item === 'image' && uploading) || undefined}
+            className={cn(item === 'image' && uploading && 'animate-pulse')}
+            onClick={(event) => choose(entry, event.currentTarget)}
+          />
+        )
+      })}
+      {more.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <IconButton
+              ref={moreButton}
               icon={mdiDotsHorizontal}
               name="More tools"
-              pressed={more.some(({ tool }) => tool === store.tool)}
-              aria-busy={uploading || undefined}
-              className={cn(uploading && 'animate-pulse')}
+              pressed={more.some(({ item }) => item === store.tool)}
+              aria-busy={
+                (uploading && more.some(({ item }) => item === 'image')) ||
+                undefined
+              }
+              className={cn(
+                uploading &&
+                  more.some(({ item }) => item === 'image') &&
+                  'animate-pulse',
+              )}
             />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {more.map(({ tool, name, icon }) => (
-              <DropdownMenuItem key={tool} onSelect={() => store.setTool(tool)}>
-                <Icon path={icon} className="size-5" />
-                {name}
+            {more.map((entry) => (
+              <DropdownMenuItem
+                key={entry.item}
+                onSelect={() => choose(entry, null)}
+              >
+                <Icon path={entry.icon} className="size-5" />
+                {entry.name}
               </DropdownMenuItem>
             ))}
-            {onImages !== undefined && (
-              <DropdownMenuItem onSelect={() => fileInput.current?.click()}>
-                <Icon path={mdiImageOutline} className="size-5" />
-                Image
-              </DropdownMenuItem>
+            {store.canEdit && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => setCustomizing(moreButton.current)}
+                >
+                  <Icon path={mdiTuneVariant} className="size-5" />
+                  Customize toolbar…
+                </DropdownMenuItem>
+              </>
             )}
           </DropdownMenuContent>
         </DropdownMenu>
       )}
+      {customizing !== false && (
+        <ToolbarCustomizerDialog
+          opener={customizing}
+          onClose={() => setCustomizing(false)}
+        />
+      )}
       {onImages !== undefined && (
-        <>
-          {!crowded && (
-            <IconButton
-              icon={mdiImageOutline}
-              name="Image"
-              aria-busy={uploading || undefined}
-              className={cn(uploading && 'animate-pulse')}
-              onClick={() => fileInput.current?.click()}
-            />
-          )}
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
-            multiple
-            hidden
-            data-slot="image-input"
-            onChange={(event) => {
-              const files = [...(event.currentTarget.files ?? [])]
-              // The same file can be chosen again next time.
-              event.currentTarget.value = ''
-              if (files.length > 0) {
-                onImages(files)
-              }
-            }}
-          />
-        </>
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml"
+          multiple
+          hidden
+          data-slot="image-input"
+          onChange={(event) => {
+            const files = [...(event.currentTarget.files ?? [])]
+            // The same file can be chosen again next time.
+            event.currentTarget.value = ''
+            if (files.length > 0) {
+              onImages(files)
+            }
+          }}
+        />
       )}
       {store.tool === 'note' && flyout && (
         <Flyout edge={edge} label="Colour of the sticky note">
@@ -425,35 +424,56 @@ export function Toolbar({
             ))}
           </div>
           <IslandDivider vertical={!upright} />
-          <div
-            role="group"
-            aria-label="Width of the pen"
-            className={cn('flex gap-0.5', upright && 'flex-col')}
-          >
-            {(Object.keys(PEN_WIDTHS) as PenWidth[]).map((width) => (
-              <Choice
-                key={width}
-                name={PEN_WIDTH_NAMES[width]}
-                chosen={store.penStyle.width === width}
-                onChoose={() => store.setPenStyle({ width })}
-              >
-                <svg viewBox="0 0 20 20" className="size-5" aria-hidden="true">
-                  <line
-                    x1="4"
-                    y1="16"
-                    x2="16"
-                    y2="4"
-                    stroke={INK_COLORS[store.penStyle.color].stroke}
-                    strokeOpacity={
-                      width === 'highlighter' ? HIGHLIGHT_OPACITY : undefined
-                    }
-                    // A little thinner than drawn, so that the widest still fits.
-                    strokeWidth={Math.min(PEN_WIDTHS[width], 8)}
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </Choice>
-            ))}
+          {/* The widths, and the switch for a stylus beside them, so that the flyout keeps two rows. */}
+          <div className={cn('flex gap-0.5', upright && 'flex-col')}>
+            <div
+              role="group"
+              aria-label="Width of the pen"
+              className={cn('flex gap-0.5', upright && 'flex-col')}
+            >
+              {(Object.keys(PEN_WIDTHS) as PenWidth[]).map((width) => (
+                <Choice
+                  key={width}
+                  name={PEN_WIDTH_NAMES[width]}
+                  chosen={store.penStyle.width === width}
+                  onChoose={() => store.setPenStyle({ width })}
+                >
+                  <svg
+                    viewBox="0 0 20 20"
+                    className="size-5"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1="4"
+                      y1="16"
+                      x2="16"
+                      y2="4"
+                      stroke={INK_COLORS[store.penStyle.color].stroke}
+                      strokeOpacity={
+                        width === 'highlighter' ? HIGHLIGHT_OPACITY : undefined
+                      }
+                      // A little thinner than drawn, so that the widest still fits.
+                      strokeWidth={Math.min(PEN_WIDTHS[width], 8)}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </Choice>
+              ))}
+            </div>
+            {store.stylus.seen && (
+              <>
+                <IslandDivider vertical={upright} />
+                <Choice
+                  name="Only the stylus draws"
+                  chosen={store.stylus.onlyStylus}
+                  onChoose={() =>
+                    store.setStylus({ onlyStylus: !store.stylus.onlyStylus })
+                  }
+                >
+                  <Icon path={mdiHandBackRightOffOutline} className="size-5" />
+                </Choice>
+              </>
+            )}
           </div>
         </Flyout>
       )}

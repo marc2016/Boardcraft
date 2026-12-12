@@ -473,7 +473,7 @@ describe('placing', () => {
     placeNote(store, { x: 10, y: 20 }, 'yellow')
     placeShape(store, { x: 400, y: 5 }, 'rectangle')
     expect(store.all().map((element) => element.data)).toMatchObject([
-      { x: -74, y: -64 },
+      { x: -62, y: -52 },
       { x: 312, y: -47 },
     ])
     expect(newText({ x: 3.4, y: 7.6 }, 1).data).toMatchObject({ x: 3, y: 8 })
@@ -482,7 +482,7 @@ describe('placing', () => {
   it('puts their top left corner on the grid with the grid placement', () => {
     const snap = gridPlacement(store)!
     placeNote(store, { x: 10, y: 20 }, 'yellow', snap)
-    expect(store.all()[0].data).toMatchObject({ x: -72, y: -72 })
+    expect(store.all()[0].data).toMatchObject({ x: -72, y: -48 })
     expect(newText({ x: 30, y: 13 }, 1, snap).data).toMatchObject({
       x: 24,
       y: 24,
@@ -1671,5 +1671,63 @@ describe('to-do lists', () => {
     store.setRole('viewer')
     store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
     expect(entries()).toEqual(['Book room'])
+  })
+})
+
+describe('the emoji search opened with a colon', () => {
+  it('chooses the emoji tab, keeps what is typed, and ends with another tool', () => {
+    store.setPickerTab('icon')
+    store.searchEmojiFor(':')
+    expect(store.tool).toBe('icon')
+    expect(store.emojiChoice.tab).toBe('emoji')
+    store.typeIntoEmojiSearch('ta')
+    expect(store.glyphSearch?.query).toBe(':ta')
+    const first = store.glyphSearch?.id
+    store.searchEmojiFor(':')
+    expect(store.glyphSearch?.id).not.toBe(first)
+    store.setTool('select')
+    expect(store.glyphSearch).toBeNull()
+    store.typeIntoEmojiSearch('x')
+    expect(store.glyphSearch).toBeNull()
+  })
+
+  it('does nothing for a viewer', () => {
+    store.setRole('viewer')
+    store.searchEmojiFor(':')
+    expect(store.tool).toBe('select')
+    expect(store.glyphSearch).toBeNull()
+  })
+})
+
+describe('following a view', () => {
+  it('shows the followed view and ends when the person moves the view or the other leaves', () => {
+    store.personJoined({ id: 'g', accountId: 'grace', name: 'Grace', color: 1 })
+    store.viewOf('g', {
+      x: 100,
+      y: 50,
+      w: window.innerWidth,
+      h: window.innerHeight,
+    })
+    store.follow('g')
+    expect(store.following).toBe('g')
+    expect(store.view.zoom).toBe(1)
+    expect(
+      store.toBoard({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+    ).toEqual({ x: 100, y: 50 })
+
+    store.viewOf('g', {
+      x: 300,
+      y: 50,
+      w: window.innerWidth / 2,
+      h: window.innerHeight / 2,
+    })
+    expect(store.view.zoom).toBe(2)
+
+    store.panBy(10, 0)
+    expect(store.following).toBeNull()
+
+    store.follow('g')
+    store.personLeft('g')
+    expect(store.following).toBeNull()
   })
 })

@@ -61,6 +61,18 @@ test.describe('timers on the board', () => {
     await page.mouse.dblclick(at.x, at.y - 20)
     const settings = page.getByRole('dialog', { name: 'Timer settings' })
     await expect(settings.getByLabel('Label')).toBeFocused()
+    // Both modes show, and which one is chosen.
+    await expect(
+      settings.getByRole('radio', { name: 'Countdown' }),
+    ).toBeVisible()
+    await expect(
+      settings.getByRole('radio', { name: 'Countdown' }),
+    ).toBeChecked()
+    await settings.getByRole('radio', { name: 'Stopwatch' }).click()
+    await expect(
+      settings.getByRole('radio', { name: 'Stopwatch' }),
+    ).toBeChecked()
+    await settings.getByRole('radio', { name: 'Countdown' }).click()
     await settings.getByLabel('Label').fill('Station 1')
     await settings.getByLabel('Minutes').fill('2')
     await settings.getByLabel('Seconds').fill('30')
@@ -142,9 +154,12 @@ test.describe('timers on the board', () => {
       'aria-label',
       'Timer sound',
     )
-    // No settings either.
+    // No settings either: only comments.
     await clickAt(page, await centreOf(element(page, 't')))
-    await expect(selectionBar(page)).toHaveCount(0)
+    await expect(selectionBar(page).getByRole('button')).toHaveCount(1)
+    await expect(selectionBar(page).getByRole('button')).toHaveAccessibleName(
+      'Comments',
+    )
     await expect(canvas(page)).toBeVisible()
   })
 })

@@ -1,4 +1,4 @@
-import { mdiHelpBoxOutline, mdiImageOutline } from '@mdi/js'
+import { mdiHelpBoxOutline, mdiImageOutline, mdiParking } from '@mdi/js'
 import { memo, useState, type ReactNode } from 'react'
 
 import {
@@ -7,10 +7,17 @@ import {
   headShape,
   pathLength,
   trimmedPath,
+  hasPressures,
+  strokeOutline,
   strokePath,
   textLayout,
   type TextLayout,
+  labelOnPath,
+  LINE_LABEL_BACKGROUND,
+  LINE_LABEL_PADDING,
+  LINE_LABEL_SIZE,
 } from './geometry'
+import { turnOf } from './rotation'
 import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
 import { lookOf } from './mindmap'
@@ -18,27 +25,43 @@ import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
   INK_COLORS,
+  NOTE_BACK_COLORS,
   NOTE_COLORS,
   SHAPE_COLORS,
   STROKE_WIDTH,
   TEXT_COLOR,
+  VIDEO_FRAME,
+  VIDEO_PROVIDER_NAMES,
   dashOf,
   fillOpacityOf,
   headOf,
   imageUrl,
+  shapeBackground,
   shapeTextColor,
   type BoardElement,
   type EmojiElement,
   type IconElement,
   type ImageElement,
   type NoteElement,
+  type InboxElement,
   type ParkingElement,
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
   type TopicElement,
+  type VideoElement,
 } from './model'
-import { labelBox, PARKING_LABEL_SIZE } from './parking'
+import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
+import { foldSize, noteFlap, notePaper } from './note'
+import {
+  bayBox,
+  labelBox,
+  PARKING_LABEL_SIZE,
+  PARKING_RADIUS,
+  parkingAccent,
+  signBox,
+} from './parking'
+import { STACK_EDGE, STACK_EDGES } from './stacks'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -273,27 +296,52 @@ function Box({
   switch (element.type) {
     case 'note': {
       const { x, y, w, h, color } = element.data
+      const fold = foldSize(w, h)
       return (
         <>
-          <rect
+          {/* The shadow's cut lies inside the paper's, so none shows along the fold. */}
+          <path
             className="note-shadow"
-            x={x + 1}
-            y={y + 3}
-            width={w - 2}
-            height={h}
-            rx={5}
+            d={notePaper(x + 1, y + 3, w - 2, h, fold + 3)}
             fill="rgb(17 24 39 / 0.14)"
           />
-          <rect
-            x={x}
-            y={y}
-            width={w}
-            height={h}
-            rx={5}
+          <path
+            d={notePaper(x, y, w, h, fold)}
             fill={NOTE_COLORS[color]}
             className="note-paper"
           />
+          {/*
+           * The folded corner, flat and lifted. Both are drawn at their place
+           * and only their opacity changes, so that the corner keeps up with
+           * a moving note in every browser. Pictures carry no styles and show
+           * it flat.
+           */}
+          <g className="note-fold">
+            <g className="note-fold-flat">
+              <NoteFlap
+                note={element}
+                fold={fold}
+                reach={1}
+                shadows={[1.35, 1.15]}
+              />
+            </g>
+            <g className="note-fold-lifted" opacity={0}>
+              <NoteFlap
+                note={element}
+                fold={fold}
+                reach={0.4}
+                shadows={[1.8, 1.4]}
+              />
+            </g>
+          </g>
           {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
+          {element.data.guest !== undefined && !hideText && (
+            <GuestName
+              id={element.id}
+              box={{ x, y, w, h }}
+              name={element.data.guest}
+            />
+          )}
         </>
       )
     }
@@ -468,6 +516,111 @@ function ImageBody({
 }
 
 /**
+ * A folded corner: two soft layers of shadow that reach onto the paper, and the
+ * back of the paper above them. `reach` and `shadows` are as in `noteFlap`.
+ */
+function NoteFlap({
+  note,
+  fold,
+  reach,
+  shadows,
+}: {
+  note: NoteElement
+  fold: number
+  reach: number
+  shadows: readonly number[]
+}) {
+  const { x, y, w, h, color } = note.data
+  return (
+    <>
+      {shadows.map((shadow) => (
+        <path
+          key={shadow}
+          className="note-fold-shadow"
+          d={noteFlap(x, y, w, h, fold, shadow)}
+          fill="rgb(17 24 39 / 0.07)"
+        />
+      ))}
+      <path
+        className="note-fold-back"
+        d={noteFlap(x, y, w, h, fold, reach)}
+        fill={NOTE_BACK_COLORS[color]}
+      />
+    </>
+  )
+}
+
+/**
+ * A video as the board shows it: its preview picture, filling the box, or a
+ * dark placeholder with the provider's name; the frame at the top with its
+ * title; and a play symbol in the middle. The player itself lies above the
+ * board while somebody plays it; pictures of the board show this.
+ */
+function VideoBody({
+  element,
+  href,
+}: {
+  element: VideoElement
+  href: string | null
+}) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const { x, y, w, h, title, provider } = element.data
+  const frame = Math.min(VIDEO_FRAME, h / 3)
+  const radius = Math.max(8, Math.min(32, w * 0.12, (h - frame) * 0.22))
+  const cx = x + w / 2
+  const cy = y + frame + (h - frame) / 2
+  const pictured = href !== null && failed !== href
+  return (
+    <>
+      <rect x={x} y={y} width={w} height={h} rx={4} fill="#111827" />
+      {pictured ? (
+        <image
+          href={href}
+          x={x}
+          y={y + frame}
+          width={w}
+          height={h - frame}
+          preserveAspectRatio="xMidYMid slice"
+          onError={() => setFailed(href)}
+        />
+      ) : (
+        <text
+          x={cx}
+          y={cy + radius + 18}
+          textAnchor="middle"
+          fontFamily={FONT_FAMILY}
+          fontSize={13}
+          fill="#d1d5db"
+        >
+          {VIDEO_PROVIDER_NAMES[provider]}
+        </text>
+      )}
+      <svg x={x} y={y} width={w} height={frame} overflow="hidden">
+        <rect width={w} height={frame} fill="#111827" />
+        <text
+          x={10}
+          y={frame / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={Math.min(13, frame * 0.5)}
+          fontWeight={600}
+          fill="#f9fafb"
+        >
+          {title.trim() === '' ? VIDEO_PROVIDER_NAMES[provider] : title}
+        </text>
+      </svg>
+      <g data-slot="video-play">
+        <circle cx={cx} cy={cy} r={radius} fill="#000000" fillOpacity={0.6} />
+        <path
+          d={`M ${cx - radius * 0.3} ${cy - radius * 0.42} L ${cx + radius * 0.45} ${cy} L ${cx - radius * 0.3} ${cy + radius * 0.42} Z`}
+          fill="#ffffff"
+        />
+      </g>
+    </>
+  )
+}
+
+/**
  * One element as SVG, in board coordinates. A line is given the points it runs
  * through as a `pathKey`, because they depend on the elements it is attached to.
  * How a sticky note moves (popping in, lifted) is up to the styles in
@@ -485,8 +638,11 @@ export const ElementView = memo(function ElementView({
   ink,
   topicDepth = 0,
   topicColor = 'ink',
+  stack,
 }: {
   element: BoardElement
+  /** For a note in a stack: how deep it lies (0 on top) and how many notes the stack holds. */
+  stack?: { depth: number; count: number }
   /** The points of a line, from `pathKey`. */
   path?: string
   /** While the text is being typed, a text field shows it in its place. */
@@ -528,18 +684,40 @@ export const ElementView = memo(function ElementView({
       )
     case 'note':
     case 'shape':
-    case 'text':
+    case 'text': {
+      // Notes below the top of a stack show only their edges, down and to the right.
+      const below = stack === undefined ? 0 : Math.min(stack.depth, STACK_EDGES)
+      const box = (
+        <g transform={turnOf(element)}>
+          <Box element={element} hideText={hideText || below > 0} />
+        </g>
+      )
       return (
         <g
           data-element={elementId}
           data-type={element.type}
           data-motion={entering ? 'enter' : undefined}
           data-lifted={lifted ? '' : undefined}
+          data-stack-depth={stack?.depth}
         >
-          <Box element={element} hideText={hideText} />
-          {ink}
+          {below > 0 ? (
+            <g
+              transform={`translate(${below * STACK_EDGE} ${below * STACK_EDGE})`}
+            >
+              {box}
+            </g>
+          ) : (
+            box
+          )}
+          {below === 0 && ink}
+          {stack !== undefined &&
+            stack.depth === 0 &&
+            element.type === 'note' && (
+              <StackCount note={element} count={stack.count} />
+            )}
         </g>
       )
+    }
     case 'todo':
       return (
         <g data-element={elementId} data-type="todo">
@@ -553,13 +731,21 @@ export const ElementView = memo(function ElementView({
           data-type="icon"
           data-icon={element.data.icon}
         >
-          <Icon element={element} />
+          <g transform={turnOf(element)}>
+            <Icon element={element} />
+          </g>
         </g>
       )
     case 'parking':
       return (
         <g data-element={elementId} data-type="parking">
           <ParkingBody element={element} hideText={hideText} />
+        </g>
+      )
+    case 'inbox':
+      return (
+        <g data-element={elementId} data-type="inbox">
+          <InboxBody element={element} hideText={hideText} />
         </g>
       )
     case 'emoji':
@@ -569,7 +755,9 @@ export const ElementView = memo(function ElementView({
           data-type="emoji"
           data-emoji={element.data.emoji}
         >
-          <Emoji element={element} />
+          <g transform={turnOf(element)}>
+            <Emoji element={element} />
+          </g>
         </g>
       )
     case 'image': {
@@ -579,7 +767,27 @@ export const ElementView = memo(function ElementView({
           : (images.get(element.data.image) ?? null)
       return (
         <g data-element={elementId} data-type="image">
-          <ImageBody element={element} href={href} />
+          <g transform={turnOf(element)}>
+            <ImageBody element={element} href={href} />
+          </g>
+        </g>
+      )
+    }
+    case 'video': {
+      const image = element.data.image
+      const href =
+        image === null
+          ? null
+          : images === undefined
+            ? imageUrl(image)
+            : (images.get(image) ?? null)
+      return (
+        <g
+          data-element={elementId}
+          data-type="video"
+          data-provider={element.data.provider}
+        >
+          <VideoBody element={element} href={href} />
         </g>
       )
     }
@@ -594,7 +802,19 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     case 'pen': {
-      const { points, color, width, highlight } = element.data
+      const { points, color, width, highlight, pressures } = element.data
+      if (pressures !== undefined && hasPressures(element.data)) {
+        return (
+          <path
+            data-element={elementId}
+            data-type="pen"
+            data-pressure=""
+            d={strokeOutline(points, pressures, width)}
+            fill={INK_COLORS[color].stroke}
+            fillOpacity={highlight === true ? HIGHLIGHT_OPACITY : undefined}
+          />
+        )
+      }
       return (
         <path
           data-element={elementId}
@@ -640,6 +860,7 @@ export const ElementView = memo(function ElementView({
         Math.min(length / share, endHead?.inset ?? 0),
       )
       const dash = dashOf(element)
+      const label = hideText ? null : labelOnPath(points, element.data.label)
       return (
         <g data-element={elementId} data-type="line" data-dash={dash}>
           <path
@@ -690,6 +911,40 @@ export const ElementView = memo(function ElementView({
               />
             ),
           )}
+          {label !== null && (
+            <g data-label="">
+              <rect
+                x={label.box.x}
+                y={label.box.y}
+                width={label.box.w}
+                height={label.box.h}
+                rx={4}
+                style={{ fill: LINE_LABEL_BACKGROUND }}
+              />
+              <text
+                fontFamily={FONT_FAMILY}
+                fontSize={LINE_LABEL_SIZE}
+                fill={stroke}
+                textAnchor="middle"
+                style={{ whiteSpace: 'pre' }}
+              >
+                {label.lines.map((row, index) => (
+                  <tspan
+                    key={index}
+                    x={label.center.x}
+                    y={
+                      label.box.y +
+                      LINE_LABEL_PADDING +
+                      index * LINE_LABEL_SIZE * LINE_HEIGHT +
+                      LINE_LABEL_SIZE * BASELINE
+                    }
+                  >
+                    {row}
+                  </tspan>
+                ))}
+              </text>
+            </g>
+          )}
         </g>
       )
     }
@@ -715,10 +970,127 @@ export function NoteInk({
   return (
     <g data-ink={note.id}>
       <clipPath id={id}>
-        <rect x={x} y={y} width={w} height={h} rx={5} />
+        <path
+          d={notePaper(x, y, w, h, foldSize(w, h))}
+          transform={turnOf(note)}
+        />
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
+  )
+}
+
+/** The name of the guest who sent a note, small at its bottom. */
+function GuestName({
+  id,
+  box,
+  name,
+}: {
+  id: string
+  box: { x: number; y: number; w: number; h: number }
+  name: string
+}) {
+  const inset = 10
+  return (
+    <>
+      <clipPath id={`guest-${id}`}>
+        <rect
+          x={box.x + inset}
+          y={box.y}
+          width={box.w - 2 * inset}
+          height={box.h}
+        />
+      </clipPath>
+      <text
+        data-slot="guest-name"
+        clipPath={`url(#guest-${id})`}
+        x={box.x + inset}
+        y={box.y + box.h - inset}
+        fontFamily={FONT_FAMILY}
+        fontSize={11}
+        fill={TEXT_COLOR}
+        fillOpacity={0.6}
+        style={{ whiteSpace: 'pre' }}
+      >
+        {name}
+      </text>
+    </>
+  )
+}
+
+/**
+ * The frame, the label and the landing zone of a note inbox. The QR code, the
+ * state and the buttons lie above the board in an overlay, and so are not in
+ * pictures of the board, which would keep a link after it was closed.
+ */
+function InboxBody({
+  element,
+  hideText,
+}: {
+  element: InboxElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, label } = element.data
+  const { stroke, fill } = SHAPE_COLORS[color]
+  const at = inboxLabelBox(element)
+  const zone = zoneBox(element)
+  const code = qrBox(element)
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={16}
+        fill={fill}
+        fillOpacity={0.12}
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+      />
+      <rect
+        x={code.x}
+        y={code.y}
+        width={code.w}
+        height={code.h}
+        rx={8}
+        fill="#ffffff"
+        stroke={stroke}
+        strokeOpacity={0.4}
+        strokeWidth={1}
+      />
+      <rect
+        data-slot="landing-zone"
+        x={zone.x}
+        y={zone.y}
+        width={zone.w}
+        height={zone.h}
+        rx={10}
+        fill="none"
+        stroke={stroke}
+        strokeOpacity={0.5}
+        strokeWidth={STROKE_WIDTH}
+        strokeDasharray="10 6"
+      />
+      <clipPath id={`inbox-label-${element.id}`}>
+        <rect x={at.x} y={at.y} width={at.w} height={at.h} />
+      </clipPath>
+      {!hideText && (
+        <text
+          clipPath={`url(#inbox-label-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={INBOX_LABEL_SIZE}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   )
 }
 
@@ -734,22 +1106,66 @@ function ParkingBody({
   hideText: boolean
 }) {
   const { x, y, w, h, color, label } = element.data
-  const { stroke, fill } = SHAPE_COLORS[color]
   const at = labelBox(element)
+  const sign = signBox(element)
+  const bay = bayBox(element)
+  const accent = parkingAccent(element)
+  const background = shapeBackground(color, 20)
   return (
     <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={PARKING_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
       <rect
         x={x}
         y={y}
         width={w}
         height={h}
-        rx={12}
-        fill={fill}
-        fillOpacity={0.12}
-        stroke={stroke}
-        strokeWidth={STROKE_WIDTH}
-        strokeDasharray="10 6"
+        rx={PARKING_RADIUS}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
       />
+      {bay.h > 0 && (
+        <rect
+          data-slot="parking-bay"
+          x={bay.x}
+          y={bay.y}
+          width={bay.w}
+          height={bay.h}
+          rx={8}
+          fill="#ffffff"
+          fillOpacity={0.55}
+          stroke={accent}
+          strokeOpacity={0.45}
+          strokeWidth={1.5}
+          strokeDasharray="6 4"
+        />
+      )}
+      <g data-slot="parking-sign">
+        <rect
+          x={sign.x}
+          y={sign.y}
+          width={sign.w}
+          height={sign.h}
+          rx={5}
+          fill={accent}
+        />
+        <svg
+          x={sign.x + 2}
+          y={sign.y + 2}
+          width={sign.w - 4}
+          height={sign.h - 4}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d={mdiParking} fill="#ffffff" />
+        </svg>
+      </g>
       <clipPath id={`parking-label-${element.id}`}>
         <rect x={at.x} y={at.y} width={at.w} height={at.h} />
       </clipPath>
@@ -769,5 +1185,28 @@ function ParkingBody({
         </text>
       )}
     </>
+  )
+}
+
+/** How many notes a stack holds, on the top note's upper right corner. */
+function StackCount({ note, count }: { note: NoteElement; count: number }) {
+  const { x, y, w } = note.data
+  const label = String(count)
+  const r = label.length > 2 ? 14 : 11
+  return (
+    <g data-slot="stack-count" aria-hidden="true">
+      <circle cx={x + w - 2} cy={y + 2} r={r} fill="#1f2937" />
+      <text
+        x={x + w - 2}
+        y={y + 2}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={12}
+        fontWeight={600}
+        fill="#ffffff"
+      >
+        {label}
+      </text>
+    </g>
   )
 }

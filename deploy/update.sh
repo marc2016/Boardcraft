@@ -1,10 +1,11 @@
 #!/bin/sh
 #
 # Updates a Boardcraft that was set up with install.sh or by hand: fetches the
-# current compose.yaml, asks about settings in .env that are new, now required
-# or no longer used, pulls the images of the version set in .env and restarts
-# the containers that changed. Run it in the folder that holds compose.yaml and
-# .env; the script itself may lie elsewhere or come through a pipe:
+# current compose.yaml, backup.sh and restore.sh, asks about settings in .env
+# that are new, now required or no longer used, pulls the images of the version
+# set in .env and restarts the containers that changed. Run it in the folder
+# that holds compose.yaml and .env; the script itself may lie elsewhere or come
+# through a pipe:
 #
 #   sh update.sh                 update to the newest build of the version in .env
 #   sh update.sh 1.2.3           switch to another version (a release, latest or edge)
@@ -153,6 +154,24 @@ if [ "$keep_compose" = no ]; then
     echo "compose.yaml could not be downloaded; going on with the one that is here." >&2
   fi
 fi
+
+# backup.sh and restore.sh hold no settings: they are added or replaced without
+# a question.
+for helper in backup.sh restore.sh; do
+  if curl -fsSL -o "$helper.new" "$source_url/$helper" 2>/dev/null; then
+    if [ -f "$helper" ] && cmp -s "$helper" "$helper.new"; then
+      rm "$helper.new"
+    else
+      [ -f "$helper" ] && verb=replaced || verb=added
+      mv "$helper.new" "$helper"
+      chmod +x "$helper"
+      echo "$helper was $verb"
+    fi
+  else
+    rm -f "$helper.new"
+    echo "$helper could not be downloaded; going on without it." >&2
+  fi
+done
 
 # --- Settings ---------------------------------------------------------------
 #

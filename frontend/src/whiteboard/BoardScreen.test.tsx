@@ -27,7 +27,7 @@ import {
 } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
-import { ADA, refusal, server } from '@/test/server'
+import { ADA, refusal, server, type Call } from '@/test/server'
 
 import { EMOJI_BASE, forgetEmoji } from './emoji'
 import { EMOJI_CHOICE_KEY } from './emojiChoice'
@@ -137,8 +137,10 @@ describe('the board screen', () => {
       'Timer',
       'To-do list',
       'Parking lot',
+      'Note inbox',
       'Mind map',
       'Image',
+      'Video',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     const history = screen.getByRole('toolbar', { name: 'History and zoom' })
@@ -243,6 +245,90 @@ describe('the board screen', () => {
   })
 })
 
+describe('customized toolbar', () => {
+  it('shows the tools in the saved order and the hidden ones in a menu', async () => {
+    server.on('GET', '/api/account/toolbar', {
+      order: ['select', 'pen', 'hand', 'note'],
+      hidden: ['note', 'select'],
+    })
+    await openBoard()
+
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    await waitFor(() =>
+      expect(
+        within(tools)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label'))
+          .slice(1, 4),
+      ).toEqual(['Select', 'Pen', 'Arrow']),
+    )
+    expect(
+      within(tools).queryByRole('button', { name: 'Sticky note' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    )
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Sticky note', 'Customize toolbar…'])
+    await userEvent.keyboard('{Escape}')
+
+    // The hidden tool still has its key.
+    await userEvent.keyboard('n')
+    expect(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('customizes the toolbar from the menu and saves it with the account', async () => {
+    server.on('GET', '/api/account/toolbar', {
+      order: ['select', 'hand', 'note'],
+      hidden: ['note'],
+    })
+    server.on('PUT', '/api/account/toolbar', ({ body }: Call) => body)
+    await openBoard()
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    await userEvent.click(
+      await within(tools).findByRole('button', { name: 'More tools' }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Customize toolbar…' }),
+    )
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Customize toolbar' }),
+    )
+
+    expect(
+      dialog.getByRole('switch', { name: 'Show Select in the toolbar' }),
+    ).toBeDisabled()
+    await userEvent.click(
+      dialog.getByRole('switch', { name: 'Show Pen in the toolbar' }),
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'Move Pen up' }))
+
+    const saved = server.requests('PUT', '/api/account/toolbar') as (Call & {
+      body: { order: string[]; hidden: string[] }
+    })[]
+    expect(saved).toHaveLength(2)
+    expect(saved[1].body.hidden).toEqual(['note', 'pen'])
+    expect(saved[1].body.order.slice(0, 7)).toEqual([
+      'select',
+      'hand',
+      'note',
+      'shape',
+      'pen',
+      'text',
+      'arrow',
+    ])
+    expect(dialog.getByRole('status')).toHaveTextContent(
+      'Pen moved to place 5 of',
+    )
+    expect(
+      within(tools).queryByRole('button', { name: 'Pen', hidden: true }),
+    ).not.toBeInTheDocument()
+  })
+})
+
 describe('creating elements', () => {
   it('places a sticky note in the chosen colour and lets it be typed at once', async () => {
     withoutSnapping()
@@ -267,7 +353,7 @@ describe('creating elements', () => {
     expect(boardServer.live()).toMatchObject([
       {
         type: 'note',
-        data: { color: 'pink', text: 'Hello', x: 4, y: -68, w: 168, h: 168 },
+        data: { color: 'pink', text: 'Hello', x: 16, y: -56, w: 144, h: 144 },
       },
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
@@ -313,7 +399,7 @@ describe('creating elements', () => {
     expect(document.querySelector('[data-slot="drag-ghost"]')).toBeNull()
     await waitFor(() =>
       expect(boardServer.live()).toMatchObject([
-        { type: 'note', data: { color: 'green', x: 116, y: -184 } },
+        { type: 'note', data: { color: 'green', x: 128, y: -172 } },
       ]),
     )
   })
@@ -612,7 +698,10 @@ describe('editing elements', () => {
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual([
       'Colour',
+      'Default size',
       'React',
+      'Comments',
+      'Lock',
       'Duplicate',
       'Bring to front',
       'Send to back',
@@ -854,6 +943,66 @@ describe('editing elements', () => {
     expect(stored('a')?.data).toMatchObject({ text: 'Old' })
   })
 
+  it('labels a line in place after a double click, Enter or "Edit label"', async () => {
+    // Alone on the board, the middle of the line lies at the middle of the screen.
+    await openBoard('owner', line('l', { to: { x: 200, y: 0 } }))
+
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    const field = await screen.findByRole('textbox', { name: 'Label' })
+    expect(field).toHaveValue('')
+    await userEvent.type(field, 'yes{Shift>}{Enter}{/Shift}no{Enter}')
+    expect(stored('l')?.data).toMatchObject({ label: 'yes\nno' })
+    expect(
+      screen.queryByRole('textbox', { name: 'Label' }),
+    ).not.toBeInTheDocument()
+    expect(
+      document.querySelector('[data-element="l"] [data-label]')?.textContent,
+    ).toBe('yesno')
+
+    // Typing is one step.
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(stored('l')?.data).not.toHaveProperty('label')
+    await userEvent.click(screen.getByRole('button', { name: 'Redo' }))
+
+    key('Enter')
+    const again = await screen.findByRole('textbox', { name: 'Label' })
+    expect(again).toHaveValue('yes\nno')
+    await userEvent.clear(again)
+    await userEvent.type(again, '   ')
+    await userEvent.keyboard('{Escape}')
+    // A label of nothing is no label, and leaves no background behind.
+    expect(stored('l')?.data).not.toHaveProperty('label')
+    expect(document.querySelector('[data-label]')).toBeNull()
+
+    click(CENTER.x, CENTER.y)
+    await userEvent.click(screen.getByRole('button', { name: 'Edit label' }))
+    expect(await screen.findByRole('textbox', { name: 'Label' })).toHaveFocus()
+  })
+
+  it('selects a line by its label', async () => {
+    await openBoard(
+      'owner',
+      line('l', { to: { x: 200, y: 0 }, label: 'a long label' }),
+    )
+
+    // Above the stroke of the line, inside the label's background.
+    click(CENTER.x, CENTER.y - 9)
+
+    expect(
+      screen.getByRole('toolbar', { name: 'Selection' }),
+    ).toBeInTheDocument()
+  })
+
+  it('does not label a locked line', async () => {
+    await openBoard('owner', line('l', { to: { x: 200, y: 0 }, locked: true }))
+
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Label' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('does not take keys that are typed into a text for its own', async () => {
     await openBoard('owner', note('a'))
 
@@ -930,7 +1079,12 @@ describe('a viewer', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Export as image', 'Board settings'])
+    ).toEqual([
+      'Export as image',
+      'Export as PDF…',
+      'Export as Boardcraft file',
+      'Board settings',
+    ])
     expect(within(menu).queryByRole('menuitemradio')).not.toBeInTheDocument()
   })
 })
@@ -946,7 +1100,14 @@ describe('the menu of the board', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Timer', 'Export as image', 'Board settings'])
+    ).toEqual([
+      'Rename',
+      'Timer',
+      'Export as image',
+      'Export as PDF…',
+      'Export as Boardcraft file',
+      'Board settings',
+    ])
     expect(
       within(menu).getByRole('menuitemradio', { name: 'Grid' }),
     ).toBeChecked()
@@ -1179,7 +1340,12 @@ describe('the menu of the selection', () => {
   const items = () =>
     within(menu()!)
       .getAllByRole('menuitem')
-      .map((item) => item.textContent?.replace(/(Ctrl\+D|⌘D|Del|⌫)$/, ''))
+      .map((item) =>
+        item.textContent?.replace(
+          /(Ctrl\+Shift\+L|⇧⌘L|Ctrl\+D|⌘D|Ctrl\+Shift\+G|⇧⌘G|Ctrl\+G|⌘G|Del|⌫)$/,
+          '',
+        ),
+      )
   const enabled = (name: string) =>
     within(menu()!)
       .getByRole('menuitem', { name })
@@ -1196,6 +1362,7 @@ describe('the menu of the selection', () => {
     'Duplicate',
     'Bring to front',
     'Send to back',
+    'Connect with arrows',
     'Align left',
     'Align horizontal centres',
     'Align right',
@@ -1204,6 +1371,10 @@ describe('the menu of the selection', () => {
     'Align bottom',
     'Distribute horizontally',
     'Distribute vertically',
+    'Rotate 90°',
+    'Stack',
+    'Group',
+    'Lock',
     'Delete',
   ]
 
@@ -1247,6 +1418,8 @@ describe('the menu of the selection', () => {
       'Duplicate',
       'Bring to front',
       'Send to back',
+      'Rotate 90°',
+      'Lock',
       'Delete',
     ])
   })
@@ -1399,7 +1572,7 @@ describe('the menu of the selection', () => {
         within(opened).getByRole('menuitem', { name: 'Duplicate' }),
       ).toHaveFocus(),
     )
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
     expect(screen.getByRole('menuitem', { name: 'Align left' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
 
@@ -1611,7 +1784,9 @@ describe('the keys and the screen reader', () => {
     expect(said()).toHaveTextContent('3 elements selected')
     await userEvent.keyboard('{Shift>}{F10}{/Shift}')
     await screen.findByRole('menu', { name: 'Selection' })
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{Enter}')
+    await userEvent.keyboard(
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}',
+    )
     await waitFor(() => expect(said()).toHaveTextContent('Aligned left'))
 
     key('Delete')
@@ -1643,6 +1818,47 @@ describe('other people on the board', () => {
         .getAllByRole('listitem')
         .map((item) => item.getAttribute('title')),
     ).toEqual(['Ada Lovelace (you)', 'Grace Hopper'])
+  })
+
+  it('can be followed: the view moves with theirs until the person moves it or stops', async () => {
+    await openBoard('owner', note('a'))
+    const grace = joins('grace', 'Grace Hopper')
+    const mine = boardServer.sockets[0]
+    const graceId = grace.person!.id
+
+    act(() => {
+      grace.send(
+        JSON.stringify({ type: 'view', x: 2000, y: 1000, w: 512, h: 384 }),
+      )
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Follow Grace Hopper' }),
+    )
+
+    expect(mine.sentOf('follow')).toEqual([
+      { type: 'follow', id: graceId, on: true },
+    ])
+    expect(
+      screen.getByRole('button', { name: 'Follow Grace Hopper' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Following Grace Hopper')).toBeInTheDocument()
+    // Twice the zoom: Grace sees a quarter of what fits here. The view goes out throttled.
+    await waitFor(() =>
+      expect(mine.sentOf('view').at(-1)).toMatchObject({
+        x: 2000,
+        y: 1000,
+        w: 512,
+        h: 384,
+      }),
+    )
+
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }))
+    expect(screen.queryByText('Following Grace Hopper')).toBeNull()
+    expect(mine.sentOf('follow').at(-1)).toEqual({
+      type: 'follow',
+      id: graceId,
+      on: false,
+    })
   })
 
   it('show their pointer with their name and what they selected', async () => {
@@ -1748,12 +1964,12 @@ describe('the connection', () => {
         { name: 'Sticky note' },
       ),
     ).not.toBeInTheDocument()
-    // What is left for the selected note is to react to it.
+    // What is left for the selected note is to react to it and comment on it.
     expect(
       within(screen.getByRole('toolbar', { name: 'Selection' }))
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['React'])
+    ).toEqual(['React', 'Comments'])
   })
 
   it('shows "Board not found" when access to the board ends', async () => {
@@ -2729,7 +2945,7 @@ describe('snapping', () => {
     await openBoard()
 
     key('n')
-    // Centred on board (10, 20), the note's corner would lie at (-74, -64).
+    // Centred on board (10, 20), the note's corner would lie at (-62, -52).
     click(CENTER.x + 10, CENTER.y + 20)
     fireEvent.blur(await screen.findByRole('textbox'))
     key('s')
@@ -2740,7 +2956,7 @@ describe('snapping', () => {
     fireEvent.blur(screen.getByRole('textbox'))
 
     const [placedNote, placedShape, placedText] = boardServer.live()
-    expect(placedNote.data).toMatchObject({ x: -72, y: -72 })
+    expect(placedNote.data).toMatchObject({ x: -72, y: -48 })
     // A rectangle of 176 by 104 centred on (400, 5) would start at (312, -47).
     expect(placedShape.data).toMatchObject({ x: 312, y: -48 })
     expect(placedText.data).toMatchObject({ x: -288, y: 144 })
@@ -2959,6 +3175,50 @@ describe('the board by finger', () => {
     expect(document.documentElement.style.overscrollBehavior).toBe('')
   })
 
+  function gesture(type: string, scale: number, x = 300, y = 300) {
+    const event = Object.assign(new Event(type, { cancelable: true }), {
+      scale,
+      clientX: x,
+      clientY: y,
+    })
+    act(() => {
+      canvas().dispatchEvent(event)
+    })
+    return event
+  }
+  const zoomLevel = () =>
+    within(screen.getByRole('toolbar', { name: 'History and zoom' }))
+
+  it('zooms the board with a pinch on a Mac trackpad in Safari', async () => {
+    await openBoard()
+
+    expect(gesture('gesturestart', 1).defaultPrevented).toBe(true)
+    expect(gesture('gesturechange', 1.5).defaultPrevented).toBe(true)
+    expect(zoomLevel().getByText('150 %')).toBeInTheDocument()
+    gesture('gesturechange', 2)
+    expect(zoomLevel().getByText('200 %')).toBeInTheDocument()
+    gesture('gestureend', 2)
+
+    gesture('gesturestart', 1)
+    gesture('gesturechange', 0.5)
+    expect(zoomLevel().getByText('100 %')).toBeInTheDocument()
+    gesture('gestureend', 0.5)
+  })
+
+  it('leaves a pinch with fingers on the screen to the pointers in Safari on an iPad', async () => {
+    await openBoard()
+
+    pointer('pointerDown', 250, 250, { ...touch, pointerId: 1 })
+    pointer('pointerDown', 350, 250, { ...touch, pointerId: 2 })
+    gesture('gesturestart', 1)
+    expect(gesture('gesturechange', 3).defaultPrevented).toBe(true)
+    gesture('gestureend', 3)
+    pointer('pointerUp', 250, 250, { ...touch, pointerId: 1 })
+    pointer('pointerUp', 350, 250, { ...touch, pointerId: 2 })
+
+    expect(zoomLevel().getByText('100 %')).toBeInTheDocument()
+  })
+
   it('opens no menu of the board for viewers', async () => {
     await openBoard('viewer', ...row())
 
@@ -3128,6 +3388,9 @@ describe('the board timer', () => {
     // The pulse is only for those who did not ask for reduced motion.
     expect(time.className).toContain('motion-safe:animate-pulse')
     expect(time.className).not.toMatch(/(^|\s)animate-pulse/)
+    // The same red as the end of a timer element, not the primary blue.
+    expect(time.className).not.toContain('bg-primary')
+    expect(time).toHaveStyle({ backgroundColor: 'rgb(220, 38, 38)' })
     // Nothing to pause any more, but a minute can still be added.
     expect(
       within(island()!).queryByRole('button', { name: 'Pause' }),
@@ -3526,7 +3789,7 @@ describe('images', () => {
       ),
     ).not.toBeInTheDocument()
     fireEvent.paste(document.body, {
-      clipboardData: { files: [png()], items: [] },
+      clipboardData: { getData: () => '', files: [png()], items: [] },
     })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
     expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
@@ -3540,6 +3803,7 @@ describe('images', () => {
 
     fireEvent.paste(document.body, {
       clipboardData: {
+        getData: () => '',
         files: [],
         items: [{ kind: 'file', type: 'image/png', getAsFile: () => png('') }],
       },
@@ -3558,7 +3822,11 @@ describe('images', () => {
     await openBoard()
 
     fireEvent.paste(document.body, {
-      clipboardData: { files: [png('a.png'), png('b.png')], items: [] },
+      clipboardData: {
+        getData: () => '',
+        files: [png('a.png'), png('b.png')],
+        items: [],
+      },
     })
 
     await waitFor(() => expect(placedImages()).toHaveLength(2))
@@ -3575,7 +3843,9 @@ describe('images', () => {
     fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
     const field = await screen.findByRole('textbox')
 
-    fireEvent.paste(field, { clipboardData: { files: [png()], items: [] } })
+    fireEvent.paste(field, {
+      clipboardData: { getData: () => '', files: [png()], items: [] },
+    })
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
     expect(server.requests('POST', '/api/boards/b-sprint/images')).toHaveLength(
@@ -3589,6 +3859,7 @@ describe('images', () => {
 
     fireEvent.paste(document.body, {
       clipboardData: {
+        getData: () => '',
         files: [],
         items: [{ kind: 'string', type: 'text/plain', getAsFile: () => null }],
       },
@@ -4182,6 +4453,62 @@ describe('mind maps', () => {
     expect(topicNamed('Pizza').data.parent).toBe(food.id)
   })
 
+  it('adds main topics above and below the centre with Alt and the arrow keys', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    click(middleOf('Trip').x, middleOf('Trip').y)
+    const event = createEvent.keyDown(canvas(), {
+      key: 'ArrowUp',
+      altKey: true,
+    })
+    fireEvent(canvas(), event)
+    expect(event.defaultPrevented).toBe(true)
+    await userEvent.type(await field(), 'Sky')
+    await userEvent.keyboard('{Escape}')
+    const trip = topicNamed('Trip').data
+    const sky = topicNamed('Sky').data
+    expect(sky).toMatchObject({ side: 'up', parent: topicNamed('Trip').id })
+    expect(sky.y + sky.h).toBeLessThan(trip.y)
+
+    // On another topic Alt and an arrow key add nothing.
+    click(middleOf('Sky').x, middleOf('Sky').y)
+    const count = topics().length
+    key('ArrowDown', { altKey: true })
+    expect(topics()).toHaveLength(count)
+  })
+
+  it('offers a button on each side of a selected centre on touch screens', async () => {
+    withoutSnapping()
+    await openBoard()
+    await typeTrip()
+
+    const at = middleOf('Trip')
+    pointer('pointerDown', at.x, at.y, { pointerType: 'touch' })
+    pointer('pointerUp', at.x, at.y, { pointerType: 'touch' })
+    const trip = topicNamed('Trip')
+    const buttons = document.querySelectorAll(
+      `[data-topic-control="child"][data-control-of="${trip.id}"]`,
+    )
+    expect([...buttons].map((one) => one.getAttribute('data-side'))).toEqual([
+      'right',
+      'left',
+      'up',
+      'down',
+    ])
+    const down = buttons[3].querySelector('circle')!
+    const x = Number(down.getAttribute('cx'))
+    const y = Number(down.getAttribute('cy'))
+    pointer('pointerDown', x, y, { pointerType: 'touch' })
+    pointer('pointerUp', x, y, { pointerType: 'touch' })
+
+    await userEvent.type(await field(), 'Sea')
+    await userEvent.keyboard('{Escape}')
+    expect(topicNamed('Sea').data.side).toBe('down')
+    expect(topicNamed('Sea').data.y).toBeGreaterThan(trip.data.y + trip.data.h)
+  })
+
   it('is not offered to people who may only read', async () => {
     await openBoard('viewer')
     expect(
@@ -4504,5 +4831,77 @@ describe('emoji', () => {
     await openBoard('owner', emoji('e', { emoji: '🫠' }))
     await waitFor(() => expect(drawnEmoji('e')?.getAttribute('d')).toBeTruthy())
     expect(stored('e')?.data).toMatchObject({ emoji: '🫠' })
+  })
+})
+
+describe('locked elements', () => {
+  // A locked shape of 600 by 400 at the origin, with a note on it: the shape's
+  // origin lies at (212, 184) on the screen, the note's middle at (362, 334).
+  const background = () =>
+    shape('bg', { x: 0, y: 0, w: 600, h: 400, locked: true })
+  const onTop = () => ({ ...note('n', { x: 100, y: 100 }), z: 2 })
+  const badge = (id: string) =>
+    document.querySelector<HTMLElement>(`[data-lock-of="${id}"]`)
+
+  it('are selected with a click, offer only what still applies, and show their lock', async () => {
+    await openBoard('owner', background(), onTop())
+
+    click(712, 484)
+
+    const bar = screen.getByRole('toolbar', { name: 'Selection' })
+    expect(
+      within(bar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Comments', 'Unlock', 'Duplicate'])
+    expect(badge('bg')).toHaveAccessibleName('Unlock')
+    expect(document.querySelector('[data-handle]')).toBeNull()
+
+    key('Delete')
+    expect(stored('bg')).toBeDefined()
+  })
+
+  it('are left out by a frame that starts on them and by "Select all"', async () => {
+    await openBoard('owner', background(), onTop())
+
+    drag({ x: 262, y: 234 }, { x: 462, y: 434 })
+    key('Delete')
+    expect(stored('n')).toBeUndefined()
+    expect(stored('bg')?.data).toMatchObject({ x: 0, y: 0 })
+
+    key('z', { ctrlKey: true })
+    key('a', { ctrlKey: true })
+    key('Delete')
+    expect(boardServer.live().map((element) => element.id)).toEqual(['bg'])
+  })
+
+  it('are locked with the keys, kept from typing and deleting, and unlocked with their badge', async () => {
+    await openBoard('owner', note('a', { text: 'Agenda' }))
+
+    click(CENTER.x, CENTER.y)
+    key('L', { ctrlKey: true, shiftKey: true })
+    expect(stored('a')?.data).toMatchObject({ locked: true })
+
+    key('Delete')
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    drag(CENTER, { x: CENTER.x + 100, y: CENTER.y })
+    expect(screen.queryByRole('textbox', { name: 'Text' })).toBeNull()
+    expect(stored('a')?.data).toMatchObject({ x: 0, text: 'Agenda' })
+
+    click(CENTER.x, CENTER.y)
+    await userEvent.click(badge('a')!)
+    expect(stored('a')?.data).not.toHaveProperty('locked')
+    expect(document.querySelector('[data-handle]')).not.toBeNull()
+  })
+
+  it('show a viewer their lock but offer no unlocking', async () => {
+    await openBoard('viewer', note('a', { locked: true }))
+
+    click(CENTER.x, CENTER.y)
+
+    expect(badge('a')).toHaveAccessibleName('Locked')
+    expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull()
+    key('L', { ctrlKey: true, shiftKey: true })
+    expect(stored('a')?.data).toMatchObject({ locked: true })
   })
 })

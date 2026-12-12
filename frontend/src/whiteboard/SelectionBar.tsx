@@ -1,5 +1,9 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
+  mdiAccountGroupOutline,
+  mdiCardMultipleOutline,
+  mdiCommentOutline,
+  mdiViewGridOutline,
   mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
@@ -8,13 +12,26 @@ import {
   mdiEyeOffOutline,
   mdiEyeOutline,
   mdiFormatSize,
+  mdiGroup,
+  mdiLock,
+  mdiUngroup,
+  mdiLockOpenVariant,
   mdiPaletteOutline,
   mdiPlus,
+  mdiResize,
   mdiSelectionMultiple,
+  mdiTagTextOutline,
   mdiTextBoxEditOutline,
   mdiTrashCanOutline,
 } from '@mdi/js'
 
+import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
+import {
+  canGroup,
+  canUngroup,
+  groupSelection,
+  ungroupSelection,
+} from './groups'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,10 +51,15 @@ import {
   bringToFront,
   colorSelection,
   cycleTextSize,
+  defaultNoteSize,
   setDoneHidden,
+  setPlayedTogether,
   deleteSelection,
   duplicateSelection,
+  lockSelection,
+  selectionLocked,
   sendToBack,
+  unlocked,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { EmojiImage } from './EmojiParts'
@@ -47,6 +69,7 @@ import { IconButton, Island, IslandDivider } from './Island'
 import { HeadPicker, LinePicker } from './LineOptions'
 import { selectedLot } from './parking'
 import { toggleReaction } from './reactions'
+import { canComment } from './comments'
 import type { BoardStore } from './store'
 import {
   COLOR_NAMES,
@@ -58,6 +81,7 @@ import {
   REACTION_NAMES,
   REACTIONS,
   hasText,
+  isLocked,
   type InkColor,
   type NoteColor,
 } from './model'
@@ -73,6 +97,27 @@ const TOP_ISLANDS = 64
 const EDGE = 8
 
 /** The emoji picker for reactions, loaded when it is opened first. */
+/** Shows the comments of the element, with how many it holds. */
+function CommentsButton({
+  store,
+  element,
+}: {
+  store: BoardStore
+  element: string
+}) {
+  const count = store.commentsOn(element).length
+  return (
+    <IconButton
+      icon={mdiCommentOutline}
+      name={count === 0 ? 'Comments' : `Comments (${count})`}
+      pressed={store.commentsOf === element}
+      onClick={() =>
+        store.showComments(store.commentsOf === element ? null : element)
+      }
+    />
+  )
+}
+
 const ReactionPicker = lazy(() => import('./ReactionPicker'))
 
 /**
@@ -87,9 +132,11 @@ export function SelectionBar() {
   const selected = store.selected()
   const note =
     selected.length === 1 && selected[0].type === 'note' ? selected[0] : null
-  // Viewers get the bar only to react to a single note.
+  const commentable =
+    selected.length === 1 && canComment(selected[0]) ? selected[0] : null
+  // Viewers get the bar only to react to a single note or comment on a single element.
   const shown =
-    (store.canEdit ? selected.length > 0 : note !== null) && !store.busy
+    (store.canEdit ? selected.length > 0 : commentable !== null) && !store.busy
 
   // The bar is as wide as its buttons, which depend on what is selected.
   const kinds = [...new Set(selected.map((element) => element.type))]
@@ -136,35 +183,44 @@ export function SelectionBar() {
         style={{ left, top }}
       >
         {note !== null && <ReactMenu store={store} note={note.id} />}
+        {commentable !== null && (
+          <CommentsButton store={store} element={commentable.id} />
+        )}
       </Island>
     )
   }
 
+  // Locked elements take no changes: what is offered is for the rest.
+  const open = unlocked(selected)
+  const locked = selectionLocked(store)
   // Images and emoji have no colour: the palette is for the rest, and is not
   // offered when nothing else is selected.
-  const colorable = selected.filter(
-    (element) => colorsFor(element.type).length > 0,
-  )
+  const colorable = open.filter((element) => colorsFor(element.type).length > 0)
   // To-do lists take the colours of sticky notes.
-  const notes = selected.filter(
+  const notes = open.filter(
     (element) => element.type === 'note' || element.type === 'todo',
   )
-  const todos = selected.filter((element) => element.type === 'todo')
+  const todos = open.filter((element) => element.type === 'todo')
   const allDoneHidden =
     todos.length > 0 && todos.every((element) => element.data.hideDone)
   const colors: readonly (NoteColor | InkColor)[] =
     notes.length === colorable.length
       ? (Object.keys(NOTE_COLORS) as NoteColor[])
       : (Object.keys(INK_COLORS) as InkColor[])
-  const shapes = selected.filter((element) => element.type === 'shape')
-  const lines = selected.filter((element) => element.type === 'line')
-  const texts = selected.filter((element) => element.type === 'text')
+  const shapes = open.filter((element) => element.type === 'shape')
+  const lines = open.filter((element) => element.type === 'line')
+  const texts = open.filter((element) => element.type === 'text')
   // Icons and timers take the colours of shapes, drawn as icons are.
-  const icons = selected.filter(
+  const icons = open.filter(
     (element) => element.type === 'icon' || element.type === 'timer',
   )
   const timer =
-    selected.length === 1 && selected[0].type === 'timer' ? selected[0] : null
+    open.length === 1 && selected.length === 1 && open[0].type === 'timer'
+      ? open[0]
+      : null
+  const videos = open.filter((element) => element.type === 'video')
+  const allTogether =
+    videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
 
   return (
@@ -235,9 +291,24 @@ export function SelectionBar() {
           <HeadPicker lines={lines} end="start" />
           <HeadPicker lines={lines} end="end" />
           <LinePicker lines={lines} />
+          {lines.length === 1 && selected.length === 1 && (
+            <IconButton
+              icon={mdiTagTextOutline}
+              name="Edit label"
+              onClick={() => store.startEditing(lines[0].id)}
+            />
+          )}
         </>
       )}
       {timer !== null && <TimerSettings timer={timer} />}
+      {videos.length > 0 && store.videosEnabled && (
+        <IconButton
+          icon={mdiAccountGroupOutline}
+          name="Play for everybody"
+          pressed={allTogether}
+          onClick={() => setPlayedTogether(store, !allTogether)}
+        />
+      )}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}
@@ -252,7 +323,18 @@ export function SelectionBar() {
           onClick={() => setDoneHidden(store, !allDoneHidden)}
         />
       )}
+      {open.length > 0 &&
+        selected.every((element) => element.type === 'note') && (
+          <IconButton
+            icon={mdiResize}
+            name="Default size"
+            onClick={() => defaultNoteSize(store)}
+          />
+        )}
       {note !== null && <ReactMenu store={store} note={note.id} />}
+      {commentable !== null && (
+        <CommentsButton store={store} element={commentable.id} />
+      )}
       {lot !== null && (
         <IconButton
           icon={mdiAccountMultipleRemoveOutline}
@@ -263,27 +345,64 @@ export function SelectionBar() {
       )}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
+      {canStack(store) && (
+        <IconButton
+          icon={mdiCardMultipleOutline}
+          name="Stack"
+          onClick={() => stackSelection(store)}
+        />
+      )}
+      {canSpread(store) && (
+        <IconButton
+          icon={mdiViewGridOutline}
+          name="Spread out"
+          onClick={() => spreadSelection(store, 'grid')}
+        />
+      )}
+      {canGroup(store) && (
+        <IconButton
+          icon={mdiGroup}
+          name="Group"
+          onClick={() => groupSelection(store)}
+        />
+      )}
+      {canUngroup(store) && (
+        <IconButton
+          icon={mdiUngroup}
+          name="Ungroup"
+          onClick={() => ungroupSelection(store)}
+        />
+      )}
+      <IconButton
+        icon={locked ? mdiLockOpenVariant : mdiLock}
+        name={locked ? 'Unlock' : 'Lock'}
+        onClick={() => lockSelection(store, !locked)}
+      />
       <IconButton
         icon={mdiContentDuplicate}
         name="Duplicate"
         onClick={() => duplicateSelection(store)}
       />
-      <IconButton
-        icon={mdiArrangeBringToFront}
-        name="Bring to front"
-        onClick={() => bringToFront(store)}
-      />
-      <IconButton
-        icon={mdiArrangeSendToBack}
-        name="Send to back"
-        onClick={() => sendToBack(store)}
-      />
-      <IslandDivider />
-      <IconButton
-        icon={mdiTrashCanOutline}
-        name="Delete"
-        onClick={() => deleteSelection(store)}
-      />
+      {open.length > 0 && (
+        <>
+          <IconButton
+            icon={mdiArrangeBringToFront}
+            name="Bring to front"
+            onClick={() => bringToFront(store)}
+          />
+          <IconButton
+            icon={mdiArrangeSendToBack}
+            name="Send to back"
+            onClick={() => sendToBack(store)}
+          />
+          <IslandDivider />
+          <IconButton
+            icon={mdiTrashCanOutline}
+            name="Delete"
+            onClick={() => deleteSelection(store)}
+          />
+        </>
+      )}
     </Island>
   )
 }
@@ -375,7 +494,9 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
 function TouchActions({ store }: { store: BoardStore }) {
   const selected = store.selected()
   const box =
-    selected.length === 1 && hasText(selected[0]) ? selected[0] : undefined
+    selected.length === 1 && hasText(selected[0]) && !isLocked(selected[0])
+      ? selected[0]
+      : undefined
   return (
     <>
       {box !== undefined && (

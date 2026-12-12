@@ -41,6 +41,7 @@ test.describe('a parking lot shared by two people', () => {
     await openBoard(other, BOARD)
     await expect(element(page, 'p')).toContainText('Done')
     await expect(count(page, 'p')).toHaveText('0 of 2 done')
+    await expect(lot(page, 'p')).toContainText('Nobody parked yet')
 
     // Grace parks with a tap on the button; Ada sees her cursor and the count.
     await lot(other, 'p').getByRole('button', { name: 'Park me' }).click()
@@ -55,6 +56,13 @@ test.describe('a parking lot shared by two people', () => {
     await page.keyboard.press('Enter')
     await expect(count(other, 'p')).toHaveText('2 of 2 done')
     await expect(parked(other, 'p')).toHaveText(['You', 'Ada Lovelace'])
+    await expect(lot(other, 'p')).not.toContainText('Nobody parked yet')
+
+    // One's own cursor lies wholly inside the bay, so its ring is not cut off.
+    const bay = await lot(other, 'p').getByRole('list').boundingBox()
+    const mine = await parked(other, 'p').first().boundingBox()
+    expect(mine!.x).toBeGreaterThan(bay!.x)
+    expect(mine!.y).toBeGreaterThan(bay!.y)
 
     // Grace leaves: her cursor stays, faded, and she no longer counts.
     await other.goto('/')

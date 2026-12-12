@@ -1,19 +1,34 @@
 import { useEffect, useRef } from 'react'
 
-import { typeLabel, typeText } from './actions'
+import { typeLabel, typeLineLabel, typeText } from './actions'
 import { useBoard } from './BoardContext'
-import { textLayout } from './geometry'
+import {
+  labelOnPath,
+  linePath,
+  LINE_LABEL_BACKGROUND,
+  LINE_LABEL_PADDING,
+  LINE_LABEL_SIZE,
+  textLayout,
+  centerOf,
+  frameOf,
+  rotationOf,
+} from './geometry'
 import { topicLook } from './mindmap'
 import { addChild, addSibling } from './mindmapActions'
 import {
   INK_COLORS,
   TEXT_COLOR,
+  INBOX_LABEL_MAX,
   PARKING_LABEL_MAX,
   hasText,
+  isLabelled,
   shapeTextColor,
-  type ParkingElement,
+  LINE_LABEL_MAX,
+  type LabelledElement,
+  type LineElement,
   type TextBoxElement,
 } from './model'
+import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
@@ -24,8 +39,11 @@ import { FONT_FAMILY, LINE_HEIGHT } from './text'
 export function TextEditor({ onDone }: { onDone: () => void }) {
   const { store } = useBoard()
   const element = store.editing !== null ? store.get(store.editing) : undefined
-  if (element?.type === 'parking') {
+  if (isLabelled(element)) {
     return <LabelField key={element.id} element={element} onDone={onDone} />
+  }
+  if (element?.type === 'line') {
+    return <LineLabelField key={element.id} element={element} onDone={onDone} />
   }
   if (element === undefined || !hasText(element)) {
     return null
@@ -57,6 +75,9 @@ function Field({
     x: layout.box.x,
     y: centered ? layout.box.y + (layout.box.h - height) / 2 : layout.box.y,
   })
+  // A turned element is typed in a field turned the same way around its centre.
+  const degrees = rotationOf(element)
+  const pivot = store.toScreen(centerOf(frameOf(element, store.scene)))
 
   return (
     <textarea
@@ -96,6 +117,11 @@ function Field({
       style={{
         left: origin.x,
         top: origin.y,
+        transform: degrees !== 0 ? `rotate(${degrees}deg)` : undefined,
+        transformOrigin:
+          degrees !== 0
+            ? `${pivot.x - origin.x}px ${pivot.y - origin.y}px`
+            : undefined,
         width: layout.box.w * zoom,
         // One line more than there is, so that a line just begun has room.
         height: (height + layout.fontSize * LINE_HEIGHT) * zoom,
@@ -116,12 +142,87 @@ function Field({
   )
 }
 
-/** The one-line field over the label of a parking lot while it is typed. */
+/** The one-line field over the label of a parking lot or a note inbox while it is typed. */
+/** Room for one more line, and for a label still empty: what a line of the field holds at least. */
+const EMPTY_LABEL_WIDTH = 48
+
+/**
+ * The text field at the middle of a line while its label is typed: centred where
+ * the label is drawn, in its size and colour, on the colour of the board.
+ */
+function LineLabelField({
+  element,
+  onDone,
+}: {
+  element: LineElement
+  onDone: () => void
+}) {
+  const { store } = useBoard()
+  const field = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    const textarea = field.current!
+    textarea.focus({ preventScroll: true })
+    textarea.select()
+  }, [])
+
+  const { zoom } = store.view
+  const text = element.data.label ?? ''
+  const layout = labelOnPath(linePath(element, store.scene), text || ' ')!
+  const width = Math.max(layout.box.w, EMPTY_LABEL_WIDTH) + LINE_LABEL_SIZE
+  const height = layout.box.h
+  const origin = store.toScreen({
+    x: layout.center.x - width / 2,
+    y: layout.center.y - height / 2,
+  })
+
+  return (
+    <textarea
+      ref={field}
+      aria-label="Label"
+      value={text}
+      rows={1}
+      maxLength={LINE_LABEL_MAX}
+      spellCheck={false}
+      onChange={(event) => typeLineLabel(store, event.target.value)}
+      onBlur={() => store.stopEditing()}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Escape' ||
+          (event.key === 'Enter' &&
+            !event.shiftKey &&
+            !event.nativeEvent.isComposing)
+        ) {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          onDone()
+        }
+      }}
+      className="absolute m-0 resize-none overflow-hidden rounded border-0 outline-none"
+      style={{
+        left: origin.x,
+        top: origin.y,
+        width: width * zoom,
+        height: height * zoom,
+        padding: `${LINE_LABEL_PADDING * zoom}px 0`,
+        fontFamily: FONT_FAMILY,
+        fontSize: LINE_LABEL_SIZE * zoom,
+        lineHeight: LINE_HEIGHT,
+        textAlign: 'center',
+        whiteSpace: 'pre',
+        color: INK_COLORS[element.data.color].stroke,
+        background: LINE_LABEL_BACKGROUND,
+      }}
+    />
+  )
+}
+
 function LabelField({
   element,
   onDone,
 }: {
-  element: ParkingElement
+  element: LabelledElement
   onDone: () => void
 }) {
   const { store } = useBoard()
@@ -134,7 +235,8 @@ function LabelField({
   }, [])
 
   const { zoom } = store.view
-  const box = labelBox(element)
+  const inbox = element.type === 'inbox'
+  const box = inbox ? inboxLabelBox(element) : labelBox(element)
   const origin = store.toScreen({ x: box.x, y: box.y })
 
   return (
@@ -142,7 +244,7 @@ function LabelField({
       ref={field}
       aria-label="Label"
       value={element.data.label}
-      maxLength={PARKING_LABEL_MAX}
+      maxLength={inbox ? INBOX_LABEL_MAX : PARKING_LABEL_MAX}
       spellCheck={false}
       onChange={(event) => typeLabel(store, event.target.value)}
       onBlur={() => store.stopEditing()}
@@ -161,7 +263,7 @@ function LabelField({
         width: box.w * zoom,
         height: box.h * zoom,
         fontFamily: FONT_FAMILY,
-        fontSize: PARKING_LABEL_SIZE * zoom,
+        fontSize: (inbox ? INBOX_LABEL_SIZE : PARKING_LABEL_SIZE) * zoom,
         fontWeight: 600,
         color: TEXT_COLOR,
       }}

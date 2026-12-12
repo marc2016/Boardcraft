@@ -37,8 +37,59 @@ test.describe('light colour scheme', () => {
     await expect(page.locator('body')).toHaveCSS('color', colours.foreground)
     await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute(
       'content',
-      'light',
+      'only light',
     )
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light only')
+  })
+})
+
+test.describe('dark colour scheme', () => {
+  test('is chosen in the settings, kept on the device, and leaves boards light', async ({
+    page,
+  }) => {
+    await page.goto('/settings')
+    const appearance = page.getByRole('region', { name: 'Appearance' })
+
+    await appearance.getByRole('radio', { name: 'Dark' }).click()
+
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark')
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark only')
+    await expect(page.locator('body')).toHaveCSS(
+      'background-color',
+      'rgb(14, 19, 27)',
+    )
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark')
+    await expect(appearance.getByRole('radio', { name: 'Dark' })).toBeChecked()
+
+    await page.goto('/b/b-sprint')
+    await expect(page.getByRole('application', { name: 'Board' })).toBeVisible()
+    await expect(page.locator('.paper').first()).toHaveCSS(
+      'background-color',
+      colours.background,
+    )
+    await expect(page.locator('[data-island]').first()).not.toHaveCSS(
+      'background-color',
+      'rgb(255, 255, 255)',
+    )
+  })
+
+  test.describe('matching the system', () => {
+    test.use({ colorScheme: 'dark' })
+
+    test('follows the system while it is chosen', async ({ page }) => {
+      await page.goto('/settings')
+      await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light')
+
+      await page
+        .getByRole('region', { name: 'Appearance' })
+        .getByRole('radio', { name: 'Match the system' })
+        .click()
+      await expect(page.locator('html')).toHaveAttribute('data-scheme', 'dark')
+
+      await page.emulateMedia({ colorScheme: 'light' })
+      await expect(page.locator('html')).toHaveAttribute('data-scheme', 'light')
+    })
   })
 })
 

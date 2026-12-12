@@ -5,12 +5,15 @@
 
 import {
   boundsOf,
+  centerOf,
   dockPoint,
+  facingSide,
+  frameOf,
   grown,
   grownToFitText,
   intersects,
   moved,
-  SIDE_NORMAL,
+  sideNormal,
   union,
   type Box,
   type Point,
@@ -18,12 +21,16 @@ import {
 } from './geometry'
 import {
   hasText,
+  isLocked,
+  withLock,
   isAttachable,
   EMOJI_SIZE,
   ICON_SIZE,
-  NOTE_SIZE,
+  DEFAULT_NOTE_SIZE,
   OPPOSITE,
+  INBOX_LABEL_MAX,
   PARKING_LABEL_MAX,
+  isLabelled,
   PARKING_SIZE,
   SHAPE_SIZE,
   TEXT_WIDTH,
@@ -59,6 +66,7 @@ import {
   TIMER_SECONDS,
   TIMER_SIZE,
   type TimerElement,
+  LINE_LABEL_MAX,
 } from './model'
 import { newTodoData } from './todo'
 import {
@@ -71,7 +79,9 @@ import {
 } from './ink'
 import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
 import { copiedTopics, relayoutAround, typeTopicText } from './mindmapActions'
+import { regrouped } from './groups'
 import { newParking } from './parking'
+import { INBOX_SIZE, newInbox } from './inbox'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
@@ -101,9 +111,13 @@ export function newNote(
   color: NoteColor,
   z: number,
   snap?: PlaceSnap,
+  size: { w: number; h: number } = {
+    w: DEFAULT_NOTE_SIZE,
+    h: DEFAULT_NOTE_SIZE,
+  },
 ): NoteElement {
   const corner = cornerAt(
-    { x: center.x - NOTE_SIZE / 2, y: center.y - NOTE_SIZE / 2 },
+    { x: center.x - size.w / 2, y: center.y - size.h / 2 },
     snap,
   )
   return {
@@ -113,8 +127,8 @@ export function newNote(
     version: 0,
     data: {
       ...corner,
-      w: NOTE_SIZE,
-      h: NOTE_SIZE,
+      w: size.w,
+      h: size.h,
       color,
       text: '',
     },
@@ -340,12 +354,29 @@ export function placeNote(
   if (!store.canEdit) {
     return
   }
-  const note = newNote(center, color, store.top(), snap)
+  const note = newNote(center, color, store.top(), snap, store.newNoteSize())
   store.run(() => store.set(note))
   afterPlacing(store, note.id, from)
   if (from === 'board') {
     store.startEditing(note.id)
   }
+}
+
+/** Puts a closed note inbox of the standard size on the board, its middle at the point. */
+export function placeInbox(store: BoardStore, center: Point, snap?: PlaceSnap) {
+  if (!store.canEdit) {
+    return
+  }
+  const inbox = newInbox(
+    cornerAt(
+      { x: center.x - INBOX_SIZE.w / 2, y: center.y - INBOX_SIZE.h / 2 },
+      snap,
+    ),
+    store.top(),
+  )
+  store.run(() => store.set(inbox))
+  store.select([inbox.id])
+  store.setTool('select')
 }
 
 /** Puts a parking lot of the standard size on the board, its middle at the point. */
@@ -423,17 +454,20 @@ const ROOM = 12
 const MOVE_ON_GAP = 40
 const MOVE_ON_TRIES = 20
 
-/** The element again, without its text: the same kind, colour and size. */
+/** The element again, without its text: the same kind, colour and size, upright and in no group. */
 export function blankCopy<T extends BoxElement>(element: T, z: number): T {
-  return {
-    ...element,
-    id: newId(),
-    z,
-    version: 0,
-    data: hasText(element)
-      ? { ...element.data, text: '' }
-      : { ...element.data },
-  }
+  const data = withLock(
+    {
+      ...element,
+      data: hasText(element)
+        ? { ...element.data, text: '' }
+        : { ...element.data },
+    },
+    false,
+  ).data
+  delete data.group
+  delete data.rotation
+  return { ...element, id: newId(), z, version: 0, data } as T
 }
 
 /**
@@ -446,11 +480,13 @@ export function connectedBlank(
   source: AttachableElement,
   z: number,
   noteColor: NoteColor,
+  noteSize?: { w: number; h: number },
 ): BoxElement {
   return source.type === 'image' ||
+    source.type === 'video' ||
     source.type === 'timer' ||
     source.type === 'todo'
-    ? newNote({ x: 0, y: 0 }, noteColor, z)
+    ? newNote({ x: 0, y: 0 }, noteColor, z, undefined, noteSize)
     : blankCopy(source, z)
 }
 
@@ -476,7 +512,7 @@ function besideSource<T extends BoxElement>(
   store: BoardStore,
 ): T {
   const dock = dockPoint(source, side, store.scene)
-  const out = SIDE_NORMAL[side]
+  const out = sideNormal(source, side)
   let placed = placedAt(
     copy,
     side,
@@ -518,7 +554,12 @@ export function connectedCopy(
   if (!store.canEdit) {
     return
   }
-  const blank = connectedBlank(source, store.top(), store.noteColor)
+  const blank = connectedBlank(
+    source,
+    store.top(),
+    store.noteColor,
+    store.newNoteSize(),
+  )
   const copy =
     at === null
       ? besideSource(blank, source, side, store)
@@ -554,15 +595,93 @@ export function connectedCopy(
   store.setTool('select')
 }
 
+/** The selected elements arrows dock to, in the order they were selected. */
+function connectable(store: BoardStore): AttachableElement[] {
+  return store.selected().filter(isAttachable)
+}
+
+/** Whether "Connect with arrows" has something to connect. */
+export function canConnect(store: BoardStore): boolean {
+  return store.canEdit && connectable(store).length >= 2
+}
+
+/**
+ * Draws an arrow from each selected element arrows dock to, to the next one in
+ * the order of selecting, docked at the sides that face each other. One step;
+ * the arrows are selected afterwards.
+ */
+export function connectSelection(store: BoardStore) {
+  const chain = connectable(store)
+  if (!store.canEdit || chain.length < 2) {
+    return
+  }
+  const lines: LineElement[] = []
+  let z = store.top()
+  for (let i = 1; i < chain.length; i++) {
+    const from = chain[i - 1]
+    const to = chain[i]
+    const fromSide = facingSide(
+      from,
+      centerOf(frameOf(to, store.scene)),
+      store.scene,
+    )
+    const toSide = facingSide(
+      to,
+      centerOf(frameOf(from, store.scene)),
+      store.scene,
+    )
+    const start = dockPoint(from, fromSide, store.scene)
+    const end = dockPoint(to, toSide, store.scene)
+    z += 1
+    const line = newLine(
+      { x: start.x, y: start.y, element: from.id, side: fromSide },
+      z,
+      store.lineStyle,
+    )
+    lines.push({
+      ...line,
+      data: {
+        ...line.data,
+        to: { x: end.x, y: end.y, element: to.id, side: toSide },
+      },
+    })
+  }
+  store.run(() => lines.forEach((line) => store.set(line)))
+  store.select(lines.map((line) => line.id))
+  store.announce(
+    lines.length === 1
+      ? 'Connected with an arrow.'
+      : `Connected with ${lines.length} arrows.`,
+  )
+}
+
+/** Alt+Shift with an arrow key: the connected copy on that side of the one selected element. */
+export function connectedCopyTowards(store: BoardStore, side: Side): boolean {
+  const selected = store.selected()
+  if (!store.canEdit || selected.length !== 1) {
+    return false
+  }
+  const source = selected[0]
+  if (!isAttachable(source) || isLocked(source)) {
+    return false
+  }
+  connectedCopy(store, source, side, null)
+  return true
+}
+
 export function deleteSelection(store: BoardStore) {
   if (!store.canEdit || store.selection.length === 0) {
     return
   }
-  const ids = [...store.selection]
-  // The ink of a note goes with it, and the branch of a topic.
-  const going = withInk(store.selected(), store.everything(), store.scene).map(
-    (element) => element.id,
-  )
+  // Locked elements stay; the ink of a note goes with it, and the branch of a topic.
+  const ids = unlocked(store.selected()).map((element) => element.id)
+  if (ids.length === 0) {
+    store.announce('Locked')
+    return
+  }
+  const going = unlocked(
+    withInk(unlocked(store.selected()), store.everything(), store.scene),
+  ).map((element) => element.id)
   const forest = store.forest()
   store.run(() => {
     store.removeWithLines(going)
@@ -590,7 +709,7 @@ export function duplicateSelection(store: BoardStore) {
   const top = store.top()
   const made = originals.map((element, index) => {
     const copy = {
-      ...moved(element, COPY_OFFSET, COPY_OFFSET),
+      ...withLock(moved(element, COPY_OFFSET, COPY_OFFSET), false),
       id: ids.get(element.id)!,
       z: top + index,
       version: 0,
@@ -613,7 +732,10 @@ export function duplicateSelection(store: BoardStore) {
         }
       : copy
   })
-  const copies = copiedTopics(forest, originals, made as BoardElement[], ids)
+  // Copied groups form groups of their own.
+  const copies = regrouped(
+    copiedTopics(forest, originals, made as BoardElement[], ids),
+  )
   // A copied note takes its reactions along. The server copies them; until it
   // says so, they are shown here.
   originals.forEach((element) => {
@@ -638,7 +760,7 @@ function inBoardOrder(store: BoardStore): BoardElement[] {
 }
 
 export function bringToFront(store: BoardStore) {
-  const selected = inBoardOrder(store)
+  const selected = unlocked(inBoardOrder(store))
   if (!store.canEdit || selected.length === 0) {
     return
   }
@@ -651,7 +773,7 @@ export function bringToFront(store: BoardStore) {
 }
 
 export function sendToBack(store: BoardStore) {
-  const selected = inBoardOrder(store)
+  const selected = unlocked(inBoardOrder(store))
   if (!store.canEdit || selected.length === 0) {
     return
   }
@@ -777,7 +899,7 @@ function extent(box: Box, axis: Axis): { start: number; size: number } {
 /** Puts two or more selected elements on one edge or centre line, each moving along one axis only, as one step. */
 export function alignSelection(store: BoardStore, edge: AlignEdge) {
   const elements = withoutCarried(
-    participants(store.selected(), store.scene),
+    participants(unlocked(store.selected()), store.scene),
     store.scene,
   )
   if (!store.canEdit || elements.length < 2) {
@@ -818,7 +940,7 @@ export function alignSelection(store: BoardStore, edge: AlignEdge) {
  */
 export function distributeSelection(store: BoardStore, axis: Axis) {
   const elements = withoutCarried(
-    participants(store.selected(), store.scene),
+    participants(unlocked(store.selected()), store.scene),
     store.scene,
   )
   if (!store.canEdit || elements.length < 3) {
@@ -1002,11 +1124,42 @@ export function cycleTextSize(store: BoardStore) {
   )
 }
 
+/**
+ * Gives the selected sticky notes the size the instance sets for new notes, in
+ * one step, and lets new notes on this device follow the instance again.
+ */
+export function defaultNoteSize(store: BoardStore) {
+  if (!store.canEdit) {
+    return
+  }
+  const side = store.instanceNoteSize
+  changeSelection(store, (element) =>
+    element.type === 'note' &&
+    element.data.locked !== true &&
+    (element.data.w !== side || element.data.h !== side)
+      ? grownToFitText({
+          ...element,
+          data: { ...element.data, w: side, h: side },
+        })
+      : element,
+  )
+  store.forgetNoteSize()
+}
+
 /** Hides the done entries of the selected to-do lists, or shows them again. */
 export function setDoneHidden(store: BoardStore, hidden: boolean) {
   changeSelection(store, (element) =>
     element.type === 'todo' && element.data.hideDone !== hidden
       ? { ...element, data: { ...element.data, hideDone: hidden } }
+      : element,
+  )
+}
+
+/** Plays the selected videos for everybody, or lets everybody play them alone again. */
+export function setPlayedTogether(store: BoardStore, together: boolean) {
+  changeSelection(store, (element) =>
+    element.type === 'video' && element.data.together !== together
+      ? { ...element, data: { ...element.data, together } }
       : element,
   )
 }
@@ -1018,7 +1171,7 @@ export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
   }
   // The ink of a moved note goes with the note, not on its own; topics other than a centre keep their place in the map.
   const elements = withoutCarried(
-    participants(store.selected(), store.scene),
+    participants(unlocked(store.selected()), store.scene),
     store.scene,
   )
   store.run(() => {
@@ -1027,23 +1180,88 @@ export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
   })
 }
 
+/** Selects every element that is not locked. */
 export function selectAll(store: BoardStore) {
-  store.select(store.all().map((element) => element.id))
+  store.select(
+    store
+      .all()
+      .filter((element) => !isLocked(element))
+      .map((element) => element.id),
+  )
+}
+
+/** The elements that are not locked. */
+export function unlocked<T extends BoardElement>(elements: readonly T[]): T[] {
+  return elements.filter((element) => !isLocked(element))
+}
+
+/**
+ * Whether the selection is locked as a whole: then it offers "Unlock",
+ * otherwise "Lock", which locks the rest of a mixed selection.
+ */
+export function selectionLocked(store: BoardStore): boolean {
+  const selected = store.selected()
+  return selected.length > 0 && selected.every(isLocked)
+}
+
+/**
+ * Locks the selected elements, or unlocks them, as one step. The ink of a
+ * note shares its lock, so that it does not stay behind or move without it.
+ */
+export function lockSelection(store: BoardStore, on: boolean) {
+  const selected = store.selected()
+  if (!store.canEdit || selected.length === 0) {
+    return
+  }
+  const ids = new Set(store.selection)
+  // The ink of a note, but not the branch of a topic: each topic is locked on its own.
+  const elements = withInk(selected, store.everything(), store.scene).filter(
+    (element) => ids.has(element.id) || element.type === 'pen',
+  )
+  store.run(() => {
+    for (const element of elements) {
+      const changed = withLock(element, on)
+      if (changed !== element) {
+        store.set(changed)
+      }
+    }
+  })
+  store.announce(on ? 'Locked' : 'Unlocked')
+}
+
+/** Locks or unlocks the selection, whichever it is not as a whole: the shortcut and the badge. */
+export function toggleLockSelection(store: BoardStore) {
+  lockSelection(store, !selectionLocked(store))
 }
 
 /** Sets the text of the element that is open for typing. */
-/** The label of the parking lot being edited, as typed: one line, cut at the longest label. */
+/** The label of the parking lot or inbox being edited, as typed: one line, cut at the longest label. */
 export function typeLabel(store: BoardStore, label: string) {
   const element = store.editing !== null ? store.get(store.editing) : undefined
-  if (element?.type !== 'parking') {
+  if (!isLabelled(element)) {
     return
   }
+  const most = element.type === 'inbox' ? INBOX_LABEL_MAX : PARKING_LABEL_MAX
   store.set({
     ...element,
     data: {
       ...element.data,
-      label: label.replace(/[\r\n]+/g, ' ').slice(0, PARKING_LABEL_MAX),
+      label: label.replace(/[\r\n]+/g, ' ').slice(0, most),
     },
+  } as BoardElement)
+}
+
+/** Types the label of the line being edited: an empty label is no label. */
+export function typeLineLabel(store: BoardStore, label: string) {
+  const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element?.type !== 'line') {
+    return
+  }
+  const { label: _old, ...rest } = element.data
+  const text = label.replace(/\r\n?/g, '\n').slice(0, LINE_LABEL_MAX)
+  store.set({
+    ...element,
+    data: text === '' ? rest : { ...rest, label: text },
   })
 }
 

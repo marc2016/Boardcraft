@@ -490,3 +490,78 @@ The emoji tab SHALL show a short credit naming the emoji set and its licence, wi
 #### Scenario: Credit shown
 - **WHEN** an editor opens the emoji tab
 - **THEN** a line "Emoji: Twemoji, CC-BY 4.0" is shown below the grid and links to the set and its licence
+
+### Requirement: Sticky-note colour is kept on the device
+The colour chosen last in the flyout of the sticky note, by choosing it or by dragging a note of that colour out, SHALL be the colour of the next sticky note. The device SHALL remember it for every board and across reloads. Before any choice, notes SHALL be yellow.
+
+#### Scenario: Kept across a reload
+- **WHEN** an editor chooses pink in the flyout of the sticky note and reloads the page
+- **THEN** the flyout shows pink as chosen and the next note placed with the tool is pink
+
+#### Scenario: Kept on another board
+- **WHEN** an editor chooses blue on one board and then opens another board on the same device
+- **THEN** the next note on the other board is blue
+
+#### Scenario: Taken from a drag
+- **WHEN** an editor drags a green note out of the flyout onto the board
+- **THEN** the next note placed with the tool is green
+
+#### Scenario: First time on a device
+- **WHEN** a person opens a board for the first time on a device
+- **THEN** the flyout shows yellow as chosen
+
+### Requirement: Default size of sticky notes in the bar
+While only sticky notes are selected, the bar at the selection SHALL offer "Default size". It SHALL give the selected notes the size set for the instance as one step that can be undone, and the device SHALL forget the size remembered from the last resize, so that new notes have the instance size again.
+
+#### Scenario: Back to the default
+- **WHEN** an editor who resized a note selects it and activates "Default size"
+- **THEN** the note has the size set for the instance and the next note placed with the tool has it too
+
+#### Scenario: Mixed selection
+- **WHEN** an editor selects a sticky note and a shape
+- **THEN** the bar does not offer "Default size"
+
+### Requirement: Typing a colon searches emoji
+When an editor types `:` while the board or the page has the focus and nothing is being edited, the board SHALL choose the tool "Emoji and icons", show the emoji tab and start its search with `:`, with the focus in the search field. Escape SHALL close the picker without placing anything. Viewers SHALL get nothing for the colon.
+
+#### Scenario: Opening the search
+- **WHEN** an editor types `:tad` on the board
+- **THEN** the emoji tab is shown with `:tad` in its search field and 🎉 among the results
+
+#### Scenario: Giving up
+- **WHEN** an editor types `:tad` and presses Escape
+- **THEN** the picker closes and the board is unchanged
+
+#### Scenario: Viewer
+- **WHEN** a viewer types `:`
+- **THEN** no picker opens
+
+#### Scenario: Typing into a note
+- **WHEN** an editor types `:` while editing the text of a note
+- **THEN** the colon is part of the text and no picker opens
+
+### Requirement: Emoji searched with a colon are placed at the pointer
+While the search was opened with a colon, choosing an emoji with Enter or a click SHALL place it centred where the pointer was last on the board, or in the middle of the window if the pointer has not been on the board, select it and put the tool down.
+
+#### Scenario: Placing by shortcode
+- **WHEN** an editor points at a spot on the board, types `:tada` and presses Enter
+- **THEN** 🎉 is placed centred at that spot and selected, the select tool is chosen, and the focus is on the board
+
+#### Scenario: Without a pointer
+- **WHEN** an editor opens a board with the keyboard alone, types `:rocket` and presses Enter
+- **THEN** 🚀 is placed in the middle of the window
+
+### Requirement: Minimap
+The island "History and zoom" SHALL offer a toggle "Minimap", kept on the device and off at first. When it is on, a small overview SHALL be shown next to the island with every element of the board as a small box, sticky notes in their colour, and a frame around the part of the board in view. Pressing or dragging on the overview SHALL move the view so that its middle lies at that point, without changing the zoom. On screens narrower than 640 px, neither the toggle nor the overview SHALL be shown.
+
+#### Scenario: Turning it on
+- **WHEN** a person presses "Minimap"
+- **THEN** the overview shows the elements and the frame of the view, and it is still shown after a reload
+
+#### Scenario: Jumping
+- **WHEN** a person presses on the overview where a far-away note is drawn
+- **THEN** the view moves so that the note lies in the middle of the window, at the same zoom
+
+#### Scenario: Following the view
+- **WHEN** a person zooms out with the minimap shown
+- **THEN** the frame of the view grows accordingly

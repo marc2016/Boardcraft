@@ -31,6 +31,9 @@ const MESSAGES: Record<string, string> = {
   account_disabled:
     'This account is disabled. Ask an administrator of this instance.',
   own_account: 'This cannot be done to your own account.',
+  confirmation_mismatch: 'Type the email address of your account to confirm.',
+  last_administrator:
+    'You are the last administrator. Make someone else an administrator first.',
   no_such_member: 'This person is no longer a member of the board.',
   invalid_description: 'A description has at most 500 characters.',
   template_exists:
@@ -42,9 +45,12 @@ const MESSAGES: Record<string, string> = {
     'This provider account is already connected to another Boardcraft account.',
   image_too_large: 'The image is larger than 10 MB.',
   unsupported_image:
-    'Only PNG, JPEG, GIF and WebP images can be put on a board.',
+    'Only PNG, JPEG, GIF, WebP and SVG images can be put on a board.',
   images_unavailable: 'This instance has no storage for images.',
   image_not_stored: 'The image could not be stored. Try again later.',
+  not_a_video: 'Only videos of YouTube and Vimeo can be shown.',
+  video_unavailable: 'This video is not available to the public.',
+  videos_off: 'Videos are switched off on this instance.',
 }
 
 const FALLBACK = 'Something went wrong. Try again.'

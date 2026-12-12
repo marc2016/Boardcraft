@@ -1,6 +1,7 @@
 package app.boardcraft.api;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -22,6 +23,8 @@ import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.AccountService.ResetLink;
+import app.boardcraft.accounts.AdminLog;
+import app.boardcraft.accounts.AdminLog.Action;
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
@@ -44,7 +47,8 @@ class AdminController {
     record AdminRequest(boolean admin) {
     }
 
-    record Settings(boolean registrationOpen) {
+    /** The settings of the instance; a field left out of a change stays as it is. */
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled) {
     }
 
     private final AccountRepository accounts;
@@ -55,9 +59,12 @@ class AdminController {
 
     private final AccountRemoval removal;
 
+    private final AdminLog log;
+
     AdminController(AccountRepository accounts, AccountService accountService, InstanceSettings instanceSettings,
-            AccountRemoval removal) {
+            AccountRemoval removal, AdminLog log) {
         this.removal = removal;
+        this.log = log;
         this.accounts = accounts;
         this.accountService = accountService;
         this.instanceSettings = instanceSettings;
@@ -70,25 +77,27 @@ class AdminController {
     }
 
     @PostMapping("/accounts/{id}/password-reset-link")
-    ResetLink passwordResetLink(@PathVariable String id) {
-        try {
-            return this.accountService.createPasswordResetLink(UUID.fromString(id));
-        }
-        catch (IllegalArgumentException ex) {
-            throw ApiException.notFound();
-        }
+    ResetLink passwordResetLink(@PathVariable String id, @AuthenticationPrincipal AccountPrincipal principal) {
+        UUID accountId = id(id);
+        ResetLink link = this.accountService.createPasswordResetLink(accountId);
+        this.log.record(principal.id(), Action.RESET_LINK, this.accountService.require(accountId), Map.of());
+        return link;
     }
 
     @PutMapping("/accounts/{id}/disabled")
     AccountRow disabled(@PathVariable String id, @RequestBody DisabledRequest body,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        return row(this.accountService.setDisabled(principal.id(), id(id), body.disabled()));
+        Account account = this.accountService.setDisabled(principal.id(), id(id), body.disabled());
+        this.log.record(principal.id(), body.disabled() ? Action.DISABLED : Action.ENABLED, account, Map.of());
+        return row(account);
     }
 
     @PutMapping("/accounts/{id}/admin")
     AccountRow admin(@PathVariable String id, @RequestBody AdminRequest body,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        return row(this.accountService.setAdmin(principal.id(), id(id), body.admin()));
+        Account account = this.accountService.setAdmin(principal.id(), id(id), body.admin());
+        this.log.record(principal.id(), body.admin() ? Action.MADE_ADMIN : Action.REMOVED_ADMIN, account, Map.of());
+        return row(account);
     }
 
     /** Deletes an account; {@code boards} says what happens to the boards it owns. */
@@ -96,17 +105,53 @@ class AdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable String id, @RequestParam(required = false) String boards,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        this.removal.delete(principal.id(), id(id), OwnedBoards.of(boards));
+        UUID accountId = id(id);
+        OwnedBoards choice = OwnedBoards.of(boards);
+        Account account = this.accountService.other(principal.id(), accountId);
+        int owned = this.removal.ownedBoardCounts().getOrDefault(accountId, 0);
+        this.removal.delete(principal.id(), accountId, choice);
+        this.log.record(principal.id(), Action.DELETED, account,
+                owned == 0 ? Map.of() : Map.of("boards", owned, "choice", boards));
+    }
+
+    /** The log of what administrators did, newest first, a page at a time. */
+    @GetMapping("/log")
+    List<AdminLog.Entry> log(@RequestParam(required = false) Long before,
+            @RequestParam(defaultValue = "50") int limit) {
+        return this.log.page(before, limit);
     }
 
     @GetMapping("/settings")
     Settings settings() {
-        return new Settings(this.instanceSettings.registrationOpen());
+        return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
+                this.instanceSettings.videosEnabled());
     }
 
     @PutMapping("/settings")
-    Settings updateSettings(@RequestBody Settings settings) {
-        this.instanceSettings.setRegistrationOpen(settings.registrationOpen());
+    Settings updateSettings(@RequestBody Settings settings, @AuthenticationPrincipal AccountPrincipal principal) {
+        if (settings.noteSize() != null && !InstanceSettings.validNoteSize(settings.noteSize())) {
+            throw ApiException.badRequest("invalid_note_size",
+                    "The size of new sticky notes must be a multiple of %d from %d to %d."
+                        .formatted(InstanceSettings.NOTE_SIZE_STEP, InstanceSettings.MIN_NOTE_SIZE,
+                                InstanceSettings.MAX_NOTE_SIZE));
+        }
+        Map<String, Object> changed = new LinkedHashMap<>();
+        if (settings.registrationOpen() != null
+                && settings.registrationOpen() != this.instanceSettings.registrationOpen()) {
+            this.instanceSettings.setRegistrationOpen(settings.registrationOpen());
+            changed.put("registrationOpen", settings.registrationOpen());
+        }
+        if (settings.videosEnabled() != null && settings.videosEnabled() != this.instanceSettings.videosEnabled()) {
+            this.instanceSettings.setVideosEnabled(settings.videosEnabled());
+            changed.put("videosEnabled", settings.videosEnabled());
+        }
+        if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
+            this.instanceSettings.setNoteSize(settings.noteSize());
+            changed.put("noteSize", settings.noteSize());
+        }
+        if (!changed.isEmpty()) {
+            this.log.record(principal.id(), Action.SETTINGS, null, changed);
+        }
         return settings();
     }
 

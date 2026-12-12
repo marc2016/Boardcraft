@@ -9,6 +9,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
+import app.boardcraft.videos.VideoLinks;
+
 /**
  * Decides whether what a browser sent is an element, and keeps only the fields
  * an element of its type has. Whatever else was sent along is dropped, so that
@@ -29,6 +31,15 @@ final class ElementCheck {
     static final double MIN_PARKING_WIDTH = 160;
 
     static final double MIN_PARKING_HEIGHT = 96;
+
+    /** The longest label of a line. */
+    static final int MAX_LINE_LABEL = 200;
+
+    /** The longest label of a note inbox. */
+    static final int MAX_INBOX_LABEL = 80;
+
+    /** The longest name a guest signs a note with. */
+    static final int MAX_GUEST_NAME = 40;
 
     /** The most entries a to-do list holds. */
     static final int MAX_TODO_ENTRIES = 200;
@@ -73,13 +84,24 @@ final class ElementCheck {
 
     private static final Set<String> TIMER_MODES = Set.of("countdown", "stopwatch");
 
+    /** The longest title of a video. */
+    static final int MAX_VIDEO_TITLE = 200;
+
+    /** The smallest video, so that its frame and play button stay usable. */
+    static final double MIN_VIDEO_WIDTH = 160;
+
+    static final double MIN_VIDEO_HEIGHT = 90;
+
     /** The longest label of a timer. */
     static final int MAX_TIMER_LABEL = 80;
     /** Where a main topic of a mind map lies from its centre. */
-    private static final Set<String> TOPIC_SIDES = Set.of("left", "right");
+    private static final Set<String> TOPIC_SIDES = Set.of("left", "right", "up", "down");
 
     /** The order of a topic among its siblings: any finite number within this range. */
     private static final double MAX_ORDER = 1e15;
+
+    /** The types that can be turned; the angle is in degrees, clockwise. */
+    private static final Set<String> ROTATABLE = Set.of("note", "shape", "text", "icon", "emoji", "image");
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
@@ -116,11 +138,40 @@ final class ElementCheck {
             case "emoji" -> emoji(data);
             case "image" -> image(data);
             case "timer" -> timer(data);
+            case "video" -> video(data);
             case "topic" -> topic(data);
             case "parking" -> parking(data);
             case "todo" -> todo(data);
+            case "inbox" -> inbox(data);
             default -> throw invalid();
         };
+        JsonNode locked = data.get("locked");
+        if (locked != null && locked.isBoolean() && locked.booleanValue()) {
+            // Every type can be locked; only true is kept, so that an unlocked element carries no field.
+            clean.put("locked", true);
+        }
+        UUID group = optionalId(data.get("group"));
+        if (group != null) {
+            // Every type can be grouped; the members share the id.
+            clean.put("group", group.toString());
+            JsonNode stacked = data.get("stacked");
+            if (type.equals("note") && stacked != null && stacked.isBoolean() && stacked.booleanValue()) {
+                // A note of a stack: the notes of its group lie on one pile.
+                clean.put("stacked", true);
+            }
+        }
+        JsonNode rotation = data.get("rotation");
+        if (ROTATABLE.contains(type) && rotation != null && rotation.isNumber()
+                && Double.isFinite(rotation.doubleValue())) {
+            double degrees = rotation.doubleValue() % 360;
+            if (degrees < 0) {
+                degrees += 360;
+            }
+            // Upright elements carry no field.
+            if (degrees != 0 && degrees < 360) {
+                clean.put("rotation", degrees);
+            }
+        }
         JsonNode restore = element.get("restore");
         UUID copyOf = type.equals("note") ? optionalId(element.get("copyOf")) : null;
         return new Incoming(id, type, z, clean, restore != null && restore.isBoolean() && restore.booleanValue(),
@@ -144,6 +195,14 @@ final class ElementCheck {
         ObjectNode clean = box(data);
         clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
         clean.put("text", string(data.get("text"), MAX_TEXT));
+        // The name of the guest who sent the note from a note inbox, if they gave one.
+        JsonNode guest = data.get("guest");
+        if (guest != null && !guest.isNull()) {
+            String name = oneLine(string(guest, MAX_GUEST_NAME));
+            if (!name.isEmpty()) {
+                clean.put("guest", name);
+            }
+        }
         return clean;
     }
 
@@ -214,6 +273,49 @@ final class ElementCheck {
     }
 
     /**
+     * A video of YouTube or Vimeo: its box, the provider, the video's id and for
+     * Vimeo its private hash, where it starts, its title, the preview picture
+     * kept as an image of the board (or null), and whether it is played for
+     * everybody. The player's address is built from these checked parts only.
+     */
+    private static ObjectNode video(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_VIDEO_WIDTH || clean.get("h").doubleValue() < MIN_VIDEO_HEIGHT) {
+            throw invalid();
+        }
+        String provider = oneOf(data.get("provider"), VideoLinks.PROVIDERS);
+        String video = string(data.get("video"), 20);
+        JsonNode hashNode = data.get("hash");
+        String hash = hashNode == null || hashNode.isNull() ? null : string(hashNode, 20);
+        if (!VideoLinks.validId(provider, video) || !VideoLinks.validHash(provider, hash)) {
+            throw invalid();
+        }
+        clean.put("provider", provider);
+        clean.put("video", video);
+        if (hash == null) {
+            clean.putNull("hash");
+        }
+        else {
+            clean.put("hash", hash);
+        }
+        double start = number(data.get("start"), VideoLinks.MAX_START);
+        if (start < 0 || start != Math.floor(start)) {
+            throw invalid();
+        }
+        clean.put("start", (long) start);
+        clean.put("title", string(data.get("title"), MAX_VIDEO_TITLE));
+        JsonNode image = data.get("image");
+        if (image == null || image.isNull()) {
+            clean.putNull("image");
+        }
+        else {
+            clean.put("image", id(image).toString());
+        }
+        clean.put("together", bool(data.get("together")));
+        return clean;
+    }
+
+    /**
      * A timer: its box, label, colour, mode and the time a countdown is set to,
      * in whole seconds. A stopwatch keeps that time too, for when it becomes a
      * countdown again. Whether it runs is not part of the element.
@@ -248,6 +350,24 @@ final class ElementCheck {
         clean.put("label", label);
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
+    }
+
+    /** A note inbox: a box with a label, a QR code and a landing zone for notes from guests. */
+    private static ObjectNode inbox(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < InboxGrid.MIN_WIDTH || clean.get("h").doubleValue() < InboxGrid.MIN_HEIGHT) {
+            throw invalid();
+        }
+        clean.put("label", oneLine(string(data.get("label"), MAX_INBOX_LABEL)));
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
+    }
+
+    private static String oneLine(String value) {
+        if (value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
+            throw invalid();
+        }
+        return value;
     }
 
     /**
@@ -300,10 +420,17 @@ final class ElementCheck {
         return string(node, MAX_TODO_TEXT);
     }
 
-    /** The image an image element shows, or null for other elements. */
+    /** The image an image element shows or a video shows as its preview picture, or null. */
     static UUID imageOf(Incoming element) {
-        return element.type().equals("image") ? UUID.fromString(element.data().get("image").stringValue()) : null;
+        if (!SHOWS_IMAGE.contains(element.type())) {
+            return null;
+        }
+        JsonNode image = element.data().get("image");
+        return image == null || image.isNull() ? null : UUID.fromString(image.stringValue());
     }
+
+    /** The types of elements whose data may name an image of the board under {@code image}. */
+    static final Set<String> SHOWS_IMAGE = Set.of("image", "video");
 
     /**
      * A topic of a mind map: its box, its text, the side and order among its
@@ -357,6 +484,21 @@ final class ElementCheck {
         // A highlighter stroke is drawn see-through. Strokes from before it existed have no flag.
         JsonNode highlight = data.get("highlight");
         clean.put("highlight", highlight != null && !highlight.isNull() && bool(highlight));
+        // How hard a stylus pressed at each point, from 0 to 1. Strokes of a mouse or a finger have none.
+        JsonNode pressures = data.get("pressures");
+        if (pressures != null && !pressures.isNull()) {
+            if (!pressures.isArray() || pressures.size() * 2 != points.size()) {
+                throw invalid();
+            }
+            ArrayNode cleanPressures = clean.putArray("pressures");
+            for (JsonNode pressure : pressures) {
+                double value = number(pressure, 1);
+                if (value < 0) {
+                    throw invalid();
+                }
+                cleanPressures.add(value);
+            }
+        }
         // The sticky note the stroke was drawn on. Whether it exists is not checked, as for the
         // ends of lines: a deletion and a new stroke can cross, and a stroke without its note is free.
         JsonNode note = data.get("note");
@@ -379,6 +521,14 @@ final class ElementCheck {
         clean.put("startKind", oneOrDefault(data.get("startKind"), HEAD_KINDS, "arrow"));
         clean.put("endKind", oneOrDefault(data.get("endKind"), HEAD_KINDS, "arrow"));
         clean.put("dash", oneOrDefault(data.get("dash"), DASHES, "solid"));
+        // A line without words has no label at all, as lines from before labels.
+        JsonNode label = data.get("label");
+        if (label != null && !label.isNull()) {
+            String text = string(label, MAX_LINE_LABEL);
+            if (!text.isEmpty()) {
+                clean.put("label", text);
+            }
+        }
         return clean;
     }
 

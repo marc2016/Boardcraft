@@ -50,11 +50,31 @@ interface Room {
   elements: Map<string, StoredElement>
   connections: Connection[]
   timers: Map<string, ElementTimer>
+  /** Where the videos played for everybody are, by element. */
+  videos: Map<string, Playback>
   /** Per parking lot, who is parked in it, the first first. */
   parkings: Map<string, Parked[]>
+  /** The comments on elements, in the order they were written. */
+  comments: {
+    id: string
+    element: string
+    accountId: string
+    name: string
+    text: string
+    at: number
+  }[]
+  /** The open note inboxes: their link and when they close. */
+  inboxes: Map<string, { url: string; closesAt: number }>
   /** How many elements were stored and how many moves were passed on. */
   stored: number
   moves: number
+}
+
+/** Where a video played for everybody is, as the real server sends it. */
+interface Playback {
+  state: 'playing' | 'paused'
+  positionMs: number
+  since: number
 }
 
 interface Parked {
@@ -90,7 +110,10 @@ export class BoardServer {
         elements: new Map(),
         connections: [],
         timers: new Map(),
+        videos: new Map(),
         parkings: new Map(),
+        comments: [],
+        inboxes: new Map(),
         stored: 0,
         moves: 0,
       }
@@ -113,6 +136,11 @@ export class BoardServer {
   }
 
   /** What is on a board, without what was deleted. */
+  /** The comments on a board, in the order they were written. */
+  comments(boardId: string) {
+    return this.room(boardId).comments
+  }
+
   elements(boardId: string): StoredElement[] {
     return [...this.room(boardId).elements.values()].filter(
       (element) => !element.deleted,
@@ -143,6 +171,18 @@ export class BoardServer {
         timer: ended,
       })
     }
+  }
+
+  /** Whether an inbox is open, with its link and closing time. */
+  inbox(boardId: string, element: string) {
+    return this.room(boardId).inboxes.get(element)
+  }
+
+  /** A guest sends a note to an inbox: it lands as the real server would put it, from nobody. */
+  guestNote(boardId: string, note: StoredElement) {
+    const room = this.room(boardId)
+    room.elements.set(note.id, { ...note })
+    broadcast(room, { type: 'elements', by: 'guest', elements: [note] })
   }
 
   /** How many connections to a board are open. */
@@ -194,6 +234,18 @@ export class BoardServer {
           element,
           timer,
         })),
+        elementVideos: [...room.videos].map(([element, playback]) => ({
+          element,
+          playback,
+        })),
+        inboxes: [...room.inboxes].map(([element, open]) => ({
+          element,
+          open: true,
+          ...open,
+        })),
+        comments: room.comments.filter(
+          (comment) => !room.elements.get(comment.element)?.deleted,
+        ),
         parkings: [...room.parkings]
           .filter(
             ([lot, people]) =>
@@ -316,6 +368,125 @@ export class BoardServer {
         })
         break
       }
+      case 'inbox': {
+        const element = message.element as string
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        if (room.elements.get(element)?.type !== 'inbox') {
+          send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'invalid_inbox',
+          })
+          return
+        }
+        if (typeof message.open === 'number') {
+          const open = {
+            url: `http://localhost/g/token-${element}-${room.stored++}`,
+            closesAt: Date.now() + message.open * 60_000,
+          }
+          room.inboxes.set(element, open)
+          broadcast(
+            room,
+            { type: 'inbox', by, element, open: true, ...open },
+            from,
+          )
+          send(from, {
+            type: 'inbox',
+            by,
+            seq: message.seq,
+            element,
+            open: true,
+            ...open,
+          })
+        } else {
+          room.inboxes.delete(element)
+          broadcast(room, { type: 'inbox', by, element, open: false }, from)
+          send(from, {
+            type: 'inbox',
+            by,
+            seq: message.seq,
+            element,
+            open: false,
+          })
+        }
+        break
+      }
+      case 'comment': {
+        const element = message.element as string
+        const stored = room.elements.get(element)
+        const text = String(message.text ?? '').trim()
+        if (
+          stored === undefined ||
+          stored.deleted ||
+          stored.type === 'line' ||
+          stored.type === 'pen' ||
+          text === ''
+        ) {
+          send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'invalid_comment',
+          })
+          return
+        }
+        room.comments.push({
+          id: message.id as string,
+          element,
+          accountId: from.person.accountId,
+          name: from.person.name,
+          text,
+          at: Date.now(),
+        })
+        const comments = room.comments.filter(
+          (comment) => comment.element === element,
+        )
+        broadcast(
+          room,
+          { type: 'comments', by, elements: [element], comments },
+          from,
+        )
+        send(from, {
+          type: 'comments',
+          by,
+          seq: message.seq,
+          elements: [element],
+          comments,
+        })
+        break
+      }
+      case 'uncomment': {
+        const comment = room.comments.find((other) => other.id === message.id)
+        if (comment === undefined) {
+          return
+        }
+        if (
+          comment.accountId !== from.person.accountId &&
+          from.role !== 'owner'
+        ) {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        room.comments = room.comments.filter((other) => other !== comment)
+        const comments = room.comments.filter(
+          (other) => other.element === comment.element,
+        )
+        broadcast(
+          room,
+          { type: 'comments', by, elements: [comment.element], comments },
+          from,
+        )
+        send(from, {
+          type: 'comments',
+          by,
+          seq: message.seq,
+          elements: [comment.element],
+          comments,
+        })
+        break
+      }
       case 'park':
       case 'unpark-all': {
         const element = message.element as string
@@ -428,7 +599,49 @@ export class BoardServer {
       case 'timer':
         this.timerCommand(room, from, message)
         break
+      case 'video':
+        this.videoCommand(room, from, message)
+        break
     }
+  }
+
+  /** Where a video of a board is for everybody, or undefined when it does not play for everybody. */
+  playback(boardId: string, element: string): Playback | undefined {
+    return this.room(boardId).videos.get(element)
+  }
+
+  /** Commands for videos played for everybody, as the real server takes them. */
+  private videoCommand(room: Room, from: Connection, message: Message) {
+    const element = message.element as string
+    const stored = room.elements.get(element)
+    if (from.role === 'viewer') {
+      send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+      return
+    }
+    if (stored?.type !== 'video' || stored.data?.together !== true) {
+      send(from, { type: 'refused', seq: message.seq, code: 'invalid_video' })
+      return
+    }
+    const now = Date.now()
+    const playback: Playback = {
+      state:
+        message.action === 'play'
+          ? 'playing'
+          : message.action === 'pause'
+            ? 'paused'
+            : (room.videos.get(element)?.state ?? 'paused'),
+      positionMs: Number(message.at),
+      since: now,
+    }
+    room.videos.set(element, playback)
+    broadcast(room, {
+      type: 'elementVideo',
+      element,
+      by: from.person.id,
+      seq: message.seq,
+      now,
+      playback,
+    })
   }
 
   /** Commands for timer elements, as the real server takes them, without the checks of stale runs. */
@@ -667,6 +880,27 @@ export function parking(
   }
 }
 
+export function inbox(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'inbox',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 752,
+      h: 568,
+      label: 'Add your notes',
+      color: 'blue',
+      ...data,
+    },
+  }
+}
+
 export function timer(
   id: string,
   data: Record<string, unknown> = {},
@@ -685,6 +919,32 @@ export function timer(
       color: 'white',
       mode: 'countdown',
       seconds: 300,
+      ...data,
+    },
+  }
+}
+
+export function video(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'video',
+    z: 1,
+    version: 1,
+    data: {
+      x: -240,
+      y: -135,
+      w: 480,
+      h: 270,
+      provider: 'youtube',
+      video: 'dQw4w9WgXcQ',
+      hash: null,
+      start: 0,
+      title: 'A song',
+      image: null,
+      together: false,
       ...data,
     },
   }

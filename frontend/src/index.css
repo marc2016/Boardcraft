@@ -26,6 +26,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-field: var(--field);
+  --color-success: var(--success);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -38,6 +40,8 @@
  * The accent colour is `--primary`; `public/favicon.svg` repeats it.
  */
 :root {
+  /* Light unless the dark scheme is chosen, and no forced darkening by the browser either. */
+  color-scheme: only light;
   --radius: 0.75rem;
   --background: #eef1f5;
   --foreground: #111827;
@@ -57,6 +61,9 @@
   --border: rgb(17 24 39 / 0.12);
   --input: rgb(17 24 39 / 0.55);
   --ring: #2f5bea;
+  /* The inside of text fields and selects. */
+  --field: #ffffff;
+  --success: #15803d;
 
   /* Floating surfaces: opaque unless the glass look is on. */
   --surface: #ffffff;
@@ -75,6 +82,86 @@
 
   /* Motion: a curve that overshoots a little. */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/*
+ * The dark scheme (#14), chosen in the settings. Only token values change. The
+ * board itself stays light paper (`.paper`), so that what people draw looks the
+ * same for everybody and in exports; the islands on it turn dark.
+ */
+:root[data-scheme='dark'] {
+  color-scheme: only dark;
+  --background: #0e131b;
+  --foreground: #e7eaf0;
+  --card-foreground: #e7eaf0;
+  --popover-foreground: #e7eaf0;
+  --primary: #7b98ff;
+  --primary-foreground: #0b1020;
+  --secondary: #252d3a;
+  --secondary-foreground: #e7eaf0;
+  --muted: #252d3a;
+  --muted-foreground: #b6bfcd;
+  --accent: rgb(231 234 240 / 0.09);
+  --accent-foreground: #e7eaf0;
+  --destructive: #ff8a80;
+  --border: rgb(231 234 240 / 0.14);
+  --input: rgb(231 234 240 / 0.5);
+  --ring: #7b98ff;
+  --field: #0e131b;
+  --success: #6ee7a0;
+
+  --surface: #171d27;
+  --surface-raised: #1b2230;
+  --surface-border: rgb(231 234 240 / 0.08);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 14px -4px rgb(0 0 0 / 0.6);
+
+  --grid-minor: rgb(160 180 215 / 0.05);
+  --grid-major: rgb(160 180 215 / 0.1);
+}
+
+:root[data-scheme='dark'][data-glass='on'] {
+  /* Denser than the light glass: the light paper of a board lies behind the islands. */
+  --surface: rgb(23 29 39 / 0.82);
+  --surface-raised: rgb(27 34 48 / 0.92);
+  --surface-border: rgb(231 234 240 / 0.1);
+  --shadow-float:
+    inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4),
+    0 10px 28px -8px rgb(0 0 0 / 0.6);
+}
+
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  :root[data-scheme='dark'][data-glass='on'] {
+    --surface: rgb(23 29 39 / 0.92);
+    --surface-raised: rgb(27 34 48 / 0.96);
+  }
+}
+
+/* A filled red button keeps a dark red under its white text; red text takes the lighter token. */
+:root[data-scheme='dark'] .bg-destructive {
+  background-color: #b42318;
+}
+
+/*
+ * The board: light paper in either scheme. Its own tokens win over the dark ones
+ * for everything drawn on it.
+ */
+.paper {
+  color-scheme: only light;
+  --background: #eef1f5;
+  --foreground: #111827;
+  --primary: #2f5bea;
+  --primary-foreground: #ffffff;
+  --muted-foreground: #475060;
+  --accent: rgb(17 24 39 / 0.07);
+  --border: rgb(17 24 39 / 0.12);
+  --input: rgb(17 24 39 / 0.55);
+  --ring: #2f5bea;
+  --field: #ffffff;
+  --grid-minor: rgb(47 72 110 / 0.06);
+  --grid-major: rgb(47 72 110 / 0.13);
+  color: var(--foreground);
 }
 
 /*
@@ -328,6 +415,16 @@
         opacity 200ms ease,
         filter 200ms ease;
     }
+
+    /*
+     * The folded corner: flat, or standing up off the paper while the note is
+     * lifted. Only the opacity changes; transforms and filters on the corner
+     * lag behind a moving note in WebKit.
+     */
+    & .note-fold-flat,
+    & .note-fold-lifted {
+      transition: opacity 200ms ease;
+    }
   }
 
   & [data-type='note'][data-lifted] {
@@ -342,6 +439,17 @@
         transform 150ms ease-out,
         opacity 150ms ease-out,
         filter 150ms ease-out;
+    }
+
+    /* Picked up, the folded corner stands up off the paper. */
+    & .note-fold-flat {
+      opacity: 0;
+      transition: opacity 120ms ease-out;
+    }
+
+    & .note-fold-lifted {
+      opacity: 1;
+      transition: opacity 120ms ease-out;
     }
   }
 
@@ -383,6 +491,14 @@
         transform: none;
         filter: none;
         opacity: 1;
+      }
+
+      & .note-fold-flat {
+        opacity: 1;
+      }
+
+      & .note-fold-lifted {
+        opacity: 0;
       }
     }
 
@@ -513,10 +629,10 @@
   }
 }
 
-/* A timer at its end: its outline beats a few times, unless motion is reduced. */
+/* A timer at its end: its red ring beats a few times, unless motion is reduced. */
 @keyframes timer-ended {
   50% {
-    stroke-width: 8;
+    stroke-width: 7;
   }
 }
 
@@ -526,4 +642,9 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
+}
+
+/* While videos are switched off, a video shows its picture without the play symbol. */
+[data-board-canvas][data-videos='off'] [data-slot='video-play'] {
+  display: none;
 }

@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { NOTE_BACK_COLORS } from '../src/whiteboard/model'
 import {
+  boxOf,
   canvas,
   centreOf,
   clickAt,
@@ -45,6 +47,36 @@ async function recordAnimations(page: Page) {
       () =>
         (window as unknown as { animationsStarted: string[] })
           .animationsStarted,
+    )
+}
+
+/**
+ * Waits until the transitions and animations of an element have ended, so that
+ * what is read next is where it comes to rest and not a moment on the way. On a
+ * busy computer a test can otherwise read a colour that has only begun to change.
+ */
+async function settled(locator: Locator) {
+  await expect
+    .poll(() => locator.evaluate((element) => element.getAnimations().length))
+    .toBe(0)
+}
+
+/** Records the path of the page right after the next click has been handled. */
+async function recordPathAtClick(page: Page) {
+  await page.evaluate(() => {
+    // Bubbling up to the document, so it runs after the app's own handlers.
+    document.addEventListener(
+      'click',
+      () => {
+        ;(window as unknown as { pathAtClick: string }).pathAtClick =
+          location.pathname
+      },
+      { once: true },
+    )
+  })
+  return () =>
+    page.evaluate(
+      () => (window as unknown as { pathAtClick?: string }).pathAtClick,
     )
 }
 
@@ -127,6 +159,7 @@ test.describe('buttons respond with playful motion', () => {
   }) => {
     await page.goto('/')
     const entry = settingsEntry(page)
+    const pathAtClick = await recordPathAtClick(page)
     await entry.hover()
 
     await page.mouse.down()
@@ -135,8 +168,10 @@ test.describe('buttons respond with playful motion', () => {
     expect(await css(entry, 'filter')).toContain('brightness')
 
     await page.mouse.up()
-    // Checked at once: the page has changed although the button is still moving.
-    expect(new URL(page.url()).pathname).toBe('/settings')
+    // The page changes while the click is handled, not once the button has
+    // come to rest. Read in the page itself: what Playwright knows of the
+    // address can come a little later on a busy computer.
+    expect(await pathAtClick()).toBe('/settings')
     await expect(
       page.getByRole('heading', { name: 'Settings', level: 1 }),
     ).toBeVisible()
@@ -210,7 +245,7 @@ test.describe('touch input', () => {
     await button.tap()
 
     await expect(button).toBeVisible()
-    await page.waitForTimeout(350)
+    await settled(button)
     expect((await transformOf(button)).y).toBe(0)
     expect((await transformOf(button)).scale).toBe(1)
   })
@@ -226,8 +261,11 @@ test.describe('reduced motion is respected', () => {
   }) => {
     await page.goto('/')
     const entry = settingsEntry(page)
-    const look = async () =>
-      `${await css(entry, 'background-color')} ${await css(entry, 'filter')}`
+    // Colours still fade from one state to the next; each look is read once that is done.
+    const look = async () => {
+      await settled(entry)
+      return `${await css(entry, 'background-color')} ${await css(entry, 'filter')}`
+    }
     const atRest = await look()
     const animations = await recordAnimations(page)
 
@@ -309,6 +347,28 @@ async function pressAndMove(page: Page, from: Point, to: Point) {
 
 const paper = (locator: Locator) => locator.locator('.note-paper')
 
+/** The transforms and filters on the parts of a note's folded corner. */
+const foldEffects = (note: Locator) =>
+  note.locator('.note-fold').evaluate((fold) =>
+    [fold, ...fold.querySelectorAll('*')].flatMap((part) => {
+      const style = getComputedStyle(part)
+      return [style.transform, style.filter].filter((value) => value !== 'none')
+    }),
+  )
+
+/** How far, in board units, the lifted corner's fold line ends from the paper's bottom-right corner. */
+const cornerGap = (note: Locator) =>
+  note.evaluate((group) => {
+    const box = (selector: string) =>
+      group.querySelector<SVGGraphicsElement>(selector)!.getBBox()
+    const paper = box('.note-paper')
+    const flap = box('.note-fold-lifted .note-fold-back')
+    return Math.max(
+      Math.abs(flap.x + flap.width - (paper.x + paper.width)),
+      Math.abs(flap.y + flap.height - (paper.y + paper.height)),
+    )
+  })
+
 test.describe('sticky notes move like paper', () => {
   test('a placed note pops in and is ready for typing at once', async ({
     page,
@@ -340,6 +400,30 @@ test.describe('sticky notes move like paper', () => {
     await expect(page.locator('[data-leaving="n1"]')).toHaveCount(0)
   })
 
+  test('a note has its bottom-right corner folded in a darker shade', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { color: 'pink' }))
+    await openBoard(page)
+    const theNote = elements(page, 'note')
+    const paperBox = await boxOf(paper(theNote))
+    const flap = theNote.locator('.note-fold-flat .note-fold-back')
+
+    await expect(flap).toHaveAttribute('fill', NOTE_BACK_COLORS.pink)
+    const flapBox = await boxOf(flap)
+    // In the bottom-right corner, a small part of the note.
+    expect(flapBox.x + flapBox.width).toBeCloseTo(
+      paperBox.x + paperBox.width,
+      0,
+    )
+    expect(flapBox.y + flapBox.height).toBeCloseTo(
+      paperBox.y + paperBox.height,
+      0,
+    )
+    expect(flapBox.width).toBeLessThan(paperBox.width / 4)
+  })
+
   test('a dragged note lifts and tilts, and settles flat where it is let go', async ({
     page,
     boardServer,
@@ -358,14 +442,30 @@ test.describe('sticky notes move like paper', () => {
     expect(await css(theNote.locator('.note-shadow'), 'filter')).toContain(
       'blur',
     )
+    // The folded corner stands up: the lifted corner shows instead of the flat one.
+    await expect
+      .poll(async () => css(theNote.locator('.note-fold-lifted'), 'opacity'))
+      .toBe('1')
+    expect(await css(theNote.locator('.note-fold-flat'), 'opacity')).toBe('0')
+    // Only opacity: no transform and no filter on the corner, which lag behind in WebKit.
+    expect(await foldEffects(theNote)).toEqual([])
+    // It stays in the note's corner while the note moves.
+    await page.mouse.move(from.x + 260, from.y + 80, { steps: 4 })
+    await expect.poll(async () => cornerGap(theNote)).toBeLessThan(0.5)
 
     await page.mouse.up()
 
     await expect(theNote).not.toHaveAttribute('data-lifted')
     await expect.poll(async () => css(theNote, 'transform')).toBe('none')
+    await expect
+      .poll(async () => css(theNote.locator('.note-fold-flat'), 'opacity'))
+      .toBe('1')
+    await expect
+      .poll(async () => css(theNote.locator('.note-fold-lifted'), 'opacity'))
+      .toBe('0')
     // Where it was let go, give or take the snapping to the grid.
     const settled = (await centreOf(paper(theNote))).x
-    expect(Math.abs(settled - (from.x + 200))).toBeLessThanOrEqual(12)
+    expect(Math.abs(settled - (from.x + 260))).toBeLessThanOrEqual(12)
   })
 
   test('undo glides the note back and an attached arrow follows it', async ({
@@ -387,16 +487,19 @@ test.describe('sticky notes move like paper', () => {
     await page.mouse.up()
     await page.waitForTimeout(400)
 
-    const noteTop = `Number(document.querySelector('[data-element="n1"] .note-paper').getAttribute('y'))`
+    const noteTop = `document.querySelector('[data-element="n1"] .note-paper').getBBox().y`
     // How far the start of the arrow is from the middle of the note's right side, in board units.
     const offset = `(() => {
       const paper = document.querySelector('[data-element="n1"] .note-paper')
       const d = document.querySelector('[data-element="l1"] path').getAttribute('d')
       const start = Number(d.slice(1).split(/[ L]/)[1])
-      return start - (Number(paper.getAttribute('y')) + Number(paper.getAttribute('height')) / 2)
+      const box = paper.getBBox()
+      return start - (box.y + box.height / 2)
     })()`
 
-    const moved = Number(await paper(theNote).getAttribute('y'))
+    const moved = await paper(theNote).evaluate(
+      (node) => (node as SVGGraphicsElement).getBBox().y,
+    )
     const [tops, offsets] = await Promise.all([
       sampleFrames(page, noteTop, 500),
       sampleFrames(page, offset, 500),
@@ -433,6 +536,10 @@ test.describe('sticky notes move like paper', () => {
       await pressAndMove(page, from, { x: from.x + 200, y: from.y })
       await expect(theNote).toHaveAttribute('data-lifted', '')
       expect(await css(theNote, 'transform')).toBe('none')
+      expect(await css(theNote.locator('.note-fold-flat'), 'opacity')).toBe('1')
+      expect(await css(theNote.locator('.note-fold-lifted'), 'opacity')).toBe(
+        '0',
+      )
       await page.mouse.up()
 
       await page.keyboard.press('Delete')

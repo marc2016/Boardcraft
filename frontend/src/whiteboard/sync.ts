@@ -16,8 +16,11 @@
 import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
+import type { InboxDuration } from './inbox'
+import { COMMENT_REFUSALS, type BoardComment } from './comments'
 import {
   isReaction,
+  newId,
   type Background,
   type BoardElement,
   type Parked,
@@ -30,9 +33,11 @@ import type {
   ChangeListener,
   OwnParking,
   Person,
+  SharedView,
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
 import type { TodoOp } from './todo'
+import type { Playback } from './playback'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
 export interface SocketLike {
@@ -66,6 +71,13 @@ interface WireLot {
   people: Parked[]
 }
 
+interface WireInbox {
+  element: string
+  open: boolean
+  url?: string
+  closesAt?: number
+}
+
 interface WireReaction {
   element: string
   emoji: string
@@ -82,6 +94,8 @@ type ServerMessage =
       people: Person[]
       /** Missing from a server before reactions. */
       reactions?: WireReaction[]
+      /** Missing from a server before comments. */
+      comments?: BoardComment[]
       /** Missing from a server before parking lots. */
       parkings?: WireLot[]
       /** The server's time and the board's timer; missing from a server before timers. */
@@ -89,7 +103,20 @@ type ServerMessage =
       timer?: BoardTimer | null
       /** How the timer elements run; missing from a server before timer elements. */
       elementTimers?: { element: string; timer: ElementTimer }[]
+      /** Where the videos played for everybody are; missing from a server before videos. */
+      elementVideos?: { element: string; playback: Playback | null }[]
+      /** The open note inboxes; missing from a server before inboxes. */
+      inboxes?: WireInbox[]
     }
+  | {
+      type: 'elementVideo'
+      element: string
+      by?: string
+      seq?: number
+      now: number
+      playback: Playback | null
+    }
+  | ({ type: 'inbox'; by?: string; seq?: number } & WireInbox)
   | {
       type: 'elementTimer'
       element: string
@@ -106,6 +133,13 @@ type ServerMessage =
       timer: BoardTimer | null
     }
   | { type: 'reactions'; by: string; seq?: number; reactions: WireReaction[] }
+  | {
+      type: 'comments'
+      by: string
+      seq?: number
+      elements: string[]
+      comments: BoardComment[]
+    }
   | { type: 'parking'; by: string; seq?: number; lots: WireLot[] }
   | { type: 'parkings'; parkings: WireLot[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
@@ -113,6 +147,8 @@ type ServerMessage =
   | ({ type: 'joined' } & Person)
   | { type: 'left'; id: string }
   | { type: 'cursor'; id: string; x: number; y: number }
+  | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
+  | { type: 'followed'; by: string; on: boolean }
   | { type: 'selection'; id: string; ids: string[] }
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
@@ -154,6 +190,14 @@ export interface ElementTimerCommand {
   element: string
   action: 'start' | 'pause' | 'resume' | 'reset' | 'add'
   run: string | null
+}
+
+/** A command for a video played for everybody, with the position the sender's player was at or jumps to. */
+export interface VideoCommand {
+  element: string
+  action: 'play' | 'pause' | 'seek'
+  /** In milliseconds. */
+  at: number
 }
 
 const TIMER_REFUSALS: Record<string, string> = {
@@ -209,9 +253,18 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  private viewTimer: ReturnType<typeof setTimeout> | undefined
+  private view: SharedView | null = null
+  private viewSentAt = 0
   private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
+  /** Video commands that were sent and not answered yet. */
+  private videoCommands = new Set<number>()
+  /** The seqs of inbox commands on their way, to tell their refusal from that of a change. */
+  private inboxCommands = new Set<number>()
+  /** Comments written or deleted whose answer has not come yet. */
+  private commentCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
   private pingsSent: number[] = []
 
@@ -239,6 +292,7 @@ export class BoardSync implements ChangeListener {
     clearTimeout(this.typedTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.cursorTimer)
+    clearTimeout(this.viewTimer)
     clearInterval(this.pingTimer)
     if (this.store.listener === this) {
       this.store.listener = null
@@ -296,6 +350,71 @@ export class BoardSync implements ChangeListener {
     const seq = ++this.seq
     this.timerCommands.add(seq)
     this.socket.send(JSON.stringify({ type: 'timer', seq, ...command }))
+  }
+
+  /**
+   * Sends a command for a video played for everybody. Like a timer command it
+   * is not kept for later, and is dropped with a word while not connected.
+   */
+  video(command: VideoCommand) {
+    if (!this.ready || this.socket === null) {
+      this.store.setTimerNotice(
+        'Videos can be controlled again when the board is connected.',
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.videoCommands.add(seq)
+    this.socket.send(
+      JSON.stringify({
+        type: 'video',
+        seq,
+        ...command,
+        at: Math.round(command.at),
+      }),
+    )
+  }
+
+  /**
+   * Opens a note inbox for guests for so many minutes, or closes it for false.
+   * Like a timer command it is not kept for later, and is dropped with a word
+   * while not connected.
+   */
+  inbox(element: string, open: InboxDuration | false) {
+    if (!this.ready || this.socket === null) {
+      this.store.announce(
+        'The inbox can be opened again when the board is connected.',
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.inboxCommands.add(seq)
+    this.socket.send(JSON.stringify({ type: 'inbox', seq, element, open }))
+  }
+
+  /** Writes a comment on an element. @return whether it went out */
+  comment(element: string, text: string): boolean {
+    return this.sendComment({ type: 'comment', element, id: newId(), text })
+  }
+
+  /** Deletes a comment. @return whether it went out */
+  uncomment(id: string): boolean {
+    return this.sendComment({ type: 'uncomment', id })
+  }
+
+  private sendComment(command: object): boolean {
+    if (!this.ready || this.socket === null) {
+      this.store.announce(
+        'Comments can be written and deleted when the board is connected.',
+      )
+      return false
+    }
+    // What waits for its turn goes first, so that a comment never overtakes its element.
+    this.flush()
+    const seq = ++this.seq
+    this.commentCommands.add(seq)
+    this.socket.send(JSON.stringify({ ...command, seq }))
+    return true
   }
 
   reacted(element: string, emoji: Reaction, on: boolean) {
@@ -450,6 +569,31 @@ export class BoardSync implements ChangeListener {
     } else {
       this.cursorTimer ??= setTimeout(() => this.sendCursor(), wait)
     }
+  }
+
+  /** What the person sees. Sent at most 20 times a second, the last one always. */
+  viewChanged(view: SharedView) {
+    this.view = view
+    const wait = this.viewSentAt + SEND_EVERY - Date.now()
+    if (wait <= 0) {
+      this.sendView()
+    } else {
+      this.viewTimer ??= setTimeout(() => this.sendView(), wait)
+    }
+  }
+
+  private sendView() {
+    clearTimeout(this.viewTimer)
+    this.viewTimer = undefined
+    if (this.view !== null) {
+      this.viewSentAt = Date.now()
+      this.sendNow({ type: 'view', ...this.view })
+      this.view = null
+    }
+  }
+
+  follows(id: string, on: boolean) {
+    this.sendNow({ type: 'follow', id, on })
   }
 
   private sendCursor() {
@@ -619,6 +763,8 @@ export class BoardSync implements ChangeListener {
     const wasReady = this.ready
     this.ready = false
     this.timerCommands.clear()
+    this.inboxCommands.clear()
+    this.commentCommands.clear()
     this.pingsSent = []
     this.socket = null
     clearInterval(this.pingTimer)
@@ -676,6 +822,7 @@ export class BoardSync implements ChangeListener {
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(message.you, message.people)
         store.reset(message.elements.map(fromWire), keep, deletedHere)
+        store.resetComments(message.comments ?? [])
         store.resetReactions(
           (message.reactions ?? []).flatMap((reaction) =>
             isReaction(reaction.emoji)
@@ -704,6 +851,22 @@ export class BoardSync implements ChangeListener {
           store.setTimer(message.timer)
         }
         store.setElementTimers(message.elementTimers ?? [])
+        store.setElementVideos(message.elementVideos ?? [])
+        store.setInboxes(
+          (message.inboxes ?? []).flatMap((inbox) =>
+            inbox.open &&
+            inbox.url !== undefined &&
+            inbox.closesAt !== undefined
+              ? [
+                  {
+                    element: inbox.element,
+                    url: inbox.url,
+                    closesAt: inbox.closesAt,
+                  },
+                ]
+              : [],
+          ),
+        )
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
@@ -756,6 +919,12 @@ export class BoardSync implements ChangeListener {
           }
         })
         break
+      case 'comments':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.commentCommands.delete(message.seq)
+        }
+        store.applyComments(message.elements, message.comments)
+        break
       case 'reactions': {
         if (message.by === store.me?.id && message.seq !== undefined) {
           while (this.outbox.length > 0 && this.outbox[0].seq <= message.seq) {
@@ -790,6 +959,19 @@ export class BoardSync implements ChangeListener {
       case 'parkings':
         store.resetParkings(message.parkings, this.ownParking)
         break
+      case 'inbox':
+        if (message.seq !== undefined) {
+          this.inboxCommands.delete(message.seq)
+        }
+        store.setInbox(
+          message.element,
+          message.open &&
+            message.url !== undefined &&
+            message.closesAt !== undefined
+            ? { url: message.url, closesAt: message.closesAt }
+            : null,
+        )
+        break
       case 'refused': {
         if (
           message.seq !== undefined &&
@@ -799,6 +981,30 @@ export class BoardSync implements ChangeListener {
           store.setTimerNotice(
             TIMER_REFUSALS[message.code] ?? 'The timer could not be changed.',
           )
+          break
+        }
+        if (
+          message.seq !== undefined &&
+          this.videoCommands.delete(message.seq)
+        ) {
+          // Not a change of the board either: the video stays as the server last said.
+          store.setTimerNotice('The video could not be controlled.')
+          break
+        }
+        if (
+          message.seq !== undefined &&
+          this.commentCommands.delete(message.seq)
+        ) {
+          store.announce(
+            COMMENT_REFUSALS[message.code] ?? 'The comment could not be saved.',
+          )
+          break
+        }
+        if (
+          message.seq !== undefined &&
+          this.inboxCommands.delete(message.seq)
+        ) {
+          store.announce('The inbox could not be opened or closed.')
           break
         }
         // The server did not take a change. Forget it and take the board as the server has it.
@@ -818,6 +1024,7 @@ export class BoardSync implements ChangeListener {
           id: message.id,
           accountId: message.accountId,
           name: message.name,
+          picture: message.picture ?? null,
           color: message.color,
         })
         break
@@ -833,6 +1040,17 @@ export class BoardSync implements ChangeListener {
         break
       case 'selection':
         store.remoteSelected(message.id, message.ids)
+        break
+      case 'view':
+        store.viewOf(message.id, {
+          x: message.x,
+          y: message.y,
+          w: message.w,
+          h: message.h,
+        })
+        break
+      case 'followed':
+        store.followedBy(message.by, message.on)
         break
       case 'board':
         store.setBoard(message.name, message.background)
@@ -858,6 +1076,12 @@ export class BoardSync implements ChangeListener {
           this.timerCommands.delete(message.seq)
         }
         store.setElementTimer(message.element, message.timer)
+        break
+      case 'elementVideo':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.videoCommands.delete(message.seq)
+        }
+        store.setElementVideo(message.element, message.playback)
         break
     }
   }

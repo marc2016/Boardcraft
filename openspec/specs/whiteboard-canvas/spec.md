@@ -25,6 +25,11 @@ A board SHALL be a surface without edges. The user SHALL be able to move the vie
 - **WHEN** a user activates "Zoom in", "Zoom out" or the zoom level
 - **THEN** the view zooms one step in or out around its centre, or returns to 100 %
 
+#### Scenario: Pinch on a Mac trackpad in Safari
+
+- **WHEN** a user pinches on a MacBook trackpad over the board in Safari
+- **THEN** the board zooms at the fingers, and the page itself keeps its scale
+
 ### Requirement: Elements
 
 A user with the role editor or owner SHALL be able to create sticky notes in six colours, the shapes rectangle, ellipse and diamond, text, freehand strokes, lines with or without arrowheads, icons and emoji. Sticky notes and shapes SHALL carry text that wraps inside them.
@@ -816,22 +821,27 @@ A sticky note that is added to an open board SHALL pop in, growing from slightly
 
 ### Requirement: A dragged sticky note lifts
 
-While an editor drags one or more sticky notes, each dragged note SHALL look lifted: a larger, softer shadow and a slight tilt. When the notes are let go they SHALL settle back to flat with a small spring. Lifting SHALL NOT change where a note ends up.
+While an editor drags one or more sticky notes, each dragged note SHALL look lifted: a larger, softer shadow, a slight tilt, and its folded corner lifting off the paper with a growing shadow under it. When the notes are let go they SHALL settle back to flat, corner included, with a small spring. Lifting SHALL NOT change where a note ends up, and SHALL look the same with a mouse, a pen or a finger.
 
 #### Scenario: Dragging a note
 
 - **WHEN** an editor drags a sticky note
-- **THEN** the note shows a larger shadow and a slight tilt while it follows the pointer
+- **THEN** the note shows a larger shadow and a slight tilt while it follows the pointer, and its folded corner lifts off the paper
 
 #### Scenario: Letting go
 
 - **WHEN** the editor lets go of the dragged note
-- **THEN** the note settles flat at the place where it was let go
+- **THEN** the note settles flat at the place where it was let go, and its corner lies folded flat again
+
+#### Scenario: Dragging with a finger
+
+- **WHEN** an editor drags a sticky note with one finger on a touch screen
+- **THEN** the note and its corner lift as with a mouse and follow the finger without lagging behind
 
 #### Scenario: Others see no lift
 
 - **WHEN** an editor drags a note
-- **THEN** other people on the board see the note glide to its new places without a tilt
+- **THEN** other people on the board see the note glide to its new places without a tilt and with its corner flat
 
 ### Requirement: Changes not made by the pointer are eased
 
@@ -854,12 +864,12 @@ When undo or redo moves, resizes or recolours an element, the element SHALL move
 
 ### Requirement: Reduced motion on the board
 
-When the operating system or browser asks for reduced motion, elements on the board SHALL appear, disappear, move, resize and change colour at once, and a dragged note SHALL NOT tilt. Elements let go over the bin SHALL fade out briefly where they are instead of falling into it. Where an element ends up SHALL be the same as with motion.
+When the operating system or browser asks for reduced motion, elements on the board SHALL appear, disappear, move, resize and change colour at once, and a dragged note SHALL NOT tilt and its folded corner SHALL NOT lift. Elements let go over the bin SHALL fade out briefly where they are instead of falling into it. Where an element ends up SHALL be the same as with motion.
 
 #### Scenario: Reduced motion requested
 
 - **WHEN** a person whose system asks for reduced motion places, drags, deletes or undoes a sticky note
-- **THEN** every change shows at once and no note tilts
+- **THEN** every change shows at once, no note tilts, and every note's corner stays folded flat
 
 #### Scenario: Reduced motion and the bin
 
@@ -1309,7 +1319,7 @@ Resizing a sticky note, at any handle, SHALL leave its ink where it is on the bo
 - **THEN** the ink stays at the same place relative to the middle of the note and keeps its size
 
 ### Requirement: Ink on a note is drawn above it and clipped to it
-A note's ink SHALL be drawn right above the note and below every element that lies in front of the note. Ink outside the note SHALL be hidden at the note's edge but stay in the stroke, and SHALL show again when the note grows over it.
+A note's ink SHALL be drawn right above the note and below every element that lies in front of the note. Ink outside the note's paper, including where its corner is cut away, SHALL be hidden at the paper's edge but stay in the stroke, and SHALL show again when the note grows over it. Ink over the folded corner SHALL stay visible.
 
 #### Scenario: Element in front of the note
 - **WHEN** a shape lies in front of a sticky note with ink on it
@@ -1326,6 +1336,10 @@ A note's ink SHALL be drawn right above the note and below every element that li
 #### Scenario: Ink drawn over the edge
 - **WHEN** an editor writes on a sticky note and the last letters run a little over its edge
 - **THEN** the stroke belongs to the note and the part over the edge is hidden
+
+#### Scenario: Ink in the folded corner
+- **WHEN** an editor writes across the bottom-right corner of a sticky note
+- **THEN** the ink shows on the folded part and is hidden where the corner is cut away
 
 ### Requirement: A click on a note's ink selects the note
 A click or a drag on a note's ink SHALL act on the note as a click or a drag on the note does. A click on the ink of a note that is selected alone SHALL select the stroke under the pointer. Hidden ink outside the note SHALL not be hit.
@@ -1446,3 +1460,243 @@ Besides what it refuses for every element, the server SHALL refuse an emoji that
 #### Scenario: Emoji that is not square
 - **WHEN** a connection sends an emoji 50 wide and 80 high
 - **THEN** the server stores it 50 wide and 50 high
+
+### Requirement: Size of new sticky notes
+A new sticky note placed with the tool, dragged out of its flyout, or made as the connected note of an image, a timer or a to-do list SHALL have the size the person last gave a single sticky note by resizing it on that device, and otherwise the size set for the instance. The device SHALL remember the last size for every board and across reloads. Duplicates and connected copies of a note SHALL keep the size of the note they copy.
+
+#### Scenario: Default size
+- **WHEN** an editor who never resized a note on the device places a sticky note
+- **THEN** it has the size set for the instance
+
+#### Scenario: Size remembered
+- **WHEN** an editor resizes a sticky note to 192 × 120 and then places a sticky note on another board
+- **THEN** the new note is 192 × 120
+
+#### Scenario: Existing notes unchanged
+- **WHEN** a board holding 168 × 168 notes is opened after the default became smaller
+- **THEN** those notes keep their size
+
+### Requirement: Sticky notes have a folded corner
+
+Every sticky note SHALL show its bottom-right corner folded over onto the note: the corner is cut away, and the folded part shows a slightly darker shade of the note's colour with a small shadow under it. The fold SHALL grow with the note's shorter side within fixed bounds. Dark text SHALL stay readable on the folded part. The fold SHALL NOT change what a note holds, where it can be selected, or its text.
+
+#### Scenario: A new note
+
+- **WHEN** an editor places a yellow sticky note
+- **THEN** the note shows its bottom-right corner folded, with a darker yellow on the fold and the board visible where the corner is cut away
+
+#### Scenario: Every colour
+
+- **WHEN** an editor changes a note's colour
+- **THEN** the folded corner takes the darker shade of the new colour
+
+#### Scenario: Small and large notes
+
+- **WHEN** an editor makes a note much smaller or much larger
+- **THEN** the fold shrinks or grows with it but never covers more than a small corner of the note
+
+#### Scenario: Selecting by the corner
+
+- **WHEN** a person clicks or taps the place where the corner is cut away
+- **THEN** the note is selected as when the note itself is clicked
+
+#### Scenario: Others see the fold
+
+- **WHEN** a person opens a board that holds sticky notes
+- **THEN** every note shows the folded corner, without any change to what is stored
+
+### Requirement: Exported pictures show the folded corner
+
+Exported pictures and board previews SHALL show the folded corner of each sticky note, flat, in the same colours as on the board.
+
+#### Scenario: Export with notes
+
+- **WHEN** a member exports a board with a pink and a blue sticky note
+- **THEN** the PNG shows both notes with their bottom-right corner folded in a darker pink and a darker blue
+
+### Requirement: The folded corner keeps up with a moving note
+
+While a sticky note is dragged, its folded corner SHALL stay in the note's bottom-right corner on every frame, in every supported browser including Safari. The change between the flat and the lifted corner SHALL only fade, without moving or blurring the corner, and no shadow SHALL show along the cut edge.
+
+#### Scenario: Dragging in Safari
+
+- **WHEN** an editor drags a sticky note across the board in Safari
+- **THEN** the lifted corner stays in the note's corner the whole time, without lagging, jumping or flickering
+
+#### Scenario: Flat corner
+
+- **WHEN** a person looks at a sticky note on the board
+- **THEN** the folded corner has a soft shadow on the paper and no grey line along the cut
+
+### Requirement: No text selection on the board
+
+Moving, resizing, drawing or clicking on the board SHALL never select text as the browser does, in any supported browser, neither the text of elements nor the text of the layers drawn above the board. A press on the board SHALL remove a text selection that was there before. The fields where the text of an element is typed SHALL still let their text be selected.
+
+#### Scenario: Resizing an element
+
+- **WHEN** an editor drags a handle of a selected element over text on the board and back
+- **THEN** no text is shown as selected at any moment of the drag
+
+#### Scenario: A selection from before
+
+- **WHEN** text is selected somewhere on the page and an editor presses on the board
+- **THEN** that selection is removed
+
+#### Scenario: Editing text
+
+- **WHEN** an editor edits the text of an element and selects part of it
+- **THEN** that part is selected as in any text field
+
+### Requirement: Labels on lines
+
+A line or arrow SHALL be able to carry a label of up to 200 characters, which may span several lines of text. The label SHALL sit centred at the halfway point along the line's path, for straight, elbow and curved lines, on a small background in the colour of the board that hides the line behind it. Its text SHALL have the line's colour. A line without a label SHALL look as before.
+
+#### Scenario: Label on a straight arrow
+
+- **WHEN** a straight arrow runs from a shape on the left to a shape on the right and has the label "yes"
+- **THEN** "yes" is shown halfway between the two shapes, centred on the arrow, and the arrow does not run through the text
+
+#### Scenario: Label on an elbow line
+
+- **WHEN** an elbow line with a label turns a corner
+- **THEN** the label sits at the point halfway along the whole path, not at the middle of the box around it
+
+#### Scenario: Label in the line's colour
+
+- **WHEN** a red arrow has a label
+- **THEN** the label's text is red
+
+### Requirement: A label follows its line
+
+The label SHALL move with the middle of its line whenever the line's path changes: when an end is dragged, when an element at an end is moved or resized, or when the form of the line changes. Everybody on the board SHALL see it follow.
+
+#### Scenario: Moving a docked shape
+
+- **WHEN** an editor moves a shape at the end of a labelled arrow
+- **THEN** the label moves along so that it stays at the middle of the arrow, while the shape moves and after
+
+#### Scenario: Switching to curved
+
+- **WHEN** an editor switches a labelled straight line to curved
+- **THEN** the label sits at the middle of the curve
+
+### Requirement: Editing the label of a line
+
+An editor SHALL start editing the label of a line by a double click on the line or its label, by Enter while the line is the one selected element, or with "Edit label" in the menu of the selection or in the bar at a selected line. The label SHALL be typed in place. Enter, Escape or a click outside SHALL end editing; Shift+Enter SHALL begin a new line of text. Editing SHALL be one step that can be undone. Viewers and locked lines SHALL not offer it.
+
+#### Scenario: Adding a label
+
+- **WHEN** an editor double-clicks an arrow without a label, types "calls" and presses Enter
+- **THEN** the arrow shows "calls" at its middle, and the others on the board see it
+
+#### Scenario: Changing a label
+
+- **WHEN** an editor double-clicks the label "yes" of an arrow
+- **THEN** a field with "yes" opens at the label, and what is typed replaces it as it is typed
+
+#### Scenario: Removing a label
+
+- **WHEN** an editor clears the text of a label and ends editing
+- **THEN** the line has no label any more and no background is left on it
+
+#### Scenario: Undo
+
+- **WHEN** an editor types a label on a line and then chooses "Undo"
+- **THEN** the line is back as it was before editing
+
+#### Scenario: Locked line
+
+- **WHEN** an editor double-clicks a locked line
+- **THEN** no field opens and the label stays as it is
+
+### Requirement: The label belongs to its line
+
+A click on a label SHALL select its line. A duplicate of a line SHALL keep its label. The label SHALL be shown in the overview picture and in the exported image, and SHALL be part of what a screen reader says about the line. The label SHALL not be remembered as a choice for the next line.
+
+#### Scenario: Clicking the label
+
+- **WHEN** an editor clicks the label of an arrow
+- **THEN** the arrow is selected
+
+#### Scenario: Read out
+
+- **WHEN** a screen reader user selects an arrow labelled "yes" from "Start" to "Done"
+- **THEN** the arrow is described with "yes" as well as the elements at its ends
+
+#### Scenario: Next arrow
+
+- **WHEN** an editor labels an arrow and then draws a new arrow
+- **THEN** the new arrow has no label
+
+### Requirement: Labels are checked and stored by the server
+
+The server SHALL store the label of a line and SHALL refuse a label longer than 200 characters or one that is not text. A line stored without a label SHALL have none.
+
+#### Scenario: Label survives closing
+
+- **WHEN** a person labels an arrow, closes the board and opens it again
+- **THEN** the arrow shows the same label
+
+#### Scenario: Label too long
+
+- **WHEN** a connection sends a line with a label of 201 characters
+- **THEN** the server answers with a refusal and stores nothing
+
+### Requirement: Pressures of a stroke
+The server SHALL accept a stroke with a pressure for each of its points, each a number from 0 to 1, keep it and send it to everybody. It SHALL refuse a stroke whose pressures are not one number from 0 to 1 per point. A stroke without pressures SHALL stay valid.
+
+#### Scenario: Stroke with pressures
+- **WHEN** a client sends a stroke with three points and three pressures from 0 to 1
+- **THEN** the server keeps the stroke with its pressures
+
+#### Scenario: Wrong number of pressures
+- **WHEN** a client sends a stroke with three points and two pressures
+- **THEN** the server refuses the stroke and other elements are not disturbed
+
+### Requirement: Connecting selected elements with arrows
+When two or more selected elements are elements arrows dock to, the context menu of the selection SHALL offer "Connect with arrows". It SHALL draw an arrow from each of these elements to the next one in the order in which they were selected, each end docked at the side that faces the other element, in the line choices for the next line, as one step, and SHALL select the new arrows.
+
+#### Scenario: Two notes with the keyboard
+- **WHEN** an editor selects a note on the left and then a note on the right with Tab and Space, opens the menu with Shift+F10 and chooses "Connect with arrows"
+- **THEN** an arrow runs from the right side of the left note to the left side of the right note, docked at both, and one undo removes it
+
+#### Scenario: A chain
+- **WHEN** an editor selects three shapes one after the other and chooses "Connect with arrows"
+- **THEN** two arrows connect the first to the second and the second to the third
+
+#### Scenario: Nothing to connect
+- **WHEN** the selection holds fewer than two elements that arrows dock to
+- **THEN** the menu does not offer "Connect with arrows"
+
+### Requirement: Connected copy with the keyboard
+With exactly one unlocked element selected that arrows dock to, Alt+Shift together with an arrow key SHALL do what a click on the docking marker of that side does. Viewers SHALL get nothing for these keys.
+
+#### Scenario: Copy to the right
+- **WHEN** an editor selects a yellow note and presses Alt+Shift+Right
+- **THEN** an empty yellow note appears to its right, connected by an arrow, selected and ready for typing
+
+### Requirement: Copy, cut and paste
+While the board has the focus and no text is being edited, Ctrl+C (⌘C on Apple) SHALL put the selected elements, with the ink on selected notes and the branches of selected topics, on the clipboard, together with their texts as plain text. Ctrl+X (⌘X) SHALL do the same and then delete them as Delete does. Ctrl+V (⌘V) SHALL paste copied elements as new, unlocked elements, centred where the pointer is when it is in view and else in the middle of the window, as one step, and select them.
+
+#### Scenario: Copy and paste on the same board
+- **WHEN** an editor selects two notes, presses Ctrl+C, points elsewhere and presses Ctrl+V
+- **THEN** two new notes with the same texts lie centred at the pointer and are selected, and the originals are unchanged
+
+#### Scenario: Cut
+- **WHEN** an editor selects a note and presses Ctrl+X
+- **THEN** the note is gone, and Ctrl+V brings it back as a new note
+
+#### Scenario: Text for other apps
+- **WHEN** an editor copies two notes "One" and "Two" and pastes into a text editor
+- **THEN** the text editor gets "One" and "Two" on two lines
+
+### Requirement: Pasting on another board
+Elements copied on one board SHALL be pasted on another board in the same way, also from another tab. Arrows between copied elements SHALL stay docked to the copies; arrows docked to elements that were not copied SHALL keep their place and come loose. Topics whose parent was not copied SHALL start a mind map of their own.
+
+#### Scenario: Notes and their arrow
+- **WHEN** an editor copies two notes and the arrow between them on one board and pastes them on another
+- **THEN** the other board shows two notes with the arrow docked to both
+
+#### Scenario: An arrow to something left behind
+- **WHEN** the copied arrow was docked to a note that was not copied
+- **THEN** the pasted arrow ends where it ended before, without being docked there

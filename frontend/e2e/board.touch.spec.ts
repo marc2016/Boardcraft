@@ -16,9 +16,18 @@ import {
   tool,
   withoutSnapping,
 } from './board'
-import { note, shape, type BoardServer } from './boardServer'
-import { expect, settled, test } from './fixtures'
-import { doubleTap, fingers, longPress, pinch, swipe, tap } from './touch'
+import { line, note, shape, type BoardServer } from './boardServer'
+import { css, expect, settled, test } from './fixtures'
+import {
+  doubleTap,
+  dragAndHold,
+  fingers,
+  liftFingers,
+  longPress,
+  pinch,
+  swipe,
+  tap,
+} from './touch'
 
 /** Everything on the board screen here runs with fingers on an emulated phone or tablet. */
 
@@ -113,6 +122,22 @@ test.describe('editing text by finger', () => {
 
     await expect(textField(page)).toBeFocused()
     await expect(textField(page)).toHaveValue('Hello')
+  })
+
+  test('a double tap on an arrow edits its label', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', line('l1', { to: { x: 200, y: 0 } }))
+    await openBoard(page)
+
+    await doubleTap(page, await centreOf(element(page, 'l1').locator('path')))
+    const field = page.getByRole('textbox', { name: 'Label' })
+    await expect(field).toBeFocused()
+    await field.pressSequentially('yes')
+    await field.blur()
+
+    await expect(element(page, 'l1').locator('[data-label]')).toHaveText('yes')
   })
 
   test('two slow taps only select the note', async ({ page, boardServer }) => {
@@ -405,6 +430,27 @@ test.describe('layout', () => {
         )
       })
       .toBeLessThan(2)
+  })
+})
+
+test.describe('notes by finger', () => {
+  test('a note dragged with one finger lifts its folded corner and lays it flat when let go', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    const theNote = elements(page, 'note')
+    const lifted = theNote.locator('.note-fold-lifted')
+    const from = await centreOf(theNote)
+
+    await dragAndHold(page, from, { x: from.x + 60, y: from.y + 40 })
+    await expect(theNote).toHaveAttribute('data-lifted', '')
+    await expect.poll(async () => css(lifted, 'opacity')).toBe('1')
+
+    await liftFingers(page)
+    await expect(theNote).not.toHaveAttribute('data-lifted')
+    await expect.poll(async () => css(lifted, 'opacity')).toBe('0')
   })
 })
 

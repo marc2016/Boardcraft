@@ -213,3 +213,49 @@ An element that a person creates during a gesture, such as one drawn, pasted or 
 #### Scenario: A drawing that is taken back
 - **WHEN** a person starts drawing a shape and cancels the gesture
 - **THEN** the shape disappears for everybody, as for a deletion
+
+### Requirement: Videos played for everybody reach everybody on the board
+A start, pause or jump of a video played for everybody that the server accepted SHALL be sent to every connection of that board with the position and the server's time. Joining a board SHALL bring the playing state of all its videos. The server SHALL refuse such commands from viewers, for videos not played for everybody and for elements that are no videos on that board.
+
+#### Scenario: Seeing each other's commands
+- **WHEN** two people have a board open and one pauses a video played for everybody
+- **THEN** it pauses for the other at the same position without reloading
+
+#### Scenario: Catching up after reconnecting
+- **WHEN** a video was started for everybody while a person was disconnected
+- **THEN** the person's player starts at the current position after reconnecting
+
+#### Scenario: Command for something that is no video
+- **WHEN** a connection sends a video command for a sticky note or for an element of another board
+- **THEN** the server refuses it and nothing changes
+
+#### Scenario: Viewer sends a command
+- **WHEN** a viewer's connection sends a video command
+- **THEN** the server refuses it and nothing changes
+
+#### Scenario: Command while disconnected
+- **WHEN** an editor presses play on a video played for everybody while the board is reconnecting
+- **THEN** the command is not sent later, and the editor is told that videos can be controlled again once the board is connected
+
+### Requirement: Following another person's view
+A person on a board SHALL be able to follow the view of another person on it from the people island. While following, the own view SHALL show the same middle as the other's view, zoomed so that all the other person sees fits, and SHALL move with it. Following SHALL end when the person moves or zooms the view, stops it, or the other person leaves. The view SHALL be passed on live and never stored.
+
+#### Scenario: Following
+- **WHEN** Ada presses "Follow Grace Hopper" and Grace pans to a far corner of the board
+- **THEN** Ada's view moves there too, and Ada sees a frame in Grace's colour with "Following Grace Hopper" and "Stop"
+
+#### Scenario: Grace has not moved yet
+- **WHEN** Ada starts following Grace, who has not moved her view since Ada joined
+- **THEN** Ada's view moves at once to what Grace sees
+
+#### Scenario: Moving ends it
+- **WHEN** Ada, while following, drags the board or zooms
+- **THEN** following ends and the view stays where Ada put it
+
+#### Scenario: The other leaves
+- **WHEN** Grace closes the board while Ada follows her
+- **THEN** following ends
+
+#### Scenario: The followed person is told
+- **WHEN** Ada starts following Grace
+- **THEN** a screen reader on Grace's side says "Ada Lovelace follows your view"

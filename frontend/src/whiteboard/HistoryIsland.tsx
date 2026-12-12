@@ -1,4 +1,4 @@
-import { mdiMinus, mdiPlus, mdiRedo, mdiUndo } from '@mdi/js'
+import { mdiMapOutline, mdiMinus, mdiPlus, mdiRedo, mdiUndo } from '@mdi/js'
 
 import { cn } from '@/lib/utils'
 
@@ -60,6 +60,14 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
         name="Zoom in"
         disabled={store.view.zoom >= MAX_ZOOM}
         onClick={() => zoomIn(store)}
+      />
+      <IslandDivider className="max-sm:hidden" />
+      <IconButton
+        icon={mdiMapOutline}
+        name="Minimap"
+        pressed={store.minimap}
+        className="max-sm:hidden"
+        onClick={() => store.setMinimap(!store.minimap)}
       />
     </Island>
   )

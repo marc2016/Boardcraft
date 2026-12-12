@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import {
+  boardFileAddress,
   ApiError,
   changeBoardBackground,
   fetchBoard,
@@ -24,10 +25,23 @@ import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
 import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
+import { FollowFrame } from './FollowFrame'
 import { HistoryIsland } from './HistoryIsland'
+import {
+  ELEMENTS_TYPE,
+  copiedSelection,
+  cutSelection,
+  pasteElements,
+  plainTextOf,
+  readCopied,
+} from './clipboard'
+import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { CommentsPanel } from './CommentsPanel'
+import { PdfDialog } from './PdfDialog'
+import { printBoard } from './pdf'
 import { TimerDialog } from './TimerDialog'
 import { TimerIsland } from './TimerIsland'
 import type { Background } from './model'
@@ -40,8 +54,28 @@ import { BoardSync, boardSocketUrl } from './sync'
 import { Toolbar } from './Toolbar'
 import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
 import { useBoardPreview } from './usePreview'
+import { VideoDialog } from './VideoDialog'
+import { pastedVideoLink, placeVideo } from './videos'
 
 /** Whether something takes typed text, where pasting belongs to it. */
+/** Where pasted elements go: where the pointer was last, if that is in view, else the middle of the window. */
+function pasteTarget(store: BoardStore) {
+  const pointer = store.lastPointer
+  if (pointer !== null) {
+    const corner = store.toBoard({ x: 0, y: 0 })
+    const far = store.toBoard({ x: window.innerWidth, y: window.innerHeight })
+    if (
+      pointer.x >= corner.x &&
+      pointer.x <= far.x &&
+      pointer.y >= corner.y &&
+      pointer.y <= far.y
+    ) {
+      return pointer
+    }
+  }
+  return viewCenter(store)
+}
+
 function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -85,6 +119,9 @@ export function BoardScreen({
     const store = new BoardStore()
     store.setRole(board.role)
     store.setBoard(board.name, board.background)
+    if (board.noteSize !== undefined) {
+      store.setInstanceNoteSize(board.noteSize)
+    }
     return {
       boardId: board.id,
       store,
@@ -128,7 +165,7 @@ export function BoardScreen({
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer'
+  kind: 'rename' | 'settings' | 'timer' | 'video' | 'export-pdf'
   opener: HTMLElement | null
 }
 
@@ -144,9 +181,16 @@ function Screen({ onGone }: { onGone: () => void }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const shownOnce = useRef(false)
-  const { images } = useAuth()
+  const { images, videos } = useAuth()
   const [uploading, setUploading] = useState(0)
   const canPlaceImages = images && store.canEdit
+  // Servers before videos do not say; they have none.
+  const videosEnabled = videos === true
+  const canPlaceVideos = videosEnabled && store.canEdit
+
+  useEffect(() => {
+    store.setVideosEnabled(videosEnabled)
+  }, [store, videosEnabled])
   const edge: Edge = cramped ? 'bottom' : chosenEdge
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
@@ -248,14 +292,35 @@ function Screen({ onGone }: { onGone: () => void }) {
       .finally(() => setUploading((count) => count - 1))
   }
 
-  // An image in the clipboard goes onto the board, unless a text is being typed.
+  // An image in the clipboard goes onto the board, unless a text is being typed; so does a link to a video.
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      if (!canPlaceImages || store.editing !== null || typing(event.target)) {
+      if (store.editing !== null || typing(event.target)) {
         return
       }
       const data = event.clipboardData
       if (data === null) {
+        return
+      }
+      // Elements copied on a board, this one or another.
+      const copied = readCopied(data.getData(ELEMENTS_TYPE))
+      if (copied !== null) {
+        event.preventDefault()
+        void pasteElements(store, boardId, copied, pasteTarget(store))
+        return
+      }
+      if (!(canPlaceImages || canPlaceVideos)) {
+        return
+      }
+      const link = canPlaceVideos ? pastedVideoLink(data) : null
+      if (link !== null) {
+        event.preventDefault()
+        placeVideo(store, boardId, link)
+          .then(() => setFailure(null))
+          .catch((error: unknown) => setFailure(describeError(error)))
+        return
+      }
+      if (!canPlaceImages) {
         return
       }
       let files = imageFiles(data.files)
@@ -275,6 +340,45 @@ function Screen({ onGone }: { onGone: () => void }) {
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
   })
+
+  // Copy and cut put the selected elements on the clipboard, for this board or another.
+  useEffect(() => {
+    function onCopy(event: ClipboardEvent, cut: boolean) {
+      if (
+        store.editing !== null ||
+        typing(event.target) ||
+        event.clipboardData === null ||
+        // Text marked on the page is copied as text.
+        (window.getSelection()?.toString() ?? '') !== ''
+      ) {
+        return
+      }
+      const copied = copiedSelection(store, boardId)
+      if (copied === null) {
+        return
+      }
+      event.preventDefault()
+      event.clipboardData.setData(ELEMENTS_TYPE, JSON.stringify(copied))
+      event.clipboardData.setData('text/plain', plainTextOf(copied.elements))
+      if (cut && store.canEdit) {
+        cutSelection(store)
+      } else {
+        store.announce(
+          copied.elements.length === 1
+            ? 'Copied 1 element.'
+            : `Copied ${copied.elements.length} elements.`,
+        )
+      }
+    }
+    const onCopyEvent = (event: ClipboardEvent) => onCopy(event, false)
+    const onCutEvent = (event: ClipboardEvent) => onCopy(event, true)
+    document.addEventListener('copy', onCopyEvent)
+    document.addEventListener('cut', onCutEvent)
+    return () => {
+      document.removeEventListener('copy', onCopyEvent)
+      document.removeEventListener('cut', onCutEvent)
+    }
+  }, [store, boardId])
 
   function onDragOver(event: DragEvent) {
     if (canPlaceImages && event.dataTransfer.types.includes('Files')) {
@@ -303,7 +407,13 @@ function Screen({ onGone }: { onGone: () => void }) {
   }
 
   function command(kind: BoardCommand, opener: HTMLElement | null) {
-    if (kind === 'export') {
+    if (kind === 'export-file') {
+      // The server sends the file as a download; the board stays open.
+      const link = document.createElement('a')
+      link.href = boardFileAddress(boardId)
+      link.download = ''
+      link.click()
+    } else if (kind === 'export') {
       exportBoard(store).catch((error: unknown) =>
         setFailure(
           error instanceof ApiError
@@ -376,11 +486,21 @@ function Screen({ onGone }: { onGone: () => void }) {
         onShare={(opener) => setDialog({ kind: 'settings', opener })}
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
+      <FollowFrame />
+      {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
+      <CommentsPanel
+        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+      />
       <Toolbar
         edge={edge}
         fixed={cramped}
         onImages={canPlaceImages ? (files) => putImages(files) : undefined}
+        onVideo={
+          canPlaceVideos
+            ? (opener) => setDialog({ kind: 'video', opener })
+            : undefined
+        }
         uploading={uploading > 0}
         onMove={(next) => {
           setChosenEdge(next)
@@ -428,6 +548,22 @@ function Screen({ onGone }: { onGone: () => void }) {
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
+        />
+      )}
+      {dialog?.kind === 'export-pdf' && (
+        <PdfDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onPrint={(paper, orientation) =>
+            printBoard(store, paper, orientation)
+          }
+        />
+      )}
+      {dialog?.kind === 'video' && (
+        <VideoDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onPlace={(url) => placeVideo(store, boardId, url)}
         />
       )}
       {dialog?.kind === 'settings' && (

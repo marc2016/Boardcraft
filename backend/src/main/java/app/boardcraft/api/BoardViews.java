@@ -41,10 +41,11 @@ final class BoardViews {
         }
     }
 
-    record FolderView(String id, String name) {
+    record FolderView(String id, String name, String parentId) {
 
         static FolderView of(Folder folder) {
-            return new FolderView(folder.id().toString(), folder.name());
+            return new FolderView(folder.id().toString(), folder.name(),
+                    folder.parentId() != null ? folder.parentId().toString() : null);
         }
     }
 
@@ -60,11 +61,11 @@ final class BoardViews {
     }
 
     /** The email address is left out for everybody but the owner of the board. */
-    record MemberView(String id, String name, String email, String role) {
+    record MemberView(String id, String name, String email, String role, String picture) {
 
         static MemberView of(Member member, boolean withEmail) {
             return new MemberView(member.id().toString(), member.name(), withEmail ? member.email() : null,
-                    member.role().key());
+                    member.role().key(), member.picture());
         }
     }
 
@@ -75,14 +76,17 @@ final class BoardViews {
         }
     }
 
-    /** Everything the settings dialog shows. The invite links are null for everybody but the owner. */
+    /**
+     * Everything the settings dialog shows, and the side of new sticky notes on the instance. The invite links are
+     * null for everybody but the owner.
+     */
     record BoardDetails(String id, String name, String role, PersonView owner, String folderId, int memberCount,
             Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
             String background, Long previewVersion, Instant lastOpenedAt, PersonView lastOpenedBy,
             List<MemberView> members,
-            List<InviteLinkView> inviteLinks) {
+            List<InviteLinkView> inviteLinks, int noteSize) {
 
-        static BoardDetails of(Board board, List<Member> members, List<InviteLink> links) {
+        static BoardDetails of(Board board, List<Member> members, List<InviteLink> links, int noteSize) {
             boolean owner = board.role() == Role.OWNER;
             BoardView view = BoardView.of(board);
             return new BoardDetails(view.id(), view.name(), view.role(), view.owner(), view.folderId(),
@@ -90,7 +94,7 @@ final class BoardViews {
                     view.lastOpenedByMeAt(), view.background(), view.previewVersion(), board.lastOpenedAt(),
                     PersonView.of(board.lastOpenedBy()),
                     members.stream().map((member) -> MemberView.of(member, owner)).toList(),
-                    owner ? links.stream().map(InviteLinkView::of).toList() : null);
+                    owner ? links.stream().map(InviteLinkView::of).toList() : null, noteSize);
         }
     }
 }

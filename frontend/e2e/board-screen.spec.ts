@@ -251,10 +251,121 @@ test.describe('toolbar', () => {
     const placed = elements(page, 'note')
     await expect(placed).toHaveCount(1)
     expect(contains(await boxOf(placed), drop)).toBe(true)
-    await expect(placed.locator('rect').last()).toHaveAttribute(
+    await expect(placed.locator('.note-paper')).toHaveAttribute(
       'fill',
       '#fbcfe8',
     )
+  })
+
+  test('the colour of the next note is kept on the device across a reload', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const flyout = page.getByRole('group', {
+      name: 'Colour of the sticky note',
+    })
+    await tool(page, 'Sticky note').click()
+    await expect(
+      flyout.getByRole('button', { name: 'Yellow' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    await flyout.getByRole('button', { name: 'Blue' }).click()
+
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    await expect(flyout.getByRole('button', { name: 'Blue' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await clickAt(page, { x: 400, y: 300 })
+    const placed = elements(page, 'note')
+    await expect(placed).toHaveCount(1)
+    await expect(placed.locator('.note-paper')).toHaveAttribute(
+      'fill',
+      '#bfdbfe',
+    )
+  })
+
+  test('new notes take the size of the instance', async ({
+    page,
+    boardServer,
+  }) => {
+    const details = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/boards/b-sprint' &&
+        response.request().method() === 'GET',
+    )
+    await openBoard(page)
+    const board = (await (await details).json()) as Record<string, unknown>
+    await tool(page, 'Sticky note').click()
+    await clickAt(page, middle(page))
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(1)
+    expect(boardServer.elements('b-sprint')[0].data).toMatchObject({
+      w: 144,
+      h: 144,
+    })
+
+    // An administrator sets new notes to 120 while the board is open.
+    await page.route('**/api/boards/b-sprint', (route) =>
+      route.fulfill({ json: { ...board, noteSize: 120 } }),
+    )
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    const at = middle(page)
+    await clickAt(page, { x: at.x - 300, y: at.y })
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(2)
+    expect(boardServer.elements('b-sprint')[1].data).toMatchObject({
+      w: 120,
+      h: 120,
+    })
+  })
+
+  test('new notes take the size a note was resized to, until "Default size"', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    await clickAt(page, await centreOf(element(page, 'n1')))
+    const handle = await centreOf(page.locator('[data-handle="se"]'))
+    await page.mouse.move(handle.x, handle.y)
+    await page.mouse.down()
+    await page.mouse.move(handle.x + 40, handle.y - 50, { steps: 6 })
+    await page.mouse.up()
+    await expect
+      .poll(() => boardServer.elements('b-sprint')[0].data?.h)
+      .toBeLessThan(150)
+    const { w, h } = boardServer.elements('b-sprint')[0].data as {
+      w: number
+      h: number
+    }
+    expect(w).toBeGreaterThan(200)
+
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    const at = middle(page)
+    await clickAt(page, { x: at.x - 300, y: at.y + 150 })
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(2)
+    const placed = boardServer.elements('b-sprint')[1]
+    expect(placed.data).toMatchObject({ w, h })
+
+    await page.keyboard.press('Escape')
+    await clickAt(page, await centreOf(element(page, placed.id)))
+    await selectionBar(page)
+      .getByRole('button', { name: 'Default size' })
+      .click()
+    await expect
+      .poll(() => boardServer.elements('b-sprint')[1].data)
+      .toMatchObject({ w: 144, h: 144 })
+
+    await page.reload()
+    await tool(page, 'Sticky note').click()
+    await clickAt(page, { x: at.x + 300, y: at.y + 150 })
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(3)
+    expect(boardServer.elements('b-sprint')[2].data).toMatchObject({
+      w: 144,
+      h: 144,
+    })
   })
 
   test('the flyout stays open while several notes are dragged out, until it is closed', async ({
@@ -630,6 +741,87 @@ test.describe('drawing on the board', () => {
     expect(await arrowTip(elements(page, 'line'))).toEqual({ x: 460, y: 288 })
   })
 
+  test('an arrow gets a label at its middle that follows it and stays after a reload', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has(
+      'b-sprint',
+      note('n1', { x: 0, y: 0, text: 'From' }),
+      shape('s1', { x: 420, y: 36, text: 'To' }),
+      {
+        ...line('l1', {
+          from: { x: 0, y: 0, element: 'n1', side: 'right' },
+          to: { x: 0, y: 0, element: 's1', side: 'left' },
+        }),
+        z: 3,
+      },
+    )
+    await openBoard(page)
+    const arrow = element(page, 'l1')
+    const label = arrow.locator('[data-label]')
+    /** The middle of the label's background and of the arrow, in board units. */
+    const labelMiddle = async () => {
+      const rect = label.locator('rect')
+      const [x, y, w, h] = await Promise.all(
+        ['x', 'y', 'width', 'height'].map(async (name) =>
+          Number(await rect.getAttribute(name)),
+        ),
+      )
+      return { x: Math.round(x + w / 2), y: Math.round(y + h / 2) }
+    }
+    const arrowMiddle = async () => {
+      // The stroke stops inside the arrowhead: the end of the arrow is its tip.
+      const [first, last] = [
+        (await pathPoints(arrow))[0],
+        await arrowTip(arrow),
+      ]
+      return {
+        x: Math.round((first.x + last.x) / 2),
+        y: Math.round((first.y + last.y) / 2),
+      }
+    }
+
+    await page.mouse.dblclick(...xy(await centreOf(arrow.locator('path'))))
+    const field = page.getByRole('textbox', { name: 'Label' })
+    await expect(field).toBeFocused()
+    await field.pressSequentially('yes')
+    await page.keyboard.press('Enter')
+
+    await expect(field).toBeHidden()
+    await expect(label).toHaveText('yes')
+    await expect
+      .poll(
+        () =>
+          boardServer.elements('b-sprint').find((e) => e.id === 'l1')?.data
+            ?.label,
+      )
+      .toBe('yes')
+    expect(await labelMiddle()).toEqual(await arrowMiddle())
+
+    // The shape moves down: the label stays at the middle of the arrow.
+    await page.keyboard.press('Escape')
+    const to = await centreOf(element(page, 's1'))
+    await drag(page, to, { x: to.x, y: to.y + 200 })
+    await expect
+      .poll(async () => (await labelMiddle()).y)
+      .toBe((await arrowMiddle()).y)
+    expect(await labelMiddle()).toEqual(await arrowMiddle())
+
+    // A click on the label selects the arrow.
+    await page.keyboard.press('Escape')
+    await clickAt(page, await centreOf(label))
+    await expect(selectionBar(page)).toBeVisible()
+    await expect(
+      selectionBar(page).getByRole('button', { name: 'Edit label' }),
+    ).toBeVisible()
+
+    await page.reload()
+    await expect(canvas(page)).toBeVisible()
+    await expect(element(page, 'l1').locator('[data-label]')).toHaveText('yes')
+  })
+
   test('a line gets heads at both ends, a style, a width and a curve, shown on the board and in the next arrow', async ({
     page,
     boardServer,
@@ -818,7 +1010,7 @@ test.describe('drawing on the board', () => {
     ).toBe(false)
     await selectionBar(page).getByRole('button', { name: 'Colour' }).click()
     await page.getByRole('menuitem', { name: 'Green' }).click()
-    await expect(element(page, 'n1').locator('rect').last()).toHaveAttribute(
+    await expect(element(page, 'n1').locator('.note-paper')).toHaveAttribute(
       'fill',
       '#bbf7d0',
     )
@@ -985,6 +1177,54 @@ test.describe('drawing on the board', () => {
     await level.click()
     await expect(level).toHaveAccessibleName(/^Zoom 100 %/)
   })
+
+  test('resizing selects no text on the board, while the text of an element being edited can be selected', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'Hello world' }),
+      note('n2', { x: 240, text: 'Other note' }),
+    )
+    await openBoard(page)
+    // What Safari does despite select-none: a selection of the text on the board is begun.
+    const selectionBegun = (selector: string) =>
+      page.evaluate((selector) => {
+        const target = document.querySelector(selector)!
+        const event = new Event('selectstart', {
+          bubbles: true,
+          cancelable: true,
+        })
+        target.dispatchEvent(event)
+        return !event.defaultPrevented
+      }, selector)
+    const selected = () =>
+      page.evaluate(() => window.getSelection()?.toString() ?? '')
+
+    await clickAt(page, await centreOf(element(page, 'n1')))
+    // A selection left from before goes with the press on the handle.
+    await page.evaluate(() => {
+      const text = document.querySelector('#board-canvas-description')!
+      window.getSelection()!.selectAllChildren(text)
+    })
+    expect(await selected()).toContain('The board.')
+    const handle = await centreOf(page.locator('[data-handle="se"]'))
+    await page.mouse.move(handle.x, handle.y)
+    await page.mouse.down()
+    expect(await selected()).toBe('')
+    await page.mouse.move(handle.x + 60, handle.y + 40, { steps: 4 })
+    expect(await selectionBegun('[data-element="n2"] text')).toBe(false)
+    expect(await selectionBegun('[data-element="n1"]')).toBe(false)
+    await page.mouse.move(handle.x - 30, handle.y - 20, { steps: 4 })
+    await page.mouse.up()
+    expect(await selected()).toBe('')
+
+    const centre = await centreOf(element(page, 'n1'))
+    await page.mouse.dblclick(centre.x, centre.y)
+    await expect(textField(page)).toBeFocused()
+    expect(await selectionBegun('[aria-label="Text"]')).toBe(true)
+  })
 })
 
 test.describe('snapping and the menu of the selection', () => {
@@ -1128,6 +1368,62 @@ test.describe('picture of the board', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
+  test('"Export as PDF" lays the board out on pages and opens the print dialog', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'Idea' }),
+      shape('s1', { x: 1400, y: 0 }),
+    )
+    await page.addInitScript(() => {
+      // Counts the print dialogs instead of opening one.
+      ;(window as unknown as { printed: number }).printed = 0
+      HTMLIFrameElement.prototype.addEventListener = new Proxy(
+        HTMLIFrameElement.prototype.addEventListener,
+        {
+          apply(target, frame: HTMLIFrameElement, args) {
+            if (args[0] === 'load') {
+              const listener = args[1] as () => void
+              args[1] = () => {
+                frame.contentWindow!.print = () => {
+                  ;(window as unknown as { printed: number }).printed++
+                }
+                listener()
+              }
+            }
+            return Reflect.apply(target, frame, args)
+          },
+        },
+      )
+    })
+    await openBoard(page)
+
+    await boardMenu(page).click()
+    await page.getByRole('menuitem', { name: 'Export as PDF…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Export as PDF' })
+    await dialog.getByLabel('Paper').selectOption('A4')
+    await dialog.getByLabel('Orientation').selectOption('Landscape')
+    await dialog.getByRole('button', { name: 'Open print dialog' }).click()
+
+    await expect(dialog).toBeHidden()
+    await expect
+      .poll(() =>
+        page.evaluate(() => (window as unknown as { printed: number }).printed),
+      )
+      .toBe(1)
+    const printed = page.frameLocator('iframe[aria-hidden="true"]')
+    await expect(printed.locator('.page')).toHaveCount(2)
+    await expect(printed.locator('.page').first()).toContainText('Idea')
+    const html = await page
+      .locator('iframe[aria-hidden="true"]')
+      .getAttribute('srcdoc')
+    expect(html).toContain('@page{size:297mm 210mm;margin:10mm}')
+    expect(html).toContain('<title>Sprint planning</title>')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
   test('a docked elbow arrow is part of the exported image', async ({
     page,
     boardServer,
@@ -1199,10 +1495,14 @@ test.describe('a viewer', () => {
 
     // Dragging the note moves the view with everything on it, and the server hears nothing.
     await clickAt(page, at)
-    // A selected note can only be reacted to.
-    await expect(selectionBar(page).getByRole('button')).toHaveAccessibleName(
-      'React',
-    )
+    // A selected note can only be reacted to and commented on.
+    await expect(selectionBar(page).getByRole('button')).toHaveCount(2)
+    await expect(
+      selectionBar(page).getByRole('button', { name: 'React' }),
+    ).toBeVisible()
+    await expect(
+      selectionBar(page).getByRole('button', { name: 'Comments' }),
+    ).toBeVisible()
     await page.keyboard.press('Delete')
     await page.keyboard.press('n')
     await clickAt(page, { x: 300, y: 300 })

@@ -116,14 +116,14 @@ An administrator SHALL be able to delete another account. The account, its ways 
 - **THEN** a dialog names the account and the number of its boards and offers "Take over the boards" and "Delete the boards", with "Take over the boards" chosen
 
 ### Requirement: An administrator cannot lock the instance
-An administrator SHALL NOT be able to disable or delete the own account or to take the administrator role away from it. The web app SHALL NOT offer these actions for the own account.
+An administrator SHALL NOT be able to disable or delete the own account or to take the administrator role away from it through the administration. The web app SHALL NOT offer these actions for the own account there. Deleting the own account from the settings follows the requirements of the own account, which keep the last administrator.
 
 #### Scenario: Own account through the API
-- **WHEN** an administrator requests to disable, to delete or to remove the role of the own account
+- **WHEN** an administrator requests to disable, to delete or to remove the role of the own account through the administration
 - **THEN** the request is refused and nothing changes
 
 #### Scenario: Own account in the web app
-- **WHEN** an administrator opens the actions of the own account
+- **WHEN** an administrator opens the actions of the own account in the administration
 - **THEN** only the password reset link is offered
 
 ### Requirement: Administration on phones and tablets
@@ -136,3 +136,63 @@ Where the table of accounts does not fit the width of the page, as on a phone up
 #### Scenario: Action by finger
 - **WHEN** an administrator taps the actions of an account's card on a phone
 - **THEN** the same actions as on a desktop are offered and each can be hit with a finger
+
+### Requirement: Size of new sticky notes
+An administrator SHALL be able to set the size of new sticky notes for the instance, as the side of a square from 96 to 288 board units in steps of 24. Before any change it SHALL be 144. The setting SHALL survive a restart of the server part, SHALL reach members with the board they open, and SHALL not change notes that already exist.
+
+#### Scenario: Changing the size
+- **WHEN** an administrator sets the size of new sticky notes to 120 and a member then opens a board without having resized a note on that device
+- **THEN** a note the member places is 120 × 120
+
+#### Scenario: Value out of range
+- **WHEN** a size of 100 or 400 is sent
+- **THEN** it is refused and the setting stays as it was
+
+#### Scenario: Default
+- **WHEN** a Boardcraft instance is set up
+- **THEN** new sticky notes are 144 × 144
+
+### Requirement: Switching videos on and off
+An administrator SHALL be able to switch videos from YouTube and Vimeo off and on for the instance. The setting SHALL survive a restart of the server part and SHALL reach open boards when they are next opened.
+
+#### Scenario: Default
+- **WHEN** a Boardcraft instance is set up
+- **THEN** videos are switched on
+
+#### Scenario: Switching off
+- **WHEN** an administrator switches videos off
+- **THEN** editors are no longer offered to add videos, and videos on boards show only their preview picture
+
+#### Scenario: Switching on again
+- **WHEN** an administrator switches videos on again
+- **THEN** editors can add videos and play the ones on boards
+
+### Requirement: Log of administrator actions
+The server SHALL record every successful administrator action with its time, the administrator, the action and the account acted on: disabling and enabling an account, granting and revoking the administrator role, creating a password reset link, deleting an account with the number of its boards and what became of them, and changing a setting of the instance with the new values of the settings that changed. Names SHALL be kept as they were at the time. Refused actions SHALL NOT be recorded.
+
+#### Scenario: Disabling is logged
+- **WHEN** Ada, an administrator, disables the account of Grace
+- **THEN** the log has an entry that Ada disabled Grace, with the time
+
+#### Scenario: A deleted account stays readable
+- **WHEN** Ada deletes Grace's account and takes over her two boards
+- **THEN** the entry still names Grace and says that two boards were taken over
+
+#### Scenario: Only changes of settings
+- **WHEN** an administrator saves the settings and only registration was changed
+- **THEN** the entry names only that registration was closed
+
+#### Scenario: Refused
+- **WHEN** an administrator tries to disable the own account and is refused
+- **THEN** nothing is logged
+
+### Requirement: Reading the log
+The administration page SHALL show the log newest first, 50 entries at a time, with a way to show older entries. Only administrators SHALL be able to read the log.
+
+#### Scenario: Reading
+- **WHEN** an administrator opens the administration
+- **THEN** a section "Log" lists the latest entries, each with who did what to whom and when
+
+#### Scenario: Not an administrator
+- **WHEN** a person who is not an administrator requests the log
+- **THEN** the request is refused

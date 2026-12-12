@@ -13,10 +13,14 @@ export type Auth = {
   emailDelivery: boolean
   /** Whether images can be put on boards. */
   images: boolean
+  /** Whether videos of YouTube and Vimeo can be put on boards and played. */
+  videos?: boolean
   /** Set right after registering: the next page offers to set up a passkey. */
   offerPasskey: boolean
   /** Set after "Sign out": the sign-in page does not lead back to the page left. */
   leftDeliberately: boolean
+  /** Set after the own account was deleted: the sign-in page says so. */
+  accountDeleted: boolean
   /** Asks the server again who is signed in. */
   refresh: () => Promise<Session>
   /** Takes over the account the server has just signed in. */
@@ -25,6 +29,8 @@ export type Auth = {
   updateAccount: (account: Account) => void
   /** The offer to set up a passkey has been answered. */
   passkeyOffered: () => void
+  /** The own account was deleted: nobody is signed in any more. */
+  accountGone: () => void
   /** Ends the session on the server and here. */
   signOut: () => Promise<void>
 }

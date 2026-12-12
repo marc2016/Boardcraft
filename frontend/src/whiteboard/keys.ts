@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
 
 import {
+  connectedCopyTowards,
   deleteSelection,
   duplicateSelection,
   moveKeyboardFocus,
   nudgeSelection,
   selectAll,
   toggleKeyboardFocus,
+  toggleLockSelection,
 } from './actions'
 import { boundsOf, union } from './geometry'
 import {
@@ -17,6 +19,8 @@ import {
   selectedTopic,
   toggleFold,
 } from './mindmapActions'
+import { groupSelection, ungroupSelection } from './groups'
+import type { TreeKey } from './mindmap'
 import { isEditable } from './model'
 import type { BoardStore, Tool } from './store'
 
@@ -33,7 +37,16 @@ export const TOOL_KEYS: Record<string, Tool> = {
   m: 'mindmap',
   l: 'parking',
   k: 'todo',
+  q: 'inbox',
 }
+
+/** The side of an element each arrow key points to. */
+const ARROW_SIDES = {
+  ArrowUp: 'top',
+  ArrowRight: 'right',
+  ArrowDown: 'bottom',
+  ArrowLeft: 'left',
+} as const
 
 /** How far an arrow key moves the selection, alone and with Shift. */
 const STEP = 1
@@ -69,6 +82,16 @@ export function useBoardKeys(store: BoardStore) {
         } else if (key === 'a') {
           event.preventDefault()
           selectAll(store)
+        } else if (key === 'g') {
+          event.preventDefault()
+          if (event.shiftKey) {
+            ungroupSelection(store)
+          } else {
+            groupSelection(store)
+          }
+        } else if (key === 'l' && event.shiftKey) {
+          event.preventDefault()
+          toggleLockSelection(store)
         } else if (event.key === '/') {
           const topic = selectedTopic(store)
           if (topic !== undefined) {
@@ -79,6 +102,30 @@ export function useBoardKeys(store: BoardStore) {
         return
       }
       if (event.altKey) {
+        // Alt+Shift+arrow: what a click on the docking marker of that side does.
+        if (
+          event.shiftKey &&
+          event.key in ARROW_SIDES &&
+          (from === document.body ||
+            from.closest?.('[data-board-canvas]') != null) &&
+          connectedCopyTowards(
+            store,
+            ARROW_SIDES[event.key as keyof typeof ARROW_SIDES],
+          )
+        ) {
+          event.preventDefault()
+          return
+        }
+        // Alt+arrow (Option+arrow on a Mac) on a centre adds a main topic that way, instead of going back in history.
+        if (
+          event.key in TREE_KEYS &&
+          !event.shiftKey &&
+          (from === document.body ||
+            from.closest?.('[data-board-canvas]') != null) &&
+          addMainTowards(store, TREE_KEYS[event.key as keyof typeof TREE_KEYS])
+        ) {
+          event.preventDefault()
+        }
         return
       }
       // With one topic of a mind map selected, the keys grow and walk the map.
@@ -88,6 +135,22 @@ export function useBoardKeys(store: BoardStore) {
         topicKey(store, event)
       ) {
         event.preventDefault()
+        return
+      }
+      // Letters typed after the colon, before the picker has loaded, belong to its search.
+      if (
+        store.glyphSearch !== null &&
+        store.tool === 'icon' &&
+        event.key.length === 1
+      ) {
+        event.preventDefault()
+        store.typeIntoEmojiSearch(event.key)
+        return
+      }
+      // A colon starts a search of emoji, as in chat apps; the letters after it go into the search.
+      if (event.key === ':' && store.canEdit) {
+        event.preventDefault()
+        store.searchEmojiFor(':')
         return
       }
       if (key in TOOL_KEYS) {
@@ -198,6 +261,20 @@ const TREE_KEYS = {
   ArrowUp: 'up',
   ArrowDown: 'down',
 } as const
+
+/** Adds a main topic towards `side` if the one selected topic is a centre. Whether it did. */
+function addMainTowards(store: BoardStore, side: TreeKey): boolean {
+  const topic = selectedTopic(store)
+  if (
+    topic === undefined ||
+    !store.canEdit ||
+    store.forest().get(topic.id)?.parent !== undefined
+  ) {
+    return false
+  }
+  addChild(store, topic.id, side)
+  return true
+}
 
 /**
  * The keys for the one selected topic: Tab adds a child, Enter a sibling, F2 and

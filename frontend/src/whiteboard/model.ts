@@ -16,6 +16,20 @@ export const NOTE_COLORS = {
 } as const
 export type NoteColor = keyof typeof NOTE_COLORS
 
+/**
+ * The back of each note colour, shown on a note's folded corner: the colour
+ * mixed with 12 % of the text colour, so that it stands out a little and dark
+ * text stays readable on it.
+ */
+export const NOTE_BACK_COLORS: Record<NoteColor, string> = {
+  yellow: '#e1cd7e',
+  orange: '#e2c09a',
+  pink: '#dfb9d1',
+  purple: '#c5bfe4',
+  blue: '#aac4e4',
+  green: '#a7dcbc',
+}
+
 /** Colours for lines, strokes and text. */
 export const INK_COLORS = {
   ink: { stroke: '#111827' },
@@ -137,16 +151,36 @@ export const SHAPE_NAMES: Record<ShapeKind, string> = {
 export type TextSize = 's' | 'm' | 'l'
 export const TEXT_SIZES: Record<TextSize, number> = { s: 16, m: 24, l: 36 }
 
-export interface NoteData {
+/**
+ * What every element's data may carry: a lock that keeps people from moving,
+ * changing or deleting it by accident. An unlocked element has no field.
+ */
+export interface Lockable {
+  locked?: true
+  /** The group the element belongs to: the id its members share. Missing on ungrouped elements; see `groups.ts`. */
+  group?: string
+  /**
+   * The angle the element is turned by around the centre of its box, in
+   * degrees clockwise, from 0 up to 360. Only notes, shapes, free text, icons,
+   * emoji and images are turned; missing on upright elements. See `rotation.ts`.
+   */
+  rotation?: number
+}
+
+export interface NoteData extends Lockable {
   x: number
   y: number
   w: number
   h: number
   color: NoteColor
   text: string
+  /** The name of the guest who sent the note from a note inbox, if they gave one. */
+  guest?: string
+  /** Set on notes of a stack: the notes that share it and their `group` lie on one pile; see `stacks.ts`. */
+  stacked?: true
 }
 
-export interface ShapeData {
+export interface ShapeData extends Lockable {
   x: number
   y: number
   w: number
@@ -160,7 +194,7 @@ export interface ShapeData {
 }
 
 /** Free text. Its height follows from the text and the width. */
-export interface TextData {
+export interface TextData extends Lockable {
   x: number
   y: number
   w: number
@@ -170,7 +204,7 @@ export interface TextData {
 }
 
 /** A Material Design Icon, always square. */
-export interface IconData {
+export interface IconData extends Lockable {
   x: number
   y: number
   w: number
@@ -181,7 +215,7 @@ export interface IconData {
 }
 
 /** An emoji of the shipped set, always square. */
-export interface EmojiData {
+export interface EmojiData extends Lockable {
   x: number
   y: number
   w: number
@@ -190,13 +224,19 @@ export interface EmojiData {
   emoji: string
 }
 
-export interface PenData {
+export interface PenData extends Lockable {
   /** x and y in turn. */
   points: number[]
   color: InkColor
   width: number
   /** Drawn see-through, as with a highlighter. Strokes from before it existed have no flag. */
   highlight?: boolean
+  /**
+   * How hard a stylus pressed at each point, from 0 to 1, one for each point. The
+   * stroke is then wider where it was pressed harder. Strokes of a mouse or a finger,
+   * highlighter strokes and strokes from before it existed have none.
+   */
+  pressures?: number[]
   /**
    * The sticky note the stroke was drawn on: it moves, is duplicated and is
    * deleted with the note, and is drawn above it, clipped to it. The points stay
@@ -207,7 +247,7 @@ export interface PenData {
 }
 
 /** A picture uploaded for the board. It shows the image at its box, stretched to it. */
-export interface ImageData {
+export interface ImageData extends Lockable {
   x: number
   y: number
   w: number
@@ -216,6 +256,38 @@ export interface ImageData {
   image: string
   /** The name of the file it came from, for screen readers. */
   name: string
+}
+
+/** Where a video comes from. */
+export type VideoProvider = 'youtube' | 'vimeo'
+export const VIDEO_PROVIDER_NAMES: Record<VideoProvider, string> = {
+  youtube: 'YouTube',
+  vimeo: 'Vimeo',
+}
+
+/**
+ * A video of YouTube or Vimeo. The board shows its preview picture, kept as an
+ * image of the board, so that nothing is loaded from the provider until
+ * somebody plays it. Where a video played for everybody is, is not part of it:
+ * the server keeps that apart, as for timers.
+ */
+export interface VideoData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  provider: VideoProvider
+  /** The video's id at its provider. */
+  video: string
+  /** Vimeo's private hash of an unlisted video, or null. */
+  hash: string | null
+  /** Where it starts, in whole seconds. */
+  start: number
+  title: string
+  /** The preview picture, an image of the board, or null for a placeholder. */
+  image: string | null
+  /** Played for everybody: editors start, pause and jump, everybody follows. */
+  together: boolean
 }
 
 /** Whether a timer counts down from its set time or up from nothing. */
@@ -230,7 +302,7 @@ export const TIMER_MODE_NAMES: Record<TimerMode, string> = {
  * of it: the server keeps that apart, so that undo and copies never touch a
  * running clock.
  */
-export interface TimerData {
+export interface TimerData extends Lockable {
   x: number
   y: number
   w: number
@@ -242,7 +314,10 @@ export interface TimerData {
   seconds: number
 }
 
-export type TopicSide = 'left' | 'right'
+/** The direction a branch of a mind map grows in from its centre. */
+export type TopicSide = 'left' | 'right' | 'up' | 'down'
+
+export const TOPIC_SIDES: readonly TopicSide[] = ['right', 'left', 'up', 'down']
 
 /**
  * A topic of a mind map. It names the topic it hangs from in `parent`; the
@@ -251,14 +326,14 @@ export type TopicSide = 'left' | 'right'
  * Position and size are kept like those of a note, written by the layout and by
  * the text; see `mindmap.ts`.
  */
-export interface TopicData {
+export interface TopicData extends Lockable {
   x: number
   y: number
   w: number
   h: number
   text: string
   parent?: string
-  /** Read on main topics only. */
+  /** The direction of its branch from the centre. Read on main topics only. */
   side: TopicSide
   /** The place among its siblings, lower first; equal orders fall back on the id. */
   order: number
@@ -272,12 +347,27 @@ export interface TopicData {
  * A parking lot: people park their cursor in it to show that they are done.
  * Who is parked is not part of the element; the store keeps it apart.
  */
-export interface ParkingData {
+export interface ParkingData extends Lockable {
   x: number
   y: number
   w: number
   h: number
   /** One line, such as "Done". */
+  label: string
+  color: ShapeColor
+}
+
+/**
+ * A note inbox: guests scan its QR code and send sticky notes from their phone,
+ * which land in the grid below its header. Whether it is open, and its link,
+ * are not part of the element; the store keeps them apart.
+ */
+export interface InboxData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line, such as "Add your notes". */
   label: string
   color: ShapeColor
 }
@@ -295,7 +385,7 @@ export interface TodoEntry {
  * that changes of different entries by different people never overwrite each
  * other; the server keeps them when the list is stored again as a whole.
  */
-export interface TodoData {
+export interface TodoData extends Lockable {
   x: number
   y: number
   w: number
@@ -379,7 +469,7 @@ export const LINE_WIDTH_NAMES: Record<LineWidth, string> = {
   thick: 'Thick',
 }
 
-export interface LineData {
+export interface LineData extends Lockable {
   from: LineEnd
   to: LineEnd
   color: InkColor
@@ -394,7 +484,12 @@ export interface LineData {
   endKind?: HeadKind
   /** Missing on lines stored before lines had a style: they are solid. */
   dash?: LineDash
+  /** Words at the middle of the line. Missing when the line has none, never empty. */
+  label?: string
 }
+
+/** The longest label of a line, as the server allows it. */
+export const LINE_LABEL_MAX = 200
 
 export function routeOf(line: LineElement): LineRoute {
   return line.data.route ?? 'straight'
@@ -455,9 +550,11 @@ export type IconElement = Common & { type: 'icon'; data: IconData }
 export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type TimerElement = Common & { type: 'timer'; data: TimerData }
+export type VideoElement = Common & { type: 'video'; data: VideoData }
 export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
+export type InboxElement = Common & { type: 'inbox'; data: InboxData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -468,10 +565,48 @@ export type BoardElement =
   | EmojiElement
   | ImageElement
   | TimerElement
+  | VideoElement
   | TopicElement
   | ParkingElement
   | TodoElement
+  | InboxElement
 export type ElementType = BoardElement['type']
+
+/** Whether the element is locked against changes. */
+export function isLocked(element: BoardElement): boolean {
+  return element.data.locked === true
+}
+
+/** The element locked or unlocked; itself when it already is. */
+export function withLock<T extends BoardElement>(element: T, on: boolean): T {
+  if (isLocked(element) === on) {
+    return element
+  }
+  const data = { ...element.data }
+  if (on) {
+    data.locked = true
+  } else {
+    delete data.locked
+  }
+  return { ...element, data } as T
+}
+
+/**
+ * Whether `after` differs from the locked element `before` in nothing but the
+ * lock: the only change a locked element takes from a person.
+ */
+export function onlyTheLock(
+  before: BoardElement,
+  after: BoardElement,
+): boolean {
+  const plain = (element: BoardElement) =>
+    JSON.stringify({
+      type: element.type,
+      z: element.z,
+      data: withLock(element, false).data,
+    })
+  return plain(before) === plain(after)
+}
 
 /** Elements that carry text. */
 export type TextBoxElement =
@@ -492,9 +627,18 @@ export function isTopic(
   return element?.type === 'topic'
 }
 
-/** Elements whose words are typed in place: text boxes, and the label of a parking lot. */
+/** Elements with a one-line label that is typed in place: parking lots and note inboxes. */
+export type LabelledElement = ParkingElement | InboxElement
+
+export function isLabelled(
+  element: BoardElement | undefined,
+): element is LabelledElement {
+  return element?.type === 'parking' || element?.type === 'inbox'
+}
+
+/** Elements whose words are typed in place: text boxes, and the label of a parking lot, an inbox or a line. */
 export function isEditable(element: BoardElement): boolean {
-  return hasText(element) || element.type === 'parking'
+  return hasText(element) || isLabelled(element) || element.type === 'line'
 }
 
 /** Elements that are square and carry no text: icons and emoji. */
@@ -511,9 +655,9 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), images, timers and to-do lists. */
+/** Elements that lines attach and dock to: boxes (with text, and icons), images, videos, timers and to-do lists. */
 export type AttachableElement =
-  BoxElement | ImageElement | TimerElement | TodoElement
+  BoxElement | ImageElement | VideoElement | TimerElement | TodoElement
 
 export function isAttachable(
   element: BoardElement,
@@ -521,6 +665,7 @@ export function isAttachable(
   return (
     isBox(element) ||
     element.type === 'image' ||
+    element.type === 'video' ||
     element.type === 'timer' ||
     element.type === 'todo'
   )
@@ -528,7 +673,10 @@ export function isAttachable(
 
 export type Background = 'grid' | 'plain'
 
-export const NOTE_SIZE = 168
+/** The side of a new sticky note until an administrator sets another one: six steps of the grid. */
+export const DEFAULT_NOTE_SIZE = 144
+/** The sides of new sticky notes an administrator can choose from, in steps of the grid. */
+export const NOTE_SIZE_RANGE = { min: 96, max: 288, step: 24 } as const
 export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   rectangle: { w: 176, h: 104 },
   ellipse: { w: 160, h: 112 },
@@ -594,10 +742,11 @@ export function colorsFor(type: ElementType): readonly string[] {
     : type === 'shape' ||
         type === 'icon' ||
         type === 'parking' ||
+        type === 'inbox' ||
         type === 'timer' ||
         type === 'topic'
       ? Object.keys(SHAPE_COLORS)
-      : type === 'image' || type === 'emoji'
+      : type === 'image' || type === 'emoji' || type === 'video'
         ? []
         : Object.keys(INK_COLORS)
 }
@@ -610,6 +759,13 @@ export const PARKING_LABEL_MAX = 80
 export const PARKING_LABEL = 'Done'
 export const PARKING_COLOR: ShapeColor = 'green'
 
+/** The longest label of a note inbox. */
+export const INBOX_LABEL_MAX = 80
+export const INBOX_LABEL = 'Add your notes'
+export const INBOX_COLOR: ShapeColor = 'blue'
+/** The longest name a guest signs a note with. */
+export const GUEST_NAME_MAX = 40
+
 /** Somebody parked in a lot. */
 export interface Parked {
   accountId: string
@@ -618,6 +774,13 @@ export interface Parked {
 
 /** No image is placed larger than this on its longer side. */
 export const IMAGE_MAX_SIZE = 640
+
+/** The box of a new video: 16 to 9. */
+export const VIDEO_SIZE = { w: 480, h: 270 }
+/** The height of the frame at the top of a video, with its title, in board units. It selects and moves the video. */
+export const VIDEO_FRAME = 28
+/** No video is made smaller than this, so that its frame and play button stay usable. */
+export const VIDEO_MIN_SIZE = { w: 160, h: 90 }
 
 /** Where the file of an uploaded image is. */
 export function imageUrl(image: string): string {

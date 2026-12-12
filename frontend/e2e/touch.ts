@@ -87,6 +87,17 @@ export async function swipe(page: Page, from: Point, to: Point) {
   await send(page, 'touchEnd', [])
 }
 
+/** One finger put down at one point and moved to another, where it stays on the screen. */
+export async function dragAndHold(page: Page, from: Point, to: Point) {
+  await send(page, 'touchStart', [{ ...from, id: 0 }])
+  await moveFingers(page, [{ ...from, id: 0 }], [{ ...to, id: 0 }])
+}
+
+/** Every finger taken off the screen. */
+export async function liftFingers(page: Page) {
+  await send(page, 'touchEnd', [])
+}
+
 /** Two fingers that start at two points and end at two others. */
 export async function twoFingers(
   page: Page,
@@ -134,4 +145,52 @@ export const fingers = {
       to.map((point, id) => ({ ...point, id })),
     ),
   up: (page: Page) => send(page, 'touchEnd', []),
+}
+
+/** A stylus, such as the Apple Pencil, as Chromium reports one: a pen pointer with a pressure. */
+async function stylusEvent(
+  page: Page,
+  type: 'mousePressed' | 'mouseMoved' | 'mouseReleased',
+  point: Point,
+  pressure: number,
+  touching: boolean,
+) {
+  await (
+    await session(page)
+  ).send('Input.dispatchMouseEvent', {
+    type,
+    x: point.x,
+    y: point.y,
+    button: type === 'mouseMoved' && !touching ? 'none' : 'left',
+    buttons: touching && type !== 'mouseReleased' ? 1 : 0,
+    clickCount: type === 'mouseMoved' ? 0 : 1,
+    pointerType: 'pen',
+    force: pressure,
+  })
+}
+
+/** A stylus put down, moved and lifted in steps, with a pressure for each step. */
+export const stylus = {
+  down: (page: Page, point: Point, pressure = 0.5) =>
+    stylusEvent(page, 'mousePressed', point, pressure, true),
+  move: (page: Page, point: Point, pressure = 0.5) =>
+    stylusEvent(page, 'mouseMoved', point, pressure, true),
+  up: (page: Page, point: Point) =>
+    stylusEvent(page, 'mouseReleased', point, 0, false),
+  /** Held above the board without touching it, as an Apple Pencil on a recent iPad. */
+  hover: (page: Page, point: Point) =>
+    stylusEvent(page, 'mouseMoved', point, 0, false),
+  /** A stroke from one point to another, pressed harder and harder. */
+  async stroke(page: Page, from: Point, to: Point, steps = 10) {
+    await stylus.down(page, from, 0.1)
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps
+      await stylus.move(
+        page,
+        { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t },
+        0.1 + 0.9 * t,
+      )
+    }
+    await stylus.up(page, to)
+  },
 }

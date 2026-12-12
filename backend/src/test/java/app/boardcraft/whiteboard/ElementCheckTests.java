@@ -81,6 +81,21 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheStylusPressuresOfAStroke() {
+        assertThat(check("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4,'pressures':[0,0.5,1]}").data()
+            .get("pressures")
+            .toString()).isEqualTo("[0.0,0.5,1.0]");
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4}").data().has("pressures")).isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':null}").data()
+            .has("pressures")).isFalse();
+        refused("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4,'pressures':[0.5,0.5]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,1.5]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,-0.1]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,'hard']}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':0.5}");
+    }
+
+    @Test
     void aLineWithoutAFormIsStraight() {
         Incoming line = check("line",
                 "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true}");
@@ -129,6 +144,21 @@ class ElementCheckTests {
         refused("line", line + "'startKind':1}");
         refused("line", line + "'dash':'wavy'}");
         refused("line", line + "'dash':true}");
+    }
+
+    @Test
+    void keepsTheLabelOfALine() {
+        String line = "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':3,'startHead':false,"
+                + "'endHead':true";
+
+        assertThat(check("line", line + ",'label':'yes\\nno'}").data().get("label").stringValue())
+            .isEqualTo("yes\nno");
+        assertThat(check("line", line + "}").data().has("label")).isFalse();
+        assertThat(check("line", line + ",'label':''}").data().has("label")).isFalse();
+        assertThat(check("line", line + ",'label':'" + "a".repeat(200) + "'}").data().get("label").stringValue())
+            .hasSize(200);
+        refused("line", line + ",'label':'" + "a".repeat(201) + "'}");
+        refused("line", line + ",'label':7}");
     }
 
     @Test
@@ -258,9 +288,18 @@ class ElementCheckTests {
     }
 
     @Test
+    void acceptsTopicsAboveAndBelowTheCentre() {
+        for (String side : new String[] {"up", "down"}) {
+            Incoming topic = check("topic", "{'x':0,'y':0,'w':80,'h':40,'text':'a','side':'" + side + "','order':0}");
+
+            assertThat(topic.data().get("side").stringValue()).isEqualTo(side);
+        }
+    }
+
+    @Test
     void refusesATopicWithAWrongField() {
         String box = "'x':0,'y':0,'w':80,'h':40,'text':'a'";
-        refused("topic", "{" + box + ",'side':'up','order':0}");
+        refused("topic", "{" + box + ",'side':'diagonal','order':0}");
         refused("topic", "{" + box + ",'order':0}");
         refused("topic", "{" + box + ",'side':'left'}");
         refused("topic", "{" + box + ",'side':'left','order':'first'}");
@@ -403,6 +442,33 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAnInboxsBoxLabelAndColour() {
+        Incoming inbox = check("inbox", "{'x':1,'y':2,'w':752,'h':568,'label':'Ideas','color':'blue','token':'x'}");
+
+        assertThat(inbox.data().toString())
+            .isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":752.0,\"h\":568.0,\"label\":\"Ideas\",\"color\":\"blue\"}");
+    }
+
+    @Test
+    void refusesAnInboxThatIsTooSmallOrHasABadLabel() {
+        refused("inbox", "{'x':0,'y':0,'w':383,'h':568,'label':'Ideas','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':383,'label':'Ideas','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':568,'label':'" + "x".repeat(81) + "','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':568,'label':'Two\\nlines','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':568,'label':'Ideas','color':'beige'}");
+    }
+
+    @Test
+    void keepsTheNameOfTheGuestOnANote() {
+        String box = "'x':0,'y':0,'w':168,'h':168,'color':'pink','text':'Hi'";
+        assertThat(check("note", "{" + box + ",'guest':'Lena'}").data().get("guest").stringValue()).isEqualTo("Lena");
+        assertThat(check("note", "{" + box + ",'guest':''}").data().has("guest")).isFalse();
+        assertThat(check("note", "{" + box + "}").data().has("guest")).isFalse();
+        refused("note", "{" + box + ",'guest':'" + "x".repeat(41) + "'}");
+        refused("note", "{" + box + ",'guest':7}");
+    }
+
+    @Test
     void acceptsAToDoListAndDropsUnknownFields() {
         String entry = UUID.randomUUID().toString();
         Incoming todo = check("todo", "{'x':5,'y':6,'w':240,'h':99,'color':'green','title':'Plan','hideDone':true,"
@@ -431,6 +497,120 @@ class ElementCheckTests {
             many.append(i == 0 ? "" : ",").append("{'id':'").append(UUID.randomUUID()).append("','text':'','done':false}");
         }
         refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[" + many + "]}");
+    }
+
+    @Test
+    void videosKeepTheirCheckedParts() {
+        String image = UUID.randomUUID().toString();
+        Incoming video = check("video", "{'x':0,'y':0,'w':480,'h':270,'provider':'youtube','video':'dQw4w9WgXcQ',"
+                + "'start':43,'title':'A song','image':'" + image + "','together':true,'extra':1}");
+        assertThat(video.data().toString()).isEqualTo("{\"x\":0.0,\"y\":0.0,\"w\":480.0,\"h\":270.0,"
+                + "\"provider\":\"youtube\",\"video\":\"dQw4w9WgXcQ\",\"hash\":null,\"start\":43,"
+                + "\"title\":\"A song\",\"image\":\"" + image + "\",\"together\":true}");
+        assertThat(ElementCheck.imageOf(video)).hasToString(image);
+
+        Incoming vimeo = check("video", "{'x':0,'y':0,'w':160,'h':90,'provider':'vimeo','video':'76979871',"
+                + "'hash':'8272103f6e','start':0,'title':'','image':null,'together':false}");
+        assertThat(vimeo.data().get("hash").stringValue()).isEqualTo("8272103f6e");
+        assertThat(ElementCheck.imageOf(vimeo)).isNull();
+    }
+
+    @Test
+    void refusesVideosThatAreNotOfYoutubeOrVimeo() {
+        String valid = "'x':0,'y':0,'w':480,'h':270,'start':0,'title':'','image':null,'together':false";
+        refused("video", "{" + valid + ",'provider':'example.com','video':'dQw4w9WgXcQ'}");
+        refused("video", "{" + valid + ",'provider':'youtube','video':'dQw4w9WgX/Q'}");
+        refused("video", "{" + valid + ",'provider':'youtube','video':'dQw4w9WgX?Q'}");
+        refused("video", "{" + valid + ",'provider':'youtube','video':'dQw4w9WgXcQ','hash':'abcdef'}");
+        refused("video", "{" + valid + ",'provider':'vimeo','video':'dQw4w9WgXcQ'}");
+        refused("video", "{" + valid + ",'provider':'vimeo','video':'1','hash':'../../x'}");
+        String box = "'x':0,'y':0,'w':480,'h':270,'provider':'youtube','video':'dQw4w9WgXcQ','image':null,"
+                + "'together':false";
+        refused("video", "{" + box + ",'start':-1,'title':''}");
+        refused("video", "{" + box + ",'start':86401,'title':''}");
+        refused("video", "{" + box + ",'start':1.5,'title':''}");
+        refused("video", "{" + box + ",'start':0,'title':'" + "x".repeat(201) + "'}");
+        refused("video", "{'x':0,'y':0,'w':100,'h':90,'provider':'youtube','video':'dQw4w9WgXcQ','image':null,"
+                + "'together':false,'start':0,'title':''}");
+        refused("video", "{'x':0,'y':0,'w':480,'h':270,'provider':'youtube','video':'dQw4w9WgXcQ','image':'nope',"
+                + "'together':false,'start':0,'title':''}");
+    }
+
+    @Test
+    void keepsALockOnEveryTypeAndOnlyWhenItIsTrue() {
+        String[][] elements = {
+            {"note", "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''"},
+            {"shape", "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'blue','fill':true,'text':''"},
+            {"text", "{'x':0,'y':0,'w':200,'color':'ink','size':'m','text':''"},
+            {"pen", "{'points':[0,0,5,5],'color':'red','width':4"},
+            {"line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true"},
+            {"todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[]"},
+        };
+        for (String[] element : elements) {
+            assertThat(check(element[0], element[1] + ",'locked':true}").data().get("locked").booleanValue())
+                .as(element[0]).isTrue();
+            assertThat(check(element[0], element[1] + "}").data().has("locked")).as(element[0]).isFalse();
+            for (String other : new String[] { "false", "'yes'", "1", "null" }) {
+                assertThat(check(element[0], element[1] + ",'locked':" + other + "}").data().has("locked"))
+                    .as(element[0] + " " + other).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void keepsAGroupOnEveryTypeAndOnlyWhenItIsAnId() {
+        String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        String[][] elements = {
+            {"note", "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''"},
+            {"pen", "{'points':[0,0,5,5],'color':'red','width':4"},
+            {"line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true"},
+            {"todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[]"},
+        };
+        for (String[] element : elements) {
+            assertThat(check(element[0], element[1] + ",'group':'" + group + "'}").data().get("group").stringValue())
+                .as(element[0]).isEqualTo(group);
+            assertThat(check(element[0], element[1] + "}").data().has("group")).as(element[0]).isFalse();
+            for (String other : new String[] { "'nope'", "1", "true", "null" }) {
+                assertThat(check(element[0], element[1] + ",'group':" + other + "}").data().has("group"))
+                    .as(element[0] + " " + other).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void keepsTheStackFlagOnGroupedNotesOnly() {
+        String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':true}").data().get("stacked").booleanValue())
+            .isTrue();
+        assertThat(check("note", note + ",'stacked':true}").data().has("stacked")).isFalse();
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':false}").data().has("stacked")).isFalse();
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':'yes'}").data().has("stacked")).isFalse();
+        assertThat(check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'diamond','color':'blue','fill':true,'text':'','group':'" + group
+                        + "','stacked':true}")
+            .data()
+            .has("stacked")).isFalse();
+    }
+
+    @Test
+    void keepsTheAngleOfRotatableTypesWithinOneTurn() {
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        assertThat(check("note", note + ",'rotation':30}").data().get("rotation").doubleValue()).isEqualTo(30);
+        assertThat(check("note", note + ",'rotation':370}").data().get("rotation").doubleValue()).isEqualTo(10);
+        assertThat(check("note", note + ",'rotation':-90}").data().get("rotation").doubleValue()).isEqualTo(270);
+        assertThat(check("note", note + ",'rotation':12.5}").data().get("rotation").doubleValue()).isEqualTo(12.5);
+        for (String other : new String[] { "0", "360", "'30'", "null", "true" }) {
+            assertThat(check("note", note + ",'rotation':" + other + "}").data().has("rotation")).as(other)
+                .isFalse();
+        }
+        assertThat(check("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'blue','rotation':45}").data()
+            .get("rotation")
+            .doubleValue()).isEqualTo(45);
+        assertThat(check("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[],'rotation':45}").data()
+            .has("rotation")).isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4,'rotation':45}").data().has("rotation"))
+            .isFalse();
     }
 
     private static Incoming check(String type, String data) {

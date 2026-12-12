@@ -96,4 +96,113 @@ test.describe('mind maps', () => {
       .toBeCloseTo(pizzaBefore.x - 100, 0)
     await page.screenshot({ path: 'test-results/mind-map-moved.png' })
   })
+
+  test('grow in all four directions, chosen with Alt and the arrow keys, and move between them', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page, BOARD)
+    const url = page.url()
+
+    await page.keyboard.press('m')
+    await clickAt(page, { x: 720, y: 450 })
+    await page.keyboard.type('Trip')
+    await page.keyboard.press('Escape')
+    const trip = topic(page, 'Trip')
+    const add = async (key: string, text: string, children: string[]) => {
+      await clickAt(page, await centreOf(trip))
+      await page.keyboard.press(`Alt+${key}`)
+      await page.keyboard.type(text)
+      for (const [index, child] of children.entries()) {
+        await page.keyboard.press(index === 0 ? 'Tab' : 'Enter')
+        await page.keyboard.type(child)
+      }
+      await page.keyboard.press('Escape')
+    }
+    await add('ArrowRight', 'Food', ['Pasta', 'Pizza'])
+    await add('ArrowLeft', 'Route', ['Map'])
+    await add('ArrowUp', 'Sky', ['Sun', 'Moon', 'Stars'])
+    await add('ArrowDown', 'Sea', ['Fish', 'Crab'])
+    // Alt and the arrow keys never left the board.
+    expect(page.url()).toBe(url)
+
+    await expect(elements(page, 'topic')).toHaveCount(13)
+    const middle = await centreOf(trip)
+    const tripBox = await boxOf(trip)
+    const sky = await boxOf(topic(page, 'Sky'))
+    const sea = await boxOf(topic(page, 'Sea'))
+    expect(sky.y + sky.height).toBeLessThan(tripBox.y)
+    expect(sea.y).toBeGreaterThan(tripBox.y + tripBox.height)
+    expect((await centreOf(topic(page, 'Sun'))).y).toBeCloseTo(
+      (await centreOf(topic(page, 'Stars'))).y,
+      0,
+    )
+    expect((await centreOf(topic(page, 'Sun'))).x).toBeLessThan(middle.x)
+    const boxes = await Promise.all(
+      (await elements(page, 'topic').all()).map((one) => boxOf(one)),
+    )
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        expect(overlap(boxes[i], boxes[j])).toBe(false)
+      }
+    }
+    await page.screenshot({ path: 'test-results/mind-map-four-directions.png' })
+
+    // Food is dragged from the right to below the centre and takes its branch along.
+    const food = await centreOf(topic(page, 'Food'))
+    const crab = await boxOf(topic(page, 'Crab'))
+    const target = { x: middle.x + 40, y: crab.y + crab.height + 60 }
+    await drag(page, food, target)
+    await expect
+      .poll(async () => (await boxOf(topic(page, 'Food'))).y)
+      .toBeGreaterThan(tripBox.y + tripBox.height)
+    const foodBox = await boxOf(topic(page, 'Food'))
+    expect((await boxOf(topic(page, 'Pasta'))).y).toBeGreaterThan(
+      foodBox.y + foodBox.height,
+    )
+    await page.screenshot({ path: 'test-results/mind-map-moved-below.png' })
+  })
+
+  test('grow deeper levels with the buttons of a selected topic, with a mouse', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page, BOARD)
+
+    await page.keyboard.press('m')
+    await clickAt(page, { x: 720, y: 450 })
+    await page.keyboard.type('Trip')
+    await page.keyboard.press('Escape')
+
+    // The centre offers a child on each side and no sibling; a level below it offers one child and a sibling.
+    await clickAt(page, await centreOf(topic(page, 'Trip')))
+    const child = page.locator('[data-topic-control="child"]')
+    await expect(child).toHaveCount(4)
+    await expect(page.locator('[data-topic-control="sibling"]')).toHaveCount(0)
+    const right = page.locator(
+      '[data-topic-control="child"][data-side="right"]',
+    )
+    await expect(right.locator('title')).toHaveText('Add a subtopic (Tab)')
+    await clickAt(page, await centreOf(right.locator('circle')))
+    await page.keyboard.type('Food')
+    await page.keyboard.press('Escape')
+
+    await clickAt(page, await centreOf(topic(page, 'Food')))
+    await expect(page.locator('[data-topic-control="sibling"]')).toHaveCount(1)
+    await clickAt(page, await centreOf(child.locator('circle')))
+    await page.keyboard.type('Pasta')
+    await page.keyboard.press('Escape')
+
+    await clickAt(page, await centreOf(topic(page, 'Pasta')))
+    await clickAt(page, await centreOf(child.locator('circle')))
+    await page.keyboard.type('Penne')
+    await page.keyboard.press('Escape')
+
+    await expect(elements(page, 'topic')).toHaveCount(4)
+    await expect(page.locator('[data-slot="branch-lines"] path')).toHaveCount(3)
+    const penne = await boxOf(topic(page, 'Penne'))
+    const pasta = await boxOf(topic(page, 'Pasta'))
+    expect(penne.x).toBeGreaterThan(pasta.x + pasta.width - 1)
+    await page.screenshot({ path: 'test-results/mind-map-buttons.png' })
+  })
 })

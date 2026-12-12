@@ -10,6 +10,7 @@ import type {
 } from '@/whiteboard/model'
 import type { BoardTimer, Person } from '@/whiteboard/store'
 import type { ElementTimer } from '@/timer/elementTimer'
+import type { Playback } from '@/whiteboard/playback'
 import type { SocketLike } from '@/whiteboard/sync'
 import { applyTodoOp, type TodoOp } from '@/whiteboard/todo'
 
@@ -89,6 +90,8 @@ export class FakeBoardServer {
   timer: BoardTimer | null = null
   /** How the timer elements run, by element, as the real server keeps it. */
   readonly elementTimers = new Map<string, ElementTimer>()
+  /** Where the videos played for everybody are, by element, as the real server keeps it. */
+  readonly elementVideos = new Map<string, Playback>()
   /** The server's clock; by default the browser's own. */
   now: () => number = () => Date.now()
   private runs = 0
@@ -154,6 +157,10 @@ export class FakeBoardServer {
         elementTimers: [...this.elementTimers].map(([element, timer]) => ({
           element,
           timer,
+        })),
+        elementVideos: [...this.elementVideos].map(([element, playback]) => ({
+          element,
+          playback,
         })),
       })
       this.broadcast({ type: 'joined', ...person })
@@ -351,6 +358,56 @@ export class FakeBoardServer {
       this.elementTimers.set(element, timer)
     }
     this.broadcast({ type: 'elementTimer', element, now: this.now(), timer })
+  }
+
+  /** Sets where a video played for everybody is, as somebody else would, and tells everybody. */
+  setElementVideo(element: string, playback: Playback | null) {
+    if (playback === null) {
+      this.elementVideos.delete(element)
+    } else {
+      this.elementVideos.set(element, playback)
+    }
+    this.broadcast({ type: 'elementVideo', element, now: this.now(), playback })
+  }
+
+  private videoCommand(from: FakeSocket, message: Message) {
+    const element = message.element as string
+    const refuse = (code: string) =>
+      this.send(from, { type: 'refused', seq: message.seq, code })
+    if (from.role === 'viewer') {
+      refuse('forbidden')
+      return
+    }
+    const stored = this.elements.get(element)
+    if (
+      stored === undefined ||
+      stored.deleted === true ||
+      stored.type !== 'video' ||
+      !(stored.data as { together?: boolean }).together
+    ) {
+      refuse('invalid_video')
+      return
+    }
+    const now = this.now()
+    const playback: Playback = {
+      state:
+        message.action === 'play'
+          ? 'playing'
+          : message.action === 'pause'
+            ? 'paused'
+            : (this.elementVideos.get(element)?.state ?? 'paused'),
+      positionMs: message.at as number,
+      since: now,
+    }
+    this.elementVideos.set(element, playback)
+    this.broadcast({
+      type: 'elementVideo',
+      element,
+      by: from.person!.id,
+      seq: message.seq,
+      now,
+      playback,
+    })
   }
 
   /** A countdown element ran out: the server tells everybody. */
@@ -818,8 +875,33 @@ export class FakeBoardServer {
       case 'selection':
         this.broadcast({ type: 'selection', id: by, ids: message.ids }, from)
         break
+      case 'view':
+        this.broadcast(
+          {
+            type: 'view',
+            id: by,
+            x: message.x,
+            y: message.y,
+            w: message.w,
+            h: message.h,
+          },
+          from,
+        )
+        break
+      case 'follow': {
+        const target = this.sockets.find(
+          (socket) => socket.person?.id === message.id,
+        )
+        if (target !== undefined && target !== from) {
+          this.send(target, { type: 'followed', by, on: message.on })
+        }
+        break
+      }
       case 'ping':
         this.send(from, { type: 'pong', now: this.now() })
+        break
+      case 'video':
+        this.videoCommand(from, message)
         break
       case 'timer':
         if (message.element !== undefined) {

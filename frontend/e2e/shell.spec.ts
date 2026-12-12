@@ -284,6 +284,7 @@ test.describe('shell is usable with a keyboard', () => {
       page.getByRole('link', { name: 'Settings' }),
       page.getByRole('button', { name: 'Ada Lovelace, account' }),
       page.getByRole('searchbox', { name: 'Search boards' }),
+      page.getByRole('button', { name: 'Import board' }),
       page.getByRole('button', { name: 'New folder' }),
       page.getByRole('button', { name: 'New board' }),
       page.getByRole('button', { name: 'Try again' }),

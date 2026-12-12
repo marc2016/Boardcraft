@@ -6,7 +6,12 @@ import { formatElapsed } from '@/timer/stopwatch'
 import { useElapsed } from '@/timer/useElapsed'
 import { useRemaining } from '@/timer/useRemaining'
 
-import { INK_COLORS, TIMER_MODE_NAMES, type TimerElement } from './model'
+import {
+  INK_COLORS,
+  SHAPE_COLORS,
+  TIMER_MODE_NAMES,
+  type TimerElement,
+} from './model'
 import type { BoardStore } from './store'
 
 /**
@@ -18,36 +23,57 @@ export const LiveTimers = createContext<BoardStore | null>(null)
 /** The colour of the end, the red of lines. */
 export const TIMER_END_COLOR = INK_COLORS.red.stroke
 /** How far everything keeps from the edge of a timer, in units of the board. */
-const PADDING = 10
+const PADDING = 12
 /** The height of the row of buttons at the bottom of a timer, in units of the board. */
 export const TIMER_CONTROLS_HEIGHT = 32
+/** The corner radius of a timer, the radius of the islands. */
+export const TIMER_RADIUS = 12
+/** The height of the progress bar of a countdown, in units of the board. */
+const BAR = 4
+/** Narrower than this, a timer has no room for its icon. */
+const ICON_WIDTH = 120
 /** How wide a figure is, in font sizes, for figures of equal width. */
 const FIGURE = 0.62
 /** How wide a letter is on average, in font sizes, to cut a label in time. */
 export const LETTER = 0.56
 
+/** The primary blue, for white timers, whose grey outline colour would look switched off. */
+const PRIMARY = '#2f5bea'
+
+/** The colour of a timer's icon and progress: the outline colour of its shape colour. */
+export function timerAccent(element: TimerElement): string {
+  const { color } = element.data
+  return color === 'white' ? PRIMARY : SHAPE_COLORS[color].stroke
+}
+
 /** Where the parts of a timer lie in its box, in units of the board. */
 export function timerLayout(element: TimerElement, time: string) {
   const { x, y, w, h } = element.data
-  const labelSize = Math.max(11, Math.min(22, h * 0.14))
-  const labelBaseline = y + PADDING + labelSize
-  // The buttons take the bottom row where they fit; the time the rest.
+  const labelSize = Math.max(11, Math.min(20, h * 0.13))
+  const labelBaseline = y + PADDING + labelSize * 0.9
+  const iconSize = w >= ICON_WIDTH ? labelSize * 1.15 : 0
+  // The buttons take the bottom row where they fit, the bar lies above them, the time between.
   const controls = h >= 96 ? TIMER_CONTROLS_HEIGHT : 0
+  const barY = y + h - (controls > 0 ? controls + 2 : PADDING) - BAR
   const top = labelBaseline + 4
-  const bottom = y + h - controls - 4
+  const bottom = barY - 6
   const timeSize = Math.max(
     10,
     Math.min((bottom - top) * 0.9, (w - 2 * PADDING) / (time.length * FIGURE)),
   )
   return {
+    iconSize,
+    iconX: x + PADDING - 1,
+    iconY: labelBaseline - labelSize * 0.9 - (iconSize - labelSize) / 2,
     labelSize,
     labelBaseline,
-    labelX: x + PADDING,
+    labelX: x + PADDING + (iconSize > 0 ? iconSize + 4 : 0),
     labelRight: x + w - PADDING,
     timeSize,
     // The middle of the free space, with the figures' height centred on it.
     timeBaseline: (top + bottom) / 2 + timeSize * 0.36,
     timeX: x + w / 2,
+    bar: { x: x + PADDING, y: barY, w: Math.max(0, w - 2 * PADDING), h: BAR },
   }
 }
 
@@ -60,6 +86,8 @@ export interface TimerReading {
   time: string
   /** The same for a screen reader, such as "4 minutes 5 seconds left". */
   spokenTime: string
+  /** The share of its time a started countdown has left, from 1 to 0; null for anything else. */
+  progress: number | null
 }
 
 /** What a timer shows when it does not run: its set time, or 0:00 for a stopwatch. */
@@ -70,6 +98,7 @@ export function setReading(element: TimerElement): TimerReading {
     status: 'set',
     time: stopwatch ? formatElapsed(0) : format(ms),
     spokenTime: stopwatch ? 'not started' : `set to ${spoken(ms)}`,
+    progress: null,
   }
 }
 
@@ -120,12 +149,16 @@ export function useTimerReading(
       spokenTime: ended
         ? "time's up"
         : `${spoken(left)} left${countdown.state === 'paused' ? ', paused' : ''}`,
+      progress: ended
+        ? 0
+        : Math.min(1, Math.max(0, left / Math.max(1, countdown.durationMs))),
     }
   }
   return {
     status: stopwatch!.state === 'paused' ? 'paused' : 'running',
     time: formatElapsed(counted),
     spokenTime: `${spoken(Math.floor(counted / 1000) * 1000)}${stopwatch!.state === 'paused' ? ', paused' : ''}`,
+    progress: null,
   }
 }
 

@@ -26,8 +26,9 @@
 
 > **Status: the first plan is built.** All five steps of the [roadmap](#roadmap) are
 > done: people sign in, keep and share their boards, and work on them together in
-> real time. No release has been tagged yet, so the published images carry the tag
-> `edge`.
+> real time. Releases are listed on
+> [GitHub](https://github.com/marc2016/Boardcraft/releases) and in
+> [`CHANGELOG.md`](CHANGELOG.md); the image tag `latest` is the newest of them.
 
 ## Contents
 
@@ -40,6 +41,7 @@
 - [Running a published image](#running-a-published-image)
 - [Website](#website)
 - [Screenshots](#screenshots)
+- [Licence](#licence)
 
 ## What works today
 
@@ -59,6 +61,12 @@
   and show in the exported PNG. They are kept in a folder next to the database or in
   an S3-compatible object store such as Google Cloud Storage, see
   [Images and uploaded files](#images-and-uploaded-files).
+- **Videos on the board.** Paste a link to a YouTube or Vimeo video, or add it with
+  the toolbar button. The board shows its title and preview picture, which the server
+  fetches once and keeps like an image, so nothing is loaded from YouTube or Vimeo
+  until somebody presses play; then their privacy-enhanced player opens in place.
+  Switch a video to _Play for everybody_ and editors start, pause and jump for the
+  whole board, in step. See [Videos](#videos).
 - **Together, live.** Everybody on a board sees every change at once, the pointers
   of the others with their names, and what each of them has selected. A lost
   connection is said, work goes on, and it arrives when the connection is back.
@@ -120,6 +128,14 @@ gives the keys back to the board. While typing in a topic, `Tab` and `Enter` add
 next one. The map lays itself out to both sides of the centre, draws curved branch
 lines in one colour per main branch, and moves a branch wherever it is dropped. On a
 touch screen a selected topic shows buttons to add topics.
+
+The note inbox (`Q`) collects sticky notes from people without an account. Opened
+for guests for 30 minutes, 2 hours or a day, it shows a QR code; whoever scans it gets
+a stack of sticky notes on their phone, may give a name, and sends notes that land in
+the grid of the inbox for everybody on the board. Guests see nothing else of the
+board. Closing the inbox, or reopening it, ends the old link at once, and copies of an
+inbox start closed. The server takes at most 10 notes a minute from one phone, 30 from
+one network address and 300 per opening, each up to 500 characters.
 
 <p>
   <img src="docs/screenshots/board-editing.png" width="860" alt="The same board with one sticky note selected: handles at its corners, a small bar above it, and the colours of the sticky note in a flyout above the toolbar">
@@ -238,9 +254,9 @@ frontend/            React web app (Vite), the Dockerfile of the frontend image 
 compose.yaml         PostgreSQL for development, plus both containers behind a profile
 .env.example         The settings of compose.yaml; copy to .env to change them
 deploy/              Runs the published images on a server: install.sh, update.sh,
-                     compose.yaml and .env.example
+                     backup.sh, restore.sh, compose.yaml and .env.example
 scripts/             Smoke test that starts both containers and checks them together,
-                     and a test of the setup and update scripts
+                     and tests of the setup, update, backup and restore scripts
 website/             Product website, published to GitHub Pages
 docs/screenshots/    Pictures of the app used in this README
 .github/workflows/   CI, image publishing and the website
@@ -391,8 +407,8 @@ sh install.sh
 ```
 
 It asks whether to install into the current folder or into a subfolder of it
-(`boardcraft` unless you name another), downloads `compose.yaml`, `update.sh` and the
-settings template into it,
+(`boardcraft` unless you name another), downloads `compose.yaml`, `update.sh`, `backup.sh`,
+`restore.sh` and the settings template into it,
 creates the `data` folder for the database, asks for the version, the port, the
 address under which browsers will reach Boardcraft and the database password (or
 generates one), writes them to `.env` and offers to start Boardcraft. It can be run again to change the settings or to fetch a newer
@@ -401,7 +417,7 @@ generates one), writes them to `.env` and offers to start Boardcraft. It can be 
 ### Updating
 
 The setup also puts `update.sh` into the folder. Run it in that folder: it fetches the
-current `compose.yaml`, brings `.env` up to date with you, pulls the images of the
+current `compose.yaml`, `backup.sh` and `restore.sh`, brings `.env` up to date with you, pulls the images of the
 version in `.env` and restarts the containers that changed. The database is kept.
 
 ```bash
@@ -444,9 +460,10 @@ nano .env               # set POSTGRES_PASSWORD and BOARDCRAFT_BASE_URL
 docker compose up -d
 ```
 
-Until the first release exists there is no `latest` tag: run the version `edge`, the
-latest build of the default branch. The script suggests it by itself; by hand, set
-`BOARDCRAFT_VERSION=edge` in `.env`. While the two packages are private, sign in first
+`latest` is the newest release; what each release brings is in
+[`CHANGELOG.md`](CHANGELOG.md). To run the latest build of the default branch instead,
+set `BOARDCRAFT_VERSION=edge` in `.env`; the script suggests it by itself when it finds
+no release. While the two packages are private, sign in first
 with `docker login ghcr.io` (see [Making the images public](#making-the-images-public)).
 
 Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it,
@@ -468,10 +485,59 @@ All settings live in `.env`; `compose.yaml` itself does not have to be changed:
 The optional settings for single sign-on and email are described under
 [Accounts and sign-in](#accounts-and-sign-in).
 
-The database keeps its files in `data` next to `compose.yaml`. Back up that
-folder, and keep it when you move the installation. The password is set when the
+The database keeps its files in `data` next to `compose.yaml`, uploaded images are in
+`files`. Back them up with `backup.sh`, see [Backup and restore](#backup-and-restore);
+a copy of `data` taken while the database runs may not start. The password is set when the
 database is created on first start; changing it in `.env` later does not change it in
 an existing database.
+
+### Backup and restore
+
+The setup puts `backup.sh` and `restore.sh` next to `update.sh` (`update.sh` fetches
+them into older installations). Run them in the installation folder.
+
+```bash
+sh backup.sh
+```
+
+writes one archive `backups/boardcraft-<date>-<time>.tar.gz` while Boardcraft keeps
+running. It holds a dump of the database (made with `pg_dump` in the database
+container, so it is consistent), the uploaded images from `files`, and `.env` and
+`compose.yaml`. Only its owner can read it: the dump and `.env` hold password hashes
+and secrets. `--to <folder>` writes it elsewhere, `--keep <n>` then deletes all but the
+newest `n` backups there. When images are kept in an S3 bucket, the archive holds the
+database only; back up the bucket with the tools of its provider.
+
+The script asks nothing, so a timer can run it. A nightly backup at 3:00 that keeps
+two weeks, in the crontab of the user that owns the folder (`crontab -e`):
+
+```
+0 3 * * * cd /srv/boardcraft && sh backup.sh --keep 14 >>backups/backup.log 2>&1
+```
+
+Copy the archives to another machine as well; a backup on the same disk does not
+help when the disk fails.
+
+```bash
+sh restore.sh backups/boardcraft-20261212-030000.tar.gz
+```
+
+shows the date and version of the backup and asks before it changes anything. Then it
+stops the server and the frontend, replaces the database and the images with those of
+the backup, and starts everything again. All changes since the backup are lost, so
+make a fresh backup first if you may want them. `.env` is not changed; `tar -xzOf
+<archive> .env` shows the one from the backup. `--yes` skips the question, for
+scripts.
+
+**Moving to a new server.** Make a backup on the old one, run `install.sh` on the new
+one (its own database password is fine), copy the archive over and run `sh restore.sh
+<archive>` there. Take over settings such as the address, mail or single sign-on from
+the `.env` in the archive.
+
+**Versions.** A backup goes back into the same or a newer version of Boardcraft: the
+server updates the restored database when it starts. Restoring into an older version
+fails when the server starts, and `restore.sh` says so: set the version of the backup
+(`BOARDCRAFT_VERSION` in `.env`) and run `sh update.sh`.
 
 ### Accounts and sign-in
 
@@ -584,7 +650,8 @@ paths, for example `rclone copy ./files gcs:boardcraft-images`, then change the
 settings as above and restart.
 
 **Backups.** A backup of Boardcraft is the database together with `./files` (or the
-bucket). Images that no board uses any more are removed after a day.
+bucket); `backup.sh` takes both, see [Backup and restore](#backup-and-restore). Images
+that no board uses any more are removed after a day.
 
 **If the server stops because it "cannot create or write to" the folder.** The folder belongs to
 another user, for example when you mount your own folder. The server runs as user
@@ -592,6 +659,21 @@ another user, for example when you mount your own folder. The server runs as use
 
 When no storage is configured at all (your own compose file without these
 settings), Boardcraft runs as before and the image button is hidden.
+
+### Videos
+
+Videos come from YouTube and Vimeo; Boardcraft stores no video files. When an editor
+adds a link, the server asks the provider once for the title and the preview picture
+and keeps the picture with the images of the board. For that the server needs
+outgoing HTTPS to `www.youtube.com`, `vimeo.com`, `i.ytimg.com` and `i.vimeocdn.com`
+(through the proxy of the JVM, if one is set). Without it, or without image storage,
+videos show a placeholder with the provider's name and still play.
+
+Browsers contact the provider only when somebody presses play, and then only
+`www.youtube-nocookie.com` or `player.vimeo.com` with `dnt=1`. Where even that is not
+wanted, an administrator switches videos off under _Administration → Videos_: the
+button goes away, links are no longer turned into videos, and videos already on
+boards show only their picture.
 
 ### Running the containers yourself
 
@@ -685,12 +767,26 @@ published.
 
 ### Releasing
 
-Push a version tag. CI publishes both images, and the server reports that version:
+1. In a pull request, rename the section `## [Unreleased]` of
+   [`CHANGELOG.md`](CHANGELOG.md) to the new version, such as `## [0.2.0]`, and add a
+   new empty `## [Unreleased]` above it. Merge it.
+2. Tag the merge commit on `main` and push the tag:
 
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
+   ```bash
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+CI then runs all checks, publishes both images with the tags `0.2.0`, `0.2` and
+`latest`, and creates the GitHub release with the notes of that section and the pull
+commands. The server reports that version. A tag with a pre-release suffix, such as
+`v0.2.0-rc.1`, needs its own section `## [0.2.0-rc.1]`, moves neither `latest` nor
+`0.2`, and becomes a pre-release on GitHub.
+
+`scripts/release-notes.sh 0.2.0` prints the notes as the release will show them. A tag
+whose version has no section, or an empty one, fails CI before any image is published:
+delete the tag (`git push origin :v0.2.0`, `git tag -d v0.2.0`), merge the section and
+tag again.
 
 ### Making the images public
 
@@ -728,3 +824,10 @@ It builds the app, opens it in Chromium and mocks the server's answers with what
 build from source reports and one signed-in person, so no backend is needed. The
 boards in the pictures are described in `frontend/scripts/scenes.mjs`; the pictures
 on the tiles are the previews the app itself makes when a board is left.
+
+## Licence
+
+Boardcraft is open source under the [MIT License](LICENSE). The typeface, icons and
+emoji that ship with it keep their own licences: Inter under the SIL Open Font License,
+Material Design Icons under the Apache License 2.0 and Twemoji under CC-BY 4.0 (see
+[Design conventions](#design-conventions) for where each comes from).

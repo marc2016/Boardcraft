@@ -87,16 +87,37 @@ The overview SHALL have a search field that narrows the boards of the current vi
 - **THEN** the overview says that no board matches
 
 ### Requirement: Folders
-A user SHALL be able to create, rename and delete folders and to move boards into and out of them. Folders are personal: they are visible only to the user who made them, and where one member files a board does not affect the others. Folders hold boards only. In "All boards", folders are shown as tiles before the boards that are in no folder, and opening one shows its boards.
+A user SHALL be able to create, rename, move and delete folders and to move boards into and out of them. Folders are personal: only their maker sees them, and where one member files a board does not affect the others. A folder SHALL lie at the top level or inside another folder of the same user, at most eight levels deep, never inside itself. A place SHALL show its folders as tiles before its boards, and a folder the path above it.
 
 #### Scenario: Creating a folder
 - **WHEN** a user creates a folder named "Clients"
 - **THEN** it appears as a tile in "All boards"
 
+#### Scenario: Creating a folder inside a folder
+- **WHEN** a user opens "Clients" and creates a folder named "Acme"
+- **THEN** "Acme" appears as a tile inside "Clients" and not in "All boards"
+- **AND** the tile of "Clients" counts one folder
+
+#### Scenario: Path of a folder
+- **WHEN** a user opens "Acme" inside "Clients"
+- **THEN** the path above the heading reads "All boards", "Clients", and each entry opens that place
+
 #### Scenario: Moving a board into a folder
 - **WHEN** a user moves a board into the folder "Clients"
 - **THEN** the board is shown inside the folder and no longer at the top level
 - **AND** the folder's tile shows how many boards it holds
+
+#### Scenario: Moving a folder
+- **WHEN** a user moves "Acme" to the top level from its menu
+- **THEN** "Acme" with all it holds is shown in "All boards" and no longer inside "Clients"
+
+#### Scenario: Not into itself
+- **WHEN** a user moves "Clients" into "Acme", which lies inside "Clients"
+- **THEN** the request is refused and nothing changes
+
+#### Scenario: Too deep
+- **WHEN** a user creates a folder inside a folder that lies eight levels deep
+- **THEN** the request is refused
 
 #### Scenario: Filing is personal
 - **WHEN** one member moves a shared board into one of their folders
@@ -107,11 +128,11 @@ A user SHALL be able to create, rename and delete folders and to move boards int
 - **THEN** the board is shown at the top level again
 
 #### Scenario: Deleting a folder keeps its boards
-- **WHEN** a user deletes a folder that holds boards
-- **THEN** the folder is gone and its boards are shown at the top level
+- **WHEN** a user deletes a folder that holds boards and folders
+- **THEN** the folder is gone and its boards and folders are shown one level up, at the top level if it lay there
 
 #### Scenario: Folder of another person
-- **WHEN** a user tries to rename, delete or file a board into a folder of another person
+- **WHEN** a user tries to rename, move, delete, create a folder in or file a board into a folder of another person
 - **THEN** the request is refused
 
 ### Requirement: Board menu
@@ -252,3 +273,18 @@ The overview of boards, with its views, search and folders, SHALL fit a phone an
 #### Scenario: Board menu by finger
 - **WHEN** a user taps the menu button of a tile on a phone
 - **THEN** the board menu opens and each entry can be hit with a finger
+
+### Requirement: Dragging boards into folders
+In the overview, a board tile SHALL be draggable with a mouse onto a folder tile, which files the board in that folder, and from inside a folder onto "All boards" in the path or in the sidebar, which moves it back to the top level. A target SHALL show while a board is dragged over it. The menu entry "Move to folder" SHALL stay as the way without dragging.
+
+#### Scenario: Into a folder
+- **WHEN** a user drags the tile of "Roadmap" onto the folder tile "Clients"
+- **THEN** "Roadmap" is no longer at the top level, the folder tile counts one board more, and opening "Clients" shows it
+
+#### Scenario: Out of a folder
+- **WHEN** a user in the folder "Clients" drags the tile of "Roadmap" onto "All boards" in the sidebar
+- **THEN** "Roadmap" is shown at the top level again
+
+#### Scenario: Dropped where it is
+- **WHEN** a user drops a board on the folder it is already in
+- **THEN** nothing changes
