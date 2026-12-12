@@ -176,6 +176,8 @@ export interface NoteData extends Lockable {
   text: string
   /** The name of the guest who sent the note from a note inbox, if they gave one. */
   guest?: string
+  /** Set on notes of a stack: the notes that share it and their `group` lie on one pile; see `stacks.ts`. */
+  stacked?: true
 }
 
 export interface ShapeData extends Lockable {

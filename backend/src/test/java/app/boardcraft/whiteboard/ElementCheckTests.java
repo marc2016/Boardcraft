@@ -578,6 +578,22 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheStackFlagOnGroupedNotesOnly() {
+        String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':true}").data().get("stacked").booleanValue())
+            .isTrue();
+        assertThat(check("note", note + ",'stacked':true}").data().has("stacked")).isFalse();
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':false}").data().has("stacked")).isFalse();
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':'yes'}").data().has("stacked")).isFalse();
+        assertThat(check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'diamond','color':'blue','fill':true,'text':'','group':'" + group
+                        + "','stacked':true}")
+            .data()
+            .has("stacked")).isFalse();
+    }
+
+    @Test
     void keepsTheAngleOfRotatableTypesWithinOneTurn() {
         String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
         assertThat(check("note", note + ",'rotation':30}").data().get("rotation").doubleValue()).isEqualTo(30);

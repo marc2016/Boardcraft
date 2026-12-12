@@ -1,6 +1,8 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiAccountGroupOutline,
+  mdiCardMultipleOutline,
+  mdiViewGridOutline,
   mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
@@ -22,6 +24,7 @@ import {
   mdiTrashCanOutline,
 } from '@mdi/js'
 
+import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
   canUngroup,
@@ -311,6 +314,20 @@ export function SelectionBar() {
       )}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
+      {canStack(store) && (
+        <IconButton
+          icon={mdiCardMultipleOutline}
+          name="Stack"
+          onClick={() => stackSelection(store)}
+        />
+      )}
+      {canSpread(store) && (
+        <IconButton
+          icon={mdiViewGridOutline}
+          name="Spread out"
+          onClick={() => spreadSelection(store, 'grid')}
+        />
+      )}
       {canGroup(store) && (
         <IconButton
           icon={mdiGroup}

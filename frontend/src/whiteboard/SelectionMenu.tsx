@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
 import {
   mdiAccountMultipleRemoveOutline,
+  mdiCardMultipleOutline,
+  mdiCardOutline,
+  mdiViewColumnOutline,
+  mdiViewGridOutline,
   mdiAlignHorizontalCenter,
   mdiAlignHorizontalLeft,
   mdiAlignHorizontalRight,
@@ -52,6 +56,13 @@ import {
   type Axis,
   selectAll,
 } from './actions'
+import {
+  canSpread,
+  canStack,
+  spreadSelection,
+  stackSelection,
+  takeTopNote,
+} from './stacks'
 import {
   canGroup,
   canUngroup,
@@ -282,6 +293,38 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
             <Item icon={mdiRestore} onSelect={() => straightenSelection(store)}>
               Straighten
             </Item>
+          )}
+        </>
+      )}
+      {(canStack(store) || canSpread(store)) && (
+        <>
+          <DropdownMenuSeparator />
+          {canStack(store) && (
+            <Item
+              icon={mdiCardMultipleOutline}
+              onSelect={() => stackSelection(store)}
+            >
+              Stack
+            </Item>
+          )}
+          {canSpread(store) && (
+            <>
+              <Item icon={mdiCardOutline} onSelect={() => takeTopNote(store)}>
+                Take top note
+              </Item>
+              <Item
+                icon={mdiViewColumnOutline}
+                onSelect={() => spreadSelection(store, 'row')}
+              >
+                Spread into a row
+              </Item>
+              <Item
+                icon={mdiViewGridOutline}
+                onSelect={() => spreadSelection(store, 'grid')}
+              >
+                Spread into a grid
+              </Item>
+            </>
           )}
         </>
       )}
