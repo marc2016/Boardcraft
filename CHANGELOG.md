@@ -17,8 +17,9 @@ containers and a PostgreSQL database. It is open source under the MIT License.
   a pen and arrows that stay attached to what they connect. Elements snap to the
   grid and to each other, can be aligned and spaced evenly, locked, and dragged
   into a bin to delete them.
-- Images by pasting, dropping or choosing files, kept in a folder or in an
-  S3-compatible object store.
+- Text labels on arrows and lines.
+- Images by pasting, dropping or choosing files, and videos, kept in a folder or in
+  an S3-compatible object store.
 - Emoji and more than 7,000 Material Design Icons, reactions on sticky notes,
   mind maps that branch in four directions, to-do lists, timers on the board and a
   timer for the whole board, and a parking lot that shows who is done.
