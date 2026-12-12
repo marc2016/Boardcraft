@@ -67,10 +67,25 @@ import {
   moved,
   resized,
   union,
+  centerOf,
+  cornersOf,
+  frameOf,
+  intoFrame,
+  outOfFrame,
+  rotationOf,
+  turned,
+  withRotation,
   type Box,
   type Point,
   type Scene,
 } from './geometry'
+import {
+  canRotate,
+  pivotOf,
+  snappedAngle,
+  turnedAround,
+  turning,
+} from './rotation'
 import {
   isEditable,
   inOrder,
@@ -124,6 +139,13 @@ import {
   type SnapTarget,
 } from './snapping'
 import { togglesSelection } from './platform'
+import {
+  collapsedTo,
+  membersOf,
+  openGroup,
+  pickFor,
+  withGroups,
+} from './groups'
 import { fingersOnlyMove, PALM_GRACE, storedPressure } from './stylus'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
@@ -132,6 +154,17 @@ import { TodoEditor } from './TodoEditor'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
 type Handle = (typeof HANDLES)[number]
+const CORNERS: readonly Handle[] = ['nw', 'ne', 'se', 'sw']
+const OPPOSITE_HANDLE: Record<Handle, Handle> = {
+  nw: 'se',
+  n: 's',
+  ne: 'sw',
+  e: 'w',
+  se: 'nw',
+  s: 'n',
+  sw: 'ne',
+  w: 'e',
+}
 
 /** How close, in pixels of the screen, the pointer has to be to something to hit it. */
 const HANDLE_REACH = 9
@@ -169,18 +202,31 @@ type Gesture =
       startBox: Box | null
       /** The elements it can snap to, found when the drag begins. */
       targets: SnapTarget[]
-      /** Pressed without dragging on one of several selected elements: only it stays selected. */
-      collapse: string | null
+      /** Pressed without dragging on one of several selected elements: only it (or its group) stays selected. */
+      collapse: readonly string[] | null
     }
   | {
       kind: 'resize'
       handle: Handle
       from: Box
+      /** A single turned element resizes in its own frame, not in the bounds. */
+      turned: BoardElement | null
       /** How far the handle lay from where it was pressed, on the board: a finger seldom hits it exactly. */
       grab: Point
       originals: BoardElement[]
       started: boolean
       targets: SnapTarget[]
+    }
+  | {
+      kind: 'rotate'
+      /** What turns, as it was when the press began: the selection and the ink of its notes. */
+      originals: BoardElement[]
+      pivot: Point
+      /** The angle of the pointer around the pivot when pressed, in degrees. */
+      startAngle: number
+      /** The angle of a single turned element when pressed: steps and snapping count from upright. */
+      base: number
+      started: boolean
     }
   | { kind: 'end'; id: string; which: 'from' | 'to'; started: boolean }
   | {
@@ -326,6 +372,8 @@ function selectionOf(store: BoardStore) {
   const single = selected.length === 1 ? selected[0] : null
   const box = union(selected.map((element) => boundsOf(element, store.scene)))
   const line = single?.type === 'line' ? single : null
+  // A single turned element shows its frame and handles turned with it.
+  const turned = single !== null && rotationOf(single) !== 0 ? single : null
   // A topic of a mind map takes the size of its text: it has no handles.
   const handles: readonly Handle[] =
     line !== null ||
@@ -335,8 +383,58 @@ function selectionOf(store: BoardStore) {
       ? []
       : single?.type === 'text'
         ? ['e', 'w']
-        : HANDLES
-  return { selected, box, line, handles }
+        : turned === null &&
+            selected.some((element) => rotationOf(element) !== 0)
+          ? // Among others, a turned element only grows evenly.
+            CORNERS
+          : HANDLES
+  const rotates = line === null && box !== null && canRotate(store)
+  return { selected, box, line, handles, turned, rotates }
+}
+
+/** Where a handle of the selection lies on the screen: on the turned frame of a single turned element. */
+function handleOnScreen(
+  store: BoardStore,
+  selection: ReturnType<typeof selectionOf>,
+  handle: Handle,
+): Point {
+  if (selection.turned !== null) {
+    const frame = frameOf(selection.turned, store.scene)
+    return store.toScreen(
+      outOfFrame(selection.turned, handlePoint(frame, handle), store.scene),
+    )
+  }
+  const box = store.boxToScreen(selection.box!)
+  return handlePoint(
+    { x: box.x - 3, y: box.y - 3, w: box.w + 6, h: box.h + 6 },
+    handle,
+  )
+}
+
+/** How far the rotation handle lies beyond the top right corner of the selection, in pixels. */
+const ROTATE_HANDLE_OFFSET = 22
+
+/** Where the rotation handle lies on the screen: beyond the top right corner, out along its diagonal. */
+function rotateHandleOnScreen(
+  store: BoardStore,
+  selection: ReturnType<typeof selectionOf>,
+): Point {
+  const corner = handleOnScreen(store, selection, 'ne')
+  const degrees = selection.turned !== null ? rotationOf(selection.turned) : 0
+  const out = turned(
+    { x: Math.SQRT1_2, y: -Math.SQRT1_2 },
+    { x: 0, y: 0 },
+    degrees,
+  )
+  return {
+    x: corner.x + out.x * ROTATE_HANDLE_OFFSET,
+    y: corner.y + out.y * ROTATE_HANDLE_OFFSET,
+  }
+}
+
+/** The angle of a point around a centre, in degrees clockwise from the right. */
+function angleAround(center: Point, point: Point): number {
+  return (Math.atan2(point.y - center.y, point.x - center.x) * 180) / Math.PI
 }
 
 function Background({ store }: { store: BoardStore }) {
@@ -1126,7 +1224,7 @@ export function Canvas() {
       return
     }
     if (!store.selection.includes(hit.id)) {
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
     }
     store.openMenu({ x: event.clientX, y: event.clientY })
   }
@@ -1151,13 +1249,30 @@ export function Canvas() {
       ? markerUnder(screen, finger ? FINGER_REACH : MARKER_REACH)
       : undefined
     if (selection.box !== null) {
-      const box = store.boxToScreen(selection.box)
       // The nearest handle wins, so that a finger on a small selection still gets the one it means.
       let nearest: { handle: Handle; distance: number } | null = null
       for (const handle of selection.handles) {
-        const away = distance(screen, handlePoint(box, handle))
+        const away = distance(screen, handleOnScreen(store, selection, handle))
         if (away <= reach && (nearest === null || away < nearest.distance)) {
           nearest = { handle, distance: away }
+        }
+      }
+      if (selection.rotates) {
+        const away = distance(screen, rotateHandleOnScreen(store, selection))
+        const pivot = pivotOf(selection.selected, store.scene)
+        if (
+          pivot !== null &&
+          away <= reach &&
+          (nearest === null || away < nearest.distance)
+        ) {
+          return {
+            kind: 'rotate',
+            originals: turning(store),
+            pivot,
+            startAngle: angleAround(pivot, point),
+            base: selection.turned !== null ? rotationOf(selection.turned) : 0,
+            started: false,
+          }
         }
       }
       const markerCloser =
@@ -1170,13 +1285,23 @@ export function Canvas() {
           ),
         ) < nearest.distance
       if (nearest !== null && !markerCloser) {
+        // A turned element is resized in its own frame: the press is taken there too.
+        const from =
+          selection.turned !== null
+            ? frameOf(selection.turned, store.scene)
+            : selection.box
+        const pressed =
+          selection.turned !== null
+            ? intoFrame(selection.turned, point, store.scene)
+            : point
         return {
           kind: 'resize',
           handle: nearest.handle,
-          from: selection.box,
+          from,
+          turned: selection.turned,
           grab: {
-            x: handlePoint(selection.box, nearest.handle).x - point.x,
-            y: handlePoint(selection.box, nearest.handle).y - point.y,
+            x: handlePoint(from, nearest.handle).x - pressed.x,
+            y: handlePoint(from, nearest.handle).y - pressed.y,
           },
           originals: selection.selected,
           started: false,
@@ -1215,22 +1340,21 @@ export function Canvas() {
     }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
       return { kind: 'marquee', start: point, base: [], locked: hit.id }
     }
     if (adding) {
-      store.select(
-        store.selection.includes(hit.id)
-          ? store.selection.filter((id) => id !== hit.id)
-          : [...store.selection, hit.id],
-      )
+      // A group comes and goes as a whole, unless it is open.
+      store.select(pickFor(store, hit.id, true))
       return { kind: 'none' }
     }
-    let collapse: string | null = strokeOfSelectedNote
+    let collapse: readonly string[] | null =
+      strokeOfSelectedNote !== null ? [strokeOfSelectedNote] : null
     if (!store.selection.includes(hit.id)) {
-      store.select([hit.id])
+      store.select(pickFor(store, hit.id, false))
     } else if (store.selection.length > 1) {
-      collapse = hit.id
+      // A second click on a selected group opens it at the element.
+      collapse = collapsedTo(store, hit.id)
     }
     if (!store.canEdit && strokeOfSelectedNote !== null) {
       store.select([strokeOfSelectedNote])
@@ -1570,10 +1694,43 @@ export function Canvas() {
       case 'resize': {
         if (!current.started) {
           current.started = true
-          current.targets = targetsApartFrom(
-            current.originals.map((element) => element.id),
-          )
+          current.targets =
+            current.turned !== null
+              ? []
+              : targetsApartFrom(current.originals.map((element) => element.id))
           store.begin()
+        }
+        if (current.turned !== null) {
+          // In the element's own frame, without snapping; the handle across stays where it is on the board.
+          const original = current.turned
+          const local = intoFrame(original, point, store.scene)
+          const free = dragged(current.from, current.handle, {
+            x: local.x + current.grab.x,
+            y: local.y + current.grab.y,
+          })
+          const to =
+            original.type === 'image'
+              ? inProportion(current.from, current.handle, free)
+              : free
+          const upright = grownToFitText(
+            resized(withRotation(original, 0), current.from, to, store.scene),
+          )
+          const degrees = rotationOf(original)
+          const across = handlePoint(
+            current.from,
+            OPPOSITE_HANDLE[current.handle],
+          )
+          const oldCenter = centerOf(current.from)
+          const newCenter = centerOf(frameOf(upright, store.scene))
+          const before = turned(across, oldCenter, degrees)
+          const after = turned(across, newCenter, degrees)
+          store.set(
+            withRotation(
+              moved(upright, before.x - after.x, before.y - after.y),
+              degrees,
+            ),
+          )
+          break
         }
         const snapped = snappedHandle(
           current.from,
@@ -1585,9 +1742,11 @@ export function Canvas() {
         setGuides(snapped.guides)
         const free = dragged(current.from, current.handle, snapped.point)
         // A single image keeps its proportions at a corner; at a side it stretches.
+        // A selection with a turned element always keeps them.
         const to =
-          current.originals.length === 1 &&
-          current.originals[0].type === 'image'
+          (current.originals.length === 1 &&
+            current.originals[0].type === 'image') ||
+          current.originals.some((element) => rotationOf(element) !== 0)
             ? inProportion(current.from, current.handle, free)
             : free
         // The ink of a note resized on its own stays where it is, so that the note gives more
@@ -1602,6 +1761,20 @@ export function Canvas() {
           } else {
             setCarrying(store, next)
           }
+        }
+        break
+      }
+      case 'rotate': {
+        if (!current.started) {
+          current.started = true
+          store.begin()
+        }
+        const free = angleAround(current.pivot, point) - current.startAngle
+        // Steps and snapping count from upright for a single element, from where it was for several.
+        const delta =
+          snappedAngle(current.base + free, event.shiftKey) - current.base
+        for (const original of current.originals) {
+          store.set(turnedAround(original, current.pivot, delta, store.scene))
         }
         break
       }
@@ -1645,7 +1818,8 @@ export function Canvas() {
               intersects(boundsOf(element, store.scene), box),
           )
           .map((element) => element.id)
-        store.select([...new Set([...current.base, ...inside])])
+        // Whatever the frame touches of a group brings the whole group.
+        store.select(withGroups(store, [...current.base, ...inside]))
         break
       }
       case 'shape': {
@@ -1804,13 +1978,18 @@ export function Canvas() {
         } else if (finger && doubleTapped(screen, point)) {
           break
         } else if (current.collapse !== null) {
-          store.select([current.collapse])
+          store.select(current.collapse)
         }
         break
       case 'resize':
         if (current.started) {
           store.commit()
           rememberNoteSize(store, current.originals)
+        }
+        break
+      case 'rotate':
+        if (current.started) {
+          store.commit()
         }
         break
       case 'end':
@@ -2020,6 +2199,19 @@ export function Canvas() {
             : 'crosshair'
   const selectionBox =
     selection.box !== null ? store.boxToScreen(selection.box) : null
+  // The group a member was picked in shows where it ends.
+  const openedGroup = openGroup(store)
+  const openGroupBounds =
+    openedGroup === null
+      ? null
+      : union(
+          membersOf(store.all(), openedGroup).flatMap((id) => {
+            const member = store.get(id)
+            return member === undefined ? [] : [boundsOf(member, store.scene)]
+          }),
+        )
+  const openGroupBox =
+    openGroupBounds !== null ? store.boxToScreen(openGroupBounds) : null
   const targetElement = target !== null ? store.get(target) : undefined
   const keyboardFocus =
     store.keyboardFocus !== null ? store.get(store.keyboardFocus) : undefined
@@ -2279,30 +2471,87 @@ export function Canvas() {
                   />
                 )
               })}
-            {selection.line === null && selectionBox !== null && (
+            {openGroupBox !== null && (
               <rect
+                data-slot="open-group"
+                x={openGroupBox.x - 8}
+                y={openGroupBox.y - 8}
+                width={openGroupBox.w + 16}
+                height={openGroupBox.h + 16}
+                rx={6}
+                fill="none"
+                className="stroke-primary/60"
+                strokeWidth={1}
+                strokeDasharray="4 4"
+              />
+            )}
+            {selection.turned !== null && (
+              <polygon
                 data-slot="selection-frame"
-                x={selectionBox.x - 3}
-                y={selectionBox.y - 3}
-                width={selectionBox.w + 6}
-                height={selectionBox.h + 6}
-                rx={3}
+                points={cornersOf(selection.turned, store.scene)
+                  .map((corner) => {
+                    const at = store.toScreen(corner)
+                    return `${at.x},${at.y}`
+                  })
+                  .join(' ')}
                 fill="none"
                 className="stroke-primary"
                 strokeWidth={1.5}
               />
             )}
+            {selection.line === null &&
+              selection.turned === null &&
+              selectionBox !== null && (
+                <rect
+                  data-slot="selection-frame"
+                  x={selectionBox.x - 3}
+                  y={selectionBox.y - 3}
+                  width={selectionBox.w + 6}
+                  height={selectionBox.h + 6}
+                  rx={3}
+                  fill="none"
+                  className="stroke-primary"
+                  strokeWidth={1.5}
+                />
+              )}
+            {selectionBox !== null &&
+              selection.rotates &&
+              !store.busy &&
+              (() => {
+                const corner = handleOnScreen(store, selection, 'ne')
+                const point = rotateHandleOnScreen(store, selection)
+                return (
+                  <g data-slot="rotate-handle" style={{ cursor: 'grab' }}>
+                    <line
+                      x1={corner.x}
+                      y1={corner.y}
+                      x2={point.x}
+                      y2={point.y}
+                      className="stroke-primary/60"
+                      strokeWidth={1}
+                    />
+                    <circle
+                      data-handle="rotate"
+                      cx={point.x}
+                      cy={point.y}
+                      r={6}
+                      fill="#ffffff"
+                      className="stroke-primary"
+                      strokeWidth={1.5}
+                    />
+                    <path
+                      d={`M ${point.x - 2.5} ${point.y + 1.5} A 3 3 0 1 1 ${point.x + 1.5} ${point.y + 2.6}`}
+                      fill="none"
+                      className="stroke-primary"
+                      strokeWidth={1.2}
+                      strokeLinecap="round"
+                    />
+                  </g>
+                )
+              })()}
             {selectionBox !== null &&
               selection.handles.map((handle) => {
-                const point = handlePoint(
-                  {
-                    x: selectionBox.x - 3,
-                    y: selectionBox.y - 3,
-                    w: selectionBox.w + 6,
-                    h: selectionBox.h + 6,
-                  },
-                  handle,
-                )
+                const point = handleOnScreen(store, selection, handle)
                 return (
                   <rect
                     key={handle}

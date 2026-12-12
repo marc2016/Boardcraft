@@ -1245,7 +1245,10 @@ describe('the menu of the selection', () => {
     within(menu()!)
       .getAllByRole('menuitem')
       .map((item) =>
-        item.textContent?.replace(/(Ctrl\+Shift\+L|⇧⌘L|Ctrl\+D|⌘D|Del|⌫)$/, ''),
+        item.textContent?.replace(
+          /(Ctrl\+Shift\+L|⇧⌘L|Ctrl\+D|⌘D|Ctrl\+Shift\+G|⇧⌘G|Ctrl\+G|⌘G|Del|⌫)$/,
+          '',
+        ),
       )
   const enabled = (name: string) =>
     within(menu()!)
@@ -1271,6 +1274,8 @@ describe('the menu of the selection', () => {
     'Align bottom',
     'Distribute horizontally',
     'Distribute vertically',
+    'Rotate 90°',
+    'Group',
     'Lock',
     'Delete',
   ]
@@ -1315,6 +1320,7 @@ describe('the menu of the selection', () => {
       'Duplicate',
       'Bring to front',
       'Send to back',
+      'Rotate 90°',
       'Lock',
       'Delete',
     ])

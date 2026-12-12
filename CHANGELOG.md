@@ -8,6 +8,11 @@ is made is described in the [README](README.md#releasing).
 
 ### Boards
 
+- Elements can be grouped, so that they are selected, moved, copied and deleted
+  as one; a second click on a member picks it alone. Ctrl/⌘ G groups, Ctrl/⌘
+  Shift G ungroups.
+- Sticky notes, shapes, free text, icons, emoji and images can be rotated with a
+  handle, in steps of 15° with Shift, or a quarter turn from the menu.
 - An eraser (key `E`) rubs out the parts of pen strokes it passes over and leaves
   the rest as strokes of their own; one drag is one step for undo. The eraser end
   of a stylus erases too, where the browser reports it.
