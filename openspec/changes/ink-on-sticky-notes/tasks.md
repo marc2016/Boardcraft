@@ -27,9 +27,9 @@
 
 ## 5. Drawing order and clipping
 
-- [ ] 5.1 Use `drawOrder` in `Canvas.tsx` and `BoardPicture.tsx` and draw each note's ink in a group clipped to the note's rounded rectangle, with the displayed (gliding) note in the canvas and leaving strokes unclipped; verify `BoardScreen.test.tsx` checks the ink is drawn right after its note inside a clip group, and `BoardPicture.test.tsx` checks the same for the picture
-- [ ] 5.2 Let the lift of a dragged note apply to its ink as well; verify a `BoardScreen.test.tsx` test that the ink group carries the lifted state during a drag
-- [ ] 5.3 Add an e2e scenario in `frontend/e2e/board-screen.spec.ts`: write on a note, narrow the note so the ink is cut off, widen it again, then drag the note and check the ink moved; verify it passes with `npm run test:e2e` on `chromium`
+- [x] 5.1 Use `drawOrder` in `Canvas.tsx` and `BoardPicture.tsx` and draw each note's ink in a group clipped to the note's rounded rectangle, with the displayed (gliding) note in the canvas and leaving strokes unclipped; verify `BoardScreen.test.tsx` checks the ink is drawn right after its note inside a clip group, and `BoardPicture.test.tsx` checks the same for the picture
+- [x] 5.2 Let the lift of a dragged note apply to its ink as well; verify a `BoardScreen.test.tsx` test that the ink group carries the lifted state during a drag
+- [x] 5.3 Add an e2e scenario in `frontend/e2e/board-screen.spec.ts`: write on a note, narrow the note so the ink is cut off, widen it again, then drag the note and check the ink moved; verify it passes with `npm run test:e2e` on `chromium`
 
 ## 6. Hit testing and selection
 

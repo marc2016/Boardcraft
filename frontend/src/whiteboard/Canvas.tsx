@@ -31,8 +31,9 @@ import {
   MARKER_REACH,
   MARKER_RADIUS,
 } from './docking'
-import { ElementView } from './ElementView'
+import { ElementView, NoteInk } from './ElementView'
 import {
+  drawGroups,
   setCarrying,
   settled,
   settleStrokes,
@@ -1410,15 +1411,25 @@ export function Canvas() {
     return element === undefined ? undefined : motion.displayed(element)
   }
   const leavingNow = motion.leavingElements()
-  const drawn: { element: BoardElement; leaving: ExitVariant | null }[] = (
+  // The ink of a note is drawn right above it, in its group; a stroke whose note is gone is free.
+  const drawn: {
+    element: BoardElement
+    leaving: ExitVariant | null
+    ink: BoardElement[]
+  }[] = drawGroups(
     leavingNow.length === 0
       ? store.all()
-      : inOrder([...store.all(), ...leavingNow.map((entry) => entry.element)])
-  ).map((element) => {
+      : inOrder([...store.all(), ...leavingNow.map((entry) => entry.element)]),
+    store.scene,
+  ).map(({ element, ink }) => {
     const entry = leavingNow.find((other) => other.element === element)
     return entry !== undefined
-      ? { element, leaving: entry.variant }
-      : { element: motion.displayed(element), leaving: null }
+      ? { element, leaving: entry.variant, ink: [] }
+      : {
+          element: motion.displayed(element),
+          leaving: null,
+          ink: ink.map((stroke) => motion.displayed(stroke)),
+        }
   })
 
   return (
@@ -1453,7 +1464,7 @@ export function Canvas() {
         <svg className="block size-full" aria-hidden="true">
           <Background store={store} />
           <g transform={`translate(${x} ${y}) scale(${zoom})`}>
-            {drawn.map(({ element, leaving }) => {
+            {drawn.map(({ element, leaving, ink }) => {
               if (leaving !== null) {
                 return (
                   <ElementView
@@ -1471,6 +1482,15 @@ export function Canvas() {
                     hideText={store.editing === element.id}
                     entering={motion.isEntering(element.id)}
                     lifted={lifted.has(element.id)}
+                    ink={
+                      element.type === 'note' && ink.length > 0 ? (
+                        <NoteInk note={element} idPrefix="ink-">
+                          {ink.map((stroke) => (
+                            <ElementView key={stroke.id} element={stroke} />
+                          ))}
+                        </NoteInk>
+                      ) : undefined
+                    }
                   />
                 )
               }

@@ -3562,4 +3562,24 @@ describe('ink on sticky notes', () => {
       data: { points: [100, 50, 140, 90], note: 'card' },
     })
   })
+
+  it('draws the ink inside its note, clipped to it, and lifts it with the note', async () => {
+    withoutSnapping()
+    await openBoard('owner', card(), word())
+
+    const ink = document.querySelector(
+      '[data-element="card"] [data-ink="card"]',
+    )
+    expect(ink?.querySelector('[data-element="word"]')).not.toBeNull()
+    expect(ink?.querySelector('g[clip-path]')).not.toBeNull()
+
+    pointer('pointerDown', on(150, 150).x, on(150, 150).y)
+    pointer('pointerMove', on(200, 180).x, on(200, 180).y)
+    expect(
+      document.querySelector(
+        '[data-element="card"][data-lifted] [data-element="word"]',
+      ),
+    ).not.toBeNull()
+    pointer('pointerUp', on(200, 180).x, on(200, 180).y)
+  })
 })
