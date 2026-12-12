@@ -374,6 +374,71 @@ test.describe('drawing on the board', () => {
     await expect(tool(page, 'Pen')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('writing on a sticky note stays on it: cut off at its edge, whole again, and moved with it', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    const paper = element(page, 'n1').locator('.note-paper')
+    const card = await boxOf(paper)
+    const y = card.y + card.height / 2
+
+    await tool(page, 'Pen').click()
+    const flyout = page.getByRole('group', { name: 'Pen', exact: true })
+    await flyout.getByRole('button', { name: 'Red' }).click()
+    await flyout.getByRole('button', { name: 'Bold' }).click()
+    await drag(
+      page,
+      { x: card.x + card.width * 0.15, y },
+      { x: card.x + card.width * 0.85, y },
+    )
+    await expect
+      .poll(
+        () =>
+          boardServer.elements('b-sprint').find((e) => e.type === 'pen')?.data
+            ?.note,
+      )
+      .toBe('n1')
+
+    // Narrowed to half, the note hides the end of the stroke; widened again, it shows it.
+    await page.keyboard.press('v')
+    await clickAt(page, {
+      x: card.x + card.width / 2,
+      y: card.y + card.height * 0.8,
+    })
+    const rightEdge = {
+      x: card.x + card.width + 2,
+      y: card.y + card.height * 0.8,
+    }
+    const half = { x: card.x + card.width / 2 + 2, y: rightEdge.y }
+    await drag(page, rightEdge, half)
+    const hidden = {
+      x: card.x + card.width * 0.6,
+      y: y - 4,
+      width: card.width * 0.2,
+      height: 8,
+    }
+    const red = ([r, g, b]: number[]) => r > 180 && r - g > 100 && r - b > 100
+    expect((await distinctColours(page, hidden)).some(red)).toBe(false)
+    await drag(page, half, rightEdge)
+    expect((await distinctColours(page, hidden)).some(red)).toBe(true)
+
+    // Dragged away, the note takes the stroke along.
+    const before = await boxOf(elements(page, 'pen'))
+    await drag(
+      page,
+      { x: card.x + card.width / 2, y: card.y + card.height * 0.8 },
+      { x: card.x + card.width / 2 + 150, y: card.y + card.height * 0.8 + 60 },
+    )
+    // Let go, the note settles back from being lifted.
+    await settled(page)
+    const after = await boxOf(elements(page, 'pen'))
+    expect(after.x - before.x).toBeCloseTo(150, 0)
+    expect(after.y - before.y).toBeCloseTo(60, 0)
+  })
+
   test('an arrow drawn between two elements follows them when they move', async ({
     page,
     boardServer,

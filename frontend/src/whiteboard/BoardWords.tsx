@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useBoard } from './BoardContext'
+import { inkedNotes } from './ink'
 import { describeElement, describeSelection, readingOrder } from './reading'
 
 /**
@@ -29,7 +30,11 @@ export function BoardAnnouncer() {
       announcements !== before.announcements
         ? store.announcement
         : selection !== before.selection
-          ? describeSelection(store.selected(), store.scene)
+          ? describeSelection(
+              store.selected(),
+              store.scene,
+              inkedNotes(store.all(), store.scene),
+            )
           : null
     if (text !== null) {
       setSaid((last) => ({ text, count: last.count + 1 }))
@@ -56,13 +61,12 @@ export function BoardContent() {
   if (!store.busy && shown !== elements) {
     setShown(elements)
   }
-  const words = useMemo(
-    () =>
-      readingOrder(shown, store.scene).map((element) =>
-        describeElement(element, store.scene),
-      ),
-    [shown, store],
-  )
+  const words = useMemo(() => {
+    const inked = inkedNotes(shown, store.scene)
+    return readingOrder(shown, store.scene).map((element) =>
+      describeElement(element, store.scene, inked),
+    )
+  }, [shown, store])
 
   return (
     <section

@@ -68,6 +68,19 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheNoteAStrokeBelongsTo() {
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':3,'note':'" + ID + "'}").data()
+            .get("note")
+            .stringValue()).isEqualTo(ID);
+        // Strokes from before ink on notes, and free strokes, have no note.
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':3}").data().has("note")).isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':3,'note':null}").data().has("note"))
+            .isFalse();
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':3,'note':'not an id'}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':3,'note':42}");
+    }
+
+    @Test
     void aLineWithoutAFormIsStraight() {
         Incoming line = check("line",
                 "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true}");

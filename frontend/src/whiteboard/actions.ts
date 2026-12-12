@@ -53,6 +53,14 @@ import {
   type TextElement,
   type TextSize,
 } from './model'
+import {
+  inkedNotes,
+  setCarrying,
+  settleStrokes,
+  strokeIds,
+  withInk,
+  withoutCarried,
+} from './ink'
 import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
@@ -429,7 +437,11 @@ export function deleteSelection(store: BoardStore) {
     return
   }
   const ids = [...store.selection]
-  store.run(() => store.removeWithLines(ids))
+  // The ink of a note goes with it.
+  const going = withInk(store.selected(), store.all(), store.scene).map(
+    (element) => element.id,
+  )
+  store.run(() => store.removeWithLines(going))
   store.announce(
     ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
   )
@@ -437,10 +449,12 @@ export function deleteSelection(store: BoardStore) {
 
 /** Copies the selection beside itself. Lines between copied elements connect the copies. */
 export function duplicateSelection(store: BoardStore) {
-  const originals = inBoardOrder(store)
-  if (!store.canEdit || originals.length === 0) {
+  const selected = inBoardOrder(store)
+  if (!store.canEdit || selected.length === 0) {
     return
   }
+  // The ink of a note is copied onto the copy of the note.
+  const originals = withInk(selected, store.all(), store.scene)
   const ids = new Map(originals.map((element) => [element.id, newId()]))
   const end = (lineEnd: LineElement['data']['from']) =>
     lineEnd.element !== undefined && ids.has(lineEnd.element)
@@ -453,6 +467,13 @@ export function duplicateSelection(store: BoardStore) {
       id: ids.get(element.id)!,
       z: top + index,
       version: 0,
+    }
+    if (
+      copy.type === 'pen' &&
+      copy.data.note !== undefined &&
+      ids.has(copy.data.note)
+    ) {
+      return { ...copy, data: { ...copy.data, note: ids.get(copy.data.note) } }
     }
     return copy.type === 'line'
       ? {
@@ -473,7 +494,7 @@ export function duplicateSelection(store: BoardStore) {
     }
   })
   store.run(() => copies.forEach((copy) => store.set(copy)))
-  store.select(copies.map((copy) => copy.id))
+  store.select(selected.map((element) => ids.get(element.id)!))
 }
 
 function inBoardOrder(store: BoardStore): BoardElement[] {
@@ -537,7 +558,7 @@ export function moveKeyboardFocus(
   store.setKeyboardFocus(element.id)
   const selected = store.selection.includes(element.id)
   store.announce(
-    `${describeElement(element, store.scene)}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
+    `${describeElement(element, store.scene, inkedNotes(store.all(), store.scene))}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
   )
   return true
 }
@@ -610,7 +631,7 @@ function extent(box: Box, axis: Axis): { start: number; size: number } {
 
 /** Puts two or more selected elements on one edge or centre line, each moving along one axis only, as one step. */
 export function alignSelection(store: BoardStore, edge: AlignEdge) {
-  const elements = participants(store.selected())
+  const elements = withoutCarried(participants(store.selected()), store.scene)
   if (!store.canEdit || elements.length < 2) {
     return
   }
@@ -629,15 +650,16 @@ export function alignSelection(store: BoardStore, edge: AlignEdge) {
         ? 1
         : 0.5
   const target = start + (end - start) * share
-  store.run(() =>
+  store.run(() => {
     elements.forEach((element, index) => {
       const box = boxes[index]
       const by = Math.round(target - (box.start + box.size * share))
       if (by !== 0) {
-        store.set(along(element, axis, by))
+        setCarrying(store, along(element, axis, by))
       }
-    }),
-  )
+    })
+    settleStrokes(store, strokeIds(elements))
+  })
   store.announce(ALIGNED[edge])
 }
 
@@ -647,7 +669,7 @@ export function alignSelection(store: BoardStore, edge: AlignEdge) {
  * when they overlap.
  */
 export function distributeSelection(store: BoardStore, axis: Axis) {
-  const elements = participants(store.selected())
+  const elements = withoutCarried(participants(store.selected()), store.scene)
   if (!store.canEdit || elements.length < 3) {
     return
   }
@@ -675,10 +697,11 @@ export function distributeSelection(store: BoardStore, axis: Axis) {
     for (const item of items.slice(1, -1)) {
       const by = Math.round(at - item.start)
       if (by !== 0) {
-        store.set(along(item.element, axis, by))
+        setCarrying(store, along(item.element, axis, by))
       }
       at += item.size + gap
     }
+    settleStrokes(store, strokeIds(elements))
   })
   store.announce(
     axis === 'x' ? 'Distributed horizontally' : 'Distributed vertically',
@@ -830,7 +853,15 @@ export function cycleTextSize(store: BoardStore) {
 
 /** Moves the selection by a step, as the arrow keys do. */
 export function nudgeSelection(store: BoardStore, dx: number, dy: number) {
-  changeSelection(store, (element) => moved(element, dx, dy))
+  if (!store.canEdit) {
+    return
+  }
+  // The ink of a moved note goes with the note, not on its own.
+  const elements = withoutCarried(store.selected(), store.scene)
+  store.run(() => {
+    elements.forEach((element) => setCarrying(store, moved(element, dx, dy)))
+    settleStrokes(store, strokeIds(elements))
+  })
 }
 
 export function selectAll(store: BoardStore) {

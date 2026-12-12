@@ -4,6 +4,7 @@
  */
 
 import { boundsOf, type Scene } from './geometry'
+import { isInk } from './ink'
 import {
   COLOR_NAMES,
   TIMER_MODE_NAMES,
@@ -24,10 +25,13 @@ export function readingOrder(
   elements: readonly BoardElement[],
   scene: Scene,
 ): BoardElement[] {
-  const placed = elements.map((element) => ({
-    element,
-    box: boundsOf(element, scene),
-  }))
+  // The ink of a note is read with the note, not on its own.
+  const placed = elements
+    .filter((element) => !isInk(element, scene))
+    .map((element) => ({
+      element,
+      box: boundsOf(element, scene),
+    }))
   const byId = (a: (typeof placed)[0], b: (typeof placed)[0]) =>
     a.element.id < b.element.id ? -1 : a.element.id > b.element.id ? 1 : 0
   placed.sort((a, b) => a.box.y - b.box.y || a.box.x - b.box.x || byId(a, b))
@@ -48,10 +52,24 @@ export function readingOrder(
   )
 }
 
-/** What an element is, with its colour and its text. Lines name the elements they join. */
-export function describeElement(element: BoardElement, scene: Scene): string {
+/**
+ * What an element is, with its colour and its text. Lines name the elements they
+ * join. `inked` holds the notes with ink on them, which are said to have a drawing.
+ */
+export function describeElement(
+  element: BoardElement,
+  scene: Scene,
+  inked: ReadonlySet<string> = new Set(),
+): string {
   if (element.type === 'line') {
     return describeLine(element, scene)
+  }
+  if (element.type === 'note' && inked.has(element.id)) {
+    return withText(
+      `${COLOR_NAMES[element.data.color]} sticky note with drawing`,
+      element.data.text,
+      Infinity,
+    )
   }
   return name(element, Infinity)
 }
@@ -126,12 +144,13 @@ function describeLine(line: LineElement, scene: Scene): string {
 export function describeSelection(
   selected: readonly BoardElement[],
   scene: Scene,
+  inked: ReadonlySet<string> = new Set(),
 ): string {
   if (selected.length === 0) {
     return 'Nothing selected'
   }
   if (selected.length === 1) {
-    return `${describeElement(selected[0], scene)}, selected`
+    return `${describeElement(selected[0], scene, inked)}, selected`
   }
   return `${selected.length} elements selected`
 }

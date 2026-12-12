@@ -152,6 +152,61 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void aStrokeKeepsTheNoteItWasDrawnOn() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Handwriting");
+        String note = UUID.randomUUID().toString();
+        String ink = UUID.randomUUID().toString();
+        String free = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        first.put(note(note, 1, ""),
+                Map.of("id", ink, "type", "pen", "z", 2, "data",
+                        Map.of("points", List.of(110, 110, 150, 140), "color", "ink", "width", 3, "note", note)),
+                Map.of("id", free, "type", "pen", "z", 3, "data",
+                        Map.of("points", List.of(500, 500, 520, 530), "color", "red", "width", 3)));
+        first.next("elements");
+
+        // A stroke whose note is not an id is refused, and what is stored stays as it was.
+        first.put(Map.of("id", ink, "type", "pen", "z", 2, "data",
+                Map.of("points", List.of(0, 0, 9, 9), "color", "ink", "width", 3, "note", "the yellow one")));
+        assertThat(JsonPath.<String>read(first.next("refused"), "$.code")).isEqualTo("invalid_element");
+        first.close();
+
+        String init = ada.socket(board).next("init");
+
+        assertThat(JsonPath.<List<String>>read(init, "$.elements[?(@.id == '" + ink + "')].data.note"))
+            .containsExactly(note);
+        assertThat(JsonPath.<List<Object>>read(init, "$.elements[?(@.id == '" + ink + "')].data.points[0]"))
+            .containsExactly(110.0);
+        assertThat(JsonPath.<List<String>>read(init, "$.elements[?(@.id == '" + free + "')].data.note")).isEmpty();
+    }
+
+    @Test
+    void copiesOfABoardKeepTheNotesOfItsStrokes() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Handwriting");
+        String note = UUID.randomUUID().toString();
+        String ink = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        first.put(note(note, 1, ""), Map.of("id", ink, "type", "pen", "z", 2, "data",
+                Map.of("points", List.of(110, 110, 150, 140), "color", "ink", "width", 3, "note", note)));
+        first.next("elements");
+        first.close();
+
+        String duplicate = ada.post("/api/boards/" + board + "/duplicate", Map.of()).read("$.id");
+        String template = ada.post("/api/templates", Map.of("boardId", board, "name", "Notes")).read("$.id");
+        String fromTemplate = ada.post("/api/templates/" + template + "/boards", Map.of()).read("$.id");
+
+        for (String copy : List.of(duplicate, fromTemplate)) {
+            String init = ada.socket(copy).next("init");
+            assertThat(JsonPath.<List<String>>read(init, "$.elements[?(@.id == '" + ink + "')].data.note"))
+                .containsExactly(note);
+            assertThat(JsonPath.<List<String>>read(init, "$.elements[?(@.id == '" + note + "')].type"))
+                .containsExactly("note");
+        }
+    }
+
+    @Test
     void aShapeKeepsItsColourAndTheOpacityOfItsBackground() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Areas");
