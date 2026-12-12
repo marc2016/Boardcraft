@@ -7,7 +7,7 @@ Defines who may reach a board: the roles owner, editor and viewer, adding and re
 ## Requirements
 
 ### Requirement: Roles
-Every member of a board SHALL have exactly one role: owner, editor or viewer. A board has exactly one owner at any time: the user who created it, until ownership is transferred. The owner may do everything; editors may change the board; viewers may only look at it. The owner's role cannot be changed through the role of a member, and the owner cannot be removed or leave.
+Every member of a board SHALL have exactly one role: owner, editor or viewer. A board has exactly one owner at any time: the user who created it, until ownership is transferred. The owner may do everything; editors may change the board; viewers may only look at it and react to its sticky notes. The owner's role cannot be changed through the role of a member, and the owner cannot be removed or leave.
 
 #### Scenario: Creator is owner
 - **WHEN** a user creates a board
@@ -16,6 +16,10 @@ Every member of a board SHALL have exactly one role: owner, editor or viewer. A 
 #### Scenario: Owner is fixed
 - **WHEN** anyone tries to set the role of the owner to editor or viewer, to set a member's role to owner, or to remove the owner
 - **THEN** the request is refused
+
+#### Scenario: Viewer reacts
+- **WHEN** a viewer opens a board
+- **THEN** they can react to sticky notes and take their own reactions back, and they cannot change any element
 
 ### Requirement: Access requires membership
 The server SHALL answer requests about a board only for its members. For everyone else it SHALL answer as if the board did not exist. Administrators of the instance have no access to boards they are not a member of.
