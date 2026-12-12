@@ -19,13 +19,12 @@ import {
   type Background,
   type BoardElement,
   type NoteColor,
-  type LineRoute,
   type Reaction,
   type Reactor,
   type ShapeColor,
   type ShapeKind,
 } from './model'
-import { readLineRoute, storeLineRoute } from './lineRoute'
+import { readLineStyle, storeLineStyle, type LineStyle } from './lineStyle'
 import {
   readIconChoice,
   storeIconChoice,
@@ -150,8 +149,8 @@ export class BoardStore {
   tool: Tool = 'select'
   noteColor: NoteColor = 'yellow'
   shapeKind: ShapeKind = 'rectangle'
-  /** The form of the next line, as the person chose it last on this device. */
-  lineRoute: LineRoute = readLineRoute()
+  /** The heads, style, width and form of the next line, as the person chose them last on this device. */
+  lineStyle: LineStyle = readLineStyle()
   /** The colour and width of the next stroke, as the person chose them last on this device. */
   penStyle: PenStyle = readPenStyle()
   /** The icon the next click places, chosen in the picker; null before a choice. */
@@ -731,9 +730,9 @@ export class BoardStore {
     this.notify()
   }
 
-  setLineRoute(route: LineRoute) {
-    this.lineRoute = route
-    storeLineRoute(route)
+  setLineStyle(change: Partial<LineStyle>) {
+    this.lineStyle = { ...this.lineStyle, ...change }
+    storeLineStyle(this.lineStyle)
     this.notify()
   }
 

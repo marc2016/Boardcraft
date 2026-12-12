@@ -4,6 +4,7 @@ import {
   arrowTip,
   boxOf,
   canvas,
+  chooseInBar,
   centreOf,
   clickAt,
   contains,
@@ -180,7 +181,7 @@ test.describe('two people on one board', () => {
       y: target.y + target.height / 2,
     })
     await expect(selectionBar(page)).toBeVisible()
-    await selectionBar(page).getByRole('button', { name: 'Elbow' }).click()
+    await chooseInBar(page, 'Line', 'Elbow')
 
     const theirs = elements(other, 'line')
     await expect(theirs).toHaveCount(1)

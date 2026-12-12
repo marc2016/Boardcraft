@@ -82,7 +82,40 @@ class ElementCheckTests {
         refused("line", "{'from':{'x':0,'y':0,'element':'" + ID + "','side':3},'to':{'x':5,'y':5},"
                 + "'color':'ink','width':2,'startHead':false,'endHead':true}");
         refused("line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},"
-                + "'color':'ink','width':2,'startHead':false,'endHead':true,'route':'curved'}");
+                + "'color':'ink','width':2,'startHead':false,'endHead':true,'route':'wavy'}");
+    }
+
+    @Test
+    void keepsTheKindsOfHeadsTheStyleAndTheCurvedForm() {
+        Incoming line = check("line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':6,"
+                + "'startHead':true,'endHead':true,'startKind':'bar','endKind':'crowfoot','dash':'dashed',"
+                + "'route':'curved'}");
+
+        assertThat(line.data().get("startKind").stringValue()).isEqualTo("bar");
+        assertThat(line.data().get("endKind").stringValue()).isEqualTo("crowfoot");
+        assertThat(line.data().get("dash").stringValue()).isEqualTo("dashed");
+        assertThat(line.data().get("route").stringValue()).isEqualTo("curved");
+    }
+
+    @Test
+    void aLineFromBeforeIsSolidWithArrows() {
+        Incoming line = check("line",
+                "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':3,'startHead':true,'endHead':true,"
+                        + "'dash':null}");
+
+        assertThat(line.data().get("startKind").stringValue()).isEqualTo("arrow");
+        assertThat(line.data().get("endKind").stringValue()).isEqualTo("arrow");
+        assertThat(line.data().get("dash").stringValue()).isEqualTo("solid");
+    }
+
+    @Test
+    void refusesAnUnknownKindOfHeadOrStyle() {
+        String line = "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':true,"
+                + "'endHead':true,";
+        refused("line", line + "'endKind':'star'}");
+        refused("line", line + "'startKind':1}");
+        refused("line", line + "'dash':'wavy'}");
+        refused("line", line + "'dash':true}");
     }
 
     @Test
