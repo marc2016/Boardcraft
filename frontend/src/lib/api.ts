@@ -656,6 +656,30 @@ export function addMember(
   })
 }
 
+/** A registered person the owner may add to a board. */
+export type MemberCandidate = {
+  id: string
+  name: string
+  email: string
+  /** Whether they are on the board already. */
+  member: boolean
+}
+
+/** The shortest search that suggests people; the server agrees. */
+export const MIN_MEMBER_SEARCH = 3
+
+export function fetchMemberCandidates(
+  boardId: string,
+  query: string,
+  signal?: AbortSignal,
+) {
+  return request<MemberCandidate[]>(
+    'GET',
+    `/api/boards/${boardId}/member-candidates?query=${encodeURIComponent(query)}`,
+    { signal },
+  )
+}
+
 export function changeMemberRole(
   boardId: string,
   memberId: string,

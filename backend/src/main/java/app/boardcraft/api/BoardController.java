@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -179,6 +180,13 @@ class BoardController {
     }
 
     // ---- Members ------------------------------------------------------------------
+
+    /** Registered people matching what the owner typed into "Add a person". */
+    @GetMapping("/{id}/member-candidates")
+    List<BoardMembers.Candidate> candidates(@AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID id, @RequestParam(defaultValue = "") String query) {
+        return this.members.candidates(id, principal.id(), query);
+    }
 
     @PostMapping("/{id}/members")
     @ResponseStatus(HttpStatus.CREATED)
