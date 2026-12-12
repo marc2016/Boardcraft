@@ -101,6 +101,7 @@ import { BIN_EXIT_MS, Motion, type Leaving } from './motion'
 import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { TimerControls } from './TimerControls'
+import { VideoPlayers } from './VideoPlayers'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -2071,6 +2072,7 @@ export function Canvas() {
       />
       <ReactionChips />
       <TimerControls />
+      <VideoPlayers />
       <ParkingLots />
       <RemoteCursors />
     </div>

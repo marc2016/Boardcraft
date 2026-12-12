@@ -1,5 +1,6 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
+  mdiAccountGroupOutline,
   mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
@@ -35,6 +36,7 @@ import {
   colorSelection,
   cycleTextSize,
   setDoneHidden,
+  setPlayedTogether,
   deleteSelection,
   duplicateSelection,
   sendToBack,
@@ -165,6 +167,9 @@ export function SelectionBar() {
   )
   const timer =
     selected.length === 1 && selected[0].type === 'timer' ? selected[0] : null
+  const videos = selected.filter((element) => element.type === 'video')
+  const allTogether =
+    videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
 
   return (
@@ -238,6 +243,14 @@ export function SelectionBar() {
         </>
       )}
       {timer !== null && <TimerSettings timer={timer} />}
+      {videos.length > 0 && store.videosEnabled && (
+        <IconButton
+          icon={mdiAccountGroupOutline}
+          name="Play for everybody"
+          pressed={allTogether}
+          onClick={() => setPlayedTogether(store, !allTogether)}
+        />
+      )}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}

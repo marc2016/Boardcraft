@@ -139,6 +139,7 @@ describe('the board screen', () => {
       'Parking lot',
       'Mind map',
       'Image',
+      'Video',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     const history = screen.getByRole('toolbar', { name: 'History and zoom' })

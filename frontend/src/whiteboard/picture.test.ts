@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { icon, image, parking, timer } from '@/test/elements'
+import { icon, image, parking, timer, video } from '@/test/elements'
 import { server } from '@/test/server'
 
 import { iconUrl } from './icons'
 import { embeddedImages, iconsOf, pictureSvg } from './picture'
+import type { BoardElement } from './model'
 import { BoardStore } from './store'
 
 describe('a picture of a board', () => {
@@ -44,7 +45,7 @@ describe('a picture of a board with a parking lot', () => {
   })
 })
 
-function storeWith(...elements: ReturnType<typeof image>[]) {
+function storeWith(...elements: BoardElement[]) {
   const store = new BoardStore()
   store.setRole('editor')
   store.run(() => elements.forEach((element) => store.set(element)))
@@ -95,6 +96,39 @@ describe('pictures of a board with images', () => {
     expect(images.size).toBe(0)
     expect(svg).toContain('data-slot="image-placeholder"')
     expect(svg).not.toContain('<image')
+  })
+})
+
+describe('pictures of a board with videos', () => {
+  it('carry the preview picture, the title and a play symbol, never a player', async () => {
+    server.on(
+      'GET',
+      '/api/images/img-v',
+      () =>
+        new Response(new Uint8Array([137, 80, 78, 71]), {
+          headers: { 'Content-Type': 'image/png' },
+        }),
+    )
+    const store = storeWith(video('v'), video('w', { image: null, x: 600 }))
+    store.setElementVideo('v', { state: 'playing', positionMs: 0, since: 0 })
+
+    const images = await embeddedImages(store)
+    const svg = pictureSvg(
+      store,
+      { x: 0, y: 0, w: 1100, h: 300 },
+      1100,
+      300,
+      '',
+      images,
+    )
+
+    expect([...images.keys()]).toEqual(['img-v'])
+    expect(svg).toContain('href="data:image/png;base64,')
+    expect(svg).toContain('A song')
+    // The one without a picture names its provider.
+    expect(svg).toContain('YouTube')
+    expect(svg).not.toContain('<iframe')
+    expect(svg).not.toContain('youtube-nocookie')
   })
 })
 

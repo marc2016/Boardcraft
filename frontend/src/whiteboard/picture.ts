@@ -117,6 +117,8 @@ export async function embeddedImages(
   for (const element of store.all()) {
     if (element.type === 'image') {
       ids.add(element.data.image)
+    } else if (element.type === 'video' && element.data.image !== null) {
+      ids.add(element.data.image)
     }
   }
   const found = await Promise.all(

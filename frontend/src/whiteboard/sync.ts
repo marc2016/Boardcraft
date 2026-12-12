@@ -33,6 +33,7 @@ import type {
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
 import type { TodoOp } from './todo'
+import type { Playback } from './playback'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
 export interface SocketLike {
@@ -89,6 +90,16 @@ type ServerMessage =
       timer?: BoardTimer | null
       /** How the timer elements run; missing from a server before timer elements. */
       elementTimers?: { element: string; timer: ElementTimer }[]
+      /** Where the videos played for everybody are; missing from a server before videos. */
+      elementVideos?: { element: string; playback: Playback | null }[]
+    }
+  | {
+      type: 'elementVideo'
+      element: string
+      by?: string
+      seq?: number
+      now: number
+      playback: Playback | null
     }
   | {
       type: 'elementTimer'
@@ -156,6 +167,14 @@ export interface ElementTimerCommand {
   run: string | null
 }
 
+/** A command for a video played for everybody, with the position the sender's player was at or jumps to. */
+export interface VideoCommand {
+  element: string
+  action: 'play' | 'pause' | 'seek'
+  /** In milliseconds. */
+  at: number
+}
+
 const TIMER_REFUSALS: Record<string, string> = {
   timer_exists: 'A timer is already running.',
   forbidden: 'Only editors can control the timer.',
@@ -212,6 +231,8 @@ export class BoardSync implements ChangeListener {
   private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
+  /** Video commands that were sent and not answered yet. */
+  private videoCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
   private pingsSent: number[] = []
 
@@ -296,6 +317,29 @@ export class BoardSync implements ChangeListener {
     const seq = ++this.seq
     this.timerCommands.add(seq)
     this.socket.send(JSON.stringify({ type: 'timer', seq, ...command }))
+  }
+
+  /**
+   * Sends a command for a video played for everybody. Like a timer command it
+   * is not kept for later, and is dropped with a word while not connected.
+   */
+  video(command: VideoCommand) {
+    if (!this.ready || this.socket === null) {
+      this.store.setTimerNotice(
+        'Videos can be controlled again when the board is connected.',
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.videoCommands.add(seq)
+    this.socket.send(
+      JSON.stringify({
+        type: 'video',
+        seq,
+        ...command,
+        at: Math.round(command.at),
+      }),
+    )
   }
 
   reacted(element: string, emoji: Reaction, on: boolean) {
@@ -704,6 +748,7 @@ export class BoardSync implements ChangeListener {
           store.setTimer(message.timer)
         }
         store.setElementTimers(message.elementTimers ?? [])
+        store.setElementVideos(message.elementVideos ?? [])
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
@@ -801,6 +846,14 @@ export class BoardSync implements ChangeListener {
           )
           break
         }
+        if (
+          message.seq !== undefined &&
+          this.videoCommands.delete(message.seq)
+        ) {
+          // Not a change of the board either: the video stays as the server last said.
+          store.setTimerNotice('The video could not be controlled.')
+          break
+        }
         // The server did not take a change. Forget it and take the board as the server has it.
         const index = this.outbox.findIndex(
           (entry) => entry.seq === message.seq,
@@ -858,6 +911,12 @@ export class BoardSync implements ChangeListener {
           this.timerCommands.delete(message.seq)
         }
         store.setElementTimer(message.element, message.timer)
+        break
+      case 'elementVideo':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.videoCommands.delete(message.seq)
+        }
+        store.setElementVideo(message.element, message.playback)
         break
     }
   }

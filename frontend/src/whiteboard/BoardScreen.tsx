@@ -40,6 +40,8 @@ import { BoardSync, boardSocketUrl } from './sync'
 import { Toolbar } from './Toolbar'
 import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
 import { useBoardPreview } from './usePreview'
+import { VideoDialog } from './VideoDialog'
+import { pastedVideoLink, placeVideo } from './videos'
 
 /** Whether something takes typed text, where pasting belongs to it. */
 function typing(target: EventTarget | null): boolean {
@@ -128,7 +130,7 @@ export function BoardScreen({
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer'
+  kind: 'rename' | 'settings' | 'timer' | 'video'
   opener: HTMLElement | null
 }
 
@@ -144,9 +146,16 @@ function Screen({ onGone }: { onGone: () => void }) {
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const shownOnce = useRef(false)
-  const { images } = useAuth()
+  const { images, videos } = useAuth()
   const [uploading, setUploading] = useState(0)
   const canPlaceImages = images && store.canEdit
+  // Servers before videos do not say; they have none.
+  const videosEnabled = videos === true
+  const canPlaceVideos = videosEnabled && store.canEdit
+
+  useEffect(() => {
+    store.setVideosEnabled(videosEnabled)
+  }, [store, videosEnabled])
   const edge: Edge = cramped ? 'bottom' : chosenEdge
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
@@ -248,14 +257,29 @@ function Screen({ onGone }: { onGone: () => void }) {
       .finally(() => setUploading((count) => count - 1))
   }
 
-  // An image in the clipboard goes onto the board, unless a text is being typed.
+  // An image in the clipboard goes onto the board, unless a text is being typed; so does a link to a video.
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      if (!canPlaceImages || store.editing !== null || typing(event.target)) {
+      if (
+        !(canPlaceImages || canPlaceVideos) ||
+        store.editing !== null ||
+        typing(event.target)
+      ) {
         return
       }
       const data = event.clipboardData
       if (data === null) {
+        return
+      }
+      const link = canPlaceVideos ? pastedVideoLink(data) : null
+      if (link !== null) {
+        event.preventDefault()
+        placeVideo(store, boardId, link)
+          .then(() => setFailure(null))
+          .catch((error: unknown) => setFailure(describeError(error)))
+        return
+      }
+      if (!canPlaceImages) {
         return
       }
       let files = imageFiles(data.files)
@@ -381,6 +405,11 @@ function Screen({ onGone }: { onGone: () => void }) {
         edge={edge}
         fixed={cramped}
         onImages={canPlaceImages ? (files) => putImages(files) : undefined}
+        onVideo={
+          canPlaceVideos
+            ? (opener) => setDialog({ kind: 'video', opener })
+            : undefined
+        }
         uploading={uploading > 0}
         onMove={(next) => {
           setChosenEdge(next)
@@ -428,6 +457,13 @@ function Screen({ onGone }: { onGone: () => void }) {
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
+        />
+      )}
+      {dialog?.kind === 'video' && (
+        <VideoDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onPlace={(url) => placeVideo(store, boardId, url)}
         />
       )}
       {dialog?.kind === 'settings' && (

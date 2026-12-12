@@ -28,6 +28,8 @@ export interface Session {
   emailDelivery: boolean
   /** Whether this instance keeps uploaded images, so that they can be put on boards. */
   images: boolean
+  /** Whether videos of YouTube and Vimeo may be put on boards and played; missing from older servers. */
+  videos?: boolean
 }
 
 export interface Passkey {
@@ -379,16 +381,22 @@ export function deleteAccount(accountId: string, boards?: OwnedBoardsChoice) {
   )
 }
 
+/** The settings an administrator changes while the instance runs. */
+export interface InstanceSettings {
+  registrationOpen: boolean
+  /** Missing from a server before videos. */
+  videosEnabled?: boolean
+}
+
 export function fetchInstanceSettings(signal?: AbortSignal) {
-  return request<{ registrationOpen: boolean }>('GET', '/api/admin/settings', {
+  return request<InstanceSettings>('GET', '/api/admin/settings', {
     signal,
   })
 }
 
-export function updateInstanceSettings(settings: {
-  registrationOpen: boolean
-}) {
-  return request<{ registrationOpen: boolean }>('PUT', '/api/admin/settings', {
+/** Changes the settings given and leaves the others as they are. */
+export function updateInstanceSettings(settings: Partial<InstanceSettings>) {
+  return request<InstanceSettings>('PUT', '/api/admin/settings', {
     body: settings,
   })
 }
@@ -524,6 +532,26 @@ export interface UploadedImage {
 export function uploadBoardImage(boardId: string, file: Blob) {
   return request<UploadedImage>('POST', `/api/boards/${boardId}/images`, {
     raw: file,
+  })
+}
+
+/** A video as the server found it from a link: what a video element is made of. */
+export interface ResolvedVideo {
+  provider: 'youtube' | 'vimeo'
+  video: string
+  hash: string | null
+  start: number
+  title: string
+  /** The preview picture, kept as an image of the board, or null. */
+  image: string | null
+  width: number | null
+  height: number | null
+}
+
+/** Asks the server to turn a link into a video of the board, with its title and preview picture. */
+export function resolveBoardVideo(boardId: string, url: string) {
+  return request<ResolvedVideo>('POST', `/api/boards/${boardId}/videos`, {
+    body: { url },
   })
 }
 

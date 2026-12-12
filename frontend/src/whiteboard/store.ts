@@ -49,6 +49,7 @@ import {
   type SkinTone,
 } from './emojiChoice'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
+import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import {
   readSnapping,
@@ -295,6 +296,12 @@ export class BoardStore {
   timerSettingsFor: string | null = null
   /** How the timer elements run, by element, as the server sent it last. A timer that was reset has none. */
   elementTimers: ReadonlyMap<string, ElementTimer> = new Map()
+  /** Where the videos played for everybody are, by element, as the server sent it last. */
+  elementVideos: ReadonlyMap<string, Playback> = new Map()
+  /** The videos this person plays alone, in this browser only. */
+  playingAlone: ReadonlySet<string> = new Set()
+  /** Whether videos may be added and played on this instance. */
+  videosEnabled = true
   /** The runs of timer elements that were seen running here: only their end is heard. */
   private elementRunsSeen = new Set<string>()
   /** The runs of timer elements whose end was signalled here. */
@@ -893,6 +900,17 @@ export class BoardStore {
       timers.delete(id)
       this.elementTimers = timers
     }
+    // A deleted video stops, for everybody and here.
+    if (this.elementVideos.has(id)) {
+      const videos = new Map(this.elementVideos)
+      videos.delete(id)
+      this.elementVideos = videos
+    }
+    if (this.playingAlone.has(id)) {
+      const alone = new Set(this.playingAlone)
+      alone.delete(id)
+      this.playingAlone = alone
+    }
   }
 
   // ---- Everything that is not an element ------------------------------------------------
@@ -1038,6 +1056,63 @@ export class BoardStore {
   setTimerSound(on: boolean) {
     this.timerSound = on
     storeTimerSound(on)
+    this.notify()
+  }
+
+  /** Where a video played for everybody is now, or null when it does not play for everybody. */
+  playbackOf(element: string): Playback | null {
+    return this.elementVideos.get(element) ?? null
+  }
+
+  /** The server sent where all videos played for everybody are, on joining. */
+  setElementVideos(
+    videos: readonly { element: string; playback: Playback | null }[],
+  ) {
+    const next = new Map<string, Playback>()
+    for (const { element, playback } of videos) {
+      if (playback !== null) {
+        next.set(element, playback)
+      }
+    }
+    this.elementVideos = next
+    this.notify()
+  }
+
+  /** The server sent where one video played for everybody is, or null when it stopped. */
+  setElementVideo(element: string, playback: Playback | null) {
+    const next = new Map(this.elementVideos)
+    if (playback === null) {
+      next.delete(element)
+    } else {
+      next.set(element, playback)
+    }
+    this.elementVideos = next
+    this.notify()
+  }
+
+  /** Plays a video for this person only, or stops it. */
+  setPlayingAlone(element: string, on: boolean) {
+    if (this.playingAlone.has(element) === on) {
+      return
+    }
+    const next = new Set(this.playingAlone)
+    if (on) {
+      next.add(element)
+    } else {
+      next.delete(element)
+    }
+    this.playingAlone = next
+    this.notify()
+  }
+
+  setVideosEnabled(enabled: boolean) {
+    if (this.videosEnabled === enabled) {
+      return
+    }
+    this.videosEnabled = enabled
+    if (!enabled) {
+      this.playingAlone = new Set()
+    }
     this.notify()
   }
 
