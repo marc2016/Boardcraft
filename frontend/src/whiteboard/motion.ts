@@ -198,6 +198,12 @@ export class Motion {
 
   /** Counts every change of what is shown. */
   revision = 0
+  /**
+   * The moment that is drawn: read once per change, so that every element of a
+   * frame is drawn at the same moment. An arrow attached to a gliding note would
+   * otherwise be drawn a little behind or ahead of the note.
+   */
+  private shownAt: number
 
   constructor(options: MotionOptions) {
     this.scene = options.scene
@@ -207,6 +213,7 @@ export class Motion {
     this.frame =
       options.frame ?? ((callback) => requestAnimationFrame(() => callback()))
     this.timer = options.timer ?? ((callback, ms) => setTimeout(callback, ms))
+    this.shownAt = this.now()
   }
 
   subscribe = (listener: () => void) => {
@@ -240,7 +247,7 @@ export class Motion {
     if (glide === undefined) {
       return element
     }
-    const t = (this.now() - glide.start) / GLIDE_MS
+    const t = (this.shownAt - glide.start) / GLIDE_MS
     return between(glide.from, element, easeOut(Math.min(1, Math.max(0, t))))
   }
 
@@ -389,6 +396,7 @@ export class Motion {
   }
 
   private changed() {
+    this.shownAt = this.now()
     this.revision++
     this.listeners.forEach((listener) => listener())
   }
