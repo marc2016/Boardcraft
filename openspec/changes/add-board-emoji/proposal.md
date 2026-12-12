@@ -38,7 +38,7 @@ Twemoji is the only open set that is complete, flags included, small and easy to
 
 ### Not part of this change
 
-- Typing `:name` on the board as a shortcut for an emoji (proposed in the issue; filed as a new issue).
+- Typing `:name` on the board as a shortcut for an emoji (proposed in the issue; filed as #101).
 - Emoji in the text of notes, shapes and text elements.
 - Animated emoji, custom or uploaded emoji, other emoji sets or a choice between sets.
 - The PDF export itself (#65).

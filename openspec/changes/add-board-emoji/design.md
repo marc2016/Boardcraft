@@ -53,12 +53,12 @@ In the picker grid and in reaction chips, emoji are `<img src="…/<hexcode>.svg
 
 `IconPicker.tsx` is split into:
 
-- `GlyphPicker.tsx`, the frame: the `Flyout`, a tab list (`role="tablist"`, the tabs "Emoji" and "Icons"), the search combobox, the category select, the virtualised `listbox` with its sections, keyboard handling, `useDragOut` per cell, the status line, and a footer slot. It takes a `source` and an `onChoose`/`onDrop` pair, so reactions can reuse it without placing.
+- `GlyphPicker.tsx`, the frame (`PickerFrame`): the `Flyout`, a tab list (`role="tablist"`, the tabs "Emoji" and "Icons"), the search combobox, the category select, the virtualised `listbox` with its sections, keyboard handling, `useDragOut` per cell, the status line, and a footer slot. It takes a `source` and an `onChoose`/`onDrop` pair, so reactions can reuse it without placing.
 - A source interface: `load(): Promise<Index>`, `search(index, query, category)`, `sections(index, category, recent)`, `Cell` (draws one entry), `label(entry)`, `Footer` (the colour row or the skin-tone row and credit).
-- `iconSource.ts` wraps the existing `iconSearch.ts`, `Glyph` cell and `IconColors` unchanged.
-- `emojiSource.ts` with `emojiSearch.ts`: the same prefix matching as icons over label, keywords and shortcodes (a leading `:` matches shortcodes only); label matches rank first.
+- `iconSource.tsx` wraps the existing `iconSearch.ts`, `Glyph` cell and `IconColors` unchanged.
+- `emojiSource.tsx` with `emojiSearch.ts`: the same prefix matching as icons over label, keywords and shortcodes (a leading `:` matches shortcodes only); label matches rank first.
 
-The frame keeps the query when the tab changes, and each source loads its index on first show (`React.lazy` for the frame, a fetch per index). `store.glyphChoice` replaces `iconChoice`: `{ tab, icon: { color, recent }, emoji: { tone, recent } }` in `localStorage`, read with a fallback from the old key so nobody loses their recent icons. `store.iconName` becomes `store.glyphChoice` plus `store.chosen: { kind: 'icon' | 'emoji'; value } | null`; placing dispatches on the kind (`placeIcon`, `placeEmoji`). The tool id stays `icon` in the code, so toolbar position, key and tests keep working; its visible name becomes "Emoji and icons".
+The frame keeps the query when the tab changes, and each source loads its index on first show (`React.lazy` for the frame, a fetch per index). The icon side of the store stays as it was (`iconName`, `iconChoice` under its own key), so nobody loses their recent icons; the emoji side is added next to it: `store.emojiChoice` (`{ tab, tone, recent }` under `boardcraft.board.emoji`) and `store.emojiChosen` (the toned emoji and its base). Choosing one lets go of the other, and placing dispatches on what is chosen (`placeGlyph` → `placeEmoji` or `placeIcon`). The tool id stays `icon` in the code, so toolbar position, key and tests keep working; its visible name becomes "Emoji and icons".
 
 The skin tone is applied when an emoji is chosen: if the entry has `tones`, the chosen tone's string is placed, otherwise the base. The grid shows the toned form, so what one sees is what one gets.
 
@@ -70,7 +70,7 @@ Server: `ElementReactions.known(value)` accepts the six names or a member of `Em
 
 Migration `V<next>__any_emoji_reactions.sql` drops the `CHECK` on `element_reactions.emoji` and adds `CHECK (char_length(emoji) <= 32)`. The number is chosen at merge time; #71 (timer) may add a migration too, so the PR renumbers to the next free one and runs `mvnw clean verify`.
 
-In the web app, "React" gets a seventh entry "More emoji…" that opens `GlyphPicker` with only the emoji source as a popover at the bar, `onChoose` = give the reaction, no drag. `REACTION_EMOJI` stays for the mapping; chips and quick buttons draw with `<img>` from the set.
+In the web app, "React" gets a seventh entry "More emoji…" that opens `PickerFrame` with only the emoji source (`ReactionPicker.tsx`, loaded lazily) as a popover at the bar, `onChoose` = give the reaction, no drag. `REACTION_EMOJI` stays for the mapping; chips and quick buttons draw with `<img>` from the set.
 
 ## Risks / Trade-offs
 

@@ -97,15 +97,18 @@
   hold a finger on the empty board for "Select all", turn on "Select several"
   in the bar at the selection instead of holding Shift, and pinch with two
   fingers. Typed text stays above the on-screen keyboard.
-- **Nothing phones home.** Typeface and icons ship with the app. It makes no
+- **Nothing phones home.** Typeface, icons and emoji ship with the app. It makes no
   request to any other service.
 
 ### Working on a board
 
 Tools sit in a bar that snaps to any edge of the window. The sticky note and the
 shape tool open a small flyout to choose from, and a bar at the selection offers
-colour, duplicate, order and delete. The icon tool (`I`) opens a picker with more
-than 7,000 Material Design Icons to search, in the 15 colours of shapes. Viewers see everything and can move around,
+colour, duplicate, order and delete. The tool for emoji and icons (`I`) opens a
+picker with two tabs: every emoji, flags and skin tones included, drawn the same on
+every device, and more than 7,000 Material Design Icons in the 15 colours of
+shapes. Sticky notes take reactions: six quick ones, or any emoji from the same
+picker. Viewers see everything and can move around,
 but not change the board.
 
 <p>
@@ -316,6 +319,15 @@ everywhere else:
   server accepts to `backend/src/main/resources/icons/mdi-names.txt`, which is
   checked in. Keep `@mdi/js`, `@mdi/svg` and `ICON_SET_VERSION` in
   `frontend/src/whiteboard/icons.ts` at the same version; a unit test checks it.
+- **Emoji**: [Twemoji](https://github.com/jdecked/twemoji) (CC-BY 4.0, taken from
+  `@iconify-json/twemoji`) with names, keywords and shortcodes from
+  [emojibase](https://github.com/milesj/emojibase) (MIT). `npm run icons` also runs
+  `frontend/scripts/emoji.mjs`, which writes one SVG per emoji, a search index and
+  the licence into `public/assets/emoji/`, and the emoji the server accepts to
+  `backend/src/main/resources/emoji/emoji.txt`, which is checked in and only grows.
+  CC-BY asks for a visible credit: the emoji tab of the picker shows it. Keep
+  `EMOJI_SET_VERSION` in `frontend/src/whiteboard/emoji.ts` at the version of
+  `@iconify-json/twemoji`; a unit test checks it.
 - **Surfaces**: anything that floats above the page (cards, the sidebar, later
   toolbars and tiles) uses the `surface` utility class. It carries the radius, the
   shadow and the glass look, which is switched by the `data-glass` attribute on
