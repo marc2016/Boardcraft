@@ -14,7 +14,12 @@ import {
   type Scene,
 } from './geometry'
 import { branchOf, forestOf } from './mindmap'
-import type { BoardElement, NoteElement, PenElement } from './model'
+import {
+  isLocked,
+  type BoardElement,
+  type NoteElement,
+  type PenElement,
+} from './model'
 import type { BoardStore } from './store'
 
 /** The note a stroke belongs to, if the stroke names one and it is on the board. */
@@ -138,11 +143,18 @@ export function owningNote(
       (element) => element.id !== stroke.id,
     )
     const note = hit?.type === 'note' ? hit : hit && noteOf(hit, scene)
-    return note !== undefined && mostlyInside(stroke, note) ? note : undefined
+    // A locked note takes no ink: the stroke stays free on the board.
+    return note !== undefined && !isLocked(note) && mostlyInside(stroke, note)
+      ? note
+      : undefined
   }
   for (let i = ordered.length - 1; i >= 0; i--) {
     const element = ordered[i]
-    if (element.type === 'note' && mostlyInside(stroke, element)) {
+    if (
+      element.type === 'note' &&
+      !isLocked(element) &&
+      mostlyInside(stroke, element)
+    ) {
       return element
     }
   }
@@ -281,7 +293,8 @@ export function setCarrying(store: BoardStore, next: BoardElement) {
       for (const id of below) {
         const topic = store.get(id)
         if (topic !== undefined) {
-          store.set(moved(topic, dx, dy))
+          // The branch follows its topic, a locked topic in it too.
+          store.set(moved(topic, dx, dy), { layout: true })
         }
       }
     }

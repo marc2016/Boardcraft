@@ -11,6 +11,7 @@ import {
   TIMER_MODE_NAMES,
   VIDEO_PROVIDER_NAMES,
   SHAPE_NAMES,
+  isLocked,
   type BoardElement,
   type LineElement,
 } from './model'
@@ -63,6 +64,16 @@ export function describeElement(
   element: BoardElement,
   scene: Scene,
   inked: ReadonlySet<string> = new Set(),
+  forest?: Forest,
+): string {
+  const described = describeUnlocked(element, scene, inked, forest)
+  return isLocked(element) ? `${described}, locked` : described
+}
+
+function describeUnlocked(
+  element: BoardElement,
+  scene: Scene,
+  inked: ReadonlySet<string>,
   forest?: Forest,
 ): string {
   if (element.type === 'line') {

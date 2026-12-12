@@ -24,6 +24,7 @@ import {
   placeNote,
   placeTodo,
   placeShape,
+  unlocked,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { Bin } from './Bin'
@@ -84,6 +85,7 @@ import {
   type LineEnd,
   type PenElement,
   type Side,
+  isLocked,
 } from './model'
 import { topicColor, type Forest } from './mindmap'
 import {
@@ -101,6 +103,7 @@ import { BIN_EXIT_MS, Motion, type Leaving } from './motion'
 import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { TimerControls } from './TimerControls'
+import { LockBadges } from './LockBadges'
 import { VideoPlayers } from './VideoPlayers'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
@@ -175,7 +178,13 @@ type Gesture =
       targets: SnapTarget[]
     }
   | { kind: 'end'; id: string; which: 'from' | 'to'; started: boolean }
-  | { kind: 'marquee'; start: Point; base: readonly string[] }
+  | {
+      kind: 'marquee'
+      start: Point
+      base: readonly string[]
+      /** The locked element the press began on: it stays selected until the pointer moves away. */
+      locked?: string
+    }
   | {
       kind: 'shape'
       startScreen: Point
@@ -289,7 +298,7 @@ function selectionOf(store: BoardStore) {
     line !== null ||
     box === null ||
     !store.canEdit ||
-    selected.some((element) => element.type === 'topic')
+    selected.some((element) => element.type === 'topic' || isLocked(element))
       ? []
       : single?.type === 'text'
         ? ['e', 'w']
@@ -910,8 +919,10 @@ export function Canvas() {
       timer: setTimeout(() => {
         longPress.current = null
         const current = gesture.current
-        const onElement = current?.kind === 'move' && current.originals === null
-        const onBoard = current?.kind === 'marquee'
+        const onElement =
+          (current?.kind === 'move' && current.originals === null) ||
+          (current?.kind === 'marquee' && current.locked !== undefined)
+        const onBoard = current?.kind === 'marquee' && !onElement
         if (!onElement && !onBoard) {
           return
         }
@@ -975,7 +986,7 @@ export function Canvas() {
   ): Gesture {
     const finger = event.pointerType === 'touch'
     const reach = finger ? FINGER_REACH : HANDLE_REACH
-    if (selection.line !== null && store.canEdit) {
+    if (selection.line !== null && store.canEdit && !isLocked(selection.line)) {
       const ends = lineEnds(selection.line, store.scene)
       for (const which of ['to', 'from'] as const) {
         const end = store.toScreen(ends[which === 'from' ? 0 : 1])
@@ -1049,6 +1060,11 @@ export function Canvas() {
       const base = adding ? [...store.selection] : []
       store.select(base)
       return { kind: 'marquee', start: point, base }
+    }
+    if (!adding && isLocked(hit)) {
+      // A click selects a locked element; a drag from it selects around it, as on the empty board.
+      store.select([hit.id])
+      return { kind: 'marquee', start: point, base: [], locked: hit.id }
     }
     if (adding) {
       store.select(
@@ -1248,7 +1264,11 @@ export function Canvas() {
             return
           }
           // The ink of a moved note goes with the note, not on its own.
-          current.originals = withoutCarried(store.selected(), store.scene)
+          // Locked elements of the selection stay where they are.
+          current.originals = withoutCarried(
+            unlocked(store.selected()),
+            store.scene,
+          )
           // A branch of a mind map goes where it is dropped; only a centre snaps.
           const branchMoves = current.originals.some(
             (element) =>
@@ -1361,14 +1381,23 @@ export function Canvas() {
         break
       }
       case 'marquee': {
+        if (current.locked !== undefined) {
+          if (
+            distance(screen, store.toScreen(current.start)) < DRAG_THRESHOLD
+          ) {
+            return
+          }
+          current.locked = undefined
+        }
         const box = boxFrom(current.start, point)
         setMarquee(box)
-        // The ink of a note comes along with the note; it is not selected on its own.
+        // The ink of a note comes along with the note; it is not selected on its own. Locked elements stay out.
         const inside = store
           .all()
           .filter(
             (element) =>
               !isInk(element, store.scene) &&
+              !isLocked(element) &&
               intersects(boundsOf(element, store.scene), box),
           )
           .map((element) => element.id)
@@ -2061,10 +2090,11 @@ export function Canvas() {
         The board. Elements are created, moved and resized with a pointer. Tab
         and Shift+Tab go from element to element in reading order, and Space
         adds the element to the selection or takes it out. Control or Command
-        with A selects everything. The arrow keys move what is selected, Enter
-        edits its text, Delete removes it, and Shift+F10 or the context-menu key
-        opens its menu, which duplicates, arranges, aligns and distributes it. A
-        list of everything on the board follows.
+        with A selects everything that is not locked. The arrow keys move what
+        is selected, Enter edits its text, Delete removes it, Control or Command
+        with Shift and L locks or unlocks it, and Shift+F10 or the context-menu
+        key opens its menu, which duplicates, arranges, aligns and distributes
+        it. A list of everything on the board follows.
       </p>
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
@@ -2075,6 +2105,7 @@ export function Canvas() {
       <ReactionChips />
       <TimerControls />
       <VideoPlayers />
+      <LockBadges hovered={hovered} />
       <ParkingLots />
       <RemoteCursors />
     </div>
