@@ -56,6 +56,16 @@ public class BoardImages {
     }
 
     /** An image to deliver: its bytes and its format. */
+    /** A PNG, JPEG, GIF or WebP image: its type and its size in pixels. */
+    public record Raster(String contentType, int width, int height) {
+    }
+
+    /** The type and size of a raster image, recognised by its bytes, or empty for anything else. */
+    public static Optional<Raster> raster(byte[] bytes) {
+        return ImageFormat.recognise(bytes)
+            .map((image) -> new Raster(image.format().contentType(), image.width(), image.height()));
+    }
+
     /** What is stored of an upload: SVG images are cleaned first. */
     private record Stored(byte[] bytes, String contentType, int width, int height) {
     }

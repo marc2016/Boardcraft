@@ -9,6 +9,7 @@ import {
 } from 'react'
 
 import { useAccount } from '@/auth/AuthContext'
+import { AvatarPicture } from '@/components/AvatarPicture'
 import { CopyField } from '@/components/CopyField'
 import { Field } from '@/components/Field'
 import { Alert } from '@/components/ui/alert'
@@ -219,9 +220,10 @@ function MembersSection({
           >
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+              className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
             >
               {initials(member.name)}
+              <AvatarPicture src={member.picture} />
             </span>
             <span className="min-w-0 flex-1 basis-36">
               <span className="block truncate text-sm font-medium">

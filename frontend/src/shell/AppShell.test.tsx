@@ -117,6 +117,8 @@ describe('app shell on a wide screen', () => {
       screen.getByRole('button', { name: 'Ada Lovelace, account' }),
     ).toHaveFocus()
     await user.tab()
+    expect(screen.getByRole('button', { name: 'Choose picture' })).toHaveFocus()
+    await user.tab()
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveFocus()
   })
 })

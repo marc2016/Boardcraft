@@ -96,6 +96,8 @@ export interface Person {
   id: string
   accountId: string
   name: string
+  /** The address of their profile picture, or null without one. */
+  picture?: string | null
   /** An index into the colours of people. */
   color: number
 }

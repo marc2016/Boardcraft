@@ -23,7 +23,8 @@ import static app.boardcraft.boards.Sql.timestamp;
 @Service
 public class BoardMembers {
 
-    public record Member(UUID id, String name, String email, Role role) {
+    /** A member; {@code picture} is the address of their profile picture or null. */
+    public record Member(UUID id, String name, String email, Role role, String picture) {
     }
 
     private final JdbcClient jdbc;
@@ -48,14 +49,19 @@ public class BoardMembers {
     /** The members of a board the caller may see: the owner first, then by name. */
     public List<Member> of(UUID boardId) {
         return this.jdbc.sql("""
-                SELECT a.id, a.display_name, a.email, m.role
+                SELECT a.id, a.display_name, a.email, m.role, a.picture_updated_at
                 FROM board_members m JOIN accounts a ON a.id = m.account_id
                 WHERE m.board_id = ?
                 ORDER BY (m.role = 'owner') DESC, lower(a.display_name), a.id
                 """)
             .param(boardId)
-            .query((rs, row) -> new Member(rs.getObject("id", UUID.class), rs.getString("display_name"),
-                    rs.getString("email"), Role.of(rs.getString("role"))))
+            .query((rs, row) -> {
+                UUID id = rs.getObject("id", UUID.class);
+                java.sql.Timestamp picture = rs.getTimestamp("picture_updated_at");
+                return new Member(id, rs.getString("display_name"), rs.getString("email"),
+                        Role.of(rs.getString("role")),
+                        Account.pictureOf(id, picture == null ? null : picture.toInstant()));
+            })
             .list();
     }
 
@@ -114,7 +120,7 @@ public class BoardMembers {
             throw ApiException.conflict("already_member", "This person is already a member of the board.");
         }
         this.events.publishEvent(new MemberMails.MemberAdded(boardId, account.id(), ownerId, role));
-        return new Member(account.id(), account.displayName(), account.email(), role);
+        return new Member(account.id(), account.displayName(), account.email(), role, account.picture());
     }
 
     @Transactional
@@ -126,7 +132,7 @@ public class BoardMembers {
         }
         setRole(boardId, memberId, role);
         this.events.publishEvent(new BoardChanged(boardId));
-        return new Member(member.id(), member.name(), member.email(), role);
+        return new Member(member.id(), member.name(), member.email(), role, member.picture());
     }
 
     /**

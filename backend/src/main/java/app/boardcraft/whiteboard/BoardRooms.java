@@ -155,6 +155,9 @@ public class BoardRooms {
 
         private final String name;
 
+        /** The address of the person's profile picture when they connected, or null. */
+        private String picture;
+
         private volatile Role role;
 
         private volatile int colour;
@@ -239,8 +242,10 @@ public class BoardRooms {
             close(socket, GONE);
             return null;
         }
-        String name = this.accounts.findById(accountId).map(Account::displayName).orElse("");
+        Account account = this.accounts.findById(accountId).orElse(null);
+        String name = account != null ? account.displayName() : "";
         Connection connection = new Connection(socket, boardId, accountId, httpSessionId, name, board.role());
+        connection.picture = account != null ? account.picture() : null;
         // The room's lock is never taken while the map is held, so that leaving
         // (room first, then map) cannot block against joining.
         while (true) {
@@ -1565,6 +1570,7 @@ public class BoardRooms {
         return node.put("id", connection.id)
             .put("accountId", connection.accountId.toString())
             .put("name", connection.name)
+            .put("picture", connection.picture)
             .put("color", connection.colour);
     }
 
