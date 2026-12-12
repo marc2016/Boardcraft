@@ -67,8 +67,9 @@
   role, which can be revoked. Every access requires a login.
 - **A trash instead of a mistake.** A deleted board waits 30 days in the trash and
   can be restored with everything it had.
-- **Accounts.** People register with an email address and a password and can add
-  passkeys to sign in with a fingerprint, a face or a device PIN. The first account
+- **Accounts.** People register with an email address and either a passkey, which
+  signs them in with a fingerprint, a face or a device PIN, or a password. Either
+  can be added or removed later, as long as one way to sign in remains. The first account
   becomes the administrator, who can close registration, help someone who lost
   the password, disable or delete an account and make others administrators.
 - **Optional single sign-on and email.** Point Boardcraft at an OpenID Connect
