@@ -26,3 +26,6 @@ dist-ssr
 # Playwright
 test-results
 playwright-report
+
+# Icons of the board, made by scripts/icons.mjs
+public/assets/icons/

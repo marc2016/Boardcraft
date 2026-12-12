@@ -1,4 +1,6 @@
 import type {
+  IconData,
+  IconElement,
   LineData,
   LineElement,
   NoteData,
@@ -85,6 +87,24 @@ export function line(id: string, data: Partial<LineData> = {}): LineElement {
       width: 2,
       startHead: false,
       endHead: true,
+      ...data,
+    },
+  }
+}
+
+export function icon(id: string, data: Partial<IconData> = {}): IconElement {
+  return {
+    id,
+    type: 'icon',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 48,
+      h: 48,
+      icon: 'lightbulb-outline',
+      color: 'ink',
       ...data,
     },
   }

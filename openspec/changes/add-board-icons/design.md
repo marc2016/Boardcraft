@@ -37,9 +37,9 @@ The toolbar lists tools in `Toolbar.tsx`, keys in `keys.ts` (`TOOL_KEYS`; `i` is
 
 Alternatives: storing the SVG path in the element would make the board independent of the shipped set, but lets any client store arbitrary drawings and makes every icon element kilobytes large; storing the codepoint ties the element to the webfont, which the app does not use.
 
-### Two kinds of box: `isBox` and `isDockable`
+### Two kinds of box: `isBox` and `hasText`
 
-`isBox` keeps its meaning "has text" (notes, shapes, text). A new `isDockable` covers boxes and icons and replaces `isBox` wherever the question is "has four sides and docking points" (`docking.ts`, attaching lines, connected copies, the outline a loose end meets, which for an icon is its box). `IconElement` gets a small helper group `isGlyph` (today: icons only), used where the behaviour is "square, no text": `resized` keeps glyphs square (a single glyph follows the larger of the two scale factors, so that a side handle works too; inside a larger selection the glyph's centre is mapped like any point and its side scales by the smaller factor), Enter and double-click ignore them, and a connected copy of a glyph does not open the text editor. #67 adds `emoji` to `isGlyph` and gets all of this.
+`isBox` now means "has four sides and docking points" and covers notes, shapes, text and icons, so docking, attaching lines, connected copies and the outline a loose end meets take icons without changes (for an icon the outline is its box). A new `hasText` (notes, shapes, text) replaces `isBox` where the question is about text: the text editor, Enter and double-click, and the empty text of a connected copy. `IconElement` gets a small helper group `isGlyph` (today: icons only), used where the behaviour is "square, no text": `resized` keeps glyphs square (a single glyph follows the larger of the two scale factors, so that a side handle works too; inside a larger selection the glyph's centre is mapped like any point and its side scales by the smaller factor), Enter and double-click ignore them, and a connected copy of a glyph does not open the text editor. #67 adds `emoji` to `isGlyph` and gets all of this.
 
 ### Colours: the shape names, one drawing colour each
 
@@ -69,13 +69,13 @@ Alternatives: importing `@mdi/js` paths into a lazy chunk (one 6.5 MB chunk, or 
 
 ### Loading on the board: an icon cache
 
-`icons.ts` holds a `Map<name, path | 'missing'>` and a `load(names)` that fetches `<name>.svg`, takes the `d` of its single `<path>`, and notifies the store, so that `ElementView` redraws. `ElementView` draws an icon as a nested `<svg x y width height viewBox="0 0 24 24">` with `<path d fill={ICON_COLORS[color]}>` and an invisible rectangle over the box, so the whole box is the hit area. While a path is loading nothing but the hit rectangle is drawn; a `missing` name draws `mdiHelpBoxOutline` from `@mdi/js` in the icon's colour. When a board loads or an icon arrives from someone else, the store asks the cache for names it has not seen.
+`icons.ts` holds a `Map<name, path | 'missing'>` and a `load(names)` that fetches `<name>.svg`, takes the `d` of its single `<path>`, and notifies the store, so that `ElementView` redraws. `ElementView` draws an icon as a nested `<svg x y width height viewBox="0 0 24 24">` with `<path d fill={ICON_COLORS[color]}>` and an invisible rectangle over the box, so the whole box is the hit area. While a path is loading nothing but the hit rectangle is drawn; a `missing` name draws `mdiHelpBoxOutline` from `@mdi/js` in the icon's colour. Each drawn icon asks the cache for its name (`useIconPath`), so a board loads the icons it shows, also those that arrive from someone else.
 
 `picture.ts` awaits `load` for all icon names on the board before it renders `BoardPicture`, as it already awaits the typeface, so export and preview always contain the drawings inline.
 
-### The picker: a lazy frame with a source
+### The picker: one lazy component, built from shared parts
 
-`IconPicker` is loaded with `React.lazy` when the icon tool is first chosen, and loads `index.json`. It is built as a `SymbolPicker` frame (search field, "Recent" row, category list, virtualized grid, colour row) that takes a source: `{ load(), search(query), categories, renderCell(item, color), label(item) }`. This change has one source, icons; #67 adds an emoji source and switches the frame to two tabs. The grid shows icons with CSS `mask-image: url(<name>.svg)` over the chosen colour, so the browser fetches and caches only visible cells and the board's icon cache can reuse the same files.
+`IconPicker` is loaded with `React.lazy` when the icon tool is first chosen, and loads `index.json`. It holds a search field (a combobox over the grid), a category select, a virtualized grid (`listbox`) with a "Recent" section, and the colour row. The parts #67 needs too are kept apart from it: the flyout and the drag of a choice onto the board (`Flyout.tsx`, `useDragOut.tsx`), the colour fields (`IconColors`), and the square, text-free element behaviour (`isGlyph`). A source abstraction is left to #67, which then knows what an emoji tab really needs, rather than guessing it now. The grid shows icons with CSS `mask-image: url(<name>.svg)` over the chosen colour, so the browser fetches and caches only visible cells and the board's icon cache can reuse the same files.
 
 Search runs in memory over the index: an icon matches when every word of the query is a prefix of a word of its name, of an alias, or of a category; name matches rank before alias and category matches, then shorter names first. 7,200 entries need no worker.
 

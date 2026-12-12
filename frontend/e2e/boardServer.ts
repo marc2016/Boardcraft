@@ -346,3 +346,24 @@ export function line(
     },
   }
 }
+
+export function icon(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'icon',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 96,
+      h: 96,
+      icon: 'server',
+      color: 'ink',
+      ...data,
+    },
+  }
+}

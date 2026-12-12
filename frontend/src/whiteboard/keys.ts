@@ -9,7 +9,7 @@ import {
   toggleKeyboardFocus,
 } from './actions'
 import { boundsOf, union } from './geometry'
-import { isBox } from './model'
+import { hasText } from './model'
 import type { BoardStore, Tool } from './store'
 
 export const TOOL_KEYS: Record<string, Tool> = {
@@ -20,6 +20,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   t: 'text',
   p: 'pen',
   a: 'arrow',
+  i: 'icon',
 }
 
 /** How far an arrow key moves the selection, alone and with Shift. */
@@ -63,6 +64,8 @@ export function useBoardKeys(store: BoardStore) {
         return
       }
       if (key in TOOL_KEYS) {
+        // The tool may open a field that takes the focus; the letter is not meant for it.
+        event.preventDefault()
         store.setTool(TOOL_KEYS[key])
         return
       }
@@ -124,7 +127,7 @@ export function useBoardKeys(store: BoardStore) {
               : selected.length === 0
                 ? focus
                 : undefined
-          if (element !== undefined && isBox(element)) {
+          if (element !== undefined && hasText(element)) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)

@@ -1,3 +1,4 @@
+import { mdiHelpBoxOutline } from '@mdi/js'
 import { memo } from 'react'
 
 import {
@@ -8,8 +9,10 @@ import {
   type Point,
   type TextLayout,
 } from './geometry'
+import { useIconPath } from './icons'
 import {
   HIGHLIGHT_OPACITY,
+  ICON_COLORS,
   INK_COLORS,
   NOTE_COLORS,
   SHAPE_COLORS,
@@ -18,7 +21,8 @@ import {
   fillOpacityOf,
   shapeTextColor,
   type BoardElement,
-  type BoxElement,
+  type IconElement,
+  type TextBoxElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
@@ -63,7 +67,7 @@ function Box({
   element,
   hideText,
 }: {
-  element: BoxElement
+  element: TextBoxElement
   hideText: boolean
 }) {
   const layout =
@@ -142,6 +146,30 @@ function Box({
   }
 }
 
+/**
+ * An icon in its box. The whole box can be hit, not only the drawing. While the
+ * drawing is on its way only the box is there; an icon the app does not know
+ * is shown as a placeholder in the icon's colour.
+ */
+function Icon({ element }: { element: IconElement }) {
+  const { x, y, w, h, icon, color } = element.data
+  const path = useIconPath(icon)
+  return (
+    <>
+      <rect x={x} y={y} width={w} height={h} fill="transparent" />
+      {path !== undefined && (
+        <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
+          <path
+            d={path === 'missing' ? mdiHelpBoxOutline : path}
+            fill={ICON_COLORS[color]}
+            fillOpacity={path === 'missing' ? 0.5 : undefined}
+          />
+        </svg>
+      )}
+    </>
+  )
+}
+
 /** A point `by` along the segment from `from` towards `to`. */
 function along(from: Point, to: Point, by: number): Point {
   const length = Math.hypot(to.x - from.x, to.y - from.y)
@@ -176,6 +204,16 @@ export const ElementView = memo(function ElementView({
       return (
         <g data-element={element.id} data-type={element.type}>
           <Box element={element} hideText={hideText} />
+        </g>
+      )
+    case 'icon':
+      return (
+        <g
+          data-element={element.id}
+          data-type="icon"
+          data-icon={element.data.icon}
+        >
+          <Icon element={element} />
         </g>
       )
     case 'pen': {
