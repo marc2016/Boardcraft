@@ -403,6 +403,33 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAnInboxsBoxLabelAndColour() {
+        Incoming inbox = check("inbox", "{'x':1,'y':2,'w':752,'h':568,'label':'Ideas','color':'blue','token':'x'}");
+
+        assertThat(inbox.data().toString())
+            .isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":752.0,\"h\":568.0,\"label\":\"Ideas\",\"color\":\"blue\"}");
+    }
+
+    @Test
+    void refusesAnInboxThatIsTooSmallOrHasABadLabel() {
+        refused("inbox", "{'x':0,'y':0,'w':383,'h':568,'label':'Ideas','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':383,'label':'Ideas','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':568,'label':'" + "x".repeat(81) + "','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':568,'label':'Two\\nlines','color':'blue'}");
+        refused("inbox", "{'x':0,'y':0,'w':752,'h':568,'label':'Ideas','color':'beige'}");
+    }
+
+    @Test
+    void keepsTheNameOfTheGuestOnANote() {
+        String box = "'x':0,'y':0,'w':168,'h':168,'color':'pink','text':'Hi'";
+        assertThat(check("note", "{" + box + ",'guest':'Lena'}").data().get("guest").stringValue()).isEqualTo("Lena");
+        assertThat(check("note", "{" + box + ",'guest':''}").data().has("guest")).isFalse();
+        assertThat(check("note", "{" + box + "}").data().has("guest")).isFalse();
+        refused("note", "{" + box + ",'guest':'" + "x".repeat(41) + "'}");
+        refused("note", "{" + box + ",'guest':7}");
+    }
+
+    @Test
     void acceptsAToDoListAndDropsUnknownFields() {
         String entry = UUID.randomUUID().toString();
         Incoming todo = check("todo", "{'x':5,'y':6,'w':240,'h':99,'color':'green','title':'Plan','hideDone':true,"

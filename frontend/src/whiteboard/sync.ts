@@ -16,6 +16,7 @@
 import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
+import type { InboxDuration } from './inbox'
 import {
   isReaction,
   type Background,
@@ -66,6 +67,13 @@ interface WireLot {
   people: Parked[]
 }
 
+interface WireInbox {
+  element: string
+  open: boolean
+  url?: string
+  closesAt?: number
+}
+
 interface WireReaction {
   element: string
   emoji: string
@@ -89,7 +97,10 @@ type ServerMessage =
       timer?: BoardTimer | null
       /** How the timer elements run; missing from a server before timer elements. */
       elementTimers?: { element: string; timer: ElementTimer }[]
+      /** The open note inboxes; missing from a server before inboxes. */
+      inboxes?: WireInbox[]
     }
+  | ({ type: 'inbox'; by?: string; seq?: number } & WireInbox)
   | {
       type: 'elementTimer'
       element: string
@@ -212,6 +223,8 @@ export class BoardSync implements ChangeListener {
   private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
+  /** The seqs of inbox commands on their way, to tell their refusal from that of a change. */
+  private inboxCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
   private pingsSent: number[] = []
 
@@ -296,6 +309,23 @@ export class BoardSync implements ChangeListener {
     const seq = ++this.seq
     this.timerCommands.add(seq)
     this.socket.send(JSON.stringify({ type: 'timer', seq, ...command }))
+  }
+
+  /**
+   * Opens a note inbox for guests for so many minutes, or closes it for false.
+   * Like a timer command it is not kept for later, and is dropped with a word
+   * while not connected.
+   */
+  inbox(element: string, open: InboxDuration | false) {
+    if (!this.ready || this.socket === null) {
+      this.store.announce(
+        'The inbox can be opened again when the board is connected.',
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.inboxCommands.add(seq)
+    this.socket.send(JSON.stringify({ type: 'inbox', seq, element, open }))
   }
 
   reacted(element: string, emoji: Reaction, on: boolean) {
@@ -619,6 +649,7 @@ export class BoardSync implements ChangeListener {
     const wasReady = this.ready
     this.ready = false
     this.timerCommands.clear()
+    this.inboxCommands.clear()
     this.pingsSent = []
     this.socket = null
     clearInterval(this.pingTimer)
@@ -704,6 +735,21 @@ export class BoardSync implements ChangeListener {
           store.setTimer(message.timer)
         }
         store.setElementTimers(message.elementTimers ?? [])
+        store.setInboxes(
+          (message.inboxes ?? []).flatMap((inbox) =>
+            inbox.open &&
+            inbox.url !== undefined &&
+            inbox.closesAt !== undefined
+              ? [
+                  {
+                    element: inbox.element,
+                    url: inbox.url,
+                    closesAt: inbox.closesAt,
+                  },
+                ]
+              : [],
+          ),
+        )
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
@@ -790,6 +836,19 @@ export class BoardSync implements ChangeListener {
       case 'parkings':
         store.resetParkings(message.parkings, this.ownParking)
         break
+      case 'inbox':
+        if (message.seq !== undefined) {
+          this.inboxCommands.delete(message.seq)
+        }
+        store.setInbox(
+          message.element,
+          message.open &&
+            message.url !== undefined &&
+            message.closesAt !== undefined
+            ? { url: message.url, closesAt: message.closesAt }
+            : null,
+        )
+        break
       case 'refused': {
         if (
           message.seq !== undefined &&
@@ -799,6 +858,13 @@ export class BoardSync implements ChangeListener {
           store.setTimerNotice(
             TIMER_REFUSALS[message.code] ?? 'The timer could not be changed.',
           )
+          break
+        }
+        if (
+          message.seq !== undefined &&
+          this.inboxCommands.delete(message.seq)
+        ) {
+          store.announce('The inbox could not be opened or closed.')
           break
         }
         // The server did not take a change. Forget it and take the board as the server has it.

@@ -720,3 +720,30 @@ export function rateTemplate(id: string, stars: number) {
 export function unrateTemplate(id: string) {
   return request<Template>('DELETE', `/api/templates/${id}/rating`)
 }
+
+// ---- Note inboxes, for guests without an account ------------------------------------
+
+/** An open note inbox as a guest sees it: the board's name and the inbox label, nothing more. */
+export interface GuestInbox {
+  board: string
+  label: string
+}
+
+export function fetchGuestInbox(token: string, signal?: AbortSignal) {
+  return request<GuestInbox>(
+    'GET',
+    `/api/guest/inboxes/${encodeURIComponent(token)}`,
+    { signal },
+  )
+}
+
+export function sendGuestNote(
+  token: string,
+  note: { text: string; color: string; name?: string; device: string },
+) {
+  return request<void>(
+    'POST',
+    `/api/guest/inboxes/${encodeURIComponent(token)}/notes`,
+    { body: note },
+  )
+}

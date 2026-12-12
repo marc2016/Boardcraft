@@ -19,6 +19,7 @@ import {
   newText,
   placedAt,
   placeGlyph,
+  placeInbox,
   placeParking,
   placeTimer,
   placeNote,
@@ -100,6 +101,7 @@ import {
 import { controlAt, topicControls, type TopicControl } from './mindmapControls'
 import { BranchLines, TopicControls } from './MindMapLayer'
 import { BIN_EXIT_MS, Motion, type Leaving } from './motion'
+import { InboxOverlays } from './InboxOverlays'
 import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { TimerControls } from './TimerControls'
@@ -1171,6 +1173,7 @@ export function Canvas() {
         case 'icon':
         case 'mindmap':
         case 'parking':
+        case 'inbox':
         case 'timer':
         case 'todo':
           gesture.current = { kind: 'click', startScreen: screen }
@@ -1643,6 +1646,8 @@ export function Canvas() {
             placeTimer(store, point, snap)
           } else if (store.tool === 'parking') {
             placeParking(store, point, snap)
+          } else if (store.tool === 'inbox') {
+            placeInbox(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -2122,6 +2127,7 @@ export function Canvas() {
       <TimerControls />
       <LockBadges hovered={hovered} />
       <ParkingLots />
+      <InboxOverlays />
       <RemoteCursors />
     </div>
   )

@@ -11,6 +11,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import app.boardcraft.whiteboard.GuestLimits;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -34,9 +36,14 @@ abstract class IntegrationTest {
     @Autowired
     MovableClock clock;
 
+    @Autowired
+    GuestLimits guestLimits;
+
     @BeforeEach
     void emptyInstance() {
         this.clock.reset();
+        // Every test sends its notes as guests from the same address.
+        this.guestLimits.clear();
         this.jdbc.sql("TRUNCATE accounts, sign_in_failures, instance_settings, spring_session CASCADE").update();
     }
 
