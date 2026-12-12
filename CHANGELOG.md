@@ -6,6 +6,12 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+### Running it
+
+- `backup.sh` writes the database and the uploaded images into one archive while
+  Boardcraft runs, also from a timer; `restore.sh` puts such a backup back, on the
+  same or a new server. The setup and `update.sh` put both next to `update.sh`.
+
 ## [0.1.0]
 
 The first release. Boardcraft is a whiteboard for teams that you run yourself: two

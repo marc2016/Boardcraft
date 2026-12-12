@@ -1,9 +1,9 @@
 #!/bin/sh
 #
 # Sets up Boardcraft on a server: asks whether to install into this folder or a
-# subfolder, downloads compose.yaml, update.sh and the settings template, creates
-# the data folder, asks for the settings and writes them to .env. Run it in a
-# terminal on the server, with Docker installed:
+# subfolder, downloads compose.yaml, update.sh, backup.sh, restore.sh and the
+# settings template, creates the data folder, asks for the settings and writes
+# them to .env. Run it in a terminal on the server, with Docker installed:
 #
 #   curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/install.sh
 #   sh install.sh
@@ -92,6 +92,19 @@ else
   rm -f update.sh.new
   echo "update.sh could not be downloaded. To fetch it later, run in $(pwd):" >&2
   echo "  curl -fsSLO $source_url/update.sh" >&2
+fi
+for helper in backup.sh restore.sh; do
+  if curl -fsSL -o "$helper.new" "$source_url/$helper" 2>/dev/null; then
+    mv "$helper.new" "$helper"
+    chmod +x "$helper"
+  else
+    rm -f "$helper.new"
+    echo "$helper could not be downloaded. To fetch it later, run in $(pwd):" >&2
+    echo "  curl -fsSLO $source_url/$helper" >&2
+  fi
+done
+if [ -f backup.sh ] && [ -f restore.sh ]; then
+  echo "Downloading backup.sh and restore.sh, which back up and restore the data"
 fi
 
 if [ -f .env ]; then
@@ -183,6 +196,9 @@ case "$start" in
       echo "Then open $address and register: the first account becomes the administrator."
       if [ -f update.sh ]; then
         echo "To update Boardcraft later, run in $(pwd):  sh update.sh"
+      fi
+      if [ -f backup.sh ]; then
+        echo "To back up its data, run there:  sh backup.sh"
       fi
     else
       echo

@@ -81,11 +81,14 @@ jobs:
         run: |
           shellcheck scripts/sync-issue-status.sh scripts/sync-issue-status.test.sh
           shellcheck scripts/release-notes.sh scripts/release-notes.test.sh
-          shellcheck -s sh deploy/install.sh deploy/update.sh scripts/update-test.sh
+          shellcheck -s sh deploy/install.sh deploy/update.sh deploy/backup.sh deploy/restore.sh \
+            scripts/update-test.sh scripts/backup-test.sh
       - name: Test the issue status script
         run: scripts/sync-issue-status.test.sh
       - name: Test the setup and update scripts
         run: scripts/update-test.sh
+      - name: Test the backup and restore scripts
+        run: scripts/backup-test.sh
       - name: Test the release notes script
         run: scripts/release-notes.test.sh
       # No images are published for a version tag without notes.
