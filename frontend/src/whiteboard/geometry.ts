@@ -11,8 +11,8 @@ import {
   TEXT_SIZES,
   type BoardElement,
   type AttachableElement,
-  type BoxElement,
   type LineElement,
+  type TextBoxElement,
   type LineEnd,
   type Side,
 } from './model'
@@ -48,7 +48,7 @@ export interface TextLayout {
 }
 
 /** Round shapes leave less room for text than their bounds suggest: this share of each side. */
-function textShare(element: BoxElement): number {
+function textShare(element: TextBoxElement): number {
   if (element.type !== 'shape') {
     return 1
   }
@@ -59,7 +59,7 @@ function textShare(element: BoxElement): number {
       : 1
 }
 
-function textArea(element: BoxElement): Box {
+function textArea(element: TextBoxElement): Box {
   const { x, y, w } = element.data
   if (element.type === 'text') {
     return { x, y, w, h: 0 }
@@ -76,7 +76,7 @@ function textArea(element: BoxElement): Box {
   }
 }
 
-export function textLayout(element: BoxElement): TextLayout {
+export function textLayout(element: TextBoxElement): TextLayout {
   const fontSize =
     element.type === 'text' ? TEXT_SIZES[element.data.size] : ELEMENT_FONT_SIZE
   const box = textArea(element)
@@ -108,6 +108,7 @@ export function boundsOf(element: BoardElement, scene: Scene): Box {
   switch (element.type) {
     case 'note':
     case 'shape':
+    case 'icon':
     case 'image':
       return {
         x: element.data.x,
@@ -608,6 +609,7 @@ export function hits(
     case 'note':
     case 'shape':
     case 'text':
+    case 'icon':
     case 'image':
       return contains(boundsOf(element, scene), point, tolerance / 2)
     case 'pen': {
@@ -665,6 +667,7 @@ export function moved<T extends BoardElement>(
     case 'note':
     case 'shape':
     case 'text':
+    case 'icon':
     case 'image':
       return {
         ...element,
@@ -773,6 +776,37 @@ export function resized<T extends BoardElement>(
           w: Math.max(neat(element.data.w * scaleX), MIN_SIZE * 2),
         },
       }
+    case 'icon': {
+      // Always square. Alone it follows the larger factor, so that a side
+      // handle works too; among others it keeps its centre in its place in the
+      // selection and follows the smaller factor.
+      const { x, y, w } = element.data
+      const alone =
+        Math.abs(from.x - x) < 0.01 &&
+        Math.abs(from.y - y) < 0.01 &&
+        Math.abs(from.w - w) < 0.01 &&
+        Math.abs(from.h - element.data.h) < 0.01
+      if (alone) {
+        const side = Math.max(neat(w * Math.max(scaleX, scaleY)), MIN_SIZE)
+        return {
+          ...element,
+          data: { ...element.data, x: mapX(x), y: mapY(y), w: side, h: side },
+        }
+      }
+      const side = Math.max(neat(w * Math.min(scaleX, scaleY)), MIN_SIZE)
+      const centerX = to.x + (x + w / 2 - from.x) * scaleX
+      const centerY = to.y + (y + element.data.h / 2 - from.y) * scaleY
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: neat(centerX - side / 2),
+          y: neat(centerY - side / 2),
+          w: side,
+          h: side,
+        },
+      }
+    }
     case 'pen':
       return {
         ...element,

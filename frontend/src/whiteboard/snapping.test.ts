@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { line, note, pen, shape, text } from '@/test/elements'
+import { icon, line, note, pen, shape, text } from '@/test/elements'
 
 import type { Box } from './geometry'
 import type { BoardElement } from './model'
@@ -45,6 +45,19 @@ describe('targets to snap to', () => {
     )
     expect(targets).toHaveLength(4)
     expect(targets[0]).toMatchObject({ xs: [0, 50, 100], ys: [0, 30, 60] })
+  })
+})
+
+describe('an icon', () => {
+  it('is a target by its box, and a box catches on it', () => {
+    const targets = targetsOf(icon('i', { x: 300, y: 100, w: 48, h: 48 }))
+    expect(targets[0]).toMatchObject({
+      xs: [300, 324, 348],
+      ys: [100, 124, 148],
+    })
+    expect(
+      snapBox({ x: 0, y: 104, w: 100, h: 50 }, WHOLE, targets, ELEMENTS).box,
+    ).toEqual({ x: 0, y: 100, w: 100, h: 50 })
   })
 })
 

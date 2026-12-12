@@ -52,6 +52,22 @@ export const SHAPE_COLORS = {
 } as const
 export type ShapeColor = keyof typeof SHAPE_COLORS
 
+/**
+ * The colour an icon of each colour name is drawn in. The seven ink colours are
+ * those of a line; the others the outline of a shape, darkened where needed to
+ * stand out against the white board (3:1); white is white, for dark shapes.
+ */
+export const ICON_COLORS: Record<ShapeColor, string> = Object.fromEntries(
+  (Object.keys(SHAPE_COLORS) as ShapeColor[]).map((color) => [
+    color,
+    color === 'white'
+      ? '#ffffff'
+      : Object.hasOwn(INK_COLORS, color)
+        ? INK_COLORS[color as InkColor].stroke
+        : standingOut(SHAPE_COLORS[color].stroke, '#ffffff', 3),
+  ]),
+) as Record<ShapeColor, string>
+
 /** What the palette of shapes lies on: white, or nearly so behind glass. */
 const PALETTE_BACKGROUND = '#ffffff'
 /** The pale edge of the field without fill. */
@@ -151,6 +167,17 @@ export interface TextData {
   color: InkColor
   size: TextSize
   text: string
+}
+
+/** A Material Design Icon, always square. */
+export interface IconData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** The name of the icon in the set, such as `lightbulb-outline`. */
+  icon: string
+  color: ShapeColor
 }
 
 export interface PenData {
@@ -253,6 +280,7 @@ export type ShapeElement = Common & { type: 'shape'; data: ShapeData }
 export type TextElement = Common & { type: 'text'; data: TextData }
 export type PenElement = Common & { type: 'pen'; data: PenData }
 export type LineElement = Common & { type: 'line'; data: LineData }
+export type IconElement = Common & { type: 'icon'; data: IconData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type BoardElement =
   | NoteElement
@@ -260,13 +288,14 @@ export type BoardElement =
   | TextElement
   | PenElement
   | LineElement
+  | IconElement
   | ImageElement
 export type ElementType = BoardElement['type']
 
-/** Elements that carry text and that a line can be attached to. */
-export type BoxElement = NoteElement | ShapeElement | TextElement
+/** Elements that carry text. */
+export type TextBoxElement = NoteElement | ShapeElement | TextElement
 
-export function isBox(element: BoardElement): element is BoxElement {
+export function hasText(element: BoardElement): element is TextBoxElement {
   return (
     element.type === 'note' ||
     element.type === 'shape' ||
@@ -274,7 +303,24 @@ export function isBox(element: BoardElement): element is BoxElement {
   )
 }
 
-/** Elements that lines attach and dock to: those with text, and images. */
+/**
+ * Elements that are square and carry no text. Today these are icons; emoji
+ * (#67) are meant to join them.
+ */
+export type GlyphElement = IconElement
+
+export function isGlyph(element: BoardElement): element is GlyphElement {
+  return element.type === 'icon'
+}
+
+/** Elements with four sides, each with a docking point, that a line can be attached to. */
+export type BoxElement = TextBoxElement | GlyphElement
+
+export function isBox(element: BoardElement): element is BoxElement {
+  return hasText(element) || isGlyph(element)
+}
+
+/** Elements that lines attach and dock to: boxes (with text, and icons), and images. */
 export type AttachableElement = BoxElement | ImageElement
 
 export function isAttachable(
@@ -292,6 +338,8 @@ export const SHAPE_SIZE: Record<ShapeKind, { w: number; h: number }> = {
   diamond: { w: 152, h: 152 },
 }
 export const TEXT_WIDTH = 260
+/** The side of a new icon. */
+export const ICON_SIZE = 48
 export const STROKE_WIDTH = 3
 
 /** The widths the pen can draw in. Medium is the width strokes always had. */
@@ -328,7 +376,7 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 export function colorsFor(type: ElementType): readonly string[] {
   return type === 'note'
     ? Object.keys(NOTE_COLORS)
-    : type === 'shape'
+    : type === 'shape' || type === 'icon'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image'
         ? []

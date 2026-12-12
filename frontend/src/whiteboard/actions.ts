@@ -16,7 +16,9 @@ import {
   type Point,
 } from './geometry'
 import {
+  hasText,
   isAttachable,
+  ICON_SIZE,
   NOTE_SIZE,
   OPPOSITE,
   SHAPE_SIZE,
@@ -29,6 +31,7 @@ import {
   type BoardElement,
   type BoxElement,
   type FillOpacity,
+  type IconElement,
   type InkColor,
   type LineElement,
   type LineRoute,
@@ -109,6 +112,44 @@ export function newShape(
       text: '',
     },
   }
+}
+
+export function newIcon(
+  center: Point,
+  icon: string,
+  color: ShapeColor,
+  z: number,
+  snap?: PlaceSnap,
+): IconElement {
+  const corner = cornerAt(
+    { x: center.x - ICON_SIZE / 2, y: center.y - ICON_SIZE / 2 },
+    snap,
+  )
+  return {
+    id: newId(),
+    type: 'icon',
+    z,
+    version: 0,
+    data: { ...corner, w: ICON_SIZE, h: ICON_SIZE, icon, color },
+  }
+}
+
+/** Puts the icon chosen in the picker on the board, in the picker's colour, and selects it. */
+export function placeIcon(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+): boolean {
+  const name = store.iconName
+  if (!store.canEdit || name === null) {
+    return false
+  }
+  const icon = newIcon(center, name, store.iconChoice.color, store.top(), snap)
+  store.run(() => store.set(icon))
+  store.usedIcon(name)
+  store.select([icon.id])
+  store.setTool('select')
+  return true
 }
 
 export function newText(at: Point, z: number, snap?: PlaceSnap): TextElement {
@@ -207,7 +248,9 @@ export function blankCopy<T extends BoxElement>(element: T, z: number): T {
     id: newId(),
     z,
     version: 0,
-    data: { ...element.data, text: '' },
+    data: hasText(element)
+      ? { ...element.data, text: '' }
+      : { ...element.data },
   }
 }
 
@@ -312,8 +355,16 @@ export function connectedCopy(
       to: { x: end.x, y: end.y, element: copy.id, side: opposite },
     },
   }
-  store.startEditing(copy.id, copy, [arrow.id])
-  store.set(arrow)
+  if (hasText(copy)) {
+    store.startEditing(copy.id, copy, [arrow.id])
+    store.set(arrow)
+  } else {
+    // Nothing to type: the copy and its arrow are the whole step.
+    store.run(() => {
+      store.set(copy)
+      store.set(arrow)
+    })
+  }
   store.select([copy.id])
   store.setTool('select')
 }
@@ -597,7 +648,10 @@ export function changeSelection(
   })
 }
 
-export function colorSelection(store: BoardStore, color: NoteColor | InkColor) {
+export function colorSelection(
+  store: BoardStore,
+  color: NoteColor | InkColor | ShapeColor,
+) {
   changeSelection(store, (element) => withColor(element, color))
 }
 

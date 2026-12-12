@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useRef,
   useState,
   type KeyboardEvent,
@@ -18,15 +20,15 @@ import {
   mdiRectangleOutline,
   mdiRhombusOutline,
   mdiShapeOutline,
+  mdiStarFourPointsOutline,
 } from '@mdi/js'
-
-import { createPortal } from 'react-dom'
 
 import { Icon } from '@/components/Icon'
 import { cn } from '@/lib/utils'
 
 import { gridPlacement, placeNote, placeShape } from './actions'
 import { useBoard } from './BoardContext'
+import { Choice, Flyout } from './Flyout'
 import { IconButton, Island, IslandDivider } from './Island'
 import {
   COLOR_NAMES,
@@ -67,7 +69,11 @@ const TOOLS: readonly {
   { tool: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
   { tool: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
   { tool: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
+  { tool: 'icon', name: 'Icon', shortcut: 'I', icon: mdiStarFourPointsOutline },
 ]
+
+/** The picker and its list of icons are loaded when the icon tool is chosen first. */
+const IconPicker = lazy(() => import('./IconPicker'))
 
 const SHAPE_ICONS: Record<ShapeKind, string> = {
   rectangle: mdiRectangleOutline,
@@ -81,13 +87,6 @@ const PLACE: Record<Edge, string> = {
   top: 'top-[4.25rem] left-1/2 -translate-x-1/2',
   left: 'top-1/2 left-3 -translate-y-1/2',
   right: 'top-1/2 right-3 -translate-y-1/2',
-}
-
-const FLYOUT_PLACE: Record<Edge, string> = {
-  bottom: 'bottom-full left-1/2 mb-2 -translate-x-1/2',
-  top: 'top-full left-1/2 mt-2 -translate-x-1/2',
-  left: 'top-1/2 left-full ml-2 -translate-y-1/2 flex-col',
-  right: 'top-1/2 right-full mr-2 -translate-y-1/2 flex-col',
 }
 
 /**
@@ -287,6 +286,29 @@ export function Toolbar({
           ))}
         </Flyout>
       )}
+      {store.tool === 'icon' && drag === null && (
+        <Suspense
+          fallback={
+            <Flyout edge={edge} label="Icon">
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                Loading icons…
+              </p>
+            </Flyout>
+          }
+        >
+          <IconPicker
+            edge={edge}
+            onClose={() => {
+              store.setTool('select')
+              document
+                .querySelector<HTMLElement>(
+                  '[role="toolbar"] [aria-keyshortcuts="I"]',
+                )
+                ?.focus()
+            }}
+          />
+        </Suspense>
+      )}
       {store.tool === 'pen' && drag === null && (
         <Flyout
           edge={edge}
@@ -348,121 +370,5 @@ export function Toolbar({
         </Flyout>
       )}
     </Island>
-  )
-}
-
-/** The small surface next to the toolbar with what a tool has to choose from. */
-function Flyout({
-  edge,
-  label,
-  className,
-  children,
-}: {
-  edge: Edge
-  label: string
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      data-slot="flyout"
-      className={cn(
-        'surface surface-raised absolute flex gap-0.5 p-1',
-        FLYOUT_PLACE[edge],
-        className,
-      )}
-    >
-      {children}
-    </div>
-  )
-}
-
-/**
- * One choice in a flyout. Activating it chooses it for the next element;
- * where there is something to place, dragging it onto the board places the
- * element where it is let go.
- */
-function Choice({
-  name,
-  chosen,
-  onChoose,
-  onDrop,
-  ghost,
-  children,
-}: {
-  name: string
-  chosen: boolean
-  onChoose: () => void
-  /** Without it, the choice cannot be dragged. */
-  onDrop?: (point: { x: number; y: number }) => void
-  /** What follows the pointer while dragging. */
-  ghost?: React.ReactNode
-  children: React.ReactNode
-}) {
-  const start = useRef<{ x: number; y: number } | null>(null)
-  const [dragged, setDragged] = useState<{ x: number; y: number } | null>(null)
-
-  function onPointerUp(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (dragged !== null) {
-      const under = document.elementFromPoint(event.clientX, event.clientY)
-      // Let go over the toolbar or another island, the drag is given up.
-      if (under?.closest('[data-island]') == null) {
-        onDrop?.({ x: event.clientX, y: event.clientY })
-      }
-    }
-    start.current = null
-    setDragged(null)
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        aria-label={name}
-        aria-pressed={chosen}
-        title={name}
-        className="pressable flex size-9 touch-none items-center justify-center rounded-md outline-none hover:bg-accent focus-ring aria-pressed:bg-accent aria-pressed:shadow-[inset_0_0_0_2px_var(--primary)]"
-        onClick={onChoose}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId)
-          start.current = { x: event.clientX, y: event.clientY }
-        }}
-        onPointerMove={(event) => {
-          if (
-            onDrop !== undefined &&
-            start.current !== null &&
-            (dragged !== null ||
-              Math.hypot(
-                event.clientX - start.current.x,
-                event.clientY - start.current.y,
-              ) > 6)
-          ) {
-            setDragged({ x: event.clientX, y: event.clientY })
-          }
-        }}
-        onPointerUp={onPointerUp}
-        onPointerCancel={() => {
-          start.current = null
-          setDragged(null)
-        }}
-      >
-        {children}
-      </button>
-      {dragged !== null &&
-        // On the page itself: inside a surface, "fixed" would mean fixed to the surface.
-        createPortal(
-          <span
-            aria-hidden="true"
-            data-slot="drag-ghost"
-            className="pointer-events-none fixed top-0 left-0 z-50 -translate-1/2 opacity-80"
-            style={{ transform: `translate(${dragged.x}px, ${dragged.y}px)` }}
-          >
-            {ghost}
-          </span>,
-          document.body,
-        )}
-    </>
   )
 }
