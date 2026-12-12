@@ -162,6 +162,132 @@ describe('changes', () => {
   })
 })
 
+describe('a gesture', () => {
+  it('is passed on as moves and stored once when it ends', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const socket = server.last
+    const grace = join('Grace')
+    ada.store.begin()
+    for (let x = 1; x <= 20; x++) {
+      ada.store.set(note('a', { x }))
+      vi.advanceTimersByTime(50)
+    }
+    expect(socket.sentOf('put')).toHaveLength(0)
+    expect(socket.sentOf('move').length).toBeGreaterThanOrEqual(19)
+    expect(socket.sentOf('move').at(-1)?.elements).toEqual([
+      { id: 'a', type: 'note', z: 1, data: note('a', { x: 20 }).data },
+    ])
+    // Grace sees the drag, at the version that is stored.
+    expect(grace.store.get('a')).toMatchObject({ version: 1, data: { x: 20 } })
+    expect(server.live()[0]).toMatchObject({ version: 1, data: { x: 0 } })
+    expect(ada.sync.settled).toBe(false)
+
+    ada.store.set(note('a', { x: 30 }))
+    ada.store.commit()
+    expect(socket.sentOf('put')).toHaveLength(1)
+    expect(server.live()[0]).toMatchObject({ version: 2, data: { x: 30 } })
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(ada.sync.settled).toBe(true)
+  })
+
+  it('that goes on is stored every two seconds, also while it holds still', () => {
+    server.has(note('a'))
+    const { store } = join()
+    const socket = server.last
+    store.begin()
+    for (let x = 1; x <= 50; x++) {
+      store.set(note('a', { x }))
+      vi.advanceTimersByTime(50)
+    }
+    // 2.5 seconds of dragging: stored once in between.
+    expect(socket.sentOf('put')).toHaveLength(1)
+    store.set(note('a', { x: 99 }))
+    vi.advanceTimersByTime(50)
+    vi.advanceTimersByTime(3_000)
+    expect(socket.sentOf('put')).toHaveLength(2)
+    expect(server.live()[0]).toMatchObject({ data: { x: 99 } })
+    store.commit()
+    expect(socket.sentOf('put')).toHaveLength(2)
+  })
+
+  it('stores what it creates at once and moves it afterwards', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const socket = server.last
+    const grace = join('Grace')
+    ada.store.begin()
+    ada.store.set({ ...note('b', { x: 10 }), version: 0 })
+    ada.store.set({ ...note('c', { x: 20 }), version: 0 })
+    vi.advanceTimersByTime(0)
+    expect(socket.sentOf('put')).toHaveLength(1)
+    expect(socket.sentOf('put')[0].elements).toHaveLength(2)
+    expect(grace.store.get('b')).toMatchObject({ data: { x: 10 } })
+    ada.store.set(note('b', { x: 15 }))
+    vi.advanceTimersByTime(50)
+    expect(socket.sentOf('move')).toHaveLength(1)
+    expect(grace.store.get('b')).toMatchObject({ data: { x: 15 } })
+    // Taking the gesture back deletes them for everybody.
+    ada.store.cancel()
+    expect(grace.store.get('b')).toBeUndefined()
+    expect(grace.store.get('c')).toBeUndefined()
+    expect(server.live()).toHaveLength(1)
+  })
+
+  it('taken back puts everything back for everybody', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.begin()
+    ada.store.set(note('a', { x: 40 }))
+    vi.advanceTimersByTime(50)
+    expect(grace.store.get('a')?.data).toMatchObject({ x: 40 })
+    ada.store.cancel()
+    expect(grace.store.get('a')?.data).toMatchObject({ x: 0 })
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+  })
+
+  it('of somebody who leaves before it is stored leaves the stored board behind', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    ada.store.begin()
+    ada.store.set(note('a', { x: 40 }))
+    vi.advanceTimersByTime(50)
+    expect(grace.store.get('a')?.data).toMatchObject({ x: 40 })
+    // Ada's tab is closed without a word.
+    server.drop(server.sockets[0])
+    expect(grace.store.get('a')).toMatchObject({ version: 1, data: { x: 0 } })
+  })
+
+  it("does not disturb one's own gesture or own change on its way", () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    const grace = join('Grace')
+    grace.store.begin()
+    grace.store.set(note('a', { x: 7 }))
+    ada.store.begin()
+    ada.store.set(note('a', { x: 40 }))
+    vi.advanceTimersByTime(50)
+    expect(grace.store.get('a')?.data).toMatchObject({ x: 7 })
+    grace.store.commit()
+    ada.store.commit()
+    expect(picture(ada.store)).toEqual(picture(grace.store))
+    expect(grace.store.get('a')?.data).toMatchObject({ x: 40 })
+  })
+
+  it('of a viewer sends nothing', () => {
+    server.has(note('a'))
+    server.role = 'viewer'
+    const { store } = join()
+    store.begin()
+    store.set(note('a', { x: 5 }))
+    vi.advanceTimersByTime(50)
+    store.commit()
+    expect(server.last.sentOf('move')).toHaveLength(0)
+  })
+})
+
 describe('two people at the same element', () => {
   it('the one who writes last wins, and both see the same', () => {
     server.has(note('a'))
