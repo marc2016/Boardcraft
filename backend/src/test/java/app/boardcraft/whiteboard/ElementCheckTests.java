@@ -350,6 +350,37 @@ class ElementCheckTests {
         refused("image", "{'x':1,'y':2,'w':0,'h':240,'image':'" + ID + "','name':'photo.png'}");
     }
 
+    @Test
+    void acceptsAToDoListAndDropsUnknownFields() {
+        String entry = UUID.randomUUID().toString();
+        Incoming todo = check("todo", "{'x':5,'y':6,'w':240,'h':99,'color':'green','title':'Plan','hideDone':true,"
+                + "'extra':1,'entries':[{'id':'" + entry + "','text':'Book room','done':true,'owner':'x'}]}");
+
+        assertThat(todo.data().toString()).isEqualTo("{\"x\":5.0,\"y\":6.0,\"w\":240.0,\"color\":\"green\","
+                + "\"title\":\"Plan\",\"hideDone\":true,\"entries\":[{\"id\":\"" + entry
+                + "\",\"text\":\"Book room\",\"done\":true}]}");
+        assertThat(check("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[]}").data().get("title").stringValue())
+            .isEmpty();
+    }
+
+    @Test
+    void refusesToDoListsBeyondTheirLimits() {
+        String id = UUID.randomUUID().toString();
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'ink','entries':[]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow'}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','title':'" + "x".repeat(201) + "','entries':[]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[{'id':'" + id + "','text':'"
+                + "x".repeat(1_001) + "','done':false}]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[{'id':'" + id + "','text':'a','done':false},"
+                + "{'id':'" + id + "','text':'b','done':false}]}");
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[{'id':'nope','text':'a','done':false}]}");
+        StringBuilder many = new StringBuilder();
+        for (int i = 0; i <= ElementCheck.MAX_TODO_ENTRIES; i++) {
+            many.append(i == 0 ? "" : ",").append("{'id':'").append(UUID.randomUUID()).append("','text':'','done':false}");
+        }
+        refused("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[" + many + "]}");
+    }
+
     private static Incoming check(String type, String data) {
         return ElementCheck.check(element(type, data));
     }

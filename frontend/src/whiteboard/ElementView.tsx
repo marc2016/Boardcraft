@@ -32,9 +32,136 @@ import {
   type ImageElement,
   type NoteElement,
   type TextBoxElement,
+  type TodoElement,
 } from './model'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
+import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
+
+/** The colour of done entries and of the progress: dark enough to read on every note colour. */
+const TODO_MUTED = '#4b5563'
+
+/**
+ * A to-do list: a card in its note colour, a header with the title and the
+ * progress, and a row per entry with its box. Done entries are struck
+ * through. While it is being written, fields show the title and the entries
+ * in their place and only the card and the boxes are drawn.
+ */
+function TodoBody({
+  element,
+  hideText,
+}: {
+  element: TodoElement
+  hideText: boolean
+}) {
+  const { x, y, w, color } = element.data
+  const layout = todoLayout(element.data)
+  const { fontSize, lineHeight } = layout
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={layout.h}
+        rx={5}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={layout.h}
+        rx={5}
+        fill={NOTE_COLORS[color]}
+      />
+      {!hideText && (
+        <text
+          fontFamily={FONT_FAMILY}
+          fontSize={fontSize}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {layout.title.map((line, index) => (
+            <tspan
+              key={index}
+              x={layout.titleX}
+              y={layout.titleY + index * lineHeight + fontSize * BASELINE}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      )}
+      {!hideText && layout.progress !== '' && (
+        <text
+          data-slot="todo-progress"
+          x={layout.progressX}
+          y={
+            layout.titleY +
+            (lineHeight - TODO_PROGRESS_SIZE * LINE_HEIGHT) / 2 +
+            TODO_PROGRESS_SIZE * BASELINE
+          }
+          fontFamily={FONT_FAMILY}
+          fontSize={TODO_PROGRESS_SIZE}
+          fill={TODO_MUTED}
+          textAnchor="end"
+        >
+          {layout.progress}
+        </text>
+      )}
+      {layout.rows.map((row) => (
+        <g
+          key={row.entry.id}
+          data-entry={row.entry.id}
+          data-done={row.entry.done ? '' : undefined}
+        >
+          <rect
+            x={row.box.x}
+            y={row.box.y}
+            width={row.box.w}
+            height={row.box.h}
+            rx={3}
+            fill={row.entry.done ? TEXT_COLOR : '#ffffff'}
+            stroke={TEXT_COLOR}
+            strokeWidth={1.5}
+          />
+          {row.entry.done && (
+            <path
+              d={`M${row.box.x + 3.5} ${row.box.y + 8.5}l3 3l6 -6.5`}
+              fill="none"
+              stroke="#ffffff"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          )}
+          {!hideText && (
+            <text
+              fontFamily={FONT_FAMILY}
+              fontSize={fontSize}
+              fill={row.entry.done ? TODO_MUTED : TEXT_COLOR}
+              textDecoration={row.entry.done ? 'line-through' : undefined}
+              style={{ whiteSpace: 'pre' }}
+            >
+              {row.lines.map((line, index) => (
+                <tspan
+                  key={index}
+                  x={row.textX}
+                  y={row.textY + index * lineHeight + fontSize * BASELINE}
+                >
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          )}
+        </g>
+      ))}
+    </>
+  )
+}
 
 /** Where the baseline of the app's typeface lies below the top of a line, in font sizes. */
 const BASELINE = 1.01
@@ -338,6 +465,12 @@ export const ElementView = memo(function ElementView({
         >
           <Box element={element} hideText={hideText} />
           {ink}
+        </g>
+      )
+    case 'todo':
+      return (
+        <g data-element={element.id} data-type="todo">
+          <TodoBody element={element} hideText={hideText} />
         </g>
       )
     case 'icon':

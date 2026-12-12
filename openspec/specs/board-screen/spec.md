@@ -44,7 +44,7 @@ The island at the top right SHALL show who is on the board and a "Share" button 
 - **THEN** the island shows "Reconnecting…" until it is back
 
 ### Requirement: Toolbar
-One floating toolbar SHALL offer the tools select, move the view, sticky note, shape, text, pen, arrow, emoji and icons, and timer, each with an icon, a name and a key. It lies at the bottom centre, and the user SHALL be able to drag it to another edge of the window, where it snaps into place; the choice is kept on the device. Viewers get select and move the view only.
+One floating toolbar SHALL offer the tools select, move the view, sticky note, shape, text, pen, arrow, emoji and icons, timer, and to-do list, each with an icon, a name and a key. It lies at the bottom centre, and the user SHALL be able to drag it to another edge of the window, where it snaps into place; the choice is kept on the device. Viewers get select and move the view only.
 
 #### Scenario: Choosing a tool
 - **WHEN** a user activates a tool or presses its key

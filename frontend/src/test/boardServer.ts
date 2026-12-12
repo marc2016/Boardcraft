@@ -6,10 +6,12 @@ import type {
   BoardElement,
   Reactor,
   TimerData,
+  TodoData,
 } from '@/whiteboard/model'
 import type { BoardTimer, Person } from '@/whiteboard/store'
 import type { ElementTimer } from '@/timer/elementTimer'
 import type { SocketLike } from '@/whiteboard/sync'
+import { applyTodoOp, type TodoOp } from '@/whiteboard/todo'
 
 import { ADA } from './server'
 
@@ -533,7 +535,25 @@ export class FakeBoardServer {
                 this.reactions.set(element.id, new Map(original))
               }
             }
-            const next = { ...rest, version: (stored?.version ?? 0) + 1 }
+            // A list that is there keeps its entries, as on the real server.
+            const kept =
+              rest.type === 'todo' &&
+              stored !== undefined &&
+              !stored.deleted &&
+              stored.type === 'todo' &&
+              !restore
+                ? {
+                    ...rest,
+                    data: {
+                      ...rest.data,
+                      entries: (stored.data as TodoData).entries,
+                    },
+                  }
+                : rest
+            const next = {
+              ...kept,
+              version: (stored?.version ?? 0) + 1,
+            } as Stored
             this.elements.set(element.id, next)
             changed.push(next)
             // A new mode or set time resets a timer that runs, as on the real server.
@@ -624,6 +644,51 @@ export class FakeBoardServer {
         const reactions = [{ element, emoji, people: known.get(emoji) }]
         this.broadcast({ type: 'reactions', by, reactions }, from)
         this.send(from, { type: 'reactions', by, seq: message.seq, reactions })
+        break
+      }
+      case 'todo': {
+        if (from.role === 'viewer') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
+          return
+        }
+        const stored = this.elements.get(message.element as string)
+        if (stored === undefined || stored.deleted || stored.type !== 'todo') {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [],
+          })
+          return
+        }
+        const before = (stored.data as TodoData).entries
+        const entries = applyTodoOp(before, message.op as TodoOp)
+        if (entries === before) {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [stored],
+          })
+          return
+        }
+        const next = {
+          ...stored,
+          data: { ...stored.data, entries: [...entries] },
+          version: stored.version + 1,
+        }
+        this.elements.set(stored.id, next)
+        this.broadcast({ type: 'elements', by, elements: [next] }, from)
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: [next],
+        })
         break
       }
       case 'cursor':

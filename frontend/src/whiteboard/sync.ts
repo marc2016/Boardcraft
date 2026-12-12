@@ -21,6 +21,7 @@ import {
 } from './model'
 import type { BoardStore, BoardTimer, ChangeListener, Person } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
+import type { TodoOp } from './todo'
 
 /** The part of a WebSocket that is used, so that tests can stand in for it. */
 export interface SocketLike {
@@ -111,6 +112,8 @@ function reactionKey(element: string, emoji: string): string {
 }
 
 const SEND_EVERY = 50
+/** How often typing into an entry of a list goes out. */
+const SEND_TYPED_EVERY = 300
 const PING_EVERY = 25_000
 const RETRY_AFTER = [500, 1_000, 2_000, 4_000, 8_000]
 /** A message stays well below what the server accepts. */
@@ -163,6 +166,9 @@ export class BoardSync implements ChangeListener {
   private pending = new Map<string, number>()
   /** The person's own reactions that are on their way: whether given, and how many messages. */
   private pendingReactions = new Map<string, { on: boolean; count: number }>()
+  /** Text typed into entries of lists and not sent yet, by list and entry. */
+  private typed = new Map<string, { element: string; op: TodoOp }>()
+  private typedTimer: ReturnType<typeof setTimeout> | undefined
   /** Elements changed here and not sent yet; the value says whether to restore. */
   private dirty = new Map<string, boolean>()
   private sendTimer: ReturnType<typeof setTimeout> | undefined
@@ -194,8 +200,10 @@ export class BoardSync implements ChangeListener {
 
   stop() {
     this.stopped = true
+    this.flushTyped()
     this.flush()
     clearTimeout(this.sendTimer)
+    clearTimeout(this.typedTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.cursorTimer)
     clearInterval(this.pingTimer)
@@ -208,7 +216,9 @@ export class BoardSync implements ChangeListener {
 
   /** Whether everything the person did has reached the server. */
   get settled(): boolean {
-    return this.outbox.length === 0 && this.dirty.size === 0
+    return (
+      this.outbox.length === 0 && this.dirty.size === 0 && this.typed.size === 0
+    )
   }
 
   /** Calls back whenever `settled` may have changed; returns the unsubscribe. */
@@ -264,6 +274,39 @@ export class BoardSync implements ChangeListener {
     this.enqueue({ type: 'react', element, emoji, on }, [], [], key)
   }
 
+  /**
+   * One entry of a to-do list changed. What waits for its turn goes first, so
+   * that a change of an entry never overtakes the list. The list counts as
+   * changed here until the echo comes, so that others' versions wait for it.
+   */
+  changedTodo(element: string, op: TodoOp) {
+    if (op.op === 'text') {
+      // Typing goes out a little later, with the text it has by then.
+      this.typed.set(`${element} ${op.entry}`, { element, op })
+      this.typedTimer ??= setTimeout(() => this.flushTyped(), SEND_TYPED_EVERY)
+      this.reportSettled()
+      return
+    }
+    this.flushTyped()
+    this.flush()
+    this.enqueue({ type: 'todo', element, op }, [element], [])
+    this.reportSettled()
+  }
+
+  /** Sends what was typed into entries of lists. Every other change of entries waits behind it. */
+  private flushTyped() {
+    clearTimeout(this.typedTimer)
+    this.typedTimer = undefined
+    if (this.typed.size === 0) {
+      return
+    }
+    this.flush()
+    for (const { element, op } of this.typed.values()) {
+      this.enqueue({ type: 'todo', element, op }, [element], [])
+    }
+    this.typed.clear()
+  }
+
   // ---- What the person does -------------------------------------------------------
 
   changed(id: string, restore: boolean) {
@@ -273,6 +316,7 @@ export class BoardSync implements ChangeListener {
   }
 
   committed() {
+    this.flushTyped()
     this.flush()
   }
 
@@ -412,7 +456,11 @@ export class BoardSync implements ChangeListener {
   }
 
   private isMine(id: string): boolean {
-    return this.pending.has(id) || this.dirty.has(id)
+    return (
+      this.pending.has(id) ||
+      this.dirty.has(id) ||
+      [...this.typed.values()].some((typed) => typed.element === id)
+    )
   }
 
   // ---- The connection -------------------------------------------------------------
@@ -483,7 +531,11 @@ export class BoardSync implements ChangeListener {
       case 'init': {
         const keep = new Set<string>()
         const deletedHere = new Set<string>()
-        for (const id of [...this.pending.keys(), ...this.dirty.keys()]) {
+        for (const id of [
+          ...this.pending.keys(),
+          ...this.dirty.keys(),
+          ...[...this.typed.values()].map((typed) => typed.element),
+        ]) {
           ;(store.get(id) !== undefined ? keep : deletedHere).add(id)
         }
         for (const element of store.all()) {
@@ -548,7 +600,13 @@ export class BoardSync implements ChangeListener {
           for (const element of message.elements) {
             const mine = this.isMine(element.id)
             if (!element.deleted) {
-              store.applyRemote(fromWire(element), mine)
+              // The server's answer to one's own change of a list is how the list is,
+              // with what others did meanwhile: taken even when its version is known.
+              store.applyRemote(
+                fromWire(element),
+                mine,
+                own && !mine && element.type === 'todo',
+              )
             } else if (!(own && mine)) {
               // One's own deletion that was taken back since does not count any more.
               store.applyRemoteDeletion(element.id)

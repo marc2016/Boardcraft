@@ -145,7 +145,9 @@ test.describe('the emoji tab on a narrow screen', () => {
     page,
   }) => {
     await openBoard(page)
-    await tool(page, 'Emoji and icons').click()
+    // On a narrow screen the tool is in the menu of the tools that do not fit.
+    await tool(page, 'More tools').click()
+    await page.getByRole('menuitem', { name: 'Emoji and icons' }).click()
     await expect(option(page, 'Grinning face')).toBeVisible()
     await settled(page)
 
