@@ -274,6 +274,31 @@ describe('creating elements', () => {
     expect(canvas()).toHaveFocus()
   })
 
+  it('closes the flyout when its tool is pressed again, and opens it once more', async () => {
+    await openBoard()
+    const colours = () =>
+      screen.queryByRole('group', { name: 'Colour of the sticky note' })
+
+    await userEvent.click(tool('Sticky note'))
+    expect(colours()).toBeInTheDocument()
+    expect(tool('Sticky note')).toHaveAttribute('aria-expanded', 'true')
+
+    await userEvent.click(tool('Sticky note'))
+    expect(colours()).not.toBeInTheDocument()
+    expect(tool('Sticky note')).toHaveAttribute('aria-pressed', 'true')
+    expect(tool('Sticky note')).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(tool('Sticky note'))
+    expect(colours()).toBeInTheDocument()
+
+    await userEvent.click(tool('Sticky note'))
+    await userEvent.click(tool('Pen'))
+    await userEvent.click(tool('Pen'))
+    expect(screen.queryByRole('group', { name: 'Pen' })).not.toBeInTheDocument()
+    key('n')
+    expect(colours()).toBeInTheDocument()
+  })
+
   it('places a note where a colour is dragged from the flyout', async () => {
     withoutSnapping()
     await openBoard()
