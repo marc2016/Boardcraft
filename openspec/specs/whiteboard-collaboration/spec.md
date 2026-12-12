@@ -53,7 +53,7 @@ A change that the server accepted SHALL be sent to every connection of that boar
 - **THEN** both end with "👍 2"; neither reaction is lost
 
 #### Scenario: Same element, same moment
-- **WHEN** two people change the same element at the same moment
+- **WHEN** two people change the same element at the same moment, other than its text
 - **THEN** both end with the state of the change that reached the server last
 
 #### Scenario: Own gesture is not disturbed
@@ -259,3 +259,22 @@ A person on a board SHALL be able to follow the view of another person on it fro
 #### Scenario: The followed person is told
 - **WHEN** Ada starts following Grace
 - **THEN** a screen reader on Grace's side says "Ada Lovelace follows your view"
+
+### Requirement: Text typed at the same moment is merged
+When two people change the text of the same element at the same moment, the web app SHALL merge both changes against the text the server had before, and everybody SHALL end with the same merged text. Changes in different places SHALL both be kept; where they overlap, what both typed SHALL be kept. The caret of a person who is typing SHALL keep its place in the text when the other person's text arrives. Other properties of an element SHALL still take the change that reached the server last.
+
+#### Scenario: Typing in different places
+- **WHEN** a note reads "Plan the trip", one person types "long " before "trip" and another types "!" at the end at the same moment
+- **THEN** both end with "Plan the long trip!"
+
+#### Scenario: Typing on while the other types
+- **WHEN** two people keep typing into the same note, one at the start and one at the end
+- **THEN** no typed character is lost and both see the same text
+
+#### Scenario: Caret stays
+- **WHEN** a person types in the middle of a note and the other person's text arrives before the caret
+- **THEN** the caret moves along with the text and the next typed character lands where the person was typing
+
+#### Scenario: Moving at the same moment
+- **WHEN** two people move the same element at the same moment
+- **THEN** both end with the position of the change that reached the server last

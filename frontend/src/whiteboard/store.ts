@@ -924,6 +924,23 @@ export class BoardStore {
   }
 
   /**
+   * Puts text that was merged with what somebody else typed into an element
+   * that is being changed here. It is no step of the history; the change goes
+   * out like the person's own typing.
+   */
+  mergeText(id: string, text: string) {
+    const current = this.elements.get(id)
+    if (current === undefined || !('text' in current.data)) {
+      return
+    }
+    const next = { ...current, data: { ...current.data, text } } as BoardElement
+    this.elements.set(id, next)
+    this.ordered = null
+    this.report([{ id, before: current, after: next }], 'remote')
+    this.notify()
+  }
+
+  /**
    * An element as another person has it during a gesture, not stored yet. It
    * is shown like a stored change, keeping the version that is known, unless
    * the person has a change of their own to it under way (`mine`).
