@@ -10,6 +10,7 @@ export const ADA: Account = {
   admin: false,
   hasPassword: true,
   oidcConnected: false,
+  picture: null,
 }
 
 /** An administrator. */
@@ -20,6 +21,7 @@ export const GRACE: Account = {
   admin: true,
   hasPassword: true,
   oidcConnected: false,
+  picture: null,
 }
 
 export type Call = {

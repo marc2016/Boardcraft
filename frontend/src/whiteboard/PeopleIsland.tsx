@@ -1,5 +1,6 @@
 import { mdiAccountMultipleOutline, mdiCloudOffOutline } from '@mdi/js'
 
+import { AvatarPicture } from '@/components/AvatarPicture'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -84,6 +85,7 @@ export function PeopleIsland({
               }}
             >
               <span aria-hidden="true">{initials(person.name)}</span>
+              <AvatarPicture src={person.picture} />
               <span className="sr-only">
                 {mine ? `${person.name} (you)` : person.name}
               </span>

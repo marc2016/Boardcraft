@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
+import app.boardcraft.accounts.AccountPictures;
 import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.Toolbars;
 import app.boardcraft.boards.AccountRemoval;
@@ -74,13 +75,31 @@ class AccountController {
 
     private final Toolbars toolbars;
 
+    private final AccountPictures pictures;
+
     AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc, AccountRemoval removal,
-            Toolbars toolbars) {
+            Toolbars toolbars, AccountPictures pictures) {
+        this.pictures = pictures;
         this.accounts = accounts;
         this.passkeys = passkeys;
         this.oidc = oidc;
         this.removal = removal;
         this.toolbars = toolbars;
+    }
+
+    // ---- The profile picture -------------------------------------------------------
+
+    /** Sets the picture, already cropped to a square by the web app. */
+    @PutMapping("/picture")
+    AccountView setPicture(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request)
+            throws java.io.IOException {
+        byte[] bytes = request.getInputStream().readNBytes(AccountPictures.MAX_SIZE + 1);
+        return AccountView.of(this.pictures.save(principal.id(), bytes));
+    }
+
+    @DeleteMapping("/picture")
+    AccountView removePicture(@AuthenticationPrincipal AccountPrincipal principal) {
+        return AccountView.of(this.pictures.remove(principal.id()));
     }
 
     // ---- The toolbar of boards ----------------------------------------------------

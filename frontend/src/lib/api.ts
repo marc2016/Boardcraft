@@ -18,6 +18,8 @@ export interface Account {
   admin: boolean
   hasPassword: boolean
   oidcConnected: boolean
+  /** The address of the profile picture, or null without one. */
+  picture: string | null
 }
 
 /** Who is signed in, if anyone, and which optional parts this instance offers. */
@@ -509,6 +511,8 @@ export interface Member {
   /** Only the owner of the board learns the addresses. */
   email: string | null
   role: Role
+  /** The address of their profile picture, or null without one. */
+  picture?: string | null
 }
 
 export interface InviteLink {
@@ -669,6 +673,15 @@ export function saveToolbarLayout(layout: {
 
 export function resetToolbarLayout() {
   return request<void>('DELETE', '/api/account/toolbar')
+}
+
+/** Sets the profile picture, already cropped to a square. */
+export function setProfilePicture(picture: Blob) {
+  return request<Account>('PUT', '/api/account/picture', { raw: picture })
+}
+
+export function removeProfilePicture() {
+  return request<Account>('DELETE', '/api/account/picture')
 }
 
 export function addMember(

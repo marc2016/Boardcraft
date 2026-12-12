@@ -60,11 +60,11 @@ final class BoardViews {
     }
 
     /** The email address is left out for everybody but the owner of the board. */
-    record MemberView(String id, String name, String email, String role) {
+    record MemberView(String id, String name, String email, String role, String picture) {
 
         static MemberView of(Member member, boolean withEmail) {
             return new MemberView(member.id().toString(), member.name(), withEmail ? member.email() : null,
-                    member.role().key());
+                    member.role().key(), member.picture());
         }
     }
 
