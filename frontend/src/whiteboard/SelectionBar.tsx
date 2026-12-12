@@ -8,6 +8,8 @@ import {
   mdiEyeOffOutline,
   mdiEyeOutline,
   mdiFormatSize,
+  mdiLock,
+  mdiLockOpenVariant,
   mdiPaletteOutline,
   mdiPlus,
   mdiSelectionMultiple,
@@ -37,7 +39,10 @@ import {
   setDoneHidden,
   deleteSelection,
   duplicateSelection,
+  lockSelection,
+  selectionLocked,
   sendToBack,
+  unlocked,
 } from './actions'
 import { useBoard } from './BoardContext'
 import { EmojiImage } from './EmojiParts'
@@ -58,6 +63,7 @@ import {
   REACTION_NAMES,
   REACTIONS,
   hasText,
+  isLocked,
   type InkColor,
   type NoteColor,
 } from './model'
@@ -140,31 +146,34 @@ export function SelectionBar() {
     )
   }
 
+  // Locked elements take no changes: what is offered is for the rest.
+  const open = unlocked(selected)
+  const locked = selectionLocked(store)
   // Images and emoji have no colour: the palette is for the rest, and is not
   // offered when nothing else is selected.
-  const colorable = selected.filter(
-    (element) => colorsFor(element.type).length > 0,
-  )
+  const colorable = open.filter((element) => colorsFor(element.type).length > 0)
   // To-do lists take the colours of sticky notes.
-  const notes = selected.filter(
+  const notes = open.filter(
     (element) => element.type === 'note' || element.type === 'todo',
   )
-  const todos = selected.filter((element) => element.type === 'todo')
+  const todos = open.filter((element) => element.type === 'todo')
   const allDoneHidden =
     todos.length > 0 && todos.every((element) => element.data.hideDone)
   const colors: readonly (NoteColor | InkColor)[] =
     notes.length === colorable.length
       ? (Object.keys(NOTE_COLORS) as NoteColor[])
       : (Object.keys(INK_COLORS) as InkColor[])
-  const shapes = selected.filter((element) => element.type === 'shape')
-  const lines = selected.filter((element) => element.type === 'line')
-  const texts = selected.filter((element) => element.type === 'text')
+  const shapes = open.filter((element) => element.type === 'shape')
+  const lines = open.filter((element) => element.type === 'line')
+  const texts = open.filter((element) => element.type === 'text')
   // Icons and timers take the colours of shapes, drawn as icons are.
-  const icons = selected.filter(
+  const icons = open.filter(
     (element) => element.type === 'icon' || element.type === 'timer',
   )
   const timer =
-    selected.length === 1 && selected[0].type === 'timer' ? selected[0] : null
+    open.length === 1 && selected.length === 1 && open[0].type === 'timer'
+      ? open[0]
+      : null
   const lot = selectedLot(store)
 
   return (
@@ -264,26 +273,35 @@ export function SelectionBar() {
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       <IconButton
+        icon={locked ? mdiLockOpenVariant : mdiLock}
+        name={locked ? 'Unlock' : 'Lock'}
+        onClick={() => lockSelection(store, !locked)}
+      />
+      <IconButton
         icon={mdiContentDuplicate}
         name="Duplicate"
         onClick={() => duplicateSelection(store)}
       />
-      <IconButton
-        icon={mdiArrangeBringToFront}
-        name="Bring to front"
-        onClick={() => bringToFront(store)}
-      />
-      <IconButton
-        icon={mdiArrangeSendToBack}
-        name="Send to back"
-        onClick={() => sendToBack(store)}
-      />
-      <IslandDivider />
-      <IconButton
-        icon={mdiTrashCanOutline}
-        name="Delete"
-        onClick={() => deleteSelection(store)}
-      />
+      {open.length > 0 && (
+        <>
+          <IconButton
+            icon={mdiArrangeBringToFront}
+            name="Bring to front"
+            onClick={() => bringToFront(store)}
+          />
+          <IconButton
+            icon={mdiArrangeSendToBack}
+            name="Send to back"
+            onClick={() => sendToBack(store)}
+          />
+          <IslandDivider />
+          <IconButton
+            icon={mdiTrashCanOutline}
+            name="Delete"
+            onClick={() => deleteSelection(store)}
+          />
+        </>
+      )}
     </Island>
   )
 }
@@ -375,7 +393,9 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
 function TouchActions({ store }: { store: BoardStore }) {
   const selected = store.selected()
   const box =
-    selected.length === 1 && hasText(selected[0]) ? selected[0] : undefined
+    selected.length === 1 && hasText(selected[0]) && !isLocked(selected[0])
+      ? selected[0]
+      : undefined
   return (
     <>
       {box !== undefined && (

@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { NOTE_BACK_COLORS } from '../src/whiteboard/model'
 import {
+  boxOf,
   canvas,
   centreOf,
   clickAt,
@@ -340,6 +342,30 @@ test.describe('sticky notes move like paper', () => {
     await expect(page.locator('[data-leaving="n1"]')).toHaveCount(0)
   })
 
+  test('a note has its bottom-right corner folded in a darker shade', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { color: 'pink' }))
+    await openBoard(page)
+    const theNote = elements(page, 'note')
+    const paperBox = await boxOf(paper(theNote))
+    const flap = theNote.locator('.note-fold-back')
+
+    await expect(flap).toHaveAttribute('fill', NOTE_BACK_COLORS.pink)
+    const flapBox = await boxOf(flap)
+    // In the bottom-right corner, a small part of the note.
+    expect(flapBox.x + flapBox.width).toBeCloseTo(
+      paperBox.x + paperBox.width,
+      0,
+    )
+    expect(flapBox.y + flapBox.height).toBeCloseTo(
+      paperBox.y + paperBox.height,
+      0,
+    )
+    expect(flapBox.width).toBeLessThan(paperBox.width / 4)
+  })
+
   test('a dragged note lifts and tilts, and settles flat where it is let go', async ({
     page,
     boardServer,
@@ -358,11 +384,21 @@ test.describe('sticky notes move like paper', () => {
     expect(await css(theNote.locator('.note-shadow'), 'filter')).toContain(
       'blur',
     )
+    // The folded corner lifts off the paper and its shadow softens.
+    await expect
+      .poll(async () => css(theNote.locator('.note-fold-back'), 'transform'))
+      .not.toBe('none')
+    expect(await css(theNote.locator('.note-fold-shadow'), 'filter')).toContain(
+      'blur',
+    )
 
     await page.mouse.up()
 
     await expect(theNote).not.toHaveAttribute('data-lifted')
     await expect.poll(async () => css(theNote, 'transform')).toBe('none')
+    await expect
+      .poll(async () => css(theNote.locator('.note-fold-back'), 'transform'))
+      .toBe('none')
     // Where it was let go, give or take the snapping to the grid.
     const settled = (await centreOf(paper(theNote))).x
     expect(Math.abs(settled - (from.x + 200))).toBeLessThanOrEqual(12)
@@ -387,16 +423,19 @@ test.describe('sticky notes move like paper', () => {
     await page.mouse.up()
     await page.waitForTimeout(400)
 
-    const noteTop = `Number(document.querySelector('[data-element="n1"] .note-paper').getAttribute('y'))`
+    const noteTop = `document.querySelector('[data-element="n1"] .note-paper').getBBox().y`
     // How far the start of the arrow is from the middle of the note's right side, in board units.
     const offset = `(() => {
       const paper = document.querySelector('[data-element="n1"] .note-paper')
       const d = document.querySelector('[data-element="l1"] path').getAttribute('d')
       const start = Number(d.slice(1).split(/[ L]/)[1])
-      return start - (Number(paper.getAttribute('y')) + Number(paper.getAttribute('height')) / 2)
+      const box = paper.getBBox()
+      return start - (box.y + box.height / 2)
     })()`
 
-    const moved = Number(await paper(theNote).getAttribute('y'))
+    const moved = await paper(theNote).evaluate(
+      (node) => (node as SVGGraphicsElement).getBBox().y,
+    )
     const [tops, offsets] = await Promise.all([
       sampleFrames(page, noteTop, 500),
       sampleFrames(page, offset, 500),
@@ -433,6 +472,9 @@ test.describe('sticky notes move like paper', () => {
       await pressAndMove(page, from, { x: from.x + 200, y: from.y })
       await expect(theNote).toHaveAttribute('data-lifted', '')
       expect(await css(theNote, 'transform')).toBe('none')
+      expect(await css(theNote.locator('.note-fold-back'), 'transform')).toBe(
+        'none',
+      )
       await page.mouse.up()
 
       await page.keyboard.press('Delete')

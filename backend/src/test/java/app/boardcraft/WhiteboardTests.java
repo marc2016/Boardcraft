@@ -207,6 +207,36 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void aLockIsStoredPassedOnAndKeptInTemplates() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Agenda");
+        String note = UUID.randomUUID().toString();
+        Socket first = ada.socket(board);
+        Socket second = ada.socket(board);
+        first.next("init");
+        second.next("init");
+        first.put(Map.of("id", note, "type", "note", "z", 1, "data", Map.of("x", 0, "y", 0, "w", 160, "h", 160,
+                "color", "yellow", "text", "Agenda", "locked", true)));
+        first.next("elements");
+        String passedOn = second.next("elements");
+        assertThat(JsonPath.<Boolean>read(passedOn, "$.elements[0].data.locked")).isTrue();
+        first.close();
+        second.close();
+
+        String locked = "$.elements[?(@.id == '" + note + "')].data.locked";
+        assertThat(JsonPath.<List<Boolean>>read(ada.socket(board).next("init"), locked)).containsExactly(true);
+        String template = ada.post("/api/templates", Map.of("boardId", board, "name", "Agenda")).read("$.id");
+        String fromTemplate = ada.post("/api/templates/" + template + "/boards", Map.of()).read("$.id");
+        assertThat(JsonPath.<List<Boolean>>read(ada.socket(fromTemplate).next("init"), locked)).containsExactly(true);
+
+        Socket again = ada.socket(board);
+        again.put(note(note, 1, "Agenda"));
+        again.next("elements");
+        again.close();
+        assertThat(JsonPath.<List<Object>>read(ada.socket(board).next("init"), locked)).isEmpty();
+    }
+
+    @Test
     void aShapeKeepsItsColourAndTheOpacityOfItsBackground() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Areas");

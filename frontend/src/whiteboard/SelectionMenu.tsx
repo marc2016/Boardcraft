@@ -12,6 +12,8 @@ import {
   mdiContentDuplicate,
   mdiDistributeHorizontalCenter,
   mdiDistributeVerticalCenter,
+  mdiLock,
+  mdiLockOpenVariant,
   mdiTrashCanOutline,
   mdiSelectAll,
   mdiSelectionMultiple,
@@ -33,7 +35,10 @@ import {
   deleteSelection,
   distributeSelection,
   duplicateSelection,
+  lockSelection,
   participants,
+  selectionLocked,
+  unlocked,
   sendToBack,
   type AlignEdge,
   type Axis,
@@ -83,7 +88,7 @@ export function SelectionMenu() {
   const onBoard = store.menuKind === 'board'
   const open =
     at !== null && store.canEdit && (onBoard || store.selection.length > 0)
-  const count = participants(store.selected(), store.scene).length
+  const count = participants(unlocked(store.selected()), store.scene).length
   const apple = onApple()
 
   return (
@@ -149,6 +154,8 @@ export function SelectionMenu() {
 function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
   const { store } = useBoard()
   const lot = selectedLot(store)
+  const locked = selectionLocked(store)
+  const open = unlocked(store.selected()).length > 0
   return (
     <>
       {lot !== null && (
@@ -171,12 +178,19 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
       >
         Duplicate
       </Item>
-      <Item icon={mdiArrangeBringToFront} onSelect={() => bringToFront(store)}>
-        Bring to front
-      </Item>
-      <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
-        Send to back
-      </Item>
+      {open && (
+        <>
+          <Item
+            icon={mdiArrangeBringToFront}
+            onSelect={() => bringToFront(store)}
+          >
+            Bring to front
+          </Item>
+          <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
+            Send to back
+          </Item>
+        </>
+      )}
       {count >= 2 && (
         <>
           <DropdownMenuSeparator />
@@ -204,13 +218,25 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
       )}
       <DropdownMenuSeparator />
       <Item
-        icon={mdiTrashCanOutline}
-        keys={apple ? '⌫' : 'Del'}
-        ariaKeys="Delete"
-        onSelect={() => deleteSelection(store)}
+        icon={locked ? mdiLockOpenVariant : mdiLock}
+        keys={apple ? '⇧⌘L' : 'Ctrl+Shift+L'}
+        ariaKeys={apple ? 'Meta+Shift+L' : 'Control+Shift+L'}
+        onSelect={() => lockSelection(store, !locked)}
       >
-        Delete
+        {locked ? 'Unlock' : 'Lock'}
       </Item>
+      {open && (
+        <>
+          <Item
+            icon={mdiTrashCanOutline}
+            keys={apple ? '⌫' : 'Del'}
+            ariaKeys="Delete"
+            onSelect={() => deleteSelection(store)}
+          >
+            Delete
+          </Item>
+        </>
+      )}
     </>
   )
 }

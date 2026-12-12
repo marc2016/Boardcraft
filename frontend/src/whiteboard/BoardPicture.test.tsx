@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { line, note, pen, shape, todo } from '@/test/elements'
 
 import { BoardPicture } from './BoardPicture'
+import { NOTE_BACK_COLORS } from './model'
+import { foldSize, notePaper } from './note'
 import { BoardStore } from './store'
 
 describe('the picture of a board', () => {
@@ -69,7 +71,12 @@ describe('the picture of a board', () => {
     const ink = card.querySelector('[data-ink="card"]')!
     expect(ink.querySelector('[data-element="word"]')).not.toBeNull()
     const clip = ink.querySelector('clipPath')!
-    expect(clip.querySelector('rect')).toHaveAttribute('width', '120')
+    // Clipped to the paper, whose bottom-right corner is folded away.
+    const { x, y, w, h } = note('card', { w: 120 }).data
+    expect(clip.querySelector('path')).toHaveAttribute(
+      'd',
+      notePaper(x, y, w, h, foldSize(w, h)),
+    )
     expect(ink.querySelector('g[clip-path]')).toHaveAttribute(
       'clip-path',
       `url(#${clip.id})`,
@@ -82,6 +89,29 @@ describe('the picture of a board', () => {
     expect(
       container.querySelector('[data-element="loose"]')!.closest('[data-ink]'),
     ).toBeNull()
+  })
+
+  it('shows the folded corner of a note flat, in the back colour of the note', () => {
+    const store = new BoardStore()
+    store.setRole('editor')
+    store.run(() => store.set(note('card', { color: 'blue' })))
+
+    const { container } = render(
+      <BoardPicture
+        store={store}
+        box={{ x: -20, y: -20, w: 300, h: 300 }}
+        width={300}
+        height={300}
+        styles=""
+      />,
+    )
+
+    const card = container.querySelector('[data-element="card"]')!
+    expect(card).not.toHaveAttribute('data-lifted')
+    expect(card.querySelector('.note-fold-back')).toHaveAttribute(
+      'fill',
+      NOTE_BACK_COLORS.blue,
+    )
   })
 
   it('shows a to-do list with its progress and struck-through done entries', () => {
