@@ -14,6 +14,8 @@
 
 - [x] 3.1 Update the README: status note, the section on releasing (changelog first, then tag, what CI does, what to do when a tag fails); verify by reading the rendered file
 
+- [x] 3.2 Add `LICENSE` with the MIT License (#20), a licence section in the README and a line on the website; verify by reading them
+
 ## 4. Release (after the merge, on the owner's yes)
 
 - [ ] 4.1 Tag the merge commit `v0.1.0` and push the tag; verify that CI passes, that the images `0.1.0`, `0.1` and `latest` exist and that the GitHub release shows the notes

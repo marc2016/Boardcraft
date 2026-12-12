@@ -41,6 +41,7 @@
 - [Running a published image](#running-a-published-image)
 - [Website](#website)
 - [Screenshots](#screenshots)
+- [Licence](#licence)
 
 ## What works today
 
@@ -752,3 +753,10 @@ It builds the app, opens it in Chromium and mocks the server's answers with what
 build from source reports and one signed-in person, so no backend is needed. The
 boards in the pictures are described in `frontend/scripts/scenes.mjs`; the pictures
 on the tiles are the previews the app itself makes when a board is left.
+
+## Licence
+
+Boardcraft is open source under the [MIT License](LICENSE). The typeface, icons and
+emoji that ship with it keep their own licences: Inter under the SIL Open Font License,
+Material Design Icons under the Apache License 2.0 and Twemoji under CC-BY 4.0 (see
+[Design conventions](#design-conventions) for where each comes from).

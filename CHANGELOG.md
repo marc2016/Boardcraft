@@ -9,7 +9,7 @@ is made is described in the [README](README.md#releasing).
 ## [0.1.0]
 
 The first release. Boardcraft is a whiteboard for teams that you run yourself: two
-containers and a PostgreSQL database.
+containers and a PostgreSQL database. It is open source under the MIT License.
 
 ### Boards
 
