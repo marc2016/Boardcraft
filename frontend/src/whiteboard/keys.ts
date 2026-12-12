@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import {
+  connectedCopyTowards,
   deleteSelection,
   duplicateSelection,
   moveKeyboardFocus,
@@ -38,6 +39,14 @@ export const TOOL_KEYS: Record<string, Tool> = {
   k: 'todo',
   q: 'inbox',
 }
+
+/** The side of an element each arrow key points to. */
+const ARROW_SIDES = {
+  ArrowUp: 'top',
+  ArrowRight: 'right',
+  ArrowDown: 'bottom',
+  ArrowLeft: 'left',
+} as const
 
 /** How far an arrow key moves the selection, alone and with Shift. */
 const STEP = 1
@@ -93,6 +102,20 @@ export function useBoardKeys(store: BoardStore) {
         return
       }
       if (event.altKey) {
+        // Alt+Shift+arrow: what a click on the docking marker of that side does.
+        if (
+          event.shiftKey &&
+          event.key in ARROW_SIDES &&
+          (from === document.body ||
+            from.closest?.('[data-board-canvas]') != null) &&
+          connectedCopyTowards(
+            store,
+            ARROW_SIDES[event.key as keyof typeof ARROW_SIDES],
+          )
+        ) {
+          event.preventDefault()
+          return
+        }
         // Alt+arrow (Option+arrow on a Mac) on a centre adds a main topic that way, instead of going back in history.
         if (
           event.key in TREE_KEYS &&
