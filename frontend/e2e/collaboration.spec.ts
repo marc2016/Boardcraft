@@ -260,10 +260,10 @@ test.describe('two people on one board', () => {
           const samples: number[] = []
           const start = performance.now()
           const tick = () => {
-            const paper = document.querySelector(
+            const paper = document.querySelector<SVGGraphicsElement>(
               '[data-element="n1"] .note-paper',
             )
-            samples.push(Number(paper?.getAttribute('x')))
+            samples.push(paper?.getBBox().x ?? Number.NaN)
             if (performance.now() - start < 1500) {
               requestAnimationFrame(tick)
             } else {
@@ -298,7 +298,7 @@ test.describe('two people on one board', () => {
     const paperX = () =>
       page
         .locator('[data-element="n1"] .note-paper')
-        .evaluate((paper) => Number(paper.getAttribute('x')))
+        .evaluate((paper) => (paper as SVGGraphicsElement).getBBox().x)
     const before = boardServer.traffic(BOARD)
 
     await other.mouse.move(from.x, from.y)
