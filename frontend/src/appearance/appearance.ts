@@ -66,7 +66,71 @@ export function applyGlass(glass: boolean): void {
   document.documentElement.dataset.glass = glass ? 'on' : 'off'
 }
 
+/** The colour scheme: light, dark, or whichever the system prefers. Light by default. */
+export type SchemeChoice = 'light' | 'dark' | 'system'
+
+export const SCHEME_STORAGE_KEY = 'boardcraft.appearance.scheme'
+export const DARK_QUERY = '(prefers-color-scheme: dark)'
+
+const SCHEMES: readonly SchemeChoice[] = ['light', 'dark', 'system']
+
+let unsavedScheme: SchemeChoice | null = null
+
+export function readSchemeChoice(): SchemeChoice {
+  if (unsavedScheme !== null) return unsavedScheme
+  try {
+    const stored = localStorage.getItem(SCHEME_STORAGE_KEY)
+    if (SCHEMES.includes(stored as SchemeChoice)) return stored as SchemeChoice
+  } catch {
+    // Storage is unavailable; fall through to the default.
+  }
+  return 'light'
+}
+
+export function storeSchemeChoice(scheme: SchemeChoice): void {
+  try {
+    localStorage.setItem(SCHEME_STORAGE_KEY, scheme)
+    unsavedScheme = null
+  } catch {
+    unsavedScheme = scheme
+  }
+}
+
+function darkQuery(): MediaQueryList | null {
+  if (typeof window === 'undefined' || !window.matchMedia) return null
+  return window.matchMedia(DARK_QUERY)
+}
+
+/** Whether the operating system or browser prefers a dark scheme. */
+export function systemPrefersDark(): boolean {
+  return darkQuery()?.matches ?? false
+}
+
+/** Calls `onChange` whenever the system's preferred scheme changes. Returns a function that stops listening. */
+export function watchSystemScheme(
+  onChange: (dark: boolean) => void,
+): () => void {
+  const query = darkQuery()
+  if (!query) return () => {}
+  const listener = (event: MediaQueryListEvent) => onChange(event.matches)
+  query.addEventListener('change', listener)
+  return () => query.removeEventListener('change', listener)
+}
+
+export function effectiveScheme(
+  choice: SchemeChoice,
+  systemDark: boolean,
+): 'light' | 'dark' {
+  return choice === 'system' ? (systemDark ? 'dark' : 'light') : choice
+}
+
+/** Writes the scheme the styles react to. */
+export function applyScheme(scheme: 'light' | 'dark'): void {
+  document.documentElement.dataset.scheme = scheme
+}
+
 /** Applies the state for this visit. Called before the first render so no frame shows the wrong look. */
 export function applyInitialAppearance(): void {
   applyGlass(effectiveGlass(readGlassChoice(), systemReducesTransparency()))
+  applyScheme(effectiveScheme(readSchemeChoice(), systemPrefersDark()))
 }

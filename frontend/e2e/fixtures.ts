@@ -260,6 +260,8 @@ type Options = {
   boards: 'some' | 'none'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
+  /** The colour scheme stored on the device, or null for the default (light). */
+  storedScheme: 'light' | 'dark' | 'system' | null
   /** The live connections of the boards. A second page that is given it shares the boards. */
   boardServer: BoardServer
 }
@@ -323,6 +325,7 @@ export async function mockBackend(
 export const test = base.extend<Options>({
   server: ['connected', { option: true }],
   storedGlass: [null, { option: true }],
+  storedScheme: [null, { option: true }],
   account: ['user', { option: true }],
   boards: ['some', { option: true }],
   // eslint-disable-next-line no-empty-pattern
@@ -331,10 +334,16 @@ export const test = base.extend<Options>({
   },
 
   page: async (
-    { page, server, storedGlass, account, boards, boardServer },
+    { page, server, storedGlass, storedScheme, account, boards, boardServer },
     provide,
   ) => {
     await mockBackend(page, { server, account, boards, boardServer })
+    if (storedScheme) {
+      await page.addInitScript(
+        ([key, value]) => localStorage.setItem(key, value),
+        ['boardcraft.appearance.scheme', storedScheme] as const,
+      )
+    }
     if (storedGlass) {
       // Once per tab, so that a reload keeps what the test changed since.
       await page.addInitScript(
