@@ -16,6 +16,7 @@ export interface Row {
   ownedBoards: number
   createdAt: string
   lastSignInAt: string | null
+  sessions: number
 }
 
 function row(
@@ -36,6 +37,7 @@ function row(
     ownedBoards: 0,
     createdAt: '2026-10-01T08:00:00Z',
     lastSignInAt: '2026-12-10T17:45:00Z',
+    sessions: 0,
     ...changes,
   }
 }
@@ -48,7 +50,7 @@ function row(
 export async function mockAdministration(page: Page) {
   let rows: Row[] = [
     row(ada, ada.email, { admin: true, passkeys: 1, ownedBoards: 4 }),
-    row(grace, 'grace@example.com', { ownedBoards: 3 }),
+    row(grace, 'grace@example.com', { ownedBoards: 3, sessions: 2 }),
     row({ id: 'a-linus', name: 'Linus Torvalds' }, 'linus@example.com', {
       lastSignInAt: null,
     }),
@@ -106,6 +108,10 @@ export async function mockAdministration(page: Page) {
       return route.fulfill({ status: 204 })
     }
     const found = rows.find((entry) => entry.id === id)!
+    if (url.pathname.endsWith('/sign-out')) {
+      found.sessions = 0
+      return route.fulfill({ json: found })
+    }
     Object.assign(found, request.postDataJSON() as Partial<Row>)
     return route.fulfill({ json: found })
   })

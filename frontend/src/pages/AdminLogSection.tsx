@@ -30,6 +30,8 @@ function describeAction(entry: AdminLogEntry): string {
       return `made ${target} an administrator`
     case 'removed_admin':
       return `took the administrator role from ${target}`
+    case 'signed_out':
+      return `signed ${target} out everywhere`
     case 'reset_link':
       return `created a password reset link for ${target}`
     case 'deleted': {

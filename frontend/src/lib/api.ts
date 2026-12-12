@@ -56,6 +56,8 @@ export interface AccountRow {
   ownedBoards: number
   createdAt: string
   lastSignInAt: string | null
+  /** How many sessions the account has that have not ended; missing from a server before #53. */
+  sessions?: number
 }
 
 export interface ResetLink {
@@ -379,6 +381,7 @@ export interface AdminLogEntry {
     | 'reset_link'
     | 'deleted'
     | 'settings'
+    | 'signed_out'
   targetId: string | null
   targetName: string | null
   details: Record<string, unknown>
@@ -413,6 +416,14 @@ export function setAccountAdmin(accountId: string, admin: boolean) {
     'PUT',
     `/api/admin/accounts/${encodeURIComponent(accountId)}/admin`,
     { body: { admin } },
+  )
+}
+
+/** Ends every session of another account, so that it has to sign in again everywhere. */
+export function signOutAccount(accountId: string) {
+  return request<AccountRow>(
+    'POST',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/sign-out`,
   )
 }
 
