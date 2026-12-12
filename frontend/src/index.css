@@ -251,8 +251,62 @@
   }
 }
 
+/*
+ * Into the bin: a sticky note is squeezed into a ball while it flies to the
+ * bin and drops in; any other element shrinks on its way there. The distance
+ * to the bin comes as `--exit-dx` and `--exit-dy`. Durations match
+ * `BIN_EXIT_MS` and `FADE_MS` in whiteboard/motion.ts.
+ */
+@keyframes exit-crumple {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  30% {
+    transform: translate(
+        calc(var(--exit-dx, 0px) * 0.08),
+        calc(var(--exit-dy, 0px) * 0.08 - 12px)
+      )
+      scale(0.78, 0.6) rotate(-10deg);
+    animation-timing-function: ease-in;
+  }
+  75% {
+    opacity: 1;
+    transform: translate(
+        calc(var(--exit-dx, 0px) * 0.85),
+        calc(var(--exit-dy, 0px) * 0.6)
+      )
+      scale(0.3) rotate(160deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--exit-dx, 0px), var(--exit-dy, 0px)) scale(0.12)
+      rotate(220deg);
+  }
+}
+
+@keyframes exit-bin {
+  0% {
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--exit-dx, 0px), var(--exit-dy, 0px)) scale(0.1);
+  }
+}
+
+@keyframes exit-fade {
+  to {
+    opacity: 0;
+  }
+}
+
 [data-board-canvas] {
-  & [data-type] {
+  & [data-type],
+  & [data-leaving] {
     transform-box: fill-box;
     transform-origin: center;
   }
@@ -303,6 +357,18 @@
     animation: note-exit-shrink 220ms ease-in forwards;
   }
 
+  & [data-exit='crumple'] {
+    animation: exit-crumple 450ms linear forwards;
+  }
+
+  & [data-exit='bin'] {
+    animation: exit-bin 450ms ease-in forwards;
+  }
+
+  & [data-exit='fade'] {
+    animation: exit-fade 150ms linear forwards;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     & [data-type],
     & [data-type] * {
@@ -322,6 +388,66 @@
 
     & [data-motion='exit'] {
       opacity: 0;
+    }
+
+    /* Elements let go over the bin only fade where they are. */
+    & [data-exit='fade'] {
+      opacity: 1;
+      animation: exit-fade 150ms linear forwards !important;
+    }
+  }
+}
+
+/*
+ * The bin shown while elements are dragged: it slides in, and over it the lid
+ * opens and it turns red. Under reduced motion only the colour changes.
+ */
+.bin {
+  border-radius: 9999px;
+  color: var(--muted-foreground);
+  transition:
+    opacity 150ms ease-out,
+    translate 200ms var(--ease-spring),
+    scale 200ms var(--ease-spring),
+    color 120ms ease-out,
+    background-color 120ms ease-out;
+
+  & .bin-lid {
+    transform-box: fill-box;
+    transform-origin: 100% 100%;
+    transition: transform 200ms var(--ease-spring);
+  }
+
+  &.bin-open {
+    color: var(--destructive);
+    background-color: color-mix(
+      in srgb,
+      var(--destructive) 12%,
+      var(--surface)
+    );
+    scale: 1.12;
+
+    & .bin-lid {
+      transform: translate(1px, -3px) rotate(28deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition:
+      color 120ms ease-out,
+      background-color 120ms ease-out;
+    translate: none !important;
+
+    & .bin-lid {
+      transition: none;
+    }
+
+    &.bin-open {
+      scale: none;
+
+      & .bin-lid {
+        transform: none;
+      }
     }
   }
 }
