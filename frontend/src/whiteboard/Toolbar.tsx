@@ -166,6 +166,12 @@ export function Toolbar({
       className={cn(
         PLACE[edge],
         upright && 'flex-col',
+        // Where there is too little room for every tool, the row scrolls sideways.
+        fixed &&
+          (upright
+            ? 'max-h-[calc(100dvh-1.5rem)] overflow-y-auto'
+            : 'max-w-[calc(100vw-1.5rem)] overflow-x-auto'),
+        fixed && '[scrollbar-width:none]',
         drag !== null && 'cursor-grabbing transition-none',
       )}
       style={

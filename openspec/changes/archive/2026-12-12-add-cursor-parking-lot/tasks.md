@@ -15,16 +15,16 @@
 
 ## 3. Frontend drawing and interaction
 
-- [ ] 3.1 Add the "Parking lot" tool to `Toolbar.tsx` and placing in `Canvas.tsx`; verify in `BoardScreen.test.tsx`.
-- [ ] 3.2 Draw the lot in `ElementView.tsx`: box, label (editable like a shape's text), count, cursors with "You", faded away people, "+K" overflow with names, "Park me"/"Unpark me"; verify with board screen tests incl. keyboard.
-- [ ] 3.3 Add "Unpark all" to `SelectionMenu.tsx` for editors and the owner only; verify with board screen tests.
-- [ ] 3.4 Show only box and label in `picture.ts`/`BoardPicture.tsx` and the preview; verify with `picture.test.ts`.
+- [x] 3.1 Add the "Parking lot" tool to `Toolbar.tsx` and placing in `Canvas.tsx`; verify in `BoardScreen.test.tsx`.
+- [x] 3.2 Draw the lot in `ElementView.tsx`: box, label (editable like a shape's text), count, cursors with "You", faded away people, "+K" overflow with names, "Park me"/"Unpark me"; verify with board screen tests incl. keyboard.
+- [x] 3.3 Add "Unpark all" to `SelectionMenu.tsx` for editors and the owner only; verify with board screen tests.
+- [x] 3.4 Show only box and label in `picture.ts`/`BoardPicture.tsx` and the preview; verify with `picture.test.ts`.
 
 ## 4. Check and finish
 
-- [ ] 4.1 Run the full frontend checks (`npm run lint`, `npm test`, type check) and backend tests; all green.
-- [ ] 4.2 Try it in the running app with two browsers (park, count, leave, unpark all) and fix what shows up.
-- [ ] 4.3 Run `scripts/check-openspec-issues.sh`; passes.
+- [x] 4.1 Run the full frontend checks (`npm run lint`, `npm test`, type check) and backend tests; all green.
+- [x] 4.2 Try it in the running app with two browsers (park, count, leave, unpark all) and fix what shows up: done as the end-to-end test `e2e/parking.spec.ts` against the built app; it showed that a tenth tool no longer fits the toolbar on a phone, which now scrolls sideways there.
+- [x] 4.3 Run `scripts/check-openspec-issues.sh`; passes.
 
 ## Workflow follow-up
 

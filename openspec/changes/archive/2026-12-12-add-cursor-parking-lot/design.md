@@ -32,7 +32,7 @@ A deleted element stays as a tombstone in `board_elements` until purged, so its 
 The browser already knows the people on the board (`init.people`, `joined`, `left`) with account id and colour. The count is the set of present account ids intersected with the lot's people; a parked person without a present connection is drawn faded grey. The server sends no counts. Alternative: store a colour per parked person. Rejected: colours are assigned per room and could clash with somebody else's later.
 
 ### Element type `parking`
-`data: { x, y, w, h, label, color }` with `color` from the shape colours and `label` up to 80 characters, one line. `ElementCheck` gets a `parking` case; minimum size 160 × 96 board units. The lot is drawn as a rounded box with a dashed border in its colour, the label and count at the top, cursors in rows, the button at the bottom. Buttons and cursors are HTML in the element's overlay so that they are focusable and work with the keyboard and touch; a click on the box elsewhere goes to the normal selection and drag. The "Parking lot" tool joins the toolbar after the icon tool, shortcut `P` if free.
+`data: { x, y, w, h, label, color }` with `color` from the shape colours and `label` up to 80 characters, one line. `ElementCheck` gets a `parking` case; minimum size 160 × 96 board units. The lot is drawn as a rounded box with a dashed border in its colour, the label and count at the top, cursors in rows, the button at the bottom. Buttons and cursors are HTML in the element's overlay so that they are focusable and work with the keyboard and touch; a click on the box elsewhere goes to the normal selection and drag. The "Parking lot" tool joins the toolbar after the icon tool, shortcut `L` (`P` is the pen).
 
 ### Member removal
 `BoardMembers` and `AccountRemoval` delete the person's parkings on that board along with the membership; the room is told with a `parking` message. Account deletion is covered by the cascade.
@@ -41,6 +41,7 @@ The browser already knows the people on the board (`init.people`, `joined`, `lef
 
 - [Parallel element types: #69 to-do list and #46 mind maps edit the same type unions, `ElementCheck` and possibly the migration number] → the change uses the next free migration number at the time of merging and is rebased on whichever lands first; type lists are additive.
 - [A lot shows people from long ago who never unparked] → they are faded and not counted; "Unpark all" clears them.
+- [A tenth tool does not fit the toolbar on a phone (44 px targets)] → on cramped windows the toolbar scrolls along its length instead of running out of the window; the islands stay inside it.
 - [Rooms are in memory of one process] → nothing new: parkings are in the database, presence was already per process (see architecture review).
 
 ## Migration Plan

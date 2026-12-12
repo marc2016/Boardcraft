@@ -13,7 +13,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '@/lib/api'
 import { boardServer } from '@/test/boardServer'
 import { board, details } from '@/test/boards'
-import { icon, image, line, note, pen, shape, text } from '@/test/elements'
+import {
+  icon,
+  image,
+  line,
+  note,
+  parking,
+  pen,
+  shape,
+  text,
+} from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
 import { ADA, refusal, server } from '@/test/server'
@@ -2025,6 +2034,119 @@ describe('reactions', () => {
     expect(
       within(bar()).queryByRole('button', { name: 'React' }),
     ).not.toBeInTheDocument()
+  })
+})
+
+describe('parking lots', () => {
+  const bar = () => screen.getByRole('toolbar', { name: 'Selection' })
+  const lot = (id: string) =>
+    document.querySelector(`[data-parking-of="${id}"]`) as HTMLElement
+  const GRACE = { accountId: 'grace', name: 'Grace' }
+
+  it('are placed with their tool, labelled "Done" and show the count', async () => {
+    withoutSnapping()
+    await openBoard('owner')
+    await userEvent.click(tool('Parking lot'))
+    click(CENTER.x, CENTER.y)
+    const placed = boardServer.live().find((e) => e.type === 'parking')!
+    expect(placed.data).toMatchObject({
+      x: -160,
+      y: -100,
+      w: 320,
+      h: 200,
+      label: 'Done',
+      color: 'green',
+    })
+    expect(
+      document.querySelector(`[data-element="${placed.id}"] text`),
+    ).toHaveTextContent('Done')
+    expect(within(lot(placed.id)).getByText('0 of 1 done')).toBeVisible()
+    expect(
+      within(lot(placed.id)).getByRole('button', { name: 'Park me' }),
+    ).toBeInTheDocument()
+    expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('park and unpark the person with the button, the own cursor and the keyboard', async () => {
+    await openBoard('owner', parking('p'))
+    act(() => boardServer.park('p', GRACE))
+    // Grace is not on the board: she does not count.
+    expect(within(lot('p')).getByText('0 of 1 done')).toBeInTheDocument()
+
+    await userEvent.click(
+      within(lot('p')).getByRole('button', { name: 'Park me' }),
+    )
+    expect(boardServer.parkings.get('p')!.map((p) => p.name)).toEqual([
+      'Grace',
+      'Ada Lovelace',
+    ])
+    expect(within(lot('p')).getByText('1 of 1 done')).toBeInTheDocument()
+    const own = within(lot('p')).getByRole('button', {
+      name: 'You, parked: unpark',
+    })
+    // Grace is away: faded, and not counted.
+    expect(
+      lot('p').querySelector('[data-person="Grace"][data-away]'),
+    ).toBeInTheDocument()
+
+    await userEvent.click(own)
+    expect(boardServer.parkings.get('p')).toEqual([GRACE])
+    const button = within(lot('p')).getByRole('button', { name: 'Park me' })
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(
+      within(lot('p')).getByRole('button', { name: 'Unpark me' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    // Parking is no step in the history.
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled()
+    expect(boardServer.last.sentOf('put')).toHaveLength(0)
+  })
+
+  it('can be used by a viewer, who is not offered to empty them', async () => {
+    await openBoard('viewer', parking('p'))
+    await userEvent.click(
+      within(lot('p')).getByRole('button', { name: 'Park me' }),
+    )
+    expect(boardServer.parkings.get('p')).toHaveLength(1)
+    click(CENTER.x, CENTER.y)
+    expect(
+      screen.queryByRole('button', { name: 'Unpark all' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('are emptied by the owner from the selection', async () => {
+    await openBoard('owner', parking('p'))
+    click(CENTER.x, CENTER.y)
+    expect(
+      within(bar()).getByRole('button', { name: 'Unpark all' }),
+    ).toBeDisabled()
+    act(() => boardServer.park('p', GRACE))
+    await userEvent.click(
+      within(bar()).getByRole('button', { name: 'Unpark all' }),
+    )
+    expect(boardServer.parkings.get('p') ?? []).toEqual([])
+    expect(lot('p').querySelector('[data-slot="parked"]')).toBeNull()
+  })
+
+  it('show "+K" for those who do not fit, with their names', async () => {
+    await openBoard('owner', parking('p', { w: 160, h: 96 }))
+    act(() => {
+      for (const name of ['Grace', 'Linus', 'Barbara', 'Alan']) {
+        boardServer.park('p', { accountId: name.toLowerCase(), name })
+      }
+    })
+    const more = within(lot('p')).getByRole('button', { name: /more:/ })
+    fireEvent.pointerEnter(more, { pointerType: 'mouse' })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Alan')
+  })
+
+  it('get a new label typed in place', async () => {
+    await openBoard('owner', parking('p'))
+    fireEvent.doubleClick(canvas(), { clientX: CENTER.x, clientY: CENTER.y })
+    const field = screen.getByRole('textbox', { name: 'Label' })
+    await userEvent.clear(field)
+    await userEvent.type(field, 'Task 2 done{Enter}')
+    expect(stored('p')!.data).toMatchObject({ label: 'Task 2 done' })
   })
 })
 

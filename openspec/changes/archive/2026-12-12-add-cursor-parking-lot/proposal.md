@@ -34,6 +34,7 @@ None. The new element follows the existing requirements for elements, selecting,
 - **Backend** (`whiteboard/ElementCheck.java`, `BoardRooms.java`, a new `ElementParkings.java`): the `parking` element type is checked; new socket messages `park` and `unpark-all`; parked people are sent in `init` and broadcast as a `parking` message.
 - **Frontend, board model and store** (`model.ts`, `store.ts`, `sync.ts`): the new element type, parked people per lot, the new messages.
 - **Frontend, drawing and tools** (`ElementView.tsx`, `Canvas.tsx`, `Toolbar.tsx`, `SelectionMenu.tsx`, `picture.ts`): the tool, the lot with its buttons, cursors and count, "Unpark all"; exported pictures and previews show the box and label without names.
-- **Tests:** unit and board screen tests in the frontend, server tests like `ReactionTests`.
+- **Toolbar on phones** (`Toolbar.tsx`): with one more tool the toolbar no longer fits a phone, so on cramped windows it scrolls along its length.
+- **Tests:** unit and board screen tests in the frontend, an end-to-end test with two browsers, server tests like `ReactionTests`.
 - **Parallel work:** #69 (to-do list element) and #46 (mind maps) also add element types and possibly migrations; the migration number and the element type lists are aligned when merging.
 - Related, not part of this change: emptying lots automatically when the board timer starts (#70, #71).
