@@ -70,7 +70,7 @@ test.describe('emoji on the board', () => {
     expect(fetched.every((url) => url.startsWith(origin))).toBe(true)
   })
 
-  test('an emoji is placed where it is dragged from the picker', async ({
+  test('an emoji is placed where it is dragged from the picker, which stays open', async ({
     page,
     boardServer,
   }) => {
@@ -88,7 +88,10 @@ test.describe('emoji on the board', () => {
     await expect
       .poll(() => boardServer.elements('b-sprint').map((e) => e.data?.emoji))
       .toEqual(['🚀'])
-    await expect(picker(page)).toHaveCount(0)
+    // The picker stays open as it was, for the next one.
+    await expect(picker(page)).toBeVisible()
+    await expect(search(page)).toHaveValue('rocket')
+    await expect(option(page, 'Rocket')).toBeVisible()
   })
 
   test('a click on the marker of an emoji brings a connected copy', async ({

@@ -257,6 +257,67 @@ test.describe('toolbar', () => {
     )
   })
 
+  test('the flyout stays open while several notes are dragged out, until it is closed', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page)
+    await tool(page, 'Sticky note').click()
+    const flyout = page.getByRole('group', {
+      name: 'Colour of the sticky note',
+    })
+    const drops = [
+      { name: 'Pink', at: { x: 250, y: 200 } },
+      { name: 'Yellow', at: { x: 450, y: 200 } },
+      { name: 'Green', at: { x: 650, y: 200 } },
+    ]
+    for (const [index, { name, at }] of drops.entries()) {
+      const from = await centreOf(flyout.getByRole('button', { name }))
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(at.x, at.y, { steps: 8 })
+      await page.mouse.up()
+      await expect(elements(page, 'note')).toHaveCount(index + 1)
+      await expect(flyout).toBeVisible()
+    }
+    await expect(tool(page, 'Sticky note')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    // Dragged out, nothing is selected and no note is opened for typing.
+    await expect(selectionBar(page)).toHaveCount(0)
+    await expect(page.getByRole('textbox')).toHaveCount(0)
+
+    await tool(page, 'Sticky note').click()
+    await expect(flyout).toHaveCount(0)
+    await tool(page, 'Sticky note').click()
+    await expect(flyout).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(flyout).toHaveCount(0)
+    await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('a shape dragged out keeps the flyout, a click on the board puts the tool down', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page)
+    await tool(page, 'Shape').click()
+    const flyout = page.getByRole('group', { name: 'Shape' })
+    const from = await centreOf(flyout.getByRole('button').first())
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(300, 250, { steps: 8 })
+    await page.mouse.up()
+    await expect(elements(page, 'shape')).toHaveCount(1)
+    await expect(flyout).toBeVisible()
+
+    await clickAt(page, { x: 600, y: 250 })
+    await expect(elements(page, 'shape')).toHaveCount(2)
+    await expect(flyout).toHaveCount(0)
+    await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
+  })
+
   test('the highlighter lays a see-through band over text, also in the exported image', async ({
     page,
     boardServer,

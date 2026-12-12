@@ -63,11 +63,15 @@ One floating toolbar SHALL offer the tools select, move the view, sticky note, s
 - **THEN** it snaps to the left edge, upright, and is there again after reloading
 
 #### Scenario: After placing an element
-- **WHEN** a sticky note, a shape, a text, an arrow, an icon, an emoji or a timer has been placed
+- **WHEN** a sticky note, a shape, a text, an arrow, an icon, an emoji or a timer has been placed with a click or a tap on the board
 - **THEN** the select tool is chosen again; the pen stays chosen
 
+#### Scenario: After dragging an element out of a flyout
+- **WHEN** a sticky note, a shape, an icon or an emoji has been dragged out of a flyout onto the board
+- **THEN** its tool stays chosen, and the element is placed without being selected
+
 ### Requirement: Flyouts instead of a second toolbar
-Choosing the sticky-note tool, the shape tool or the tool for emoji and icons SHALL open a small flyout next to the toolbar with the colours, the shapes or the picker of emoji and icons. An element is placed with a click on the board or dragged from the flyout onto the board.
+Choosing the sticky-note tool, the shape tool or the tool for emoji and icons SHALL open a small flyout next to the toolbar with the colours, the shapes or the picker of emoji and icons. An element is placed with a click on the board or dragged from the flyout onto the board. A flyout SHALL stay open after an element has been dragged out of it, until its tool is pressed again, another tool is chosen or Escape is pressed.
 
 #### Scenario: Choosing a colour
 - **WHEN** a user chooses the sticky-note tool
@@ -75,15 +79,27 @@ Choosing the sticky-note tool, the shape tool or the tool for emoji and icons SH
 
 #### Scenario: Dragging from the flyout
 - **WHEN** a user drags a shape from the flyout onto the board
-- **THEN** the shape is placed where it is dropped
+- **THEN** the shape is placed where it is dropped, and the flyout stays open
+
+#### Scenario: Several notes in a row
+- **WHEN** a user drags three colours, one after another, from the flyout of the sticky note onto the board
+- **THEN** three notes are placed without the flyout being opened again
 
 #### Scenario: Dragging an icon from the picker
 - **WHEN** a user drags an icon from the picker onto the board
-- **THEN** the icon is placed in the picker's colour where it is dropped, and the picker closes
+- **THEN** the icon is placed in the picker's colour where it is dropped, and the picker stays open with its tab, search and colour unchanged
 
 #### Scenario: Dragging an emoji from the picker
 - **WHEN** a user drags an emoji from the picker onto the board
-- **THEN** the emoji is placed in the picker's skin tone where it is dropped, and the picker closes
+- **THEN** the emoji is placed in the picker's skin tone where it is dropped, and the picker stays open with its tab, search and skin tone unchanged
+
+#### Scenario: Closing a flyout that stayed open
+- **WHEN** an element has been dragged out of a flyout and the user then presses its tool again, chooses another tool or presses Escape
+- **THEN** the flyout closes
+
+#### Scenario: Several elements with a finger
+- **WHEN** on a touch screen a user drags two sticky notes out of the flyout with a finger
+- **THEN** both are placed, the flyout stays open, and tapping the tool closes it
 
 ### Requirement: Bar at the selection
 While elements are selected and not being moved, a small bar next to the selection SHALL offer colour, duplicate, bring to front, send to back and delete. Where it applies to what is selected it SHALL also offer the arrowhead of a line, the form of a line (straight or elbow) and the size of a text; the fill and the opacity of shapes are chosen in their palette under colour. The bar SHALL not cover the markers of the docking points of the selection.
