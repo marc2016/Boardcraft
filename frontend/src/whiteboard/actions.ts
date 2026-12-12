@@ -22,6 +22,8 @@ import {
   ICON_SIZE,
   NOTE_SIZE,
   OPPOSITE,
+  PARKING_LABEL_MAX,
+  PARKING_SIZE,
   SHAPE_SIZE,
   TEXT_WIDTH,
   TODO_WIDTH,
@@ -64,6 +66,7 @@ import {
   withoutCarried,
 } from './ink'
 import { BEFORE_ANY_CHOICE, type LineStyle } from './lineStyle'
+import { newParking } from './parking'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
@@ -276,6 +279,27 @@ export function placeNote(
   store.select([note.id])
   store.setTool('select')
   store.startEditing(note.id)
+}
+
+/** Puts a parking lot of the standard size on the board, its middle at the point. */
+export function placeParking(
+  store: BoardStore,
+  center: Point,
+  snap?: PlaceSnap,
+) {
+  if (!store.canEdit) {
+    return
+  }
+  const lot = newParking(
+    cornerAt(
+      { x: center.x - PARKING_SIZE.w / 2, y: center.y - PARKING_SIZE.h / 2 },
+      snap,
+    ),
+    store.top(),
+  )
+  store.run(() => store.set(lot))
+  store.select([lot.id])
+  store.setTool('select')
 }
 
 /** Puts a new to-do list on the board, yellow with one empty entry, and opens that entry for typing. */
@@ -907,6 +931,21 @@ export function selectAll(store: BoardStore) {
 }
 
 /** Sets the text of the element that is open for typing. */
+/** The label of the parking lot being edited, as typed: one line, cut at the longest label. */
+export function typeLabel(store: BoardStore, label: string) {
+  const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element?.type !== 'parking') {
+    return
+  }
+  store.set({
+    ...element,
+    data: {
+      ...element.data,
+      label: label.replace(/[\r\n]+/g, ' ').slice(0, PARKING_LABEL_MAX),
+    },
+  })
+}
+
 export function typeText(store: BoardStore, text: string) {
   const element = store.editing !== null ? store.get(store.editing) : undefined
   if (element === undefined || !('text' in element.data)) {

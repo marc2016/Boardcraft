@@ -22,6 +22,14 @@ final class ElementCheck {
 
     static final int MAX_FILE_NAME = 255;
 
+    /** The longest label of a parking lot. */
+    static final int MAX_PARKING_LABEL = 80;
+
+    /** The smallest parking lot: room for its label, its count and one row of cursors. */
+    static final double MIN_PARKING_WIDTH = 160;
+
+    static final double MIN_PARKING_HEIGHT = 96;
+
     /** The most entries a to-do list holds. */
     static final int MAX_TODO_ENTRIES = 200;
 
@@ -97,6 +105,7 @@ final class ElementCheck {
             case "icon" -> icon(data);
             case "emoji" -> emoji(data);
             case "image" -> image(data);
+            case "parking" -> parking(data);
             case "todo" -> todo(data);
             default -> throw invalid();
         };
@@ -193,6 +202,25 @@ final class ElementCheck {
     }
 
     /**
+     * A parking lot: its box, at least {@link #MIN_PARKING_WIDTH} by
+     * {@link #MIN_PARKING_HEIGHT}, a one-line label and a shape colour. Who is
+     * parked in it is not part of the element; see {@link ElementParkings}.
+     */
+    private static ObjectNode parking(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_PARKING_WIDTH || clean.get("h").doubleValue() < MIN_PARKING_HEIGHT) {
+            throw invalid();
+        }
+        String label = string(data.get("label"), MAX_PARKING_LABEL);
+        if (label.indexOf('\n') >= 0 || label.indexOf('\r') >= 0) {
+            throw invalid();
+        }
+        clean.put("label", label);
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
+    }
+
+    /**
      * A to-do list: place, width, a sticky-note colour, a title, whether done
      * entries are hidden, and its entries, each with an id of its own. Its height
      * follows from the entries, as that of free text. Where an existing list is
@@ -241,7 +269,6 @@ final class ElementCheck {
     static String todoText(JsonNode node) {
         return string(node, MAX_TODO_TEXT);
     }
-
     /** The image an image element shows, or null for other elements. */
     static UUID imageOf(Incoming element) {
         return element.type().equals("image") ? UUID.fromString(element.data().get("image").stringValue()) : null;

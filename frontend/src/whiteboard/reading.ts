@@ -100,6 +100,12 @@ function name(element: BoardElement, longest: number): string {
       return `Emoji ${element.data.emoji}`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'parking':
+      return withText(
+        `${COLOR_NAMES[element.data.color]} parking lot`,
+        element.data.label,
+        longest,
+      )
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(

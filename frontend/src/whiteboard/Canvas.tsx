@@ -18,6 +18,7 @@ import {
   newText,
   placedAt,
   placeGlyph,
+  placeParking,
   placeNote,
   placeTodo,
   placeShape,
@@ -64,7 +65,7 @@ import {
   type Scene,
 } from './geometry'
 import {
-  hasText,
+  isEditable,
   inOrder,
   isAttachable,
   MIN_SIZE,
@@ -81,6 +82,7 @@ import {
   type Side,
 } from './model'
 import { Motion, type ExitVariant } from './motion'
+import { ParkingLots } from './ParkingLots'
 import { ReactionChips } from './ReactionChips'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -947,6 +949,7 @@ export function Canvas() {
         case 'note':
         case 'text':
         case 'icon':
+        case 'parking':
         case 'todo':
           gesture.current = { kind: 'click', startScreen: screen }
           break
@@ -1357,6 +1360,8 @@ export function Canvas() {
             if (!placeGlyph(store, point, snap)) {
               store.announce('Choose an emoji or an icon in the picker first')
             }
+          } else if (store.tool === 'parking') {
+            placeParking(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'text') {
@@ -1395,7 +1400,7 @@ export function Canvas() {
     const before = lastTap.current
     if (
       hit !== undefined &&
-      (hasText(hit) || hit.type === 'todo') &&
+      (isEditable(hit) || hit.type === 'todo') &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -1443,7 +1448,7 @@ export function Canvas() {
     }
     const point = store.toBoard(at(event))
     const hit = elementUnder(point)
-    if (hit !== undefined && hasText(hit)) {
+    if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
     } else if (hit?.type === 'todo') {
@@ -1778,6 +1783,7 @@ export function Canvas() {
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <ReactionChips />
+      <ParkingLots />
       <RemoteCursors />
     </div>
   )

@@ -218,6 +218,20 @@ export interface ImageData {
   name: string
 }
 
+/**
+ * A parking lot: people park their cursor in it to show that they are done.
+ * Who is parked is not part of the element; the store keeps it apart.
+ */
+export interface ParkingData {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line, such as "Done". */
+  label: string
+  color: ShapeColor
+}
+
 /** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
 export interface TodoEntry {
   id: string
@@ -390,6 +404,7 @@ export type LineElement = Common & { type: 'line'; data: LineData }
 export type IconElement = Common & { type: 'icon'; data: IconData }
 export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
+export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type BoardElement =
   | NoteElement
@@ -400,6 +415,7 @@ export type BoardElement =
   | IconElement
   | EmojiElement
   | ImageElement
+  | ParkingElement
   | TodoElement
 export type ElementType = BoardElement['type']
 
@@ -412,6 +428,11 @@ export function hasText(element: BoardElement): element is TextBoxElement {
     element.type === 'shape' ||
     element.type === 'text'
   )
+}
+
+/** Elements whose words are typed in place: text boxes, and the label of a parking lot. */
+export function isEditable(element: BoardElement): boolean {
+  return hasText(element) || element.type === 'parking'
 }
 
 /** Elements that are square and carry no text: icons and emoji. */
@@ -494,11 +515,25 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 export function colorsFor(type: ElementType): readonly string[] {
   return type === 'note' || type === 'todo'
     ? Object.keys(NOTE_COLORS)
-    : type === 'shape' || type === 'icon'
+    : type === 'shape' || type === 'icon' || type === 'parking'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' || type === 'emoji'
         ? []
         : Object.keys(INK_COLORS)
+}
+
+/** The size of a new parking lot, and the smallest one: room for the label, the count and a row of cursors. */
+export const PARKING_SIZE = { w: 320, h: 200 }
+export const PARKING_MIN = { w: 160, h: 96 }
+/** The longest label of a parking lot. */
+export const PARKING_LABEL_MAX = 80
+export const PARKING_LABEL = 'Done'
+export const PARKING_COLOR: ShapeColor = 'green'
+
+/** Somebody parked in a lot. */
+export interface Parked {
+  accountId: string
+  name: string
 }
 
 /** No image is placed larger than this on its longer side. */

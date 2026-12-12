@@ -31,9 +31,11 @@ import {
   type IconElement,
   type ImageElement,
   type NoteElement,
+  type ParkingElement,
   type TextBoxElement,
   type TodoElement,
 } from './model'
+import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
 
@@ -482,6 +484,12 @@ export const ElementView = memo(function ElementView({
           <Icon element={element} />
         </g>
       )
+    case 'parking':
+      return (
+        <g data-element={element.id} data-type="parking">
+          <ParkingBody element={element} hideText={hideText} />
+        </g>
+      )
     case 'emoji':
       return (
         <g
@@ -629,5 +637,55 @@ export function NoteInk({
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
+  )
+}
+
+/**
+ * The box and the label of a parking lot. Who is parked, the count and the
+ * buttons lie above the board in an overlay, and so are not in pictures.
+ */
+function ParkingBody({
+  element,
+  hideText,
+}: {
+  element: ParkingElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, label } = element.data
+  const { stroke, fill } = SHAPE_COLORS[color]
+  const at = labelBox(element)
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={12}
+        fill={fill}
+        fillOpacity={0.12}
+        stroke={stroke}
+        strokeWidth={STROKE_WIDTH}
+        strokeDasharray="10 6"
+      />
+      <clipPath id={`parking-label-${element.id}`}>
+        <rect x={at.x} y={at.y} width={at.w} height={at.h} />
+      </clipPath>
+      {!hideText && (
+        <text
+          clipPath={`url(#parking-label-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={PARKING_LABEL_SIZE}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {label}
+        </text>
+      )}
+    </>
   )
 }

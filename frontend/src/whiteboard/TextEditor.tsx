@@ -1,15 +1,18 @@
 import { useEffect, useRef } from 'react'
 
-import { typeText } from './actions'
+import { typeLabel, typeText } from './actions'
 import { useBoard } from './BoardContext'
 import { textLayout } from './geometry'
 import {
   INK_COLORS,
   TEXT_COLOR,
+  PARKING_LABEL_MAX,
   hasText,
   shapeTextColor,
+  type ParkingElement,
   type TextBoxElement,
 } from './model'
+import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 
 /**
@@ -19,6 +22,9 @@ import { FONT_FAMILY, LINE_HEIGHT } from './text'
 export function TextEditor({ onDone }: { onDone: () => void }) {
   const { store } = useBoard()
   const element = store.editing !== null ? store.get(store.editing) : undefined
+  if (element?.type === 'parking') {
+    return <LabelField key={element.id} element={element} onDone={onDone} />
+  }
   if (element === undefined || !hasText(element)) {
     return null
   }
@@ -84,6 +90,59 @@ function Field({
             : element.type === 'shape'
               ? shapeTextColor(element)
               : TEXT_COLOR,
+      }}
+    />
+  )
+}
+
+/** The one-line field over the label of a parking lot while it is typed. */
+function LabelField({
+  element,
+  onDone,
+}: {
+  element: ParkingElement
+  onDone: () => void
+}) {
+  const { store } = useBoard()
+  const field = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const input = field.current!
+    input.focus({ preventScroll: true })
+    input.select()
+  }, [])
+
+  const { zoom } = store.view
+  const box = labelBox(element)
+  const origin = store.toScreen({ x: box.x, y: box.y })
+
+  return (
+    <input
+      ref={field}
+      aria-label="Label"
+      value={element.data.label}
+      maxLength={PARKING_LABEL_MAX}
+      spellCheck={false}
+      onChange={(event) => typeLabel(store, event.target.value)}
+      onBlur={() => store.stopEditing()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' || event.key === 'Enter') {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          onDone()
+        }
+      }}
+      className="absolute m-0 border-0 bg-transparent p-0 outline-none"
+      style={{
+        left: origin.x,
+        top: origin.y,
+        width: box.w * zoom,
+        height: box.h * zoom,
+        fontFamily: FONT_FAMILY,
+        fontSize: PARKING_LABEL_SIZE * zoom,
+        fontWeight: 600,
+        color: TEXT_COLOR,
       }}
     />
   )

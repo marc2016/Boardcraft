@@ -9,7 +9,7 @@ import {
   toggleKeyboardFocus,
 } from './actions'
 import { boundsOf, union } from './geometry'
-import { hasText } from './model'
+import { isEditable } from './model'
 import type { BoardStore, Tool } from './store'
 
 export const TOOL_KEYS: Record<string, Tool> = {
@@ -21,6 +21,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   p: 'pen',
   a: 'arrow',
   i: 'icon',
+  l: 'parking',
   k: 'todo',
 }
 
@@ -128,7 +129,7 @@ export function useBoardKeys(store: BoardStore) {
               : selected.length === 0
                 ? focus
                 : undefined
-          if (element !== undefined && hasText(element)) {
+          if (element !== undefined && isEditable(element)) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)

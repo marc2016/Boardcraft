@@ -121,6 +121,10 @@ public class BoardMembers {
         this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
             .params(boardId, memberId)
             .update();
+        // Their parked cursor leaves with them; the people on the board learn of it through the event.
+        this.jdbc.sql("DELETE FROM element_parkings WHERE board_id = ? AND account_id = ?")
+            .params(boardId, memberId)
+            .update();
         this.events.publishEvent(new BoardChanged(boardId));
     }
 
