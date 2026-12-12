@@ -363,7 +363,9 @@ test.describe('sticky notes move like paper', () => {
 
     await expect(theNote).not.toHaveAttribute('data-lifted')
     await expect.poll(async () => css(theNote, 'transform')).toBe('none')
-    expect((await centreOf(paper(theNote))).x).toBeCloseTo(from.x + 200, 0)
+    // Where it was let go, give or take the snapping to the grid.
+    const settled = (await centreOf(paper(theNote))).x
+    expect(Math.abs(settled - (from.x + 200))).toBeLessThanOrEqual(12)
   })
 
   test('undo glides the note back and an attached arrow follows it', async ({
@@ -394,6 +396,7 @@ test.describe('sticky notes move like paper', () => {
       return start - (Number(paper.getAttribute('y')) + Number(paper.getAttribute('height')) / 2)
     })()`
 
+    const moved = Number(await paper(theNote).getAttribute('y'))
     const [tops, offsets] = await Promise.all([
       sampleFrames(page, noteTop, 500),
       sampleFrames(page, offset, 500),
@@ -401,9 +404,12 @@ test.describe('sticky notes move like paper', () => {
     ])
 
     // On its way back over several frames, not in one jump.
-    expect(tops[0]).toBeCloseTo(300, 0)
+    expect(moved).toBeGreaterThan(250)
+    expect(tops[0]).toBe(moved)
     expect(tops.at(-1)).toBe(0)
-    expect(tops.filter((y) => y > 20 && y < 280).length).toBeGreaterThan(2)
+    expect(tops.filter((y) => y > 20 && y < moved - 20).length).toBeGreaterThan(
+      2,
+    )
     expect(largestStep(tops)).toBeLessThan(150)
     // The arrow stays at the middle of the note's right side all along.
     expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1)

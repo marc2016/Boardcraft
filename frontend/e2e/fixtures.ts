@@ -405,6 +405,12 @@ export async function settled(page: Page) {
   )
 }
 
+/** What has the focus shows it: a solid outline around it. */
+export async function expectFocusRing(locator: Locator) {
+  await expect(locator).toHaveCSS('outline-style', 'solid')
+  await expect(locator).not.toHaveCSS('outline-width', '0px')
+}
+
 export function css(locator: Locator, property: string) {
   return locator.evaluate(
     (element, name) => getComputedStyle(element).getPropertyValue(name),

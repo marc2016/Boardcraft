@@ -2,6 +2,8 @@ import {
   mdiChevronDown,
   mdiCogOutline,
   mdiImageOutline,
+  mdiMagnet,
+  mdiMagnetOn,
   mdiPencilOutline,
 } from '@mdi/js'
 import { Link } from 'react-router'
@@ -10,6 +12,7 @@ import { Icon } from '@/components/Icon'
 import { LogoMark } from '@/components/Logo'
 import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -20,7 +23,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 
 import { useBoard } from './BoardContext'
-import { Island } from './Island'
+import { IconButton, Island } from './Island'
 import type { Background } from './model'
 
 export type BoardCommand = 'rename' | 'export' | 'settings'
@@ -41,7 +44,7 @@ export function BoardIsland({
         to="/"
         aria-label="All boards"
         title="All boards"
-        className="pressable flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="pressable flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-ring"
       >
         <LogoMark className="size-7" />
       </Link>
@@ -50,7 +53,7 @@ export function BoardIsland({
           <button
             type="button"
             id="board-menu-button"
-            className="pressable flex h-9 min-w-0 items-center gap-1 rounded-md pr-1.5 pl-2 text-sm font-semibold outline-none [--press-lift:-1px] hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            className="pressable flex h-9 min-w-0 items-center gap-1 rounded-md pr-1.5 pl-2 text-sm font-semibold outline-none [--press-lift:-1px] hover:bg-accent focus-ring"
           >
             <span className="truncate">{store.name}</span>
             <span className="sr-only">, board menu</span>
@@ -104,6 +107,65 @@ export function BoardIsland({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {store.canEdit && <SnappingMenu />}
     </Island>
+  )
+}
+
+/** The switches for snapping to the grid and to other elements, which the device remembers. */
+function SnappingMenu() {
+  const { store } = useBoard()
+  const on = store.snapToGrid || store.snapToElements
+  const noGrid = store.background !== 'grid'
+  // The icon shows on or off; this tells it to those who do not see it.
+  const state = store.snapToGrid
+    ? store.snapToElements
+      ? 'Snaps to the grid and to elements'
+      : 'Snaps to the grid only'
+    : store.snapToElements
+      ? 'Snaps to elements only'
+      : 'Off'
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton
+          icon={on ? mdiMagnetOn : mdiMagnet}
+          name="Snapping"
+          data-snapping={on ? 'on' : 'off'}
+          aria-describedby="snapping-state"
+          className="shrink-0"
+        />
+      </DropdownMenuTrigger>
+      <span id="snapping-state" hidden>
+        {state}
+      </span>
+      <DropdownMenuContent align="start" className="min-w-56">
+        <DropdownMenuCheckboxItem
+          checked={store.snapToGrid}
+          aria-describedby={noGrid ? 'snap-grid-hint' : undefined}
+          onCheckedChange={(checked) => store.setSnapToGrid(checked)}
+          // Keeps the menu open, so that both switches can be set in one go.
+          onSelect={(event) => event.preventDefault()}
+        >
+          Snap to grid
+        </DropdownMenuCheckboxItem>
+        {noGrid && (
+          <p
+            id="snap-grid-hint"
+            className="-mt-1 pr-2.5 pb-2 pl-9 text-xs text-muted-foreground"
+          >
+            This board shows no grid.
+          </p>
+        )}
+        <DropdownMenuCheckboxItem
+          checked={store.snapToElements}
+          onCheckedChange={(checked) => store.setSnapToElements(checked)}
+          onSelect={(event) => event.preventDefault()}
+        >
+          Snap to elements
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

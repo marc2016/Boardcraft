@@ -34,7 +34,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         to="/"
         onClick={onNavigate}
-        className="self-start rounded-md px-2 py-1.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+        className="self-start rounded-md px-2 py-1.5 outline-none focus-ring"
       >
         <Logo />
       </Link>
@@ -47,7 +47,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                 onClick={onNavigate}
                 aria-current={isCurrent(entry, pathname) ? 'page' : undefined}
                 className={cn(
-                  'pressable flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                  'pressable flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium outline-none focus-ring',
                   isCurrent(entry, pathname)
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground',

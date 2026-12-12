@@ -18,6 +18,7 @@ import { cn } from '@/lib/utils'
 import { showEverything } from './actions'
 import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
 import { BoardIsland, type BoardCommand } from './BoardIsland'
+import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
 import { HistoryIsland } from './HistoryIsland'
 import { IconButton, Island } from './Island'
@@ -26,6 +27,7 @@ import type { Background } from './model'
 import { PeopleIsland } from './PeopleIsland'
 import { exportBoard } from './picture'
 import { SelectionBar } from './SelectionBar'
+import { SelectionMenu } from './SelectionMenu'
 import { BoardStore } from './store'
 import { BoardSync, boardSocketUrl } from './sync'
 import { Toolbar } from './Toolbar'
@@ -150,9 +152,11 @@ function Screen({ onGone }: { onGone: () => void }) {
   }
 
   return (
-    <div data-slot="board-screen" className="fixed inset-0 overflow-hidden">
+    <main data-slot="board-screen" className="fixed inset-0 overflow-hidden">
       <h1 className="sr-only">{store.name}</h1>
       <Canvas />
+      <BoardContent />
+      <BoardAnnouncer />
       {!loaded && (
         <p
           role="status"
@@ -178,6 +182,7 @@ function Screen({ onGone }: { onGone: () => void }) {
         }}
       />
       <SelectionBar />
+      <SelectionMenu />
       {failure !== null && (
         <Island
           role="alert"
@@ -221,6 +226,6 @@ function Screen({ onGone }: { onGone: () => void }) {
           onGone={() => void navigate('/', { replace: true })}
         />
       )}
-    </div>
+    </main>
   )
 }

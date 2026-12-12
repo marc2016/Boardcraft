@@ -1,0 +1,204 @@
+import type { ReactNode } from 'react'
+import {
+  mdiAlignHorizontalCenter,
+  mdiAlignHorizontalLeft,
+  mdiAlignHorizontalRight,
+  mdiAlignVerticalBottom,
+  mdiAlignVerticalCenter,
+  mdiAlignVerticalTop,
+  mdiArrangeBringToFront,
+  mdiArrangeSendToBack,
+  mdiContentDuplicate,
+  mdiDistributeHorizontalCenter,
+  mdiDistributeVerticalCenter,
+  mdiTrashCanOutline,
+} from '@mdi/js'
+
+import { Icon } from '@/components/Icon'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+
+import {
+  alignSelection,
+  bringToFront,
+  deleteSelection,
+  distributeSelection,
+  duplicateSelection,
+  participants,
+  sendToBack,
+  type AlignEdge,
+  type Axis,
+} from './actions'
+import { useBoard } from './BoardContext'
+
+const ALIGNMENTS: { edge: AlignEdge; name: string; icon: string }[] = [
+  { edge: 'left', name: 'Align left', icon: mdiAlignHorizontalLeft },
+  {
+    edge: 'centerX',
+    name: 'Align horizontal centres',
+    icon: mdiAlignHorizontalCenter,
+  },
+  { edge: 'right', name: 'Align right', icon: mdiAlignHorizontalRight },
+  { edge: 'top', name: 'Align top', icon: mdiAlignVerticalTop },
+  {
+    edge: 'centerY',
+    name: 'Align vertical centres',
+    icon: mdiAlignVerticalCenter,
+  },
+  { edge: 'bottom', name: 'Align bottom', icon: mdiAlignVerticalBottom },
+]
+
+const DISTRIBUTIONS: { axis: Axis; name: string; icon: string }[] = [
+  {
+    axis: 'x',
+    name: 'Distribute horizontally',
+    icon: mdiDistributeHorizontalCenter,
+  },
+  {
+    axis: 'y',
+    name: 'Distribute vertically',
+    icon: mdiDistributeVerticalCenter,
+  },
+]
+
+/** Apple keyboards name the keys differently. */
+function onApple(): boolean {
+  return /Mac|iPhone|iPad/.test(navigator.userAgent)
+}
+
+/**
+ * The menu of the selection, which a right click, a long press or the context-menu key opens where
+ * the store says (`menuAt`). It hangs from an invisible anchor at that point.
+ */
+export function SelectionMenu() {
+  const { store } = useBoard()
+  const at = store.menuAt
+  const open = at !== null && store.canEdit && store.selection.length > 0
+  const count = participants(store.selected()).length
+  const apple = onApple()
+
+  return (
+    <DropdownMenu
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) {
+          store.closeMenu()
+        }
+      }}
+    >
+      <DropdownMenuTrigger asChild>
+        <span
+          aria-hidden
+          data-slot="selection-menu-anchor"
+          className="pointer-events-none fixed size-px"
+          style={{ left: at?.x ?? 0, top: at?.y ?? 0 }}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label="Selection"
+        aria-labelledby={undefined}
+        data-slot="selection-menu"
+        className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-60 overflow-y-auto"
+        // The focus goes back to the board, not to the invisible anchor.
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          document
+            .querySelector<HTMLElement>('[data-board-canvas]')
+            ?.focus({ preventScroll: true })
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <Item
+          icon={mdiContentDuplicate}
+          keys={apple ? '⌘D' : 'Ctrl+D'}
+          ariaKeys={apple ? 'Meta+D' : 'Control+D'}
+          onSelect={() => duplicateSelection(store)}
+        >
+          Duplicate
+        </Item>
+        <Item
+          icon={mdiArrangeBringToFront}
+          onSelect={() => bringToFront(store)}
+        >
+          Bring to front
+        </Item>
+        <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
+          Send to back
+        </Item>
+        {count >= 2 && (
+          <>
+            <DropdownMenuSeparator />
+            {ALIGNMENTS.map(({ edge, name, icon }) => (
+              <Item
+                key={edge}
+                icon={icon}
+                onSelect={() => alignSelection(store, edge)}
+              >
+                {name}
+              </Item>
+            ))}
+            <DropdownMenuSeparator />
+            {DISTRIBUTIONS.map(({ axis, name, icon }) => (
+              <Item
+                key={axis}
+                icon={icon}
+                disabled={count < 3}
+                onSelect={() => distributeSelection(store, axis)}
+              >
+                {name}
+              </Item>
+            ))}
+          </>
+        )}
+        <DropdownMenuSeparator />
+        <Item
+          icon={mdiTrashCanOutline}
+          keys={apple ? '⌫' : 'Del'}
+          ariaKeys="Delete"
+          onSelect={() => deleteSelection(store)}
+        >
+          Delete
+        </Item>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function Item({
+  icon,
+  keys,
+  ariaKeys,
+  disabled,
+  onSelect,
+  children,
+}: {
+  icon: string
+  keys?: string
+  ariaKeys?: string
+  disabled?: boolean
+  onSelect: () => void
+  children: ReactNode
+}) {
+  return (
+    <DropdownMenuItem
+      disabled={disabled}
+      aria-keyshortcuts={ariaKeys}
+      onSelect={onSelect}
+    >
+      <Icon path={icon} />
+      {children}
+      {keys !== undefined && (
+        <DropdownMenuShortcut>{keys}</DropdownMenuShortcut>
+      )}
+    </DropdownMenuItem>
+  )
+}

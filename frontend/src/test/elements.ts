@@ -37,6 +37,7 @@ export function shape(id: string, data: Partial<ShapeData> = {}): ShapeElement {
       shape: 'rectangle',
       color: 'ink',
       fill: false,
+      fillOpacity: 100,
       text: '',
       ...data,
     },

@@ -2,8 +2,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { line, note, shape, text } from '@/test/elements'
 
-import { blankCopy, connectedCopy, duplicateSelection } from './actions'
-import { boundsOf, intersects } from './geometry'
+import {
+  alignSelection,
+  blankCopy,
+  connectedCopy,
+  deleteSelection,
+  distributeSelection,
+  duplicateSelection,
+  fillSelection,
+  gridPlacement,
+  moveKeyboardFocus,
+  newText,
+  participants,
+  placeNote,
+  placeShape,
+  setSelectionOpacity,
+  toggleKeyboardFocus,
+  unfillSelection,
+} from './actions'
+import { boundsOf, intersects, lineEnds } from './geometry'
 import type { BoxElement, LineElement } from './model'
 import { BoardStore, type ChangeListener } from './store'
 
@@ -423,6 +440,88 @@ describe('selection and people', () => {
   })
 })
 
+describe('placing', () => {
+  it('puts elements where they are asked for without snapping', () => {
+    placeNote(store, { x: 10, y: 20 }, 'yellow')
+    placeShape(store, { x: 400, y: 5 }, 'rectangle')
+    expect(store.all().map((element) => element.data)).toMatchObject([
+      { x: -74, y: -64 },
+      { x: 312, y: -47 },
+    ])
+    expect(newText({ x: 3.4, y: 7.6 }, 1).data).toMatchObject({ x: 3, y: 8 })
+  })
+
+  it('puts their top left corner on the grid with the grid placement', () => {
+    const snap = gridPlacement(store)!
+    placeNote(store, { x: 10, y: 20 }, 'yellow', snap)
+    expect(store.all()[0].data).toMatchObject({ x: -72, y: -72 })
+    expect(newText({ x: 30, y: 13 }, 1, snap).data).toMatchObject({
+      x: 24,
+      y: 24,
+    })
+  })
+
+  it('has no grid placement on a plain board or when the grid is switched off', () => {
+    store.setBoard('Plan', 'plain')
+    expect(gridPlacement(store)).toBeUndefined()
+    store.setBoard('Plan', 'grid')
+    store.setSnapToGrid(false)
+    expect(gridPlacement(store)).toBeUndefined()
+  })
+})
+
+describe('the background of shapes', () => {
+  it('takes a colour as one step and leaves other elements alone', () => {
+    add(
+      shape('a'),
+      shape('b', { shape: 'ellipse', fill: true, color: 'red' }),
+      shape('c', { shape: 'diamond' }),
+      line('l'),
+    )
+    store.select(['a', 'b', 'c', 'l'])
+    fillSelection(store, 'teal')
+    for (const id of ['a', 'b', 'c']) {
+      expect(store.get(id)?.data).toMatchObject({ color: 'teal', fill: true })
+    }
+    expect(store.get('l')?.data).toMatchObject({ color: 'ink' })
+    store.undo()
+    expect(store.get('a')?.data).toMatchObject({ color: 'ink', fill: false })
+    expect(store.get('b')?.data).toMatchObject({ color: 'red', fill: true })
+    expect(store.get('c')?.data).toMatchObject({ color: 'ink', fill: false })
+  })
+
+  it('keeps its opacity without fill and has it back with the next colour', () => {
+    add(shape('a', { color: 'blue', fill: true, fillOpacity: 60 }))
+    store.select(['a'])
+    unfillSelection(store)
+    expect(store.get('a')?.data).toMatchObject({
+      color: 'blue',
+      fill: false,
+      fillOpacity: 60,
+    })
+    fillSelection(store, 'orange')
+    expect(store.get('a')?.data).toMatchObject({
+      color: 'orange',
+      fill: true,
+      fillOpacity: 60,
+    })
+  })
+
+  it('takes an opacity inside a step that is already open', () => {
+    add(shape('a', { fill: true }), shape('b', { fill: true }), note('n'))
+    store.select(['a', 'b', 'n'])
+    store.begin()
+    setSelectionOpacity(store, 60)
+    setSelectionOpacity(store, 20)
+    store.commit()
+    expect(store.get('a')?.data).toMatchObject({ fillOpacity: 20 })
+    expect(store.get('b')?.data).toMatchObject({ fillOpacity: 20 })
+    expect(store.get('n')?.data).not.toHaveProperty('fillOpacity')
+    store.undo()
+    expect(store.get('a')?.data).toMatchObject({ fillOpacity: 100 })
+  })
+})
+
 describe('a connected copy', () => {
   /** The elements the last step made besides those given. */
   function made(...known: string[]) {
@@ -446,6 +545,18 @@ describe('a connected copy', () => {
       expect(copy.z).toBe(9)
       expect(copy.data).toEqual({ ...source.data, text: '' })
     }
+  })
+
+  it('has the colour and the opacity of a shape that can be seen through', () => {
+    const source = shape('a', { color: 'magenta', fill: true, fillOpacity: 40 })
+    add(source)
+    connectedCopy(store, source, 'right', null)
+    const copy = made('a').find((element) => element.type === 'shape')!
+    expect(copy.data).toMatchObject({
+      color: 'magenta',
+      fill: true,
+      fillOpacity: 40,
+    })
   })
 
   it('lies with its opposite side where the arrow was let go, docked there', () => {
@@ -558,6 +669,321 @@ describe('a connected copy', () => {
     )
     store.undo()
     expect(store.all().map((element) => element.id)).toEqual(['a'])
+  })
+})
+
+describe('aligning and distributing', () => {
+  /** Three elements of different sizes, inside the box from 0, 0 to 290, 340. */
+  function threeOfDifferentSizes() {
+    add(
+      note('a', { x: 0, y: 0, w: 100, h: 100 }),
+      shape('b', { x: 200, y: 50, w: 60, h: 120 }),
+      note('c', { x: 90, y: 300, w: 200, h: 40 }),
+    )
+    store.select(['a', 'b', 'c'])
+  }
+
+  function places(...ids: string[]) {
+    return ids.map((id) => {
+      const { x, y } = boundsOf(store.get(id)!, store.scene)
+      return [x, y]
+    })
+  }
+
+  it.each([
+    [
+      'left',
+      [
+        [0, 0],
+        [0, 50],
+        [0, 300],
+      ],
+    ],
+    [
+      'centerX',
+      [
+        [95, 0],
+        [115, 50],
+        [45, 300],
+      ],
+    ],
+    [
+      'right',
+      [
+        [190, 0],
+        [230, 50],
+        [90, 300],
+      ],
+    ],
+    [
+      'top',
+      [
+        [0, 0],
+        [200, 0],
+        [90, 0],
+      ],
+    ],
+    [
+      'centerY',
+      [
+        [0, 120],
+        [200, 110],
+        [90, 150],
+      ],
+    ],
+    [
+      'bottom',
+      [
+        [0, 240],
+        [200, 220],
+        [90, 300],
+      ],
+    ],
+  ] as const)('aligns %s along one axis only', (edge, expected) => {
+    threeOfDifferentSizes()
+    alignSelection(store, edge)
+    expect(places('a', 'b', 'c')).toEqual(expected)
+  })
+
+  it('leaves out an attached arrow, which still connects its elements', () => {
+    add(
+      shape('a', { x: 0, y: 0, w: 100, h: 100 }),
+      shape('b', { x: 300, y: 80, w: 100, h: 100 }),
+      line('arrow', {
+        from: { x: 100, y: 50, element: 'a', side: 'right' },
+        to: { x: 300, y: 130, element: 'b', side: 'left' },
+      }),
+    )
+    const arrow = store.get('arrow')
+    store.select(['a', 'b', 'arrow'])
+    expect(participants(store.selected()).map((element) => element.id)).toEqual(
+      ['a', 'b'],
+    )
+    alignSelection(store, 'top')
+    expect(places('a', 'b')).toEqual([
+      [0, 0],
+      [300, 0],
+    ])
+    expect(store.get('arrow')).toBe(arrow)
+    expect(lineEnds(store.get('arrow') as LineElement, store.scene)).toEqual([
+      { x: 100, y: 50 },
+      { x: 300, y: 50 },
+    ])
+  })
+
+  it('takes part a line that is attached to nothing', () => {
+    add(
+      note('a'),
+      line('free', { from: { x: 0, y: 200 }, to: { x: 100, y: 260 } }),
+    )
+    store.select(['a', 'free'])
+    alignSelection(store, 'right')
+    expect(boundsOf(store.get('free')!, store.scene).x).toBe(0)
+    expect((store.get('free') as LineElement).data.from.y).toBe(200)
+  })
+
+  it('makes the gaps between three notes equal and keeps the outer two', () => {
+    add(
+      note('a', { x: 0, y: 10 }),
+      note('b', { x: 120, y: 40 }),
+      note('c', { x: 320, y: 0 }),
+    )
+    const [a, c] = [store.get('a'), store.get('c')]
+    store.select(['c', 'b', 'a'])
+    distributeSelection(store, 'x')
+    expect(places('a', 'b', 'c')).toEqual([
+      [0, 10],
+      [160, 40],
+      [320, 0],
+    ])
+    expect(store.get('a')).toBe(a)
+    expect(store.get('c')).toBe(c)
+  })
+
+  it('makes equal negative gaps between elements that overlap', () => {
+    add(note('a', { y: 0 }), note('b', { y: 10 }), note('c', { y: 60 }))
+    store.select(['a', 'b', 'c'])
+    distributeSelection(store, 'y')
+    expect(places('a', 'b', 'c')).toEqual([
+      [0, 0],
+      [0, 30],
+      [0, 60],
+    ])
+  })
+
+  it('rounds to whole units, so the gaps differ by one unit at most', () => {
+    add(
+      note('a', { x: 0 }),
+      note('b', { x: 130 }),
+      note('c', { x: 150 }),
+      note('d', { x: 401 }),
+    )
+    store.select(['a', 'b', 'c', 'd'])
+    distributeSelection(store, 'x')
+    const xs = places('a', 'b', 'c', 'd').map(([x]) => x)
+    expect(xs.every(Number.isInteger)).toBe(true)
+    const gaps = xs.slice(1).map((x, index) => x - xs[index] - 100)
+    expect(Math.max(...gaps) - Math.min(...gaps)).toBeLessThanOrEqual(1)
+    expect([xs[0], xs[3]]).toEqual([0, 401])
+  })
+
+  it('takes elements in the order of their centres, with ties by id', () => {
+    add(
+      note('a', { x: 0 }),
+      note('m2', { x: 150, y: 200 }),
+      note('m1', { x: 150 }),
+      note('z', { x: 600 }),
+    )
+    store.select(['z', 'm2', 'm1', 'a'])
+    distributeSelection(store, 'x')
+    expect(places('m1', 'm2')).toEqual([
+      [200, 0],
+      [400, 200],
+    ])
+  })
+
+  it('leaves everything as it is with too few elements', () => {
+    add(
+      shape('a', { x: 0, y: 0 }),
+      shape('b', { x: 300, y: 80 }),
+      line('arrow', {
+        from: { x: 100, y: 50, element: 'a', side: 'right' },
+        to: { x: 300, y: 130, element: 'b', side: 'left' },
+      }),
+    )
+    const before = store.all()
+    const steps = vi.mocked(listener.committed).mock.calls.length
+    store.select(['a', 'b', 'arrow'])
+    distributeSelection(store, 'x')
+    store.select(['a'])
+    alignSelection(store, 'left')
+    expect(store.all()).toEqual(before)
+    expect(listener.committed).toHaveBeenCalledTimes(steps)
+  })
+
+  it('does nothing for a viewer', () => {
+    threeOfDifferentSizes()
+    store.setRole('viewer')
+    alignSelection(store, 'left')
+    distributeSelection(store, 'y')
+    expect(places('a', 'b', 'c')).toEqual([
+      [0, 0],
+      [200, 50],
+      [90, 300],
+    ])
+  })
+
+  it('takes back each action with one undo', () => {
+    add(
+      note('a', { x: 0, y: 0 }),
+      note('b', { x: 140, y: 30 }),
+      note('c', { x: 330, y: 70 }),
+      shape('d', { x: 500, y: 20, w: 40, h: 160 }),
+    )
+    store.select(['a', 'b', 'c', 'd'])
+    const start = places('a', 'b', 'c', 'd')
+    alignSelection(store, 'bottom')
+    const aligned = places('a', 'b', 'c', 'd')
+    expect(aligned).not.toEqual(start)
+    distributeSelection(store, 'x')
+    expect(places('a', 'b', 'c', 'd')).not.toEqual(aligned)
+    store.undo()
+    expect(places('a', 'b', 'c', 'd')).toEqual(aligned)
+    store.undo()
+    expect(places('a', 'b', 'c', 'd')).toEqual(start)
+  })
+})
+
+describe('the keys going from element to element', () => {
+  // In reading order: a, b, c.
+  function three() {
+    add(
+      note('c', { x: 0, y: 200, text: 'Ship' }),
+      note('a', { x: 0, y: 0, text: 'Plan' }),
+      note('b', { x: 150, y: 0, text: 'Build' }),
+    )
+  }
+
+  it('goes forwards and backwards in reading order and says where it is', () => {
+    three()
+    expect(moveKeyboardFocus(store, true)).toBe(true)
+    expect(store.keyboardFocus).toBe('a')
+    expect(store.announcement).toBe('Yellow sticky note “Plan”, 1 of 3')
+    moveKeyboardFocus(store, true)
+    expect(store.keyboardFocus).toBe('b')
+    expect(store.announcement).toBe('Yellow sticky note “Build”, 2 of 3')
+    expect(moveKeyboardFocus(store, false)).toBe(true)
+    expect(store.keyboardFocus).toBe('a')
+    expect(store.selection).toEqual([])
+  })
+
+  it('leaves the elements past the last, and lets Tab go on from the board', () => {
+    three()
+    moveKeyboardFocus(store, true)
+    moveKeyboardFocus(store, true)
+    moveKeyboardFocus(store, true)
+    expect(store.keyboardFocus).toBe('c')
+    expect(moveKeyboardFocus(store, true)).toBe(false)
+    expect(store.keyboardFocus).toBeNull()
+  })
+
+  it('stays on the board before the first, and lets Shift+Tab go on from there', () => {
+    three()
+    moveKeyboardFocus(store, true)
+    expect(moveKeyboardFocus(store, false)).toBe(true)
+    expect(store.keyboardFocus).toBeNull()
+    expect(moveKeyboardFocus(store, false)).toBe(false)
+    expect(moveKeyboardFocus(store, true)).toBe(true)
+    expect(store.keyboardFocus).toBe('a')
+  })
+
+  it('has nowhere to go on an empty board', () => {
+    expect(moveKeyboardFocus(store, true)).toBe(false)
+    expect(moveKeyboardFocus(store, false)).toBe(false)
+    expect(store.keyboardFocus).toBeNull()
+  })
+
+  it('adds the element with the focus to the selection or takes it out with Space', () => {
+    three()
+    expect(toggleKeyboardFocus(store)).toBe(false)
+    moveKeyboardFocus(store, true)
+    toggleKeyboardFocus(store)
+    expect(store.selection).toEqual(['a'])
+    expect(store.announcement).toBe('Selected')
+    moveKeyboardFocus(store, true)
+    moveKeyboardFocus(store, true)
+    expect(store.announcement).toBe('Yellow sticky note “Ship”, 3 of 3')
+    toggleKeyboardFocus(store)
+    expect(store.selection).toEqual(['a', 'c'])
+    expect(store.announcement).toBe('Selected, 2 elements in all')
+    moveKeyboardFocus(store, false)
+    moveKeyboardFocus(store, false)
+    expect(store.announcement).toBe(
+      'Yellow sticky note “Plan”, 1 of 3, selected',
+    )
+    toggleKeyboardFocus(store)
+    expect(store.selection).toEqual(['c'])
+    expect(store.announcement).toBe('Not selected, 1 element remains selected')
+  })
+
+  it('forgets the element with the focus when it goes', () => {
+    three()
+    moveKeyboardFocus(store, true)
+    store.run(() => store.remove('a'))
+    expect(store.keyboardFocus).toBeNull()
+  })
+
+  it('says each time what aligning, distributing and deleting did', () => {
+    three()
+    store.select(['a', 'b', 'c'])
+    alignSelection(store, 'left')
+    expect(store.announcement).toBe('Aligned left')
+    alignSelection(store, 'left')
+    expect(store.announcements).toBe(2)
+    distributeSelection(store, 'y')
+    expect(store.announcement).toBe('Distributed vertically')
+    deleteSelection(store)
+    expect(store.announcement).toBe('Deleted 3 elements')
   })
 })
 

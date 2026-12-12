@@ -19,6 +19,7 @@ import {
   selectionBar,
   textField,
   tool,
+  withoutSnapping,
 } from './board'
 import { note, shape } from './boardServer'
 import { ada, expect, grace, mockBackend, test as base } from './fixtures'
@@ -82,6 +83,8 @@ test.describe('two people on one board', () => {
     page,
     other,
   }) => {
+    await withoutSnapping(page)
+    await withoutSnapping(other)
     await openBoard(page, BOARD)
     await openBoard(other, BOARD)
 
@@ -147,7 +150,8 @@ test.describe('two people on one board', () => {
     const samples = await watching
 
     expect(samples[0]).toBe(0)
-    expect(samples.at(-1)).toBeCloseTo(400, 0)
+    // Where Grace let go, give or take the snapping to the grid.
+    expect(Math.abs(samples.at(-1)! - 400)).toBeLessThanOrEqual(12)
     // Never backwards, and never in one big jump.
     samples.slice(1).forEach((x, index) => {
       expect(x).toBeGreaterThanOrEqual(samples[index] - 0.5)
@@ -187,6 +191,29 @@ test.describe('two people on one board', () => {
     // It meets the middle of the shape's left side and leaves the note's right side.
     expect(await arrowTip(theirs)).toEqual({ x: 420, y: 252 })
     expect((await pathPoints(theirs))[0]).toEqual({ x: 176, y: 88 })
+  })
+
+  test('a colour and an opacity one gives a shape appear for the other', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await page.keyboard.press('s')
+    await drag(page, { x: 600, y: 400 }, { x: 800, y: 520 })
+    await expect(elements(other, 'shape')).toHaveCount(1)
+
+    await selectionBar(page).getByRole('button', { name: 'Colour' }).click()
+    const palette = page.getByRole('dialog', { name: 'Colour of the shape' })
+    await palette.getByRole('radio', { name: 'Teal' }).click()
+    await palette.getByRole('slider', { name: 'Opacity' }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+
+    const theirs = elements(other, 'shape').locator('rect')
+    await expect(theirs).toHaveAttribute('fill', '#2dd4bf')
+    await expect(theirs).toHaveAttribute('fill-opacity', '0.6')
+    await expect(theirs).toHaveAttribute('stroke', '#0d9488')
   })
 
   test('each sees the pointer of the other with the name beside it', async ({
@@ -256,6 +283,8 @@ test.describe('two people on one board', () => {
     other,
     boardServer,
   }) => {
+    await withoutSnapping(page)
+    await withoutSnapping(other)
     boardServer.has(
       BOARD,
       note('n1', { text: 'One' }),
