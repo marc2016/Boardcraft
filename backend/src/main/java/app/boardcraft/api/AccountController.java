@@ -6,6 +6,7 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.webauthn.api.CredentialRecord;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -21,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.Toolbars;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.OidcSignIn;
@@ -69,11 +72,37 @@ class AccountController {
 
     private final AccountRemoval removal;
 
-    AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc, AccountRemoval removal) {
+    private final Toolbars toolbars;
+
+    AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc, AccountRemoval removal,
+            Toolbars toolbars) {
         this.accounts = accounts;
         this.passkeys = passkeys;
         this.oidc = oidc;
         this.removal = removal;
+        this.toolbars = toolbars;
+    }
+
+    // ---- The toolbar of boards ----------------------------------------------------
+
+    /** The person's toolbar, or 204 for the default one. */
+    @GetMapping("/toolbar")
+    ResponseEntity<Toolbars.Layout> toolbar(@AuthenticationPrincipal AccountPrincipal principal) {
+        return this.toolbars.of(principal.id())
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/toolbar")
+    Toolbars.Layout saveToolbar(@AuthenticationPrincipal AccountPrincipal principal,
+            @RequestBody Toolbars.Layout layout) {
+        return this.toolbars.save(principal.id(), layout);
+    }
+
+    @DeleteMapping("/toolbar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetToolbar(@AuthenticationPrincipal AccountPrincipal principal) {
+        this.toolbars.reset(principal.id());
     }
 
     // ---- Deleting the own account -------------------------------------------------
