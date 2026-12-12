@@ -32,7 +32,14 @@ import {
   MARKER_RADIUS,
 } from './docking'
 import { ElementView } from './ElementView'
-import { settled } from './ink'
+import {
+  setCarrying,
+  settled,
+  settleStrokes,
+  strokeIds,
+  withInk,
+  withoutCarried,
+} from './ink'
 import {
   boundsOf,
   dockPoint,
@@ -981,12 +988,15 @@ export function Canvas() {
           if (distance(screen, current.startScreen) < DRAG_THRESHOLD) {
             return
           }
-          current.originals = store.selected()
+          // The ink of a moved note goes with the note, not on its own.
+          current.originals = withoutCarried(store.selected(), store.scene)
           current.startBox = union(
             current.originals.map((element) => boundsOf(element, store.scene)),
           )
           current.targets = targetsApartFrom(
-            current.originals.map((element) => element.id),
+            withInk(current.originals, store.all(), store.scene).map(
+              (element) => element.id,
+            ),
           )
           store.begin()
           setLifted(
@@ -1015,7 +1025,7 @@ export function Canvas() {
           setGuides(snapped.guides)
         }
         for (const original of current.originals) {
-          store.set(moved(original, round(dx), round(dy)))
+          setCarrying(store, moved(original, round(dx), round(dy)))
         }
         break
       }
@@ -1042,10 +1052,18 @@ export function Canvas() {
           current.originals[0].type === 'image'
             ? inProportion(current.from, current.handle, free)
             : free
-        for (const original of current.originals) {
-          store.set(
-            grownToFitText(resized(original, current.from, to, store.scene)),
+        // The ink of a note resized on its own stays where it is, so that the note gives more
+        // room to draw; among several elements it keeps its place to the note's middle.
+        const originals = withoutCarried(current.originals, store.scene)
+        for (const original of originals) {
+          const next = grownToFitText(
+            resized(original, current.from, to, store.scene),
           )
+          if (originals.length === 1) {
+            store.set(next)
+          } else {
+            setCarrying(store, next)
+          }
         }
         break
       }
@@ -1185,6 +1203,8 @@ export function Canvas() {
     switch (current.kind) {
       case 'move':
         if (current.originals !== null) {
+          // A stroke moved on its own belongs to the note it now lies in, or to none.
+          settleStrokes(store, strokeIds(current.originals))
           store.commit()
           lastTap.current = null
         } else if (finger && doubleTapped(screen, point)) {

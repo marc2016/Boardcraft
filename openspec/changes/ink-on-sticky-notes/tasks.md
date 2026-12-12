@@ -19,11 +19,11 @@
 
 ## 4. Moving, resizing, duplicating, deleting
 
-- [ ] 4.1 Use `setCarrying` (and `withoutCarried`) in the move gesture in `Canvas.tsx` and in `nudgeSelection`, `alignSelection` and `distributeSelection` in `actions.ts`; verify tests per mover in `actions.test.ts` and `BoardScreen.test.tsx` that the ink keeps its place on the note, is moved once when strokes are selected as well, and that one undo puts note and ink back together
-- [ ] 4.2 In the resize gesture, leave the ink untouched when the note is resized alone, and carry it by the note's middle, unscaled, when the note is one of several resized elements; verify `BoardScreen.test.tsx` tests for dragging the right and the left edge of a note and for resizing a note together with a shape
-- [ ] 4.3 Widen `duplicateSelection` with `withInk` and map the copied strokes' `note` to the copy's id; verify an `actions.test.ts` test that the copy's ink belongs to the copy and moving the copy leaves the original's ink in place
-- [ ] 4.4 Widen `deleteSelection` with `withInk`; verify an `actions.test.ts` test that deleting a note deletes its ink in one step, and that one undo brings both back with the reference intact
-- [ ] 4.5 After a move, nudge, align or distribute that moved strokes without their note, set or remove each stroke's `note` by `owningNote`; verify `BoardScreen.test.tsx` tests for dragging a stroke off its note and a free stroke onto a note
+- [x] 4.1 Use `setCarrying` (and `withoutCarried`) in the move gesture in `Canvas.tsx` and in `nudgeSelection`, `alignSelection` and `distributeSelection` in `actions.ts`; verify tests per mover in `actions.test.ts` and `BoardScreen.test.tsx` that the ink keeps its place on the note, is moved once when strokes are selected as well, and that one undo puts note and ink back together
+- [x] 4.2 In the resize gesture, leave the ink untouched when the note is resized alone, and carry it by the note's middle, unscaled, when the note is one of several resized elements; verify `BoardScreen.test.tsx` tests for dragging the right and the left edge of a note and for resizing a note together with a shape
+- [x] 4.3 Widen `duplicateSelection` with `withInk` and map the copied strokes' `note` to the copy's id; verify an `actions.test.ts` test that the copy's ink belongs to the copy and moving the copy leaves the original's ink in place
+- [x] 4.4 Widen `deleteSelection` with `withInk`; verify an `actions.test.ts` test that deleting a note deletes its ink in one step, and that one undo brings both back with the reference intact
+- [x] 4.5 After a move, nudge, align or distribute that moved strokes without their note, set or remove each stroke's `note` by `owningNote`; verify `BoardScreen.test.tsx` tests for dragging a stroke off its note and a free stroke onto a note
 
 ## 5. Drawing order and clipping
 

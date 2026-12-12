@@ -160,6 +160,13 @@ export function settled(
   return { ...stroke, data }
 }
 
+/** The ids of the strokes among the elements. */
+export function strokeIds(elements: readonly BoardElement[]): string[] {
+  return elements
+    .filter((element) => element.type === 'pen')
+    .map((element) => element.id)
+}
+
 /** Gives each of the strokes the note it now lies in, or none. Inside a step. */
 export function settleStrokes(store: BoardStore, ids: Iterable<string>) {
   for (const id of ids) {
