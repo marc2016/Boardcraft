@@ -481,6 +481,7 @@ export function connectedBlank(
   noteSize?: { w: number; h: number },
 ): BoxElement {
   return source.type === 'image' ||
+    source.type === 'video' ||
     source.type === 'timer' ||
     source.type === 'todo'
     ? newNote({ x: 0, y: 0 }, noteColor, z, undefined, noteSize)
@@ -1071,6 +1072,15 @@ export function setDoneHidden(store: BoardStore, hidden: boolean) {
   changeSelection(store, (element) =>
     element.type === 'todo' && element.data.hideDone !== hidden
       ? { ...element, data: { ...element.data, hideDone: hidden } }
+      : element,
+  )
+}
+
+/** Plays the selected videos for everybody, or lets everybody play them alone again. */
+export function setPlayedTogether(store: BoardStore, together: boolean) {
+  changeSelection(store, (element) =>
+    element.type === 'video' && element.data.together !== together
+      ? { ...element, data: { ...element.data, together } }
       : element,
   )
 }

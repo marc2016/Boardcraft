@@ -9,6 +9,7 @@ import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
   TIMER_MODE_NAMES,
+  VIDEO_PROVIDER_NAMES,
   SHAPE_NAMES,
   isLocked,
   type BoardElement,
@@ -117,6 +118,12 @@ function name(element: BoardElement, longest: number): string {
       return `Emoji ${element.data.emoji}`
     case 'image':
       return withText('Image', element.data.name, longest)
+    case 'video':
+      return withText(
+        `${VIDEO_PROVIDER_NAMES[element.data.provider]} video`,
+        element.data.title,
+        longest,
+      )
     case 'timer':
       return withText(
         `${COLOR_NAMES[element.data.color]} ${TIMER_MODE_NAMES[element.data.mode].toLowerCase()}`,

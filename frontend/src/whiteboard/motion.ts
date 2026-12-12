@@ -100,6 +100,7 @@ export function geometryOf(element: BoardElement): number[] {
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'video':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -127,6 +128,7 @@ function withGeometry(element: BoardElement, g: number[]): BoardElement {
     case 'icon':
     case 'emoji':
     case 'image':
+    case 'video':
     case 'timer':
     case 'topic':
     case 'parking':

@@ -558,3 +558,8 @@
     animation: none;
   }
 }
+
+/* While videos are switched off, a video shows its picture without the play symbol. */
+[data-board-canvas][data-videos='off'] [data-slot='video-play'] {
+  display: none;
+}
