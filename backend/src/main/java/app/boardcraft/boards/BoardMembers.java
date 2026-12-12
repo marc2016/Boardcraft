@@ -113,6 +113,7 @@ public class BoardMembers {
         catch (DuplicateKeyException ex) {
             throw ApiException.conflict("already_member", "This person is already a member of the board.");
         }
+        this.events.publishEvent(new MemberMails.MemberAdded(boardId, account.id(), ownerId, role));
         return new Member(account.id(), account.displayName(), account.email(), role);
     }
 
