@@ -3133,6 +3133,9 @@ describe('the board timer', () => {
     // The pulse is only for those who did not ask for reduced motion.
     expect(time.className).toContain('motion-safe:animate-pulse')
     expect(time.className).not.toMatch(/(^|\s)animate-pulse/)
+    // The same red as the end of a timer element, not the primary blue.
+    expect(time.className).not.toContain('bg-primary')
+    expect(time).toHaveStyle({ backgroundColor: 'rgb(220, 38, 38)' })
     // Nothing to pause any more, but a minute can still be added.
     expect(
       within(island()!).queryByRole('button', { name: 'Pause' }),

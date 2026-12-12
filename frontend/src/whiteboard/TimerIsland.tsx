@@ -14,6 +14,7 @@ import { useRemaining } from '@/timer/useRemaining'
 
 import { useBoard } from './BoardContext'
 import { IconButton, Island } from './Island'
+import { TIMER_END_COLOR } from './timerReading'
 
 /**
  * The board's countdown, for everybody on the board: the time it has left, who
@@ -52,10 +53,10 @@ export function TimerIsland({ className }: { className?: string }) {
         }
         className={cn(
           'flex h-9 min-w-16 shrink-0 items-center justify-center rounded-md px-2 text-lg font-semibold tabular-nums',
-          ended &&
-            'bg-primary text-primary-foreground motion-safe:animate-pulse',
+          ended && 'text-white motion-safe:animate-pulse',
           paused && 'text-muted-foreground',
         )}
+        style={ended ? { backgroundColor: TIMER_END_COLOR } : undefined}
       >
         {ended ? "Time's up" : format(left)}
       </span>
