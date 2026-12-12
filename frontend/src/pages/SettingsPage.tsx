@@ -1,3 +1,4 @@
+import { useFocusedFieldInView } from '@/lib/useVisualViewport'
 import { useAuth } from '@/auth/AuthContext'
 
 import { AboutSection } from './settings/AboutSection'
@@ -9,6 +10,7 @@ import { ProfileSection } from './settings/ProfileSection'
 
 export default function SettingsPage() {
   const { oidc } = useAuth()
+  useFocusedFieldInView()
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">

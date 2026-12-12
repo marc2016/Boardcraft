@@ -400,3 +400,30 @@ describe('administration page', () => {
     expect(control).toBeChecked()
   })
 })
+
+describe('administration page on a narrow screen', () => {
+  it('shows each account as a card with its details and actions', async () => {
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ width: 360, height: 600 }),
+    )
+    server.signedIn(ADA_AS_ADMIN)
+
+    await renderAppAt('/admin')
+
+    const list = await screen.findByRole('list', { name: 'Accounts' })
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    const grace = within(
+      within(list).getByRole('listitem', { name: 'Grace Hopper' }),
+    )
+    expect(grace.getByText('Administrator')).toBeInTheDocument()
+    expect(grace.getByText('Password, 2 passkeys')).toBeInTheDocument()
+    expect(
+      grace.getByRole('button', {
+        name: 'Password reset link for Grace Hopper',
+      }),
+    ).toBeInTheDocument()
+    expect(
+      grace.getByRole('button', { name: 'More actions for Grace Hopper' }),
+    ).toBeInTheDocument()
+  })
+})

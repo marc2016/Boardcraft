@@ -332,6 +332,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* A double tap does not zoom the page; two fingers still do, outside the board. */
+    touch-action: manipulation;
     background-image:
       linear-gradient(var(--grid-major) 1px, transparent 1px),
       linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
@@ -343,5 +345,28 @@
       24px 24px,
       24px 24px;
     background-attachment: fixed;
+  }
+}
+
+/*
+ * Fingers: every control a finger is meant to hit takes at least 44 × 44 px
+ * where the main pointer is coarse. Chips on the board are left out; they
+ * scale with the note they belong to.
+ */
+@media (pointer: coarse) {
+  [data-island] button,
+  [data-slot='flyout'] button,
+  [data-slot='dropdown-menu-item'],
+  [data-slot='dropdown-menu-radio-item'],
+  [data-slot='dropdown-menu-checkbox-item'],
+  [data-slot='button'],
+  [aria-haspopup='menu']:not([data-slot='selection-menu-anchor']) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  [data-slot='input'],
+  [data-slot='select-trigger'] {
+    min-height: 44px;
   }
 }

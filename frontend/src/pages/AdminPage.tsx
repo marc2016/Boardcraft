@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { mdiCheck, mdiContentCopy, mdiDotsHorizontal } from '@mdi/js'
 
 import { useAccount, useAuth } from '@/auth/AuthContext'
@@ -124,6 +124,9 @@ function AccountsSection() {
   const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
   const [deleting, setDeleting] = useState<AccountRow | null>(null)
+  // The table needs 44rem; where the page has less, as on a phone, each account is a card instead.
+  const container = useRef<HTMLDivElement>(null)
+  const narrow = useNarrowerThan(container, 704)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -153,86 +156,132 @@ function AccountsSection() {
     })
   }
 
+  /** What can be done to an account: the same in the table and on a card. */
+  function Actions({ row }: { row: AccountRow }) {
+    return (
+      <>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Password reset link for ${row.name}`}
+          onClick={() => setResetFor(row)}
+        >
+          Reset link
+        </Button>
+        {row.id !== own.id && (
+          <AccountActions
+            row={row}
+            disabled={pending}
+            onAdmin={() => change(() => setAccountAdmin(row.id, !row.admin))}
+            onDisabled={() =>
+              change(() => setAccountDisabled(row.id, !row.disabled))
+            }
+            onDelete={() => setDeleting(row)}
+          />
+        )}
+      </>
+    )
+  }
+
   return (
     <SettingsSection
       title="Accounts"
       description="Everyone who has an account on this instance."
     >
       {error && <Alert variant="destructive">{error}</Alert>}
-      {accounts !== null && (
-        <div className="-mx-2 overflow-x-auto">
-          <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
-            <thead>
-              <tr className="text-xs text-muted-foreground [&>th]:border-b [&>th]:px-2 [&>th]:py-2 [&>th]:font-medium">
-                <th scope="col">Name</th>
-                <th scope="col">Sign-in</th>
-                <th scope="col">Email confirmed</th>
-                <th scope="col">Boards</th>
-                <th scope="col">Created</th>
-                <th scope="col">Last sign-in</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {accounts.map((row) => (
-                <tr
-                  key={row.id}
-                  className="[&>*]:border-b [&>*]:px-2 [&>*]:py-2.5 [&>*]:align-top last:[&>*]:border-b-0"
-                >
-                  <th scope="row" className="min-w-48 font-normal">
-                    <span className="flex flex-wrap items-center gap-x-2">
-                      <span className="font-medium">{row.name}</span>
-                      {row.admin && <Badge>Administrator</Badge>}
-                      {row.disabled && <Badge muted>Disabled</Badge>}
-                    </span>
-                    <span className="block break-all text-muted-foreground">
-                      {row.email}
-                    </span>
-                  </th>
-                  <td>{signInWays(row, oidc?.name).join(', ') || 'None'}</td>
-                  <td>{row.emailConfirmed ? 'Yes' : 'No'}</td>
-                  <td>{row.ownedBoards}</td>
-                  <td className="whitespace-nowrap">
-                    {formatDate(row.createdAt)}
-                  </td>
-                  <td className="whitespace-nowrap">
+      <div ref={container}>
+        {accounts !== null && narrow && (
+          <ul aria-label="Accounts" className="flex flex-col gap-3">
+            {accounts.map((row) => (
+              <li
+                key={row.id}
+                aria-label={row.name}
+                className="rounded-lg border p-3 text-sm"
+              >
+                <div className="flex flex-wrap items-center gap-x-2">
+                  <span className="font-medium">{row.name}</span>
+                  {row.admin && <Badge>Administrator</Badge>}
+                  {row.disabled && <Badge muted>Disabled</Badge>}
+                </div>
+                <span className="block break-all text-muted-foreground">
+                  {row.email}
+                </span>
+                <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
+                  <dt className="text-muted-foreground">Sign-in</dt>
+                  <dd>{signInWays(row, oidc?.name).join(', ') || 'None'}</dd>
+                  <dt className="text-muted-foreground">Email confirmed</dt>
+                  <dd>{row.emailConfirmed ? 'Yes' : 'No'}</dd>
+                  <dt className="text-muted-foreground">Boards</dt>
+                  <dd>{row.ownedBoards}</dd>
+                  <dt className="text-muted-foreground">Created</dt>
+                  <dd>{formatDate(row.createdAt)}</dd>
+                  <dt className="text-muted-foreground">Last sign-in</dt>
+                  <dd>
                     {row.lastSignInAt
                       ? formatDateTime(row.lastSignInAt)
                       : 'Never'}
-                  </td>
-                  <td className="text-right whitespace-nowrap">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Password reset link for ${row.name}`}
-                      onClick={() => setResetFor(row)}
-                    >
-                      Reset link
-                    </Button>
-                    {row.id !== own.id && (
-                      <AccountActions
-                        row={row}
-                        disabled={pending}
-                        onAdmin={() =>
-                          change(() => setAccountAdmin(row.id, !row.admin))
-                        }
-                        onDisabled={() =>
-                          change(() =>
-                            setAccountDisabled(row.id, !row.disabled),
-                          )
-                        }
-                        onDelete={() => setDeleting(row)}
-                      />
-                    )}
-                  </td>
+                  </dd>
+                </dl>
+                <div className="mt-3 flex items-center gap-1">
+                  <Actions row={row} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {accounts !== null && !narrow && (
+          <div className="-mx-2 overflow-x-auto">
+            <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
+              <thead>
+                <tr className="text-xs text-muted-foreground [&>th]:border-b [&>th]:px-2 [&>th]:py-2 [&>th]:font-medium">
+                  <th scope="col">Name</th>
+                  <th scope="col">Sign-in</th>
+                  <th scope="col">Email confirmed</th>
+                  <th scope="col">Boards</th>
+                  <th scope="col">Created</th>
+                  <th scope="col">Last sign-in</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {accounts.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="[&>*]:border-b [&>*]:px-2 [&>*]:py-2.5 [&>*]:align-top last:[&>*]:border-b-0"
+                  >
+                    <th scope="row" className="min-w-48 font-normal">
+                      <span className="flex flex-wrap items-center gap-x-2">
+                        <span className="font-medium">{row.name}</span>
+                        {row.admin && <Badge>Administrator</Badge>}
+                        {row.disabled && <Badge muted>Disabled</Badge>}
+                      </span>
+                      <span className="block break-all text-muted-foreground">
+                        {row.email}
+                      </span>
+                    </th>
+                    <td>{signInWays(row, oidc?.name).join(', ') || 'None'}</td>
+                    <td>{row.emailConfirmed ? 'Yes' : 'No'}</td>
+                    <td>{row.ownedBoards}</td>
+                    <td className="whitespace-nowrap">
+                      {formatDate(row.createdAt)}
+                    </td>
+                    <td className="whitespace-nowrap">
+                      {row.lastSignInAt
+                        ? formatDateTime(row.lastSignInAt)
+                        : 'Never'}
+                    </td>
+                    <td className="text-right whitespace-nowrap">
+                      <Actions row={row} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
       <ResetLinkDialog account={resetFor} onClose={() => setResetFor(null)} />
       {deleting && (
         <DeleteAccountDialog
@@ -516,4 +565,29 @@ function ResetLinkDialog({
       )}
     </Dialog>
   )
+}
+
+/** Whether an element is narrower than a width, as it is now; false until it has been measured. */
+function useNarrowerThan(
+  element: RefObject<HTMLElement | null>,
+  width: number,
+): boolean {
+  const [narrow, setNarrow] = useState(false)
+  useEffect(() => {
+    const target = element.current
+    if (target === null) {
+      return
+    }
+    const measure = () => {
+      const measured = target.getBoundingClientRect().width
+      if (measured > 0) {
+        setNarrow(measured < width)
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [element, width])
+  return narrow
 }
