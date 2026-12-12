@@ -33,6 +33,7 @@ None.
 ## Impact
 
 - `deploy/update.sh`: the comparison and the questions; the rollback of a version switch.
-- `README.md`: the section on updating.
+- `README.md`: the sections on setup and updating.
+- `scripts/update-test.sh` (new) and a CI job that runs it with `shellcheck`.
 - `deploy/install.sh`: the question where to install, and a warning when `update.sh` cannot be downloaded.
 - No change to the images, `compose.yaml` or `.env.example`.

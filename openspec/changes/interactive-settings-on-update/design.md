@@ -25,6 +25,7 @@
 - **When to ask.** Questions need a terminal: standard input if it is one, else `/dev/tty` if it can be opened; otherwise, or with `--no-questions`, the script only lists the differences. A timer or cron job has neither, so it keeps working unattended.
 - **Secrets.** A name containing `PASSWORD` or `SECRET` is read with echo turned off, and the summary shows `(hidden)` instead of its value.
 - **Rolling back a version switch.** Today a failed pull restores the whole `.env.previous`, which would also undo settings confirmed in the same run. Instead the script remembers the version from before and rewrites only the `BOARDCRAFT_VERSION` line (or removes it if there was none).
+- **`--keep-compose` still compares `.env`.** Keeping a hand-edited `compose.yaml` says nothing about the settings, so the comparison runs either way.
 - **Order.** Version switch, `compose.yaml`, then `.env` questions, then `docker compose config`, pull, up. Asking before `config` lets a newly required setting be filled before Compose checks it.
 
 ## Risks / Trade-offs
