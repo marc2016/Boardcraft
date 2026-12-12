@@ -50,6 +50,34 @@ class SharingTests extends IntegrationTest {
     }
 
     @Test
+    void theOwnerFindsRegisteredPeopleByNameOrAddress() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        signedIn("gracie@sample.org");
+        signedIn("hopper@example.com");
+        signedIn("disabled.grace@example.com");
+        this.jdbc.sql("UPDATE accounts SET disabled_at = now() WHERE email = 'disabled.grace@example.com'").update();
+        String board = createBoard(ada, "Design review");
+        String path = "/api/boards/" + board;
+        ada.post(path + "/members", Map.of("email", "grace@example.com", "role", "editor"));
+
+        Browser.Response found = ada.get(path + "/member-candidates?query=GRAC");
+
+        assertThat(found.status()).isEqualTo(200);
+        assertThat(found.<List<String>>read("$[*].email")).containsExactly("grace@example.com", "gracie@sample.org");
+        assertThat(found.<List<Boolean>>read("$[*].member")).containsExactly(true, false);
+        assertThat(found.<List<String>>read("$[*].name")).containsExactly("Name of grace@example.com",
+                "Name of gracie@sample.org");
+        assertThat(ada.get(path + "/member-candidates?query=gr").<List<Object>>read("$")).isEmpty();
+        assertThat(ada.get(path + "/member-candidates?query=ada@").<List<Object>>read("$")).isEmpty();
+        assertThat(ada.get(path + "/member-candidates?query=%25%25%25").<List<Object>>read("$")).isEmpty();
+        assertThat(ada.get(path + "/member-candidates?query=sample.org").<List<String>>read("$[*].email"))
+            .containsExactly("gracie@sample.org");
+        Browser.Response refused = grace.get(path + "/member-candidates?query=hopper");
+        assertThat(refused.status()).isEqualTo(403);
+    }
+
+    @Test
     void onlyTheOwnerManagesMembersAndLinks() {
         Browser ada = signedIn("ada@example.com");
         Browser editor = signedIn("editor@example.com");
