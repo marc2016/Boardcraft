@@ -12,6 +12,8 @@ import {
   mdiDistributeHorizontalCenter,
   mdiDistributeVerticalCenter,
   mdiTrashCanOutline,
+  mdiSelectAll,
+  mdiSelectionMultiple,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -34,6 +36,7 @@ import {
   sendToBack,
   type AlignEdge,
   type Axis,
+  selectAll,
 } from './actions'
 import { useBoard } from './BoardContext'
 
@@ -79,7 +82,9 @@ function onApple(): boolean {
 export function SelectionMenu() {
   const { store } = useBoard()
   const at = store.menuAt
-  const open = at !== null && store.canEdit && store.selection.length > 0
+  const onBoard = store.menuKind === 'board'
+  const open =
+    at !== null && store.canEdit && (onBoard || store.selection.length > 0)
   const count = participants(store.selected()).length
   const apple = onApple()
 
@@ -104,7 +109,7 @@ export function SelectionMenu() {
         align="start"
         sideOffset={4}
         collisionPadding={8}
-        aria-label="Selection"
+        aria-label={onBoard ? 'Board' : 'Selection'}
         aria-labelledby={undefined}
         data-slot="selection-menu"
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-60 overflow-y-auto"
@@ -117,59 +122,85 @@ export function SelectionMenu() {
         }}
         onContextMenu={(event) => event.preventDefault()}
       >
-        <Item
-          icon={mdiContentDuplicate}
-          keys={apple ? '⌘D' : 'Ctrl+D'}
-          ariaKeys={apple ? 'Meta+D' : 'Control+D'}
-          onSelect={() => duplicateSelection(store)}
-        >
-          Duplicate
-        </Item>
-        <Item
-          icon={mdiArrangeBringToFront}
-          onSelect={() => bringToFront(store)}
-        >
-          Bring to front
-        </Item>
-        <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
-          Send to back
-        </Item>
-        {count >= 2 && (
+        {onBoard ? (
           <>
-            <DropdownMenuSeparator />
-            {ALIGNMENTS.map(({ edge, name, icon }) => (
-              <Item
-                key={edge}
-                icon={icon}
-                onSelect={() => alignSelection(store, edge)}
-              >
-                {name}
-              </Item>
-            ))}
-            <DropdownMenuSeparator />
-            {DISTRIBUTIONS.map(({ axis, name, icon }) => (
-              <Item
-                key={axis}
-                icon={icon}
-                disabled={count < 3}
-                onSelect={() => distributeSelection(store, axis)}
-              >
-                {name}
-              </Item>
-            ))}
+            <Item
+              icon={mdiSelectAll}
+              keys={apple ? '⌘A' : 'Ctrl+A'}
+              ariaKeys={apple ? 'Meta+A' : 'Control+A'}
+              onSelect={() => selectAll(store)}
+            >
+              Select all
+            </Item>
+            <Item
+              icon={mdiSelectionMultiple}
+              onSelect={() => store.setMultiSelect(true)}
+            >
+              Select several
+            </Item>
           </>
+        ) : (
+          <SelectionItems apple={apple} count={count} />
         )}
-        <DropdownMenuSeparator />
-        <Item
-          icon={mdiTrashCanOutline}
-          keys={apple ? '⌫' : 'Del'}
-          ariaKeys="Delete"
-          onSelect={() => deleteSelection(store)}
-        >
-          Delete
-        </Item>
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/** What the menu offers for the selection. */
+function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
+  const { store } = useBoard()
+  return (
+    <>
+      <Item
+        icon={mdiContentDuplicate}
+        keys={apple ? '⌘D' : 'Ctrl+D'}
+        ariaKeys={apple ? 'Meta+D' : 'Control+D'}
+        onSelect={() => duplicateSelection(store)}
+      >
+        Duplicate
+      </Item>
+      <Item icon={mdiArrangeBringToFront} onSelect={() => bringToFront(store)}>
+        Bring to front
+      </Item>
+      <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
+        Send to back
+      </Item>
+      {count >= 2 && (
+        <>
+          <DropdownMenuSeparator />
+          {ALIGNMENTS.map(({ edge, name, icon }) => (
+            <Item
+              key={edge}
+              icon={icon}
+              onSelect={() => alignSelection(store, edge)}
+            >
+              {name}
+            </Item>
+          ))}
+          <DropdownMenuSeparator />
+          {DISTRIBUTIONS.map(({ axis, name, icon }) => (
+            <Item
+              key={axis}
+              icon={icon}
+              disabled={count < 3}
+              onSelect={() => distributeSelection(store, axis)}
+            >
+              {name}
+            </Item>
+          ))}
+        </>
+      )}
+      <DropdownMenuSeparator />
+      <Item
+        icon={mdiTrashCanOutline}
+        keys={apple ? '⌫' : 'Del'}
+        ariaKeys="Delete"
+        onSelect={() => deleteSelection(store)}
+      >
+        Delete
+      </Item>
+    </>
   )
 }
 

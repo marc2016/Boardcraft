@@ -80,9 +80,15 @@ export async function mockAdministration(page: Page) {
   return { changes }
 }
 
-/** The row of an account in the table of the administration. */
+/** The row of an account in the table of the administration, or its card on a narrow screen. */
 export const accountRow = (page: Page, name: string) =>
-  page.getByRole('row', { name: new RegExp(name) })
+  page
+    .getByRole('row', { name: new RegExp(name) })
+    .or(
+      page
+        .getByRole('list', { name: 'Accounts' })
+        .getByRole('listitem', { name }),
+    )
 
 /** Opens the menu of an account and chooses an entry. */
 export async function chooseAccountAction(
