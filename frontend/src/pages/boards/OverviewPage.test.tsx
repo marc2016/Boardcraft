@@ -473,12 +473,15 @@ describe('board menu', () => {
 
     expect(await entriesOf('Sprint planning')).toEqual([
       'Rename',
+      'Duplicate',
       'Move to folder',
       'Settings',
+      'Publish as template',
       'Delete',
     ])
     expect(await entriesOf('Roadmap')).toEqual([
       'Rename',
+      'Duplicate',
       'Move to folder',
       'Settings',
       'Leave board',
@@ -585,7 +588,7 @@ describe('board menu', () => {
     expect(
       await screen.findByRole('menuitem', { name: 'Rename' }),
     ).toHaveFocus()
-    await user.keyboard('{ArrowDown}')
+    await user.keyboard('{ArrowDown}{ArrowDown}')
     expect(
       screen.getByRole('menuitem', { name: 'Move to folder' }),
     ).toHaveFocus()
@@ -600,5 +603,121 @@ describe('board menu', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
     await waitFor(() => expect(button).toHaveFocus())
+  })
+})
+
+describe('duplicating and templates', () => {
+  it('duplicates a board and shows the copy', async () => {
+    const overview = serve({ boards: [board()], folders: [] })
+    server.on('POST', '/api/boards/b-sprint/duplicate', () => {
+      const copy = board({ id: 'b-copy', name: 'Copy of Sprint planning' })
+      overview.boards = [copy, ...overview.boards]
+      return copy
+    })
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Sprint planning/ })
+
+    await chooseFromMenu('Sprint planning', 'Duplicate')
+
+    expect(
+      await screen.findByRole('link', { name: /^Copy of Sprint planning/ }),
+    ).toBeInTheDocument()
+    expect(boardNames()).toHaveLength(2)
+  })
+
+  it('offers neither duplicating nor publishing to a viewer', async () => {
+    serve({ boards: [sharedBoard({ role: 'viewer' })], folders: [] })
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Roadmap/ })
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Menu of Roadmap' }),
+    )
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'Settings' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: 'Duplicate' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: 'Publish as template' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('publishes a board as a template with a name and a description', async () => {
+    const overview = serve({ boards: [board()], folders: [] })
+    server.on('POST', '/api/templates', () => {
+      overview.boards = [board({ templateId: 't-1' })]
+      return {}
+    })
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Sprint planning/ })
+
+    await chooseFromMenu('Sprint planning', 'Publish as template')
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Publish as template',
+    })
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Sprint planning')
+    await userEvent.type(
+      within(dialog).getByLabelText('Description (optional)'),
+      'Goals and capacity',
+    )
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Publish' }),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    expect(server.requests('POST', '/api/templates')[0].body).toEqual({
+      boardId: 'b-sprint',
+      name: 'Sprint planning',
+      description: 'Goals and capacity',
+    })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Menu of Sprint planning' }),
+    )
+    expect(
+      await screen.findByRole('menuitem', { name: 'Update template' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('menuitem', { name: 'Publish as template' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('updates the template of a board after asking', async () => {
+    serve({ boards: [board({ templateId: 't-1' })], folders: [] })
+    server.on('PUT', '/api/templates/t-1/snapshot', {})
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Sprint planning/ })
+
+    await chooseFromMenu('Sprint planning', 'Update template')
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Update template' }),
+    )
+
+    await waitFor(() =>
+      expect(
+        server.requests('PUT', '/api/templates/t-1/snapshot'),
+      ).toHaveLength(1),
+    )
+  })
+
+  it('links to the templates from the dialog for a new board', async () => {
+    serve({ boards: [board()], folders: [] })
+    server.on('GET', '/api/templates', [])
+    await renderAppAt('/')
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'New board' }),
+    )
+    await userEvent.click(
+      await screen.findByRole('link', { name: 'Start from a template' }),
+    )
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Templates' }),
+    ).toBeInTheDocument()
   })
 })

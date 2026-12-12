@@ -10,7 +10,7 @@
 
 ## 2. Backend: upload, delivery and records
 
-- [x] 2.1 Add migration `V7__board_images.sql` (table `board_images` without foreign key to `boards`, expression index on `board_elements ((data->>'image')) WHERE type = 'image'`); verify `DatabaseMigrationTests` passes
+- [x] 2.1 Add migration `V8__board_images.sql` (table `board_images` without foreign key to `boards`, expression index on `board_elements ((data->>'image')) WHERE type = 'image'`); verify `DatabaseMigrationTests` passes
 - [x] 2.2 Add format detection from magic bytes with pixel size for PNG, JPEG, GIF and WebP; verify with unit tests on small sample files of each format, an SVG, a PDF and a text file
 - [x] 2.3 Add `BoardImages` with `upload(board, account, bytes)` (role `EDITOR`, 10 MB limit, format check, object then row, row not written when the store fails) and `POST /api/boards/{id}/images` answering `{ id, width, height, contentType }`; verify with `ImageTests` cases (run against both backends): success, viewer, not a member, too large, SVG, text sent as `image/png`, images not configured, store unreachable or folder not writable
 - [x] 2.4 Add `GET /api/images/{imageId}` streaming the object with stored content type, `nosniff`, sandbox CSP and immutable private caching; verify with `ImageTests` cases: member in each role, not a member, not signed in, board in the trash, unknown id

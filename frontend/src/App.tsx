@@ -18,6 +18,7 @@ import ResetPasswordPage from '@/pages/auth/ResetPasswordPage'
 import SignInPage from '@/pages/auth/SignInPage'
 import OverviewPage from '@/pages/boards/OverviewPage'
 import TrashPage from '@/pages/boards/TrashPage'
+import TemplatesPage from '@/pages/templates/TemplatesPage'
 import AppShell from '@/shell/AppShell'
 
 export default function App() {
@@ -63,6 +64,7 @@ export default function App() {
                 />
               </Route>
               <Route path="/trash" element={<TrashPage />} />
+              <Route path="/templates" element={<TemplatesPage />} />
               <Route path="/join/:token" element={<JoinPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/admin" element={<AdminPage />} />

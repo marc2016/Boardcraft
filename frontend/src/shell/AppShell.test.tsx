@@ -15,7 +15,14 @@ describe('app shell on a wide screen', () => {
       within(navigation)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['All boards', 'Recent', 'Shared with me', 'Trash', 'Settings'])
+    ).toEqual([
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
+      'Templates',
+      'Settings',
+    ])
     expect(
       within(screen.getByRole('main')).getByRole('heading', {
         name: 'All boards',
@@ -87,7 +94,13 @@ describe('app shell on a wide screen', () => {
 
     await user.tab()
     expect(screen.getByRole('link', { name: 'Boardcraft' })).toHaveFocus()
-    for (const entry of ['All boards', 'Recent', 'Shared with me', 'Trash']) {
+    for (const entry of [
+      'All boards',
+      'Recent',
+      'Shared with me',
+      'Trash',
+      'Templates',
+    ]) {
       await user.tab()
       expect(screen.getByRole('link', { name: entry })).toHaveFocus()
     }

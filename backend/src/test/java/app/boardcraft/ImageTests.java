@@ -232,6 +232,68 @@ class ImageTests extends IntegrationTest {
         assertThat(storedImages()).isZero();
     }
 
+    @Test
+    void aDuplicatedBoardShowsCopiesOfItsImages() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String original = shared(ada, "grace@example.com", "editor");
+        String id = upload(ada, original);
+        String element = placed(ada, original, id);
+
+        Browser.Response copy = grace.post("/api/boards/" + original + "/duplicate", Map.of());
+
+        assertThat(copy.status()).isEqualTo(201);
+        String copied = shownImage(copy.read("$.id"), element);
+        assertThat(copied).isNotEqualTo(id);
+        assertThat(grace.getBytes("/api/images/" + copied).body()).isEqualTo(Images.png(32, 24));
+        // The copy belongs to grace alone, and outlives the original board.
+        assertThat(ada.getBytes("/api/images/" + copied).statusCode()).isEqualTo(404);
+        assertThat(ada.delete("/api/boards/" + original).status()).isEqualTo(204);
+        assertThat(ada.delete("/api/boards/trash/" + original).status()).isEqualTo(204);
+        this.clock.advance(Duration.ofDays(3));
+        assertThat(this.images.purge()).isEqualTo(1);
+        this.clock.reset();
+        assertThat(grace.getBytes("/api/images/" + copied).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void aBoardStartedFromATemplateShowsItsImages() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = createBoard(ada, "Retro");
+        String id = upload(ada, board);
+        String element = placed(ada, board, id);
+        Browser.Response template = ada.post("/api/templates", Map.of("boardId", board, "name", "Retro"));
+        assertThat(template.status()).isEqualTo(201);
+
+        Browser.Response started = grace.post("/api/templates/" + template.read("$.id") + "/boards", Map.of());
+
+        assertThat(started.status()).isEqualTo(201);
+        String shown = shownImage(started.read("$.id"), element);
+        assertThat(shown).isNotEqualTo(id);
+        assertThat(grace.getBytes("/api/images/" + shown).body()).isEqualTo(Images.png(32, 24));
+        this.clock.advance(Duration.ofDays(3));
+        assertThat(this.images.purge()).isZero();
+        this.clock.reset();
+    }
+
+    String placed(Browser browser, String board, String image) {
+        String element = UUID.randomUUID().toString();
+        Socket tab = browser.socket(board);
+        tab.next("init");
+        tab.put(imageElement(element, image, "photo.png"));
+        tab.next("elements");
+        tab.close();
+        return element;
+    }
+
+    String shownImage(String board, String element) {
+        return this.jdbc.sql("SELECT data ->> 'image' FROM board_elements WHERE board_id = ?::uuid AND id = ?::uuid")
+            .params(board, element)
+            .query(String.class)
+            .single();
+    }
+
     String upload(Browser browser, String board) {
         Browser.Response uploaded = browser.postBytes("/api/boards/" + board + "/images", Images.png(32, 24),
                 "image/png");

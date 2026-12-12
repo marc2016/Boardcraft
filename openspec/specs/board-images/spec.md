@@ -115,3 +115,14 @@ The server SHALL remove an image from its storage and from its records once no e
 #### Scenario: Board deleted for good
 - **WHEN** a board is deleted for good, by its owner or when its time in the trash is over
 - **THEN** the next cleanup removes all its images from the store
+
+### Requirement: Copied boards bring their images
+When a board is duplicated, published as a template or started from a template, the server SHALL copy the images that its elements show (deleted elements left out) to the new board under new ids and SHALL point the copied elements at them, so that every board owns the images it shows. If a file cannot be copied, the copy SHALL fail as a whole.
+
+#### Scenario: Duplicated board
+- **WHEN** an editor duplicates a board with an image and the original is later deleted for good
+- **THEN** the duplicate still shows the image, and only members of the duplicate get it
+
+#### Scenario: Board started from a template
+- **WHEN** someone starts a board from a template that shows an image
+- **THEN** the new board shows the image from its own copy

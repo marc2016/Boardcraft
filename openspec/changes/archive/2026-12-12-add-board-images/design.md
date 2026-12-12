@@ -68,7 +68,7 @@ GCS speaks the S3 protocol through its XML API at `https://storage.googleapis.co
 
 ### Records in PostgreSQL, bytes in the bucket
 
-Migration `V7__board_images.sql`:
+Migration `V8__board_images.sql`:
 
 ```
 board_images (id uuid PK, board_id uuid NOT NULL, content_type text, size bigint,

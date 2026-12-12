@@ -32,6 +32,12 @@ const MESSAGES: Record<string, string> = {
     'This account is disabled. Ask an administrator of this instance.',
   own_account: 'This cannot be done to your own account.',
   no_such_member: 'This person is no longer a member of the board.',
+  invalid_description: 'A description has at most 500 characters.',
+  template_exists:
+    'This board is already a template. Update the template instead.',
+  source_gone: 'The board this template came from is gone or no longer yours.',
+  own_template: 'You cannot rate your own template.',
+  template_gone: 'This template no longer exists.',
   oidc_connected_elsewhere:
     'This provider account is already connected to another Boardcraft account.',
   image_too_large: 'The image is larger than 10 MB.',

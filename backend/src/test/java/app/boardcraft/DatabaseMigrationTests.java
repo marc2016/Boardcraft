@@ -28,7 +28,7 @@ class DatabaseMigrationTests {
         }
         assertThat(afterFirstStart).isNotEmpty().allSatisfy((row) -> assertThat(row.get("success")).isEqualTo(true));
         assertThat(afterFirstStart).extracting((row) -> row.get("version")).containsExactly("1", "2", "3", "4", "5", "6",
-                "7");
+                "7", "8");
 
         try (ConfigurableApplicationContext context = TestApplication.start(TestApplication.environmentFor(postgres))) {
             List<Map<String, Object>> afterRestart = context.getBean(JdbcTemplate.class).queryForList(HISTORY);

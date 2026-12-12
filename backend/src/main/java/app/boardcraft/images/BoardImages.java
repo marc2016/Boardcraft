@@ -5,9 +5,12 @@ import java.io.InputStream;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -17,6 +20,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.Role;
@@ -134,6 +139,83 @@ public class BoardImages {
             .query(UUID.class)
             .list());
         return missing;
+    }
+
+    /**
+     * Copies the images that the elements of one board show (deleted elements left
+     * out) to another board, under new ids, so that each board owns its images and
+     * the cleanup can work per board. An image whose file is missing still gets its
+     * new record: the copy shows its placeholder, as the original does. Files
+     * written for a transaction that rolls back are removed again.
+     * @return the new id of each copied image, by its old id
+     * @throws ApiException "image_not_stored" if a file cannot be copied
+     */
+    public Map<UUID, UUID> copy(UUID fromBoardId, UUID toBoardId, UUID accountId) {
+        record Image(UUID id, String contentType, long size, int width, int height) {
+        }
+        List<Image> images = this.jdbc.sql("""
+                SELECT i.id, i.content_type, i.size, i.width, i.height FROM board_images i
+                WHERE i.board_id = ? AND EXISTS (
+                    SELECT 1 FROM board_elements e
+                    WHERE e.board_id = i.board_id AND e.type = 'image' AND NOT e.deleted
+                      AND e.data ->> 'image' = i.id::text)
+                ORDER BY i.created_at
+                """)
+            .param(fromBoardId)
+            .query((rs, n) -> new Image(rs.getObject("id", UUID.class), rs.getString("content_type"),
+                    rs.getLong("size"), rs.getInt("width"), rs.getInt("height")))
+            .list();
+        Optional<FileStore> store = this.storage.store();
+        if (images.isEmpty() || store.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, UUID> copies = new LinkedHashMap<>();
+        List<String> written = new ArrayList<>();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED && !written.isEmpty()) {
+                        try {
+                            store.get().delete(written);
+                        }
+                        catch (IOException | RuntimeException ex) {
+                            log.warn("Copied images of a failed copy could not be removed: {}", ex.getMessage());
+                        }
+                    }
+                }
+            });
+        }
+        Timestamp now = Timestamp.from(this.clock.instant());
+        for (Image image : images) {
+            UUID id = UUID.randomUUID();
+            try {
+                Optional<InputStream> content = store.get().open(key(fromBoardId, image.id()));
+                if (content.isPresent()) {
+                    byte[] bytes;
+                    try (InputStream in = content.get()) {
+                        bytes = in.readAllBytes();
+                    }
+                    String target = key(toBoardId, id);
+                    store.get().put(target, bytes, image.contentType());
+                    written.add(target);
+                }
+            }
+            catch (IOException | RuntimeException ex) {
+                log.warn("Image {} could not be copied to board {}: {}", image.id(), toBoardId, ex.getMessage());
+                throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "image_not_stored",
+                        "The images of the board could not be copied. Try again later.");
+            }
+            this.jdbc.sql("""
+                    INSERT INTO board_images (id, board_id, content_type, size, width, height, created_by, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """)
+                .params(id, toBoardId, image.contentType(), image.size(), image.width(), image.height(), accountId,
+                        now)
+                .update();
+            copies.put(image.id(), id);
+        }
+        return copies;
     }
 
     /**
