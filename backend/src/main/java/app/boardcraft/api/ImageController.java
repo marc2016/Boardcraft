@@ -69,7 +69,8 @@ class ImageController {
             // An image never gets other bytes under its id.
             .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable())
             .header("X-Content-Type-Options", "nosniff")
-            .header("Content-Security-Policy", "default-src 'none'; sandbox")
+            // Nothing in an image runs or loads; an SVG keeps its own styles and embedded pictures.
+            .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
             .body(new InputStreamResource(image.content()));
     }
 }
