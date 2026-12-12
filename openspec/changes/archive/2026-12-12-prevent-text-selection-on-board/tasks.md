@@ -7,4 +7,3 @@
 ## 2. Tests
 
 - [x] 2.1 e2e: a resize leaves no text selected, a selection begun on the board is cancelled, the text editor may still select
-- [ ] 2.2 Check in Safari that resizing no longer marks text
