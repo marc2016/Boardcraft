@@ -67,8 +67,14 @@ them only for questions, reviews and other work that changes nothing.
    gh api repos/marc2016/boardcraft/issues/<n>/labels -f 'labels[]=status: in progress'
    gh api repos/marc2016/boardcraft/issues/<n>/assignees -f 'assignees[]=<login>'
    ```
+   Work on one branch per issue, made from the latest `main` and named after the issue:
+   `<n>-<issue title in kebab case>`, for example `6-images-on-a-board`. Do not use a name
+   made up for the session, such as `claude/project-thread-…`; if your environment
+   prescribes one, ask the user before you push.
 5. **Link the work.** Commit messages and the pull request reference the issue, and the
-   pull request says `Closes #<n>`, so that the merge closes it.
+   pull request says `Closes #<n>`, so that the merge closes it. A commit message is a
+   short English summary that ends with the issue, for example
+   `Propose images on a board (#6)`.
 6. **If you stop without finishing**, leave a comment with what is done and what is
    missing, and set the label back to `status: open` if nobody continues.
 7. **New ideas** that come up along the way become new issues with `status: open`,
