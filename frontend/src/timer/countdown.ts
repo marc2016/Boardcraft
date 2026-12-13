@@ -1,3 +1,5 @@
+import { currentMessages } from '@/i18n'
+
 /**
  * A countdown as the server sends it, and what follows from it. The board timer
  * uses it now; timer elements are to use the same. The browser never changes a
@@ -57,14 +59,13 @@ export function format(ms: number): string {
 /** The same for a screen reader: "4 minutes 5 seconds". */
 export function spoken(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000))
+  const units = currentMessages().timer.units
   const parts: string[] = []
   const hours = Math.floor(total / 3600)
   const minutes = Math.floor((total % 3600) / 60)
   const seconds = total % 60
-  if (hours > 0) parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`)
-  if (minutes > 0)
-    parts.push(`${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`)
-  if (seconds > 0 || parts.length === 0)
-    parts.push(`${seconds} ${seconds === 1 ? 'second' : 'seconds'}`)
+  if (hours > 0) parts.push(units.hours(hours))
+  if (minutes > 0) parts.push(units.minutes(minutes))
+  if (seconds > 0 || parts.length === 0) parts.push(units.seconds(seconds))
   return parts.join(' ')
 }

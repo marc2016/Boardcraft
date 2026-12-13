@@ -6,6 +6,13 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+### Languages
+
+- Boardcraft speaks English, German, French, Spanish, Italian, Dutch, Polish and
+  Portuguese, everywhere including the board, the guest page and the emails. The
+  language is chosen in _Settings_ and kept with the account; without a choice
+  the browser's language decides. Every language addresses people informally.
+
 ### Boards
 
 - Elements can be grouped, so that they are selected, moved, copied and deleted

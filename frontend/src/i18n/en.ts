@@ -668,6 +668,10 @@ export const en = {
       'The board and everything on it are gone for all its members. This cannot be undone.',
   },
   boards: {
+    moved: (name: string, folder: string | null): string =>
+      folder === null
+        ? `Moved “${name}” to All boards.`
+        : `Moved “${name}” to “${folder}”.`,
     menu: {
       rename: 'Rename',
       duplicate: 'Duplicate',
@@ -829,11 +833,624 @@ export const en = {
       `The boards and folders in it are kept and move to “${target}”.`,
   },
   board: {
+    colors: {
+      yellow: 'Yellow',
+      orange: 'Orange',
+      pink: 'Pink',
+      purple: 'Purple',
+      blue: 'Blue',
+      green: 'Green',
+      ink: 'Black',
+      grey: 'Grey',
+      red: 'Red',
+      white: 'White',
+      brown: 'Brown',
+      lime: 'Lime',
+      teal: 'Teal',
+      cyan: 'Cyan',
+      magenta: 'Magenta',
+    },
+    shapes: { rectangle: 'Rectangle', ellipse: 'Ellipse', diamond: 'Diamond' },
+    timerModes: { countdown: 'Countdown', stopwatch: 'Stopwatch' },
+    routes: { straight: 'Straight', elbow: 'Elbow', curved: 'Curved' },
+    heads: {
+      arrow: 'Arrow',
+      open: 'Open arrow',
+      circle: 'Circle',
+      diamond: 'Diamond',
+      bar: 'Bar',
+      crowfoot: "Crow's foot",
+    },
+    dashes: { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted' },
+    lineWidths: { thin: 'Thin', medium: 'Medium', thick: 'Thick' },
+    penWidths: {
+      fine: 'Fine',
+      medium: 'Medium',
+      bold: 'Bold',
+      highlighter: 'Highlighter',
+    },
+    reactions: {
+      'thumbs-up': 'Thumbs up',
+      'thumbs-down': 'Thumbs down',
+      heart: 'Heart',
+      party: 'Party',
+      laugh: 'Laugh',
+      thinking: 'Thinking',
+    },
+    parkingLabel: 'Done',
+    inboxLabel: 'Add your notes',
+    tools: {
+      select: 'Select',
+      hand: 'Move the view',
+      note: 'Sticky note',
+      shape: 'Shape',
+      text: 'Text',
+      pen: 'Pen',
+      eraser: 'Eraser',
+      arrow: 'Arrow',
+      icon: 'Emoji and icons',
+      timer: 'Timer',
+      todo: 'To-do list',
+      parking: 'Parking lot',
+      inbox: 'Note inbox',
+      pad: 'Note pad',
+      table: 'Table',
+      mindmap: 'Mind map',
+      image: 'Image',
+      video: 'Video',
+    },
+    table: {
+      column: (n: number) => `Column ${n}`,
+      row: (n: number) => `Row ${n}`,
+      unnamed: 'unnamed',
+      name: (
+        columns: number,
+        columnNames: string,
+        rows: number,
+        rowNames: string,
+      ) =>
+        `Table with ${plural('en', columns, { one: '1 column', other: '# columns' })}: ${columnNames}` +
+        (rows === 0
+          ? ''
+          : `; ${plural('en', rows, { one: '1 row', other: '# rows' })}: ${rowNames}`),
+      sorted: (count: number, where: string) =>
+        `Sorted ${plural('en', count, { one: 'a note', other: '# notes' })} into ${where}`,
+      aColumn: 'a column',
+      aRow: 'a row',
+      theColumn: 'the column',
+      theRow: 'the row',
+      added: (name: string) => `Added ${name}`,
+      removed: (name: string) => `Removed ${name}`,
+    },
+    comments: {
+      refusals: {
+        too_many_comments: 'This element holds as many comments as it can.',
+        forbidden:
+          'Only its writer and the owner of the board can delete a comment.',
+      } as Record<string, string>,
+    },
+    announce: {
+      pasted: (count: number) =>
+        plural('en', count, {
+          one: 'Pasted 1 element.',
+          other: 'Pasted # elements.',
+        }),
+      copied: (count: number) =>
+        plural('en', count, {
+          one: 'Copied 1 element.',
+          other: 'Copied # elements.',
+        }),
+      imagesNotPasted: 'The images could not be pasted onto this board.',
+      pastedWithoutImages:
+        'Pasted without the images, which could not be copied onto this board.',
+      connected: (count: number) =>
+        plural('en', count, {
+          one: 'Connected with an arrow.',
+          other: 'Connected with # arrows.',
+        }),
+      locked: 'Locked',
+      unlocked: 'Unlocked',
+      deleted: (count: number) =>
+        plural('en', count, { one: 'Deleted', other: 'Deleted # elements' }),
+      focus: (description: string, at: number, of: number, selected: boolean) =>
+        `${description}, ${at} of ${of}${selected ? ', selected' : ''}`,
+      selected: (count: number) =>
+        plural('en', count, {
+          one: 'Selected',
+          other: 'Selected, # elements in all',
+        }),
+      notSelected: (count: number) =>
+        count === 0
+          ? 'Not selected'
+          : plural('en', count, {
+              one: 'Not selected, 1 element remains selected',
+              other: 'Not selected, # elements remain selected',
+            }),
+      aligned: {
+        left: 'Aligned left',
+        centerX: 'Aligned on their horizontal centres',
+        right: 'Aligned right',
+        top: 'Aligned top',
+        centerY: 'Aligned on their vertical centres',
+        bottom: 'Aligned bottom',
+      },
+      distributedX: 'Distributed horizontally',
+      distributedY: 'Distributed vertically',
+      imagesPlaced: (count: number) =>
+        plural('en', count, { one: 'Image placed', other: '# images placed' }),
+      pastedImage: 'Pasted image',
+      stacked: (count: number) =>
+        plural('en', count, {
+          one: 'Stacked a note',
+          other: 'Stacked # notes',
+        }),
+      spread: (count: number) =>
+        plural('en', count, { one: 'Spread 1 note', other: 'Spread # notes' }),
+      tookTop: 'Took the top note off the stack',
+      grouped: (count: number) => `Grouped ${count} elements`,
+      ungrouped: 'Ungrouped',
+      inboxOffline:
+        'The inbox can be opened again when the board is connected.',
+      commentsOffline:
+        'Comments can be written and deleted when the board is connected.',
+      commentFailed: 'The comment could not be saved.',
+      inboxFailed: 'The inbox could not be opened or closed.',
+      timesUp: (label: string) =>
+        label === '' ? "Time's up" : `Time's up: ${label}`,
+      stoppedFollowing: (name: string) => `Stopped following ${name}.`,
+      followsYou: (name: string) => `${name} follows your view.`,
+      tooManyReactions: (count: number) =>
+        `This note already has ${count} different reactions, as many as it can show.`,
+      todoToggled: (text: string, done: boolean) =>
+        `${text || 'Entry'} ${done ? 'done' : 'not done'}`,
+      chooseFirst: 'Choose an emoji or an icon in the picker first',
+      videoPlaced: 'Video placed',
+      listFull: (count: number) => `A list holds at most ${count} entries`,
+      chosen: (name: string) =>
+        `${name} chosen. Click on the board to place it.`,
+      linkCopied: 'Link copied',
+      timerRefusals: {
+        timer_exists: 'A timer is already running.',
+        forbidden: 'Only editors can control the timer.',
+      } as Record<string, string>,
+      timerOffline:
+        'The timer can be controlled again when the board is connected.',
+      timersOffline:
+        'Timers can be controlled again when the board is connected.',
+      videosOffline:
+        'Videos can be controlled again when the board is connected.',
+      timerFailed: 'The timer could not be changed.',
+      videoFailed: 'The video could not be controlled.',
+    },
+    you: 'You',
+    reading: {
+      locked: (described: string) => `${described}, locked`,
+      noteWithDrawing: (color: string) => `${color} sticky note with drawing`,
+      note: (color: string) => `${color} sticky note`,
+      shape: (color: string, shape: string) =>
+        `${color} ${shape.toLowerCase()}`,
+      text: 'Text',
+      drawing: (color: string) => `${color} drawing`,
+      arrow: 'Arrow',
+      line: 'Line',
+      icon: (color: string, icon: string) => `${color} icon “${icon}”`,
+      emoji: (emoji: string) => `Emoji ${emoji}`,
+      image: 'Image',
+      video: (provider: string) => `${provider} video`,
+      timer: (color: string, mode: string) => `${color} ${mode.toLowerCase()}`,
+      centre: 'Mind map centre',
+      inName: (mode: string) => mode.toLowerCase(),
+      topic: 'Topic',
+      parking: (color: string) => `${color} parking lot`,
+      inbox: (color: string) => `${color} note inbox`,
+      pad: (color: string) => `${color} note pad`,
+      todo: (color: string, progress: string) =>
+        `${color} to-do list${progress === '' ? '' : `, ${progress} done`}`,
+      level: (depth: number) => `level ${depth}`,
+      children: (count: number) =>
+        count === 0
+          ? 'no children'
+          : plural('en', count, { one: '1 child', other: '# children' }),
+      folded: (hidden: number) => `folded, ${hidden} hidden`,
+      quoted: (kind: string, text: string) => `${kind} “${text}”`,
+      between: (kind: string, start: string, end: string) =>
+        `${kind} between ${start} and ${end}`,
+      fromTo: (kind: string, start: string | null, end: string | null) =>
+        [kind, start && `from ${start}`, end && `to ${end}`]
+          .filter(Boolean)
+          .join(' '),
+      nothingSelected: 'Nothing selected',
+      oneSelected: (described: string) => `${described}, selected`,
+      manySelected: (count: number) => `${count} elements selected`,
+    },
+    timer: {
+      notStarted: 'not started',
+      setTo: (time: string) => `set to ${time}`,
+      timesUp: "time's up",
+      left: (time: string, paused: boolean) =>
+        `${time} left${paused ? ', paused' : ''}`,
+      counted: (time: string, paused: boolean) =>
+        `${time}${paused ? ', paused' : ''}`,
+    },
+    todo: {
+      progress: (done: number, total: number, hidden: number) =>
+        total === 0
+          ? ''
+          : `${done} of ${total}` + (hidden > 0 ? ` · ${hidden} hidden` : ''),
+    },
+    menu: {
+      board: 'Board',
+      selection: 'Selection',
+      selectAll: 'Select all',
+      selectSeveral: 'Select several',
+      editLabel: 'Edit label',
+      unparkAll: 'Unpark all',
+      duplicate: 'Duplicate',
+      toFront: 'Bring to front',
+      toBack: 'Send to back',
+      connect: 'Connect with arrows',
+      rotate: 'Rotate 90°',
+      straighten: 'Straighten',
+      tearOff: 'Tear off a note',
+      stack: 'Stack',
+      takeTop: 'Take top note',
+      spreadRow: 'Spread into a row',
+      spreadGrid: 'Spread into a grid',
+      group: 'Group',
+      ungroup: 'Ungroup',
+      lock: 'Lock',
+      unlock: 'Unlock',
+      delete: 'Delete',
+      align: {
+        left: 'Align left',
+        centerX: 'Align horizontal centres',
+        right: 'Align right',
+        top: 'Align top',
+        centerY: 'Align vertical centres',
+        bottom: 'Align bottom',
+      },
+      distribute: {
+        x: 'Distribute horizontally',
+        y: 'Distribute vertically',
+      },
+    },
+    bar: {
+      colour: 'Colour',
+      shapeColour: 'Colour of the shape',
+      timerColour: 'Colour of the timer',
+      iconColour: 'Colour of the icon',
+      comments: (count: number) =>
+        count === 0 ? 'Comments' : `Comments (${count})`,
+      playTogether: 'Play for everybody',
+      textSize: 'Text size',
+      showDone: 'Show done',
+      hideDone: 'Hide done',
+      defaultSize: 'Default size',
+      spreadOut: 'Spread out',
+      react: 'React',
+      reactions: 'Reactions',
+      moreEmoji: 'More emoji…',
+      reactWith: 'React with an emoji',
+      editText: 'Edit text',
+    },
+    island: {
+      boardMenu: ', board menu',
+      background: 'Background',
+      grid: 'Grid',
+      plain: 'Plain',
+      timer: 'Timer',
+      exportImage: 'Export as image',
+      exportPdf: 'Export as PDF…',
+      exportFile: 'Export as Boardcraft file',
+      snapping: 'Snapping',
+      snapGrid: 'Snap to grid',
+      noGrid: 'This board shows no grid.',
+      snapElements: 'Snap to elements',
+      snapsBoth: 'Snaps to the grid and to elements',
+      snapsGrid: 'Snaps to the grid only',
+      snapsElements: 'Snaps to elements only',
+      snapsOff: 'Off',
+    },
+    history: {
+      of: (name: string) => `History of ${name}`,
+      back: 'Back to the board',
+      loading: 'Loading history…',
+      empty: 'This board has no history yet. It starts with the next change.',
+      gap: 'While history was off',
+      guest: 'A guest or a removed account',
+      somebody: 'Somebody',
+      title: 'Time machine',
+      stepBack: 'Step back',
+      stepForward: 'Step forward',
+      pause: 'Pause',
+      play: 'Play',
+      step: 'Step',
+      stepOf: (position: number, total: number) =>
+        `Step ${position} of ${total}`,
+      start: 'Start',
+      speed: 'Speed',
+      restore: 'Restore this state',
+      restoreTitle: 'Restore this state?',
+      restoreExplained:
+        'The board will look as it did at this step, for everybody on it.',
+    },
+    editor: {
+      label: 'Label',
+      columnName: 'Column name',
+      rowName: 'Row name',
+      list: (title: string) =>
+        title === '' ? 'To-do list' : `To-do list ${title}`,
+      editing: (list: string) => `Editing ${list.toLowerCase()}`,
+      emptyEntry: 'Empty entry',
+      listTitle: 'Title of the list',
+      title: 'Title',
+      move: (entry: string) => `Move ${entry === '' ? 'entry' : entry}`,
+      dragHint: 'Drag to move, or Alt + arrow keys',
+      entry: (n: number) => `Entry ${n}`,
+    },
+    inbox: {
+      underAMinute: 'less than a minute left',
+      left: (hours: number, minutes: number) =>
+        hours === 0
+          ? `${minutes} min left`
+          : minutes === 0
+            ? `${hours} h left`
+            : `${hours} h ${minutes} min left`,
+      minutes: (n: number) => `${n} min`,
+      hours: (n: number) => `${n} h`,
+      day: '1 day',
+      fallbackName: 'note inbox',
+      closed: 'Closed for guests',
+      scan: (left: string) => `Scan to send a note · ${left}`,
+      howLong: 'How long',
+      openFor: (name: string, duration: string) =>
+        `Open ${name} for guests for ${duration}`,
+      open: 'Open for guests',
+      copyLink: 'Copy link',
+      qr: (name: string) => `QR code to send notes to ${name}`,
+      qrClosed: 'Closed',
+      close: (name: string) => `Close ${name}`,
+    },
+    commentsPanel: {
+      title: 'Comments',
+      close: 'Close comments',
+      none: 'No comments yet.',
+      deleteBy: (name: string) => `Delete comment by ${name}`,
+      delete: 'Delete comment',
+      write: 'Write a comment',
+      placeholder: 'Write a comment…',
+      send: 'Comment',
+    },
+    parking: {
+      lot: 'parking lot',
+      parkedIn: (lot: string) => `Parked in ${lot}`,
+      nobody: 'Nobody parked yet',
+      parkMe: 'Park me',
+      unparkMe: 'Unpark me',
+      youUnpark: 'You, parked: unpark',
+      away: '(away)',
+    },
+    timerUi: {
+      board: 'Board timer',
+      paused: 'Paused',
+      startedBy: (name: string) => `Started by ${name}`,
+      startedByPrefix: 'Started by ',
+      resume: 'Resume',
+      stop: 'Stop',
+      endSound: 'End sound',
+      dialogDescription: 'A countdown that everybody on this board sees.',
+      presets: 'Presets',
+      ownTime: 'Own time',
+      minutes: 'Minutes',
+      seconds: 'Seconds',
+      start: 'Start',
+      range: 'Choose a time from 5 seconds to 3 hours.',
+      settings: 'Timer settings',
+      labelExample: 'Group A',
+      mode: 'Mode',
+      time: 'Time',
+      resets: 'A new mode or time resets the timer.',
+      sound: 'Timer sound',
+      fallbackName: 'timer',
+      reset: 'Reset',
+      addMinute: '+1 min',
+      command: (action: string, label: string) => `${action} ${label}`,
+    },
+    people: {
+      reconnecting: 'Reconnecting…',
+      list: 'People on this board',
+      you: (name: string) => `${name} (you)`,
+      follow: (name: string) => `Follow ${name}`,
+      stopFollowing: (name: string) => `Stop following ${name}`,
+      following: (name: string) => `Following ${name}`,
+      share: 'Share',
+    },
+    video: {
+      name: (title: string, provider: string) =>
+        title === '' ? `${provider} video` : `${title} (${provider})`,
+      play: (name: string) => `Play ${name}`,
+      playTogether: (name: string) => `Play ${name} for everybody`,
+      pauseTogether: (name: string) => `Pause ${name} for everybody`,
+      close: (name: string) => `Close ${name}`,
+      together: (name: string) => `${name}, played for everybody`,
+      position: (name: string) => `Position in ${name}`,
+      soundOn: 'Turn sound on',
+      unmute: (name: string) => `Turn sound of ${name} on`,
+      mute: (name: string) => `Mute ${name}`,
+      onlyProviders: 'Only videos of YouTube and Vimeo can be shown.',
+      dialogDescription:
+        'Paste a link to a video on YouTube or Vimeo. Nothing is loaded from there until somebody plays it.',
+      link: 'Link',
+      add: 'Add video',
+    },
+    pdf: {
+      title: 'Export as PDF',
+      paper: 'Paper',
+      papers: {
+        fit: 'The whole board on one page',
+        a4: 'A4',
+        a3: 'A3',
+        letter: 'Letter',
+      },
+      orientation: 'Orientation',
+      landscape: 'Landscape',
+      portrait: 'Portrait',
+      split:
+        'The board is printed at its own size and split onto as many pages as it needs, at most 64.',
+      print: 'Open print dialog',
+      failed: 'The PDF could not be made.',
+    },
+    picker: {
+      emoji: 'Emoji',
+      searchEmoji: 'Search emoji',
+      loadingEmoji: 'Loading emoji…',
+      emojiFailed: 'The emoji could not be loaded.',
+      noEmoji: 'No emoji found',
+      allEmoji: 'All emoji',
+      icons: 'Icons',
+      searchIcons: 'Search icons',
+      loadingIcons: 'Loading icons…',
+      iconsFailed: 'The icons could not be loaded.',
+      noIcon: 'No icon found',
+      allIcons: 'All icons',
+      results: 'Results',
+      recent: 'Recent',
+      reactHint: 'Choose an emoji to react with.',
+      emojiHint: 'Choose an emoji, then click on the board.',
+      iconHint: 'Choose an icon, then click on the board.',
+      place: (emoji: string) => `Click on the board to place ${emoji}.`,
+      placeQuoted: (icon: string) => `Click on the board to place “${icon}”.`,
+      kind: 'Kind',
+      category: 'Category',
+      allCategories: 'All categories',
+      opacity: 'Opacity',
+      noFill: 'No fill',
+      head: (end: 'start' | 'end'): string =>
+        end === 'start' ? 'Head at the start' : 'Head at the end',
+      none: 'None',
+      style: 'Style',
+      width: 'Width',
+      form: 'Form',
+      skinTone: 'Skin tone',
+      skinTones: {
+        0: 'No skin tone',
+        1: 'Light skin tone',
+        2: 'Medium-light skin tone',
+        3: 'Medium skin tone',
+        4: 'Medium-dark skin tone',
+        5: 'Dark skin tone',
+      },
+    },
+    tableControls: {
+      'add-column': 'Add a column',
+      'add-row': 'Add a row',
+      'remove-column': 'Remove this column',
+      'remove-row': 'Remove this row',
+    },
+    mindmap: {
+      addChild: 'Add a subtopic (Tab)',
+      addBelow: 'Add a topic below (Enter)',
+    },
+    minimap: {
+      name: 'Minimap',
+      description:
+        'An overview of the whole board. Pressing on it moves the view there.',
+    },
+    words: {
+      content: 'Content of the board',
+      empty: 'Nothing is on this board yet.',
+    },
+    canvas: {
+      description:
+        'The board. Elements are created, moved and resized with a pointer. Tab and Shift+Tab go from element to element in reading order, and Space adds the element to the selection or takes it out. Control or Command with A selects everything that is not locked. The arrow keys move what is selected, Enter edits its text, Delete removes it, Control or Command with Shift and L locks or unlocks it, and Shift+F10 or the context-menu key opens its menu, which duplicates, arranges, aligns and distributes it. With several elements selected, the menu connects them with arrows in the order they were selected, and Alt+Shift with an arrow key adds a connected copy beside the one selected element. A colon followed by the name of an emoji, and Enter, places that emoji. A list of everything on the board follows.',
+    },
+    screen: {
+      loading: 'Loading board…',
+      dismiss: 'Dismiss',
+      imageFailed: 'The image could not be made.',
+      notFound: 'Board not found',
+      notFoundExplained:
+        'This board does not exist, or you are not a member of it.',
+    },
     toolbar: {
       /** Folds the toolbar at the top or bottom edge into two rows. */
       twoRows: 'Two rows',
       /** Folds the toolbar at a side into two columns. */
       twoColumns: 'Two columns',
+      tools: 'Tools',
+      move: 'Move toolbar',
+      moveHint: 'Drag to another edge, or use the arrow keys',
+      more: 'More tools',
+      customize: 'Customize toolbar…',
+      noteColour: 'Colour of the sticky note',
+      penColour: 'Colour of the pen',
+      penWidth: 'Width of the pen',
+      stylusOnly: 'Only the stylus draws',
+    },
+    zoom: {
+      island: 'History and zoom',
+      undo: 'Undo',
+      redo: 'Redo',
+      out: 'Zoom out',
+      in: 'Zoom in',
+      reset: 'Back to 100 %',
+      level: (percent: number) => `Zoom ${percent} %, back to 100 %`,
+    },
+    customizer: {
+      title: 'Customize toolbar',
+      description:
+        'Choose which tools sit in the toolbar and in which order. The others stay in the menu “More tools” and keep their keys. The choice is saved with your account.',
+      buttons: 'Toolbar buttons',
+      reset: 'Reset to default',
+      saveFailed: 'The toolbar could not be saved.',
+      resetFailed: 'The toolbar could not be reset.',
+      isReset: 'The toolbar is back to its default.',
+      shown: (name: string) => `${name} is shown in the toolbar.`,
+      hidden: (name: string) => `${name} is in the menu "More tools".`,
+      show: (name: string) => `Show ${name} in the toolbar`,
+      up: (name: string) => `Move ${name} up`,
+      down: (name: string) => `Move ${name} down`,
+    },
+  },
+  guest: {
+    closed: 'This inbox is closed',
+    closedHint:
+      'Ask the people at the board to open it again and scan the new code.',
+    offline: 'No connection',
+    offlineHint: 'Check the connection of your phone and load the page again.',
+    sendingAs: (name: string) =>
+      name === '' ? 'Sending without a name.' : `Sending as ${name}.`,
+    change: 'Change',
+    note: 'Your note',
+    placeholder: 'Write a note…',
+    sending: 'Sending…',
+    send: 'Send',
+    sent: (count: number) =>
+      count === 0
+        ? ''
+        : plural('en', count, { one: '1 note sent', other: '# notes sent' }),
+    done: 'Done',
+    name: 'Your name, shown on your notes (optional)',
+    continue: 'Continue',
+    skip: 'Skip',
+    problems: {
+      failed: 'The note could not be sent. Try again.',
+      closed: 'This inbox is closed. Your note was not sent.',
+      tooFast: (seconds: number) =>
+        `Not so fast: wait ${seconds} seconds and send again.`,
+      inboxFull: 'This inbox takes no more notes.',
+      boardFull: 'The board is full and takes no more notes.',
+      unreachable: 'No connection. Your note is still here; send it again.',
+    },
+  },
+  timer: {
+    units: {
+      hours: (n: number) =>
+        plural('en', n, { one: '1 hour', other: '# hours' }),
+      minutes: (n: number) =>
+        plural('en', n, { one: '1 minute', other: '# minutes' }),
+      seconds: (n: number) =>
+        plural('en', n, { one: '1 second', other: '# seconds' }),
     },
   },
   live: {

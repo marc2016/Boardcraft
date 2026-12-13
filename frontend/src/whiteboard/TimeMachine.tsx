@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   mdiArrowLeft,
@@ -45,6 +46,7 @@ type Loading =
  * step shows again, as one change that undo takes back.
  */
 export function TimeMachine({ onClose }: { onClose: () => void }) {
+  const t = useT()
   const live = useBoard()
   const [past] = useState<OpenBoard>(() => {
     const store = new BoardStore()
@@ -71,14 +73,14 @@ export function TimeMachine({ onClose }: { onClose: () => void }) {
   return (
     <BoardContext value={past}>
       <main
-        aria-label={`History of ${live.store.name}`}
+        aria-label={t.board.history.of(live.store.name)}
         className="relative h-svh w-full overflow-hidden"
       >
         <Canvas />
         <Island className="top-3 left-3 max-w-[calc(100vw-1.5rem)]">
           <IconButton
             icon={mdiArrowLeft}
-            name="Back to the board"
+            name={t.board.history.back}
             onClick={onClose}
           />
           <h1 className="truncate px-2 text-sm font-semibold">
@@ -90,7 +92,7 @@ export function TimeMachine({ onClose }: { onClose: () => void }) {
             role="status"
             className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground"
           >
-            Loading history…
+            {t.board.history.loading}
           </p>
         )}
         {loading.status === 'failed' && (
@@ -107,7 +109,7 @@ export function TimeMachine({ onClose }: { onClose: () => void }) {
               role="status"
               className="surface absolute bottom-3 left-1/2 -translate-x-1/2 px-4 py-2 text-sm"
             >
-              This board has no history yet. It starts with the next change.
+              {t.board.history.empty}
             </p>
           ) : (
             <Player
@@ -139,6 +141,7 @@ function Player({
   canRestore: boolean
   onRestore: (state: ShownState) => void
 }) {
+  const t = useT()
   const { store, boardId } = useBoard()
   const [pages] = useState(
     () => new HistoryPages((from, to) => fetchHistorySteps(boardId, from, to)),
@@ -242,10 +245,10 @@ function Player({
     current === null
       ? null
       : current.kind === 'gap'
-        ? 'While history was off'
+        ? t.board.history.gap
         : current.by === null
-          ? 'A guest or a removed account'
-          : (range.people[current.by] ?? 'Somebody')
+          ? t.board.history.guest
+          : (range.people[current.by] ?? t.board.history.somebody)
   const when =
     current?.at ?? (seq === first ? range.firstAt : null) ?? range.lastAt
   const total = last - first
@@ -255,12 +258,12 @@ function Player({
     <>
       <Island
         role="group"
-        aria-label="Time machine"
+        aria-label={t.board.history.title}
         className="bottom-3 left-1/2 w-[min(44rem,calc(100vw-1.5rem))] -translate-x-1/2 flex-wrap gap-x-1 gap-y-1 px-2 py-1.5"
       >
         <IconButton
           icon={mdiSkipPrevious}
-          name="Step back"
+          name={t.board.history.stepBack}
           shortcut="ArrowLeft"
           disabled={seq <= first}
           onClick={() => step(-1)}
@@ -268,21 +271,21 @@ function Player({
         <IconButton
           id="history-play"
           icon={running ? mdiPause : mdiPlay}
-          name={running ? 'Pause' : 'Play'}
+          name={running ? t.board.history.pause : t.board.history.play}
           shortcut="Space"
           disabled={total === 0}
           onClick={togglePlaying}
         />
         <IconButton
           icon={mdiSkipNext}
-          name="Step forward"
+          name={t.board.history.stepForward}
           shortcut="ArrowRight"
           disabled={seq >= last}
           onClick={() => step(1)}
         />
         <Slider
-          aria-label="Step"
-          aria-valuetext={`Step ${position} of ${total}`}
+          aria-label={t.board.history.step}
+          aria-valuetext={t.board.history.stepOf(position, total)}
           className="mx-2 min-w-40 flex-1"
           min={first}
           max={Math.max(last, first + 1)}
@@ -296,7 +299,7 @@ function Player({
         />
         <div
           role="radiogroup"
-          aria-label="Speed"
+          aria-label={t.board.history.speed}
           className="flex shrink-0 items-center rounded-md bg-foreground/5 p-0.5"
         >
           {SPEEDS.map((choice, index) => (
@@ -323,7 +326,9 @@ function Player({
             data-testid="history-step"
             className="min-w-0 flex-1 truncate text-xs text-muted-foreground"
           >
-            {position === 0 ? 'Start' : `Step ${position} of ${total}`}
+            {position === 0
+              ? t.board.history.start
+              : t.board.history.stepOf(position, total)}
             {who !== null && ` · ${who}`}
             {when !== null && ` · ${formatDateTime(when)}`}
           </p>
@@ -336,7 +341,7 @@ function Player({
                 disabled={shown === null || seq >= last}
                 onClick={() => setConfirming(true)}
               >
-                Restore this state
+                {t.board.history.restore}
               </Button>
             </>
           )}
@@ -350,14 +355,14 @@ function Player({
       {confirming && shown !== null && (
         <Dialog open onOpenChange={(open) => !open && setConfirming(false)}>
           <DialogContent className="max-w-md">
-            <DialogTitle>Restore this state?</DialogTitle>
+            <DialogTitle>{t.board.history.restoreTitle}</DialogTitle>
             <DialogDescription>
-              The board will look as it did at this step, for everybody on it.
+              {t.board.history.restoreExplained}
               It is one change: Undo brings the board as it is now back.
             </DialogDescription>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setConfirming(false)}>
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button
                 onClick={() => {
@@ -365,7 +370,7 @@ function Player({
                   onRestore(shown)
                 }}
               >
-                Restore
+                {t.trash.restore}
               </Button>
             </div>
           </DialogContent>

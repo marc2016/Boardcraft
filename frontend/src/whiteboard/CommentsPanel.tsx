@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { mdiClose, mdiDeleteOutline } from '@mdi/js'
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
@@ -60,6 +61,7 @@ function CommentsOf({
   onWrite: (text: string) => boolean
   onDelete: (id: string) => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const comments = store.commentsOn(element)
   const [text, setText] = useState('')
@@ -108,21 +110,23 @@ function CommentsOf({
     >
       <div className="flex items-center justify-between gap-2">
         <h2 id={headingId} className="text-sm font-semibold">
-          Comments
+          {t.board.commentsPanel.title}
         </h2>
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Close comments"
-          title="Close comments"
+          aria-label={t.board.commentsPanel.close}
+          title={t.board.commentsPanel.close}
           onClick={onClose}
         >
           <Icon path={mdiClose} className="size-5" />
         </Button>
       </div>
       {comments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No comments yet.</p>
+        <p className="text-sm text-muted-foreground">
+          {t.board.commentsPanel.none}
+        </p>
       ) : (
         <ol ref={list} className="-mx-1 grid gap-3 overflow-y-auto px-1">
           {comments.map((comment) => (
@@ -148,8 +152,8 @@ function CommentsOf({
                       variant="ghost"
                       size="icon"
                       className="size-7"
-                      aria-label={`Delete comment by ${comment.name}`}
-                      title="Delete comment"
+                      aria-label={t.board.commentsPanel.deleteBy(comment.name)}
+                      title={t.board.commentsPanel.delete}
                       onClick={() => onDelete(comment.id)}
                     >
                       <Icon path={mdiDeleteOutline} className="size-4" />
@@ -166,7 +170,7 @@ function CommentsOf({
       )}
       <form className="grid gap-2" onSubmit={submit}>
         <label htmlFor={fieldId} className="sr-only">
-          Write a comment
+          {t.board.commentsPanel.write}
         </label>
         <textarea
           ref={field}
@@ -174,7 +178,7 @@ function CommentsOf({
           rows={2}
           maxLength={COMMENT_LENGTH}
           value={text}
-          placeholder="Write a comment…"
+          placeholder={t.board.commentsPanel.placeholder}
           aria-describedby={`${fieldId}-hint`}
           className="w-full resize-none rounded-md border border-input bg-field px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-ring"
           onChange={(event) => setText(event.target.value)}
@@ -202,7 +206,7 @@ function CommentsOf({
             Enter sends, Shift+Enter makes a new line.
           </span>
           <Button type="submit" size="sm" disabled={text.trim() === ''}>
-            Comment
+            {t.board.commentsPanel.send}
           </Button>
         </div>
       </form>

@@ -6,6 +6,8 @@
  * them, and keeps the inverse of each for undo.
  */
 
+import { currentMessages } from '../i18n'
+
 import type { Box } from './geometry'
 import {
   MAX_TODO_ENTRIES,
@@ -180,8 +182,11 @@ export function progressText(progress: TodoProgress): string {
   if (progress.total === 0) {
     return ''
   }
-  const text = `${progress.done} of ${progress.total}`
-  return progress.hidden > 0 ? `${text} · ${progress.hidden} hidden` : text
+  return currentMessages().board.todo.progress(
+    progress.done,
+    progress.total,
+    progress.hidden,
+  )
 }
 
 /** The entries that are shown: all, or the open ones while done entries are hidden. */

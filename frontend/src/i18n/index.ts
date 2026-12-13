@@ -47,6 +47,25 @@ export function currentMessages(): Messages {
   return messages
 }
 
+/**
+ * A record of names whose words come from the language shown at the moment they
+ * are read, for tables of names kept outside of components.
+ */
+export function translated<K extends PropertyKey>(
+  pick: (texts: Messages) => Record<K, string>,
+): Record<K, string> {
+  return new Proxy({} as Record<K, string>, {
+    get: (_, key) => pick(messages)[key as K],
+    has: (_, key) => key in pick(messages),
+    ownKeys: () => Reflect.ownKeys(pick(messages)),
+    getOwnPropertyDescriptor: (_, key) => ({
+      enumerable: true,
+      configurable: true,
+      value: pick(messages)[key as K],
+    }),
+  })
+}
+
 /** Makes a loaded language the one shown: for code outside components, the page and the next visit. */
 export function applyLanguage(next: Language, texts: Messages) {
   language = next

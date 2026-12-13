@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useState, type FormEvent } from 'react'
 
 import { Alert } from '@/components/ui/alert'
@@ -27,6 +28,7 @@ export function VideoDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const [url, setUrl] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -34,7 +36,7 @@ export function VideoDialog({
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (parseVideoLink(url) === null) {
-      setError('Only videos of YouTube and Vimeo can be shown.')
+      setError(t.board.video.onlyProviders)
       return
     }
     setPending(true)
@@ -51,11 +53,8 @@ export function VideoDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Video</DialogTitle>
-        <DialogDescription>
-          Paste a link to a video on YouTube or Vimeo. Nothing is loaded from
-          there until somebody plays it.
-        </DialogDescription>
+        <DialogTitle>{t.board.tools.video}</DialogTitle>
+        <DialogDescription>{t.board.video.dialogDescription}</DialogDescription>
         <form
           onSubmit={(event) => void submit(event)}
           className="grid gap-4"
@@ -63,7 +62,7 @@ export function VideoDialog({
         >
           {error && <Alert variant="destructive">{error}</Alert>}
           <div className="grid gap-1.5">
-            <Label htmlFor="video-link">Link</Label>
+            <Label htmlFor="video-link">{t.board.video.link}</Label>
             <Input
               id="video-link"
               type="url"
@@ -81,11 +80,11 @@ export function VideoDialog({
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="ghost">
-                Cancel
+                {t.common.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={pending || url.trim() === ''}>
-              Add video
+              {t.board.video.add}
             </Button>
           </div>
         </form>

@@ -3,6 +3,7 @@
  * their proportions in one step and selected.
  */
 
+import { currentMessages } from '@/i18n'
 import { uploadBoardImage, type UploadedImage } from '@/lib/api'
 
 import type { Box, Point } from './geometry'
@@ -126,14 +127,14 @@ export async function placeImages(
   )
   store.select(elements.map((element) => element.id))
   store.setTool('select')
-  store.announce(
-    elements.length === 1 ? 'Image placed' : `${elements.length} images placed`,
-  )
+  store.announce(currentMessages().board.announce.imagesPlaced(elements.length))
   return failure
 }
 
 /** A name for the file: its own, or one for an image pasted without a name. */
 function fileName(file: File): string {
   const name = file.name.trim()
-  return (name === '' ? 'Pasted image' : name).slice(0, 255)
+  return (
+    name === '' ? currentMessages().board.announce.pastedImage : name
+  ).slice(0, 255)
 }

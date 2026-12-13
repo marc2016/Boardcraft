@@ -1,4 +1,5 @@
 import { ada, expect, test } from './fixtures'
+import { note } from './boardServer'
 
 /** Answers the session with Ada, who chose a language. */
 async function adaSpeaks(
@@ -84,5 +85,34 @@ test.describe('language', () => {
       await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     })
+  })
+})
+
+test.describe('language on a board', () => {
+  test('the board screen speaks the chosen language', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1', { text: 'Hallo' }))
+    await adaSpeaks(page, 'de')
+
+    await page.goto('/b/b-sprint')
+    const tools = page.getByRole('toolbar', { name: 'Werkzeuge' })
+    await expect(
+      tools.getByRole('button', { name: 'Haftnotiz', exact: true }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('toolbar', { name: 'Verlauf und Zoom' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('list', { name: 'Personen auf diesem Board' }),
+    ).toBeVisible()
+
+    await page.locator('[data-element="n1"]').click()
+    const bar = page.getByRole('toolbar', { name: 'Auswahl' })
+    await expect(bar.getByRole('button', { name: 'Farbe' })).toBeVisible()
+    await expect(
+      page.getByText('Haftnotiz in Gelb „Hallo“').first(),
+    ).toBeAttached()
   })
 })

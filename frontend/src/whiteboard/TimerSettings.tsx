@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { mdiTimerCogOutline } from '@mdi/js'
 import { useState, type FormEvent } from 'react'
 
@@ -28,6 +29,7 @@ import {
  * undone; a new mode or set time resets the timer on the server.
  */
 export function TimerSettings({ timer }: { timer: TimerElement }) {
+  const t = useT()
   const { store } = useBoard()
   const open = store.timerSettingsFor === timer.id
   return (
@@ -36,11 +38,11 @@ export function TimerSettings({ timer }: { timer: TimerElement }) {
       onOpenChange={(next) => store.setTimerSettings(next ? timer.id : null)}
     >
       <PopoverTrigger asChild>
-        <IconButton icon={mdiTimerCogOutline} name="Timer settings" />
+        <IconButton icon={mdiTimerCogOutline} name={t.board.timerUi.settings} />
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        aria-label="Timer settings"
+        aria-label={t.board.timerUi.settings}
         data-slot="timer-settings"
         className="w-72"
       >
@@ -62,6 +64,7 @@ function SettingsForm({
   timer: TimerElement
   onDone: () => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const [label, setLabel] = useState(timer.data.label)
   const [mode, setMode] = useState<TimerMode>(timer.data.mode)
@@ -80,7 +83,7 @@ function SettingsForm({
         total < SHORTEST_SECONDS ||
         total > LONGEST_SECONDS)
     ) {
-      setError('Choose a time from 5 seconds to 3 hours.')
+      setError(t.board.timerUi.range)
       return
     }
     const current = store.get(timer.id)
@@ -107,18 +110,18 @@ function SettingsForm({
     <form onSubmit={submit} className="grid gap-3" noValidate>
       {error && <Alert variant="destructive">{error}</Alert>}
       <div className="grid gap-1.5">
-        <Label htmlFor="timer-label">Label</Label>
+        <Label htmlFor="timer-label">{t.board.editor.label}</Label>
         <Input
           id="timer-label"
           autoFocus
           value={label}
           maxLength={TIMER_LABEL_LENGTH}
-          placeholder="Group A"
+          placeholder={t.board.timerUi.labelExample}
           onChange={(event) => setLabel(event.target.value)}
         />
       </div>
       <RadioGroup
-        aria-label="Mode"
+        aria-label={t.board.timerUi.mode}
         value={mode}
         onValueChange={(value) => setMode(value as TimerMode)}
         className="flex gap-2"
@@ -135,11 +138,13 @@ function SettingsForm({
       </RadioGroup>
       {mode === 'countdown' && (
         <fieldset className="grid gap-1.5">
-          <legend className="mb-1.5 text-sm font-medium">Time</legend>
+          <legend className="mb-1.5 text-sm font-medium">
+            {t.board.timerUi.time}
+          </legend>
           <div className="flex items-center gap-2">
             <Input
               id="timer-set-minutes"
-              aria-label="Minutes"
+              aria-label={t.board.timerUi.minutes}
               type="number"
               inputMode="numeric"
               min={0}
@@ -153,7 +158,7 @@ function SettingsForm({
             </Label>
             <Input
               id="timer-set-seconds"
-              aria-label="Seconds"
+              aria-label={t.board.timerUi.seconds}
               type="number"
               inputMode="numeric"
               min={0}
@@ -168,14 +173,12 @@ function SettingsForm({
           </div>
         </fieldset>
       )}
-      <p className="text-xs text-muted-foreground">
-        A new mode or time resets the timer.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.board.timerUi.resets}</p>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onDone}>
-          Cancel
+          {t.common.cancel}
         </Button>
-        <Button type="submit">Save</Button>
+        <Button type="submit">{t.common.save}</Button>
       </div>
     </form>
   )

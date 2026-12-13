@@ -1,16 +1,19 @@
+import { currentMessages } from '@/i18n'
+
 import type { Reaction } from './model'
 import type { BoardStore, ReactionChip } from './store'
 
 /** Who gave a reaction, the person themselves as "You" and first. */
 export function namesOf(chip: ReactionChip, store: BoardStore): string {
   const me = store.me?.accountId
+  const you = currentMessages().board.you
   const names = chip.people.map((person) =>
-    person.accountId === me ? 'You' : person.name,
+    person.accountId === me ? you : person.name,
   )
-  const own = names.indexOf('You')
+  const own = chip.people.findIndex((person) => person.accountId === me)
   if (own > 0) {
     names.splice(own, 1)
-    names.unshift('You')
+    names.unshift(you)
   }
   return names.join(', ')
 }

@@ -68,6 +68,8 @@ import {
   type TimerElement,
   LINE_LABEL_MAX,
 } from './model'
+import { currentMessages, translated } from '@/i18n'
+
 import { newTodoData } from './todo'
 import {
   inkedNotes,
@@ -649,11 +651,7 @@ export function connectSelection(store: BoardStore) {
   }
   store.run(() => lines.forEach((line) => store.set(line)))
   store.select(lines.map((line) => line.id))
-  store.announce(
-    lines.length === 1
-      ? 'Connected with an arrow.'
-      : `Connected with ${lines.length} arrows.`,
-  )
+  store.announce(currentMessages().board.announce.connected(lines.length))
 }
 
 /** Alt+Shift with an arrow key: the connected copy on that side of the one selected element. */
@@ -677,7 +675,7 @@ export function deleteSelection(store: BoardStore) {
   // Locked elements stay; the ink of a note goes with it, and the branch of a topic.
   const ids = unlocked(store.selected()).map((element) => element.id)
   if (ids.length === 0) {
-    store.announce('Locked')
+    store.announce(currentMessages().board.announce.locked)
     return
   }
   const going = unlocked(
@@ -688,9 +686,7 @@ export function deleteSelection(store: BoardStore) {
     store.removeWithLines(going)
     relayoutAround(store, forest, going)
   })
-  store.announce(
-    ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
-  )
+  store.announce(currentMessages().board.announce.deleted(ids.length))
 }
 
 /** Copies the selection beside itself. Lines between copied elements connect the copies. */
@@ -819,7 +815,17 @@ export function moveKeyboardFocus(
   store.setKeyboardFocus(element.id)
   const selected = store.selection.includes(element.id)
   store.announce(
-    `${describeElement(element, store.scene, inkedNotes(store.all(), store.scene), store.forest())}, ${next + 1} of ${order.length}${selected ? ', selected' : ''}`,
+    currentMessages().board.announce.focus(
+      describeElement(
+        element,
+        store.scene,
+        inkedNotes(store.all(), store.scene),
+        store.forest(),
+      ),
+      next + 1,
+      order.length,
+      selected,
+    ),
   )
   return true
 }
@@ -839,12 +845,8 @@ export function toggleKeyboardFocus(store: BoardStore): boolean {
   const count = store.selection.length
   store.announce(
     adding
-      ? count === 1
-        ? 'Selected'
-        : `Selected, ${count} elements in all`
-      : count === 0
-        ? 'Not selected'
-        : `Not selected, ${count} ${count === 1 ? 'element remains' : 'elements remain'} selected`,
+      ? currentMessages().board.announce.selected(count)
+      : currentMessages().board.announce.notSelected(count),
   )
   return true
 }
@@ -858,14 +860,9 @@ export type AlignEdge =
 export type Axis = 'x' | 'y'
 
 /** What is said once the elements are aligned. */
-const ALIGNED: Record<AlignEdge, string> = {
-  left: 'Aligned left',
-  centerX: 'Aligned on their horizontal centres',
-  right: 'Aligned right',
-  top: 'Aligned top',
-  centerY: 'Aligned on their vertical centres',
-  bottom: 'Aligned bottom',
-}
+const ALIGNED: Record<AlignEdge, string> = translated(
+  (texts) => texts.board.announce.aligned,
+)
 
 /**
  * The elements that aligning and distributing move. A line attached to an
@@ -981,7 +978,9 @@ export function distributeSelection(store: BoardStore, axis: Axis) {
     settleStrokes(store, strokeIds(elements))
   })
   store.announce(
-    axis === 'x' ? 'Distributed horizontally' : 'Distributed vertically',
+    axis === 'x'
+      ? currentMessages().board.announce.distributedX
+      : currentMessages().board.announce.distributedY,
   )
 }
 
@@ -1230,7 +1229,11 @@ export function lockSelection(store: BoardStore, on: boolean) {
       }
     }
   })
-  store.announce(on ? 'Locked' : 'Unlocked')
+  store.announce(
+    on
+      ? currentMessages().board.announce.locked
+      : currentMessages().board.announce.unlocked,
+  )
 }
 
 /** Locks or unlocks the selection, whichever it is not as a whole: the shortcut and the badge. */
