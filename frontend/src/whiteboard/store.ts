@@ -331,6 +331,8 @@ export class BoardStore {
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
+  /** A board that is only looked at, as in the time machine: nobody selects anything on it. */
+  frozen = false
   /** The board's countdown, as the server sent it last, or null. */
   timer: BoardTimer | null = null
   /** The server's clock, which every countdown is counted against. */
@@ -631,6 +633,51 @@ export class BoardStore {
     this.changedHere(id, false)
     this.report([{ id, before, after: null }], 'gesture')
     this.notify()
+  }
+
+  /**
+   * Makes the board what `state` holds, as one step that undo takes back:
+   * elements not in it are removed, the others are written where they differ
+   * and brought back where they are deleted. Locked elements stay as they are.
+   * @return how many elements changed
+   */
+  restoreTo(state: readonly BoardElement[]): number {
+    if (!this.canEdit || this.step !== null) {
+      return 0
+    }
+    const wanted = new Map(state.map((element) => [element.id, element]))
+    let changed = 0
+    this.begin()
+    for (const current of this.everything()) {
+      if (!wanted.has(current.id) && !isLocked(current)) {
+        this.remove(current.id)
+        changed++
+      }
+    }
+    for (const element of state) {
+      const current = this.elements.get(element.id)
+      if (
+        current !== undefined &&
+        (isLocked(current) || sameContent(current, element))
+      ) {
+        continue
+      }
+      this.touch(element.id)
+      const next = {
+        ...element,
+        version: current?.version ?? 0,
+      } as BoardElement
+      this.elements.set(element.id, next)
+      this.changedHere(element.id, true, current === undefined)
+      this.report(
+        [{ id: element.id, before: current ?? null, after: next }],
+        'gesture',
+      )
+      changed++
+    }
+    this.ordered = null
+    this.commit()
+    return changed
   }
 
   /**
@@ -1048,6 +1095,17 @@ export class BoardStore {
   // ---- Everything that is not an element ------------------------------------------------
 
   select(ids: readonly string[]) {
+    if (this.frozen) {
+      return
+    }
+    this.mark(ids)
+  }
+
+  /**
+   * Selects the elements whatever the person may do: for the time machine,
+   * which shows the elements of a step this way on a board nobody selects on.
+   */
+  mark(ids: readonly string[]) {
     const next = ids.filter((id) => this.elements.has(id))
     if (
       next.length === this.selection.length &&
@@ -2134,4 +2192,13 @@ export class BoardStore {
     this.revision++
     this.listeners.forEach((listener) => listener())
   }
+}
+
+/** Whether two elements look the same: type, place in the order and data. */
+function sameContent(a: BoardElement, b: BoardElement): boolean {
+  return (
+    a.type === b.type &&
+    a.z === b.z &&
+    JSON.stringify(a.data) === JSON.stringify(b.data)
+  )
 }

@@ -1083,6 +1083,7 @@ describe('a viewer', () => {
       'Export as image',
       'Export as PDF…',
       'Export as Boardcraft file',
+      'History',
       'Board settings',
     ])
     expect(within(menu).queryByRole('menuitemradio')).not.toBeInTheDocument()
@@ -1090,6 +1091,23 @@ describe('a viewer', () => {
 })
 
 describe('the menu of the board', () => {
+  it('leaves out the history where the board or the instance keeps none', async () => {
+    server.on(
+      'GET',
+      '/api/boards/b-sprint',
+      details({ role: 'owner', history: true, historyAvailable: false }),
+    )
+    await renderAppAt('/b/b-sprint')
+    await screen.findByRole('application', { name: 'Board' })
+
+    await userEvent.click(screen.getByRole('button', { name: /board menu/ }))
+
+    const menu = await screen.findByRole('menu')
+    expect(
+      within(menu).queryByRole('menuitem', { name: 'History' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('offers an editor renaming, the background, the timer, the export and the settings', async () => {
     await openBoard('editor', note('a'))
 
@@ -1106,6 +1124,7 @@ describe('the menu of the board', () => {
       'Export as image',
       'Export as PDF…',
       'Export as Boardcraft file',
+      'History',
       'Board settings',
     ])
     expect(

@@ -16,6 +16,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import {
   addMember,
   changeMemberRole,
@@ -27,6 +28,7 @@ import {
   transferBoard,
   renameBoard,
   revokeInviteLink,
+  setBoardHistory,
   type AssignableRole,
   type BoardDetails,
   type InviteLink,
@@ -128,6 +130,9 @@ export function BoardSettingsDialog({
                 links={board.inviteLinks}
                 onChanged={changed}
               />
+            )}
+            {board.historyAvailable === true && (
+              <HistorySection board={board} onChanged={changed} />
             )}
             <DetailsSection board={board} />
             <LeaveOrDeleteSection board={board} onGone={onGone} />
@@ -569,6 +574,62 @@ function InviteLinksSection({
           </div>
         )
       })}
+    </Section>
+  )
+}
+
+/** Whether the board keeps its history; only the owner switches it. */
+function HistorySection({
+  board,
+  onChanged,
+}: {
+  board: BoardDetails
+  onChanged: () => Promise<void>
+}) {
+  const { pending, error, run } = useAction()
+  const on = board.history !== false
+
+  if (board.role !== 'owner') {
+    return (
+      <Section title="History">
+        <p className="text-sm">
+          {on
+            ? 'This board keeps a history of its changes for 90 days.'
+            : 'The owner switched the history of this board off.'}
+        </p>
+      </Section>
+    )
+  }
+  return (
+    <Section title="History">
+      {error && <Alert variant="destructive">{error}</Alert>}
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1">
+          <label htmlFor="board-keeps-history" className="text-sm font-medium">
+            Keep history
+          </label>
+          <p
+            id="board-keeps-history-description"
+            className="text-sm text-muted-foreground"
+          >
+            Members can play back the changes of the last 90 days and restore an
+            earlier state. Switched off, nothing is recorded and the history is
+            hidden, but not deleted.
+          </p>
+        </div>
+        <Switch
+          id="board-keeps-history"
+          checked={on}
+          disabled={pending}
+          onCheckedChange={(checked) =>
+            void run(async () => {
+              await setBoardHistory(board.id, checked)
+              await onChanged()
+            })
+          }
+          aria-describedby="board-keeps-history-description"
+        />
+      </div>
     </Section>
   )
 }

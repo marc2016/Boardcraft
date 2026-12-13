@@ -3,6 +3,7 @@ import {
   mdiCogOutline,
   mdiFileDownloadOutline,
   mdiFilePdfBox,
+  mdiHistory,
   mdiImageOutline,
   mdiMagnet,
   mdiMagnetOn,
@@ -30,13 +31,22 @@ import { IconButton, Island } from './Island'
 import type { Background } from './model'
 
 export type BoardCommand =
-  'rename' | 'timer' | 'export' | 'export-pdf' | 'export-file' | 'settings'
+  | 'rename'
+  | 'timer'
+  | 'export'
+  | 'export-pdf'
+  | 'export-file'
+  | 'history'
+  | 'settings'
 
 /** The way back to the overview and the board's name, with a menu of what concerns the board as a whole. */
 export function BoardIsland({
+  history = false,
   onCommand,
   onBackground,
 }: {
+  /** Whether the board keeps a history that its time machine can show. */
+  history?: boolean
   onCommand: (command: BoardCommand, opener: HTMLElement | null) => void
   onBackground: (background: Background) => void
 }) {
@@ -129,6 +139,12 @@ export function BoardIsland({
             <Icon path={mdiFileDownloadOutline} />
             Export as Boardcraft file
           </DropdownMenuItem>
+          {history && (
+            <DropdownMenuItem onSelect={() => onCommand('history', null)}>
+              <Icon path={mdiHistory} />
+              History
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onSelect={() =>
               onCommand(
