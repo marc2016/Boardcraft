@@ -547,6 +547,8 @@ export interface Board {
   previewVersion: number | null
   /** The template the person published from this board, or null. */
   templateId: string | null
+  /** The shared folder the person is a member through, or null; missing from an older server. */
+  viaFolder?: string | null
 }
 
 /** What lies behind the elements of a board. */
@@ -557,6 +559,10 @@ export interface Folder {
   name: string
   /** The folder it lies in, or null at the top level. */
   parentId: string | null
+  /** Who owns a folder somebody shared with the person; null or missing for their own folders. */
+  owner?: Person | null
+  /** How many people an own folder is shared with; missing from an older server. */
+  sharedWith?: number
 }
 
 /** Everything the overview shows, in one answer. */
@@ -580,6 +586,18 @@ export interface Member {
   email: string | null
   role: Role
   /** The address of their profile picture, or null without one. */
+  picture?: string | null
+  /** The shared folder they are a member through, or null for a membership of their own. */
+  viaFolder?: { id: string; name: string } | null
+}
+
+/** The owner of a folder (role owner) or a person it is shared with. */
+export interface FolderMember {
+  id: string
+  name: string
+  /** Only the owner of the folder learns the addresses. */
+  email: string | null
+  role: Role
   picture?: string | null
 }
 
@@ -861,14 +879,23 @@ export type MemberCandidate = {
 /** The shortest search that suggests people; the server agrees. */
 export const MIN_MEMBER_SEARCH = 3
 
+/** Where people are added: a board or a folder. */
+export type MemberTarget = { board: string } | { folder: string }
+
 export function fetchMemberCandidates(
-  boardId: string,
+  target: string | MemberTarget,
   query: string,
   signal?: AbortSignal,
 ) {
+  const path =
+    typeof target === 'string'
+      ? `/api/boards/${target}`
+      : 'board' in target
+        ? `/api/boards/${target.board}`
+        : `/api/folders/${target.folder}`
   return request<MemberCandidate[]>(
     'GET',
-    `/api/boards/${boardId}/member-candidates?query=${encodeURIComponent(query)}`,
+    `${path}/member-candidates?query=${encodeURIComponent(query)}`,
     { signal },
   )
 }
@@ -940,6 +967,41 @@ export function moveFolder(id: string, parentId: string | null) {
 
 export function renameFolder(id: string, name: string) {
   return request<Folder>('PATCH', `/api/folders/${id}`, { body: { name } })
+}
+
+/** The owner of a folder and the people it is shared with, the owner first. */
+export function fetchFolderMembers(id: string, signal?: AbortSignal) {
+  return request<FolderMember[]>('GET', `/api/folders/${id}/members`, {
+    signal,
+  })
+}
+
+/** Shares a folder: the person becomes a member of the boards in it. */
+export function addFolderMember(
+  id: string,
+  email: string,
+  role: AssignableRole,
+) {
+  return request<FolderMember>('POST', `/api/folders/${id}/members`, {
+    body: { email, role },
+  })
+}
+
+export function changeFolderMemberRole(
+  id: string,
+  memberId: string,
+  role: AssignableRole,
+) {
+  return request<FolderMember>(
+    'PATCH',
+    `/api/folders/${id}/members/${memberId}`,
+    { body: { role } },
+  )
+}
+
+/** Stops sharing a folder with somebody; with the person's own id, leaves the folder. */
+export function removeFolderMember(id: string, memberId: string) {
+  return request<void>('DELETE', `/api/folders/${id}/members/${memberId}`)
 }
 
 /** Deletes a folder. The boards and folders in it move one level up. */

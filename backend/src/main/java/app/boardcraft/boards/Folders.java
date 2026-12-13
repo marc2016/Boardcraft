@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,8 +14,9 @@ import app.boardcraft.web.ApiException;
 import static app.boardcraft.boards.Sql.timestamp;
 
 /**
- * A person's folders. Nobody else sees or changes them. A folder lies at the
- * top level or inside another folder of the same person.
+ * A person's folders. Nobody else changes them; others see one only when its
+ * owner shares it ({@link FolderShares}). A folder lies at the top level or inside
+ * another folder of the same person.
  */
 @Service
 public class Folders {
@@ -29,9 +31,15 @@ public class Folders {
 
     private final Clock clock;
 
-    Folders(JdbcClient jdbc, Clock clock) {
+    private final FolderShares shares;
+
+    private final ApplicationEventPublisher events;
+
+    Folders(JdbcClient jdbc, Clock clock, FolderShares shares, ApplicationEventPublisher events) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.shares = shares;
+        this.events = events;
     }
 
     public List<Folder> of(UUID accountId) {
@@ -88,6 +96,7 @@ public class Folders {
         this.jdbc.sql("UPDATE folders SET parent_id = ? WHERE id = ? AND account_id = ?")
             .params(parent, folderId, accountId)
             .update();
+        this.shares.sync(accountId);
         return new Folder(folderId, folder.name(), parent);
     }
 
@@ -101,7 +110,11 @@ public class Folders {
         this.jdbc.sql("UPDATE board_members SET folder_id = ? WHERE folder_id = ? AND account_id = ?")
             .params(folder.parentId(), folderId, accountId)
             .update();
+        // Memberships through the folder go with it; a folder around it that is shared gives them back.
+        List<UUID> through = this.shares.boardsThrough(folderId);
         this.jdbc.sql("DELETE FROM folders WHERE id = ? AND account_id = ?").params(folderId, accountId).update();
+        this.shares.sync(accountId);
+        through.forEach((boardId) -> this.events.publishEvent(new BoardChanged(boardId)));
     }
 
     private Folder own(UUID accountId, UUID folderId) {
