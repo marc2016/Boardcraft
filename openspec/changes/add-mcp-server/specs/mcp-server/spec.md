@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: MCP endpoint
-Boardcraft SHALL offer a remote MCP server at `/mcp` under the app's own address, speaking the Streamable HTTP transport without server-side sessions, so that any server instance can answer any request. It SHALL accept requests only with a valid access token of the `access-tokens` capability in the `Authorization: Bearer` header and SHALL NOT accept a session cookie.
+Boardcraft SHALL offer a remote MCP server at `/mcp` under the app's own address, speaking the Streamable HTTP transport without server-side sessions, so that any server instance can answer any request. It SHALL accept requests only with a valid OAuth access token (`mcp-oauth`) or personal access token (`access-tokens`) in the `Authorization: Bearer` header and SHALL NOT accept a session cookie.
 
 #### Scenario: Connecting with a token
 - **WHEN** an MCP client sends an initialize request to `/mcp` with a valid token

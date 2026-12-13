@@ -26,7 +26,7 @@ The account settings SHALL list the person's tokens with name, scope, creation d
 - **THEN** the next request of the assistant is answered with 401
 
 ### Requirement: Tokens end with the account's access
-All tokens of an account SHALL stop working when the account is disabled or deleted, and SHALL be revoked when the person or an administrator signs the account out everywhere.
+All tokens of an account SHALL stop working when the account is disabled or deleted, and SHALL be revoked whenever all sessions of the account are ended: when the person or an administrator signs the account out everywhere, or the password is reset.
 
 #### Scenario: Signed out everywhere
 - **WHEN** an administrator signs Anna out everywhere
