@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 
 import type { Board } from '@/lib/api'
+import { useT } from '@/i18n/LanguageContext'
 import { formatDate } from '@/lib/format'
 
 import { boardDragProps } from './boardDrag'
@@ -15,6 +16,7 @@ export function BoardTile({
   board: Board
   onAction: (action: BoardAction, opener: HTMLElement | null) => void
 }) {
+  const t = useT()
   return (
     <li className="surface group relative overflow-hidden">
       <Link
@@ -29,7 +31,7 @@ export function BoardTile({
           </span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
             {board.role !== 'owner' && <>{board.owner.name} · </>}
-            Edited {formatDate(board.lastEditedAt)}
+            {t.boards.edited(formatDate(board.lastEditedAt))}
           </span>
         </span>
       </Link>

@@ -9,6 +9,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useT } from '@/i18n/LanguageContext'
 import type { Folder } from '@/lib/api'
 import { focusOnClose } from '@/lib/focus'
 import { useAction } from '@/lib/useAction'
@@ -42,6 +43,7 @@ export function MoveDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const [choice, setChoice] = useState(current ?? TOP_LEVEL)
   const { pending, error, run } = useAction()
 
@@ -57,20 +59,17 @@ export function MoveDialog({
     .filter((folder) => !excluded?.has(folder.id))
     .map((folder) => ({ id: folder.id, name: pathName(folders, folder.id) }))
     .sort((a, b) => a.name.localeCompare(b.name))
-  const options = [{ id: TOP_LEVEL, name: 'No folder' }, ...targets]
+  const options = [{ id: TOP_LEVEL, name: t.boards.move.noFolder }, ...targets]
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Move “{name}”</DialogTitle>
-        <DialogDescription>
-          Folders are your own order. Other members do not see where you file a
-          board.
-        </DialogDescription>
+        <DialogTitle>{t.boards.move.title(name)}</DialogTitle>
+        <DialogDescription>{t.boards.move.description}</DialogDescription>
         <form onSubmit={submit} className="grid gap-4">
           {error && <Alert variant="destructive">{error}</Alert>}
           <fieldset className="grid max-h-64 gap-1 overflow-y-auto">
-            <legend className="sr-only">Folder</legend>
+            <legend className="sr-only">{t.boards.move.folder}</legend>
             {options.map((option) => (
               <label
                 key={option.id}
@@ -90,18 +89,17 @@ export function MoveDialog({
           </fieldset>
           {targets.length === 0 && (
             <p className="text-sm text-muted-foreground">
-              You have no folders yet. Create one with “New folder” in the
-              overview.
+              {t.boards.move.noFolders}
             </p>
           )}
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="ghost">
-                Cancel
+                {t.common.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={pending}>
-              Move
+              {t.boards.move.submit}
             </Button>
           </div>
         </form>

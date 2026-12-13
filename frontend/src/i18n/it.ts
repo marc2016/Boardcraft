@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Versione',
   },
   common: {
+    save: 'Salva',
+    saved: 'Salvato',
+    yes: 'Sì',
+    no: 'No',
     cancel: 'Annulla',
     close: 'Chiudi',
     remove: 'Rimuovi',
@@ -351,6 +355,233 @@ export const messages: Messages = {
       noBoards: 'Non possiedi lavagne.',
       typeToConfirm: (email) => `Scrivi ${email} per confermare`,
       confirm: 'Elimina il mio account',
+    },
+  },
+  templates: {
+    intro:
+      'Lavagne che le persone di questa istanza condividono come punto di partenza.',
+    order: 'Ordine',
+    orders: { best: 'Più votati', newest: 'Più recenti' },
+    search: 'Cerca modelli',
+    loading: 'Caricamento dei modelli…',
+    none: 'Ancora nessun modello',
+    noneExplained:
+      'Trasforma una lavagna tua in un modello con «Pubblica come modello» nel suo menu. Così chiunque su questa istanza può iniziare una lavagna da lì.',
+    noMatch: (query) => `Nessun modello corrisponde a «${query}».`,
+    startTitle: 'Inizia una lavagna da questo modello',
+    createBoard: 'Crea lavagna',
+    editTitle: 'Modifica modello',
+    removeTitle: (name) => `Rimuovere «${name}»?`,
+    removeConfirm: 'Rimuovi modello',
+    removeExplained:
+      'Il modello sparisce per tutti, insieme ai suoi voti. Le lavagne iniziate da lì restano come sono.',
+    by: (author) => `Di ${author}`,
+    authorUnknown: 'Autore sconosciuto',
+    use: 'Usa modello',
+    yourRating: (name) => `Il tuo voto per ${name}`,
+    stars: (count) =>
+      plural('it', count, { one: '1 stella', other: '# stelle' }),
+    removeRating: 'Rimuovi voto',
+    descriptionOptional: 'Descrizione (facoltativa)',
+    show: (name) => `Mostra ${name}`,
+    yours: 'Il tuo modello',
+    menu: (name) => `Menu di ${name}`,
+    editDetails: 'Modifica dettagli',
+    noRatings: 'Ancora nessun voto',
+    ratings: (count) => plural('it', count, { one: '# voto', other: '# voti' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registrazione',
+      description: 'Chi può creare un account su questa istanza.',
+      open: 'Registrazione aperta',
+      hint: 'Chiunque raggiunga questa istanza può registrarsi. Quando è disattivata, i nuovi account nascono solo dal primo accesso tramite un servizio di accesso configurato.',
+    },
+    notes: {
+      title: 'Note adesive',
+      description:
+        'Quanto sono grandi le nuove note adesive su tutte le lavagne di questa istanza.',
+      size: 'Dimensione delle nuove note adesive',
+      hint: (min, max, step) =>
+        `Il lato di una nuova nota in unità della lavagna, da ${min} a ${max} a passi di ${step}, la griglia della lavagna. Vale per le nuove note alla prossima apertura di una lavagna; le note già presenti mantengono la loro dimensione. Chi ha ridimensionato una nota ottiene invece quella dimensione per le nuove note sul proprio dispositivo.`,
+    },
+    videos: {
+      title: 'Video',
+      description: 'Video da YouTube e Vimeo sulle lavagne.',
+      allow: 'Consenti i video',
+      hint: 'Gli editor possono mettere video da YouTube e Vimeo sulle lavagne. Da lì non viene caricato nulla finché qualcuno non avvia un video. Quando è disattivato, i video mostrano solo la loro immagine di anteprima.',
+    },
+    history: {
+      title: 'Cronologia delle lavagne',
+      description: 'La macchina del tempo di ogni lavagna.',
+      keep: 'Conserva la cronologia delle lavagne',
+      hint: 'Le lavagne conservano ogni modifica per 90 giorni, così i membri possono riprodurle e ripristinare uno stato precedente. Disattivarla ferma la registrazione e nasconde la cronologia; non viene cancellato nulla.',
+    },
+    accounts: {
+      title: 'Account',
+      description: 'Tutte le persone che hanno un account su questa istanza.',
+      find: 'Trova account',
+      search: 'Cerca',
+      searchPlaceholder: 'Nome o indirizzo email',
+      show: 'Mostra',
+      sortBy: 'Ordina per',
+      count: (count) =>
+        plural('it', count, { one: '1 account', other: '# account' }),
+      countOf: (shown, all) => `${shown} di ${all} account`,
+      administrator: 'Amministratore',
+      disabled: 'Disattivato',
+      none: 'Nessuno',
+      never: 'Mai',
+      signIn: 'Accesso',
+      emailConfirmed: 'Email confermata',
+      boards: 'Lavagne',
+      created: 'Creato',
+      lastSignIn: 'Ultimo accesso',
+      sessions: 'Sessioni',
+      actions: 'Azioni',
+      moreActions: (name) => `Altre azioni per ${name}`,
+      removeAdmin: 'Togli il ruolo di amministratore',
+      makeAdmin: 'Rendi amministratore',
+      enable: 'Attiva account',
+      disable: 'Disattiva account',
+      signOut: 'Disconnetti ovunque',
+      edit: 'Modifica account…',
+      passkeys: (count) =>
+        plural('it', count, { one: '1 passkey', other: '# passkey' }),
+      provider: 'Servizio di accesso',
+    },
+    filters: {
+      all: 'Tutti gli account',
+      admins: 'Amministratori',
+      disabled: 'Disattivati',
+      unconfirmed: 'Email non confermata',
+      'never-signed-in': 'Mai entrati',
+      'signed-in-now': 'Connessi ora',
+      password: 'Accesso con password',
+      passkey: 'Accesso con passkey',
+      oidc: 'Accesso tramite single sign-on',
+    },
+    orders: {
+      name: 'Nome',
+      'last-sign-in': 'Ultimo accesso, più recenti prima',
+      created: 'Creazione, più recenti prima',
+      boards: 'Lavagne, più numerose prima',
+    },
+    delete: {
+      title: (name) => `Eliminare l’account di ${name}?`,
+      explained: (name, email) =>
+        `${name} (${email}) non potrà più accedere e verrà rimosso da tutte le lavagne. Non si può annullare.`,
+      owns: (count) =>
+        plural('it', count, {
+          one: 'Questo account possiede 1 lavagna. Che cosa ne facciamo?',
+          other: 'Questo account possiede # lavagne. Che cosa ne facciamo?',
+        }),
+      takeOver: 'Prendi le lavagne',
+      takeOverHint:
+        'Ne diventi proprietario. Gli altri membri continuano a lavorarci.',
+      deleteBoards: 'Elimina le lavagne',
+      deleteBoardsHint:
+        'Vengono eliminate per sempre, per tutti i loro membri.',
+    },
+    reset: {
+      title: 'Link per reimpostare la password',
+      titleFor: (name) => `Link per reimpostare la password di ${name}`,
+      button: 'Link di reimpostazione',
+      explained:
+        'Chi apre il link può impostare una nuova password per questo account. Funziona una volta e per 24 ore. La password attuale resta valida fino ad allora.',
+      generate: 'Genera link',
+      passOn: (name, until) =>
+        `Passa questo link a ${name}. È valido fino al ${until} e non verrà mostrato di nuovo.`,
+    },
+    edit: {
+      title: (name) => `Modifica l’account di ${name}`,
+      description:
+        'Le modifiche valgono subito. La persona non riceve un’email.',
+      confirmed: 'Indirizzo email confermato',
+      confirmedHint:
+        'Attivalo solo se sai che l’indirizzo appartiene alla persona.',
+      ways: 'Modi di accesso',
+      hasPassword: 'Ha una password.',
+      hasNoPassword: 'Non ha una password.',
+      lastWay:
+        'L’ultimo modo di accesso non si può rimuovere; invia prima un link per reimpostare la password.',
+      loadingPasskeys: 'Caricamento delle passkey…',
+      noPasskeys: 'Nessuna passkey.',
+      removePasskey: (name) => `Rimuovi la passkey ${name}`,
+      oidc: 'Accede tramite single sign-on.',
+    },
+    log: {
+      title: 'Registro',
+      description:
+        'Che cosa hanno fatto gli amministratori su questa istanza, dal più recente.',
+      empty: 'Ancora niente.',
+      entries: 'Voci del registro',
+      refresh: 'Aggiorna',
+      older: 'Mostra le precedenti',
+      anAccount: 'un account',
+      disabled: (target) => `ha disattivato ${target}`,
+      enabled: (target) => `ha attivato ${target}`,
+      madeAdmin: (target) => `ha reso ${target} amministratore`,
+      removedAdmin: (target) =>
+        `ha tolto il ruolo di amministratore a ${target}`,
+      signedOut: (target) => `ha disconnesso ${target} ovunque`,
+      renamed: (target, name) => `ha rinominato ${target} in ${name}`,
+      changedEmail: (target, email) =>
+        `ha cambiato l’indirizzo email di ${target} in ${email}`,
+      confirmedEmail: (target) =>
+        `ha confermato l’indirizzo email di ${target}`,
+      edited: (target) => `ha modificato ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `ha rimosso la passkey «${passkey}» di ${target}`,
+      aPasskeyRemoved: (target) => `ha rimosso una passkey di ${target}`,
+      oidcDisconnected: (target) =>
+        `ha scollegato il single sign-on di ${target}`,
+      resetLink: (target) =>
+        `ha creato un link per reimpostare la password di ${target}`,
+      deleted: (target) => `ha eliminato ${target}`,
+      deletedTookOver: (target, boards) =>
+        `ha eliminato ${target} e preso ${plural('it', boards, { one: '1 lavagna', other: '# lavagne' })}`,
+      deletedWithBoards: (target, boards) =>
+        `ha eliminato ${target} e ${plural('it', boards, { one: '1 lavagna', other: '# lavagne' })}`,
+      registration: (open) =>
+        open ? 'ha aperto la registrazione' : 'ha chiuso la registrazione',
+      videos: (on) => (on ? 'ha consentito i video' : 'ha disattivato i video'),
+      history: (on) =>
+        on
+          ? 'ha attivato la cronologia delle lavagne'
+          : 'ha disattivato la cronologia delle lavagne',
+      noteSize: (size) =>
+        `ha impostato la dimensione delle nuove note adesive a ${size}`,
+      changed: (key) => `ha cambiato ${key}`,
+    },
+  },
+  trash: {
+    intro:
+      'Le lavagne che hai eliminato restano qui 30 giorni e poi vengono eliminate per sempre.',
+    empty: 'Il cestino è vuoto.',
+    list: 'Lavagne eliminate',
+    dates: (deleted, purge) =>
+      `Eliminata ${deleted} · verrà eliminata per sempre il ${purge}`,
+    restoreNamed: (name) => `Ripristina ${name}`,
+    restore: 'Ripristina',
+    deleteNamed: (name) => `Elimina ${name} per sempre`,
+    delete: 'Elimina per sempre',
+    deleteTitle: (name) => `Eliminare «${name}» per sempre?`,
+    deleteExplained:
+      'La lavagna e tutto ciò che contiene spariscono per tutti i suoi membri. Non si può annullare.',
+  },
+  boards: {
+    edited: (date) => `Modificata ${date}`,
+    name: 'Nome',
+    move: {
+      title: (name) => `Sposta «${name}»`,
+      description:
+        'Le cartelle sono il tuo ordine personale. Gli altri membri non vedono dove metti una lavagna.',
+      folder: 'Cartella',
+      noFolder: 'Nessuna cartella',
+      noFolders:
+        'Non hai ancora cartelle. Creane una con «Nuova cartella» nella panoramica.',
+      submit: 'Sposta',
     },
   },
 }

@@ -38,6 +38,22 @@ test.describe('language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
   })
 
+  test('the trash and templates speak the chosen language too', async ({
+    page,
+  }) => {
+    await adaSpeaks(page, 'de')
+
+    await page.goto('/trash')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Papierkorb' }),
+    ).toBeVisible()
+
+    await page.goto('/templates')
+    await expect(
+      page.getByRole('searchbox', { name: 'Vorlagen durchsuchen' }),
+    ).toBeVisible()
+  })
+
   test.describe('without a choice', () => {
     test.use({ account: 'none', locale: 'fr-FR' })
 

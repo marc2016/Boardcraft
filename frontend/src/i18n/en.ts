@@ -30,6 +30,10 @@ export const en = {
     version: 'Version',
   },
   common: {
+    save: 'Save',
+    saved: 'Saved',
+    yes: 'Yes',
+    no: 'No',
     cancel: 'Cancel',
     close: 'Close',
     remove: 'Remove',
@@ -353,6 +357,229 @@ export const en = {
       noBoards: 'You own no boards.',
       typeToConfirm: (email: string) => `Type ${email} to confirm`,
       confirm: 'Delete my account',
+    },
+  },
+  templates: {
+    intro: 'Boards that people on this instance share to start from.',
+    order: 'Order',
+    orders: { best: 'Best rated', newest: 'Newest' },
+    search: 'Search templates',
+    loading: 'Loading templates…',
+    none: 'No templates yet',
+    noneExplained:
+      'Turn a board you own into a template with “Publish as template” in its menu. Everybody on this instance can then start a board from it.',
+    noMatch: (query: string) => `No template matches “${query}”.`,
+    startTitle: 'Start a board from this template',
+    createBoard: 'Create board',
+    editTitle: 'Edit template',
+    removeTitle: (name: string) => `Remove “${name}”?`,
+    removeConfirm: 'Remove template',
+    removeExplained:
+      'The template disappears for everybody, together with its ratings. Boards started from it stay as they are.',
+    by: (author: string) => `By ${author}`,
+    authorUnknown: 'Author unknown',
+    use: 'Use template',
+    yourRating: (name: string) => `Your rating of ${name}`,
+    stars: (count: number) =>
+      plural('en', count, { one: '1 star', other: '# stars' }),
+    removeRating: 'Remove rating',
+    descriptionOptional: 'Description (optional)',
+    show: (name: string) => `Show ${name}`,
+    yours: 'Your template',
+    menu: (name: string) => `Menu of ${name}`,
+    editDetails: 'Edit details',
+    noRatings: 'No ratings yet',
+    ratings: (count: number) =>
+      plural('en', count, { one: '# rating', other: '# ratings' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registration',
+      description: 'Who can create an account on this instance.',
+      open: 'Open registration',
+      hint: 'Anyone who reaches this instance can register. While it is off, new accounts only come from the first sign-in at a configured sign-in provider.',
+    },
+    notes: {
+      title: 'Sticky notes',
+      description:
+        'How big new sticky notes are on every board of this instance.',
+      size: 'Size of new sticky notes',
+      hint: (min: number, max: number, step: number) =>
+        `The side of a new note in board units, from ${min} to ${max} in steps of ${step}, the grid of the board. It applies to new notes the next time a board is opened; notes already on a board keep their size. A person who resized a note gets that size for new notes on their device instead.`,
+    },
+    videos: {
+      title: 'Videos',
+      description: 'Videos from YouTube and Vimeo on boards.',
+      allow: 'Allow videos',
+      hint: 'Editors can put videos from YouTube and Vimeo on boards. Nothing is loaded from there until somebody plays a video. While it is off, videos on boards show only their preview picture.',
+    },
+    history: {
+      title: 'Board history',
+      description: 'The time machine of every board.',
+      keep: 'Keep board history',
+      hint: 'Boards keep every change for 90 days, so that members can play them back and restore an earlier state. Switching it off stops recording and hides the history; nothing is deleted.',
+    },
+    accounts: {
+      title: 'Accounts',
+      description: 'Everyone who has an account on this instance.',
+      find: 'Find accounts',
+      search: 'Search',
+      searchPlaceholder: 'Name or email address',
+      show: 'Show',
+      sortBy: 'Sort by',
+      count: (count: number) =>
+        plural('en', count, { one: '1 account', other: '# accounts' }),
+      countOf: (shown: number, all: number) => `${shown} of ${all} accounts`,
+      administrator: 'Administrator',
+      disabled: 'Disabled',
+      none: 'None',
+      never: 'Never',
+      signIn: 'Sign-in',
+      emailConfirmed: 'Email confirmed',
+      boards: 'Boards',
+      created: 'Created',
+      lastSignIn: 'Last sign-in',
+      sessions: 'Sessions',
+      actions: 'Actions',
+      moreActions: (name: string) => `More actions for ${name}`,
+      removeAdmin: 'Remove administrator role',
+      makeAdmin: 'Make administrator',
+      enable: 'Enable account',
+      disable: 'Disable account',
+      signOut: 'Sign out everywhere',
+      edit: 'Edit account…',
+      passkeys: (count: number) =>
+        plural('en', count, { one: '1 passkey', other: '# passkeys' }),
+      provider: 'Sign-in provider',
+    },
+    filters: {
+      all: 'All accounts',
+      admins: 'Administrators',
+      disabled: 'Disabled',
+      unconfirmed: 'Email not confirmed',
+      'never-signed-in': 'Never signed in',
+      'signed-in-now': 'Signed in now',
+      password: 'Sign in with a password',
+      passkey: 'Sign in with a passkey',
+      oidc: 'Sign in through single sign-on',
+    },
+    orders: {
+      name: 'Name',
+      'last-sign-in': 'Last sign-in, newest first',
+      created: 'Created, newest first',
+      boards: 'Boards, most first',
+    },
+    delete: {
+      title: (name: string) => `Delete the account of ${name}?`,
+      explained: (name: string, email: string) =>
+        `${name} (${email}) can no longer sign in and is removed from every board. This cannot be undone.`,
+      owns: (count: number) =>
+        plural('en', count, {
+          one: 'This account owns 1 board. What happens to it?',
+          other: 'This account owns # boards. What happens to them?',
+        }),
+      takeOver: 'Take over the boards',
+      takeOverHint:
+        'You become their owner. The other members keep working on them.',
+      deleteBoards: 'Delete the boards',
+      deleteBoardsHint: 'They are deleted for good, for all their members.',
+    },
+    reset: {
+      title: 'Password reset link',
+      titleFor: (name: string) => `Password reset link for ${name}`,
+      button: 'Reset link',
+      explained:
+        'Whoever opens the link can set a new password for this account. It works once and for 24 hours. The current password stays valid until then.',
+      generate: 'Generate link',
+      passOn: (name: string, until: string) =>
+        `Pass this link on to ${name}. It is valid until ${until} and is not shown again.`,
+    },
+    edit: {
+      title: (name: string) => `Edit the account of ${name}`,
+      description:
+        'Changes take effect at once. The person is not told by email.',
+      confirmed: 'Email address confirmed',
+      confirmedHint:
+        'Only switch this on if you know the address belongs to the person.',
+      ways: 'Ways to sign in',
+      hasPassword: 'Has a password.',
+      hasNoPassword: 'Has no password.',
+      lastWay:
+        'The last way to sign in cannot be removed; send a password reset link first.',
+      loadingPasskeys: 'Loading passkeys…',
+      noPasskeys: 'No passkeys.',
+      removePasskey: (name: string) => `Remove passkey ${name}`,
+      oidc: 'Signs in with single sign-on.',
+    },
+    log: {
+      title: 'Log',
+      description: 'What administrators did on this instance, newest first.',
+      empty: 'Nothing yet.',
+      entries: 'Log entries',
+      refresh: 'Refresh',
+      older: 'Show older',
+      anAccount: 'an account',
+      disabled: (target: string) => `disabled ${target}`,
+      enabled: (target: string) => `enabled ${target}`,
+      madeAdmin: (target: string) => `made ${target} an administrator`,
+      removedAdmin: (target: string) =>
+        `took the administrator role from ${target}`,
+      signedOut: (target: string) => `signed ${target} out everywhere`,
+      renamed: (target: string, name: string) => `renamed ${target} to ${name}`,
+      changedEmail: (target: string, email: string) =>
+        `changed the email address of ${target} to ${email}`,
+      confirmedEmail: (target: string) =>
+        `confirmed the email address of ${target}`,
+      edited: (target: string) => `edited ${target}`,
+      passkeyRemoved: (target: string, passkey: string) =>
+        `removed the passkey “${passkey}” of ${target}`,
+      aPasskeyRemoved: (target: string) => `removed a passkey of ${target}`,
+      oidcDisconnected: (target: string) =>
+        `disconnected the single sign-on of ${target}`,
+      resetLink: (target: string) =>
+        `created a password reset link for ${target}`,
+      deleted: (target: string) => `deleted ${target}`,
+      deletedTookOver: (target: string, boards: number) =>
+        `deleted ${target} and took over ${plural('en', boards, { one: '1 board', other: '# boards' })}`,
+      deletedWithBoards: (target: string, boards: number) =>
+        `deleted ${target} and ${plural('en', boards, { one: '1 board', other: '# boards' })}`,
+      registration: (open: boolean): string =>
+        open ? 'opened registration' : 'closed registration',
+      videos: (on: boolean): string =>
+        on ? 'allowed videos' : 'switched videos off',
+      history: (on: boolean): string =>
+        on ? 'switched board history on' : 'switched board history off',
+      noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
+      changed: (key: string) => `changed ${key}`,
+    },
+  },
+  trash: {
+    intro:
+      'Boards you deleted stay here for 30 days and are then deleted for good.',
+    empty: 'The trash is empty.',
+    list: 'Deleted boards',
+    dates: (deleted: string, purge: string) =>
+      `Deleted ${deleted} · will be deleted for good on ${purge}`,
+    restoreNamed: (name: string) => `Restore ${name}`,
+    restore: 'Restore',
+    deleteNamed: (name: string) => `Delete ${name} for good`,
+    delete: 'Delete for good',
+    deleteTitle: (name: string) => `Delete “${name}” for good?`,
+    deleteExplained:
+      'The board and everything on it are gone for all its members. This cannot be undone.',
+  },
+  boards: {
+    edited: (date: string) => `Edited ${date}`,
+    name: 'Name',
+    move: {
+      title: (name: string) => `Move “${name}”`,
+      description:
+        'Folders are your own order. Other members do not see where you file a board.',
+      folder: 'Folder',
+      noFolder: 'No folder',
+      noFolders:
+        'You have no folders yet. Create one with “New folder” in the overview.',
+      submit: 'Move',
     },
   },
 }
