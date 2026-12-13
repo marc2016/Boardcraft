@@ -1,5 +1,6 @@
 import { useT } from '@/i18n/LanguageContext'
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -1119,6 +1120,21 @@ export function Canvas() {
     setGhost(null)
   }
 
+  // When the view moves under a resting pointer, the pointer is somewhere else on the board.
+  // The others see it there at once, instead of with a jump at the next move.
+  const pointerStays = useCallback(
+    (event: { clientX: number; clientY: number }) => {
+      const rect = surface.current!.getBoundingClientRect()
+      sync?.pointerAt(
+        store.toBoard({
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+        }),
+      )
+    },
+    [store, sync],
+  )
+
   // The wheel moves the view, or zooms it with Ctrl or ⌘ (which is also what a
   // pinch on a touchpad sends). React listens passively, so this is done by hand.
   useEffect(() => {
@@ -1142,10 +1158,11 @@ export function Canvas() {
       } else {
         store.panBy(-dx, -dy)
       }
+      pointerStays(event)
     }
     element.addEventListener('wheel', onWheel, { passive: false })
     return () => element.removeEventListener('wheel', onWheel)
-  }, [store])
+  }, [store, pointerStays])
 
   // Safari starts a text selection on a press despite select-none, on the text drawn on the board and on the layers
   // above it, and shows it until the drag is over. The board never selects text: only the editors may.
@@ -1209,13 +1226,14 @@ export function Canvas() {
           { x: clientX - rect.left, y: clientY - rect.top },
           trackpadPinch.current.zoom * scale,
         )
+        pointerStays({ clientX, clientY })
       }
     }
     const kinds = ['gesturestart', 'gesturechange', 'gestureend']
     kinds.forEach((kind) => element.addEventListener(kind, onGesture))
     return () =>
       kinds.forEach((kind) => element.removeEventListener(kind, onGesture))
-  }, [store])
+  }, [store, pointerStays])
 
   // Holding the space bar turns the pointer into the move tool.
   useEffect(() => {
@@ -1690,7 +1708,11 @@ export function Canvas() {
     const screen = at(event)
     const point = store.toBoard(screen)
     showStylusHover(event, point)
-    sync?.pointerAt(point)
+    // The others see one pointer: with two fingers on the screen it follows the
+    // first one, instead of jumping between both.
+    if (event.isPrimary) {
+      sync?.pointerAt(point)
+    }
     store.pointerOnBoard(point)
     if (
       longPress.current !== null &&

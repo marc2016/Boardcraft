@@ -458,6 +458,27 @@ test.describe('two people on one board', () => {
       .toEqual([740, 470])
   })
 
+  test('a pointer at rest goes along when its person scrolls the board under it', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await other.mouse.move(600, 400)
+    await other.mouse.move(640, 420, { steps: 3 })
+    const pointer = pointerOf(page, 'Grace Hopper')
+    await expect
+      .poll(async () => Math.round((await boxOf(pointer.locator('svg'))).y))
+      .toBe(420)
+
+    // Grace scrolls down without moving the mouse: her pointer is now further down the board.
+    await other.mouse.wheel(0, 100)
+
+    await expect
+      .poll(async () => Math.round((await boxOf(pointer.locator('svg'))).y))
+      .toBe(520)
+  })
+
   test('what the other has selected is framed in their colour', async ({
     page,
     other,

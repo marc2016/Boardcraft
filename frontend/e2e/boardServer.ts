@@ -77,6 +77,8 @@ interface Room {
   /** How many elements were stored and how many moves were passed on. */
   stored: number
   moves: number
+  /** Every pointer position that was passed on, oldest first. */
+  cursors: { x: number; y: number }[]
 }
 
 /** Where a video played for everybody is, as the real server sends it. */
@@ -126,6 +128,7 @@ export class BoardServer {
         inboxes: new Map(),
         stored: 0,
         moves: 0,
+        cursors: [],
       }
       this.rooms.set(boardId, room)
     }
@@ -214,6 +217,11 @@ export class BoardServer {
     const room = this.room(boardId)
     room.elements.set(note.id, { ...note })
     broadcast(room, { type: 'elements', by: 'guest', elements: [note] })
+  }
+
+  /** The pointer positions sent on a board, oldest first. */
+  cursors(boardId: string) {
+    return this.room(boardId).cursors
   }
 
   /** How many connections to a board are open. */
@@ -615,6 +623,7 @@ export class BoardServer {
         }
         break
       case 'cursor':
+        room.cursors.push({ x: Number(message.x), y: Number(message.y) })
         broadcast(
           room,
           { type: 'cursor', id: by, x: message.x, y: message.y },
