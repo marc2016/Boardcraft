@@ -868,6 +868,8 @@ export const messages: Messages = {
     newFolder: 'Nuova cartella',
     newBoard: 'Nuova lavagna',
     loading: 'Caricamento delle lavagne…',
+    showMore: 'Mostra altre lavagne',
+    shown: (shown: number, total: number) => `${shown} di ${total} lavagne`,
     imported: (name, skipped) =>
       `«${name}» è stata importata. ${plural('it', skipped, {
         one: '1 elemento è stato tralasciato',

@@ -856,6 +856,8 @@ export const messages: Messages = {
     newFolder: 'Nieuwe map',
     newBoard: 'Nieuw bord',
     loading: 'Borden laden…',
+    showMore: 'Meer borden tonen',
+    shown: (shown: number, total: number) => `${shown} van ${total} borden`,
     imported: (name, skipped) =>
       `‘${name}’ is geïmporteerd. ${plural('nl', skipped, {
         one: '1 element is',

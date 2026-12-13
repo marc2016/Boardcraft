@@ -1,6 +1,8 @@
 package app.boardcraft.api;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -18,7 +20,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import app.boardcraft.api.BoardViews.FolderMemberView;
+import app.boardcraft.api.BoardViews.FolderOverview;
 import app.boardcraft.api.BoardViews.FolderView;
+import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.BoardMembers.Candidate;
 import app.boardcraft.boards.FolderInviteLinks;
 import app.boardcraft.boards.FolderShares;
@@ -53,10 +57,30 @@ class FolderController {
 
     private final FolderInviteLinks links;
 
-    FolderController(Folders folders, FolderShares shares, FolderInviteLinks links) {
+    private final BoardAccess access;
+
+    FolderController(Folders folders, FolderShares shares, FolderInviteLinks links, BoardAccess access) {
+        this.access = access;
         this.folders = folders;
         this.shares = shares;
         this.links = links;
+    }
+
+    /**
+     * The person's own folders and those shared with them, each with the boards the
+     * person filed in it counted, and how many boards the person has at all.
+     */
+    @GetMapping
+    FolderOverview overview(@AuthenticationPrincipal AccountPrincipal principal) {
+        Map<UUID, Integer> sharedWith = this.shares.counts(principal.id());
+        Map<UUID, Integer> boards = this.access.folderCounts(principal.id());
+        List<FolderView> found = new ArrayList<>();
+        this.folders.of(principal.id())
+            .forEach((folder) -> found.add(FolderView.of(folder, sharedWith.getOrDefault(folder.id(), 0))
+                .withBoards(boards.getOrDefault(folder.id(), 0))));
+        this.shares.sharedWith(principal.id())
+            .forEach((folder) -> found.add(FolderView.of(folder).withBoards(boards.getOrDefault(folder.id(), 0))));
+        return new FolderOverview(found, this.access.count(principal.id()));
     }
 
     @PostMapping

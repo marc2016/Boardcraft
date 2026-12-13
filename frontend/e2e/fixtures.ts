@@ -6,6 +6,8 @@ import {
   type Page,
 } from '@playwright/test'
 
+import type { Board, Folder } from '../src/lib/api'
+import { answerBoardPage, answerFolders } from '../src/test/overviewAnswers'
 import { BoardServer, type Background, type Role } from './boardServer'
 
 export const GLASS_STORAGE_KEY = 'boardcraft.appearance.glass'
@@ -165,227 +167,250 @@ async function mockBoards(
     },
   ]
 
-  await page.route(/\/api\/(boards|folders)(\/.*)?$/, async (route) => {
-    const request = route.request()
-    const method = request.method()
-    const [, kind, id, part] = new URL(request.url()).pathname
-      .split('/')
-      .slice(1)
-    const found = boards.find((candidate) => candidate.id === id)
-    if (part === 'preview') {
-      if (method === 'PUT' && found) {
-        previews.set(id, request.postDataBuffer()!)
-        found.previewVersion = (found.previewVersion ?? 0) + 1
-        return route.fulfill({ status: 204 })
+  await page.route(
+    /\/api\/(boards|folders)(\/[^?]*)?(\?.*)?$/,
+    async (route) => {
+      const request = route.request()
+      const method = request.method()
+      const [, kind, id, part] = new URL(request.url()).pathname
+        .split('/')
+        .slice(1)
+      const found = boards.find((candidate) => candidate.id === id)
+      if (part === 'preview') {
+        if (method === 'PUT' && found) {
+          previews.set(id, request.postDataBuffer()!)
+          found.previewVersion = (found.previewVersion ?? 0) + 1
+          return route.fulfill({ status: 204 })
+        }
+        const picture = previews.get(id)
+        return picture
+          ? route.fulfill({ contentType: 'image/png', body: picture })
+          : route.fulfill({ status: 404 })
       }
-      const picture = previews.get(id)
-      return picture
-        ? route.fulfill({ contentType: 'image/png', body: picture })
-        : route.fulfill({ status: 404 })
-    }
-    const body = (request.postDataJSON() ?? {}) as Record<string, string>
+      const body = (request.postDataJSON() ?? {}) as Record<string, string>
 
-    if (kind === 'folders' && part === 'invite-links') {
-      const own = folderLinks.get(id) ?? []
-      if (method === 'POST') {
-        const created = {
-          id: `fl-${own.length + 1}`,
-          role: body.role,
-          url: `http://localhost:8080/join/folder-${id}-${own.length + 1}`,
-          createdAt: '2026-12-13T12:00:00Z',
+      if (kind === 'folders' && part === 'invite-links') {
+        const own = folderLinks.get(id) ?? []
+        if (method === 'POST') {
+          const created = {
+            id: `fl-${own.length + 1}`,
+            role: body.role,
+            url: `http://localhost:8080/join/folder-${id}-${own.length + 1}`,
+            createdAt: '2026-12-13T12:00:00Z',
+          }
+          folderLinks.set(id, [...own, created])
+          return route.fulfill({ status: 201, json: created })
         }
-        folderLinks.set(id, [...own, created])
-        return route.fulfill({ status: 201, json: created })
-      }
-      if (method === 'DELETE') {
-        const linkId = new URL(request.url()).pathname.split('/')[5]
-        folderLinks.set(
-          id,
-          own.filter((link) => link.id !== linkId),
-        )
-        return route.fulfill({ status: 204 })
-      }
-      return route.fulfill({ json: own })
-    }
-    if (kind === 'folders' && part === 'member-candidates') {
-      return route.fulfill({ json: [] })
-    }
-    if (kind === 'folders' && part === 'members') {
-      const shared = folderMembers.get(id) ?? []
-      const memberId = new URL(request.url()).pathname.split('/')[5]
-      if (method === 'POST') {
-        const added = {
-          ...grace,
-          email: body.email,
-          role: body.role,
-        }
-        folderMembers.set(id, [...shared, added])
-        return route.fulfill({ status: 201, json: added })
-      }
-      if (method === 'PATCH') {
-        const changed = shared.map((member) =>
-          member.id === memberId ? { ...member, role: body.role } : member,
-        )
-        folderMembers.set(id, changed)
-        return route.fulfill({
-          json: changed.find((member) => member.id === memberId),
-        })
-      }
-      if (method === 'DELETE') {
-        if (memberId === person.id) {
-          folders = folders.filter((folder) => folder.id !== id)
-          boards = boards.filter((entry) => entry.viaFolder !== id)
-        }
-        folderMembers.set(
-          id,
-          shared.filter((member) => member.id !== memberId),
-        )
-        return route.fulfill({ status: 204 })
-      }
-      return route.fulfill({
-        json: [{ ...adaAsPerson, email: ada.email, role: 'owner' }, ...shared],
-      })
-    }
-    if (kind === 'folders') {
-      if (method === 'POST') {
-        const folder = {
-          id: `f-${folders.length + 1}`,
-          name: body.name,
-          parentId: body.parentId ?? null,
-        }
-        folders = [...folders, folder]
-        return route.fulfill({ status: 201, json: folder })
-      }
-      if (method === 'DELETE') {
-        const gone = folders.find((folder) => folder.id === id)
-        const up = gone?.parentId ?? null
-        folders = folders
-          .filter((folder) => folder.id !== id)
-          .map((folder) =>
-            folder.parentId === id ? { ...folder, parentId: up } : folder,
+        if (method === 'DELETE') {
+          const linkId = new URL(request.url()).pathname.split('/')[5]
+          folderLinks.set(
+            id,
+            own.filter((link) => link.id !== linkId),
           )
-        boards.forEach((entry) => {
-          if (entry.folderId === id) entry.folderId = up
-        })
-        return route.fulfill({ status: 204 })
+          return route.fulfill({ status: 204 })
+        }
+        return route.fulfill({ json: own })
       }
-      const folder = folders.find((candidate) => candidate.id === id)!
-      if (part === 'parent') {
-        folder.parentId = body.parentId ?? null
+      if (kind === 'folders' && part === 'member-candidates') {
+        return route.fulfill({ json: [] })
+      }
+      if (kind === 'folders' && part === 'members') {
+        const shared = folderMembers.get(id) ?? []
+        const memberId = new URL(request.url()).pathname.split('/')[5]
+        if (method === 'POST') {
+          const added = {
+            ...grace,
+            email: body.email,
+            role: body.role,
+          }
+          folderMembers.set(id, [...shared, added])
+          return route.fulfill({ status: 201, json: added })
+        }
+        if (method === 'PATCH') {
+          const changed = shared.map((member) =>
+            member.id === memberId ? { ...member, role: body.role } : member,
+          )
+          folderMembers.set(id, changed)
+          return route.fulfill({
+            json: changed.find((member) => member.id === memberId),
+          })
+        }
+        if (method === 'DELETE') {
+          if (memberId === person.id) {
+            folders = folders.filter((folder) => folder.id !== id)
+            boards = boards.filter((entry) => entry.viaFolder !== id)
+          }
+          folderMembers.set(
+            id,
+            shared.filter((member) => member.id !== memberId),
+          )
+          return route.fulfill({ status: 204 })
+        }
+        return route.fulfill({
+          json: [
+            { ...adaAsPerson, email: ada.email, role: 'owner' },
+            ...shared,
+          ],
+        })
+      }
+      if (kind === 'folders' && id === undefined && method === 'GET') {
+        return route.fulfill({
+          json: answerFolders(
+            boards as unknown as Board[],
+            folders.map((folder) => ({
+              ...folder,
+              sharedWith: folderMembers.get(folder.id)?.length ?? 0,
+            })) as Folder[],
+          ),
+        })
+      }
+      if (kind === 'folders') {
+        if (method === 'POST') {
+          const folder = {
+            id: `f-${folders.length + 1}`,
+            name: body.name,
+            parentId: body.parentId ?? null,
+          }
+          folders = [...folders, folder]
+          return route.fulfill({ status: 201, json: folder })
+        }
+        if (method === 'DELETE') {
+          const gone = folders.find((folder) => folder.id === id)
+          const up = gone?.parentId ?? null
+          folders = folders
+            .filter((folder) => folder.id !== id)
+            .map((folder) =>
+              folder.parentId === id ? { ...folder, parentId: up } : folder,
+            )
+          boards.forEach((entry) => {
+            if (entry.folderId === id) entry.folderId = up
+          })
+          return route.fulfill({ status: 204 })
+        }
+        const folder = folders.find((candidate) => candidate.id === id)!
+        if (part === 'parent') {
+          folder.parentId = body.parentId ?? null
+          return route.fulfill({ json: folder })
+        }
+        folder.name = body.name
         return route.fulfill({ json: folder })
       }
-      folder.name = body.name
-      return route.fulfill({ json: folder })
-    }
-    if (id === undefined) {
-      if (method === 'POST') {
-        const created = board(`b-${boards.length + 1}`, body.name, {
-          memberCount: 1,
-          folderId: body.folderId ?? null,
-          lastEditedAt: '2026-12-11T12:00:00Z',
-        })
-        boards = [created, ...boards]
-        return route.fulfill({ status: 201, json: created })
-      }
-      return route.fulfill({
-        json: {
-          boards,
-          folders: folders.map((folder) => ({
-            ...folder,
-            sharedWith: folderMembers.get(folder.id)?.length ?? 0,
-          })),
-        },
-      })
-    }
-    if (id === 'trash') {
-      if (method === 'DELETE') {
-        trash = trash.filter((entry) => entry.id !== part)
-        return route.fulfill({ status: 204 })
-      }
-      return route.fulfill({ json: trash })
-    }
-    if (part === 'restore') {
-      trash = trash.filter((entry) => entry.id !== id)
-      const restored = board(id, 'Restored board')
-      boards = [restored, ...boards]
-      return route.fulfill({ json: restored })
-    }
-    if (!found) {
-      return route.fulfill({
-        status: 404,
-        json: {
-          code: 'not_found',
-          message: 'There is nothing at this address.',
-        },
-      })
-    }
-    if (part === 'opened') {
-      found.lastOpenedByMeAt = '2026-12-11T12:00:00Z'
-      return route.fulfill({ status: 204 })
-    }
-    if (part === 'folder') {
-      found.folderId = body.folderId ?? null
-      return route.fulfill({ json: found })
-    }
-    if (part === 'owner') {
-      // Handed over to Grace: Ada stays on the board as an editor.
-      found.role = 'editor'
-      found.owner = grace
-    }
-    if (part === 'invite-links') {
-      if (method === 'DELETE') {
-        links = []
-        return route.fulfill({ status: 204 })
-      }
-      links = [{ ...links[0], role: body.role }]
-      return route.fulfill({ json: links[0] })
-    }
-    if (method === 'PATCH') {
-      found.name = body.name ?? found.name
-      found.background = (body.background as Background) ?? found.background
-      boardServer.boardChanged(id, found.name, found.background)
-      return route.fulfill({ json: found })
-    }
-    if (method === 'DELETE') {
-      boards = boards.filter((entry) => entry !== found)
-      trash = [
-        {
-          id: found.id,
-          name: found.name,
-          deletedAt: '2026-12-11T12:00:00Z',
-          purgeAt: '2027-01-10T12:00:00Z',
-        },
-        ...trash,
-      ]
-      return route.fulfill({ status: 204 })
-    }
-    const owner = found.role === 'owner'
-    return route.fulfill({
-      json: {
-        ...found,
-        lastOpenedAt: '2026-12-11T08:30:00Z',
-        lastOpenedBy: grace,
-        members: [
-          {
-            ...found.owner,
-            email: owner ? ada.email : null,
-            role: 'owner',
+      if (id === undefined) {
+        if (method === 'POST') {
+          const created = board(`b-${boards.length + 1}`, body.name, {
+            memberCount: 1,
+            folderId: body.folderId ?? null,
+            lastEditedAt: '2026-12-11T12:00:00Z',
+          })
+          boards = [created, ...boards]
+          return route.fulfill({ status: 201, json: created })
+        }
+        const search = new URL(request.url()).searchParams
+        if (search.has('view')) {
+          return route.fulfill({
+            json: answerBoardPage(boards as unknown as Board[], search),
+          })
+        }
+        return route.fulfill({
+          json: {
+            boards,
+            folders: folders.map((folder) => ({
+              ...folder,
+              sharedWith: folderMembers.get(folder.id)?.length ?? 0,
+            })),
           },
-          owner
-            ? { ...grace, email: 'grace@example.com', role: 'editor' }
-            : {
-                ...adaAsPerson,
-                email: null,
-                role: found.role,
-                viaFolder: found.viaFolder
-                  ? { id: found.viaFolder, name: 'Workshops' }
-                  : null,
-              },
-        ],
-        inviteLinks: owner ? links : null,
-      },
-    })
-  })
+        })
+      }
+      if (id === 'trash') {
+        if (method === 'DELETE') {
+          trash = trash.filter((entry) => entry.id !== part)
+          return route.fulfill({ status: 204 })
+        }
+        return route.fulfill({ json: trash })
+      }
+      if (part === 'restore') {
+        trash = trash.filter((entry) => entry.id !== id)
+        const restored = board(id, 'Restored board')
+        boards = [restored, ...boards]
+        return route.fulfill({ json: restored })
+      }
+      if (!found) {
+        return route.fulfill({
+          status: 404,
+          json: {
+            code: 'not_found',
+            message: 'There is nothing at this address.',
+          },
+        })
+      }
+      if (part === 'opened') {
+        found.lastOpenedByMeAt = '2026-12-11T12:00:00Z'
+        return route.fulfill({ status: 204 })
+      }
+      if (part === 'folder') {
+        found.folderId = body.folderId ?? null
+        return route.fulfill({ json: found })
+      }
+      if (part === 'owner') {
+        // Handed over to Grace: Ada stays on the board as an editor.
+        found.role = 'editor'
+        found.owner = grace
+      }
+      if (part === 'invite-links') {
+        if (method === 'DELETE') {
+          links = []
+          return route.fulfill({ status: 204 })
+        }
+        links = [{ ...links[0], role: body.role }]
+        return route.fulfill({ json: links[0] })
+      }
+      if (method === 'PATCH') {
+        found.name = body.name ?? found.name
+        found.background = (body.background as Background) ?? found.background
+        boardServer.boardChanged(id, found.name, found.background)
+        return route.fulfill({ json: found })
+      }
+      if (method === 'DELETE') {
+        boards = boards.filter((entry) => entry !== found)
+        trash = [
+          {
+            id: found.id,
+            name: found.name,
+            deletedAt: '2026-12-11T12:00:00Z',
+            purgeAt: '2027-01-10T12:00:00Z',
+          },
+          ...trash,
+        ]
+        return route.fulfill({ status: 204 })
+      }
+      const owner = found.role === 'owner'
+      return route.fulfill({
+        json: {
+          ...found,
+          lastOpenedAt: '2026-12-11T08:30:00Z',
+          lastOpenedBy: grace,
+          members: [
+            {
+              ...found.owner,
+              email: owner ? ada.email : null,
+              role: 'owner',
+            },
+            owner
+              ? { ...grace, email: 'grace@example.com', role: 'editor' }
+              : {
+                  ...adaAsPerson,
+                  email: null,
+                  role: found.role,
+                  viaFolder: found.viaFolder
+                    ? { id: found.viaFolder, name: 'Workshops' }
+                    : null,
+                },
+          ],
+          inviteLinks: owner ? links : null,
+        },
+      })
+    },
+  )
   await boardServer.attach(page, person, (id) =>
     boards.find((candidate) => candidate.id === id),
   )
@@ -431,7 +456,7 @@ export async function mockBackend(
   if (server === 'connected') {
     await mockBoards(page, boards, person, boardServer)
   } else {
-    await page.route(/\/api\/(boards|folders)(\/.*)?$/, (route) =>
+    await page.route(/\/api\/(boards|folders)(\/[^?]*)?(\?.*)?$/, (route) =>
       route.abort('connectionrefused'),
     )
   }

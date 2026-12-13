@@ -871,6 +871,8 @@ export const messages: Messages = {
     newFolder: 'Nueva carpeta',
     newBoard: 'Nuevo tablero',
     loading: 'Cargando tableros…',
+    showMore: 'Mostrar más tableros',
+    shown: (shown: number, total: number) => `${shown} de ${total} tableros`,
     imported: (name, skipped) =>
       `«${name}» se importó. ${plural('es', skipped, {
         one: '1 elemento se dejó',

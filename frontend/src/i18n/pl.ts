@@ -896,6 +896,8 @@ export const messages: Messages = {
     newFolder: 'Nowy folder',
     newBoard: 'Nowa tablica',
     loading: 'Ładowanie tablic…',
+    showMore: 'Pokaż więcej tablic',
+    shown: (shown: number, total: number) => `${shown} z ${total} tablic`,
     imported: (name, skipped) =>
       `Zaimportowano „${name}”. ${plural('pl', skipped, {
         one: 'Pominięto 1 element',

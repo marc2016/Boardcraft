@@ -859,6 +859,8 @@ export const en = {
     newFolder: 'New folder',
     newBoard: 'New board',
     loading: 'Loading boards…',
+    showMore: 'Show more boards',
+    shown: (shown: number, total: number) => `${shown} of ${total} boards`,
     imported: (name: string, skipped: number) =>
       `“${name}” was imported. ${plural('en', skipped, {
         one: '1 element was',
