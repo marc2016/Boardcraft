@@ -520,6 +520,11 @@ export const messages: Messages = {
       passkeys: (count) =>
         plural('nl', count, { one: '1 passkey', other: '# passkeys' }),
       provider: 'Inlogdienst',
+      pages: 'Pagina’s met accounts',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} van ${total}`,
+      previous: 'Vorige',
+      next: 'Volgende',
     },
     filters: {
       all: 'Alle accounts',

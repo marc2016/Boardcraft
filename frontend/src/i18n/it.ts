@@ -523,6 +523,11 @@ export const messages: Messages = {
       passkeys: (count) =>
         plural('it', count, { one: '1 passkey', other: '# passkey' }),
       provider: 'Servizio di accesso',
+      pages: 'Pagine degli account',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} di ${total}`,
+      previous: 'Precedente',
+      next: 'Successiva',
     },
     filters: {
       all: 'Tutti gli account',

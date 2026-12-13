@@ -541,6 +541,11 @@ export const messages: Messages = {
           other: '# klucza dostępu',
         }),
       provider: 'Usługa logowania',
+      pages: 'Strony kont',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} z ${total}`,
+      previous: 'Poprzednia',
+      next: 'Następna',
     },
     filters: {
       all: 'Wszystkie konta',

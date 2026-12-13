@@ -524,6 +524,11 @@ export const messages: Messages = {
           other: '# chaves de acesso',
         }),
       provider: 'Serviço de início de sessão',
+      pages: 'Páginas de contas',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} de ${total}`,
+      previous: 'Anterior',
+      next: 'Seguinte',
     },
     filters: {
       all: 'Todas as contas',

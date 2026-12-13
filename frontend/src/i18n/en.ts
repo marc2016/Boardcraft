@@ -522,6 +522,11 @@ export const en = {
       passkeys: (count: number) =>
         plural('en', count, { one: '1 passkey', other: '# passkeys' }),
       provider: 'Sign-in provider',
+      pages: 'Pages of accounts',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} of ${total}`,
+      previous: 'Previous',
+      next: 'Next',
     },
     filters: {
       all: 'All accounts',

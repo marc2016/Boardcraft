@@ -526,6 +526,11 @@ export const messages: Messages = {
       passkeys: (count) =>
         plural('fr', count, { one: '# clé d’accès', other: '# clés d’accès' }),
       provider: 'Service de connexion',
+      pages: 'Pages des comptes',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} sur ${total}`,
+      previous: 'Précédent',
+      next: 'Suivant',
     },
     filters: {
       all: 'Tous les comptes',

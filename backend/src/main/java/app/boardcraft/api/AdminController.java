@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
+import app.boardcraft.accounts.AccountSearch;
 import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.AccountSessions;
 import app.boardcraft.accounts.AccountSignIns;
@@ -84,9 +85,12 @@ class AdminController {
 
     private final AccountSignIns signIns;
 
-    AdminController(AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
+    private final AccountSearch search;
+
+    AdminController(AccountSearch search, AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
             BoardHistory history) {
+        this.search = search;
         this.signIns = signIns;
         this.passkeys = passkeys;
         this.history = history;
@@ -98,11 +102,32 @@ class AdminController {
         this.instanceSettings = instanceSettings;
     }
 
+    /** One page of the accounts that match, how many match and how many there are at all. */
+    record AccountPage(List<AccountRow> accounts, int total, int all) {
+    }
+
+    /**
+     * The accounts that match the search (in the name or the address, case ignored)
+     * and the filter, in the chosen order, a page at a time.
+     */
     @GetMapping("/accounts")
-    List<AccountRow> accounts() {
+    AccountPage accounts(@RequestParam(required = false) String query,
+            @RequestParam(required = false) String filter, @RequestParam(required = false) String order,
+            @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "50") int limit) {
+        AccountSearch.Filter chosenFilter = AccountSearch.Filter.of(filter);
+        AccountSearch.Order chosenOrder = AccountSearch.Order.of(order);
+        if (chosenFilter == null || chosenOrder == null) {
+            throw ApiException.badRequest("invalid_search", "Unknown filter or order.");
+        }
+        AccountSearch.Page page = this.search.find(query, chosenFilter, chosenOrder, offset, limit);
         Map<UUID, Integer> owned = this.removal.ownedBoardCounts();
         Map<UUID, Integer> sessions = this.sessions.counts();
-        return this.accounts.findAll().stream().map((account) -> row(account, owned, sessions)).toList();
+        List<AccountRow> rows = page.ids()
+            .stream()
+            .flatMap((id) -> this.accounts.findById(id).stream())
+            .map((account) -> row(account, owned, sessions))
+            .toList();
+        return new AccountPage(rows, page.total(), page.all());
     }
 
     /** One account with what its page shows; the administrator's own too. */
