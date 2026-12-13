@@ -542,6 +542,11 @@ export const en = {
       passkeys: (count: number) =>
         plural('en', count, { one: '1 passkey', other: '# passkeys' }),
       provider: 'Sign-in provider',
+      pages: 'Pages of accounts',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} of ${total}`,
+      previous: 'Previous',
+      next: 'Next',
     },
     filters: {
       all: 'All accounts',
@@ -846,6 +851,14 @@ export const en = {
     deleteFolderExplained: (target: string) =>
       `The boards and folders in it are kept and move to “${target}”.`,
   },
+  board: {
+    toolbar: {
+      /** Folds the toolbar at the top or bottom edge into two rows. */
+      twoRows: 'Two rows',
+      /** Folds the toolbar at a side into two columns. */
+      twoColumns: 'Two columns',
+    },
+  },
   live: {
     button: 'Send a reaction',
     row: 'Reactions for everybody on the board',
@@ -858,6 +871,9 @@ export const en = {
       'Surprised',
       'Celebrate',
     ],
+  },
+  boardView: {
+    showEverything: 'Show everything',
   },
 }
 

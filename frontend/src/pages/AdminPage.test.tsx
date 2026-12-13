@@ -42,9 +42,14 @@ const LINK = {
   expiresAt: '2026-12-12T10:00:00Z',
 }
 
+/** The answer of the server for one page holding these accounts. */
+function pageOf(rows: readonly unknown[]) {
+  return { accounts: rows, total: rows.length, all: rows.length }
+}
+
 beforeEach(() => {
   server.signedIn(GRACE, { oidc: { name: 'Example Corp' } })
-  server.on('GET', '/api/admin/accounts', ROWS)
+  server.on('GET', '/api/admin/accounts', pageOf(ROWS))
   server.on('GET', '/api/admin/settings', { registrationOpen: true })
 })
 
@@ -176,7 +181,7 @@ describe('administration page', () => {
 
   it('disables an account, marks it and enables it again', async () => {
     let rows = ROWS
-    server.on('GET', '/api/admin/accounts', () => rows)
+    server.on('GET', '/api/admin/accounts', () => pageOf(rows))
     server.on('PUT', `/api/admin/accounts/${ADA.id}/disabled`, (call: Call) => {
       const changed = { ...ROWS[1], ...(call.body as object) }
       rows = [ROWS[0], changed]
@@ -212,7 +217,7 @@ describe('administration page', () => {
 
   it('makes an account an administrator and takes the role away again', async () => {
     let rows = ROWS
-    server.on('GET', '/api/admin/accounts', () => rows)
+    server.on('GET', '/api/admin/accounts', () => pageOf(rows))
     server.on('PUT', `/api/admin/accounts/${ADA.id}/admin`, (call: Call) => {
       const changed = { ...ROWS[1], ...(call.body as object) }
       rows = [ROWS[0], changed]
@@ -259,7 +264,7 @@ describe('administration page', () => {
 
   it('asks what happens to the boards before deleting an account that owns some', async () => {
     let rows = ROWS
-    server.on('GET', '/api/admin/accounts', () => rows)
+    server.on('GET', '/api/admin/accounts', () => pageOf(rows))
     const taken = `/api/admin/accounts/${ADA.id}?boards=transfer`
     server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () => {
       rows = [ROWS[0]]

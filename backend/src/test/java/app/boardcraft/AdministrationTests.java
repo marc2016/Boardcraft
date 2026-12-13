@@ -27,16 +27,54 @@ class AdministrationTests extends IntegrationTest {
     }
 
     @Test
+    void theServerSearchesFiltersSortsAndPagesTheAccounts() {
+        Browser admin = signedIn("admin@example.com");
+        Browser grace = signedIn("grace@example.com");
+        signedIn("linus@example.com");
+        signedIn("ada@other.org");
+        createBoard(grace, "One");
+        createBoard(grace, "Two");
+        this.jdbc.sql("UPDATE accounts SET last_sign_in_at = NULL WHERE email = 'linus@example.com'").update();
+        this.jdbc.sql("UPDATE accounts SET disabled_at = now() WHERE email = 'ada@other.org'").update();
+
+        Browser.Response searched = admin.get("/api/admin/accounts?query=EXAMPLE.COM&limit=2");
+        assertThat(searched.<List<String>>read("$.accounts[*].email")).containsExactly("admin@example.com",
+                "grace@example.com");
+        assertThat(searched.<Integer>read("$.total")).isEqualTo(3);
+        assertThat(searched.<Integer>read("$.all")).isEqualTo(4);
+        assertThat(admin.get("/api/admin/accounts?query=example.com&limit=2&offset=2")
+            .<List<String>>read("$.accounts[*].email")).containsExactly("linus@example.com");
+
+        assertThat(admin.get("/api/admin/accounts?filter=never-signed-in").<List<String>>read("$.accounts[*].email"))
+            .containsExactly("linus@example.com");
+        assertThat(admin.get("/api/admin/accounts?filter=disabled").<List<String>>read("$.accounts[*].email"))
+            .containsExactly("ada@other.org");
+        assertThat(admin.get("/api/admin/accounts?filter=admins").<List<String>>read("$.accounts[*].email"))
+            .containsExactly("admin@example.com");
+        assertThat(admin.get("/api/admin/accounts?filter=signed-in-now&query=grace")
+            .<List<String>>read("$.accounts[*].email")).containsExactly("grace@example.com");
+        assertThat(admin.get("/api/admin/accounts?order=boards").<String>read("$.accounts[0].email"))
+            .isEqualTo("grace@example.com");
+        assertThat(admin.get("/api/admin/accounts?order=last-sign-in").<List<String>>read("$.accounts[*].email"))
+            .last()
+            .isEqualTo("linus@example.com");
+        // Wildcards of SQL are plain characters in a search.
+        assertThat(admin.get("/api/admin/accounts?query=%25").<Integer>read("$.total")).isZero();
+        assertThat(admin.get("/api/admin/accounts?filter=nonsense").code()).isEqualTo("invalid_search");
+    }
+
+    @Test
     void allAccountsAreListedWithTheirDetails() {
         Browser admin = signedIn("admin@example.com");
         signedIn("user@example.com");
 
         Browser.Response response = admin.get("/api/admin/accounts");
 
-        assertThat(response.<List<String>>read("$[*].email")).containsExactly("admin@example.com",
+        assertThat(response.<List<String>>read("$.accounts[*].email")).containsExactly("admin@example.com",
                 "user@example.com");
-        assertThat(response.<List<Boolean>>read("$[*].admin")).containsExactly(true, false);
-        Map<String, Object> user = response.read("$[1]");
+        assertThat(response.<List<Boolean>>read("$.accounts[*].admin")).containsExactly(true, false);
+        assertThat(response.<Integer>read("$.total")).isEqualTo(2);
+        Map<String, Object> user = response.read("$.accounts[1]");
         assertThat(user).containsEntry("name", "Name of user@example.com")
             .containsEntry("hasPassword", true)
             .containsEntry("passkeys", 0)
