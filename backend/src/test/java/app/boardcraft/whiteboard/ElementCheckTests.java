@@ -461,6 +461,24 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsARoomsBoxNameAndColour() {
+        Incoming room = check("room", "{'x':1,'y':2,'w':800,'h':600,'label':'Room 1','color':'blue','extra':1}");
+
+        assertThat(room.data().toString())
+            .isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":800.0,\"h\":600.0,\"label\":\"Room 1\",\"color\":\"blue\"}");
+    }
+
+    @Test
+    void refusesARoomThatIsTooSmallOrHasABadNameOrColour() {
+        refused("room", "{'x':0,'y':0,'w':399,'h':600,'label':'Room','color':'blue'}");
+        refused("room", "{'x':0,'y':0,'w':800,'h':299,'label':'Room','color':'blue'}");
+        refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':'" + "x".repeat(41) + "','color':'blue'}");
+        refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':' ','color':'blue'}");
+        refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':'Two\\nlines','color':'blue'}");
+        refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':'Room','color':'bluish'}");
+    }
+
+    @Test
     void keepsAnInboxsBoxLabelAndColour() {
         Incoming inbox = check("inbox", "{'x':1,'y':2,'w':752,'h':568,'label':'Ideas','color':'blue','token':'x'}");
 
