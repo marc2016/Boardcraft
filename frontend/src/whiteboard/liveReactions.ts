@@ -17,8 +17,20 @@ export const LIVE_DURATION = 3200
 /** How many are shown at most; the oldest leaves first. */
 export const LIVE_MOST = 12
 
-/** How many lanes there are side by side. */
-export const LIVE_LANES = 4
+/** How many lanes there are side by side, around the middle of the screen. */
+export const LIVE_LANES = 5
+
+/** How far apart the lanes are, in pixels. */
+export const LIVE_LANE_GAP = 68
+
+/**
+ * Where a lane stands, in lanes from the middle: the first in the middle,
+ * then left and right of it in turn (0, -1, 1, -2, 2).
+ */
+export function laneOffset(lane: number): number {
+  const step = Math.ceil(lane / 2)
+  return lane % 2 === 1 ? -step : step
+}
 
 export interface LiveReaction {
   /** Unique while the board is open. */
@@ -29,7 +41,7 @@ export interface LiveReaction {
   /** An index into the colours of people. */
   color: number
   mine: boolean
-  /** Which lane, from the right edge. */
+  /** Which lane; see {@link laneOffset}. */
   lane: number
 }
 

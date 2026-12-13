@@ -629,8 +629,10 @@ test.describe('two people on one board', () => {
     // Side by side, not on top of each other.
     const lanes = await other
       .locator('[data-live-reaction]')
-      .evaluateAll((all) => all.map((one) => (one as HTMLElement).style.right))
+      .evaluateAll((all) => all.map((one) => (one as HTMLElement).style.left))
     expect(new Set(lanes).size).toBe(2)
+    // One stands in the middle lane, centred on the middle of the screen.
+    expect(lanes).toContain('-32px')
 
     // Gone after a few seconds, and nothing was put on the board.
     await expect(theirs).toHaveCount(0, { timeout: 6000 })

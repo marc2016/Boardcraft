@@ -14,7 +14,13 @@ import { useT } from '@/i18n/LanguageContext'
 
 import { useBoard } from './BoardContext'
 import { EmojiImage } from './EmojiParts'
-import { LIVE_DURATION, LIVE_EMOJI, type LiveReaction } from './liveReactions'
+import {
+  LIVE_DURATION,
+  LIVE_EMOJI,
+  LIVE_LANE_GAP,
+  laneOffset,
+  type LiveReaction,
+} from './liveReactions'
 import { PERSON_COLORS } from './model'
 
 /** The button next to the people, with the row of emoji to send. */
@@ -65,7 +71,10 @@ export function LiveReactionButton() {
   )
 }
 
-/** The emoji rising along the right edge of the screen. They take no pointer events. */
+/**
+ * The emoji rising through the middle of the screen, from a little below the
+ * centre. They take no pointer events.
+ */
 export function LiveReactions() {
   const { store } = useBoard()
   if (store.liveReactions.length === 0) {
@@ -75,7 +84,7 @@ export function LiveReactions() {
     <div
       aria-hidden="true"
       data-slot="live-reactions"
-      className="pointer-events-none absolute right-4 bottom-24 z-20 h-0 w-64"
+      className="pointer-events-none absolute top-[calc(50%+6rem)] left-1/2 z-20 h-0 w-0"
     >
       {store.liveReactions.map((reaction) => (
         <Rising key={reaction.key} reaction={reaction} />
@@ -94,15 +103,16 @@ function Rising({ reaction }: { reaction: LiveReaction }) {
   return (
     <div
       data-live-reaction={reaction.emoji}
-      className="absolute bottom-0 flex flex-col items-center gap-0.5"
+      className="absolute bottom-0 flex w-16 flex-col items-center gap-0.5"
       style={{
-        right: `${reaction.lane * 76}px`,
+        // Centred on its lane; transform is left to the animation.
+        left: `${laneOffset(reaction.lane) * LIVE_LANE_GAP - 32}px`,
         ['--live-duration' as string]: `${LIVE_DURATION}ms`,
       }}
     >
       <EmojiImage emoji={reaction.emoji} className="size-10 drop-shadow" />
       <span
-        className="max-w-[4.5rem] truncate rounded-full px-1.5 py-px text-[0.6875rem] font-semibold text-white shadow-sm"
+        className="max-w-16 truncate rounded-full px-1.5 py-px text-[0.6875rem] font-semibold text-white shadow-sm"
         style={{
           backgroundColor: PERSON_COLORS[reaction.color % PERSON_COLORS.length],
         }}
