@@ -378,7 +378,7 @@ h2 {
 /* ---- Hero ---------------------------------------------------------------- */
 
 .hero {
-  padding-top: 72px;
+  padding-top: 40px;
   text-align: center;
 }
 
@@ -406,8 +406,8 @@ h2 {
 
 h1 {
   max-width: 15ch;
-  margin: 24px auto 20px;
-  font-size: clamp(2.4rem, 6.4vw, 4.2rem);
+  margin: 20px auto 16px;
+  font-size: clamp(2.3rem, 5.6vw, 3.6rem);
   line-height: 1.05;
   letter-spacing: -0.035em;
   text-wrap: balance;
@@ -426,11 +426,11 @@ h1 {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
-  margin-top: 28px;
+  margin-top: 24px;
 }
 
 .preview {
-  margin-top: 56px;
+  margin-top: 40px;
 }
 
 .preview figcaption {
@@ -442,6 +442,70 @@ h1 {
 .preview .shot {
   width: 100%;
   overflow: hidden;
+}
+
+/* On a laptop or desktop the start area fits the window: the text stands beside the
+   screenshot, and the screenshot takes the height that is left. */
+@media (min-width: 1024px) and (min-height: 560px) {
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    grid-template-rows: 1fr auto auto auto auto 1fr;
+    column-gap: 48px;
+    align-items: start;
+    height: clamp(560px, calc(100svh - 76px), 720px);
+    padding: 24px 0 32px;
+    text-align: left;
+  }
+
+  .hero > :not(.preview) {
+    grid-column: 1;
+  }
+
+  .status {
+    grid-row: 2;
+    justify-self: start;
+  }
+
+  .hero h1 {
+    grid-row: 3;
+    max-width: none;
+    margin: 20px 0 16px;
+    font-size: clamp(2.4rem, 3.6vw, 3.4rem);
+  }
+
+  .hero .lead {
+    grid-row: 4;
+    margin: 0;
+  }
+
+  .actions {
+    grid-row: 5;
+    justify-content: flex-start;
+  }
+
+  .preview {
+    display: grid;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-content: center;
+    justify-items: center;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    container-type: size;
+    text-align: center;
+  }
+
+  .preview .shot {
+    width: min(100cqw, (100cqh - 36px) * 5 / 3);
+    height: auto;
+  }
+
+  .preview figcaption {
+    margin-top: 12px;
+    line-height: 24px;
+  }
 }
 
 /* ---- Film ----------------------------------------------------------------- */
@@ -774,7 +838,7 @@ h3 {
   }
 
   .hero {
-    padding-top: 40px;
+    padding-top: 28px;
   }
 
   .preview {
