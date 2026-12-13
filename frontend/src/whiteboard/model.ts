@@ -243,12 +243,29 @@ export interface ImageData extends Lockable {
   name: string
 }
 
-/** Where a video comes from. */
-export type VideoProvider = 'youtube' | 'vimeo'
-export const VIDEO_PROVIDER_NAMES: Record<VideoProvider, string> = {
+/** A provider whose videos are put on a board by a link. */
+export type LinkProvider = 'youtube' | 'vimeo'
+/** Where a video comes from: a provider, or a file uploaded for the board. */
+export type VideoProvider = LinkProvider | 'file'
+export const VIDEO_PROVIDER_NAMES: Record<LinkProvider, string> = {
   youtube: 'YouTube',
   vimeo: 'Vimeo',
 }
+
+/** The name of where a video comes from, as people read it. */
+export function videoSourceName(provider: VideoProvider): string {
+  return provider === 'file'
+    ? currentMessages().board.video.fileSource
+    : VIDEO_PROVIDER_NAMES[provider]
+}
+
+/** The address under which members get an uploaded video file. */
+export function videoFileUrl(video: string): string {
+  return `/api/video-files/${video}`
+}
+
+/** The narrowest proportions of an uploaded video, width to height, as the server takes them. */
+export const VIDEO_MIN_RATIO = 0.25
 
 /**
  * A video of YouTube or Vimeo. The board shows its preview picture, kept as an
@@ -262,7 +279,7 @@ export interface VideoData extends Lockable {
   w: number
   h: number
   provider: VideoProvider
-  /** The video's id at its provider. */
+  /** The video's id at its provider, or the id of the uploaded file. */
   video: string
   /** Vimeo's private hash of an unlisted video, or null. */
   hash: string | null

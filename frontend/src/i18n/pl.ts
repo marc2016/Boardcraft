@@ -187,6 +187,15 @@ export const messages: Messages = {
       not_a_video: 'Można pokazywać tylko filmy z YouTube i Vimeo.',
       video_unavailable: 'Ten film nie jest publiczny.',
       videos_off: 'Filmy są wyłączone na tej instancji.',
+      video_too_large: 'Film jest większy, niż pozwala ta instancja.',
+      unsupported_video: 'Na tablicę można dodać tylko filmy MP4 i WebM.',
+      video_uploads_off: 'Ta instancja nie przyjmuje plików wideo.',
+      video_not_stored: 'Nie udało się zapisać filmu. Spróbuj później.',
+      video_not_received: 'Film nie dotarł w całości. Spróbuj ponownie.',
+      board_file_video_too_large:
+        'Film w pliku jest większy, niż pozwala ta instancja.',
+      invalid_video_limit: 'Największy plik wideo musi mieć od 0 do 2000 MB.',
+      too_many_videos: 'Naraz można wkleić najwyżej 20 filmów.',
       invalid_language: 'Ten język nie jest dostępny.',
     },
   },
@@ -506,6 +515,9 @@ export const messages: Messages = {
       description: 'Filmy z YouTube i Vimeo na tablicach.',
       allow: 'Zezwalaj na filmy',
       hint: 'Edytorzy mogą umieszczać na tablicach filmy z YouTube i Vimeo. Nic stamtąd się nie ładuje, dopóki ktoś nie odtworzy filmu. Gdy jest wyłączone, filmy pokazują tylko obrazek podglądu.',
+      uploadLimit: 'Największy plik wideo (MB)',
+      uploadHint: (max: number) =>
+        `Osoby edytujące mogą przesyłać własne filmy MP4 i WebM do tego rozmiaru, od 0 do ${max} MB. 0 wyłącza przesyłanie; linki do YouTube i Vimeo nadal działają.`,
     },
     history: {
       title: 'Historia tablic',
@@ -667,6 +679,8 @@ export const messages: Messages = {
       assistants: (on) =>
         on ? 'włączył(a) asystentów' : 'wyłączył(a) asystentów',
       noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
+      videoUploadMb: (megabytes: string) =>
+        `ustawił(a) największy plik wideo na ${megabytes} MB`,
       changed: (key) => `zmienił(a): ${key}`,
       created: (target: string) => `utworzył(a) ${target}`,
       invited: (target: string) =>
@@ -1406,6 +1420,21 @@ export const messages: Messages = {
         'Wklej link do wideo na YouTube albo Vimeo. Nic stamtąd się nie wczytuje, dopóki ktoś go nie odtworzy.',
       link: 'Link',
       add: 'Dodaj wideo',
+      fileSource: 'plik wideo',
+      dialogDescriptionWithFiles:
+        'Wklej link do filmu na YouTube lub Vimeo albo prześlij własny plik MP4 lub WebM.',
+      orFile: 'Albo prześlij plik wideo',
+      chooseFile: 'Plik wideo',
+      fileHint: (megabytes: number) =>
+        `MP4 lub WebM, najwyżej ${megabytes} MB. Kadr z filmu staje się jego obrazem podglądu.`,
+      upload: 'Prześlij film',
+      uploading: (percent: number) => `Przesyłanie … ${percent} %`,
+      uploadProgress: 'Postęp przesyłania',
+      tooLarge: (megabytes: number) => `Film jest większy niż ${megabytes} MB.`,
+      notPlayable:
+        'Ta przeglądarka nie może odtworzyć pliku. Przyjmowane są tylko filmy MP4 i WebM.',
+      cannotPlayHere: 'Tego filmu nie można tu odtworzyć.',
+      dropHint: 'Upuść plik wideo, aby go przesłać',
     },
     pdf: {
       title: 'Eksportuj jako PDF',

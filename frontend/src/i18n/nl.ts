@@ -188,6 +188,19 @@ export const messages: Messages = {
       not_a_video: 'Alleen video’s van YouTube en Vimeo kunnen worden getoond.',
       video_unavailable: 'Deze video is niet openbaar.',
       videos_off: 'Video’s zijn uitgeschakeld op deze instantie.',
+      video_too_large: 'De video is groter dan deze instantie toestaat.',
+      unsupported_video: 'Alleen MP4- en WebM-video’s kunnen op een bord.',
+      video_uploads_off: 'Deze instantie neemt geen videobestanden aan.',
+      video_not_stored:
+        'De video kon niet worden opgeslagen. Probeer het later opnieuw.',
+      video_not_received:
+        'De video is niet volledig aangekomen. Probeer het opnieuw.',
+      board_file_video_too_large:
+        'Een video in het bestand is groter dan deze instantie toestaat.',
+      invalid_video_limit:
+        'Het grootste videobestand moet tussen 0 en 2000 MB liggen.',
+      too_many_videos:
+        'Er kunnen hoogstens 20 video’s tegelijk worden geplakt.',
       invalid_language: 'Deze taal wordt niet aangeboden.',
     },
   },
@@ -491,6 +504,9 @@ export const messages: Messages = {
       description: 'Video’s van YouTube en Vimeo op borden.',
       allow: 'Video’s toestaan',
       hint: 'Bewerkers kunnen video’s van YouTube en Vimeo op borden zetten. Daar wordt niets van geladen tot iemand een video afspeelt. Staat het uit, dan tonen video’s alleen hun voorbeeldafbeelding.',
+      uploadLimit: 'Grootste videobestand (MB)',
+      uploadHint: (max: number) =>
+        `Bewerkers kunnen eigen MP4- en WebM-video’s uploaden tot deze grootte, van 0 tot ${max} MB. 0 zet uploaden uit; links naar YouTube en Vimeo blijven werken.`,
     },
     history: {
       title: 'Bordgeschiedenis',
@@ -647,6 +663,8 @@ export const messages: Messages = {
         on ? 'heeft assistenten aangezet' : 'heeft assistenten uitgezet',
       noteSize: (size) =>
         `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
+      videoUploadMb: (megabytes: string) =>
+        `heeft het grootste videobestand op ${megabytes} MB gezet`,
       changed: (key) => `heeft ${key} gewijzigd`,
       created: (target: string) => `heeft ${target} aangemaakt`,
       invited: (target: string) => `heeft ${target} aangemaakt en uitgenodigd`,
@@ -1351,6 +1369,22 @@ export const messages: Messages = {
         'Plak een link naar een video op YouTube of Vimeo. Er wordt daar pas iets geladen als iemand hem afspeelt.',
       link: 'Link',
       add: 'Video toevoegen',
+      fileSource: 'videobestand',
+      dialogDescriptionWithFiles:
+        'Plak een link naar een video op YouTube of Vimeo, of upload je eigen MP4- of WebM-bestand.',
+      orFile: 'Of upload een videobestand',
+      chooseFile: 'Videobestand',
+      fileHint: (megabytes: number) =>
+        `MP4 of WebM, hoogstens ${megabytes} MB. Een still uit de video wordt de voorbeeldafbeelding.`,
+      upload: 'Video uploaden',
+      uploading: (percent: number) => `Uploaden … ${percent} %`,
+      uploadProgress: 'Voortgang van het uploaden',
+      tooLarge: (megabytes: number) =>
+        `De video is groter dan ${megabytes} MB.`,
+      notPlayable:
+        'Deze browser kan het bestand niet afspelen. Alleen MP4- en WebM-video’s worden aangenomen.',
+      cannotPlayHere: 'Deze video kan hier niet worden afgespeeld.',
+      dropHint: 'Laat een videobestand los om het te uploaden',
     },
     pdf: {
       title: 'Exporteren als pdf',

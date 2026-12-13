@@ -34,6 +34,8 @@ export interface Session {
   images: boolean
   /** Whether videos of YouTube and Vimeo may be put on boards and played; missing from older servers. */
   videos?: boolean
+  /** The largest video file editors may upload, in bytes; 0 or missing means no uploads. */
+  videoUploadLimit?: number
   /** Whether boards can be imported from Miro; missing from older servers, which cannot. */
   miroImport?: boolean
 }
@@ -659,6 +661,8 @@ export interface InstanceSettings {
   noteSize: number
   /** Missing from a server before videos. */
   videosEnabled?: boolean
+  /** The largest video file editors may upload, in megabytes; 0 switches uploads off. Missing before uploads. */
+  videoUploadMb?: number
   /** Whether boards keep a history of their changes; missing from a server before it. */
   boardHistory?: boolean
   /** Whether AI assistants may reach boards through the MCP server; missing from a server before it. */
@@ -989,6 +993,77 @@ export function resolveBoardVideo(boardId: string, url: string) {
   return request<ResolvedVideo>('POST', `/api/boards/${boardId}/videos`, {
     body: { url },
   })
+}
+
+/** A video file as the server took it. */
+export interface UploadedVideo {
+  id: string
+  contentType: string
+  size: number
+}
+
+/**
+ * Uploads a video file for a board, telling `onProgress` the share sent so
+ * far, from 0 to 1. Uses XMLHttpRequest, because fetch does not report the
+ * progress of an upload.
+ */
+export async function uploadBoardVideoFile(
+  boardId: string,
+  file: Blob,
+  onProgress: (share: number) => void = () => {},
+  signal?: AbortSignal,
+): Promise<UploadedVideo> {
+  if (csrfToken() === undefined) {
+    await request<Session>('GET', '/api/session', { signal })
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api/boards/${boardId}/video-files`)
+    xhr.setRequestHeader('Accept', 'application/json')
+    xhr.setRequestHeader(
+      'Content-Type',
+      file.type || 'application/octet-stream',
+    )
+    const token = csrfToken()
+    if (token !== undefined) {
+      xhr.setRequestHeader(CSRF_HEADER, token)
+    }
+    xhr.withCredentials = true
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress(event.loaded / event.total)
+      }
+    }
+    xhr.onload = () => {
+      const response = new Response(xhr.responseText || null, {
+        status: xhr.status,
+        headers: { 'Content-Type': 'application/json' },
+      })
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress(1)
+        resolve(JSON.parse(xhr.responseText) as UploadedVideo)
+      } else {
+        void errorOf(response).then(reject)
+      }
+    }
+    xhr.onerror = () =>
+      reject(new ApiError(0, UNREACHABLE, 'Server not reachable.'))
+    xhr.onabort = () => reject(new DOMException('Aborted', 'AbortError'))
+    signal?.addEventListener('abort', () => xhr.abort())
+    xhr.send(file)
+  })
+}
+
+/** Copies video files of other boards to this one, for pasted elements; the new id of each, by its old id. */
+export function copyBoardVideoFiles(
+  boardId: string,
+  videos: readonly string[],
+) {
+  return request<{ videos: Record<string, string> }>(
+    'POST',
+    `/api/boards/${boardId}/video-files/copies`,
+    { body: { videos } },
+  )
 }
 
 /** Files a board in one of the person's folders, or at the top level for null. */

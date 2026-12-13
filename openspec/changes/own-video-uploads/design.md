@@ -43,7 +43,7 @@ No JVM thread copies video bytes in the S3 case; in the folder case Tomcat sends
 
 A video element with `provider: "file"` keeps the id of the `board_videos` row in `video`, `hash: null`, `start` 0 or more, `title` (the file name without extension, at most 200 characters), `image` (the still, an image of the board, or null) and `together`. `ElementCheck` accepts `file` as a provider with a UUID as `video`; `BoardRooms` refuses an element whose file is not a video of the same board, as it does for images. The box may have any proportions between 1:4 and 4:1; the web app keeps the proportions of the file when resizing (`aspect` from `w/h` of the element, as images do). The minimum size of 160 × 90 stays.
 
-While the administrator's limit is 0 (uploads off) the server refuses uploads and new `file` videos, as with the videos switch; videos on boards still play unless videos are switched off altogether.
+While the administrator's limit is 0 (uploads off) the server refuses uploads; videos on boards still play unless videos are switched off altogether. A `file` video element needs no further rule for that: without an upload there is no file of the board it could name.
 
 ### Playing
 
@@ -57,7 +57,7 @@ While the administrator's limit is 0 (uploads off) the server refuses uploads an
 
 `BoardFiles.export` writes to an `OutputStream` (the controller answers with a `StreamingResponseBody`), images as before, videos under `videos/<id>` streamed from the store, listed in `board.json` under `videos`. The format version stays 1: an older server ignores `videos/` entries and the `videos` list, and its check refuses `file` videos, which are then left out as unknown would be (they fail `ElementCheck`; the import is lenient for element types only, so the export of a newer instance with own videos is refused by an older one with the usual message, which is acceptable).
 
-The import is read from the request into a temporary file of at most 2 GB (`board_file_too_large` beyond), opened with `ZipFile`, and checked per entry: `board.json` ≤ 50 MB, images ≤ 10 MB, videos ≤ the instance's limit; the unpacked total ≤ 2 GB. Videos are copied from the ZIP to a temporary file and stored with `putFile`. If uploads are off or the file is missing, a `file` video becomes a plain placeholder: it keeps its still and title, and the web app shows "Video file missing" instead of a play button.
+The import is read from the request into a temporary file of at most 2 GB (`board_file_too_large` beyond), opened with `ZipFile`, and checked per entry: `board.json` ≤ 50 MB, images ≤ 10 MB, videos ≤ the instance's limit; the unpacked total ≤ 2 GB. Videos are copied from the ZIP to a temporary file and stored with `putFile`. If uploads are off or the file is missing, the new board gets a `board_videos` row of size 0 without a file, so that the element keeps its still and title and can still be moved; the server answers 404 for it, and the web app shows "This video cannot be played here" when somebody presses play.
 
 ### Frontend container
 
@@ -66,5 +66,5 @@ The import is read from the request into a temporary file of at most 2 GB (`boar
 ## Risks
 
 - **Codecs:** an MP4 with HEVC plays in Safari but not in Firefox. The browser of the uploader checks only for itself; others see "This browser cannot play the video" in the element. Documented, not solved here.
-- **Public S3 address:** a store reached by the server under an internal name (`http://minio:9000`) needs `BOARDCRAFT_S3_PUBLIC_ENDPOINT`; without it videos do not play from S3. The server logs this at start when the endpoint has no dot in its host name.
+- **Public S3 address:** a store reached by the server under an internal name (`http://minio:9000`) needs `BOARDCRAFT_S3_PUBLIC_ENDPOINT`; without it videos do not play from S3. The README says so.
 - **Disk for temporary files:** uploads and imports use the temp folder of the server container; 2 GB imports need that much free space there.

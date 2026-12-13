@@ -189,6 +189,16 @@ export const messages: Messages = {
       not_a_video: 'Só se podem mostrar vídeos do YouTube e do Vimeo.',
       video_unavailable: 'Este vídeo não é público.',
       videos_off: 'Os vídeos estão desativados nesta instância.',
+      video_too_large: 'O vídeo é maior do que esta instância permite.',
+      unsupported_video: 'Só é possível pôr vídeos MP4 e WebM num quadro.',
+      video_uploads_off: 'Esta instância não aceita ficheiros de vídeo.',
+      video_not_stored: 'Não foi possível guardar o vídeo. Tenta mais tarde.',
+      video_not_received: 'O vídeo não chegou completo. Tenta de novo.',
+      board_file_video_too_large:
+        'Um vídeo do ficheiro é maior do que esta instância permite.',
+      invalid_video_limit:
+        'O maior ficheiro de vídeo tem de ter entre 0 e 2000 MB.',
+      too_many_videos: 'Podem colar-se no máximo 20 vídeos de cada vez.',
       invalid_language: 'Este idioma não está disponível.',
     },
   },
@@ -496,6 +506,9 @@ export const messages: Messages = {
       description: 'Vídeos do YouTube e do Vimeo nos quadros.',
       allow: 'Permitir vídeos',
       hint: 'Os editores podem pôr vídeos do YouTube e do Vimeo nos quadros. Nada é carregado de lá até alguém reproduzir um vídeo. Enquanto está desligado, os vídeos só mostram a imagem de pré-visualização.',
+      uploadLimit: 'Maior ficheiro de vídeo (MB)',
+      uploadHint: (max: number) =>
+        `Quem edita pode carregar os seus próprios vídeos MP4 e WebM até este tamanho, de 0 a ${max} MB. 0 desliga os carregamentos; as ligações para o YouTube e o Vimeo continuam a funcionar.`,
     },
     history: {
       title: 'Histórico dos quadros',
@@ -651,6 +664,8 @@ export const messages: Messages = {
         on ? 'ligou os assistentes' : 'desligou os assistentes',
       noteSize: (size) =>
         `definiu o tamanho das notas adesivas novas para ${size}`,
+      videoUploadMb: (megabytes: string) =>
+        `definiu o maior ficheiro de vídeo como ${megabytes} MB`,
       changed: (key) => `alterou ${key}`,
       created: (target: string) => `criou ${target}`,
       invited: (target: string) => `criou ${target} e enviou um convite`,
@@ -1345,6 +1360,22 @@ export const messages: Messages = {
         'Cola uma ligação para um vídeo no YouTube ou no Vimeo. Nada é carregado de lá até alguém o reproduzir.',
       link: 'Ligação',
       add: 'Adicionar vídeo',
+      fileSource: 'ficheiro de vídeo',
+      dialogDescriptionWithFiles:
+        'Cola uma ligação para um vídeo no YouTube ou no Vimeo, ou carrega o teu próprio ficheiro MP4 ou WebM.',
+      orFile: 'Ou carrega um ficheiro de vídeo',
+      chooseFile: 'Ficheiro de vídeo',
+      fileHint: (megabytes: number) =>
+        `MP4 ou WebM, no máximo ${megabytes} MB. Uma imagem do vídeo passa a ser a sua pré-visualização.`,
+      upload: 'Carregar vídeo',
+      uploading: (percent: number) => `A carregar … ${percent} %`,
+      uploadProgress: 'Progresso do carregamento',
+      tooLarge: (megabytes: number) =>
+        `O vídeo é maior do que ${megabytes} MB.`,
+      notPlayable:
+        'Este navegador não consegue reproduzir o ficheiro. Só são aceites vídeos MP4 e WebM.',
+      cannotPlayHere: 'Este vídeo não pode ser reproduzido aqui.',
+      dropHint: 'Larga um ficheiro de vídeo para o carregar',
     },
     pdf: {
       title: 'Exportar como PDF',

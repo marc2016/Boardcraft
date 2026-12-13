@@ -190,6 +190,19 @@ export const messages: Messages = {
       not_a_video: 'Es lassen sich nur Videos von YouTube und Vimeo zeigen.',
       video_unavailable: 'Dieses Video ist nicht öffentlich verfügbar.',
       videos_off: 'Videos sind auf dieser Instanz ausgeschaltet.',
+      video_too_large: 'Das Video ist größer, als diese Instanz erlaubt.',
+      unsupported_video: 'Nur MP4- und WebM-Videos können auf ein Board.',
+      video_uploads_off: 'Diese Instanz nimmt keine Videodateien an.',
+      video_not_stored:
+        'Das Video konnte nicht gespeichert werden. Versuch es später noch einmal.',
+      video_not_received:
+        'Das Video ist nicht vollständig angekommen. Versuch es noch einmal.',
+      board_file_video_too_large:
+        'Ein Video in der Datei ist größer, als diese Instanz erlaubt.',
+      invalid_video_limit:
+        'Die größte Videodatei muss zwischen 0 und 2000 MB liegen.',
+      too_many_videos:
+        'Höchstens 20 Videos können auf einmal eingefügt werden.',
       invalid_language: 'Diese Sprache gibt es nicht.',
     },
   },
@@ -501,6 +514,9 @@ export const messages: Messages = {
       description: 'Videos von YouTube und Vimeo auf Boards.',
       allow: 'Videos erlauben',
       hint: 'Wer bearbeiten darf, kann Videos von YouTube und Vimeo auf Boards legen. Von dort wird erst etwas geladen, wenn jemand ein Video abspielt. Ist es aus, zeigen Videos auf Boards nur ihr Vorschaubild.',
+      uploadLimit: 'Größte Videodatei (MB)',
+      uploadHint: (max: number) =>
+        `Wer bearbeiten darf, kann eigene MP4- und WebM-Videos bis zu dieser Größe hochladen, von 0 bis ${max} MB. 0 schaltet das Hochladen aus; Links zu YouTube und Vimeo funktionieren weiter.`,
     },
     history: {
       title: 'Board-Verlauf',
@@ -656,6 +672,8 @@ export const messages: Messages = {
       assistants: (on) =>
         on ? 'hat Assistenten eingeschaltet' : 'hat Assistenten ausgeschaltet',
       noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
+      videoUploadMb: (megabytes: string) =>
+        `hat die größte Videodatei auf ${megabytes} MB gesetzt`,
       changed: (key) => `hat ${key} geändert`,
       created: (target: string) => `hat ${target} angelegt`,
       invited: (target: string) => `hat ${target} angelegt und eingeladen`,
@@ -1355,6 +1373,22 @@ export const messages: Messages = {
         'Füge einen Link zu einem Video auf YouTube oder Vimeo ein. Von dort wird erst etwas geladen, wenn jemand es abspielt.',
       link: 'Link',
       add: 'Video hinzufügen',
+      fileSource: 'Videodatei',
+      dialogDescriptionWithFiles:
+        'Füge einen Link zu einem Video auf YouTube oder Vimeo ein oder lade eine eigene MP4- oder WebM-Datei hoch.',
+      orFile: 'Oder lade eine Videodatei hoch',
+      chooseFile: 'Videodatei',
+      fileHint: (megabytes: number) =>
+        `MP4 oder WebM, höchstens ${megabytes} MB. Ein Standbild daraus wird sein Vorschaubild.`,
+      upload: 'Video hochladen',
+      uploading: (percent: number) => `Wird hochgeladen … ${percent} %`,
+      uploadProgress: 'Fortschritt des Hochladens',
+      tooLarge: (megabytes: number) =>
+        `Das Video ist größer als ${megabytes} MB.`,
+      notPlayable:
+        'Dieser Browser kann die Datei nicht abspielen. Nur MP4- und WebM-Videos werden angenommen.',
+      cannotPlayHere: 'Dieses Video kann hier nicht abgespielt werden.',
+      dropHint: 'Lass eine Videodatei los, um sie hochzuladen',
     },
     pdf: {
       title: 'Als PDF exportieren',

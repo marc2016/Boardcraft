@@ -9,6 +9,7 @@ import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.accounts.Mailer;
 import app.boardcraft.images.BoardImages;
+import app.boardcraft.images.BoardVideos;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.OidcSignIn;
 
@@ -23,7 +24,7 @@ class SessionController {
     }
 
     record SessionView(AccountView account, boolean registrationOpen, OidcView oidc, boolean emailDelivery,
-            boolean images, boolean videos, boolean miroImport) {
+            boolean images, boolean videos, boolean miroImport, long videoUploadLimit) {
     }
 
     private final AccountService accounts;
@@ -36,8 +37,11 @@ class SessionController {
 
     private final InstanceSettings instanceSettings;
 
+    private final BoardVideos videoFiles;
+
     SessionController(AccountService accounts, OidcSignIn oidc, Mailer mailer, BoardImages images,
-            InstanceSettings instanceSettings) {
+            InstanceSettings instanceSettings, BoardVideos videoFiles) {
+        this.videoFiles = videoFiles;
         this.instanceSettings = instanceSettings;
         this.accounts = accounts;
         this.oidc = oidc;
@@ -52,6 +56,6 @@ class SessionController {
         AccountView account = principal != null ? AccountView.of(this.accounts.require(principal.id())) : null;
         return new SessionView(account, this.accounts.registrationOpen(), this.oidc.name().map(OidcView::new).orElse(null),
                 this.mailer.enabled(), this.images.available(),
-                this.instanceSettings.videosEnabled(), this.instanceSettings.miroImport());
+                this.instanceSettings.videosEnabled(), this.instanceSettings.miroImport(), this.videoFiles.limit());
     }
 }

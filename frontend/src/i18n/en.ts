@@ -185,6 +185,15 @@ export const en = {
       not_a_video: 'Only videos of YouTube and Vimeo can be shown.',
       video_unavailable: 'This video is not available to the public.',
       videos_off: 'Videos are switched off on this instance.',
+      video_too_large: 'The video is larger than this instance allows.',
+      unsupported_video: 'Only MP4 and WebM videos can be put on a board.',
+      video_uploads_off: 'This instance takes no video files.',
+      video_not_stored: 'The video could not be stored. Try again later.',
+      video_not_received: 'The video did not arrive completely. Try again.',
+      board_file_video_too_large:
+        'A video in the file is larger than this instance allows.',
+      invalid_video_limit: 'The largest video file must be from 0 to 2000 MB.',
+      too_many_videos: 'At most 20 videos can be pasted at once.',
       invalid_language: 'This language is not offered.',
     },
   },
@@ -497,6 +506,9 @@ export const en = {
       description: 'Videos from YouTube and Vimeo on boards.',
       allow: 'Allow videos',
       hint: 'Editors can put videos from YouTube and Vimeo on boards. Nothing is loaded from there until somebody plays a video. While it is off, videos on boards show only their preview picture.',
+      uploadLimit: 'Largest video file (MB)',
+      uploadHint: (max: number) =>
+        `Editors can upload their own MP4 and WebM videos up to this size, from 0 to ${max} MB. 0 switches uploads off; links to YouTube and Vimeo keep working.`,
     },
     history: {
       title: 'Board history',
@@ -649,6 +661,8 @@ export const en = {
       assistants: (on: boolean): string =>
         on ? 'switched assistants on' : 'switched assistants off',
       noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
+      videoUploadMb: (megabytes: string) =>
+        `set the largest video file to ${megabytes} MB`,
       changed: (key: string) => `changed ${key}`,
       created: (target: string) => `created ${target}`,
       invited: (target: string) => `created ${target} and sent an invitation`,
@@ -1345,6 +1359,22 @@ export const en = {
         'Paste a link to a video on YouTube or Vimeo. Nothing is loaded from there until somebody plays it.',
       link: 'Link',
       add: 'Add video',
+      fileSource: 'video file',
+      dialogDescriptionWithFiles:
+        'Paste a link to a video on YouTube or Vimeo, or upload an MP4 or WebM file of your own.',
+      orFile: 'Or upload a video file',
+      chooseFile: 'Video file',
+      fileHint: (megabytes: number) =>
+        `MP4 or WebM, at most ${megabytes} MB. A still from it becomes its preview picture.`,
+      upload: 'Upload video',
+      uploading: (percent: number) => `Uploading … ${percent} %`,
+      uploadProgress: 'Upload progress',
+      tooLarge: (megabytes: number) =>
+        `The video is larger than ${megabytes} MB.`,
+      notPlayable:
+        'This browser cannot play the file. Only MP4 and WebM videos are accepted.',
+      cannotPlayHere: 'This video cannot be played here.',
+      dropHint: 'Drop a video file to upload it',
     },
     pdf: {
       title: 'Export as PDF',

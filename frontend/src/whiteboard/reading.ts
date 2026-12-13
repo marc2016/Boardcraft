@@ -11,7 +11,7 @@ import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
   TIMER_MODE_NAMES,
-  VIDEO_PROVIDER_NAMES,
+  videoSourceName,
   SHAPE_NAMES,
   isLocked,
   type BoardElement,
@@ -140,7 +140,7 @@ function name(element: BoardElement, longest: number): string {
       return withText(words.image, element.data.name, longest)
     case 'video':
       return withText(
-        words.video(VIDEO_PROVIDER_NAMES[element.data.provider]),
+        words.video(videoSourceName(element.data.provider)),
         element.data.title,
         longest,
       )

@@ -9,6 +9,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import app.boardcraft.images.BoardImages;
+import app.boardcraft.images.BoardVideos;
 
 /** Empties the trash of what has been in it for too long: at start and every hour. */
 @Configuration(proxyBeanMethods = false)
@@ -21,9 +22,12 @@ class BoardPurge {
 
     private final BoardImages images;
 
-    BoardPurge(Boards boards, BoardImages images) {
+    private final BoardVideos videos;
+
+    BoardPurge(Boards boards, BoardImages images, BoardVideos videos) {
         this.boards = boards;
         this.images = images;
+        this.videos = videos;
     }
 
     @Scheduled(fixedDelay = 1, timeUnit = TimeUnit.HOURS)
@@ -36,6 +40,10 @@ class BoardPurge {
         int images = this.images.purge();
         if (images > 0) {
             log.info("Removed {} image(s) that no element shows any more.", images);
+        }
+        int videos = this.videos.purge();
+        if (videos > 0) {
+            log.info("Removed {} video file(s) that no element shows any more.", videos);
         }
     }
 }

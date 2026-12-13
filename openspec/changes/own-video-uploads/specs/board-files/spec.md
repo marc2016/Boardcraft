@@ -25,7 +25,8 @@ stream and SHALL not hold it in memory as a whole.
 The exported file SHALL hold the uploaded videos the board's elements show, and the
 export SHALL be written as a stream. Importing it SHALL store those videos for the new
 board. If the instance takes no uploaded videos, the videos SHALL keep their preview
-picture and title and SHALL say that the video file is missing.
+picture and title, SHALL stay movable, and SHALL say that they cannot be played here
+when somebody plays them.
 
 #### Scenario: Export and import with a video
 
@@ -35,4 +36,4 @@ picture and title and SHALL say that the video file is missing.
 #### Scenario: Instance without uploads
 
 - **WHEN** a person imports a file with an uploaded video on an instance whose administrator switched uploads off
-- **THEN** the board is created and the video shows its preview picture with a note that the video file is missing
+- **THEN** the board is created, the video shows its preview picture, and pressing play says that the video cannot be played here

@@ -99,6 +99,11 @@ public final class ElementCheck {
 
     static final double MIN_VIDEO_HEIGHT = 90;
 
+    /** The narrowest proportions of an uploaded video, width to height; the widest is the inverse. */
+    static final double MIN_VIDEO_RATIO = 0.25;
+
+    private static final Set<String> VIDEO_PROVIDERS = Set.of(VideoLinks.YOUTUBE, VideoLinks.VIMEO, VideoLinks.FILE);
+
     /** The longest label of a timer. */
     static final int MAX_TIMER_LABEL = 80;
     /** Where a main topic of a mind map lies from its centre. */
@@ -368,12 +373,29 @@ public final class ElementCheck {
         if (clean.get("w").doubleValue() < MIN_VIDEO_WIDTH || clean.get("h").doubleValue() < MIN_VIDEO_HEIGHT) {
             throw invalid();
         }
-        String provider = oneOf(data.get("provider"), VideoLinks.PROVIDERS);
-        String video = string(data.get("video"), 20);
-        JsonNode hashNode = data.get("hash");
-        String hash = hashNode == null || hashNode.isNull() ? null : string(hashNode, 20);
-        if (!VideoLinks.validId(provider, video) || !VideoLinks.validHash(provider, hash)) {
-            throw invalid();
+        String provider = oneOf(data.get("provider"), VIDEO_PROVIDERS);
+        String video;
+        String hash;
+        if (provider.equals(VideoLinks.FILE)) {
+            // An uploaded file keeps its own proportions, within reason.
+            double ratio = clean.get("w").doubleValue() / clean.get("h").doubleValue();
+            if (ratio < MIN_VIDEO_RATIO || ratio > 1 / MIN_VIDEO_RATIO) {
+                throw invalid();
+            }
+            video = id(data.get("video")).toString();
+            JsonNode hashNode = data.get("hash");
+            if (hashNode != null && !hashNode.isNull()) {
+                throw invalid();
+            }
+            hash = null;
+        }
+        else {
+            video = string(data.get("video"), 20);
+            JsonNode hashNode = data.get("hash");
+            hash = hashNode == null || hashNode.isNull() ? null : string(hashNode, 20);
+            if (!VideoLinks.validId(provider, video) || !VideoLinks.validHash(provider, hash)) {
+                throw invalid();
+            }
         }
         clean.put("provider", provider);
         clean.put("video", video);
@@ -512,6 +534,14 @@ public final class ElementCheck {
         }
         JsonNode image = element.data().get("image");
         return image == null || image.isNull() ? null : UUID.fromString(image.stringValue());
+    }
+
+    /** The uploaded video file a video element plays, or null. */
+    static UUID videoFileOf(Incoming element) {
+        if (!element.type().equals("video") || !VideoLinks.FILE.equals(element.data().path("provider").asString())) {
+            return null;
+        }
+        return UUID.fromString(element.data().get("video").stringValue());
     }
 
     /** The types of elements whose data may name an image of the board under {@code image}. */

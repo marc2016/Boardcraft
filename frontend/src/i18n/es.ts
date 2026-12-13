@@ -191,6 +191,18 @@ export const messages: Messages = {
       not_a_video: 'Solo se pueden mostrar vídeos de YouTube y Vimeo.',
       video_unavailable: 'Este vídeo no es público.',
       videos_off: 'Los vídeos están desactivados en esta instancia.',
+      video_too_large:
+        'El vídeo es más grande de lo que permite esta instancia.',
+      unsupported_video:
+        'Solo se pueden poner vídeos MP4 y WebM en un tablero.',
+      video_uploads_off: 'Esta instancia no acepta archivos de vídeo.',
+      video_not_stored: 'No se pudo guardar el vídeo. Inténtalo más tarde.',
+      video_not_received: 'El vídeo no llegó completo. Inténtalo de nuevo.',
+      board_file_video_too_large:
+        'Un vídeo del archivo es más grande de lo que permite esta instancia.',
+      invalid_video_limit:
+        'El archivo de vídeo más grande debe estar entre 0 y 2000 MB.',
+      too_many_videos: 'Se pueden pegar como máximo 20 vídeos a la vez.',
       invalid_language: 'Este idioma no está disponible.',
     },
   },
@@ -499,6 +511,9 @@ export const messages: Messages = {
       description: 'Vídeos de YouTube y Vimeo en los tableros.',
       allow: 'Permitir vídeos',
       hint: 'Los editores pueden poner vídeos de YouTube y Vimeo en los tableros. No se carga nada de allí hasta que alguien reproduce un vídeo. Mientras está desactivado, los vídeos solo muestran su imagen de vista previa.',
+      uploadLimit: 'Archivo de vídeo más grande (MB)',
+      uploadHint: (max: number) =>
+        `Quienes editan pueden subir sus propios vídeos MP4 y WebM hasta este tamaño, de 0 a ${max} MB. 0 desactiva las subidas; los enlaces a YouTube y Vimeo siguen funcionando.`,
     },
     history: {
       title: 'Historial de tableros',
@@ -656,6 +671,8 @@ export const messages: Messages = {
         on ? 'activó los asistentes' : 'desactivó los asistentes',
       noteSize: (size) =>
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
+      videoUploadMb: (megabytes: string) =>
+        `fijó el archivo de vídeo más grande en ${megabytes} MB`,
       changed: (key) => `cambió ${key}`,
       created: (target: string) => `creó ${target}`,
       invited: (target: string) => `creó ${target} y envió una invitación`,
@@ -1356,6 +1373,22 @@ export const messages: Messages = {
         'Pega un enlace a un vídeo de YouTube o Vimeo. No se carga nada de allí hasta que alguien lo reproduce.',
       link: 'Enlace',
       add: 'Añadir vídeo',
+      fileSource: 'archivo de vídeo',
+      dialogDescriptionWithFiles:
+        'Pega un enlace a un vídeo de YouTube o Vimeo, o sube tu propio archivo MP4 o WebM.',
+      orFile: 'O sube un archivo de vídeo',
+      chooseFile: 'Archivo de vídeo',
+      fileHint: (megabytes: number) =>
+        `MP4 o WebM, como máximo ${megabytes} MB. Un fotograma del vídeo será su imagen de vista previa.`,
+      upload: 'Subir vídeo',
+      uploading: (percent: number) => `Subiendo … ${percent} %`,
+      uploadProgress: 'Progreso de la subida',
+      tooLarge: (megabytes: number) =>
+        `El vídeo es más grande que ${megabytes} MB.`,
+      notPlayable:
+        'Este navegador no puede reproducir el archivo. Solo se aceptan vídeos MP4 y WebM.',
+      cannotPlayHere: 'Este vídeo no se puede reproducir aquí.',
+      dropHint: 'Suelta un archivo de vídeo para subirlo',
     },
     pdf: {
       title: 'Exportar como PDF',

@@ -5,7 +5,7 @@
  */
 
 import { currentMessages } from '@/i18n'
-import { copyBoardImages } from '@/lib/api'
+import { copyBoardImages, copyBoardVideoFiles } from '@/lib/api'
 
 import { deleteSelection } from './actions'
 import { boundsOf, centerOf, moved, union, type Point } from './geometry'
@@ -234,13 +234,36 @@ export async function pasteElements(
       images = new Map()
     }
   }
-  const copies = pastedElements(
-    copied.elements,
-    at,
-    store.top(),
-    store.scene,
-    images,
-  )
+  // Uploaded video files of another board are copied too; a video whose file is not is left out.
+  let elements = copied.elements
+  const files = [
+    ...new Set(
+      elements.flatMap((element) =>
+        element.type === 'video' && element.data.provider === 'file'
+          ? [element.data.video]
+          : [],
+      ),
+    ),
+  ]
+  if (copied.board !== boardId && files.length > 0) {
+    let videos = new Map<string, string>()
+    try {
+      const answer = await copyBoardVideoFiles(boardId, files)
+      videos = new Map(Object.entries(answer.videos))
+    } catch {
+      // Pasted without them.
+    }
+    elements = elements.flatMap((element) => {
+      if (element.type !== 'video' || element.data.provider !== 'file') {
+        return [element]
+      }
+      const copy = videos.get(element.data.video)
+      return copy === undefined
+        ? []
+        : [{ ...element, data: { ...element.data, video: copy } }]
+    })
+  }
+  const copies = pastedElements(elements, at, store.top(), store.scene, images)
   if (copies.length === 0) {
     store.announce(currentMessages().board.announce.imagesNotPasted)
     return

@@ -66,6 +66,61 @@ final class FolderFileStore implements FileStore {
     }
 
     @Override
+    public void putFile(String key, Path file, String contentType) throws IOException {
+        Path target = resolve(key);
+        Files.createDirectories(target.getParent());
+        Path temporary = Files.createTempFile(target.getParent(), ".upload-", ".tmp");
+        try {
+            // A move within one file system takes no time; otherwise the file is copied next to its place first.
+            Files.move(file, temporary, StandardCopyOption.REPLACE_EXISTING);
+            moveInPlace(temporary, target);
+        }
+        finally {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    @Override
+    public boolean copy(String from, String to) throws IOException {
+        Path source = resolve(from);
+        if (!Files.isRegularFile(source)) {
+            return false;
+        }
+        Path target = resolve(to);
+        Files.createDirectories(target.getParent());
+        Path temporary = Files.createTempFile(target.getParent(), ".copy-", ".tmp");
+        try {
+            Files.copy(source, temporary, StandardCopyOption.REPLACE_EXISTING);
+            moveInPlace(temporary, target);
+        }
+        finally {
+            Files.deleteIfExists(temporary);
+        }
+        return true;
+    }
+
+    @Override
+    public Optional<Long> size(String key) throws IOException {
+        Path path = resolve(key);
+        return Files.isRegularFile(path) ? Optional.of(Files.size(path)) : Optional.empty();
+    }
+
+    @Override
+    public Optional<Path> localFile(String key) {
+        Path path = resolve(key);
+        return Files.isRegularFile(path) ? Optional.of(path) : Optional.empty();
+    }
+
+    private static void moveInPlace(Path temporary, Path target) throws IOException {
+        try {
+            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        }
+        catch (AtomicMoveNotSupportedException ex) {
+            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    @Override
     public void delete(Collection<String> keys) throws IOException {
         for (String key : keys) {
             Files.deleteIfExists(resolve(key));

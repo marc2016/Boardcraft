@@ -40,9 +40,13 @@ public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp
     public record Folder(Path path) implements Files {
     }
 
-    /** A bucket of an S3-compatible object store. */
+    /**
+     * A bucket of an S3-compatible object store. {@code publicEndpoint} is where
+     * browsers reach the store, for signed addresses of videos; it is the endpoint
+     * unless {@code BOARDCRAFT_S3_PUBLIC_ENDPOINT} names another.
+     */
     public record S3(URI endpoint, String region, String bucket, String accessKey, String secretKey,
-            boolean pathStyle) implements Files {
+            boolean pathStyle, URI publicEndpoint) implements Files {
 
         @Override
         public String toString() {
@@ -195,22 +199,29 @@ public record BoardcraftSettings(URI baseUrl, Optional<Oidc> oidc, Optional<Smtp
                     "must be set as well: the S3 store needs BOARDCRAFT_S3_ENDPOINT, BOARDCRAFT_S3_BUCKET, "
                             + "BOARDCRAFT_S3_ACCESS_KEY and BOARDCRAFT_S3_SECRET_KEY, or none of them");
         }
-        URI endpoint;
-        try {
-            endpoint = new URI(s3.endpoint().strip());
-        }
-        catch (URISyntaxException ex) {
-            throw new InvalidSettingException("BOARDCRAFT_S3_ENDPOINT", "is not a valid address: " + s3.endpoint());
-        }
-        if (!("http".equals(endpoint.getScheme()) || "https".equals(endpoint.getScheme()))
-                || isBlank(endpoint.getHost())) {
-            throw new InvalidSettingException("BOARDCRAFT_S3_ENDPOINT",
-                    "must start with http:// or https:// and name a host, but is: " + s3.endpoint());
-        }
+        URI endpoint = address("BOARDCRAFT_S3_ENDPOINT", s3.endpoint());
+        URI publicEndpoint = isBlank(s3.publicEndpoint()) ? endpoint
+                : address("BOARDCRAFT_S3_PUBLIC_ENDPOINT", s3.publicEndpoint());
         String region = isBlank(s3.region()) ? "us-east-1" : s3.region().strip();
         boolean pathStyle = s3.pathStyle() == null || s3.pathStyle();
         return Optional.of(new S3(endpoint, region, s3.bucket().strip(), s3.accessKey().strip(), s3.secretKey(),
-                pathStyle));
+                pathStyle, publicEndpoint));
+    }
+
+    private static URI address(String setting, String value) {
+        URI address;
+        try {
+            address = new URI(value.strip());
+        }
+        catch (URISyntaxException ex) {
+            throw new InvalidSettingException(setting, "is not a valid address: " + value);
+        }
+        if (!("http".equals(address.getScheme()) || "https".equals(address.getScheme()))
+                || isBlank(address.getHost())) {
+            throw new InvalidSettingException(setting,
+                    "must start with http:// or https:// and name a host, but is: " + value);
+        }
+        return address;
     }
 
     private static Optional<String> optional(String value) {

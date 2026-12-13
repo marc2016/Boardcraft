@@ -58,7 +58,13 @@ import { Toolbar } from './Toolbar'
 import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
 import { useBoardPreview } from './usePreview'
 import { VideoDialog } from './VideoDialog'
-import { pastedVideoLink, placeVideo } from './videos'
+import {
+  pastedVideoLink,
+  placeVideo,
+  placeVideoFile,
+  VideoFileError,
+  videoFiles,
+} from './videos'
 
 /** Whether something takes typed text, where pasting belongs to it. */
 /** Where pasted elements go: where the pointer was last, if that is in view, else the middle of the window. */
@@ -210,12 +216,14 @@ function Screen({
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const shownOnce = useRef(false)
-  const { images, videos } = useAuth()
+  const { images, videos, videoUploadLimit } = useAuth()
   const [uploading, setUploading] = useState(0)
   const canPlaceImages = images && store.canEdit
   // Servers before videos do not say; they have none.
   const videosEnabled = videos === true
   const canPlaceVideos = videosEnabled && store.canEdit
+  // The largest video file that may be uploaded here, or 0.
+  const uploadLimit = canPlaceVideos ? (videoUploadLimit ?? 0) : 0
 
   useEffect(() => {
     store.setVideosEnabled(videosEnabled)
@@ -321,6 +329,26 @@ function Screen({
       .finally(() => setUploading((count) => count - 1))
   }
 
+  /** Uploads video files and puts them on the board at `center`, or says why not. */
+  function putVideoFiles(files: readonly File[], center = viewCenter(store)) {
+    for (const file of files) {
+      setUploading((count) => count + 1)
+      placeVideoFile(store, boardId, file, uploadLimit, {
+        center,
+        images: canPlaceImages,
+      })
+        .then(() => setFailure(null))
+        .catch((error: unknown) =>
+          setFailure(
+            error instanceof VideoFileError
+              ? error.message
+              : describeError(error),
+          ),
+        )
+        .finally(() => setUploading((count) => count - 1))
+    }
+  }
+
   // An image in the clipboard goes onto the board, unless a text is being typed; so does a link to a video.
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
@@ -408,13 +436,28 @@ function Screen({
   }, [store, boardId])
 
   function onDragOver(event: DragEvent) {
-    if (canPlaceImages && event.dataTransfer.types.includes('Files')) {
+    if (
+      (canPlaceImages || uploadLimit > 0) &&
+      event.dataTransfer.types.includes('Files')
+    ) {
       event.preventDefault()
       event.dataTransfer.dropEffect = 'copy'
     }
   }
 
   function onDrop(event: DragEvent) {
+    const videos = uploadLimit > 0 ? videoFiles(event.dataTransfer.files) : []
+    if (videos.length > 0) {
+      event.preventDefault()
+      const surface = event.currentTarget.getBoundingClientRect()
+      putVideoFiles(
+        videos,
+        store.toBoard({
+          x: event.clientX - surface.left,
+          y: event.clientY - surface.top,
+        }),
+      )
+    }
     if (!canPlaceImages) {
       return
     }
@@ -594,6 +637,13 @@ function Screen({
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onPlace={(url) => placeVideo(store, boardId, url)}
+          uploadLimit={uploadLimit}
+          onPlaceFile={(file, onProgress) =>
+            placeVideoFile(store, boardId, file, uploadLimit, {
+              images: canPlaceImages,
+              onProgress,
+            })
+          }
         />
       )}
       {dialog?.kind === 'settings' && (

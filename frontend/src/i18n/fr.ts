@@ -190,6 +190,19 @@ export const messages: Messages = {
       not_a_video: 'Seules les vidéos YouTube et Vimeo peuvent être affichées.',
       video_unavailable: 'Cette vidéo n’est pas publique.',
       videos_off: 'Les vidéos sont désactivées sur cette instance.',
+      video_too_large:
+        'La vidéo dépasse la taille autorisée par cette instance.',
+      unsupported_video:
+        'Seules les vidéos MP4 et WebM peuvent être placées sur un tableau.',
+      video_uploads_off: 'Cette instance n’accepte pas de fichiers vidéo.',
+      video_not_stored:
+        'La vidéo n’a pas pu être enregistrée. Réessaie plus tard.',
+      video_not_received: 'La vidéo n’est pas arrivée en entier. Réessaie.',
+      board_file_video_too_large:
+        'Une vidéo du fichier dépasse la taille autorisée par cette instance.',
+      invalid_video_limit:
+        'Le plus grand fichier vidéo doit être compris entre 0 et 2000 Mo.',
+      too_many_videos: 'Au plus 20 vidéos peuvent être collées à la fois.',
       invalid_language: 'Cette langue n’est pas proposée.',
     },
   },
@@ -503,6 +516,9 @@ export const messages: Messages = {
       description: 'Des vidéos de YouTube et Vimeo sur les tableaux.',
       allow: 'Autoriser les vidéos',
       hint: 'Les éditeurs peuvent placer des vidéos de YouTube et Vimeo sur les tableaux. Rien n’est chargé depuis ces sites avant que quelqu’un lance une vidéo. Quand c’est désactivé, les vidéos n’affichent que leur image d’aperçu.',
+      uploadLimit: 'Plus grand fichier vidéo (Mo)',
+      uploadHint: (max: number) =>
+        `Les éditeurs peuvent importer leurs propres vidéos MP4 et WebM jusqu’à cette taille, de 0 à ${max} Mo. 0 désactive l’import ; les liens vers YouTube et Vimeo continuent de fonctionner.`,
     },
     history: {
       title: 'Historique des tableaux',
@@ -658,6 +674,8 @@ export const messages: Messages = {
         on ? 'a activé les assistants' : 'a désactivé les assistants',
       noteSize: (size) =>
         `a fixé la taille des nouvelles notes adhésives à ${size}`,
+      videoUploadMb: (megabytes: string) =>
+        `a fixé le plus grand fichier vidéo à ${megabytes} Mo`,
       changed: (key) => `a modifié ${key}`,
       created: (target: string) => `a créé ${target}`,
       invited: (target: string) => `a créé ${target} et envoyé une invitation`,
@@ -1358,6 +1376,21 @@ export const messages: Messages = {
         'Colle un lien vers une vidéo sur YouTube ou Vimeo. Rien n’est chargé depuis là-bas tant que personne ne la lit.',
       link: 'Lien',
       add: 'Ajouter la vidéo',
+      fileSource: 'fichier vidéo',
+      dialogDescriptionWithFiles:
+        'Colle un lien vers une vidéo YouTube ou Vimeo, ou importe ton propre fichier MP4 ou WebM.',
+      orFile: 'Ou importe un fichier vidéo',
+      chooseFile: 'Fichier vidéo',
+      fileHint: (megabytes: number) =>
+        `MP4 ou WebM, ${megabytes} Mo au plus. Une image fixe de la vidéo devient son aperçu.`,
+      upload: 'Importer la vidéo',
+      uploading: (percent: number) => `Import en cours … ${percent} %`,
+      uploadProgress: 'Progression de l’import',
+      tooLarge: (megabytes: number) => `La vidéo dépasse ${megabytes} Mo.`,
+      notPlayable:
+        'Ce navigateur ne peut pas lire ce fichier. Seules les vidéos MP4 et WebM sont acceptées.',
+      cannotPlayHere: 'Cette vidéo ne peut pas être lue ici.',
+      dropHint: 'Dépose un fichier vidéo pour l’importer',
     },
     pdf: {
       title: 'Exporter en PDF',

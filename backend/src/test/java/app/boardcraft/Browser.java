@@ -89,9 +89,9 @@ final class Browser {
     }
 
     /** The body of an answer as bytes, and its status and type. */
-    HttpResponse<byte[]> getBytes(String path) {
+    HttpResponse<byte[]> getBytes(String path, String... headers) {
         try {
-            return this.client.send(request(path).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            return this.client.send(request(path, headers).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
         }
         catch (IOException ex) {
             throw new UncheckedIOException(ex);

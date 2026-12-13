@@ -35,7 +35,7 @@ import {
   STROKE_WIDTH,
   TEXT_COLOR,
   VIDEO_FRAME,
-  VIDEO_PROVIDER_NAMES,
+  videoSourceName,
   dashOf,
   fillOpacityOf,
   headOf,
@@ -550,7 +550,7 @@ function VideoBody({
           fontSize={13}
           fill="#d1d5db"
         >
-          {VIDEO_PROVIDER_NAMES[provider]}
+          {videoSourceName(provider)}
         </text>
       )}
       <svg x={x} y={y} width={w} height={frame} overflow="hidden">
@@ -564,7 +564,7 @@ function VideoBody({
           fontWeight={600}
           fill="#f9fafb"
         >
-          {title.trim() === '' ? VIDEO_PROVIDER_NAMES[provider] : title}
+          {title.trim() === '' ? videoSourceName(provider) : title}
         </text>
       </svg>
       <g data-slot="video-play">

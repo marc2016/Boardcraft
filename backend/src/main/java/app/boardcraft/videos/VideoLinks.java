@@ -21,6 +21,9 @@ public final class VideoLinks {
 
     public static final Set<String> PROVIDERS = Set.of(YOUTUBE, VIMEO);
 
+    /** The provider of a video file uploaded for the board (#120); its id names the file. */
+    public static final String FILE = "file";
+
     /** The latest start time in a video, in seconds. */
     public static final int MAX_START = 86_400;
 
