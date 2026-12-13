@@ -787,6 +787,8 @@ export const messages: Messages = {
         'As pastas são a tua própria organização. Os outros membros não veem onde guardas um quadro.',
       folder: 'Pasta',
       noFolder: 'Sem pasta',
+      shared:
+        'É movido para todas as pessoas com quem a pasta está partilhada.',
       noFolders:
         'Ainda não tens pastas. Cria uma com «Nova pasta» na vista geral.',
       submit: 'Mover',

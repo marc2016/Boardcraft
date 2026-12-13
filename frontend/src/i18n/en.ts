@@ -786,6 +786,7 @@ export const en = {
         'Folders are your own order. Other members do not see where you file a board.',
       folder: 'Folder',
       noFolder: 'No folder',
+      shared: 'It moves for everybody the folder is shared with.',
       noFolders:
         'You have no folders yet. Create one with “New folder” in the overview.',
       submit: 'Move',

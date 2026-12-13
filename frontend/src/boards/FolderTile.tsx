@@ -48,8 +48,11 @@ export function FolderTile({
   const drop = useBoardDrop(folder)
   const foreign = Boolean(folder.owner)
   const sharedWith = folder.sharedWith ?? 0
-  // Of a folder shared with the person, the one at their top level is the one they can leave.
-  const withMenu = !foreign || folder.parentId === null
+  // Of a folder shared with the person, the one at their top level is the one they can leave;
+  // an editor renames and moves the folders inside it.
+  const leaves = foreign && folder.parentId === null
+  const organisesInside = foreign && !leaves && folder.role === 'editor'
+  const withMenu = !foreign || leaves || organisesInside
 
   return (
     <li
@@ -98,14 +101,15 @@ export function FolderTile({
             <Icon path={mdiDotsHorizontal} className="size-5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {foreign ? (
+            {leaves && (
               <DropdownMenuItem
                 onSelect={() => onAction('leave', trigger.current)}
               >
                 <Icon path={mdiExitToApp} />
                 {t.boards.folder.leave}
               </DropdownMenuItem>
-            ) : (
+            )}
+            {(!foreign || organisesInside) && (
               <>
                 <DropdownMenuItem
                   onSelect={() => onAction('rename', trigger.current)}
@@ -119,6 +123,10 @@ export function FolderTile({
                   <Icon path={mdiFolderMoveOutline} />
                   {t.boards.menu.move}
                 </DropdownMenuItem>
+              </>
+            )}
+            {!foreign && (
+              <>
                 <DropdownMenuItem
                   onSelect={() => onAction('share', trigger.current)}
                 >

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { foldersIn, pathName, pathTo, withInside } from './folders'
+import { foldersIn, organises, pathName, pathTo, withInside } from './folders'
 
 const folders = [
   { id: 'c', name: 'Clients', parentId: null },
@@ -31,5 +31,20 @@ describe('folders inside folders', () => {
   it('finds every folder inside one', () => {
     expect([...withInside(folders, 'c')].sort()).toEqual(['a', 'c', 'o'])
     expect([...withInside(folders, 'p')]).toEqual(['p'])
+  })
+})
+
+describe('organises', () => {
+  const grace = { id: 'u-grace', name: 'Grace Hopper' }
+
+  it('is true for the top level and own folders', () => {
+    expect(organises(null)).toBe(true)
+    expect(organises({ owner: null })).toBe(true)
+  })
+
+  it('is true for a shared folder only as an editor', () => {
+    expect(organises({ owner: grace, role: 'editor' })).toBe(true)
+    expect(organises({ owner: grace, role: 'viewer' })).toBe(false)
+    expect(organises({ owner: grace })).toBe(false)
   })
 })

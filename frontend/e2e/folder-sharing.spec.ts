@@ -76,7 +76,9 @@ test.describe('shared folders', () => {
 
     await workshops.getByRole('link').click()
     await expect(page.getByRole('heading', { name: 'Workshops' })).toBeVisible()
-    await expect(page.getByText('Shared by Grace Hopper')).toBeVisible()
+    await expect(
+      page.locator('header').getByText('Shared by Grace Hopper'),
+    ).toBeVisible()
     await expect(page.getByRole('button', { name: 'New board' })).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'New folder' })).toHaveCount(
       0,
@@ -107,3 +109,35 @@ test.describe('shared folders', () => {
 })
 
 test.use({ boards: 'shared-folder' })
+
+test.describe('a folder shared with the person as an editor', () => {
+  test.use({ boards: 'editable-shared-folder' })
+
+  test('takes new boards and folders, and its boards and folders move inside it', async ({
+    page,
+  }) => {
+    await page.goto('/folders/f-workshops')
+    await expect(page.getByRole('heading', { name: 'Workshops' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New board' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'New folder' })).toBeVisible()
+
+    // A folder inside is renamed and moved; the shared folder itself is only left.
+    await menuOf(page, 'folder Day one').click()
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'Rename',
+      'Move to folder',
+    ])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menu')).toHaveCount(0)
+
+    // The board moves between the folders of the owner, never to the top level.
+    await menuOf(page, 'Kickoff').click()
+    await page.getByRole('menuitem', { name: 'Move to folder' }).click()
+    const move = page.getByRole('dialog', { name: 'Move “Kickoff”' })
+    await expect(move.getByRole('radio')).toHaveCount(2)
+    await move.getByRole('radio', { name: 'Workshops / Day one' }).check()
+    await move.getByRole('button', { name: 'Move' }).click()
+    await expect(move).toHaveCount(0)
+    await expect(boardTile(page, 'Kickoff')).toHaveCount(0)
+  })
+})

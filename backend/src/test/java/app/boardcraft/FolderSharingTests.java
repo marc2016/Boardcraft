@@ -126,13 +126,9 @@ class FolderSharingTests extends IntegrationTest {
         assertThat(grace.delete("/api/boards/" + roadmap + "/members/" + graceId).code())
             .isEqualTo("managed_by_folder");
         assertThat(file(grace, roadmap, own).code()).isEqualTo("managed_by_folder");
-        // The shared folder is the owner's: nobody else organises it.
-        assertThat(grace.patch("/api/folders/" + clients, Map.of("name", "Taken")).status()).isEqualTo(404);
+        // The shared folder itself stays the owner's to rename and delete.
+        assertThat(grace.patch("/api/folders/" + clients, Map.of("name", "Taken")).status()).isEqualTo(403);
         assertThat(grace.delete("/api/folders/" + clients).status()).isEqualTo(404);
-        Map<String, Object> sneaked = new HashMap<>();
-        sneaked.put("name", "Sneaked in");
-        sneaked.put("folderId", clients);
-        assertThat(grace.post("/api/boards", sneaked).status()).isEqualTo(404);
         assertThat(share(grace, clients, "ada@example.com", "viewer").status()).isEqualTo(403);
         assertThat(grace.get("/api/folders/" + clients + "/members").<List<String>>read("$[*].role"))
             .containsExactly("owner", "editor");
