@@ -2,6 +2,10 @@ import { ada, expect, test } from './fixtures'
 
 /** Answers the session with Ada in German, on an instance that offers the import from Miro. */
 async function miroOffered(page: import('@playwright/test').Page) {
+  // Hidden for now (#282) unless the device asks for it.
+  await page.addInitScript(() =>
+    localStorage.setItem('boardcraft.miro.shown', 'on'),
+  )
   await page.route('**/api/session', (route) =>
     route.fulfill({
       json: {

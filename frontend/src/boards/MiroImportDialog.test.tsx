@@ -6,7 +6,7 @@ import type { MiroImport } from '@/lib/api'
 import { renderAppAt } from '@/test/render'
 import { ADA, server } from '@/test/server'
 
-import { MIRO_LINK_KEY } from './miroImport'
+import { MIRO_IMPORT_SHOWN_KEY, MIRO_LINK_KEY } from './miroImport'
 
 const LINK = 'https://miro.com/app/board/uXjVWorkshop=/'
 
@@ -36,12 +36,23 @@ async function openDialog() {
 describe('importing a board from Miro', () => {
   beforeEach(() => {
     sessionStorage.clear()
+    localStorage.setItem(MIRO_IMPORT_SHOWN_KEY, 'on')
     server.signedIn(ADA, { miroImport: true })
     server.on('GET', '/api/miro', {
       enabled: true,
       oauth: false,
       connected: false,
     })
+  })
+
+  it('is hidden for now, even where the server allows it', async () => {
+    localStorage.removeItem(MIRO_IMPORT_SHOWN_KEY)
+    await renderAppAt('/')
+    await screen.findByRole('button', { name: 'Import board' })
+
+    expect(
+      screen.queryByRole('button', { name: 'Import from Miro' }),
+    ).not.toBeInTheDocument()
   })
 
   it('is offered only where the server allows it', async () => {

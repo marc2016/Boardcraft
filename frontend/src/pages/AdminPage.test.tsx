@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AccountRow } from '@/lib/api'
+import { MIRO_IMPORT_SHOWN_KEY } from '@/boards/miroImport'
 import { renderAppAt } from '@/test/render'
 import { ADA, GRACE, refusal, server, type Call } from '@/test/server'
 
@@ -394,7 +395,17 @@ describe('administration page', () => {
     })
   })
 
+  it('hides the switch for the import from Miro for now', async () => {
+    await renderAppAt('/admin')
+    await screen.findByRole('switch', { name: 'Open registration' })
+
+    expect(
+      screen.queryByRole('switch', { name: 'Allow importing from Miro' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('switches the import from Miro off and says whether Miro can be connected', async () => {
+    localStorage.setItem(MIRO_IMPORT_SHOWN_KEY, 'on')
     server.on('GET', '/api/admin/settings', {
       registrationOpen: true,
       miroImport: true,

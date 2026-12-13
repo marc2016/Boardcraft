@@ -16,7 +16,11 @@ import { BoardTile } from '@/boards/BoardTile'
 import { ConfirmDialog } from '@/boards/ConfirmDialog'
 import { FolderTile, type FolderAction } from '@/boards/FolderTile'
 import { MiroImportDialog } from '@/boards/MiroImportDialog'
-import { useMiroImport, type MiroOutcome } from '@/boards/miroImport'
+import {
+  miroImportShown,
+  useMiroImport,
+  type MiroOutcome,
+} from '@/boards/miroImport'
 import { MoveDialog } from '@/boards/MoveDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import { ShareFolderDialog } from '@/boards/ShareFolderDialog'
@@ -254,7 +258,7 @@ export default function OverviewPage({ view }: { view: View }) {
               <Icon path={mdiTrayArrowUp} />
               {t.overview.importBoard}
             </Button>
-            {miroImport === true && (
+            {miroImport === true && miroImportShown() && (
               <Button
                 variant="outline"
                 onClick={(event) =>

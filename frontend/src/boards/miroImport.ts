@@ -5,6 +5,22 @@ import { fetchMiroImport, startMiroImport, type MiroImport } from '@/lib/api'
 /** Where the link waits while the person is in Miro to allow access. */
 export const MIRO_LINK_KEY = 'boardcraft.miro.link'
 
+/**
+ * The import from Miro is hidden for now (#282): connecting Miro does not work
+ * yet. Its button and its admin switch show only on a device where this key
+ * holds `on`, so that it can be tried and tested; the server part stays.
+ */
+export const MIRO_IMPORT_SHOWN_KEY = 'boardcraft.miro.shown'
+
+/** Whether this device shows the import from Miro at all, see {@link MIRO_IMPORT_SHOWN_KEY}. */
+export function miroImportShown() {
+  try {
+    return localStorage.getItem(MIRO_IMPORT_SHOWN_KEY) === 'on'
+  } catch {
+    return false
+  }
+}
+
 /** How often a running import is asked about, in milliseconds. */
 const POLL = 1000
 
