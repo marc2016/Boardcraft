@@ -853,6 +853,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Dwa rzędy',
+      twoColumns: 'Dwie kolumny',
+    },
+  },
   live: {
     button: 'Wyślij reakcję',
     row: 'Reakcje dla wszystkich na tablicy',

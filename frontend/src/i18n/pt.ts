@@ -824,6 +824,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Os quadros e as pastas lá dentro são mantidos e passam para «${target}».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Duas filas',
+      twoColumns: 'Duas colunas',
+    },
+  },
   live: {
     button: 'Enviar uma reação',
     row: 'Reações para todos no quadro',

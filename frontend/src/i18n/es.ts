@@ -831,6 +831,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Los tableros y carpetas que contiene se conservan y pasan a «${target}».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Dos filas',
+      twoColumns: 'Dos columnas',
+    },
+  },
   live: {
     button: 'Enviar una reacción',
     row: 'Reacciones para todos en el tablero',
