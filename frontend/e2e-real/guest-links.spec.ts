@@ -33,6 +33,30 @@ const notes = (page: Page) => page.locator('[data-element][data-type="note"]')
 test('a guest without an account joins through a link, edits live and is taken off when it is revoked', async ({
   browser,
 }) => {
+  // An administrator switches guest links on: the account the smoke test made first, or the first
+  // account of a fresh instance, which administers it.
+  const admin = await (await browser.newContext()).newPage()
+  await admin.goto('/')
+  await admin.request.get('/api/session')
+  const credentials = {
+    email: process.env.BOARDCRAFT_REAL_ADMIN_EMAIL ?? 'smoke@example.com',
+    password:
+      process.env.BOARDCRAFT_REAL_ADMIN_PASSWORD ?? 'correct horse battery',
+  }
+  const signIn = await admin.request.post('/api/auth/sign-in', {
+    headers: { 'X-XSRF-TOKEN': await csrf(admin) },
+    data: credentials,
+  })
+  if (!signIn.ok()) {
+    await call(admin, 'POST', '/api/auth/register', {
+      ...credentials,
+      name: 'Smoke Test',
+    })
+  }
+  // Signing in renews the CSRF token; the next answer carries the new one.
+  await admin.request.get('/api/session')
+  await call(admin, 'PUT', '/api/admin/settings', { guestLinks: true })
+
   const owner = await (
     await browser.newContext({ viewport: { width: 1440, height: 900 } })
   ).newPage()
@@ -43,10 +67,7 @@ test('a guest without an account joins through a link, edits live and is taken o
     email: `ada-${RUN}@example.com`,
     password: 'correct horse battery staple',
   })
-  // Signing in renews the CSRF token; the next answer carries the new one.
   await owner.request.get('/api/session')
-  // The first account of a fresh instance administers it.
-  await call(owner, 'PUT', '/api/admin/settings', { guestLinks: true })
   const board = await call(owner, 'POST', '/api/boards', {
     name: `Guest board ${RUN}`,
   })
