@@ -444,6 +444,20 @@ h1 {
   overflow: hidden;
 }
 
+/* ---- Film ----------------------------------------------------------------- */
+
+.film {
+  overflow: hidden;
+}
+
+.film video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: #eef1f5;
+}
+
 /* ---- In motion ------------------------------------------------------------ */
 
 .clips {

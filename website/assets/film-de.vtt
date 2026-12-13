@@ -1,0 +1,130 @@
+WEBVTT
+
+00:00:01.500 --> 00:00:05.852
+Das ist Boardcraft: das Whiteboard, das dein Team selbst betreibt.
+
+00:00:05.852 --> 00:00:10.469
+Eine unendliche Fläche für Workshops, Retros und Planung, in Echtzeit,
+
+00:00:10.469 --> 00:00:11.722
+für alle gemeinsam.
+
+00:00:12.920 --> 00:00:16.803
+Alle sehen alles sofort: die Zeiger der anderen,
+
+00:00:16.803 --> 00:00:20.442
+jeden getippten Buchstaben und jede Reaktion.
+
+00:00:20.442 --> 00:00:25.862
+Live-Reaktionen steigen auf jedem Bildschirm auf, wie im Videocall.
+
+00:00:27.060 --> 00:00:30.649
+Reiß Haftnotizen einfach vom Block ab und schreib los.
+
+00:00:30.649 --> 00:00:35.302
+Leg eine Haftnotiz auf eine andere, und schon bilden sie einen Stapel.
+
+00:00:38.600 --> 00:00:42.322
+Zeichne Formen und verbinde sie mit Pfeilen, die mitwandern,
+
+00:00:42.322 --> 00:00:43.935
+wenn du etwas verschiebst.
+
+00:00:43.935 --> 00:00:48.712
+Mit dem Stift skizzierst du frei, mit dem Apple Pencil sogar mit Druckstärke.
+
+00:00:52.410 --> 00:00:57.443
+Emoji und über siebentausend Icons findest du mit Wörtern deiner Sprache.
+
+00:00:57.443 --> 00:01:01.512
+Boardcraft spricht acht Sprachen, von Deutsch bis Polnisch.
+
+00:01:05.210 --> 00:01:09.417
+Mindmaps baust du ganz mit der Tastatur: Tab für ein Unterthema,
+
+00:01:09.417 --> 00:01:10.864
+Enter für das nächste.
+
+00:01:10.864 --> 00:01:13.888
+Die Karte ordnet sich in alle vier Richtungen,
+
+00:01:13.888 --> 00:01:16.452
+und Markierungen zeigen Pro und Contra.
+
+00:01:20.150 --> 00:01:25.097
+Tabellen sortieren deine Haftnotizen von selbst: Zieh eine Notiz in eine Spalte,
+
+00:01:25.097 --> 00:01:27.942
+sie reiht sich ein, und jede Spalte zählt mit.
+
+00:01:30.890 --> 00:01:35.038
+Für Moderatorinnen und Moderatoren gibt es Timer für das ganze Board,
+
+00:01:35.038 --> 00:01:39.668
+einen Parkplatz, auf dem alle zeigen, dass sie fertig sind, und To-do-Listen,
+
+00:01:39.668 --> 00:01:41.652
+die mehrere gleichzeitig abhaken.
+
+00:01:42.850 --> 00:01:44.439
+Du willst allen etwas zeigen?
+
+00:01:44.439 --> 00:01:48.002
+Ein Klick, und wer es nicht im Blick hat, springt direkt dorthin.
+
+00:01:49.390 --> 00:01:51.500
+Und zum Reden gibt es den Chat.
+
+00:01:51.500 --> 00:01:56.062
+Er gleitet seitlich herein, für alle auf dem Board, auch für Gäste.
+
+00:01:59.760 --> 00:02:00.921
+Gäste ohne Konto?
+
+00:02:00.921 --> 00:02:03.790
+Öffne den Notiz-Eingang, zeig den QR-Code,
+
+00:02:03.790 --> 00:02:07.752
+und jeder schickt Haftnotizen direkt vom Handy aufs Board.
+
+00:02:08.950 --> 00:02:14.132
+Kommentare an jedem Element und schnelle Reaktionen halten jede Diskussion genau
+
+00:02:14.132 --> 00:02:15.622
+dort, wo sie hingehört.
+
+00:02:16.820 --> 00:02:20.775
+Die Zeitmaschine spielt jedes Board Schritt für Schritt ab, zeigt,
+
+00:02:20.775 --> 00:02:24.132
+wer was getan hat, und holt jeden früheren Stand zurück.
+
+00:02:27.560 --> 00:02:32.412
+In der Übersicht ordnest du Boards in Ordnern, teilst ganze Ordner mit deinem Team,
+
+00:02:32.412 --> 00:02:36.212
+lädst Leute per Link ein und holst sogar Boards aus Miro herüber.
+
+00:02:37.410 --> 00:02:43.159
+Mit dem eingebauten MCP-Server lesen und bearbeiten KI-Assistenten wie Claude deine
+
+00:02:43.159 --> 00:02:45.722
+Boards, immer nur mit deinen Rechten.
+
+00:02:46.920 --> 00:02:49.861
+Hell oder dunkel, deine eigene Werkzeugleiste,
+
+00:02:49.861 --> 00:02:53.952
+und alles funktioniert auch mit dem Finger auf Handy und Tablet.
+
+00:02:55.150 --> 00:03:00.328
+Boardcraft läuft in zwei kleinen Containern neben einer PostgreSQL-Datenbank,
+
+00:03:00.328 --> 00:03:02.076
+auf deinem eigenen Server.
+
+00:03:02.076 --> 00:03:04.093
+Open Source, unter MIT-Lizenz.
+
+00:03:04.093 --> 00:03:05.102
+Probier es aus!
