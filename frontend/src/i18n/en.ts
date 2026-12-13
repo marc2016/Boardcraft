@@ -190,6 +190,13 @@ export const en = {
       video_uploads_off: 'This instance takes no video files.',
       video_not_stored: 'The video could not be stored. Try again later.',
       video_not_received: 'The video did not arrive completely. Try again.',
+      invalid_board_file: 'The file is not a valid Boardcraft board file.',
+      board_file_too_large: 'The file is too large to import.',
+      board_file_too_new:
+        'The file comes from a newer version of Boardcraft. Update this instance to import it.',
+      board_file_not_read: 'The file could not be read. Try again later.',
+      miro_backup_file:
+        'Miro encrypts its backup files (.rtb), so they cannot be imported. Import the board by its link with “Import from Miro” instead.',
       board_file_video_too_large:
         'A video in the file is larger than this instance allows.',
       invalid_video_limit: 'The largest video file must be from 0 to 2000 MB.',
