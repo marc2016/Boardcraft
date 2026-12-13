@@ -657,3 +657,41 @@
     cursor: move;
   }
 }
+
+/* Live reactions rise along the right edge and fade out; with reduced motion they only fade. */
+@keyframes live-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(-24px) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-240px) scale(1);
+  }
+}
+
+@keyframes live-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+}
+
+[data-live-reaction] {
+  animation: live-rise var(--live-duration, 3200ms) ease-out forwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: live-fade;
+  }
+}

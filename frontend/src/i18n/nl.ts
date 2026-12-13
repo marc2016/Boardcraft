@@ -851,4 +851,10 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
   },
+  live: {
+    button: 'Reactie sturen',
+    row: 'Reacties voor iedereen op het bord',
+    you: 'Jij',
+    names: ['Duim omhoog', 'Hart', 'Applaus', 'Lachen', 'Verrast', 'Feest'],
+  },
 }
