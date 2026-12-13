@@ -1,4 +1,9 @@
-import { mdiHelpBoxOutline, mdiImageOutline, mdiParking } from '@mdi/js'
+import {
+  mdiHelpBoxOutline,
+  mdiImageOutline,
+  mdiParking,
+  mdiPlus,
+} from '@mdi/js'
 import { memo, useState, type ReactNode } from 'react'
 
 import {
@@ -25,7 +30,6 @@ import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
   INK_COLORS,
-  NOTE_BACK_COLORS,
   NOTE_COLORS,
   SHAPE_COLORS,
   STROKE_WIDTH,
@@ -53,7 +57,7 @@ import {
   type VideoElement,
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
-import { foldSize, noteFlap, notePaper } from './note'
+import { notePaper, noteRadius } from './note'
 import {
   bayBox,
   labelBox,
@@ -63,7 +67,7 @@ import {
   signBox,
 } from './parking'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
-import { stripHeight } from './pads'
+import { PAD_SHEET_EDGE, stripHeight } from './pads'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -298,44 +302,18 @@ function Box({
   switch (element.type) {
     case 'note': {
       const { x, y, w, h, color } = element.data
-      const fold = foldSize(w, h)
       return (
         <>
-          {/* The shadow's cut lies inside the paper's, so none shows along the fold. */}
           <path
             className="note-shadow"
-            d={notePaper(x + 1, y + 3, w - 2, h, fold + 3)}
+            d={notePaper(x + 1, y + 3, w - 2, h)}
             fill="rgb(17 24 39 / 0.14)"
           />
           <path
-            d={notePaper(x, y, w, h, fold)}
+            d={notePaper(x, y, w, h)}
             fill={NOTE_COLORS[color]}
             className="note-paper"
           />
-          {/*
-           * The folded corner, flat and lifted. Both are drawn at their place
-           * and only their opacity changes, so that the corner keeps up with
-           * a moving note in every browser. Pictures carry no styles and show
-           * it flat.
-           */}
-          <g className="note-fold">
-            <g className="note-fold-flat">
-              <NoteFlap
-                note={element}
-                fold={fold}
-                reach={1}
-                shadows={[1.35, 1.15]}
-              />
-            </g>
-            <g className="note-fold-lifted" opacity={0}>
-              <NoteFlap
-                note={element}
-                fold={fold}
-                reach={0.4}
-                shadows={[1.8, 1.4]}
-              />
-            </g>
-          </g>
           {layout && <Lines layout={layout} centered color={TEXT_COLOR} />}
           {element.data.guest !== undefined && !hideText && (
             <GuestName
@@ -513,41 +491,6 @@ function ImageBody({
           onError={() => setFailed(href)}
         />
       )}
-    </>
-  )
-}
-
-/**
- * A folded corner: two soft layers of shadow that reach onto the paper, and the
- * back of the paper above them. `reach` and `shadows` are as in `noteFlap`.
- */
-function NoteFlap({
-  note,
-  fold,
-  reach,
-  shadows,
-}: {
-  note: NoteElement
-  fold: number
-  reach: number
-  shadows: readonly number[]
-}) {
-  const { x, y, w, h, color } = note.data
-  return (
-    <>
-      {shadows.map((shadow) => (
-        <path
-          key={shadow}
-          className="note-fold-shadow"
-          d={noteFlap(x, y, w, h, fold, shadow)}
-          fill="rgb(17 24 39 / 0.07)"
-        />
-      ))}
-      <path
-        className="note-fold-back"
-        d={noteFlap(x, y, w, h, fold, reach)}
-        fill={NOTE_BACK_COLORS[color]}
-      />
     </>
   )
 }
@@ -978,10 +921,7 @@ export function NoteInk({
   return (
     <g data-ink={note.id}>
       <clipPath id={id}>
-        <path
-          d={notePaper(x, y, w, h, foldSize(w, h))}
-          transform={turnOf(note)}
-        />
+        <path d={notePaper(x, y, w, h)} transform={turnOf(note)} />
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
@@ -1220,65 +1160,82 @@ function StackCount({ note, count }: { note: NoteElement; count: number }) {
 }
 
 /**
- * A note pad: the top sheet in the note colour with two sheet edges below it,
- * down and to the right as on a stack, and the glued strip across its top in
- * the colour of a note's back. A dashed line marks where a sheet tears off.
+ * A note pad: the top sheet in the note colour, rounded as a note is, with the
+ * edges of two more sheets below it, and the glued strip across its top in
+ * a shade darker, with a grip in its middle. A dotted line marks where a sheet
+ * tears off, and a faint plus on the sheet says that a note can be taken.
  */
 function PadBody({ element }: { element: PadElement }) {
   const { x, y, w, h, color } = element.data
   const strip = stripHeight(element)
-  const edge = { stroke: 'rgb(17 24 39 / 0.18)', strokeWidth: 1 }
+  const r = noteRadius(w, h)
+  const grip = Math.min(strip / 2, 3)
+  // A plus in the middle of the sheet says that a note can be taken from it.
+  const hint = Math.min(32, (h - strip) / 3, w / 3)
   return (
     <>
-      <rect
+      <path
         className="note-shadow"
-        x={x + 1}
-        y={y + 3}
-        width={w + 2 * STACK_EDGE - 2}
-        height={h + 2 * STACK_EDGE}
-        rx={2}
+        d={notePaper(x + 1, y + 3, w - 2, h + 2 * PAD_SHEET_EDGE)}
         fill="rgb(17 24 39 / 0.14)"
       />
       {[2, 1].map((depth) => (
-        <rect
-          key={depth}
-          x={x + depth * STACK_EDGE}
-          y={y + depth * STACK_EDGE}
-          width={w}
-          height={h}
-          rx={2}
-          fill={NOTE_COLORS[color]}
-          {...edge}
-        />
+        <g key={depth} data-pad-sheet={depth}>
+          <path
+            d={notePaper(x, y + depth * PAD_SHEET_EDGE, w, h)}
+            fill={NOTE_COLORS[color]}
+          />
+          <path
+            d={notePaper(x, y + depth * PAD_SHEET_EDGE, w, h)}
+            fill={`rgb(17 24 39 / ${0.06 * depth})`}
+          />
+        </g>
       ))}
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={h}
-        rx={2}
+      <path
+        d={notePaper(x, y, w, h)}
         fill={NOTE_COLORS[color]}
         className="note-paper"
-        {...edge}
       />
-      <rect
-        x={x}
-        y={y}
-        width={w}
-        height={strip}
-        rx={2}
-        fill={NOTE_BACK_COLORS[color]}
+      <path
+        d={`M${x} ${y + strip} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + strip} Z`}
+        fill={NOTE_COLORS[color]}
         data-pad-strip=""
       />
-      <line
-        x1={x + 4}
-        y1={y + strip}
-        x2={x + w - 4}
-        y2={y + strip}
-        stroke="rgb(17 24 39 / 0.3)"
-        strokeWidth={1}
-        strokeDasharray="4 3"
+      <path
+        d={`M${x} ${y + strip} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + strip} Z`}
+        fill="rgb(17 24 39 / 0.07)"
       />
+      <g data-pad-grip="" fill="rgb(17 24 39 / 0.28)">
+        {[-1, 0, 1].map((step) => (
+          <circle
+            key={step}
+            cx={x + w / 2 + step * grip * 3}
+            cy={y + strip / 2}
+            r={grip / 2}
+          />
+        ))}
+      </g>
+      <line
+        x1={x + r}
+        y1={y + strip}
+        x2={x + w - r}
+        y2={y + strip}
+        stroke="rgb(17 24 39 / 0.22)"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+        strokeDasharray="0 5"
+      />
+      <svg
+        data-pad-hint=""
+        x={x + w / 2 - hint / 2}
+        y={y + strip + (h - strip) / 2 - hint / 2}
+        width={hint}
+        height={hint}
+        viewBox="0 0 24 24"
+        aria-hidden="true"
+      >
+        <path d={mdiPlus} fill="rgb(17 24 39 / 0.2)" />
+      </svg>
     </>
   )
 }

@@ -37,7 +37,11 @@ import { forgetIconIndex } from './iconSearch'
 import type { BoardElement, LineElement, PenElement } from './model'
 import { SNAP_ELEMENTS_KEY, SNAP_GRID_KEY } from './snapping'
 import { todoLayout } from './todo'
-import { CRAMPED_VIEWPORT, TOOLBAR_EDGE_KEY } from './toolbarEdge'
+import {
+  CRAMPED_VIEWPORT,
+  TOOLBAR_DOUBLE_KEY,
+  TOOLBAR_EDGE_KEY,
+} from './toolbarEdge'
 
 // The window of the tests is 1024 by 768. A board is opened with everything on
 // it in the middle: one note of 100 by 100 at the origin lies around (512, 384),
@@ -143,6 +147,7 @@ describe('the board screen', () => {
       'Mind map',
       'Image',
       'Video',
+      'Two rows',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
     const history = screen.getByRole('toolbar', { name: 'History and zoom' })
@@ -236,7 +241,8 @@ describe('the board screen', () => {
     await openBoard()
 
     const tools = screen.getByRole('toolbar', { name: 'Tools' })
-    expect(within(tools).getAllByRole('button')).toHaveLength(8)
+    // Seven tools, "More tools" and the switch for two rows.
+    expect(within(tools).getAllByRole('button')).toHaveLength(9)
     await userEvent.click(
       within(tools).getByRole('button', { name: 'More tools' }),
     )
@@ -244,6 +250,45 @@ describe('the board screen', () => {
     expect(
       within(tools).getByRole('button', { name: 'More tools' }),
     ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('holds twice as many tools on a small screen in two rows', async () => {
+    setMediaQuery(CRAMPED_VIEWPORT, true)
+    await openBoard()
+
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    await userEvent.click(
+      within(tools).getByRole('button', { name: 'Two rows' }),
+    )
+    expect(within(tools).getAllByRole('button')).toHaveLength(17)
+  })
+
+  it('folds the toolbar in two and remembers it on the device', async () => {
+    await openBoard()
+
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    const fold = within(tools).getByRole('button', { name: 'Two rows' })
+    expect(fold).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(fold)
+    expect(fold).toHaveAttribute('aria-pressed', 'true')
+    expect(tools).toHaveAttribute('data-double', 'true')
+    expect(localStorage.getItem(TOOLBAR_DOUBLE_KEY)).toBe('true')
+
+    // At a side the same switch makes two columns.
+    tools.querySelector<HTMLElement>('[aria-label="Move toolbar"]')!.focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole(
+        'button',
+        { name: 'Two columns' },
+      ),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Two columns' }))
+    expect(screen.getByRole('toolbar', { name: 'Tools' })).not.toHaveAttribute(
+      'data-double',
+    )
+    expect(localStorage.getItem(TOOLBAR_DOUBLE_KEY)).toBeNull()
   })
 })
 

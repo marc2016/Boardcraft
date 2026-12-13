@@ -204,6 +204,45 @@ test.describe('toolbar', () => {
     expect(bar.y).toBeGreaterThan(corner.y + corner.height)
   })
 
+  test('folds into two rows at the bottom and two columns at a side, also after a reload', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await settled(page)
+    const single = await boxOf(tools(page))
+
+    await tool(page, 'Two rows').click()
+    await settled(page)
+    const rows = await boxOf(tools(page))
+    expect(rows.width).toBeLessThan(single.width * 0.6)
+    expect(rows.height).toBeGreaterThan(single.height * 1.8)
+    // The pairs go across the bar: select above the hand.
+    const select = await boxOf(tool(page, 'Select'))
+    const hand = await boxOf(tool(page, 'Move the view'))
+    expect(hand.y).toBeGreaterThan(select.y + select.height - 1)
+    expect(Math.abs(hand.x - select.x)).toBeLessThan(2)
+    // The flyout still opens above the bar.
+    await tool(page, 'Sticky note').click()
+    const flyout = await boxOf(page.locator('[data-slot="flyout"]'))
+    expect(flyout.y + flyout.height).toBeLessThan(rows.y)
+
+    await page.reload()
+    await expect(tool(page, 'Two rows')).toHaveAttribute('aria-pressed', 'true')
+    await tools(page).getByRole('button', { name: 'Move toolbar' }).focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(tool(page, 'Two columns')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await settled(page)
+    const columns = await boxOf(tools(page))
+    expect(columns.width).toBeGreaterThan(rows.height * 0.9)
+    const left = await boxOf(tool(page, 'Select'))
+    const right = await boxOf(tool(page, 'Move the view'))
+    expect(right.x).toBeGreaterThan(left.x + left.width - 1)
+    expect(Math.abs(right.y - left.y)).toBeLessThan(2)
+  })
+
   test('shows the colours of the sticky note in a flyout that opens towards the board', async ({
     page,
   }) => {
@@ -1673,6 +1712,18 @@ test.describe('board screen on a window of medium width', () => {
       await expect(history(page)).toHaveAttribute('data-place', 'bottom')
       await expectApart(page, 5)
     }
+  })
+
+  test('the island with undo and zoom shares the bottom only where the toolbar leaves room', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1344, height: 800 })
+    await openBoard(page)
+    await expect(history(page)).toHaveAttribute('data-place', 'bottom')
+    await expectApart(page, 4)
+    await page.setViewportSize({ width: 1343, height: 800 })
+    await expect(history(page)).toHaveAttribute('data-place', 'top')
+    await expectApart(page, 4)
   })
 
   test('the flyout of the pen finds room at every edge', async ({ page }) => {

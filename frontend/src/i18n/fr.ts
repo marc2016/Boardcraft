@@ -875,6 +875,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Les tableaux et dossiers qu’il contient sont conservés et vont dans « ${target} ».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Deux rangées',
+      twoColumns: 'Deux colonnes',
+    },
+  },
   live: {
     button: 'Envoyer une réaction',
     row: 'Réactions pour tout le monde sur le tableau',
@@ -887,5 +893,8 @@ export const messages: Messages = {
       'Surpris',
       'Fête',
     ],
+  },
+  boardView: {
+    showEverything: 'Tout afficher',
   },
 }

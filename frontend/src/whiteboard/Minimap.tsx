@@ -5,8 +5,6 @@
 
 import { useRef, type PointerEvent } from 'react'
 
-import { cn } from '@/lib/utils'
-
 import { useBoard } from './BoardContext'
 import { boundsOf, type Point } from './geometry'
 import {
@@ -61,10 +59,7 @@ export function Minimap({ atTheTop }: { atTheTop: boolean }) {
       aria-description="An overview of the whole board. Pressing on it moves the view there."
       data-island=""
       data-place={atTheTop ? 'top' : 'bottom'}
-      className={cn(
-        'surface surface-raised pointer-events-auto absolute left-3 z-10 p-1 max-sm:hidden',
-        atTheTop ? 'top-[7.25rem]' : 'bottom-16',
-      )}
+      className="surface surface-raised pointer-events-auto relative p-1 max-sm:hidden"
     >
       <svg
         aria-hidden="true"

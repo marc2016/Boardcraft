@@ -872,10 +872,19 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Die Boards und Ordner darin bleiben erhalten und kommen nach „${target}“.`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Zwei Zeilen',
+      twoColumns: 'Zwei Spalten',
+    },
+  },
   live: {
     button: 'Reaktion senden',
     row: 'Reaktionen für alle auf dem Board',
     you: 'Du',
     names: ['Daumen hoch', 'Herz', 'Applaus', 'Lachen', 'Überrascht', 'Feiern'],
+  },
+  boardView: {
+    showEverything: 'Alles anzeigen',
   },
 }
