@@ -512,6 +512,56 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void bringingPeopleReachesThoseNamedOrEverybodyFromOwnersAndEditorsWithinTheLimit() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser viewer = signedIn("viewer@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "editor");
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "viewer@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
+        Socket gracesTab = grace.socket(board);
+        String gracesId = JsonPath.read(gracesTab.next("init"), "$.you.id");
+        Socket viewersTab = viewer.socket(board);
+        String viewersId = JsonPath.read(viewersTab.next("init"), "$.you.id");
+
+        // One person: only they are told, with who brings them.
+        adasTab.send("bring", Map.of("ids", List.of(gracesId, "nobody")));
+        assertThat(JsonPath.<String>read(gracesTab.next("brought"), "$.by")).isEqualTo(adasId);
+        assertThat(viewersTab.receives("brought", A_MOMENT)).isFalse();
+        assertThat(adasTab.receives("brought", A_MOMENT)).isFalse();
+
+        // Everybody else.
+        gracesTab.send("bring", Map.of("all", true));
+        assertThat(JsonPath.<String>read(adasTab.next("brought"), "$.by")).isEqualTo(gracesId);
+        assertThat(JsonPath.<String>read(viewersTab.next("brought"), "$.by")).isEqualTo(gracesId);
+        assertThat(gracesTab.receives("brought", A_MOMENT)).isFalse();
+
+        // A viewer brings nobody; nor does a bring that names nobody or only oneself.
+        viewersTab.send("bring", Map.of("all", true));
+        viewersTab.send("bring", Map.of("ids", List.of(adasId)));
+        adasTab.send("bring", Map.of("ids", List.of()));
+        adasTab.send("bring", Map.of("ids", List.of(adasId)));
+        adasTab.send("bring", Map.of("ids", "everybody"));
+        assertThat(adasTab.receives("brought", A_MOMENT)).isFalse();
+        assertThat(gracesTab.receives("brought", A_MOMENT)).isFalse();
+        assertThat(viewersTab.receives("refused", A_MOMENT)).isFalse();
+
+        // At most five in ten seconds, counting the one before.
+        for (int i = 0; i < 8; i++) {
+            adasTab.send("bring", Map.of("ids", List.of(viewersId)));
+        }
+        for (int i = 0; i < 4; i++) {
+            assertThat(JsonPath.<String>read(viewersTab.next("brought"), "$.by")).isEqualTo(adasId);
+        }
+        assertThat(viewersTab.receives("brought", A_MOMENT)).isFalse();
+        this.clock.advance(Duration.ofSeconds(11));
+        adasTab.send("bring", Map.of("all", true));
+        assertThat(JsonPath.<String>read(viewersTab.next("brought"), "$.by")).isEqualTo(adasId);
+    }
+
+    @Test
     void movesDuringAGesturePassOnAndAreNotStored() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

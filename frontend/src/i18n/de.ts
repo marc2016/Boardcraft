@@ -1712,6 +1712,21 @@ export const messages: Messages = {
     dismiss: 'Abbrechen',
     you: 'Du',
   },
+  bring: {
+    actions: (name) => `Aktionen für ${name}`,
+    one: (name) => `${name} zu mir holen`,
+    everyone: 'Alle zu mir holen',
+    broughtOne: (name) => `${name} zu deiner Ansicht geholt.`,
+    broughtMany: (count) =>
+      plural('de', count, {
+        one: '1 Person zu deiner Ansicht geholt.',
+        other: '# Personen zu deiner Ansicht geholt.',
+      }),
+    title: (name) => `${name} hat dich zu sich geholt`,
+    hint: 'Du folgst der Ansicht, bis du dich selbst bewegst.',
+    back: 'Zurück',
+    ok: 'OK',
+  },
   chat: {
     button: 'Chat',
     close: 'Chat schließen',

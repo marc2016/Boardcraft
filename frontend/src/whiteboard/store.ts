@@ -39,6 +39,17 @@ import {
   type HighlightNotice,
 } from './highlights'
 import { moveFor, personKey, roomOf, type Breakout } from './breakout'
+
+/** That someone brought this person to their view, and where the person was before. */
+export interface BringNotice {
+  /** Unique while the board is open; a newer notice has a greater key. */
+  key: number
+  /** The connection of the one who brought this person. */
+  by: string
+  name: string
+  color: number
+  back: View
+}
 import {
   DEFAULT_NOTE_SIZE,
   inOrder,
@@ -243,6 +254,8 @@ export interface ChangeListener {
   live?(emoji: LiveEmoji): void
   /** The person pointed everybody on the board to these elements. */
   highlight?(ids: readonly string[]): void
+  /** The person brings the connections `ids`, or everybody else with null, to their view. */
+  bring?(ids: readonly string[] | null): void
   /** The person opened the chat. */
   chatOpened?(): void
 }
@@ -392,6 +405,8 @@ export class BoardStore {
   /** The newest highlight of someone else that was not answered yet, or null. */
   highlightNotice: HighlightNotice | null = null
   private highlightKey = 0
+  /** The notice that someone brought this person to their view, until it is answered, or null. */
+  bringNotice: BringNotice | null = null
   private glideFrame: number | null = null
   private gliding = false
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
@@ -1941,12 +1956,93 @@ export class BoardStore {
       return
     }
     this.glow(present, person, false)
+    this.bringNotice = null
     this.highlightNotice = {
       key: ++this.highlightKey,
       ids: present,
       name: person.name,
       color: person.color,
     }
+    this.notify()
+  }
+
+  /** Whether this person may bring others to their view: owners and editors with an account. */
+  get canBring(): boolean {
+    return this.role !== 'viewer' && !this.isGuest && this.me !== null
+  }
+
+  /**
+   * Brings the person with this account, in every window they have the board
+   * open in, or everybody else with null, to this person's view.
+   */
+  bring(accountId: string | null) {
+    if (!this.canBring) {
+      return
+    }
+    const others = this.people.filter(
+      (person) =>
+        person.id !== this.me?.id && person.accountId !== this.me?.accountId,
+    )
+    const brought =
+      accountId === null
+        ? others
+        : others.filter((person) => person.accountId === accountId)
+    if (brought.length === 0) {
+      return
+    }
+    this.listener?.bring?.(
+      accountId === null ? null : brought.map((person) => person.id),
+    )
+    const accounts = new Set(brought.map((person) => person.accountId))
+    const messages = currentMessages().bring
+    this.announce(
+      accounts.size === 1
+        ? messages.broughtOne(brought[0].name)
+        : messages.broughtMany(accounts.size),
+    )
+  }
+
+  /** The person on connection `id` brought this person to their view: follow it, and say how to go back. */
+  broughtBy(id: string) {
+    const person = this.people.find((other) => other.id === id)
+    if (person === undefined || id === this.me?.id) {
+      return
+    }
+    // Back to where the person was: before an earlier bring, if one is still open.
+    const back =
+      this.bringNotice !== null && this.following === this.bringNotice.by
+        ? this.bringNotice.back
+        : { ...this.view }
+    this.highlightNotice = null
+    this.follow(id)
+    this.bringNotice = {
+      key: ++this.highlightKey,
+      by: id,
+      name: person.name,
+      color: person.color,
+      back,
+    }
+    this.announce(currentMessages().bring.title(person.name))
+    this.notify()
+  }
+
+  /** Closes the notice of being brought, if it is still the one shown; following goes on. */
+  dismissBring(key: number) {
+    if (this.bringNotice?.key === key) {
+      this.bringNotice = null
+      this.notify()
+    }
+  }
+
+  /** Stops following the one who brought this person and goes back to the view from before. */
+  goBack(key: number, duration = GLIDE_DURATION) {
+    const notice = this.bringNotice
+    if (notice === null || notice.key !== key) {
+      return
+    }
+    this.bringNotice = null
+    this.stopFollowing()
+    this.glideTo(notice.back, duration)
     this.notify()
   }
 

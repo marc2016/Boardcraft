@@ -458,6 +458,27 @@ test.describe('two people on one board', () => {
       .toEqual([740, 470])
   })
 
+  test('a pointer at rest goes along when its person scrolls the board under it', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await other.mouse.move(600, 400)
+    await other.mouse.move(640, 420, { steps: 3 })
+    const pointer = pointerOf(page, 'Grace Hopper')
+    await expect
+      .poll(async () => Math.round((await boxOf(pointer.locator('svg'))).y))
+      .toBe(420)
+
+    // Grace scrolls down without moving the mouse: her pointer is now further down the board.
+    await other.mouse.wheel(0, 100)
+
+    await expect
+      .poll(async () => Math.round((await boxOf(pointer.locator('svg'))).y))
+      .toBe(520)
+  })
+
   test('what the other has selected is framed in their colour', async ({
     page,
     other,
@@ -641,6 +662,73 @@ test.describe('two people on one board', () => {
       history(page).getByRole('button', { name: 'Undo' }),
     ).toBeDisabled()
   })
+})
+
+test('an editor brings everybody or one person to their view, and they can go back (#272)', async ({
+  page,
+  other,
+  boardServer,
+}) => {
+  boardServer.has(
+    BOARD,
+    note('n1', { x: 0, y: 0, text: 'Here' }),
+    note('n2', { x: 3000, y: 2000, text: 'Over there' }),
+  )
+  await openBoard(page, BOARD)
+  await openBoard(other, BOARD)
+  await expect(people(page).getByRole('listitem')).toHaveCount(2)
+  const notice = (on: Page) => on.locator('[data-bring-notice]')
+  const inViewport = async (on: Page, id: string) => {
+    const box = await boxOf(element(on, id))
+    return (
+      box.x >= 0 &&
+      box.y >= 0 &&
+      box.x + box.width <= 1440 &&
+      box.y + box.height <= 900
+    )
+  }
+
+  // Grace zooms in to 100 %, where the far note is out of view; Ada sees both.
+  await history(other).getByRole('button', { name: 'Back to 100 %' }).click()
+  await expect.poll(() => inViewport(other, 'n2')).toBe(false)
+  await expect.poll(() => inViewport(page, 'n2')).toBe(true)
+
+  // Ada brings everybody from the menu of her own avatar.
+  await people(page)
+    .getByRole('button', { name: 'Actions for Ada Lovelace' })
+    .click()
+  await page.getByRole('menuitem', { name: 'Bring everyone to me' }).click()
+
+  // Grace follows Ada's view and gets a notice near the bottom.
+  await expect(notice(other)).toContainText(
+    'Ada Lovelace brought you to their view',
+  )
+  await expect(other.locator('[data-follow-frame]')).toBeVisible()
+  await expect.poll(() => inViewport(other, 'n2')).toBe(true)
+  expect((await boxOf(notice(other))).y).toBeGreaterThan(450)
+
+  // Going back ends following and returns to where she was.
+  await notice(other).getByRole('button', { name: 'Go back' }).click()
+  await expect(notice(other)).toHaveCount(0)
+  await expect(other.locator('[data-follow-frame]')).toHaveCount(0)
+  await expect.poll(() => inViewport(other, 'n2')).toBe(false)
+
+  // One person, from the menu of their avatar; "OK" keeps following.
+  await people(page)
+    .getByRole('button', { name: 'Actions for Grace Hopper' })
+    .click()
+  await page.getByRole('menuitem', { name: 'Bring Grace Hopper to me' }).click()
+  await expect(notice(other)).toBeVisible()
+  await notice(other).getByRole('button', { name: 'OK' }).click()
+  await expect(notice(other)).toHaveCount(0)
+  await expect(other.locator('[data-follow-frame]')).toBeVisible()
+  await expect.poll(() => inViewport(other, 'n2')).toBe(true)
+
+  // A viewer gets no menu: pressing an avatar follows at once.
+  boardServer.setRole(BOARD, grace.id, 'viewer')
+  await expect(
+    people(other).getByRole('button', { name: 'Follow Ada Lovelace' }),
+  ).toBeVisible()
 })
 
 test('a highlight glows for everybody, and whoever does not see it can jump there or dismiss it (#242)', async ({

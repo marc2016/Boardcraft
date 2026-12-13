@@ -207,6 +207,8 @@ public class BoardRooms {
 
         /** When this connection sent its last highlights, the oldest first. */
         private final ArrayDeque<Long> highlightSentAt = new ArrayDeque<>();
+        /** When this connection last brought people to its view, the oldest first. */
+        private final ArrayDeque<Long> bringSentAt = new ArrayDeque<>();
         /** When this connection sent its last chat messages, the oldest first. */
         private final ArrayDeque<Long> chatSentAt = new ArrayDeque<>();
 
@@ -455,6 +457,7 @@ public class BoardRooms {
                 case "follow" -> follow(room, connection, message);
                 case "live" -> live(room, connection, message);
                 case "highlight" -> highlight(room, connection, message.get("ids"));
+                case "bring" -> bring(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
                 case "comment" -> comment(room, connection, seq, message);
@@ -1986,6 +1989,46 @@ public class BoardRooms {
         message.set("ids", found);
         sendToOthers(room, connection, message);
     }
+
+    /** How often one connection may bring people to its view within {@link #LIVE_WINDOW}. */
+    static final int BRING_LIMIT = 5;
+
+    /**
+     * Brings people to the sender's view: the connections named in {@code ids}, or everybody else
+     * with {@code all}. Each of them is told by {@code brought} and then follows the sender. Only
+     * owners and editors may; from anybody else, and over the limit, it is dropped. Nothing is stored.
+     */
+    private void bring(Room room, Connection connection, JsonNode message) {
+        if (connection.guest() || !connection.role.atLeast(Role.EDITOR)) {
+            return;
+        }
+        JsonNode all = message.get("all");
+        JsonNode list = message.get("ids");
+        Set<String> named = new HashSet<>();
+        boolean everybody = all != null && all.isBoolean() && all.booleanValue();
+        if (!everybody) {
+            if (list == null || !list.isArray() || list.isEmpty() || list.size() > MAX_BROUGHT) {
+                return;
+            }
+            list.forEach((item) -> {
+                String id = string(item);
+                if (id != null) {
+                    named.add(id);
+                }
+            });
+        }
+        List<Connection> targets = room.connections.stream()
+            .filter((other) -> other != connection && (everybody || named.contains(other.id)))
+            .toList();
+        if (targets.isEmpty() || !withinLimit(connection.bringSentAt, BRING_LIMIT)) {
+            return;
+        }
+        ObjectNode brought = message("brought").put("by", connection.id);
+        targets.forEach((other) -> send(other, brought));
+    }
+
+    /** How many connections one bring may name. */
+    static final int MAX_BROUGHT = 100;
 
     /** Whether one more message fits into the limit within {@link #LIVE_WINDOW}; counts it when it does. */
     private boolean withinLimit(ArrayDeque<Long> sentAt, int limit) {

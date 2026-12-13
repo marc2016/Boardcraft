@@ -127,7 +127,8 @@ class GuestLinkTests extends IntegrationTest {
                 "comment", Map.of("element", note, "id", UUID.randomUUID().toString(), "text", "Hi"),
                 "park", Map.of("element", note),
                 "inbox", Map.of("element", note, "open", 30),
-                "live", Map.of("emoji", "👍")).entrySet()) {
+                "live", Map.of("emoji", "👍"),
+                "bring", Map.of("all", true)).entrySet()) {
             kimsTab.send(message.getKey(), message.getValue());
             assertThat(JsonPath.<String>read(kimsTab.next("refused"), "$.code")).as(message.getKey())
                 .isEqualTo("forbidden");
