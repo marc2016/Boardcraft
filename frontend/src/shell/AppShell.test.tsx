@@ -33,6 +33,13 @@ describe('app shell on a wide screen', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('puts the content on a pane like the sidebar', async () => {
+    await renderAppAt('/')
+
+    expect(screen.getByRole('main')).toHaveClass('pane')
+    expect(screen.getByRole('complementary')).toHaveClass('surface')
+  })
+
   it('shows the logo with the name at the top of the sidebar, leading home', async () => {
     await renderAppAt('/settings')
 

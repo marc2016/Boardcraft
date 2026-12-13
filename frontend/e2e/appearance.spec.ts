@@ -22,7 +22,8 @@ const pages = ['/', '/settings', '/no-such-page']
 /** The first floating surface in the content of a page: a card, or a tile of the overview. */
 const card = (page: Page) => mainContent(page).locator('.surface').first()
 /** A spot beside the settings card that no surface covers. */
-const uncovered = { x: 1250, y: 520, width: 150, height: 150 }
+// The gap between the sidebar and the pane the page lies on.
+const uncovered = { x: 261, y: 100, width: 6, height: 600 }
 
 test.describe('light colour scheme', () => {
   test.use({ colorScheme: 'dark' })
@@ -112,8 +113,18 @@ test.describe('drafting-board backdrop', () => {
   }) => {
     await page.goto('/settings')
     await expect(glassSwitch(page)).toBeVisible()
+    // The sidebar and the pane cover nearly all of it, and their shadows tint the gaps.
+    await page.addStyleTag({
+      content:
+        'aside, main { visibility: hidden; box-shadow: none !important }',
+    })
 
-    const seen = await distinctColours(page, uncovered)
+    const seen = await distinctColours(page, {
+      x: 1250,
+      y: 520,
+      width: 150,
+      height: 150,
+    })
 
     // The ground, minor lines, major lines, and where lines cross.
     expect(seen.length).toBeGreaterThanOrEqual(3)

@@ -69,6 +69,8 @@
   --surface: #ffffff;
   /* For what opens over the page: dialogs and the navigation on narrow screens. */
   --surface-raised: #ffffff;
+  /* The pane a page lies on: a shade below the surfaces on it, so they stand out. */
+  --pane: #f7f9fc;
   --surface-border: rgb(17 24 39 / 0.08);
   --surface-filter: none;
   --shadow-float:
@@ -112,6 +114,7 @@
 
   --surface: #171d27;
   --surface-raised: #1b2230;
+  --pane: #131922;
   --surface-border: rgb(231 234 240 / 0.08);
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.5), 0 6px 14px -4px rgb(0 0 0 / 0.6);
 
@@ -123,6 +126,7 @@
   /* Denser than the light glass: the light paper of a board lies behind the islands. */
   --surface: rgb(23 29 39 / 0.82);
   --surface-raised: rgb(27 34 48 / 0.92);
+  --pane: rgb(19 25 34 / 0.72);
   --surface-border: rgb(231 234 240 / 0.1);
   --shadow-float:
     inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4),
@@ -135,6 +139,7 @@
   :root[data-scheme='dark'][data-glass='on'] {
     --surface: rgb(23 29 39 / 0.92);
     --surface-raised: rgb(27 34 48 / 0.96);
+    --pane: rgb(19 25 34 / 0.92);
   }
 }
 
@@ -170,6 +175,7 @@
  */
 :root[data-glass='on'] {
   --surface: rgb(255 255 255 / 0.4);
+  --pane: var(--surface);
   /* Denser: the dimmed page and whatever colour lies on it show through otherwise. */
   --surface-raised: rgb(255 255 255 / 0.8);
   --surface-border: rgb(255 255 255 / 0.75);
@@ -192,6 +198,16 @@
 /* A floating surface: card, sidebar, toolbar, tile. */
 @utility surface {
   background-color: var(--surface);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-float);
+  -webkit-backdrop-filter: var(--surface-filter);
+  backdrop-filter: var(--surface-filter);
+}
+
+/* The pane beside the sidebar that a page's content lies on. */
+@utility pane {
+  background-color: var(--pane);
   border: 1px solid var(--surface-border);
   border-radius: var(--radius);
   box-shadow: var(--shadow-float);
