@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -166,8 +167,21 @@ public class BoardVideos {
 
     /** The video, if the person is a member of its board. @throws ApiException "not found" otherwise */
     public Delivery deliver(UUID videoId, UUID accountId) {
+        return deliver(videoId, (boardId) -> this.access.require(boardId, accountId, Role.VIEWER));
+    }
+
+    /** A video of this board, for a guest on it; any other video is not there. */
+    public Delivery deliverOf(UUID videoId, UUID boardId) {
+        return deliver(videoId, (owner) -> {
+            if (!owner.equals(boardId)) {
+                throw ApiException.notFound();
+            }
+        });
+    }
+
+    private Delivery deliver(UUID videoId, Consumer<UUID> allowed) {
         Source video = find(videoId).orElseThrow(ApiException::notFound);
-        this.access.require(video.boardId(), accountId, Role.VIEWER);
+        allowed.accept(video.boardId());
         if (video.size() == 0) {
             throw ApiException.notFound();
         }

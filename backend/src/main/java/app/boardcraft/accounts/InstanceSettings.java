@@ -19,6 +19,7 @@ public class InstanceSettings {
 
     private static final String MCP_ENABLED = "mcp_enabled";
 
+    private static final String GUEST_LINKS = "guest_links";
     private static final String MIRO_IMPORT = "miro_import";
 
     private static final String VIDEO_UPLOAD_MB = "video_upload_mb";
@@ -81,6 +82,20 @@ public class InstanceSettings {
 
     public void setMcpEnabled(boolean enabled) {
         setFlag(MCP_ENABLED, enabled);
+    }
+
+    /** Whether owners may let guests onto boards through guest links: off unless an administrator switched it on. */
+    public boolean guestLinks() {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(GUEST_LINKS)
+            .query(String.class)
+            .optional()
+            .map(Boolean::parseBoolean)
+            .orElse(false);
+    }
+
+    public void setGuestLinks(boolean on) {
+        setFlag(GUEST_LINKS, on);
     }
 
     /** Whether people may import boards from Miro: on unless an administrator switched it off. */

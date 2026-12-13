@@ -95,7 +95,7 @@ function Inbox({
             ? t.board.inbox.closed
             : t.board.inbox.scan(timeLeft(open.closesAt, store.clock.now()))}
         </p>
-        {store.canEdit && open === null && (
+        {store.canEdit && !store.isGuest && open === null && (
           <div className="pointer-events-auto flex items-center gap-1.5">
             <label className="sr-only" htmlFor={`inbox-time-${inbox.id}`}>
               {t.board.inbox.howLong}
@@ -128,7 +128,7 @@ function Inbox({
             </button>
           </div>
         )}
-        {store.canEdit && open !== null && (
+        {store.canEdit && !store.isGuest && open !== null && (
           <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"

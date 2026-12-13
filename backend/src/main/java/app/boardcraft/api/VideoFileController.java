@@ -70,7 +70,11 @@ class VideoFileController {
      */
     @GetMapping("/api/video-files/{videoId}")
     ResponseEntity<Resource> video(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID videoId) {
-        Delivery delivery = this.videos.deliver(videoId, principal.id());
+        return answer(this.videos.deliver(videoId, principal.id()));
+    }
+
+    /** The answer for a video: a redirect to the store or the file, for members and guests. */
+    static ResponseEntity<Resource> answer(Delivery delivery) {
         return switch (delivery) {
             case Redirect redirect -> ResponseEntity.status(HttpStatus.FOUND)
                 .location(redirect.address())

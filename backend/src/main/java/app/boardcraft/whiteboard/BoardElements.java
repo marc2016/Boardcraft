@@ -133,6 +133,12 @@ public class BoardElements {
      */
     @Transactional
     public List<Element> put(UUID boardId, UUID accountId, Collection<Incoming> elements) {
+        return put(boardId, accountId, null, elements);
+    }
+
+    /** As {@link #put(UUID, UUID, Collection)}, for a guest: no account, the guest's name in the history. */
+    @Transactional
+    public List<Element> put(UUID boardId, UUID accountId, String guestName, Collection<Incoming> elements) {
         Map<UUID, Incoming> byId = new LinkedHashMap<>();
         elements.forEach((element) -> {
             byId.remove(element.id());
@@ -185,13 +191,19 @@ public class BoardElements {
                 stored.add(new Element(element.id(), element.type(), element.z(), element.data(), version, false));
             }
         }
-        this.history.record(pending, accountId, stored);
+        this.history.record(pending, accountId, guestName, stored);
         return stored;
     }
 
     /** Deletes the elements that are there. @return their tombstones */
     @Transactional
     public List<Element> delete(UUID boardId, UUID accountId, Collection<UUID> ids) {
+        return delete(boardId, accountId, null, ids);
+    }
+
+    /** As {@link #delete(UUID, UUID, Collection)}, for a guest. */
+    @Transactional
+    public List<Element> delete(UUID boardId, UUID accountId, String guestName, Collection<UUID> ids) {
         if (ids.isEmpty()) {
             return List.of();
         }
@@ -204,7 +216,7 @@ public class BoardElements {
             .params(accountId, Timestamp.from(this.clock.instant()), boardId, ids.toArray(UUID[]::new))
             .query(BoardElements::map)
             .list();
-        this.history.record(pending, accountId, tombstones);
+        this.history.record(pending, accountId, guestName, tombstones);
         return tombstones;
     }
 

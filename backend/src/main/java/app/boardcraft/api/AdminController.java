@@ -32,6 +32,7 @@ import app.boardcraft.accounts.AdminLog.Action;
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
+import app.boardcraft.boards.GuestLinks;
 import app.boardcraft.miro.MiroAuthorization;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.Passkeys;
@@ -72,7 +73,8 @@ class AdminController {
 
     /** The settings of the instance; a field left out of a change stays as it is. */
     record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
-            Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Integer videoUploadMb) {
+            Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks,
+            Integer videoUploadMb) {
     }
 
     private final AccountRepository accounts;
@@ -95,13 +97,16 @@ class AdminController {
 
     private final AccountSearch search;
 
+    private final GuestLinks guestLinks;
+
     private final MiroAuthorization miro;
 
-    AdminController(AccountSearch search, AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
+    AdminController(GuestLinks guestLinks, AccountSearch search, AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
             BoardHistory history, MiroAuthorization miro) {
         this.miro = miro;
         this.search = search;
+        this.guestLinks = guestLinks;
         this.signIns = signIns;
         this.passkeys = passkeys;
         this.history = history;
@@ -271,7 +276,7 @@ class AdminController {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
                 this.instanceSettings.videosEnabled(), this.history.onForInstance(),
                 this.instanceSettings.mcpEnabled(), this.instanceSettings.miroImport(), this.miro.configured(),
-                this.instanceSettings.videoUploadMb());
+                this.guestLinks.available(), this.instanceSettings.videoUploadMb());
     }
 
     @PutMapping("/settings")
@@ -303,6 +308,10 @@ class AdminController {
         if (settings.mcpEnabled() != null && settings.mcpEnabled() != this.instanceSettings.mcpEnabled()) {
             this.instanceSettings.setMcpEnabled(settings.mcpEnabled());
             changed.put("mcpEnabled", settings.mcpEnabled());
+        }
+        if (settings.guestLinks() != null && settings.guestLinks() != this.guestLinks.available()) {
+            this.guestLinks.setAvailable(settings.guestLinks());
+            changed.put("guestLinks", settings.guestLinks());
         }
         if (settings.miroImport() != null && settings.miroImport() != this.instanceSettings.miroImport()) {
             this.instanceSettings.setMiroImport(settings.miroImport());

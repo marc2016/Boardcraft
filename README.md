@@ -245,6 +245,16 @@ member and becomes an editor.
   <img src="docs/screenshots/board-settings.png" width="860" alt="The settings dialog of a board over the dimmed overview: the name, three people with their roles, a field to add a person, and an invite link for editors with buttons to copy and to revoke it">
 </p>
 
+Guest links let people without an account onto a board, once an administrator has
+switched them on under _Administration → Guest links_ (they are off on a new
+instance). The owner creates one link to view and one to edit, each for 1, 7 or 30
+days or until revoked. Whoever opens it gives a name and is on the board live, marked
+as a guest; guests never become members, cannot react, comment, upload, export or
+open the time machine, and see no email addresses. The owner sees the guests of each
+link and can remove one; revoking the link, its end, the trash or the switch takes
+every guest off at once. At most 20 guests join from one network address in ten
+minutes, and at most 30 are on a board at the same time.
+
 ### Signing in
 
 <p>

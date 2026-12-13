@@ -32,7 +32,8 @@ class HistoryController {
     record HistorySwitch(Boolean on) {
     }
 
-    record StepView(long seq, String kind, UUID by, Instant at, ArrayNode elements) {
+    /** {@code guest} is the name of the guest who made the step, for steps by guests. */
+    record StepView(long seq, String kind, UUID by, String guest, Instant at, ArrayNode elements) {
     }
 
     record FrameView(long seq, Instant at, ArrayNode elements) {
@@ -69,7 +70,8 @@ class HistoryController {
         return new PageView(new FrameView(page.frame().seq(), page.frame().at(), page.frame().elements()),
                 page.steps()
                     .stream()
-                    .map((step) -> new StepView(step.seq(), step.kind(), step.accountId(), step.at(), step.elements()))
+                    .map((step) -> new StepView(step.seq(), step.kind(), step.accountId(), step.guestName(), step.at(),
+                            step.elements()))
                     .toList());
     }
 

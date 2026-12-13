@@ -202,6 +202,12 @@ export const messages: Messages = {
         'Il file video più grande deve essere tra 0 e 2000 MB.',
       too_many_videos: 'Si possono incollare al massimo 20 video alla volta.',
       invalid_language: 'Questa lingua non è disponibile.',
+      guest_link_invalid: 'Questo link ospite non è più valido.',
+      too_many_joins:
+        'Sono entrati troppi ospiti da qui. Aspetta un momento e riprova.',
+      invalid_guest_name: 'Inserisci un nome da 1 a 40 caratteri.',
+      guest_links_off: 'I link ospite sono disattivati su questa istanza.',
+      guest_not_joined: 'Entra prima nella lavagna con un nome.',
     },
   },
   roles: {
@@ -527,6 +533,13 @@ export const messages: Messages = {
         'Assistenti IA come Claude, che lavorano sulle lavagne per le persone che li collegano.',
       allow: 'Consenti gli assistenti',
       hint: 'Ognuno può collegare un assistente al proprio account, che poi legge e modifica le sue lavagne con i suoi permessi. Disattivarli ferma tutti gli assistenti in una volta; collegamenti e token restano.',
+    },
+    guestLinks: {
+      title: 'Link ospite',
+      description:
+        'Persone senza account su una lavagna, con un link del proprietario.',
+      allow: 'Consenti link ospite',
+      hint: 'I proprietari possono far entrare in una lavagna persone senza account con un link che scade. Disattivandolo, tutti gli ospiti escono subito; i link ancora validi tornano a funzionare quando lo riattivi.',
     },
     accounts: {
       title: 'Account',
@@ -921,6 +934,57 @@ export const messages: Messages = {
     deleteFolder: 'Elimina cartella',
     deleteFolderExplained: (target) =>
       `Le lavagne e le cartelle al suo interno vengono conservate e passano in «${target}».`,
+  },
+  guests: {
+    linksTitle: 'Link ospite',
+    linksExplained:
+      'Chi apre un link ospite entra nella lavagna senza account, con un nome a scelta, finché il link non scade. Gli ospiti non diventano mai membri e non possono reagire, commentare, caricare file né vedere chi ha accesso.',
+    linkFor: (role) =>
+      role === 'editor'
+        ? 'Gli ospiti possono modificare'
+        : 'Gli ospiti possono vedere',
+    copyLabel: (role) =>
+      role === 'editor'
+        ? 'Link ospite per modificare'
+        : 'Link ospite per vedere',
+    endsOn: (date) => `Valido fino al ${date}`,
+    untilRevoked: 'Valido finché non lo revochi',
+    lifetime: 'Per quanto vale il link',
+    lifetimes: {
+      day: '1 giorno',
+      week: '7 giorni',
+      month: '30 giorni',
+      none: 'Fino alla revoca',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Crea link ospite per modificare'
+        : 'Crea link ospite per vedere',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Revoca link ospite per modificare'
+        : 'Revoca link ospite per vedere',
+    guestsTitle: 'Ospiti di questo link',
+    noGuests: 'Non è ancora entrato nessuno.',
+    lastSeen: (date) => `visto l’ultima volta ${date}`,
+    remove: (name) => `Rimuovi ${name}`,
+    tag: 'Ospite',
+    pageTitle: 'Entra come ospite',
+    invitedTo: (board) => `Sei invitato su «${board}» come ospite.`,
+    canEdit: 'Puoi vedere e modificare la lavagna.',
+    canView: 'Puoi vedere la lavagna.',
+    yourName: 'Il tuo nome',
+    nameHint: 'Lo vedono gli altri sulla lavagna.',
+    join: 'Entra',
+    joining: 'Ingresso…',
+    nameMissing: 'Inserisci un nome.',
+    invalid: 'Questo link ospite non è più valido.',
+    invalidHint: 'Chiedine uno nuovo a chi te l’ha mandato.',
+    boardFull:
+      'Questa lavagna ha troppi ospiti in questo momento. Riprova più tardi.',
+    ended: 'Il tuo accesso a questa lavagna è terminato.',
+    endedHint:
+      'Il link è stato revocato, è scaduto oppure il proprietario ti ha rimosso.',
   },
   board: {
     colors: {

@@ -35,7 +35,7 @@ class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountSecurityContextRepository contexts,
             CsrfTokenRepository csrfTokens, OidcSignIn oidc) throws Exception {
         http.authorizeHttpRequests((requests) -> requests
-            .requestMatchers("/api/info", "/api/session", "/api/auth/**", "/api/guest/**")
+            .requestMatchers("/api/info", "/api/session", "/api/auth/**", "/api/guest/**", "/ws/guest/**")
             .permitAll()
             .requestMatchers("/api/admin/**")
             .hasRole("ADMIN")

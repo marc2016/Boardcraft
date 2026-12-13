@@ -200,6 +200,13 @@ export const messages: Messages = {
         'O maior ficheiro de vídeo tem de ter entre 0 e 2000 MB.',
       too_many_videos: 'Podem colar-se no máximo 20 vídeos de cada vez.',
       invalid_language: 'Este idioma não está disponível.',
+      guest_link_invalid: 'Este link de convidado já não é válido.',
+      too_many_joins:
+        'Entraram demasiados convidados a partir daqui. Espera um momento e tenta de novo.',
+      invalid_guest_name: 'Escreve um nome de 1 a 40 caracteres.',
+      guest_links_off:
+        'Os links de convidado estão desligados nesta instância.',
+      guest_not_joined: 'Entra primeiro no quadro com um nome.',
     },
   },
   roles: {
@@ -522,6 +529,13 @@ export const messages: Messages = {
         'Assistentes de IA como o Claude, que trabalham nos quadros para as pessoas que os ligam.',
       allow: 'Permitir assistentes',
       hint: 'Cada pessoa pode ligar um assistente à sua conta, que passa a ler e editar os seus quadros com as suas permissões. Desligar para todos os assistentes de uma vez; as ligações e os tokens mantêm-se.',
+    },
+    guestLinks: {
+      title: 'Links de convidado',
+      description:
+        'Pessoas sem conta num quadro, através de um link do proprietário.',
+      allow: 'Permitir links de convidado',
+      hint: 'Os proprietários podem deixar entrar num quadro pessoas sem conta através de um link que expira. Desligar retira todos os convidados de imediato; os links ainda válidos voltam a funcionar quando voltares a ligar.',
     },
     accounts: {
       title: 'Contas',
@@ -911,6 +925,56 @@ export const messages: Messages = {
     deleteFolder: 'Apagar pasta',
     deleteFolderExplained: (target) =>
       `Os quadros e as pastas lá dentro são mantidos e passam para «${target}».`,
+  },
+  guests: {
+    linksTitle: 'Links de convidado',
+    linksExplained:
+      'Quem abre um link de convidado entra no quadro sem conta, com o nome que escolher, até o link terminar. Os convidados nunca passam a membros e não podem reagir, comentar, carregar ficheiros nem ver quem tem acesso.',
+    linkFor: (role) =>
+      role === 'editor'
+        ? 'Os convidados podem editar'
+        : 'Os convidados podem ver',
+    copyLabel: (role) =>
+      role === 'editor'
+        ? 'Link de convidado para editar'
+        : 'Link de convidado para ver',
+    endsOn: (date) => `Válido até ${date}`,
+    untilRevoked: 'Válido até o revogares',
+    lifetime: 'Durante quanto tempo o link é válido',
+    lifetimes: {
+      day: '1 dia',
+      week: '7 dias',
+      month: '30 dias',
+      none: 'Até revogar',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Criar link de convidado para editar'
+        : 'Criar link de convidado para ver',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Revogar link de convidado para editar'
+        : 'Revogar link de convidado para ver',
+    guestsTitle: 'Convidados deste link',
+    noGuests: 'Ainda ninguém entrou.',
+    lastSeen: (date) => `visto pela última vez ${date}`,
+    remove: (name) => `Remover ${name}`,
+    tag: 'Convidado',
+    pageTitle: 'Entrar como convidado',
+    invitedTo: (board) => `Foste convidado para «${board}» como convidado.`,
+    canEdit: 'Podes ver e alterar o quadro.',
+    canView: 'Podes ver o quadro.',
+    yourName: 'O teu nome',
+    nameHint: 'Visível para os outros no quadro.',
+    join: 'Entrar',
+    joining: 'A entrar…',
+    nameMissing: 'Escreve um nome.',
+    invalid: 'Este link de convidado já não é válido.',
+    invalidHint: 'Pede um novo a quem to enviou.',
+    boardFull:
+      'Este quadro tem demasiados convidados neste momento. Tenta mais tarde.',
+    ended: 'O teu acesso a este quadro terminou.',
+    endedHint: 'O link foi revogado, expirou, ou o proprietário removeu-te.',
   },
   board: {
     colors: {

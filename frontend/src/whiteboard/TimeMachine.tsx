@@ -246,9 +246,11 @@ function Player({
       ? null
       : current.kind === 'gap'
         ? t.board.history.gap
-        : current.by === null
-          ? t.board.history.guest
-          : (range.people[current.by] ?? t.board.history.somebody)
+        : typeof current.guest === 'string'
+          ? `${current.guest} (${t.guests.tag})`
+          : current.by === null
+            ? t.board.history.guest
+            : (range.people[current.by] ?? t.board.history.somebody)
   const when =
     current?.at ?? (seq === first ? range.firstAt : null) ?? range.lastAt
   const total = last - first

@@ -64,7 +64,7 @@ public class BoardHistory {
     }
 
     /** One step of a board's history. {@code accountId} is null for a guest's note or a removed account. */
-    public record Step(long seq, String kind, UUID accountId, Instant at, ArrayNode elements) {
+    public record Step(long seq, String kind, UUID accountId, String guestName, Instant at, ArrayNode elements) {
     }
 
     /** The whole board after the step {@code seq}. */
@@ -148,7 +148,7 @@ public class BoardHistory {
         }
         if (state.gap()) {
             // The board as history did not see it come about while it was off.
-            insertStep(boardId, state.last() + 1, GAP, null, live(boardId));
+            insertStep(boardId, state.last() + 1, GAP, null, null, live(boardId));
             this.jdbc.sql("UPDATE boards SET history_gap = false WHERE id = ?").param(boardId).update();
             return new Pending(boardId, state.last() + 1);
         }
@@ -159,14 +159,14 @@ public class BoardHistory {
      * Writes the step of a change, in its transaction. Nothing is written for a change that stored
      * nothing.
      */
-    void record(Pending pending, UUID accountId, List<Element> stored) {
+    void record(Pending pending, UUID accountId, String guestName, List<Element> stored) {
         if (pending == null || stored.isEmpty()) {
             return;
         }
         long seq = pending.last() + 1;
         ArrayNode elements = JSON.createArrayNode();
         stored.forEach((element) -> elements.add(node(element)));
-        insertStep(pending.boardId(), seq, CHANGE, accountId, elements);
+        insertStep(pending.boardId(), seq, CHANGE, accountId, guestName, elements);
         if (seq % FRAME_EVERY == 0) {
             writeFrame(pending.boardId(), seq);
         }
@@ -225,12 +225,13 @@ public class BoardHistory {
 
     private List<Step> steps(UUID boardId, long after, long upTo) {
         return this.jdbc.sql("""
-                SELECT seq, kind, account_id, at, elements FROM board_history_steps
+                SELECT seq, kind, account_id, guest_name, at, elements FROM board_history_steps
                 WHERE board_id = ? AND seq > ? AND seq <= ? ORDER BY seq
                 """)
             .params(boardId, after, upTo)
             .query((rs, row) -> new Step(rs.getLong("seq"), rs.getString("kind"),
-                    rs.getObject("account_id", UUID.class), rs.getTimestamp("at").toInstant(),
+                    rs.getObject("account_id", UUID.class), rs.getString("guest_name"),
+                    rs.getTimestamp("at").toInstant(),
                     (ArrayNode) JSON.readTree(rs.getString("elements"))))
             .list();
     }
@@ -313,12 +314,13 @@ public class BoardHistory {
             .update();
     }
 
-    private void insertStep(UUID boardId, long seq, String kind, UUID accountId, ArrayNode elements) {
+    private void insertStep(UUID boardId, long seq, String kind, UUID accountId, String guestName,
+            ArrayNode elements) {
         this.jdbc.sql("""
-                INSERT INTO board_history_steps (board_id, seq, kind, account_id, at, elements)
-                VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb))
+                INSERT INTO board_history_steps (board_id, seq, kind, account_id, guest_name, at, elements)
+                VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb))
                 """)
-            .params(boardId, seq, kind, accountId, Timestamp.from(this.clock.instant()),
+            .params(boardId, seq, kind, accountId, guestName, Timestamp.from(this.clock.instant()),
                     JSON.writeValueAsString(elements))
             .update();
     }

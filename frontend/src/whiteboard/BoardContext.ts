@@ -8,6 +8,8 @@ export interface OpenBoard {
   store: BoardStore
   /** Not there in tests of single parts, which have no server to talk to. */
   sync: BoardSync | null
+  /** The guest link, when the board is open as a guest (#13). */
+  guestToken?: string
 }
 
 export const BoardContext = createContext<OpenBoard | null>(null)

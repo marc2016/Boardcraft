@@ -42,6 +42,7 @@ import app.boardcraft.boards.Board;
 import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.BoardChanged;
 import app.boardcraft.boards.Boards;
+import app.boardcraft.boards.GuestLinks;
 import app.boardcraft.boards.Role;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.images.BoardImages;
@@ -75,6 +76,16 @@ public class BoardRooms {
 
     /** Closing a connection because the board is not there for the person any more. */
     static final CloseStatus GONE = new CloseStatus(4404, "board not found");
+
+    /** Closing a connection because the board already has as many guests as it takes. */
+    static final CloseStatus TOO_MANY_GUESTS = new CloseStatus(4429, "too many guests");
+
+    /** The most guests on one board at the same time. */
+    static final int MAX_GUESTS = 30;
+
+    /** What a guest may send; everything else is refused. Editing is checked as for members. */
+    private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
+            "selection", "timer", "video", "todo", "ping");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -124,12 +135,15 @@ public class BoardRooms {
 
     private final BoardcraftSettings settings;
 
-    BoardRooms(BoardElements elements, ElementReactions reactions, ElementParkings parkings, BoardTimers timers,
+    private final GuestLinks guests;
+
+    BoardRooms(GuestLinks guests, BoardElements elements, ElementReactions reactions, ElementParkings parkings, BoardTimers timers,
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
             Clock clock, BoardImages images, BoardVideos videos, NoteInboxes inboxes, BoardcraftSettings settings,
             InstanceSettings instanceSettings, ElementComments comments) {
         this.comments = comments;
+        this.guests = guests;
         this.inboxes = inboxes;
         this.settings = settings;
         this.instanceSettings = instanceSettings;
@@ -157,8 +171,13 @@ public class BoardRooms {
 
         private final UUID boardId;
 
+        /** Null for a guest. */
         private final UUID accountId;
 
+        /** The guest this connection belongs to, or null for a member. */
+        private final UUID guestId;
+
+        /** Null for a guest. */
         private final String httpSessionId;
 
         private final String name;
@@ -175,12 +194,32 @@ public class BoardRooms {
 
         private Connection(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId, String name,
                 Role role) {
+            this(socket, boardId, accountId, null, httpSessionId, name, role);
+        }
+
+        private Connection(WebSocketSession socket, UUID boardId, UUID accountId, UUID guestId, String httpSessionId,
+                String name, Role role) {
             this.socket = socket;
             this.boardId = boardId;
             this.accountId = accountId;
+            this.guestId = guestId;
             this.httpSessionId = httpSessionId;
             this.name = name;
             this.role = role;
+        }
+
+        boolean guest() {
+            return this.guestId != null;
+        }
+
+        /** The account, or the guest: the same person on every tab. */
+        UUID person() {
+            return this.guest() ? this.guestId : this.accountId;
+        }
+
+        /** The name for the history, for a guest; null for a member. */
+        String guestName() {
+            return this.guest() ? this.name : null;
         }
     }
 
@@ -257,6 +296,43 @@ public class BoardRooms {
         String name = account != null ? account.displayName() : "";
         Connection connection = new Connection(socket, boardId, accountId, httpSessionId, name, board.role());
         connection.picture = account != null ? account.picture() : null;
+        return enter(connection, board.name(), board.background());
+    }
+
+    /**
+     * Lets a guest into the room of a board (#13). The guest endpoints have checked the link and the guest.
+     * @return the connection, or null if the board has as many guests as it takes (the socket is closed then)
+     */
+    Connection joinGuest(WebSocketSession socket, UUID boardId, UUID guestId, String name, Role role) {
+        Optional<String[]> board = this.jdbc.sql("SELECT name, background FROM boards WHERE id = ? AND deleted_at IS NULL")
+            .param(boardId)
+            .query((rs, row) -> new String[] { rs.getString("name"), rs.getString("background") })
+            .optional();
+        if (board.isEmpty()) {
+            close(socket, GONE);
+            return null;
+        }
+        Connection connection = new Connection(socket, boardId, null, guestId, null, name, role);
+        Room room = this.rooms.get(boardId);
+        if (room != null) {
+            synchronized (room) {
+                long guests = room.connections.stream()
+                    .filter(Connection::guest)
+                    .map(Connection::person)
+                    .filter((other) -> !other.equals(guestId))
+                    .distinct()
+                    .count();
+                if (guests >= MAX_GUESTS) {
+                    close(socket, TOO_MANY_GUESTS);
+                    return null;
+                }
+            }
+        }
+        return enter(connection, board.get()[0], board.get()[1]);
+    }
+
+    private Connection enter(Connection connection, String boardName, String background) {
+        UUID boardId = connection.boardId;
         // The room's lock is never taken while the map is held, so that leaving
         // (room first, then map) cannot block against joining.
         while (true) {
@@ -265,9 +341,9 @@ public class BoardRooms {
                 if (room.closed) {
                     continue;
                 }
-                connection.colour = colourFor(room, accountId);
+                connection.colour = colourFor(room, connection.person());
                 // Sent before the connection is in the room: no change can slip in between.
-                send(connection, init(room, connection, board));
+                send(connection, init(room, connection, boardName, background));
                 room.connections.add(connection);
                 sendToOthers(room, connection, person(message("joined"), connection));
                 return connection;
@@ -300,7 +376,7 @@ public class BoardRooms {
     private static int colourFor(Room room, UUID accountId) {
         Set<Integer> taken = new HashSet<>();
         for (Connection other : room.connections) {
-            if (other.accountId.equals(accountId)) {
+            if (other.person().equals(accountId)) {
                 return other.colour;
             }
             taken.add(other.colour);
@@ -332,8 +408,13 @@ public class BoardRooms {
         }
         Long seq = message.get("seq") != null && message.get("seq").isIntegralNumber() ? message.get("seq").longValue()
                 : null;
+        String type = string(message.get("type"));
+        if (connection.guest() && !GUEST_MESSAGES.contains(type)) {
+            refuse(connection, seq, "forbidden");
+            return;
+        }
         try {
-            switch (string(message.get("type"))) {
+            switch (type) {
                 case "put" -> put(room, connection, seq, message.get("elements"));
                 case "delete" -> delete(room, connection, seq, message.get("ids"));
                 case "move" -> move(room, connection, message.get("elements"));
@@ -426,7 +507,8 @@ public class BoardRooms {
         incoming = keepTodoEntries(room, incoming);
         List<UUID> unsettled = unsettledTimers(room, incoming);
         List<UUID> stoppedVideos = unsettledVideos(room, incoming);
-        List<Element> stored = this.elements.put(room.boardId, accountId, incoming);
+        List<Element> stored = this.elements.put(room.boardId, accountId, sender != null ? sender.guestName() : null,
+                incoming);
         copyReactions(room, incoming, stored);
         stored.forEach((element) -> room.live.add(element.id()));
         changed(room, accountId, by, seq, sender, stored);
@@ -542,7 +624,7 @@ public class BoardRooms {
                 send(connection, elementsMessage(connection.id, seq, List.of(stored)));
                 return;
             }
-            List<Element> changed = this.elements.put(room.boardId, connection.accountId,
+            List<Element> changed = this.elements.put(room.boardId, connection.accountId, connection.guestName(),
                     List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
             changed(room, connection, seq, changed);
         }
@@ -1322,7 +1404,8 @@ public class BoardRooms {
 
     /** Deletes elements and tells everybody. The room's lock is held. */
     private List<Element> remove(Room room, UUID accountId, String by, Long seq, Connection sender, List<UUID> ids) {
-        List<Element> tombstones = this.elements.delete(room.boardId, accountId, ids);
+        List<Element> tombstones = this.elements.delete(room.boardId, accountId,
+                sender != null ? sender.guestName() : null, ids);
         tombstones.forEach((element) -> room.live.remove(element.id()));
         // A timer brought back by "Undo" shows its set time; browsers drop the run of what is gone.
         List<UUID> stopped = tombstones.stream()
@@ -1360,7 +1443,8 @@ public class BoardRooms {
         }
         Instant now = this.clock.instant();
         Instant noted = room.noted.get(accountId);
-        if (noted == null || noted.plus(NOTE_EVERY).isBefore(now)) {
+        // Guests are nobody's "last worked on".
+        if (accountId != null && (noted == null || noted.plus(NOTE_EVERY).isBefore(now))) {
             this.boards.edited(room.boardId, accountId);
             room.noted.put(accountId, now);
         }
@@ -1548,7 +1632,7 @@ public class BoardRooms {
     void onSessionsEnded(SessionsEnded event) {
         this.rooms.values()
             .forEach((room) -> room.connections.stream()
-                .filter((connection) -> connection.accountId.equals(event.accountId()))
+                .filter((connection) -> event.accountId().equals(connection.accountId))
                 .forEach(this::recheck));
     }
 
@@ -1570,7 +1654,27 @@ public class BoardRooms {
         this.inboxes.purge();
     }
 
+    /** After a guest link was revoked, a guest removed or guest links switched off: guests go at once. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onGuestsChanged(GuestLinks.GuestsChanged event) {
+        this.rooms.values()
+            .stream()
+            .filter((room) -> event.boardId() == null || room.boardId.equals(event.boardId()))
+            .forEach((room) -> room.connections.stream().filter(Connection::guest).forEach(this::recheck));
+    }
+
     private void recheck(Connection connection) {
+        if (connection.guest()) {
+            Optional<Role> role = this.guests.stillThere(connection.guestId, connection.boardId);
+            if (role.isEmpty()) {
+                end(connection, GONE);
+            }
+            else if (role.get() != connection.role) {
+                connection.role = role.get();
+                send(connection, message("role").put("role", role.get().key()));
+            }
+            return;
+        }
         if (!this.sessions.exists(connection.httpSessionId, connection.accountId)) {
             end(connection, SIGNED_OUT);
             return;
@@ -1594,11 +1698,11 @@ public class BoardRooms {
 
     // ---- Messages to browsers -------------------------------------------------------
 
-    private ObjectNode init(Room room, Connection connection, Board board) {
+    private ObjectNode init(Room room, Connection connection, String boardName, String background) {
         ObjectNode init = message("init");
         person(init.putObject("you"), connection);
         init.put("role", connection.role.key());
-        init.putObject("board").put("name", board.name()).put("background", board.background());
+        init.putObject("board").put("name", boardName).put("background", background);
         ArrayNode list = init.putArray("elements");
         this.elements.of(room.boardId).forEach((element) -> list.add(json(element)));
         ArrayNode people = init.putArray("people");
@@ -1790,11 +1894,16 @@ public class BoardRooms {
     }
 
     private static ObjectNode person(ObjectNode node, Connection connection) {
-        return node.put("id", connection.id)
-            .put("accountId", connection.accountId.toString())
+        node.put("id", connection.id)
+            .put("accountId", connection.guest() ? null : connection.accountId.toString())
             .put("name", connection.name)
             .put("picture", connection.picture)
             .put("color", connection.colour);
+        if (connection.guest()) {
+            // Not an account: the same guest on several tabs is known by this id.
+            node.put("guest", true).put("guestId", connection.guestId.toString());
+        }
+        return node;
     }
 
     private static ObjectNode json(Element element) {

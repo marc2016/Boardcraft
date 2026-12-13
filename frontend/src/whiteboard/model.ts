@@ -259,11 +259,6 @@ export function videoSourceName(provider: VideoProvider): string {
     : VIDEO_PROVIDER_NAMES[provider]
 }
 
-/** The address under which members get an uploaded video file. */
-export function videoFileUrl(video: string): string {
-  return `/api/video-files/${video}`
-}
-
 /** The narrowest proportions of an uploaded video, width to height, as the server takes them. */
 export const VIDEO_MIN_RATIO = 0.25
 
@@ -820,9 +815,26 @@ export const VIDEO_FRAME = 28
 /** No video is made smaller than this, so that its frame and play button stay usable. */
 export const VIDEO_MIN_SIZE = { w: 160, h: 90 }
 
+/** While a guest has a board open, the guest link through which its images come. */
+let guestImages: string | null = null
+
+/** Images come through this guest link until it is set back to null. */
+export function setGuestImages(token: string | null) {
+  guestImages = token
+}
+
 /** Where the file of an uploaded image is. */
 export function imageUrl(image: string): string {
-  return `/api/images/${image}`
+  return guestImages === null
+    ? `/api/images/${image}`
+    : `/api/guest/boards/${encodeURIComponent(guestImages)}/images/${image}`
+}
+
+/** The address under which members, or a guest through their link, get an uploaded video file. */
+export function videoFileUrl(video: string): string {
+  return guestImages === null
+    ? `/api/video-files/${video}`
+    : `/api/guest/boards/${encodeURIComponent(guestImages)}/video-files/${video}`
 }
 
 export function withColor(element: BoardElement, color: string): BoardElement {
