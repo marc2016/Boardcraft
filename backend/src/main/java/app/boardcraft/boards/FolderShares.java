@@ -111,6 +111,7 @@ public class FolderShares {
             throw ApiException.conflict("already_member", "The folder is already shared with this person.");
         }
         sync(ownerId);
+        this.events.publishEvent(new MemberMails.FolderShared(folderId, account.id(), ownerId, role));
         return new FolderMember(account.id(), account.displayName(), account.email(), role, account.picture());
     }
 

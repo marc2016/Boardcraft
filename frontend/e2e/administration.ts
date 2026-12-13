@@ -47,7 +47,10 @@ function row(
  * administrator; Grace owns three boards and Linus none. Changes are kept, and
  * the requests that changed something are recorded.
  */
-export async function mockAdministration(page: Page) {
+export async function mockAdministration(
+  page: Page,
+  { more = 0 }: { more?: number } = {},
+) {
   let rows: Row[] = [
     row(ada, ada.email, { admin: true, passkeys: 1, ownedBoards: 4 }),
     row(grace, 'grace@example.com', { ownedBoards: 3, sessions: 2 }),
@@ -58,6 +61,16 @@ export async function mockAdministration(page: Page) {
       emailConfirmed: false,
     }),
   ]
+  for (let index = 1; index <= more; index++) {
+    const number = String(index).padStart(3, '0')
+    rows.push(
+      row(
+        { id: `a-extra-${number}`, name: `Extra ${number}` },
+        `extra${number}@example.com`,
+        {},
+      ),
+    )
+  }
   const changes: string[] = []
   const passkeys = new Map([
     [
@@ -114,13 +127,13 @@ export async function mockAdministration(page: Page) {
     }
     return route.fulfill({ json: settings })
   })
-  await page.route(/\/api\/admin\/accounts(\/.*)?$/, (route) => {
+  await page.route(/\/api\/admin\/accounts(\/[^?]*)?(\?.*)?$/, (route) => {
     const request = route.request()
     const method = request.method()
     const url = new URL(request.url())
     const [id] = url.pathname.split('/').slice(4)
     if (id === undefined) {
-      return route.fulfill({ json: rows })
+      return route.fulfill({ json: findAccounts(rows, url.searchParams) })
     }
     const part = url.pathname.split('/').slice(5)
     if (part.length === 0 && method === 'GET') {
@@ -218,6 +231,52 @@ export async function mockAdministration(page: Page) {
     return route.fulfill({ json: found })
   })
   return { changes }
+}
+
+/** Searches, filters, sorts and pages as the server does. */
+function findAccounts(rows: Row[], params: URLSearchParams) {
+  const needle = (params.get('query') ?? '').trim().toLowerCase()
+  const filter = params.get('filter') ?? 'all'
+  const order = params.get('order') ?? 'name'
+  const offset = Number(params.get('offset') ?? 0)
+  const limit = Number(params.get('limit') ?? 50)
+  const matches: Record<string, (row: Row) => boolean> = {
+    all: () => true,
+    admins: (row) => row.admin,
+    disabled: (row) => row.disabled,
+    unconfirmed: (row) => !row.emailConfirmed,
+    'never-signed-in': (row) => row.lastSignInAt === null,
+    'signed-in-now': (row) => row.sessions > 0,
+    password: (row) => row.hasPassword,
+    passkey: (row) => row.passkeys > 0,
+    oidc: (row) => row.oidcConnected,
+  }
+  const byName = (a: Row, b: Row) =>
+    a.name.toLowerCase().localeCompare(b.name.toLowerCase()) ||
+    a.email.localeCompare(b.email)
+  const newest = (a: string | null, b: string | null) =>
+    a === b ? 0 : a === null ? 1 : b === null ? -1 : b.localeCompare(a)
+  const compare: Record<string, (a: Row, b: Row) => number> = {
+    name: byName,
+    'last-sign-in': (a, b) =>
+      newest(a.lastSignInAt, b.lastSignInAt) || byName(a, b),
+    created: (a, b) => newest(a.createdAt, b.createdAt) || byName(a, b),
+    boards: (a, b) => b.ownedBoards - a.ownedBoards || byName(a, b),
+  }
+  const found = rows
+    .filter(
+      (row) =>
+        matches[filter](row) &&
+        (needle === '' ||
+          row.name.toLowerCase().includes(needle) ||
+          row.email.toLowerCase().includes(needle)),
+    )
+    .sort(compare[order])
+  return {
+    accounts: found.slice(offset, offset + limit),
+    total: found.length,
+    all: rows.length,
+  }
 }
 
 /** The row of an account in the table of the administration, or its card on a narrow screen. */

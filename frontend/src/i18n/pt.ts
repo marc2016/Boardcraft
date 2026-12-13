@@ -544,6 +544,11 @@ export const messages: Messages = {
           other: '# chaves de acesso',
         }),
       provider: 'Serviço de início de sessão',
+      pages: 'Páginas de contas',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} de ${total}`,
+      previous: 'Anterior',
+      next: 'Seguinte',
     },
     filters: {
       all: 'Todas as contas',
@@ -846,6 +851,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Os quadros e as pastas lá dentro são mantidos e passam para «${target}».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Duas filas',
+      twoColumns: 'Duas colunas',
+    },
+  },
   live: {
     button: 'Enviar uma reação',
     row: 'Reações para todos no quadro',
@@ -858,5 +869,8 @@ export const messages: Messages = {
       'Surpreendido',
       'Festejar',
     ],
+  },
+  boardView: {
+    showEverything: 'Mostrar tudo',
   },
 }

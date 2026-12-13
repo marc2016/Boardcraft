@@ -31,6 +31,8 @@ import {
   setAccountDisabled,
   signOutAccount,
   updateInstanceSettings,
+  type AccountPage,
+  type AccountQuery,
   type AccountRow,
   type OwnedBoardsChoice,
   type ResetLink,
@@ -43,7 +45,7 @@ import { DEFAULT_NOTE_SIZE, NOTE_SIZE_RANGE } from '@/whiteboard/model'
 import {
   ACCOUNT_FILTERS,
   ACCOUNT_ORDERS,
-  findAccounts,
+  ACCOUNTS_PER_PAGE,
   type AccountFilter,
   type AccountOrder,
 } from './accountSearch'
@@ -406,7 +408,7 @@ function AccountsSection() {
   const { oidc } = useAuth()
   const own = useAccount()
   const t = useT()
-  const [accounts, setAccounts] = useState<AccountRow[] | null>(null)
+  const [page, setPage] = useState<AccountPage | null>(null)
   const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
   const [deleting, setDeleting] = useState<AccountRow | null>(null)
@@ -414,29 +416,51 @@ function AccountsSection() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<AccountFilter>('all')
   const [order, setOrder] = useState<AccountOrder>('name')
+  const [offset, setOffset] = useState(0)
   const searchId = useId()
   // The table needs 44rem; where the page has less, as on a phone, each account is a card instead.
   const container = useRef<HTMLDivElement>(null)
   const narrow = useNarrowerThan(container, 704)
+  // Typing asks the server only once it pauses.
+  const searched = useDebounced(query.trim(), 250)
+  const search = {
+    query: searched,
+    filter,
+    order,
+    offset,
+    limit: ACCOUNTS_PER_PAGE,
+  }
+  const searchKey = JSON.stringify(search)
 
   useEffect(() => {
     const controller = new AbortController()
-    fetchAccounts(controller.signal)
-      .then(setAccounts)
+    fetchAccounts(JSON.parse(searchKey) as AccountQuery, controller.signal)
+      .then(setPage)
       .catch((failure: unknown) => {
         if (!controller.signal.aborted) {
           setError(describeError(failure))
         }
       })
     return () => controller.abort()
-  }, [setError])
+  }, [searchKey, setError])
 
-  const shown =
-    accounts === null ? null : findAccounts(accounts, query, filter, order)
+  const shown = page?.accounts ?? null
 
-  /** Shows the list as the server has it now. */
+  /** Shows the page as the server has it now; back a page when the last one ran empty. */
   async function load() {
-    setAccounts(await fetchAccounts())
+    const fresh = await fetchAccounts(search)
+    if (fresh.accounts.length === 0 && offset > 0) {
+      setOffset(Math.max(0, offset - ACCOUNTS_PER_PAGE))
+    }
+    setPage(fresh)
+  }
+
+  /** Searching, filtering or sorting differently starts at the first page. */
+  function startOver<T>(set: (value: T) => void) {
+    return (value: T) => {
+      set(value)
+      setOffset(0)
+    }
   }
 
   /** Does something to an account and shows the list as it is afterwards. */
@@ -485,7 +509,7 @@ function AccountsSection() {
       description={t.admin.accounts.description}
     >
       {error && <Alert variant="destructive">{error}</Alert>}
-      {accounts !== null && (
+      {page !== null && (
         <div
           role="search"
           aria-label={t.admin.accounts.find}
@@ -503,7 +527,7 @@ function AccountsSection() {
               type="search"
               placeholder={t.admin.accounts.searchPlaceholder}
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => startOver(setQuery)(event.target.value)}
             />
           </div>
           <div className="grid gap-1.5">
@@ -517,7 +541,7 @@ function AccountsSection() {
               id={`${searchId}-filter`}
               value={filter}
               onChange={(event) =>
-                setFilter(event.target.value as AccountFilter)
+                startOver(setFilter)(event.target.value as AccountFilter)
               }
             >
               {ACCOUNT_FILTERS.map((option) => (
@@ -537,7 +561,9 @@ function AccountsSection() {
             <Select
               id={`${searchId}-order`}
               value={order}
-              onChange={(event) => setOrder(event.target.value as AccountOrder)}
+              onChange={(event) =>
+                startOver(setOrder)(event.target.value as AccountOrder)
+              }
             >
               {ACCOUNT_ORDERS.map((option) => (
                 <option key={option} value={option}>
@@ -548,11 +574,11 @@ function AccountsSection() {
           </div>
         </div>
       )}
-      {shown !== null && (
+      {page !== null && (
         <p role="status" className="text-sm text-muted-foreground">
-          {shown.length === accounts!.length
-            ? t.admin.accounts.count(accounts!.length)
-            : t.admin.accounts.countOf(shown.length, accounts!.length)}
+          {page.total === page.all
+            ? t.admin.accounts.count(page.all)
+            : t.admin.accounts.countOf(page.total, page.all)}
         </p>
       )}
       <div ref={container}>
@@ -679,6 +705,38 @@ function AccountsSection() {
           </div>
         )}
       </div>
+      {page !== null && page.total > ACCOUNTS_PER_PAGE && (
+        <nav
+          aria-label={t.admin.accounts.pages}
+          className="flex flex-wrap items-center justify-between gap-2 text-sm"
+        >
+          <span className="text-muted-foreground">
+            {t.admin.accounts.range(
+              offset + 1,
+              Math.min(offset + ACCOUNTS_PER_PAGE, page.total),
+              page.total,
+            )}
+          </span>
+          <span className="flex gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={offset === 0}
+              onClick={() => setOffset(Math.max(0, offset - ACCOUNTS_PER_PAGE))}
+            >
+              {t.admin.accounts.previous}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={offset + ACCOUNTS_PER_PAGE >= page.total}
+              onClick={() => setOffset(offset + ACCOUNTS_PER_PAGE)}
+            >
+              {t.admin.accounts.next}
+            </Button>
+          </span>
+        </nav>
+      )}
       <ResetLinkDialog account={resetFor} onClose={() => setResetFor(null)} />
       {editing && (
         <EditAccountDialog
@@ -956,6 +1014,16 @@ function ResetLinkDialog({
 }
 
 /** Whether an element is narrower than a width, as it is now; false until it has been measured. */
+/** The value once it has stayed the same for a while. */
+function useDebounced<T>(value: T, delay: number): T {
+  const [settled, setSettled] = useState(value)
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), delay)
+    return () => clearTimeout(timer)
+  }, [value, delay])
+  return settled
+}
+
 function useNarrowerThan(
   element: RefObject<HTMLElement | null>,
   width: number,

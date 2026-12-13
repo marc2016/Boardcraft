@@ -561,6 +561,11 @@ export const messages: Messages = {
           other: '# klucza dostępu',
         }),
       provider: 'Usługa logowania',
+      pages: 'Strony kont',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} z ${total}`,
+      previous: 'Poprzednia',
+      next: 'Następna',
     },
     filters: {
       all: 'Wszystkie konta',
@@ -875,6 +880,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Dwa rzędy',
+      twoColumns: 'Dwie kolumny',
+    },
+  },
   live: {
     button: 'Wyślij reakcję',
     row: 'Reakcje dla wszystkich na tablicy',
@@ -887,5 +898,8 @@ export const messages: Messages = {
       'Zaskoczenie',
       'Świętuj',
     ],
+  },
+  boardView: {
+    showEverything: 'Pokaż wszystko',
   },
 }

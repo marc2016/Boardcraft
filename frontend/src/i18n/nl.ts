@@ -536,6 +536,11 @@ export const messages: Messages = {
       passkeys: (count) =>
         plural('nl', count, { one: '1 passkey', other: '# passkeys' }),
       provider: 'Inlogdienst',
+      pages: 'Pagina’s met accounts',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} van ${total}`,
+      previous: 'Vorige',
+      next: 'Volgende',
     },
     filters: {
       all: 'Alle accounts',
@@ -842,10 +847,19 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Twee rijen',
+      twoColumns: 'Twee kolommen',
+    },
+  },
   live: {
     button: 'Reactie sturen',
     row: 'Reacties voor iedereen op het bord',
     you: 'Jij',
     names: ['Duim omhoog', 'Hart', 'Applaus', 'Lachen', 'Verrast', 'Feest'],
+  },
+  boardView: {
+    showEverything: 'Alles tonen',
   },
 }

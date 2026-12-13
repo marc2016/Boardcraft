@@ -543,6 +543,11 @@ export const messages: Messages = {
       passkeys: (count) =>
         plural('it', count, { one: '1 passkey', other: '# passkey' }),
       provider: 'Servizio di accesso',
+      pages: 'Pagine degli account',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} di ${total}`,
+      previous: 'Precedente',
+      next: 'Successiva',
     },
     filters: {
       all: 'Tutti gli account',
@@ -853,6 +858,12 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Le lavagne e le cartelle al suo interno vengono conservate e passano in «${target}».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Due righe',
+      twoColumns: 'Due colonne',
+    },
+  },
   live: {
     button: 'Invia una reazione',
     row: 'Reazioni per tutti sulla lavagna',
@@ -865,5 +876,8 @@ export const messages: Messages = {
       'Sorpresa',
       'Festa',
     ],
+  },
+  boardView: {
+    showEverything: 'Mostra tutto',
   },
 }
