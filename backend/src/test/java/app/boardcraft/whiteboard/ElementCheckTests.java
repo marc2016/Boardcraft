@@ -473,7 +473,6 @@ class ElementCheckTests {
         refused("room", "{'x':0,'y':0,'w':399,'h':600,'label':'Room','color':'blue'}");
         refused("room", "{'x':0,'y':0,'w':800,'h':299,'label':'Room','color':'blue'}");
         refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':'" + "x".repeat(41) + "','color':'blue'}");
-        refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':' ','color':'blue'}");
         refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':'Two\\nlines','color':'blue'}");
         refused("room", "{'x':0,'y':0,'w':800,'h':600,'label':'Room','color':'bluish'}");
     }

@@ -1,15 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: Room elements
-An editor or the owner SHALL be able to place a room on a board: a named frame with a light tint that marks an area. A room SHALL lie below every other element, show its name in a tab at its top left, and be moved, resized, copied and deleted like a shape. Its name SHALL have 1 to 40 characters.
+An editor or the owner SHALL be able to place a room on a board: a named frame with a light tint that marks an area. A room SHALL lie below every other element, show its name at its top left, and be moved, resized, copied and deleted like a shape. It SHALL be grabbed by its name or its edge, so that a press inside it selects and pans as on the empty board. Its name SHALL have up to 40 characters; a blank name SHALL show as "Room".
 
 #### Scenario: Place a room
-- **WHEN** an editor picks "Room" in the toolbar and drags on the board
-- **THEN** a frame named "Room 1" appears below the elements there, for everybody
+- **WHEN** an editor creates one room in the breakout dialog on an empty board
+- **THEN** a frame named "Room 1" appears, below any element, for everybody
 
 #### Scenario: Rename
-- **WHEN** the editor double-clicks the tab and types "Ideas"
+- **WHEN** the editor double-clicks the name and types "Ideas"
 - **THEN** everybody sees the room named "Ideas"
+
+#### Scenario: Inside a room
+- **WHEN** an editor drags from an empty spot inside a room
+- **THEN** a selection frame is drawn and the room stays where it is
 
 ### Requirement: Elements inside a room move with it
 An element whose middle lies inside a room SHALL move along when the room is moved, as one undo step. Resizing a room SHALL NOT move elements. A room SHALL NOT be placed inside another room.
@@ -19,21 +23,21 @@ An element whose middle lies inside a room SHALL move along when the room is mov
 - **THEN** the notes move with it, and one undo puts all four back
 
 ### Requirement: Rooms are checked and stored by the server
-The server SHALL accept a room only with a name of 1 to 40 characters, a width of at least 400 and a height of at least 300, and a known colour, and SHALL refuse it otherwise.
+The server SHALL accept a room only with a one-line name of up to 40 characters, a width of at least 400 and a height of at least 300, and a known colour, and SHALL refuse it otherwise.
 
 #### Scenario: Name too long
 - **WHEN** a room with a name of 41 characters reaches the server
 - **THEN** the server refuses it and the board stays as it was
 
 ### Requirement: Creating several rooms at once
-An editor or the owner SHALL be able to create 2 to 12 rooms in one step, placed in a grid next to the board's content. With elements selected, the selection SHALL be copied into each new room. Creating rooms SHALL be one undo step.
+An editor or the owner SHALL be able to create 1 to 12 rooms in one step in the breakout dialog, placed in rows of up to four next to the board's content. With elements selected, the selection SHALL be copied into each new room, which is made big enough to hold it. Creating rooms SHALL be one undo step.
 
 #### Scenario: Four rooms with an exercise
 - **WHEN** an editor selects a table and chooses "Create rooms" with 4
 - **THEN** four rooms "Room 1" to "Room 4" appear next to the content, each with a copy of the table, and the view glides there
 
 ### Requirement: Assigning people to rooms
-The owner and editors SHALL be able to assign every person on the board, guests included, to a room in the breakout panel, by hand or with "Shuffle", which spreads everybody present evenly and at random. Assignments SHALL be stored per board and seen by every owner and editor.
+The owner and editors SHALL be able to assign every person on the board, guests included, to a room in the breakout dialog, by hand or with "Shuffle", which spreads everybody present evenly and at random. Assignments SHALL be stored per board and seen by every owner and editor.
 
 #### Scenario: Shuffle
 - **WHEN** 9 participants are on a board with 3 rooms and the facilitator presses "Shuffle"
@@ -51,14 +55,14 @@ The owner or an editor SHALL be able to start a breakout with at least one room 
 - **THEN** each participant's view glides to their room, the board timer shows 15:00, and their bar shows the room's name
 
 ### Requirement: The breakout bar
-While a breakout runs, an assigned person SHALL see a bar with their room's name, the remaining time and "Back to my room", which glides the view back to the room. The owner and editors SHALL see "Breakout running", a button per room to jump in, and "Bring everyone back".
+While a breakout runs, an assigned person SHALL see a bar below the board timer with their room's name and "Back to my room", which glides the view back to the room; the timer above it shows the time left. The owner and editors SHALL see "Breakout running", a menu of the rooms to jump into, and "Bring everyone back".
 
 #### Scenario: Wandering off
 - **WHEN** a participant pans to another room and presses "Back to my room"
 - **THEN** their view glides back to fit their own room
 
 #### Scenario: Facilitator visits
-- **WHEN** the facilitator presses "Room 3" in the bar
+- **WHEN** the facilitator chooses "Room 3" in the bar's menu of rooms
 - **THEN** their view glides to room 3
 
 ### Requirement: Other rooms stay open
@@ -69,7 +73,7 @@ During a breakout people SHALL be able to look at and edit every part of the boa
 - **THEN** the note moves for everybody
 
 ### Requirement: Late comers and reconnects
-A person who opens the board during a breakout and has a room SHALL be taken to it. A person without one SHALL be assigned to the room with the fewest people present and taken there.
+A person who opens the board during a breakout and has a room SHALL be taken to it. A person without one, other than the facilitator who started it, SHALL be assigned to the room with the fewest people present and taken there.
 
 #### Scenario: Reload
 - **WHEN** a participant of room 2 reloads the page
@@ -77,7 +81,7 @@ A person who opens the board during a breakout and has a room SHALL be taken to 
 
 #### Scenario: Late comer
 - **WHEN** a guest joins while rooms 1 and 2 hold 3 people and room 3 holds 2
-- **THEN** the guest is placed in room 3, taken there, and the facilitator sees them there in the panel
+- **THEN** the guest is placed in room 3, taken there, and the facilitator sees them there in the dialog
 
 ### Requirement: Moving people during a breakout
 The owner and editors SHALL be able to move a person to another room while a breakout runs; that person's view SHALL glide to the new room and their bar SHALL change.
@@ -105,7 +109,7 @@ When a room is deleted during a breakout, its people SHALL become unassigned and
 
 #### Scenario: Room deleted
 - **WHEN** an editor deletes room 2 while 3 people are in it
-- **THEN** the panel shows them under "Not assigned" and their bars say so
+- **THEN** the dialog shows them under "Not in a room" and their bars say so
 
 ### Requirement: The breakout is stored per board
 A board SHALL have at most one breakout. It SHALL be kept while the board is closed, SHALL NOT be part of the history or undo, and SHALL end on its own 12 hours after it started.

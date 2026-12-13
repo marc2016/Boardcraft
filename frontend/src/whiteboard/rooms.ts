@@ -1,10 +1,9 @@
 /**
- * Rooms on a board (#270): placing one, and creating several at once for a
- * breakout, each with a copy of the selection.
+ * Rooms on a board (#270): creating them for a breakout, each with a copy of
+ * the selection.
  */
 
 import { currentMessages } from '../i18n'
-import { cornerAt, type PlaceSnap } from './actions'
 import { pastedElements } from './clipboard'
 import { boundsOf, centerOf, union, type Box, type Point } from './geometry'
 import { withInk } from './ink'
@@ -57,24 +56,6 @@ function nextNumber(store: BoardStore): number {
   return roomsOnBoard(store).length + 1
 }
 
-/** Puts a room of the standard size on the board, its middle at the point. */
-export function placeRoom(store: BoardStore, center: Point, snap?: PlaceSnap) {
-  if (!store.canEdit) {
-    return
-  }
-  const room = newRoom(
-    cornerAt(
-      { x: center.x - ROOM_SIZE.w / 2, y: center.y - ROOM_SIZE.h / 2 },
-      snap,
-    ),
-    store.top(),
-    numberedRoomName(nextNumber(store)),
-  )
-  store.run(() => store.set(room))
-  store.select([room.id])
-  store.setTool('select')
-}
-
 /**
  * Where `count` new rooms of `size` go: in rows of up to four, to the right of
  * what is on the board, its top at the top of it; at the origin on an empty board.
@@ -94,7 +75,7 @@ export function roomGrid(
 }
 
 /**
- * Creates `count` rooms (2 to 12) next to what is on the board, as one step.
+ * Creates `count` rooms (1 to 12) next to what is on the board, as one step.
  * With `copy`, the selection (with its ink and branches) is copied into the
  * middle of each room's body, and each room is made big enough to hold it.
  * @returns the box around the new rooms, to show them, or null when nothing was made

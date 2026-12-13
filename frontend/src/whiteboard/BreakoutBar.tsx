@@ -3,6 +3,7 @@ import {
   mdiAccountMultipleOutline,
   mdiArrowULeftTop,
   mdiChevronDown,
+  mdiDoorOpen,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -15,7 +16,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useT } from '@/i18n/LanguageContext'
 import { cn } from '@/lib/utils'
-import { format, hasEnded } from '@/timer/countdown'
+import { hasEnded } from '@/timer/countdown'
 import { useRemaining } from '@/timer/useRemaining'
 
 import { useBoard } from './BoardContext'
@@ -26,8 +27,8 @@ import { Island } from './Island'
 import { roomName } from './roomLayout'
 
 /**
- * The breakout (#270) while it runs: for a person in a room, its name, the time
- * left and the way back into it; for owners and editors, the rooms to visit and
+ * The breakout (#270) while it runs: for a person in a room, its name, when the
+ * time is up, and the way back into it; for owners and editors, the rooms to visit and
  * "Bring everyone back". It also moves the view when the breakout sends the
  * person somewhere.
  */
@@ -66,7 +67,8 @@ export function BreakoutBar({
     breakout?.timerRun != null && store.timer?.run === breakout.timerRun
       ? store.timer
       : null
-  const left = useRemaining(timer, store.clock)
+  // Renders again as the time runs, to say when it is up; the timer island shows the time.
+  useRemaining(timer, store.clock)
 
   if (breakout === null || breakout.state !== 'running' || store.me === null) {
     return null
@@ -106,15 +108,12 @@ export function BreakoutBar({
             ? t.board.breakout.running
             : t.board.breakout.notInRoom}
       </span>
-      {timer !== null && (
+      {ended && (
         <span
           data-slot="breakout-time"
-          className={cn(
-            'shrink-0 px-1 tabular-nums',
-            ended ? 'font-semibold text-destructive' : 'text-muted-foreground',
-          )}
+          className="shrink-0 px-1 font-semibold text-destructive"
         >
-          {ended ? t.board.breakout.timesUp : format(left)}
+          {t.board.breakout.timesUp}
         </span>
       )}
       {room?.type === 'room' && (
@@ -122,17 +121,30 @@ export function BreakoutBar({
           type="button"
           variant="ghost"
           size="sm"
+          aria-label={t.board.breakout.backToRoom}
+          title={t.board.breakout.backToRoom}
           onClick={() => store.backToRoom()}
         >
           <Icon path={mdiArrowULeftTop} />
-          {t.board.breakout.backToRoom}
+          <span className="hidden sm:inline" aria-hidden="true">
+            {t.board.breakout.backToRoom}
+          </span>
         </Button>
       )}
       {facilitator && rooms.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="ghost" size="sm">
-              {t.board.breakout.goTo}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={t.board.breakout.goTo}
+              title={t.board.breakout.goTo}
+            >
+              <Icon path={mdiDoorOpen} className="sm:hidden" />
+              <span className="hidden sm:inline" aria-hidden="true">
+                {t.board.breakout.goTo}
+              </span>
               <Icon path={mdiChevronDown} />
             </Button>
           </DropdownMenuTrigger>

@@ -74,9 +74,20 @@ interface Room {
   }[]
   /** The open note inboxes: their link and when they close. */
   inboxes: Map<string, { url: string; closesAt: number }>
+  /** The breakout (#270): who is in which room, or null. */
+  breakout: MockBreakout | null
   /** How many elements were stored and how many moves were passed on. */
   stored: number
   moves: number
+}
+
+/** A breakout as the real server sends it. */
+export interface MockBreakout {
+  state: 'assigning' | 'running'
+  rooms: string[]
+  members: { person: string; name: string; room: string }[]
+  timerRun: string | null
+  startedBy: string | null
 }
 
 /** Where a video played for everybody is, as the real server sends it. */
@@ -124,6 +135,7 @@ export class BoardServer {
         comments: [],
         chat: [],
         inboxes: new Map(),
+        breakout: null,
         stored: 0,
         moves: 0,
       }
@@ -283,6 +295,7 @@ export class BoardServer {
               people.length > 0 && !room.elements.get(lot)?.deleted,
           )
           .map(([element, people]) => ({ element, people })),
+        breakout: room.breakout,
       })
       broadcast(room, { type: 'joined', ...connection.person })
       room.connections.push(connection)
@@ -712,10 +725,151 @@ export class BoardServer {
       case 'timer':
         this.timerCommand(room, from, message)
         break
+      case 'breakout':
+        this.breakoutCommand(room, from, message)
+        break
       case 'video':
         this.videoCommand(room, from, message)
         break
     }
+  }
+
+  /** The breakout of a board, as the server keeps it. */
+  breakout(boardId: string): MockBreakout | null {
+    return this.room(boardId).breakout
+  }
+
+  /**
+   * Commands of the breakout (#270), as the real server takes them. "Shuffle"
+   * goes round the rooms in the order people joined, so that tests know who goes where.
+   */
+  private breakoutCommand(room: Room, from: Connection, message: Message) {
+    const refuse = (code: string) =>
+      send(from, { type: 'refused', seq: message.seq, code })
+    if (from.role === 'viewer' || from.person.accountId.startsWith('guest')) {
+      refuse('forbidden')
+      return
+    }
+    const now = Date.now()
+    const current: MockBreakout = room.breakout ?? {
+      state: 'assigning',
+      rooms: [],
+      members: [],
+      timerRun: null,
+      startedBy: null,
+    }
+    const nameOf = (person: string) =>
+      room.connections.find((other) => other.person.accountId === person)
+        ?.person.name ??
+      current.members.find((member) => member.person === person)?.name
+    switch (message.action) {
+      case 'assign': {
+        const person = message.person as string
+        const target = message.room as string | null
+        const name = nameOf(person)
+        if (name === undefined) {
+          refuse('invalid_breakout')
+          return
+        }
+        const members = current.members.filter((m) => m.person !== person)
+        if (target !== null) {
+          members.push({ person, name, room: target })
+        }
+        room.breakout = {
+          ...current,
+          members,
+          rooms:
+            target === null || current.rooms.includes(target)
+              ? current.rooms
+              : [...current.rooms, target],
+        }
+        break
+      }
+      case 'shuffle': {
+        const rooms = message.rooms as string[]
+        const people = [
+          ...new Map(
+            room.connections
+              .filter(
+                (other) => other.person.accountId !== from.person.accountId,
+              )
+              .map((other) => [other.person.accountId, other.person.name]),
+          ),
+        ]
+        room.breakout = {
+          ...current,
+          rooms,
+          members: people.map(([person, name], index) => ({
+            person,
+            name,
+            room: rooms[index % rooms.length],
+          })),
+        }
+        break
+      }
+      case 'start': {
+        if (current.state === 'running') {
+          refuse('breakout_running')
+          return
+        }
+        if (current.members.length === 0) {
+          refuse('breakout_empty')
+          return
+        }
+        const seconds = Number(message.seconds)
+        let timerRun: string | null = null
+        if (seconds > 0) {
+          timerRun = `breakout-${now}`
+          broadcast(room, {
+            type: 'timer',
+            now,
+            timer: {
+              run: timerRun,
+              state: 'running',
+              durationMs: seconds * 1000,
+              remainingMs: seconds * 1000,
+              endsAt: now + seconds * 1000,
+              startedBy: {
+                accountId: from.person.accountId,
+                name: from.person.name,
+              },
+            },
+          })
+        }
+        const rooms = (message.rooms as string[] | undefined) ?? current.rooms
+        room.breakout = {
+          ...current,
+          state: 'running',
+          rooms: [...new Set([...rooms, ...current.rooms])],
+          timerRun,
+          startedBy: from.person.accountId,
+        }
+        break
+      }
+      case 'end': {
+        if (current.timerRun !== null) {
+          broadcast(room, { type: 'timer', now, timer: null })
+        }
+        room.breakout = null
+        broadcast(room, {
+          type: 'breakout',
+          by: from.person.id,
+          seq: message.seq,
+          breakout: null,
+          back: message.view,
+        })
+        return
+      }
+      default:
+        refuse('invalid_breakout')
+        return
+    }
+    broadcast(room, {
+      type: 'breakout',
+      by: from.person.id,
+      seq: message.seq,
+      breakout: room.breakout,
+    })
   }
 
   /** Where a video of a board is for everybody, or undefined when it does not play for everybody. */
@@ -1058,6 +1212,27 @@ export function video(
       title: 'A song',
       image: null,
       together: false,
+      ...data,
+    },
+  }
+}
+
+export function room(
+  id: string,
+  data: Record<string, unknown> = {},
+): StoredElement {
+  return {
+    id,
+    type: 'room',
+    z: 0,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 1200,
+      h: 800,
+      label: 'Room',
+      color: 'blue',
       ...data,
     },
   }

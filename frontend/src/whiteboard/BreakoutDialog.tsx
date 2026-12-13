@@ -28,7 +28,7 @@ import {
 import { roomName } from './roomLayout'
 import { createRooms, roomsOnBoard } from './rooms'
 
-const COUNTS = Array.from({ length: MOST_ROOMS - 1 }, (_, index) => index + 2)
+const COUNTS = Array.from({ length: MOST_ROOMS }, (_, index) => index + 1)
 
 /**
  * The facilitator's view of the breakout (#270): creating rooms, who is in

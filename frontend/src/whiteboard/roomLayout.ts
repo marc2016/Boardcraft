@@ -13,7 +13,7 @@ export const ROOM_SIZE = { w: 1200, h: 800 }
 export const ROOM_MIN = { w: 400, h: 300 }
 /** The longest name of a room. */
 export const ROOM_NAME_MAX = 40
-export const ROOM_NAME_SIZE = 28
+export const ROOM_NAME_SIZE = 40
 /** The space around the name, and between the edge and what is placed in a room. */
 export const ROOM_PADDING = 24
 /** The height of the strip at the top that holds the name. */

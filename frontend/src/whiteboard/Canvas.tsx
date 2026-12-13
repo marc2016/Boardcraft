@@ -63,7 +63,6 @@ import {
   MARKER_RADIUS,
 } from './docking'
 import { ElementView, NoteInk } from './ElementView'
-import { placeRoom } from './rooms'
 import { ERASER_RADIUS, erase, sweptBox } from './eraser'
 import {
   drawGroups,
@@ -1630,7 +1629,6 @@ export function Canvas() {
         case 'inbox':
         case 'timer':
         case 'todo':
-        case 'room':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -2262,8 +2260,6 @@ export function Canvas() {
             placeTable(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
-          } else if (store.tool === 'room') {
-            placeRoom(store, point, snap)
           } else if (store.tool === 'mindmap') {
             placeCentre(store, point)
           } else if (store.tool === 'text') {

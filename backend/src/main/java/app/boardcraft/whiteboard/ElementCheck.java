@@ -471,18 +471,15 @@ public final class ElementCheck {
     /**
      * A room: a named frame that marks an area of the board, at least
      * {@link #MIN_ROOM_WIDTH} by {@link #MIN_ROOM_HEIGHT}, with a one-line name of
-     * 1 to {@link #MAX_ROOM_NAME} characters and a shape colour for its tint.
+     * up to {@link #MAX_ROOM_NAME} characters and a shape colour for its tint.
      */
     private static ObjectNode room(JsonNode data) {
         ObjectNode clean = box(data);
         if (clean.get("w").doubleValue() < MIN_ROOM_WIDTH || clean.get("h").doubleValue() < MIN_ROOM_HEIGHT) {
             throw invalid();
         }
-        String label = oneLine(string(data.get("label"), MAX_ROOM_NAME));
-        if (label.isBlank()) {
-            throw invalid();
-        }
-        clean.put("label", label);
+        // Blank while it is typed; the web app shows a blank name as "Room".
+        clean.put("label", oneLine(string(data.get("label"), MAX_ROOM_NAME)));
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
     }

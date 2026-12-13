@@ -101,7 +101,6 @@ export type Tool =
   | 'parking'
   | 'todo'
   | 'inbox'
-  | 'room'
 
 export interface View {
   /** Where the board's origin lies on the screen, in pixels. */
