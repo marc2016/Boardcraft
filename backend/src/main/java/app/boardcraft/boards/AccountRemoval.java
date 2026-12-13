@@ -1,5 +1,6 @@
 package app.boardcraft.boards;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -68,6 +69,26 @@ public class AccountRemoval {
             .list()
             .stream()
             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
+    /** A board an account owns, as its page in the administration shows it: name and counts only. */
+    public record OwnedBoard(String name, int elements, int members, Instant lastEditedAt, boolean inBin) {
+    }
+
+    /** The boards an account owns, by name. */
+    public List<OwnedBoard> ownedBoards(UUID accountId) {
+        return this.jdbc.sql("""
+                SELECT b.name, b.last_edited_at, b.deleted_at IS NOT NULL AS in_bin,
+                       (SELECT count(*) FROM board_elements e WHERE e.board_id = b.id AND NOT e.deleted) AS elements,
+                       (SELECT count(*) FROM board_members o WHERE o.board_id = b.id) AS members
+                FROM boards b JOIN board_members m ON m.board_id = b.id AND m.role = 'owner'
+                WHERE m.account_id = ?
+                ORDER BY lower(b.name), b.created_at
+                """)
+            .param(accountId)
+            .query((rs, row) -> new OwnedBoard(rs.getString("name"), rs.getInt("elements"), rs.getInt("members"),
+                    rs.getTimestamp("last_edited_at").toInstant(), rs.getBoolean("in_bin")))
+            .list();
     }
 
     /**

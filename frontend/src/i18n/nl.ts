@@ -550,6 +550,27 @@ export const messages: Messages = {
         `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
       changed: (key) => `heeft ${key} gewijzigd`,
     },
+    account: {
+      data: 'Account',
+      boards: 'Eigen borden',
+      boardsExplained:
+        'Alleen namen en aantallen. Beheerders zien niet wat er op een bord staat.',
+      noBoards: 'Dit account heeft geen eigen borden.',
+      inBin: 'In de prullenbak',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('nl', elements, { one: '1 element', other: '# elementen' })} · ` +
+        `${plural('nl', members, { one: '1 lid', other: '# leden' })} · gewijzigd ${changed}`,
+      signIns: 'Recente aanmeldingen',
+      signInsExplained:
+        'De laatste 20, nieuwste eerst, vastgelegd sinds deze versie. IP-adressen worden niet bewaard.',
+      noSignIns: 'Nog geen aanmeldingen vastgelegd.',
+      methods: {
+        password: 'Wachtwoord',
+        passkey: 'Passkey',
+        oidc: 'Single sign-on',
+        registration: 'Registratie',
+      },
+    },
   },
   trash: {
     intro:

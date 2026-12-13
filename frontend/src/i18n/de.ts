@@ -556,6 +556,27 @@ export const messages: Messages = {
       noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
       changed: (key) => `hat ${key} geändert`,
     },
+    account: {
+      data: 'Konto',
+      boards: 'Eigene Boards',
+      boardsExplained:
+        'Nur Namen und Zahlen. Administratoren sehen nicht, was auf einem Board ist.',
+      noBoards: 'Dieses Konto hat keine eigenen Boards.',
+      inBin: 'Im Papierkorb',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('de', elements, { one: '1 Element', other: '# Elemente' })} · ` +
+        `${plural('de', members, { one: '1 Mitglied', other: '# Mitglieder' })} · geändert ${changed}`,
+      signIns: 'Letzte Anmeldungen',
+      signInsExplained:
+        'Die letzten 20, neueste zuerst, aufgezeichnet seit dieser Version. IP-Adressen werden nicht gespeichert.',
+      noSignIns: 'Noch keine Anmeldungen aufgezeichnet.',
+      methods: {
+        password: 'Passwort',
+        passkey: 'Passkey',
+        oidc: 'Single Sign-on',
+        registration: 'Registrierung',
+      },
+    },
   },
   trash: {
     intro:

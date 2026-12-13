@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.AccountSignIns;
+import app.boardcraft.accounts.AccountSignIns.Method;
 import app.boardcraft.web.ApiException;
 
 /**
@@ -24,16 +26,21 @@ public class SignInService {
 
     private final AccountService accounts;
 
-    SignInService(AccountSecurityContextRepository contexts, CsrfTokenRepository csrfTokens, AccountService accounts) {
+    private final AccountSignIns signIns;
+
+    SignInService(AccountSecurityContextRepository contexts, CsrfTokenRepository csrfTokens, AccountService accounts,
+            AccountSignIns signIns) {
+        this.signIns = signIns;
         this.contexts = contexts;
         this.csrfTokens = csrfTokens;
         this.accounts = accounts;
     }
 
     /**
+     * @param method how the person showed who they are, kept among the account's recent sign-ins
      * @throws ApiException for a disabled account, whichever way the person came
      */
-    public void signIn(Account account, HttpServletRequest request, HttpServletResponse response) {
+    public void signIn(Account account, Method method, HttpServletRequest request, HttpServletResponse response) {
         if (account.disabled()) {
             throw ApiException.forbidden("account_disabled",
                     "This account is disabled. Ask an administrator of this instance.");
@@ -49,5 +56,6 @@ public class SignInService {
         // The CSRF token from before the sign-in is dropped; the web app fetches a new one.
         this.csrfTokens.saveToken(null, request, response);
         this.accounts.recordSignIn(account.id());
+        this.signIns.record(account.id(), method, request.getHeader("User-Agent"));
     }
 }

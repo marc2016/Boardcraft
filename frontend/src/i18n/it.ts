@@ -554,6 +554,27 @@ export const messages: Messages = {
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
       changed: (key) => `ha cambiato ${key}`,
     },
+    account: {
+      data: 'Account',
+      boards: 'Lavagne di proprietà',
+      boardsExplained:
+        'Solo nomi e numeri. Gli amministratori non vedono il contenuto di una lavagna.',
+      noBoards: 'Questo account non possiede lavagne.',
+      inBin: 'Nel cestino',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('it', elements, { one: '1 elemento', other: '# elementi' })} · ` +
+        `${plural('it', members, { one: '1 membro', other: '# membri' })} · modificata il ${changed}`,
+      signIns: 'Accessi recenti',
+      signInsExplained:
+        'Gli ultimi 20, il più recente per primo, registrati da questa versione. Gli indirizzi IP non vengono conservati.',
+      noSignIns: 'Nessun accesso registrato finora.',
+      methods: {
+        password: 'Password',
+        passkey: 'Passkey',
+        oidc: 'Accesso unico (SSO)',
+        registration: 'Registrazione',
+      },
+    },
   },
   trash: {
     intro:

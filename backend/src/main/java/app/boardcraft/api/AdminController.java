@@ -24,6 +24,7 @@ import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.AccountSessions;
+import app.boardcraft.accounts.AccountSignIns;
 import app.boardcraft.accounts.AccountService.ResetLink;
 import app.boardcraft.accounts.AdminLog;
 import app.boardcraft.accounts.AdminLog.Action;
@@ -43,6 +44,11 @@ class AdminController {
     record AccountRow(String id, String email, String name, boolean admin, boolean disabled, boolean hasPassword,
             int passkeys, boolean oidcConnected, boolean emailConfirmed, int ownedBoards, Instant createdAt,
             Instant lastSignInAt, int sessions) {
+    }
+
+    /** The page of an account: its row, the boards it owns with counts only, and its recent sign-ins. */
+    record AccountDetails(AccountRow account, List<AccountRemoval.OwnedBoard> boards,
+            List<AccountSignIns.SignIn> signIns) {
     }
 
     record DisabledRequest(boolean disabled) {
@@ -75,9 +81,12 @@ class AdminController {
 
     private final Passkeys passkeys;
 
-    AdminController(Passkeys passkeys, AccountRepository accounts, AccountService accountService,
+    private final AccountSignIns signIns;
+
+    AdminController(AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
             BoardHistory history) {
+        this.signIns = signIns;
         this.passkeys = passkeys;
         this.history = history;
         this.sessions = sessions;
@@ -93,6 +102,14 @@ class AdminController {
         Map<UUID, Integer> owned = this.removal.ownedBoardCounts();
         Map<UUID, Integer> sessions = this.sessions.counts();
         return this.accounts.findAll().stream().map((account) -> row(account, owned, sessions)).toList();
+    }
+
+    /** One account with what its page shows; the administrator's own too. */
+    @GetMapping("/accounts/{id}")
+    AccountDetails account(@PathVariable String id) {
+        Account account = this.accounts.findById(id(id)).orElseThrow(ApiException::notFound);
+        return new AccountDetails(row(account), this.removal.ownedBoards(account.id()),
+                this.signIns.recent(account.id()));
     }
 
     @PostMapping("/accounts/{id}/password-reset-link")

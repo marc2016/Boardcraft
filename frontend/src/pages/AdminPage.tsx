@@ -47,11 +47,12 @@ import {
   type AccountFilter,
   type AccountOrder,
 } from './accountSearch'
+import { signInWays } from './accountWays'
+import { AccountLink, Badge } from './adminParts'
 import { AdminLogSection } from './AdminLogSection'
 import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
-import type { Messages } from '@/i18n'
 import { useT } from '@/i18n/LanguageContext'
 
 /** For administrators. Everybody else sees the same page as for an unknown address. */
@@ -513,7 +514,7 @@ function AccountsSection() {
                 className="rounded-lg border p-3 text-sm"
               >
                 <div className="flex flex-wrap items-center gap-x-2">
-                  <span className="font-medium">{row.name}</span>
+                  <AccountLink row={row} />
                   {row.admin && <Badge>{t.admin.accounts.administrator}</Badge>}
                   {row.disabled && (
                     <Badge muted>{t.admin.accounts.disabled}</Badge>
@@ -587,7 +588,7 @@ function AccountsSection() {
                   >
                     <th scope="row" className="min-w-48 font-normal">
                       <span className="flex flex-wrap items-center gap-x-2">
-                        <span className="font-medium">{row.name}</span>
+                        <AccountLink row={row} />
                         {row.admin && (
                           <Badge>{t.admin.accounts.administrator}</Badge>
                         )}
@@ -640,20 +641,6 @@ function AccountsSection() {
         />
       )}
     </SettingsSection>
-  )
-}
-
-function Badge({ children, muted }: { children: string; muted?: boolean }) {
-  return (
-    <span
-      className={
-        muted
-          ? 'rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground'
-          : 'rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground'
-      }
-    >
-      {children}
-    </span>
   )
 }
 
@@ -829,24 +816,6 @@ function BoardsChoice({
       </div>
     </div>
   )
-}
-
-function signInWays(
-  t: Messages,
-  row: AccountRow,
-  providerName?: string,
-): string[] {
-  const ways: string[] = []
-  if (row.hasPassword) {
-    ways.push(t.auth.password)
-  }
-  if (row.passkeys > 0) {
-    ways.push(t.admin.accounts.passkeys(row.passkeys))
-  }
-  if (row.oidcConnected) {
-    ways.push(providerName ?? t.admin.accounts.provider)
-  }
-  return ways
 }
 
 /**
