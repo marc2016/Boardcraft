@@ -94,3 +94,10 @@ The members of a board SHALL include people who are members through a folder, ma
 #### Scenario: Board menu of a member through a folder
 - **WHEN** a member through a folder opens the menu of the board
 - **THEN** it offers neither "Move to folder" nor "Leave board"
+
+### Requirement: Email to people a folder is shared with
+When the owner shares a folder with a person and email delivery is configured, the system SHALL send that person one email naming the owner, the folder and the role, with a link to the folder. It SHALL send nothing for the boards that come with the folder, nothing to accounts whose address is not confirmed or that are disabled, and nothing when a role changes.
+
+#### Scenario: Shared as a viewer
+- **WHEN** Ada shares the folder "Workshops", which holds the board "Kickoff", with Grace as a viewer
+- **THEN** Grace receives one email "Ada shared the folder "Workshops" with you" with a link to the folder, and no email about "Kickoff"
