@@ -262,6 +262,25 @@ class AccountAdministrationTests extends IntegrationTest {
     }
 
     @Test
+    void coOwnedBoardsStayWhenTheAccountIsDeleted() {
+        Browser admin = signedIn("admin@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String together = createBoard(grace, "Together");
+        grace.post("/api/boards/" + together + "/members", Map.of("email", "bob@example.com", "role", "editor"));
+        grace.put("/api/boards/" + together + "/owner", Map.of("accountId", idOf("bob@example.com")));
+        String hers = createBoard(grace, "Hers");
+
+        Browser.Response deleted = admin.delete("/api/admin/accounts/" + idOf("grace@example.com") + "?boards=delete");
+
+        assertThat(deleted.status()).isEqualTo(204);
+        assertThat(bob.get("/api/boards/" + together).<List<String>>read("$.members[*].email"))
+            .containsExactly("bob@example.com");
+        assertThat(this.jdbc.sql("SELECT count(*) FROM boards WHERE id = ?::uuid").param(hers).query(Integer.class)
+            .single()).isZero();
+    }
+
+    @Test
     void whatADeletedPersonDrewOnOtherBoardsStays() {
         Browser admin = signedIn("admin@example.com");
         Browser grace = signedIn("grace@example.com");

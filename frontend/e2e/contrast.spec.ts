@@ -408,10 +408,10 @@ for (const screen of screens) {
           .click()
         await page.getByRole('menuitem', { name: 'Settings' }).click()
         await page
-          .getByRole('button', { name: 'Make Grace Hopper the owner' })
+          .getByRole('button', { name: 'Make Grace Hopper an owner' })
           .click()
         await expect(
-          page.getByRole('group', { name: 'Make Grace Hopper the owner?' }),
+          page.getByRole('group', { name: 'Make Grace Hopper an owner?' }),
         ).toBeVisible()
 
         await expectReadable(page)

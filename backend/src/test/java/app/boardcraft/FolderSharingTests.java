@@ -160,7 +160,7 @@ class FolderSharingTests extends IntegrationTest {
     }
 
     @Test
-    void deletingASharedFolderOrHandingTheBoardOverEndsTheShare() {
+    void deletingASharedFolderEndsTheShareAndAnOwnerThroughItBecomesDirect() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");
         Browser hopper = signedIn("hopper@example.com");
@@ -178,16 +178,22 @@ class FolderSharingTests extends IntegrationTest {
         assertThat(hopper.get("/api/boards").<List<String>>read("$.boards[?(@.name == 'Offer')].folderId"))
             .containsExactly(clients);
 
-        // A member through the folder who becomes the owner stays; the folder no longer shares the board.
+        // A member through the folder who is made an owner too becomes a direct member; Ada stays owner,
+        // so her folder still shares the board.
         share(ada, clients, "grace@example.com", "editor");
-        Browser.Response transferred = ada.put("/api/boards/" + roadmap + "/owner",
+        Browser.Response made = ada.put("/api/boards/" + roadmap + "/owner",
                 Map.of("accountId", idOf("grace@example.com")));
-        assertThat(transferred.status()).isEqualTo(200);
+        assertThat(made.status()).isEqualTo(200);
         assertThat(roleOn(grace, roadmap)).isEqualTo("owner");
-        assertThat(roleOn(hopper, roadmap)).isNull();
+        assertThat(roleOn(hopper, roadmap)).isEqualTo("viewer");
         assertThat(grace.get("/api/boards").<List<Object>>read("$.boards[?(@.name == 'Roadmap')].folderId"))
             .containsOnlyNulls();
-        assertThat(roleOn(ada, roadmap)).isEqualTo("editor");
+        assertThat(roleOn(ada, roadmap)).isEqualTo("owner");
+
+        // When Ada leaves, the board is no longer in her folder.
+        assertThat(ada.delete("/api/boards/" + roadmap + "/members/" + idOf("ada@example.com")).status())
+            .isEqualTo(204);
+        assertThat(roleOn(hopper, roadmap)).isNull();
 
         ada.delete("/api/folders/" + clients);
         assertThat(roleOn(hopper, offer)).isNull();

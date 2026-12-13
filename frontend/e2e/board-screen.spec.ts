@@ -186,6 +186,157 @@ test.describe('toolbar', () => {
     await expect(tools(page)).toHaveAttribute('data-edge', 'left')
   })
 
+  test('stays wherever it is let go, also after a reload', async ({ page }) => {
+    await openBoard(page)
+    const { width, height } = page.viewportSize()!
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+    await settled(page)
+    const before = await boxOf(tools(page))
+
+    await drag(page, await centreOf(handle), {
+      x: (await centreOf(handle)).x - 200,
+      y: height / 2,
+    })
+
+    await expect(tools(page)).toHaveAttribute('data-spot', 'floating')
+    await expect(tools(page)).toHaveAttribute('data-edge', 'bottom')
+    await settled(page)
+    const floating = await boxOf(tools(page))
+    expect(floating.width).toBeCloseTo(before.width, 0)
+    expect(floating.x).toBeCloseTo(before.x - 200, -1)
+    expect(floating.y + floating.height / 2).toBeCloseTo(height / 2, -1)
+
+    await page.reload()
+    await expect(tools(page)).toHaveAttribute('data-spot', 'floating')
+    await settled(page)
+    const reloaded = await boxOf(tools(page))
+    expect(reloaded.x).toBeCloseTo(floating.x, 0)
+    expect(reloaded.y).toBeCloseTo(floating.y, 0)
+
+    // Made smaller, the window keeps it inside.
+    await page.setViewportSize({ width: 900, height: 700 })
+    await settled(page)
+    const smaller = await boxOf(tools(page))
+    expect(smaller.x + smaller.width).toBeLessThanOrEqual(900)
+    expect(smaller.y + smaller.height).toBeLessThanOrEqual(700)
+    expect(width).toBeGreaterThan(900)
+  })
+
+  test('docks along an edge where it is let go, and in the middle near the middle', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const { height } = page.viewportSize()!
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+    await settled(page)
+    const before = await boxOf(tools(page))
+
+    let from = await centreOf(handle)
+    await drag(page, from, { x: from.x - 250, y: from.y - 10 })
+    await expect(tools(page)).toHaveAttribute('data-spot', 'docked')
+    await settled(page)
+    const docked = await boxOf(tools(page))
+    expect(docked.y + docked.height).toBeCloseTo(height - 12, 0)
+    expect(docked.x).toBeLessThan(before.x - 5)
+    await expectApart(page, await islands(page).count())
+
+    from = await centreOf(handle)
+    await drag(page, from, {
+      x: from.x + (before.x - docked.x) + 10,
+      y: from.y - 20,
+    })
+    await expect(tools(page)).not.toHaveAttribute('data-spot')
+    await settled(page)
+    expect((await boxOf(tools(page))).x).toBeCloseTo(before.x, 0)
+  })
+
+  test('stays upright when taken off a side, and its flyout opens towards the middle', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+    await handle.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect(tools(page)).toHaveAttribute('data-edge', 'left')
+
+    const from = await centreOf(handle)
+    await drag(page, from, { x: from.x + 900, y: from.y })
+    await expect(tools(page)).toHaveAttribute('data-spot', 'floating')
+    await expect(tools(page)).toHaveAttribute('data-edge', 'left')
+    await settled(page)
+    const bar = await boxOf(tools(page))
+    expect(bar.height).toBeGreaterThan(bar.width)
+    expect(bar.x).toBeGreaterThan(800)
+
+    // In the right half, the flyout opens to its left.
+    await tool(page, 'Sticky note').click()
+    const flyout = await boxOf(page.locator('[data-slot="flyout"]'))
+    expect(flyout.x + flyout.width).toBeLessThan(bar.x)
+  })
+
+  test('floating in the upper half, its flyout opens below it', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+    const from = await centreOf(handle)
+    await drag(page, from, { x: from.x, y: 200 })
+    await expect(tools(page)).toHaveAttribute('data-spot', 'floating')
+    await settled(page)
+    const bar = await boxOf(tools(page))
+
+    await tool(page, 'Sticky note').click()
+    const flyout = await boxOf(page.locator('[data-slot="flyout"]'))
+    expect(flyout.y).toBeGreaterThan(bar.y + bar.height)
+  })
+
+  test('let go on another island, it is pushed clear of it', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await settled(page)
+    const island = await boxOf(people(page))
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+    const from = await centreOf(handle)
+    const bar = await boxOf(tools(page))
+    // The bar's middle onto the middle of the island at the top right.
+    await drag(page, from, {
+      x: from.x + (island.x + island.width / 2 - (bar.x + bar.width / 2)),
+      y: island.y + island.height + 70,
+    })
+    await expect(tools(page)).toHaveAttribute('data-spot')
+    await expectApart(page, await islands(page).count())
+  })
+
+  test('goes back to the start with a double-click or Home, and moves a little with Shift', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await settled(page)
+    const start = await boxOf(tools(page))
+    const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
+
+    await handle.focus()
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.keyboard.press('Shift+ArrowUp')
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect(tools(page)).toHaveAttribute('data-spot', 'floating')
+    await settled(page)
+    expect((await boxOf(tools(page))).y).toBeCloseTo(start.y - 192, -1)
+    await expect(handle).toBeFocused()
+
+    await page.keyboard.press('Home')
+    await expect(tools(page)).not.toHaveAttribute('data-spot')
+
+    const from = await centreOf(handle)
+    await drag(page, from, { x: from.x, y: 300 })
+    await expect(tools(page)).toHaveAttribute('data-spot', 'floating')
+    await handle.dblclick()
+    await expect(tools(page)).not.toHaveAttribute('data-spot')
+    await settled(page)
+    expect(await boxOf(tools(page))).toEqual(start)
+  })
+
   test('moves with the arrow keys on its handle', async ({ page }) => {
     await openBoard(page)
     const handle = tools(page).getByRole('button', { name: 'Move toolbar' })

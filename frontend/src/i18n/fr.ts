@@ -171,6 +171,8 @@ export const messages: Messages = {
         'Saisis l’adresse e-mail de ton compte pour confirmer.',
       last_administrator:
         'Tu es le dernier administrateur. Nomme d’abord quelqu’un d’autre administrateur.',
+      last_owner:
+        'Un tableau a besoin d’un propriétaire. Nomme d’abord quelqu’un d’autre propriétaire.',
       no_such_member: 'Cette personne n’est plus membre du tableau.',
       invalid_description: 'Une description compte au plus 500 caractères.',
       template_exists:
@@ -813,7 +815,7 @@ export const messages: Messages = {
       makeOwnerNamed: (name) => `Nommer ${name} propriétaire`,
       transferQuestion: (name) => `Nommer ${name} propriétaire ?`,
       transferExplained: (name, board) =>
-        `Nommer ${name} propriétaire de « ${board} » ? ${name} pourra tout faire, y compris supprimer le tableau. Tu deviens éditeur et ne peux plus gérer qui a accès.`,
+        `Nommer ${name} propriétaire de « ${board} » aussi ? ${name} pourra tout faire comme toi : gérer qui a accès, retirer des personnes, toi compris, et supprimer le tableau. Tu restes propriétaire.`,
       roleOf: (name) => `Rôle de ${name}`,
       removeNamed: (name) => `Retirer ${name}`,
       addPerson: 'Ajouter une personne',
@@ -1620,7 +1622,8 @@ export const messages: Messages = {
       twoColumns: 'Deux colonnes',
       tools: 'Outils',
       move: 'Déplacer la barre d’outils',
-      moveHint: 'Fais-la glisser vers un autre bord, ou utilise les flèches',
+      moveHint:
+        'Fais-la glisser où tu veux, double-clic pour revenir ; les flèches la posent sur un bord',
       more: 'Plus d’outils',
       customize: 'Personnaliser la barre d’outils…',
       noteColour: 'Couleur de la note adhésive',

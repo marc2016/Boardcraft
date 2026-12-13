@@ -1,0 +1,124 @@
+WEBVTT
+
+00:00:01.500 --> 00:00:05.756
+This is Boardcraft: the whiteboard your team hosts itself.
+
+00:00:05.756 --> 00:00:10.746
+An infinite canvas for workshops, retros and planning, in real time,
+
+00:00:10.746 --> 00:00:12.433
+for everybody together.
+
+00:00:13.630 --> 00:00:17.996
+Everybody sees everything at once: the others' pointers,
+
+00:00:17.996 --> 00:00:20.959
+every letter typed and every reaction.
+
+00:00:20.959 --> 00:00:25.326
+Live reactions rise on every screen, as in a video call.
+
+00:00:26.530 --> 00:00:31.156
+Just tear sticky notes off the pad and start writing.
+
+00:00:31.156 --> 00:00:36.044
+Put one sticky note onto another, and they form a stack.
+
+00:00:38.070 --> 00:00:43.663
+Draw shapes and connect them with arrows that follow when you move something.
+
+00:00:43.663 --> 00:00:48.602
+Sketch freely with the pen, with an Apple Pencil even with pressure.
+
+00:00:52.300 --> 00:00:57.726
+Find emoji and more than seven thousand icons with words of your own language.
+
+00:00:57.726 --> 00:01:01.691
+Boardcraft speaks eight languages, from German to Polish.
+
+00:01:05.390 --> 00:01:11.817
+Build mind maps with the keyboard alone: Tab for a subtopic, Enter for the next one.
+
+00:01:11.817 --> 00:01:17.709
+The map lays itself out in all four directions, and marks show pros and cons.
+
+00:01:21.410 --> 00:01:27.934
+Tables sort your sticky notes on their own: drag a note into a column, it lines up,
+
+00:01:27.934 --> 00:01:30.291
+and every column counts along.
+
+00:01:32.150 --> 00:01:36.192
+For facilitators there are timers for the whole board,
+
+00:01:36.192 --> 00:01:39.934
+a parking lot where everybody shows they are done,
+
+00:01:39.934 --> 00:01:43.602
+and to-do lists that several people tick at once.
+
+00:01:44.800 --> 00:01:46.958
+Want to show everybody something?
+
+00:01:46.958 --> 00:01:51.210
+One click, and whoever doesn't have it in view jumps right there.
+
+00:01:52.410 --> 00:01:54.791
+And for talking there is the chat.
+
+00:01:54.791 --> 00:01:59.481
+It slides in from the side, for everybody on the board, guests too.
+
+00:02:03.180 --> 00:02:04.796
+Guests without an account?
+
+00:02:04.796 --> 00:02:07.158
+Open the note inbox, show the QR code,
+
+00:02:07.158 --> 00:02:11.447
+and anyone sends sticky notes straight from their phone to the board.
+
+00:02:12.650 --> 00:02:19.374
+Comments on every element and quick reactions keep every discussion exactly where
+
+00:02:19.374 --> 00:02:20.287
+it belongs.
+
+00:02:21.490 --> 00:02:26.294
+The time machine plays every board back step by step, shows who did what,
+
+00:02:26.294 --> 00:02:28.531
+and brings back any earlier state.
+
+00:02:32.230 --> 00:02:38.161
+In the overview you sort boards into folders, share whole folders with your team,
+
+00:02:38.161 --> 00:02:42.481
+invite people by link and even bring boards over from Miro.
+
+00:02:43.680 --> 00:02:46.067
+With the built-in MCP server,
+
+00:02:46.067 --> 00:02:50.593
+AI assistants such as Claude read and edit your boards,
+
+00:02:50.593 --> 00:02:52.980
+always with your rights only.
+
+00:02:54.180 --> 00:02:57.037
+Light or dark, your own toolbar,
+
+00:02:57.037 --> 00:03:02.483
+and everything works with a finger on phones and tablets too.
+
+00:03:03.680 --> 00:03:08.879
+Boardcraft runs in two small containers next to a PostgreSQL database,
+
+00:03:08.879 --> 00:03:10.290
+on your own server.
+
+00:03:10.290 --> 00:03:12.890
+Open source, under the MIT License.
+
+00:03:12.890 --> 00:03:13.929
+Give it a try!

@@ -100,7 +100,8 @@ public class AccountRemoval {
     public void delete(UUID adminId, UUID accountId, OwnedBoards ownedBoards) {
         this.accounts.other(adminId, accountId);
         List<UUID> memberOf = boardsOf(accountId, false);
-        List<UUID> owned = boardsOf(accountId, true);
+        // Boards with another owner stay with them; the account's membership goes with the account.
+        List<UUID> owned = boardsOf(accountId, true).stream().filter((boardId) -> !coOwned(boardId, accountId)).toList();
         if (!owned.isEmpty() && ownedBoards == null) {
             throw ApiException.conflict("boards_choice_required",
                     "This account owns boards. Say whether to take them over or to delete them.");
@@ -110,7 +111,6 @@ public class AccountRemoval {
                 this.jdbc.sql("DELETE FROM boards WHERE id = ?").param(boardId).update();
             }
             else {
-                // The old owner goes first: a board has one owner at any moment.
                 this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
                     .params(boardId, accountId)
                     .update();
@@ -136,7 +136,7 @@ public class AccountRemoval {
         int handedOver = 0;
         int deleted = 0;
         for (UUID boardId : boardsOf(accountId, true)) {
-            if (heirOf(boardId, accountId) != null) {
+            if (coOwned(boardId, accountId) || heirOf(boardId, accountId) != null) {
                 handedOver++;
             }
             else {
@@ -148,7 +148,8 @@ public class AccountRemoval {
 
     /**
      * Deletes the own account after the person typed its email address. Owned boards
-     * with other members go to the member {@link #heirOf} names; the others, and
+     * with other owners stay with them, owned boards with other members go to the
+     * member {@link #heirOf} names; the others, and
      * those in the trash, are deleted for good.
      */
     @Transactional
@@ -164,12 +165,15 @@ public class AccountRemoval {
         }
         List<UUID> memberOf = boardsOf(accountId, false);
         for (UUID boardId : boardsOf(accountId, true)) {
+            if (coOwned(boardId, accountId)) {
+                // The other owners keep it; the membership goes with the account.
+                continue;
+            }
             UUID heir = heirOf(boardId, accountId);
             if (heir == null) {
                 this.jdbc.sql("DELETE FROM boards WHERE id = ?").param(boardId).update();
             }
             else {
-                // The old owner goes first: a board has one owner at any moment.
                 this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
                     .params(boardId, accountId)
                     .update();
@@ -195,6 +199,13 @@ public class AccountRemoval {
             .query(UUID.class)
             .optional()
             .orElse(null);
+    }
+
+    /** Whether somebody besides the person owns the board too. */
+    private boolean coOwned(UUID boardId, UUID ownerId) {
+        return this.jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM board_members WHERE board_id = ? AND role = 'owner' AND account_id <> ?)
+                """).params(boardId, ownerId).query(Boolean.class).single();
     }
 
     private List<UUID> boardsOf(UUID accountId, boolean ownedOnly) {

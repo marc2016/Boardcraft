@@ -29,7 +29,7 @@ import { gridPlacement, placeEmoji } from './actions'
 import { useBoard } from './BoardContext'
 import type { PickerTab } from './emojiChoice'
 import { useEmojiSource } from './emojiSource'
-import { Flyout } from './Flyout'
+import { Flyout, type Align } from './Flyout'
 import { useIconSource } from './iconSource'
 import { viewCenter } from './images'
 import type { Edge } from './toolbarEdge'
@@ -455,9 +455,11 @@ export function PickerFrame({
 /** The picker of the tool "Emoji and icons", next to the toolbar. */
 export default function GlyphPicker({
   edge,
+  align,
   onClose,
 }: {
   edge: Edge
+  align?: Align
   /** Escape: the tool is put down and the focus goes back to it. */
   onClose: () => void
 }) {
@@ -471,6 +473,7 @@ export default function GlyphPicker({
   return (
     <Flyout
       edge={edge}
+      align={align}
       label={t.board.tools.icon}
       className="w-[17.5rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2 p-2"
     >
