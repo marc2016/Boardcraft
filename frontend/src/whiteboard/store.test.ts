@@ -1741,3 +1741,36 @@ describe('following a view', () => {
     expect(store.following).toBeNull()
   })
 })
+
+describe('restoring an earlier state', () => {
+  it('writes, removes and brings back as one step that undo takes back', () => {
+    add(note('a', { text: 'now' }), note('b'))
+    sent = []
+
+    const changed = store.restoreTo([note('a', { text: 'then' }), note('c')])
+
+    expect(changed).toBe(3)
+    expect(store.all().map((element) => element.id)).toEqual(['a', 'c'])
+    expect(store.get('a')).toMatchObject({ data: { text: 'then' } })
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        { id: 'b', restore: false },
+        { id: 'a', restore: true },
+        { id: 'c', restore: true },
+      ]),
+    )
+    store.undo()
+    expect(store.all().map((element) => element.id)).toEqual(['a', 'b'])
+    expect(store.get('a')).toMatchObject({ data: { text: 'now' } })
+  })
+
+  it('leaves alone what is already as it was, and viewers cannot', () => {
+    add(note('a'))
+    sent = []
+    expect(store.restoreTo([note('a')])).toBe(0)
+    expect(sent).toEqual([])
+    store.setRole('viewer')
+    expect(store.restoreTo([])).toBe(0)
+    expect(store.get('a')).toBeDefined()
+  })
+})

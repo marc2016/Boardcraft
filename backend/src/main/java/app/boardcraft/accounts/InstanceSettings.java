@@ -15,6 +15,8 @@ public class InstanceSettings {
 
     private static final String NOTE_SIZE = "note_size";
 
+    private static final String BOARD_HISTORY = "board_history";
+
     /** The side of a new sticky note, in board units, until an administrator changes it. */
     public static final int DEFAULT_NOTE_SIZE = 144;
 
@@ -49,6 +51,15 @@ public class InstanceSettings {
 
     public void setVideosEnabled(boolean enabled) {
         setFlag(VIDEOS_ENABLED, enabled);
+    }
+
+    /** Whether boards keep a history of their changes: on unless an administrator switched it off. */
+    public boolean boardHistory() {
+        return flag(BOARD_HISTORY);
+    }
+
+    public void setBoardHistory(boolean on) {
+        setFlag(BOARD_HISTORY, on);
     }
 
     /** A setting that is on unless it was switched off. */

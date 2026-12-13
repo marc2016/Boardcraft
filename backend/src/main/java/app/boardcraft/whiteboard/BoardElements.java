@@ -39,9 +39,12 @@ public class BoardElements {
 
     private final Clock clock;
 
-    BoardElements(JdbcClient jdbc, Clock clock) {
+    private final BoardHistory history;
+
+    BoardElements(JdbcClient jdbc, Clock clock, BoardHistory history) {
         this.jdbc = jdbc;
         this.clock = clock;
+        this.history = history;
     }
 
     /** What is on the board, the lowest first. */
@@ -138,6 +141,7 @@ public class BoardElements {
         if (byId.isEmpty()) {
             return List.of();
         }
+        BoardHistory.Pending pending = this.history.before(boardId);
         int size = byId.size();
         UUID[] ids = new UUID[size];
         String[] types = new String[size];
@@ -181,6 +185,7 @@ public class BoardElements {
                 stored.add(new Element(element.id(), element.type(), element.z(), element.data(), version, false));
             }
         }
+        this.history.record(pending, accountId, stored);
         return stored;
     }
 
@@ -190,7 +195,8 @@ public class BoardElements {
         if (ids.isEmpty()) {
             return List.of();
         }
-        return this.jdbc.sql("""
+        BoardHistory.Pending pending = this.history.before(boardId);
+        List<Element> tombstones = this.jdbc.sql("""
                 UPDATE board_elements SET deleted = true, version = version + 1, updated_by = ?, updated_at = ?
                 WHERE board_id = ? AND id = ANY (?) AND NOT deleted
                 RETURNING id, type, z, data, version, deleted
@@ -198,6 +204,8 @@ public class BoardElements {
             .params(accountId, Timestamp.from(this.clock.instant()), boardId, ids.toArray(UUID[]::new))
             .query(BoardElements::map)
             .list();
+        this.history.record(pending, accountId, tombstones);
+        return tombstones;
     }
 
     /** Removes the tombstones that have been kept long enough. */

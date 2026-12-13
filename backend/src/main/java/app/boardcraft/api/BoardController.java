@@ -42,6 +42,7 @@ import app.boardcraft.boards.Role;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.web.ApiException;
 import app.boardcraft.whiteboard.BoardFiles;
+import app.boardcraft.whiteboard.BoardHistory;
 import app.boardcraft.whiteboard.BoardPreviews;
 
 /** Boards, their members and their invite links. Who may do what is decided in the services. */
@@ -83,8 +84,11 @@ class BoardController {
 
     private final BoardFiles files;
 
+    private final BoardHistory history;
+
     BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links,
-            BoardPreviews previews, InstanceSettings instanceSettings, BoardFiles files) {
+            BoardPreviews previews, InstanceSettings instanceSettings, BoardFiles files, BoardHistory history) {
+        this.history = history;
         this.instanceSettings = instanceSettings;
         this.files = files;
         this.access = access;
@@ -117,7 +121,8 @@ class BoardController {
     BoardDetails details(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
         return BoardDetails.of(board, this.members.of(id),
-                board.role() == Role.OWNER ? this.links.of(id) : List.of(), this.instanceSettings.noteSize());
+                board.role() == Role.OWNER ? this.links.of(id) : List.of(), this.instanceSettings.noteSize(),
+                this.history.onForBoard(id), this.history.onForInstance());
     }
 
     @PatchMapping("/{id}")
