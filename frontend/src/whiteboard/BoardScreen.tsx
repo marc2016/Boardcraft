@@ -32,12 +32,11 @@ import { FollowFrame } from './FollowFrame'
 import { LiveReactions } from './LiveReactions'
 import { HistoryIsland } from './HistoryIsland'
 import {
-  ELEMENTS_TYPE,
   copiedSelection,
   cutSelection,
   pasteElements,
-  plainTextOf,
-  readCopied,
+  readCopiedFrom,
+  writeCopied,
 } from './clipboard'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
@@ -408,7 +407,7 @@ function Screen({
         return
       }
       // Elements copied on a board, this one or another.
-      const copied = readCopied(data.getData(ELEMENTS_TYPE))
+      const copied = readCopiedFrom(data)
       if (copied !== null) {
         event.preventDefault()
         // Images of another board would have to be copied through the server, which guests cannot reach.
@@ -467,8 +466,7 @@ function Screen({
         return
       }
       event.preventDefault()
-      event.clipboardData.setData(ELEMENTS_TYPE, JSON.stringify(copied))
-      event.clipboardData.setData('text/plain', plainTextOf(copied.elements))
+      writeCopied(event.clipboardData, copied)
       if (cut && store.canEdit) {
         cutSelection(store)
       } else {

@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import { image, line, note, pen } from '@/test/elements'
 
-import { pastedElements, plainTextOf, readCopied } from './clipboard'
+import {
+  ELEMENTS_TYPE,
+  pastedElements,
+  plainTextOf,
+  readCopied,
+  readCopiedFrom,
+  writeCopied,
+  type CopiedElements,
+} from './clipboard'
 import type { BoardElement, LineElement } from './model'
 
 const scene = () => undefined
@@ -79,6 +87,29 @@ describe('the clipboard format', () => {
     expect(readCopied(JSON.stringify(copied))?.board).toBe('b1')
     expect(readCopied('hello')).toBeNull()
     expect(readCopied(JSON.stringify({ ...copied, version: 2 }))).toBeNull()
+  })
+
+  it('carries the elements in the HTML too, for a paste that loses the own type', () => {
+    const copied: CopiedElements = {
+      format: 'boardcraft-elements',
+      version: 1,
+      board: 'b1',
+      elements: [note('a', { text: 'One <b>"&' })],
+    }
+    const stored = new Map<string, string>()
+    const data = {
+      setData: (type: string, value: string) => stored.set(type, value),
+      getData: (type: string) => stored.get(type) ?? '',
+    } as unknown as DataTransfer
+    writeCopied(data, copied)
+    expect(readCopiedFrom(data)).toEqual(copied)
+
+    stored.delete(ELEMENTS_TYPE)
+    expect(readCopiedFrom(data)).toEqual(copied)
+    expect(stored.get('text/html')).toContain('<p>One &lt;b&gt;"&amp;</p>')
+
+    stored.set('text/html', '<p>Just text</p>')
+    expect(readCopiedFrom(data)).toBeNull()
   })
 
   it('gives other apps the texts', () => {

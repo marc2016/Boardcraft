@@ -1,7 +1,9 @@
 /**
  * Copying elements to the clipboard and pasting them, on the same board or on
  * another one, also in another tab. The elements travel as JSON under a type of
- * their own; other apps get their texts as plain text.
+ * their own; other apps get their texts as plain text. Firefox does not always
+ * hand a type of its own back on paste, so the JSON also rides along in the
+ * HTML version, in an attribute (#3).
  */
 
 import { currentMessages } from '@/i18n'
@@ -54,6 +56,41 @@ export function plainTextOf(elements: readonly BoardElement[]): string {
         : [],
     )
     .join('\n')
+}
+
+const HTML_ATTRIBUTE = 'data-boardcraft-elements'
+
+/** Puts the elements on the clipboard of a copy or cut, with their texts for other apps. */
+export function writeCopied(data: DataTransfer, copied: CopiedElements) {
+  const json = JSON.stringify(copied)
+  const text = plainTextOf(copied.elements)
+  data.setData(ELEMENTS_TYPE, json)
+  data.setData('text/plain', text)
+  const html = document.createElement('div')
+  html.setAttribute(HTML_ATTRIBUTE, json)
+  for (const line of text === '' ? [] : text.split('\n')) {
+    const paragraph = document.createElement('p')
+    paragraph.textContent = line
+    html.append(paragraph)
+  }
+  data.setData('text/html', html.outerHTML)
+}
+
+/** Reads elements a copy on a board put on the clipboard, or null for anything else. */
+export function readCopiedFrom(data: DataTransfer): CopiedElements | null {
+  const own = readCopied(data.getData(ELEMENTS_TYPE))
+  if (own !== null) {
+    return own
+  }
+  const html = data.getData('text/html')
+  if (!html.includes(HTML_ATTRIBUTE)) {
+    return null
+  }
+  // Parsed as an inert document: nothing in it runs or loads.
+  const carrier = new DOMParser()
+    .parseFromString(html, 'text/html')
+    .querySelector(`[${HTML_ATTRIBUTE}]`)
+  return readCopied(carrier?.getAttribute(HTML_ATTRIBUTE) ?? '')
 }
 
 /** Reads what `copiedSelection` put on the clipboard, or null for anything else. */

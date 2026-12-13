@@ -49,8 +49,48 @@ export function middle(page: Page): Point {
   return { x: width / 2, y: height / 2 }
 }
 
+/**
+ * Where a locator is on the page. Firefox measures a group around a nested
+ * `<svg>` with a viewBox too large (it scales the drawing twice), as in icons,
+ * emoji and pads; there a group is measured as the union of its parts, and a
+ * nested `<svg>` by its own box (#3).
+ */
 export async function boxOf(locator: Locator) {
-  const box = await locator.boundingBox()
+  const firefox =
+    locator.page().context().browser()?.browserType().name() === 'firefox'
+  const tag = firefox
+    ? await locator.evaluate((node) => node.tagName.toLowerCase())
+    : null
+  const box =
+    tag === 'g'
+      ? await locator.evaluate((group) => {
+          type Box = {
+            left: number
+            top: number
+            right: number
+            bottom: number
+          }
+          const parts = (node: Element): Box[] => {
+            if (node.tagName.toLowerCase() !== 'g') {
+              const r = node.getBoundingClientRect()
+              return r.width === 0 && r.height === 0 ? [] : [r]
+            }
+            return [...node.children].flatMap(parts)
+          }
+          const all = parts(group)
+          if (all.length === 0) {
+            return null
+          }
+          const left = Math.min(...all.map((b) => b.left))
+          const top = Math.min(...all.map((b) => b.top))
+          return {
+            x: left,
+            y: top,
+            width: Math.max(...all.map((b) => b.right)) - left,
+            height: Math.max(...all.map((b) => b.bottom)) - top,
+          }
+        })
+      : await locator.boundingBox()
   if (box === null) {
     throw new Error('The element is not on the page.')
   }

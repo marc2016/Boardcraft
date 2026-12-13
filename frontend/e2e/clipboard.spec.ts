@@ -1,14 +1,29 @@
 import { canvas, elements, middle, openBoard } from './board'
 import { line, note } from './boardServer'
+import type { BrowserContext } from '@playwright/test'
+
 import { expect, test } from './fixtures'
+
+/**
+ * Lets the page read and write the clipboard. Each browser knows other
+ * permissions for it: Firefox none, WebKit only reading.
+ */
+async function allowClipboard(context: BrowserContext, browserName: string) {
+  const permissions: Record<string, string[]> = {
+    chromium: ['clipboard-read', 'clipboard-write'],
+    webkit: ['clipboard-read'],
+  }
+  await context.grantPermissions(permissions[browserName] ?? [])
+}
 
 test.describe('copy and paste', () => {
   test('notes and the arrow between them go to another board, at the pointer', async ({
     page,
     boardServer,
     context,
+    browserName,
   }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await allowClipboard(context, browserName)
     boardServer.has(
       'b-sprint',
       note('n1', { x: 0, y: 0, text: 'First' }),
@@ -65,8 +80,9 @@ test.describe('copy and paste', () => {
     page,
     boardServer,
     context,
+    browserName,
   }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await allowClipboard(context, browserName)
     boardServer.has('b-sprint', note('n1', { x: 0, y: 0, text: 'Moving' }))
     await openBoard(page)
     await canvas(page).focus()
