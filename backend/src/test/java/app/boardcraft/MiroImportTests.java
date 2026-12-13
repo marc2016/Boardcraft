@@ -39,6 +39,9 @@ class MiroImportTests extends IntegrationTest {
     /** How often the first page of items was asked for; the first time Miro answers 429. */
     private static final AtomicInteger throttled = new AtomicInteger();
 
+    /** How often the style of a single item was asked for. */
+    private static final AtomicInteger styleAsks = new AtomicInteger();
+
     @DynamicPropertySource
     static void miroAddresses(DynamicPropertyRegistry registry) {
         String base = "http://localhost:" + MIRO.getAddress().getPort();
@@ -52,6 +55,7 @@ class MiroImportTests extends IntegrationTest {
     @BeforeEach
     void reset() {
         throttled.set(0);
+        styleAsks.set(0);
     }
 
     @Test
@@ -65,6 +69,8 @@ class MiroImportTests extends IntegrationTest {
         assertThat(done.get("skipped")).isEqualTo(Map.of("connector", 1, "document", 1));
         // Miro said "slow down" to the first ask for the first page, and the import asked again.
         assertThat(throttled.get()).isEqualTo(2);
+        // Miro's list of items has no styles: those of the notes, shapes and text were asked for one by one.
+        assertThat(styleAsks.get()).isEqualTo(5);
         String board = (String) done.get("board");
         assertThat(ada.get("/api/boards/" + board).<String>read("$.role")).isEqualTo("owner");
 
@@ -332,6 +338,11 @@ class MiroImportTests extends IntegrationTest {
         else if (path.equals(board + "/groups")) {
             answer(exchange, 200, GROUPS);
         }
+        else if (STYLES.containsKey(path.substring(board.length()))) {
+            // The list of items carries no style; each item's own endpoint does.
+            styleAsks.incrementAndGet();
+            answer(exchange, 200, STYLES.get(path.substring(board.length())));
+        }
         else if (path.equals(board + "/resources/img1")) {
             if (!query.contains("format=original") || !query.contains("redirect=true")) {
                 answer(exchange, 400, "{}");
@@ -359,22 +370,18 @@ class MiroImportTests extends IntegrationTest {
             {"data": [
               {"id": "n1", "type": "sticky_note",
                "data": {"content": "<p>Idea &amp; more</p><p>second line</p>", "shape": "square"},
-               "style": {"fillColor": "light_blue", "textAlign": "center"},
                "position": {"x": 0, "y": 0, "origin": "center", "relativeTo": "canvas_center"},
                "geometry": {"width": 200, "height": 200, "rotation": 10}},
               {"id": "s1", "type": "shape",
                "data": {"content": "<p>Star</p>", "shape": "star"},
-               "style": {"fillColor": "#ffffff", "fillOpacity": "1.0", "borderColor": "#1a1a1a"},
                "position": {"x": -300, "y": 300, "origin": "center", "relativeTo": "canvas_center"},
                "geometry": {"width": 100, "height": 100}},
               {"id": "s2", "type": "shape",
                "data": {"content": "", "shape": "circle"},
-               "style": {"fillColor": "#2563eb", "fillOpacity": "1.0"},
                "position": {"x": 0, "y": 300, "origin": "center", "relativeTo": "canvas_center"},
                "geometry": {"width": 100, "height": 100}},
               {"id": "t1", "type": "text",
                "data": {"content": "<p><strong>Big</strong> title</p>"},
-               "style": {"color": "#e6331a", "fontSize": "48"},
                "position": {"x": 0, "y": -400, "origin": "center", "relativeTo": "canvas_center"},
                "geometry": {"width": 400}},
               {"id": "f1", "type": "frame",
@@ -393,7 +400,6 @@ class MiroImportTests extends IntegrationTest {
                "geometry": {"width": 40, "height": 30}},
               {"id": "n2", "type": "sticky_note",
                "data": {"content": "In the frame"},
-               "style": {"fillColor": "yellow"},
                "parent": {"id": "f1"},
                "position": {"x": 100, "y": 100, "origin": "center", "relativeTo": "parent_top_left"},
                "geometry": {"width": 100, "height": 100}},
@@ -423,6 +429,20 @@ class MiroImportTests extends IntegrationTest {
               {"id": "k2", "type": "connector",
                "startItem": {"id": "gone"}, "endItem": {"id": "s2"}}
             ], "size": 2, "limit": 50}""";
+
+    /** What the endpoints of single items answer: the item with its style, here only the style. */
+    private static final Map<String, String> STYLES = Map.of(
+            "/sticky_notes/n1", """
+                    {"id": "n1", "type": "sticky_note", "style": {"fillColor": "light_blue", "textAlign": "center"}}""",
+            "/shapes/s1", """
+                    {"id": "s1", "type": "shape",
+                     "style": {"fillColor": "#ffffff", "fillOpacity": "1.0", "borderColor": "#1a1a1a"}}""",
+            "/shapes/s2", """
+                    {"id": "s2", "type": "shape", "style": {"fillColor": "#2563eb", "fillOpacity": "1.0"}}""",
+            "/texts/t1", """
+                    {"id": "t1", "type": "text", "style": {"color": "#e6331a", "fontSize": "48"}}""",
+            "/sticky_notes/n2", """
+                    {"id": "n2", "type": "sticky_note", "style": {"fillColor": "yellow"}}""");
 
     private static final String GROUPS = """
             {"data": [{"id": "g1", "type": "group", "data": {"items": ["s1", "s2"]}}], "size": 1, "limit": 50}""";

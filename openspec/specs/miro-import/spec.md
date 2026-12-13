@@ -127,3 +127,12 @@ The import SHALL respect Miro's rate limits by waiting and trying again. It SHAL
 
 - **WHEN** Miro stops answering while items are fetched
 - **THEN** the dialog says the import failed and no board is created
+
+### Requirement: Styles come from each item
+
+Where Miro's list of items leaves out the style of a sticky note, shape or text, the import SHALL read it from that item's own endpoint, so that colours, fill and text sizes are kept.
+
+#### Scenario: List without styles
+
+- **WHEN** Miro lists a light blue sticky note without its style
+- **THEN** the import asks Miro for that note and the new board holds a blue sticky note

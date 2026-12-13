@@ -49,6 +49,10 @@ public class MiroImports implements DisposableBean {
 
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
+    /** The items whose style matters, by type, with the endpoint that returns it. */
+    private static final Map<String, String> STYLED = Map.of("sticky_note", "sticky_notes", "shape", "shapes",
+            "text", "texts");
+
     public enum State {
         RUNNING, DONE, FAILED
     }
@@ -215,6 +219,7 @@ public class MiroImports implements DisposableBean {
         if (items.size() > BoardRooms.MAX_ELEMENTS * 2) {
             throw tooLarge();
         }
+        styles(job, token, board, items);
         List<JsonNode> connectors = this.api.list(token, board, "/connectors", (count) -> {
         });
         List<JsonNode> groups;
@@ -281,6 +286,31 @@ public class MiroImports implements DisposableBean {
         job.name = imported.board().name();
         job.imported = elements.size() - imported.skipped();
         job.skipped = Map.copyOf(skipped);
+    }
+
+    /**
+     * Miro's list of items leaves out their style: the colours of notes and shapes and the size and colour of
+     * text come from each item's own endpoint, asked only where the list did not have them.
+     */
+    private void styles(Job job, String token, String board, List<JsonNode> items) {
+        List<ObjectNode> plain = new java.util.ArrayList<>();
+        for (JsonNode item : items) {
+            String kind = STYLED.get(item.path("type").asString(""));
+            if (kind != null && item instanceof ObjectNode node && !item.path("style").isObject()
+                    && !item.path("id").asString("").isEmpty()) {
+                plain.add(node);
+            }
+        }
+        job.done = 0;
+        job.total = plain.size();
+        for (ObjectNode item : plain) {
+            JsonNode full = this.api.item(token, board, STYLED.get(item.path("type").asString("")),
+                    item.path("id").asString(""));
+            if (full != null && full.path("style").isObject()) {
+                item.set("style", full.get("style"));
+            }
+            job.done++;
+        }
     }
 
     private static MiroFailure tooLarge() {
