@@ -52,7 +52,7 @@ The island at the top right SHALL show who is on the board and a "Share" button 
 - **THEN** the island shows "Reconnecting…" until it is back
 
 ### Requirement: Toolbar
-One floating toolbar SHALL offer the tools select, move the view, sticky note, shape, text, pen, arrow, emoji and icons, timer, and to-do list, each with an icon, a name and a key. It lies at the bottom centre, and the user SHALL be able to drag it to another edge of the window, where it snaps into place; the choice is kept on the device. Viewers get select and move the view only.
+One floating toolbar SHALL offer the tools select, move the view, sticky note, shape, text, pen, arrow, emoji and icons, timer, to-do list and table, each with an icon, a name and a key. It lies at the bottom centre, and the user SHALL be able to drag it to another edge of the window, where it snaps into place; the choice is kept on the device. Viewers get select and move the view only.
 
 #### Scenario: Choosing a tool
 - **WHEN** a user activates a tool or presses its key
@@ -66,12 +66,16 @@ One floating toolbar SHALL offer the tools select, move the view, sticky note, s
 - **WHEN** an editor presses `C`
 - **THEN** the tool "Timer" is marked as chosen, and the next click on the board places a timer
 
+#### Scenario: Table tool
+- **WHEN** an editor presses `G`
+- **THEN** the tool "Table" is marked as chosen, and the next click on the board places a table
+
 #### Scenario: Moving the toolbar
 - **WHEN** a user drags the toolbar towards the left edge and lets go
 - **THEN** it snaps to the left edge, upright, and is there again after reloading
 
 #### Scenario: After placing an element
-- **WHEN** a sticky note, a shape, a text, an arrow, an icon, an emoji or a timer has been placed with a click or a tap on the board
+- **WHEN** a sticky note, a shape, a text, an arrow, an icon, an emoji, a timer or a table has been placed with a click or a tap on the board
 - **THEN** the select tool is chosen again; the pen stays chosen
 
 #### Scenario: After dragging an element out of a flyout
