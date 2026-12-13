@@ -58,12 +58,8 @@ export default function TrashPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-1 py-4 md:px-6 md:py-6">
       <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t.nav.trash}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t.trash.intro}
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t.nav.trash}</h1>
+        <p className="text-sm text-muted-foreground">{t.trash.intro}</p>
       </header>
       {failure && (
         <div className="surface flex flex-col items-start gap-3 p-4">

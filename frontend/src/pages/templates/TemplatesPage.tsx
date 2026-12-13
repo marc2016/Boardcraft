@@ -115,10 +115,10 @@ export default function TemplatesPage() {
     <div className="flex w-full flex-col gap-6 px-1 py-4 md:px-4 md:py-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-4">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t.nav.templates}</h1>
-          <p className="text-sm text-muted-foreground">
-            {t.templates.intro}
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            {t.nav.templates}
+          </h1>
+          <p className="text-sm text-muted-foreground">{t.templates.intro}</p>
         </div>
         <div
           role="radiogroup"

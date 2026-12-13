@@ -100,9 +100,7 @@ export function EditAccountDialog({
       <DialogContent className="max-h-[calc(100svh-2rem)] max-w-lg gap-6 overflow-y-auto">
         <div className="grid gap-2">
           <DialogTitle>{t.admin.edit.title(shown.name)}</DialogTitle>
-          <DialogDescription>
-            {t.admin.edit.description}
-          </DialogDescription>
+          <DialogDescription>{t.admin.edit.description}</DialogDescription>
         </div>
         <form onSubmit={save} className="grid gap-4">
           {details.error && (

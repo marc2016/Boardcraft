@@ -64,9 +64,7 @@ export default function AdminPage() {
   }
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {t.nav.admin}
-      </h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.nav.admin}</h1>
       <RegistrationSection />
       <StickyNotesSection />
       <VideosSection />
@@ -504,7 +502,10 @@ function AccountsSection() {
       )}
       <div ref={container}>
         {shown !== null && narrow && (
-          <ul aria-label={t.admin.accounts.title} className="flex flex-col gap-3">
+          <ul
+            aria-label={t.admin.accounts.title}
+            className="flex flex-col gap-3"
+          >
             {shown.map((row) => (
               <li
                 key={row.id}
@@ -514,7 +515,9 @@ function AccountsSection() {
                 <div className="flex flex-wrap items-center gap-x-2">
                   <span className="font-medium">{row.name}</span>
                   {row.admin && <Badge>{t.admin.accounts.administrator}</Badge>}
-                  {row.disabled && <Badge muted>{t.admin.accounts.disabled}</Badge>}
+                  {row.disabled && (
+                    <Badge muted>{t.admin.accounts.disabled}</Badge>
+                  )}
                 </div>
                 <span className="block break-all text-muted-foreground">
                   {row.email}
@@ -523,8 +526,10 @@ function AccountsSection() {
                   <dt className="text-muted-foreground">
                     {t.admin.accounts.signIn}
                   </dt>
-                  <dd>{signInWays(t, row, oidc?.name).join(', ') ||
-                      t.admin.accounts.none}</dd>
+                  <dd>
+                    {signInWays(t, row, oidc?.name).join(', ') ||
+                      t.admin.accounts.none}
+                  </dd>
                   <dt className="text-muted-foreground">
                     {t.admin.accounts.emailConfirmed}
                   </dt>
@@ -583,15 +588,21 @@ function AccountsSection() {
                     <th scope="row" className="min-w-48 font-normal">
                       <span className="flex flex-wrap items-center gap-x-2">
                         <span className="font-medium">{row.name}</span>
-                        {row.admin && <Badge>{t.admin.accounts.administrator}</Badge>}
-                        {row.disabled && <Badge muted>{t.admin.accounts.disabled}</Badge>}
+                        {row.admin && (
+                          <Badge>{t.admin.accounts.administrator}</Badge>
+                        )}
+                        {row.disabled && (
+                          <Badge muted>{t.admin.accounts.disabled}</Badge>
+                        )}
                       </span>
                       <span className="block break-all text-muted-foreground">
                         {row.email}
                       </span>
                     </th>
-                    <td>{signInWays(t, row, oidc?.name).join(', ') ||
-                      t.admin.accounts.none}</td>
+                    <td>
+                      {signInWays(t, row, oidc?.name).join(', ') ||
+                        t.admin.accounts.none}
+                    </td>
                     <td>{row.emailConfirmed ? t.common.yes : t.common.no}</td>
                     <td>{row.ownedBoards}</td>
                     <td className="whitespace-nowrap">
@@ -885,9 +896,7 @@ function ResetLinkDialog({
           {error && <Alert variant="destructive">{error}</Alert>}
           {link === null ? (
             <>
-              <DialogDescription>
-                {t.admin.reset.explained}
-              </DialogDescription>
+              <DialogDescription>{t.admin.reset.explained}</DialogDescription>
               <div className="flex justify-end">
                 <Button disabled={pending} onClick={() => generate(account)}>
                   {t.admin.reset.generate}
@@ -897,7 +906,10 @@ function ResetLinkDialog({
           ) : (
             <>
               <DialogDescription>
-                {t.admin.reset.passOn(account.name, formatDateTime(link.expiresAt))}
+                {t.admin.reset.passOn(
+                  account.name,
+                  formatDateTime(link.expiresAt),
+                )}
               </DialogDescription>
               <div className="flex gap-2">
                 <Input

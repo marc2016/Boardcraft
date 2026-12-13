@@ -61,9 +61,7 @@ export function TemplateTile({
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">{template.name}</h2>
           <p className="truncate text-xs text-muted-foreground">
-            {template.author
-              ? template.author.name
-              : t.templates.authorUnknown}
+            {template.author ? template.author.name : t.templates.authorUnknown}
           </p>
         </div>
         {template.description && (
@@ -77,7 +75,9 @@ export function TemplateTile({
         </p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           {template.mine ? (
-            <span className="text-xs text-muted-foreground">{t.templates.yours}</span>
+            <span className="text-xs text-muted-foreground">
+              {t.templates.yours}
+            </span>
           ) : (
             <StarRating
               name={template.name}
