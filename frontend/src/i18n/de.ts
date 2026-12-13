@@ -219,6 +219,26 @@ export const messages: Messages = {
       viewer: 'Als Betrachter kannst du das Board ansehen.',
     },
     join: 'Board beitreten',
+    folder: {
+      invites: (owner: string) => `${owner} lädt dich zum Ordner ein`,
+      open: 'Ordner öffnen',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'Eigentümer',
+          editor: 'Bearbeiter',
+          viewer: 'Betrachter',
+        }
+        return `Du bist ${role[current]} dieses Ordners. Mit diesem Link wirst du ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Als Bearbeiter kannst du jedes Board im Ordner bearbeiten.',
+        viewer: 'Als Betrachter kannst du jedes Board im Ordner ansehen.',
+      },
+      join: 'Ordner beitreten',
+    },
   },
   connect: {
     expired: 'Diese Anfrage ist abgelaufen',
@@ -658,6 +678,28 @@ export const messages: Messages = {
         registration: 'Registrierung',
       },
     },
+    bulk: {
+      toolbar: 'Ausgewählte Konten',
+      select: (name: string) => `${name} auswählen`,
+      selectPage: 'Alle auf dieser Seite auswählen',
+      selected: (count: number) =>
+        plural('de', count, { one: '1 ausgewählt', other: '# ausgewählt' }),
+      disable: 'Deaktivieren',
+      enable: 'Aktivieren',
+      delete: 'Löschen…',
+      clear: 'Auswahl aufheben',
+      failed: (failed: number, of: number) =>
+        `${failed} von ${of} konnten nicht geändert werden:`,
+      deleteTitle: (count: number) => `${count} Konten löschen?`,
+      deleteExplained: (names: string) =>
+        `${names} können sich nicht mehr anmelden und werden von jedem Board entfernt. Das lässt sich nicht rückgängig machen.`,
+      owns: (count: number) =>
+        plural('de', count, {
+          one: 'Diese Konten besitzen 1 Board. Was soll damit passieren?',
+          other: 'Diese Konten besitzen # Boards. Was soll damit passieren?',
+        }),
+      deleteButton: (count: number) => `${count} Konten löschen`,
+    },
   },
   trash: {
     intro:
@@ -770,6 +812,8 @@ export const messages: Messages = {
       title: (name) => `„${name}“ teilen`,
       explained:
         'Personen, die du hier hinzufügst, werden Mitglieder aller Boards, die dir in diesem Ordner und in den Ordnern darin gehören, auch von Boards, die du später hineinlegst. Boards, die du aus dem Ordner nimmst, sind nicht mehr mit ihnen geteilt.',
+      invitesExplained:
+        'Wer einen Link öffnet, meldet sich an und kann dem Ordner mit der Rolle des Links beitreten, und damit jedem deiner Boards darin. Ein widerrufener Link lässt niemanden mehr beitreten; wer schon beigetreten ist, bleibt, bis du ihn entfernst.',
     },
     edited: (date) => `Bearbeitet ${date}`,
     name: 'Name',

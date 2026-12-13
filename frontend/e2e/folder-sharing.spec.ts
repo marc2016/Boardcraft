@@ -38,6 +38,29 @@ test.describe('shared folders', () => {
     ).toContainText('Shared with 1 person')
   })
 
+  test('the owner creates and revokes invite links for a folder', async ({
+    page,
+  }) => {
+    await page.goto('/')
+
+    await menuOf(page, 'folder Clients').click()
+    await page.getByRole('menuitem', { name: 'Share…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Share “Clients”' })
+    await expect(dialog).toContainText('join the folder')
+    await dialog
+      .getByRole('button', { name: 'Create link for viewers' })
+      .click()
+    await expect(dialog.getByLabel('Invite link for viewers')).toHaveValue(
+      /\/join\//,
+    )
+    await dialog
+      .getByRole('button', { name: 'Revoke link for viewers' })
+      .click()
+    await expect(
+      dialog.getByRole('button', { name: 'Create link for viewers' }),
+    ).toBeVisible()
+  })
+
   test('a folder shared by somebody else is read only and can be left', async ({
     page,
   }) => {

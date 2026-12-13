@@ -214,6 +214,26 @@ export const messages: Messages = {
       viewer: 'Como leitor podes ver o quadro.',
     },
     join: 'Juntar-me ao quadro',
+    folder: {
+      invites: (owner: string) => `${owner} convida-te para a pasta`,
+      open: 'Abrir a pasta',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'proprietário',
+          editor: 'editor',
+          viewer: 'leitor',
+        }
+        return `És ${role[current]} desta pasta. Esta ligação torna-te ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Como editor podes editar todos os quadros da pasta.',
+        viewer: 'Como leitor podes ver todos os quadros da pasta.',
+      },
+      join: 'Juntar-me à pasta',
+    },
   },
   connect: {
     expired: 'Este pedido expirou',
@@ -653,6 +673,28 @@ export const messages: Messages = {
         registration: 'Registo',
       },
     },
+    bulk: {
+      toolbar: 'Contas selecionadas',
+      select: (name: string) => `Selecionar ${name}`,
+      selectPage: 'Selecionar todas nesta página',
+      selected: (count: number) =>
+        plural('pt', count, { one: '1 selecionada', other: '# selecionadas' }),
+      disable: 'Desativar',
+      enable: 'Ativar',
+      delete: 'Eliminar…',
+      clear: 'Limpar seleção',
+      failed: (failed: number, of: number) =>
+        `Não foi possível alterar ${failed} de ${of}:`,
+      deleteTitle: (count: number) => `Eliminar ${count} contas?`,
+      deleteExplained: (names: string) =>
+        `${names} deixam de poder iniciar sessão e são removidos de todos os quadros. Isto não pode ser desfeito.`,
+      owns: (count: number) =>
+        plural('pt', count, {
+          one: 'Estas contas têm 1 quadro. O que lhe acontece?',
+          other: 'Estas contas têm # quadros. O que lhes acontece?',
+        }),
+      deleteButton: (count: number) => `Eliminar ${count} contas`,
+    },
   },
   trash: {
     intro:
@@ -765,6 +807,8 @@ export const messages: Messages = {
       title: (name) => `Partilhar «${name}»`,
       explained:
         'As pessoas que adicionas aqui passam a ser membros de todos os teus quadros nesta pasta e nas pastas dentro dela, também dos quadros que lá puseres mais tarde. Os quadros que tirares da pasta deixam de ser partilhados com elas.',
+      invitesExplained:
+        'Quem abre uma ligação inicia sessão e pode juntar-se à pasta com o papel da ligação, e assim a cada quadro teu que lá esteja. Revogar uma ligação impede novas entradas; quem já entrou fica até o removeres.',
     },
     edited: (date) => `Editado ${date}`,
     name: 'Nome',

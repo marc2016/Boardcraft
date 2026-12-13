@@ -609,6 +609,38 @@ test.describe('invite link', () => {
     expect(joined).toBe(true)
   })
 
+  test('a link to a shared folder opens the folder after joining', async ({
+    page,
+  }) => {
+    await page.route('**/api/invitations/folder-token', (route) =>
+      route.fulfill({
+        json: {
+          kind: 'folder',
+          folderId: 'f-clients',
+          folderName: 'Clients',
+          ownerName: 'Grace Hopper',
+          role: 'viewer',
+          currentRole: null,
+        },
+      }),
+    )
+    await page.route('**/api/invitations/folder-token/accept', (route) =>
+      route.fulfill({ json: { folderId: 'f-clients', role: 'viewer' } }),
+    )
+
+    await page.goto('/join/folder-token')
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Clients' }),
+    ).toBeVisible()
+    await expect(
+      page.getByText('Grace Hopper invites you to the folder'),
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Join folder' }).click()
+
+    await expect(page).toHaveURL('/folders/f-clients')
+  })
+
   test.describe('for a person who is not signed in', () => {
     test.use({ account: 'none' })
 

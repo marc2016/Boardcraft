@@ -219,6 +219,28 @@ export const messages: Messages = {
       viewer: 'En tant que lecteur, tu peux consulter le tableau.',
     },
     join: 'Rejoindre le tableau',
+    folder: {
+      invites: (owner: string) => `${owner} t’invite dans le dossier`,
+      open: 'Ouvrir le dossier',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'propriétaire',
+          editor: 'éditeur',
+          viewer: 'lecteur',
+        }
+        return `Tu es ${role[current]} de ce dossier. Ce lien fait de toi un ${role[offered]}.`
+      },
+      asRole: {
+        editor:
+          'En tant qu’éditeur, tu peux modifier tous les tableaux du dossier.',
+        viewer:
+          'En tant que lecteur, tu peux consulter tous les tableaux du dossier.',
+      },
+      join: 'Rejoindre le dossier',
+    },
   },
   connect: {
     expired: 'Cette demande a expiré',
@@ -658,6 +680,28 @@ export const messages: Messages = {
         registration: 'Inscription',
       },
     },
+    bulk: {
+      toolbar: 'Comptes sélectionnés',
+      select: (name: string) => `Sélectionner ${name}`,
+      selectPage: 'Tout sélectionner sur cette page',
+      selected: (count: number) =>
+        plural('fr', count, { one: '1 sélectionné', other: '# sélectionnés' }),
+      disable: 'Désactiver',
+      enable: 'Activer',
+      delete: 'Supprimer…',
+      clear: 'Effacer la sélection',
+      failed: (failed: number, of: number) =>
+        `${failed} sur ${of} n’ont pas pu être modifiés :`,
+      deleteTitle: (count: number) => `Supprimer ${count} comptes ?`,
+      deleteExplained: (names: string) =>
+        `${names} ne peuvent plus se connecter et sont retirés de tous les tableaux. C’est irréversible.`,
+      owns: (count: number) =>
+        plural('fr', count, {
+          one: 'Ces comptes possèdent 1 tableau. Que doit-il devenir ?',
+          other: 'Ces comptes possèdent # tableaux. Que doivent-ils devenir ?',
+        }),
+      deleteButton: (count: number) => `Supprimer ${count} comptes`,
+    },
   },
   trash: {
     intro:
@@ -773,6 +817,8 @@ export const messages: Messages = {
       title: (name) => `Partager « ${name} »`,
       explained:
         'Les personnes que tu ajoutes ici deviennent membres de chaque tableau qui t’appartient dans ce dossier et dans ses sous-dossiers, y compris ceux que tu y mettras plus tard. Les tableaux que tu sors du dossier ne sont plus partagés avec elles.',
+      invitesExplained:
+        'Quiconque ouvre un lien se connecte et peut rejoindre le dossier avec le rôle du lien, et donc chacun de tes tableaux qui s’y trouvent. Révoquer un lien empêche de nouvelles arrivées ; les personnes déjà là restent jusqu’à ce que tu les retires.',
     },
     edited: (date) => `Modifié ${date}`,
     name: 'Nom',

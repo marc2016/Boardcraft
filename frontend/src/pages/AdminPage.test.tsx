@@ -95,8 +95,10 @@ describe('administration page', () => {
     expect(grace.getByRole('rowheader')).toHaveTextContent('Grace Hopper')
     expect(grace.getByRole('rowheader')).toHaveTextContent('Administrator')
     expect(grace.getByRole('rowheader')).toHaveTextContent('grace@example.com')
+    // The first cell holds the checkbox to select the account.
     const graceCells = grace
       .getAllByRole('cell')
+      .slice(1)
       .map((cell) => cell.textContent)
     expect(graceCells[0]).toBe('Password, 2 passkeys')
     expect(graceCells[1]).toBe('Yes')
@@ -106,7 +108,10 @@ describe('administration page', () => {
 
     const ada = rowOf('Ada Lovelace')
     expect(ada.getByRole('rowheader')).not.toHaveTextContent('Administrator')
-    const adaCells = ada.getAllByRole('cell').map((cell) => cell.textContent)
+    const adaCells = ada
+      .getAllByRole('cell')
+      .slice(1)
+      .map((cell) => cell.textContent)
     expect(adaCells.slice(0, 3)).toEqual(['Example Corp', 'No', '2'])
     expect(adaCells[4]).toBe('Never')
   })

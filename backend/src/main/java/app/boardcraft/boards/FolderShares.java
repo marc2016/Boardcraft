@@ -115,6 +115,41 @@ public class FolderShares {
         return new FolderMember(account.id(), account.displayName(), account.email(), role, account.picture());
     }
 
+    /**
+     * The role the folder itself is shared with the person in, the owner's too, or
+     * null. Sharing a folder around it is not counted.
+     */
+    Role roleOn(UUID folderId, UUID accountId) {
+        if (ownerOf(folderId).equals(accountId)) {
+            return Role.OWNER;
+        }
+        return this.jdbc.sql("SELECT role FROM folder_members WHERE folder_id = ? AND account_id = ?")
+            .params(folderId, accountId)
+            .query(String.class)
+            .optional()
+            .map(Role::of)
+            .orElse(null);
+    }
+
+    /**
+     * Shares the folder with the person in the role, through an invite link. A role
+     * they already have is never lowered, and the owner stays owner.
+     */
+    @Transactional
+    public Role join(UUID folderId, UUID accountId, Role role) {
+        UUID owner = ownerOf(folderId);
+        Role current = roleOn(folderId, accountId);
+        if (current != null && current.atLeast(role)) {
+            return current;
+        }
+        this.jdbc.sql("""
+                INSERT INTO folder_members (folder_id, account_id, role, added_at) VALUES (?, ?, ?, ?)
+                ON CONFLICT (folder_id, account_id) DO UPDATE SET role = excluded.role
+                """).params(folderId, accountId, role.key(), timestamp(this.clock.instant())).update();
+        sync(owner);
+        return role;
+    }
+
     @Transactional
     public FolderMember changeRole(UUID folderId, UUID ownerId, UUID memberId, Role role) {
         requireOwn(folderId, ownerId);
@@ -356,7 +391,7 @@ public class FolderShares {
 
     // ---- Checks --------------------------------------------------------------------
 
-    private UUID ownerOf(UUID folderId) {
+    UUID ownerOf(UUID folderId) {
         return this.jdbc.sql("SELECT account_id FROM folders WHERE id = ?")
             .param(folderId)
             .query(UUID.class)
@@ -364,7 +399,7 @@ public class FolderShares {
             .orElseThrow(ApiException::notFound);
     }
 
-    private void requireOwn(UUID folderId, UUID accountId) {
+    void requireOwn(UUID folderId, UUID accountId) {
         UUID owner = ownerOf(folderId);
         if (!owner.equals(accountId)) {
             if (sees(accountId, folderId)) {

@@ -129,8 +129,10 @@ export function BoardSettingsDialog({
             <MembersSection board={board} onChanged={changed} />
             {board.inviteLinks && (
               <InviteLinksSection
-                board={board}
                 links={board.inviteLinks}
+                explained={t.boards.settings.invites.explained}
+                create={(role) => createInviteLink(board.id, role)}
+                revoke={(link) => revokeInviteLink(board.id, link.id)}
                 onChanged={changed}
               />
             )}
@@ -550,13 +552,18 @@ export function AddMemberForm({
   )
 }
 
-function InviteLinksSection({
-  board,
+/** The invite links of a board or of a shared folder, for its owner. */
+export function InviteLinksSection({
   links,
+  explained,
+  create,
+  revoke,
   onChanged,
 }: {
-  board: BoardDetails
   links: InviteLink[]
+  explained: string
+  create: (role: AssignableRole) => Promise<unknown>
+  revoke: (link: InviteLink) => Promise<unknown>
   onChanged: () => Promise<void>
 }) {
   const t = useT()
@@ -564,9 +571,7 @@ function InviteLinksSection({
 
   return (
     <Section title={t.boards.settings.invites.title}>
-      <p className="text-sm text-muted-foreground">
-        {t.boards.settings.invites.explained}
-      </p>
+      <p className="text-sm text-muted-foreground">{explained}</p>
       {error && <Alert variant="destructive">{error}</Alert>}
       {ASSIGNABLE.map((role) => {
         const link = links.find((candidate) => candidate.role === role)
@@ -592,7 +597,7 @@ function InviteLinksSection({
                 className="-ml-3 text-destructive hover:text-destructive"
                 onClick={() =>
                   void run(async () => {
-                    await revokeInviteLink(board.id, link.id)
+                    await revoke(link)
                     await onChanged()
                   })
                 }
@@ -609,7 +614,7 @@ function InviteLinksSection({
               disabled={pending}
               onClick={() =>
                 void run(async () => {
-                  await createInviteLink(board.id, role)
+                  await create(role)
                   await onChanged()
                 })
               }

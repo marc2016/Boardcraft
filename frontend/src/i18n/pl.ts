@@ -212,6 +212,26 @@ export const messages: Messages = {
       viewer: 'Jako widz możesz oglądać tablicę.',
     },
     join: 'Dołącz do tablicy',
+    folder: {
+      invites: (owner: string) => `${owner} zaprasza cię do folderu`,
+      open: 'Otwórz folder',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'właścicielem',
+          editor: 'edytorem',
+          viewer: 'widzem',
+        }
+        return `Jesteś ${role[current]} tego folderu. Ten link czyni cię ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Jako edytor możesz edytować każdą tablicę w folderze.',
+        viewer: 'Jako widz możesz oglądać każdą tablicę w folderze.',
+      },
+      join: 'Dołącz do folderu',
+    },
   },
   connect: {
     expired: 'To żądanie wygasło',
@@ -669,6 +689,35 @@ export const messages: Messages = {
         registration: 'Rejestracja',
       },
     },
+    bulk: {
+      toolbar: 'Wybrane konta',
+      select: (name: string) => `Wybierz ${name}`,
+      selectPage: 'Zaznacz wszystkie na tej stronie',
+      selected: (count: number) =>
+        plural('pl', count, {
+          one: '1 wybrane',
+          few: '# wybrane',
+          many: '# wybranych',
+          other: '# wybranych',
+        }),
+      disable: 'Wyłącz',
+      enable: 'Włącz',
+      delete: 'Usuń…',
+      clear: 'Wyczyść wybór',
+      failed: (failed: number, of: number) =>
+        `Nie udało się zmienić ${failed} z ${of}:`,
+      deleteTitle: (count: number) => `Usunąć konta (${count})?`,
+      deleteExplained: (names: string) =>
+        `${names} nie mogą się już logować i zostają usunięci ze wszystkich tablic. Tego nie można cofnąć.`,
+      owns: (count: number) =>
+        plural('pl', count, {
+          one: 'Te konta mają 1 tablicę. Co z nią zrobić?',
+          few: 'Te konta mają # tablice. Co z nimi zrobić?',
+          many: 'Te konta mają # tablic. Co z nimi zrobić?',
+          other: 'Te konta mają # tablic. Co z nimi zrobić?',
+        }),
+      deleteButton: (count: number) => `Usuń konta (${count})`,
+    },
   },
   trash: {
     intro: 'Usunięte tablice zostają tu 30 dni, a potem są usuwane na zawsze.',
@@ -792,6 +841,8 @@ export const messages: Messages = {
       title: (name) => `Udostępnij „${name}”`,
       explained:
         'Osoby dodane tutaj zostają członkami każdej twojej tablicy w tym folderze i w folderach wewnątrz niego, także tablic dodanych później. Tablice wyjęte z folderu przestają być im udostępniane.',
+      invitesExplained:
+        'Kto otworzy link, loguje się i może dołączyć do folderu z rolą linku, a tym samym do każdej twojej tablicy w nim. Cofnięty link nie pozwala już dołączać; kto już dołączył, zostaje, dopóki go nie usuniesz.',
     },
     edited: (date) => `Edytowano ${date}`,
     name: 'Nazwa',

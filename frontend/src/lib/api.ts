@@ -769,10 +769,14 @@ export interface BoardDetails extends Board {
   historyAvailable?: boolean
 }
 
-/** What an invite link stands for, and what the person already is on that board. */
+/** What an invite link stands for, and what the person already is on that board or folder. */
 export interface Invitation {
+  /** A link to a shared folder, or to a board; missing from an older server, which knows boards only. */
+  kind?: 'board' | 'folder'
   boardId: string
   boardName: string
+  folderId?: string | null
+  folderName?: string | null
   ownerName: string
   role: AssignableRole
   currentRole: Role | null
@@ -1093,9 +1097,31 @@ export function fetchInvitation(token: string, signal?: AbortSignal) {
 }
 
 export function acceptInvitation(token: string) {
-  return request<{ boardId: string; role: Role }>(
-    'POST',
-    `/api/invitations/${encodeURIComponent(token)}/accept`,
+  return request<{
+    boardId: string | null
+    folderId?: string | null
+    role: Role
+  }>('POST', `/api/invitations/${encodeURIComponent(token)}/accept`)
+}
+
+/** The invite links of a shared folder, for its owner. */
+export function fetchFolderInviteLinks(folderId: string, signal?: AbortSignal) {
+  return request<InviteLink[]>('GET', `/api/folders/${folderId}/invite-links`, {
+    signal,
+  })
+}
+
+/** The invite link of a folder for a role; a new one if there is none yet. */
+export function createFolderInviteLink(folderId: string, role: AssignableRole) {
+  return request<InviteLink>('POST', `/api/folders/${folderId}/invite-links`, {
+    body: { role },
+  })
+}
+
+export function revokeFolderInviteLink(folderId: string, linkId: string) {
+  return request<void>(
+    'DELETE',
+    `/api/folders/${folderId}/invite-links/${linkId}`,
   )
 }
 
