@@ -46,7 +46,7 @@ test.describe('accounts in the administration', () => {
     const names = page
       .getByRole('table')
       .getByRole('rowheader')
-      .locator('span.font-medium:not(.rounded-full)')
+      .getByRole('link')
 
     await expect(page.getByText('3 accounts', { exact: true })).toBeVisible()
     await search.getByLabel('Search').fill('LINUS')
@@ -121,6 +121,55 @@ test.describe('accounts in the administration', () => {
     await expect(accountRow(page, 'Linus B. Torvalds')).toContainText(
       'linus@kernel.example',
     )
+  })
+
+  test('opens the page of an account with its boards and sign-ins', async ({
+    page,
+  }) => {
+    await mockAdministration(page)
+    await page.goto('/admin')
+
+    await accountRow(page, 'Grace Hopper')
+      .getByRole('link', { name: 'Grace Hopper' })
+      .click()
+
+    await expect(page).toHaveURL(/\/admin\/accounts\/[^/]+$/)
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Grace Hopper' }),
+    ).toBeVisible()
+    await expect(page.getByText('grace@example.com')).toBeVisible()
+    const boards = page.getByRole('list', { name: 'Boards it owns' })
+    await expect(boards.getByRole('listitem')).toHaveText([
+      /Launch plan.*42 elements · 3 members · changed/,
+      /Old ideas.*In the trash.*1 element · 1 member/,
+    ])
+    // Names and counts only: nothing leads to a board.
+    await expect(boards.getByRole('link')).toHaveCount(0)
+    const signIns = page.getByRole('list', { name: 'Recent sign-ins' })
+    await expect(signIns.getByRole('listitem')).toHaveText([
+      /Passkey · Safari on iOS/,
+      /Password$/,
+    ])
+
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: 'Administration' })
+      .click()
+    await expect(page).toHaveURL(/\/admin$/)
+  })
+
+  test('shows the page for an unknown address for an unknown account', async ({
+    page,
+  }) => {
+    await mockAdministration(page)
+    await page.goto('/admin/accounts/nobody')
+
+    await expect(page.getByRole('heading', { level: 1 })).not.toHaveText(
+      'Grace Hopper',
+    )
+    await expect(
+      page.getByText(/not found|doesn.t exist/i).first(),
+    ).toBeVisible()
   })
 
   test('shows the log of what administrators did, newest first', async ({

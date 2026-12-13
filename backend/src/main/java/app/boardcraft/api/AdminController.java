@@ -24,6 +24,7 @@ import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.AccountSessions;
+import app.boardcraft.accounts.AccountSignIns;
 import app.boardcraft.accounts.AccountService.ResetLink;
 import app.boardcraft.accounts.AdminLog;
 import app.boardcraft.accounts.AdminLog.Action;
@@ -45,6 +46,11 @@ class AdminController {
             Instant lastSignInAt, int sessions) {
     }
 
+    /** The page of an account: its row, the boards it owns with counts only, and its recent sign-ins. */
+    record AccountDetails(AccountRow account, List<AccountRemoval.OwnedBoard> boards,
+            List<AccountSignIns.SignIn> signIns) {
+    }
+
     record DisabledRequest(boolean disabled) {
     }
 
@@ -56,7 +62,8 @@ class AdminController {
     }
 
     /** The settings of the instance; a field left out of a change stays as it is. */
-    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory) {
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
+            Boolean mcpEnabled) {
     }
 
     private final AccountRepository accounts;
@@ -75,9 +82,12 @@ class AdminController {
 
     private final Passkeys passkeys;
 
-    AdminController(Passkeys passkeys, AccountRepository accounts, AccountService accountService,
+    private final AccountSignIns signIns;
+
+    AdminController(AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
             BoardHistory history) {
+        this.signIns = signIns;
         this.passkeys = passkeys;
         this.history = history;
         this.sessions = sessions;
@@ -93,6 +103,14 @@ class AdminController {
         Map<UUID, Integer> owned = this.removal.ownedBoardCounts();
         Map<UUID, Integer> sessions = this.sessions.counts();
         return this.accounts.findAll().stream().map((account) -> row(account, owned, sessions)).toList();
+    }
+
+    /** One account with what its page shows; the administrator's own too. */
+    @GetMapping("/accounts/{id}")
+    AccountDetails account(@PathVariable String id) {
+        Account account = this.accounts.findById(id(id)).orElseThrow(ApiException::notFound);
+        return new AccountDetails(row(account), this.removal.ownedBoards(account.id()),
+                this.signIns.recent(account.id()));
     }
 
     @PostMapping("/accounts/{id}/password-reset-link")
@@ -203,7 +221,8 @@ class AdminController {
     @GetMapping("/settings")
     Settings settings() {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
-                this.instanceSettings.videosEnabled(), this.history.onForInstance());
+                this.instanceSettings.videosEnabled(), this.history.onForInstance(),
+                this.instanceSettings.mcpEnabled());
     }
 
     @PutMapping("/settings")
@@ -227,6 +246,10 @@ class AdminController {
         if (settings.boardHistory() != null && settings.boardHistory() != this.history.onForInstance()) {
             this.history.setOnForInstance(settings.boardHistory());
             changed.put("boardHistory", settings.boardHistory());
+        }
+        if (settings.mcpEnabled() != null && settings.mcpEnabled() != this.instanceSettings.mcpEnabled()) {
+            this.instanceSettings.setMcpEnabled(settings.mcpEnabled());
+            changed.put("mcpEnabled", settings.mcpEnabled());
         }
         if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
             this.instanceSettings.setNoteSize(settings.noteSize());

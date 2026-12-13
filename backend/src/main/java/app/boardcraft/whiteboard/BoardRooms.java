@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -164,6 +165,9 @@ public class BoardRooms {
         private volatile Role role;
 
         private volatile int colour;
+
+        /** When this connection sent its last live reactions, the oldest first. */
+        private final ArrayDeque<Long> liveSentAt = new ArrayDeque<>();
 
         private Connection(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId, String name,
                 Role role) {
@@ -332,6 +336,7 @@ public class BoardRooms {
                 case "cursor" -> cursor(room, connection, message);
                 case "view" -> view(room, connection, message);
                 case "follow" -> follow(room, connection, message);
+                case "live" -> live(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
                 case "comment" -> comment(room, connection, seq, message);
@@ -372,50 +377,62 @@ public class BoardRooms {
             throw new Refused("invalid_element");
         }
         synchronized (room) {
-            long added = incoming.stream().map(Incoming::id).distinct().filter((id) -> !room.live.contains(id)).count();
-            if (room.live.size() + added > MAX_ELEMENTS) {
-                throw new Refused("too_many_elements");
-            }
-            Set<UUID> arriving = new HashSet<>();
-            incoming.forEach((element) -> {
-                if (!room.live.contains(element.id())) {
-                    arriving.add(element.id());
-                }
-            });
-            // While videos are switched off, no video comes onto the board; those on it can still be changed.
-            if (incoming.stream().anyMatch((element) -> element.type().equals("video") && arriving.contains(element.id()))
-                    && !this.instanceSettings.videosEnabled()) {
-                throw new Refused("videos_off");
-            }
-            incoming = keepTodoEntries(room, incoming);
-            List<UUID> unsettled = unsettledTimers(room, incoming);
-            List<UUID> stoppedVideos = unsettledVideos(room, incoming);
-            List<Element> stored = this.elements.put(room.boardId, connection.accountId, incoming);
-            copyReactions(room, incoming, stored);
-            stored.forEach((element) -> room.live.add(element.id()));
-            changed(room, connection, seq, stored);
-            resetElementTimers(room, unsettled);
-            stopVideos(room, stoppedVideos);
-            // A note that comes onto the board, new or restored, brings its reactions.
-            arriving.retainAll(stored.stream().map(Element::id).toList());
-            List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
-            if (!brought.isEmpty()) {
-                sendToAll(room, reactions(connection, null, brought));
-            }
-            // And its comments.
-            List<ElementComments.Comment> broughtComments = this.comments.of(room.boardId, arriving);
-            if (!broughtComments.isEmpty()) {
-                sendToAll(room, comments(connection, null, List.copyOf(arriving), broughtComments));
-            }
-            // And a parking lot brings the people parked in it.
-            List<ElementParkings.Lot> lots = this.parkings.of(room.boardId, arriving)
-                .stream()
-                .filter((lot) -> !lot.people().isEmpty())
-                .toList();
-            if (!lots.isEmpty()) {
-                sendToAll(room, parking(connection, null, lots));
-            }
+            store(room, connection.accountId, connection.id, seq, connection, incoming);
         }
+    }
+
+    /**
+     * Stores elements and tells everybody, for a browser or another sender. The
+     * room's lock is held.
+     * @param by who the others are told made the change
+     * @param sender the connection that is told in any case, or null
+     */
+    private List<Element> store(Room room, UUID accountId, String by, Long seq, Connection sender,
+            List<Incoming> incoming) {
+        long added = incoming.stream().map(Incoming::id).distinct().filter((id) -> !room.live.contains(id)).count();
+        if (room.live.size() + added > MAX_ELEMENTS) {
+            throw new Refused("too_many_elements");
+        }
+        Set<UUID> arriving = new HashSet<>();
+        incoming.forEach((element) -> {
+            if (!room.live.contains(element.id())) {
+                arriving.add(element.id());
+            }
+        });
+        // While videos are switched off, no video comes onto the board; those on it can still be changed.
+        if (incoming.stream().anyMatch((element) -> element.type().equals("video") && arriving.contains(element.id()))
+                && !this.instanceSettings.videosEnabled()) {
+            throw new Refused("videos_off");
+        }
+        incoming = keepTodoEntries(room, incoming);
+        List<UUID> unsettled = unsettledTimers(room, incoming);
+        List<UUID> stoppedVideos = unsettledVideos(room, incoming);
+        List<Element> stored = this.elements.put(room.boardId, accountId, incoming);
+        copyReactions(room, incoming, stored);
+        stored.forEach((element) -> room.live.add(element.id()));
+        changed(room, accountId, by, seq, sender, stored);
+        resetElementTimers(room, unsettled);
+        stopVideos(room, stoppedVideos);
+        // A note that comes onto the board, new or restored, brings its reactions.
+        arriving.retainAll(stored.stream().map(Element::id).toList());
+        List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
+        if (!brought.isEmpty()) {
+            sendToAll(room, reactions(by, null, brought));
+        }
+        // And its comments.
+        List<ElementComments.Comment> broughtComments = this.comments.of(room.boardId, arriving);
+        if (!broughtComments.isEmpty()) {
+            sendToAll(room, comments(by, null, List.copyOf(arriving), broughtComments));
+        }
+        // And a parking lot brings the people parked in it.
+        List<ElementParkings.Lot> lots = this.parkings.of(room.boardId, arriving)
+            .stream()
+            .filter((lot) -> !lot.people().isEmpty())
+            .toList();
+        if (!lots.isEmpty()) {
+            sendToAll(room, parking(by, null, lots));
+        }
+        return stored;
     }
 
     /**
@@ -511,7 +528,7 @@ public class BoardRooms {
             }
             ObjectNode data = TodoChanges.apply(stored.data(), message.get("op"));
             if (data == null) {
-                send(connection, elementsMessage(connection, seq, List.of(stored)));
+                send(connection, elementsMessage(connection.id, seq, List.of(stored)));
                 return;
             }
             List<Element> changed = this.elements.put(room.boardId, connection.accountId,
@@ -567,7 +584,7 @@ public class BoardRooms {
         synchronized (room) {
             if (!room.live.contains(elementId)) {
                 // Deleted at the same moment, or never there: nothing is stored, and the sender learns it is handled.
-                send(connection, reactions(connection, seq, List.of(new ElementReactions.Reaction(elementId, emoji,
+                send(connection, reactions(connection.id, seq, List.of(new ElementReactions.Reaction(elementId, emoji,
                         List.of()))));
                 return;
             }
@@ -579,7 +596,7 @@ public class BoardRooms {
             }
             boolean changed = this.reactions.set(room.boardId, elementId, emoji, connection.accountId,
                     on.booleanValue());
-            ObjectNode answer = reactions(connection, seq, List.of(this.reactions.of(room.boardId, elementId, emoji)));
+            ObjectNode answer = reactions(connection.id, seq, List.of(this.reactions.of(room.boardId, elementId, emoji)));
             if (changed) {
                 sendToAll(room, answer);
             }
@@ -612,7 +629,7 @@ public class BoardRooms {
         synchronized (room) {
             if (!room.live.contains(elementId)) {
                 // Deleted at the same moment, or never there: nothing is stored.
-                send(connection, comments(connection, seq, List.of(elementId), List.of()));
+                send(connection, comments(connection.id, seq, List.of(elementId), List.of()));
                 return;
             }
             String type = this.elements.typeOf(room.boardId, elementId);
@@ -623,7 +640,7 @@ public class BoardRooms {
                 throw new Refused("too_many_comments");
             }
             boolean added = this.comments.add(room.boardId, elementId, id, connection.accountId, text);
-            ObjectNode answer = comments(connection, seq, List.of(elementId),
+            ObjectNode answer = comments(connection.id, seq, List.of(elementId),
                     this.comments.on(room.boardId, elementId));
             if (added) {
                 sendToAll(room, answer);
@@ -649,14 +666,14 @@ public class BoardRooms {
         synchronized (room) {
             ElementComments.Comment comment = this.comments.find(room.boardId, id).orElse(null);
             if (comment == null) {
-                send(connection, comments(connection, seq, List.of(), List.of()));
+                send(connection, comments(connection.id, seq, List.of(), List.of()));
                 return;
             }
             if (!comment.accountId().equals(connection.accountId) && connection.role != Role.OWNER) {
                 throw new Refused("forbidden");
             }
             this.comments.delete(room.boardId, id);
-            sendToAll(room, comments(connection, seq, List.of(comment.elementId()),
+            sendToAll(room, comments(connection.id, seq, List.of(comment.elementId()),
                     this.comments.on(room.boardId, comment.elementId())));
         }
     }
@@ -724,7 +741,7 @@ public class BoardRooms {
      */
     private boolean liveLot(Room room, Connection connection, Long seq, UUID elementId) {
         if (!room.live.contains(elementId)) {
-            send(connection, parking(connection, seq, List.of(new ElementParkings.Lot(elementId, List.of()))));
+            send(connection, parking(connection.id, seq, List.of(new ElementParkings.Lot(elementId, List.of()))));
             return false;
         }
         if (!"parking".equals(this.elements.typeOf(room.boardId, elementId))) {
@@ -736,10 +753,10 @@ public class BoardRooms {
     /** Tells everybody about the lots that changed, or only the sender about the lot it named if none did. */
     private void answerParking(Room room, Connection connection, Long seq, UUID named, List<UUID> changed) {
         if (changed.isEmpty()) {
-            send(connection, parking(connection, seq, this.parkings.of(room.boardId, List.of(named))));
+            send(connection, parking(connection.id, seq, this.parkings.of(room.boardId, List.of(named))));
         }
         else {
-            sendToAll(room, parking(connection, seq, this.parkings.of(room.boardId, changed)));
+            sendToAll(room, parking(connection.id, seq, this.parkings.of(room.boardId, changed)));
         }
     }
 
@@ -1149,6 +1166,58 @@ public class BoardRooms {
         });
     }
 
+    /** Who the people on a board are told made a change that came through the MCP server. */
+    public static final String ASSISTANT = "assistant";
+
+    /**
+     * Changes the board for somebody who does not have it open: an assistant
+     * acting for a person through the MCP server. The same checks as for a
+     * browser apply, apart from the role, which the caller has checked.
+     * Everybody on the board sees the change at once. Works also when nobody has
+     * the board open.
+     * @return the elements as stored now, then the tombstones of those deleted
+     * @throws Refused when the change is not allowed; nothing is stored then
+     */
+    public List<Element> apply(UUID boardId, UUID accountId, List<Incoming> puts, List<UUID> deletes) {
+        if (puts.size() + deletes.size() > MAX_BATCH) {
+            throw new Refused("invalid_message");
+        }
+        Set<UUID> shown = new HashSet<>();
+        puts.forEach((element) -> {
+            UUID image = ElementCheck.imageOf(element);
+            if (image != null) {
+                shown.add(image);
+            }
+        });
+        if (!shown.isEmpty() && !this.images.foreign(boardId, shown).isEmpty()) {
+            throw new Refused("invalid_element");
+        }
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                try {
+                    List<Element> changed = new ArrayList<>();
+                    if (!puts.isEmpty()) {
+                        changed.addAll(store(room, accountId, ASSISTANT, null, null, puts));
+                    }
+                    if (!deletes.isEmpty()) {
+                        changed.addAll(remove(room, accountId, ASSISTANT, null, null, deletes));
+                    }
+                    return changed;
+                }
+                finally {
+                    if (room.connections.isEmpty()) {
+                        room.closed = true;
+                        this.rooms.remove(boardId, room);
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Adds a sticky note from a guest to the landing zone of an open inbox: in
      * the first free cell, the inbox growing by a row when none is free, on top
@@ -1245,47 +1314,59 @@ public class BoardRooms {
         requireEditor(connection);
         List<UUID> ids = ids(list);
         synchronized (room) {
-            List<Element> tombstones = this.elements.delete(room.boardId, connection.accountId, ids);
-            tombstones.forEach((element) -> room.live.remove(element.id()));
-            // A timer brought back by "Undo" shows its set time; browsers drop the run of what is gone.
-            List<UUID> stopped = tombstones.stream()
-                .map(Element::id)
-                .filter(room.elementTimers::containsKey)
-                .toList();
-            this.elementTimers.delete(room.boardId, stopped);
-            stopped.forEach(room.elementTimers::remove);
-            // Browsers close the players of what is gone; a video brought back is not playing.
-            tombstones.forEach((element) -> room.videos.remove(element.id()));
-            // An inbox that goes ends its link; brought back by "Undo", it is closed.
-            List<UUID> closed = tombstones.stream()
-                .map(Element::id)
-                .filter(room.openInboxes::containsKey)
-                .toList();
-            this.inboxes.close(room.boardId, closed);
-            closed.forEach(room.openInboxes::remove);
-            changed(room, connection, seq, tombstones);
-            closed.forEach((element) -> sendToAll(room, inboxMessage(element, null, null, null)));
+            remove(room, connection.accountId, connection.id, seq, connection, ids);
         }
+    }
+
+    /** Deletes elements and tells everybody. The room's lock is held. */
+    private List<Element> remove(Room room, UUID accountId, String by, Long seq, Connection sender, List<UUID> ids) {
+        List<Element> tombstones = this.elements.delete(room.boardId, accountId, ids);
+        tombstones.forEach((element) -> room.live.remove(element.id()));
+        // A timer brought back by "Undo" shows its set time; browsers drop the run of what is gone.
+        List<UUID> stopped = tombstones.stream()
+            .map(Element::id)
+            .filter(room.elementTimers::containsKey)
+            .toList();
+        this.elementTimers.delete(room.boardId, stopped);
+        stopped.forEach(room.elementTimers::remove);
+        // Browsers close the players of what is gone; a video brought back is not playing.
+        tombstones.forEach((element) -> room.videos.remove(element.id()));
+        // An inbox that goes ends its link; brought back by "Undo", it is closed.
+        List<UUID> closed = tombstones.stream()
+            .map(Element::id)
+            .filter(room.openInboxes::containsKey)
+            .toList();
+        this.inboxes.close(room.boardId, closed);
+        closed.forEach(room.openInboxes::remove);
+        changed(room, accountId, by, seq, sender, tombstones);
+        closed.forEach((element) -> sendToAll(room, inboxMessage(element, null, null, null)));
+        return tombstones;
     }
 
     /** Tells everybody what changed. The sender is told in any case, so that it knows its change was handled. */
     private void changed(Room room, Connection by, Long seq, List<Element> changed) {
+        changed(room, by.accountId, by.id, seq, by, changed);
+    }
+
+    private void changed(Room room, UUID accountId, String by, Long seq, Connection sender, List<Element> changed) {
         ObjectNode message = elementsMessage(by, seq, changed);
         if (changed.isEmpty()) {
-            send(by, message);
+            if (sender != null) {
+                send(sender, message);
+            }
             return;
         }
         Instant now = this.clock.instant();
-        Instant noted = room.noted.get(by.accountId);
+        Instant noted = room.noted.get(accountId);
         if (noted == null || noted.plus(NOTE_EVERY).isBefore(now)) {
-            this.boards.edited(room.boardId, by.accountId);
-            room.noted.put(by.accountId, now);
+            this.boards.edited(room.boardId, accountId);
+            room.noted.put(accountId, now);
         }
         sendToAll(room, message);
     }
 
-    private static ObjectNode elementsMessage(Connection by, Long seq, List<Element> elements) {
-        ObjectNode message = message("elements").put("by", by.id);
+    private static ObjectNode elementsMessage(String by, Long seq, List<Element> elements) {
+        ObjectNode message = message("elements").put("by", by);
         if (seq != null) {
             message.put("seq", seq);
         }
@@ -1344,6 +1425,37 @@ public class BoardRooms {
             .findFirst()
             .ifPresent((other) -> send(other,
                     message("followed").put("by", connection.id).put("on", on.booleanValue())));
+    }
+
+    /** The emoji people may send as live reactions. */
+    static final Set<String> LIVE_EMOJI = Set.of("👍", "❤️", "👏", "😂", "😮", "🎉");
+
+    /** How many live reactions one connection may send within {@link #LIVE_WINDOW}. */
+    static final int LIVE_LIMIT = 10;
+
+    static final Duration LIVE_WINDOW = Duration.ofSeconds(10);
+
+    /**
+     * A live reaction: passed on to the others at once and never stored. Any member may
+     * send one, viewers too; emoji outside the set and more than the limit are dropped.
+     */
+    private void live(Room room, Connection connection, JsonNode message) {
+        String emoji = string(message.get("emoji"));
+        if (emoji == null || !LIVE_EMOJI.contains(emoji)) {
+            return;
+        }
+        long now = this.clock.millis();
+        synchronized (connection.liveSentAt) {
+            while (!connection.liveSentAt.isEmpty()
+                    && connection.liveSentAt.peekFirst() <= now - LIVE_WINDOW.toMillis()) {
+                connection.liveSentAt.pollFirst();
+            }
+            if (connection.liveSentAt.size() >= LIVE_LIMIT) {
+                return;
+            }
+            connection.liveSentAt.addLast(now);
+        }
+        sendToOthers(room, connection, message("live").put("by", connection.id).put("emoji", emoji));
     }
 
     private void selection(Room room, Connection connection, JsonNode list) {
@@ -1600,8 +1712,8 @@ public class BoardRooms {
         return message;
     }
 
-    private static ObjectNode reactions(Connection by, Long seq, List<ElementReactions.Reaction> reactions) {
-        ObjectNode message = message("reactions").put("by", by.id);
+    private static ObjectNode reactions(String by, Long seq, List<ElementReactions.Reaction> reactions) {
+        ObjectNode message = message("reactions").put("by", by);
         if (seq != null) {
             message.put("seq", seq);
         }
@@ -1609,9 +1721,9 @@ public class BoardRooms {
     }
 
     /** The comments on these elements, all of them: an element with none listed has none. */
-    private static ObjectNode comments(Connection by, Long seq, List<UUID> elements,
+    private static ObjectNode comments(String by, Long seq, List<UUID> elements,
             List<ElementComments.Comment> comments) {
-        ObjectNode message = message("comments").put("by", by.id);
+        ObjectNode message = message("comments").put("by", by);
         if (seq != null) {
             message.put("seq", seq);
         }
@@ -1649,8 +1761,8 @@ public class BoardRooms {
         return message;
     }
 
-    private static ObjectNode parking(Connection by, Long seq, List<ElementParkings.Lot> lots) {
-        ObjectNode message = message("parking").put("by", by.id);
+    private static ObjectNode parking(String by, Long seq, List<ElementParkings.Lot> lots) {
+        ObjectNode message = message("parking").put("by", by);
         if (seq != null) {
             message.put("seq", seq);
         }

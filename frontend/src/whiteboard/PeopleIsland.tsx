@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
 import { Island } from './Island'
+import { LiveReactionButton } from './LiveReactions'
 import { PERSON_COLORS } from './model'
 import type { Person } from './store'
 
@@ -115,6 +116,7 @@ export function PeopleIsland({
           </li>
         )}
       </ul>
+      {store.me !== null && <LiveReactionButton />}
       <Button
         size="sm"
         className="h-9"

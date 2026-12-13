@@ -214,6 +214,26 @@ export const messages: Messages = {
     },
     join: 'Lid worden van het bord',
   },
+  connect: {
+    expired: 'Dit verzoek is verlopen',
+    expiredText:
+      'Start het verbinden opnieuw in de app die je hierheen stuurde.',
+    kicker: 'Een assistent verbinden',
+    wants: (name: string) => `${name} wil je borden gebruiken`,
+    checked: (host: string) => `De naam is bevestigd door ${host}.`,
+    unchecked:
+      'De app heeft zichzelf deze naam gegeven; Boardcraft kan die niet bevestigen.',
+    returnsTo: 'Als je akkoord gaat, keer je terug naar',
+    mayAs: (name: string) => `Als ${name} mag de app:`,
+    read: 'De borden zien die je kunt openen en alles wat erop staat',
+    write:
+      'Elementen maken, wijzigen, verplaatsen en verwijderen op borden die je mag bewerken',
+    offline: 'Verbonden blijven tot je de app ontkoppelt',
+    limits:
+      'De app krijgt nooit meer rechten dan jij op een bord hebt. Je kunt hem altijd ontkoppelen in de instellingen.',
+    allow: 'Toestaan',
+    deny: 'Weigeren',
+  },
   settings: {
     language: {
       title: 'Taal',
@@ -319,6 +339,54 @@ export const messages: Messages = {
       description:
         'Welke gereedschappen de werkbalk van een bord toont, en in welke volgorde. De andere blijven in het menu „Meer gereedschap” en houden hun toetsen. Opgeslagen bij je account.',
     },
+    assistants: {
+      title: 'Assistenten',
+      description:
+        'Laat AI-assistenten zoals Claude je borden lezen en bewerken, met jouw rechten.',
+      off: 'De beheerder heeft assistenten uitgeschakeld.',
+      address: 'Adres van de MCP-server',
+      howTo:
+        'Voeg dit adres toe als eigen connector in Claude, of als externe MCP-server in een andere assistent. Je meldt je hier aan en kiest wat hij mag. Voor assistenten die zich niet kunnen aanmelden maak je hieronder een token en stuur je het als',
+      warning:
+        'Tekst op een bord kan proberen een assistent te sturen. Verbind alleen assistenten die je vertrouwt, en kies “Alleen lezen” waar dat genoeg is.',
+      apps: 'Verbonden apps',
+      noApps: 'Er is geen app verbonden.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · verbonden op ${connected} · laatst gebruikt ${lastUsed}`,
+      disconnectNamed: (name: string) => `${name} ontkoppelen`,
+      disconnect: 'Ontkoppelen',
+      tokens: 'Toegangstokens',
+      noTokens: 'Je hebt geen toegangstokens.',
+      expires: (date: string) => `verloopt op ${date}`,
+      expired: (date: string) => `verlopen op ${date}`,
+      neverExpires: 'verloopt niet',
+      lastUsed: (date: string) => `laatst gebruikt ${date}`,
+      neverUsed: 'nooit gebruikt',
+      revokeNamed: (name: string) => `${name} intrekken`,
+      revoke: 'Intrekken',
+      readOnly: 'Alleen lezen',
+      readWrite: 'Lezen en bewerken',
+      newToken: 'Nieuw toegangstoken',
+      name: 'Naam van het nieuwe token',
+      nameHint:
+        'Waar je het gebruikt, bijvoorbeeld “Claude Code op mijn laptop”.',
+      access: 'Wat het mag',
+      expiry: 'Verloopt na',
+      days30: '30 dagen',
+      days90: '90 dagen',
+      year: 'Een jaar',
+      never: 'Nooit',
+      create: 'Token maken',
+      createdTitle: 'Kopieer je nieuwe token',
+      createdText:
+        'Het wordt alleen deze keer getoond. Bewaar het als een wachtwoord: wie het heeft, kan aan je borden werken.',
+      done: 'Klaar',
+      revokeTitle: 'Dit token intrekken?',
+      disconnectTitle: (name: string) => `${name} ontkoppelen?`,
+      endText: (name: string) =>
+        `“${name}” kan vanaf nu niet meer bij je borden.`,
+      revokeToken: 'Token intrekken',
+    },
     about: {
       title: 'Over',
       product: 'Product',
@@ -412,6 +480,13 @@ export const messages: Messages = {
       description: 'De tijdmachine van elk bord.',
       keep: 'Bordgeschiedenis bewaren',
       hint: 'Borden bewaren elke wijziging 90 dagen, zodat leden ze kunnen afspelen en een eerdere stand kunnen herstellen. Uitzetten stopt het opnemen en verbergt de geschiedenis; er wordt niets verwijderd.',
+    },
+    assistants: {
+      title: 'Assistenten (MCP)',
+      description:
+        'AI-assistenten zoals Claude, die aan borden werken voor de mensen die ze koppelen.',
+      allow: 'Assistenten toestaan',
+      hint: 'Iedereen kan een assistent aan zijn account koppelen, die dan zijn borden leest en bewerkt met zijn rechten. Uitzetten stopt alle assistenten tegelijk; koppelingen en tokens blijven bewaard.',
     },
     accounts: {
       title: 'Accounts',
@@ -546,9 +621,32 @@ export const messages: Messages = {
         on
           ? 'heeft de bordgeschiedenis aangezet'
           : 'heeft de bordgeschiedenis uitgezet',
+      assistants: (on) =>
+        on ? 'heeft assistenten aangezet' : 'heeft assistenten uitgezet',
       noteSize: (size) =>
         `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
       changed: (key) => `heeft ${key} gewijzigd`,
+    },
+    account: {
+      data: 'Account',
+      boards: 'Eigen borden',
+      boardsExplained:
+        'Alleen namen en aantallen. Beheerders zien niet wat er op een bord staat.',
+      noBoards: 'Dit account heeft geen eigen borden.',
+      inBin: 'In de prullenbak',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('nl', elements, { one: '1 element', other: '# elementen' })} · ` +
+        `${plural('nl', members, { one: '1 lid', other: '# leden' })} · gewijzigd ${changed}`,
+      signIns: 'Recente aanmeldingen',
+      signInsExplained:
+        'De laatste 20, nieuwste eerst, vastgelegd sinds deze versie. IP-adressen worden niet bewaard.',
+      noSignIns: 'Nog geen aanmeldingen vastgelegd.',
+      methods: {
+        password: 'Wachtwoord',
+        passkey: 'Passkey',
+        oidc: 'Single sign-on',
+        registration: 'Registratie',
+      },
     },
   },
   trash: {
@@ -725,5 +823,20 @@ export const messages: Messages = {
     deleteFolder: 'Map verwijderen',
     deleteFolderExplained: (target) =>
       `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
+  },
+  board: {
+    toolbar: {
+      twoRows: 'Twee rijen',
+      twoColumns: 'Twee kolommen',
+    },
+  },
+  live: {
+    button: 'Reactie sturen',
+    row: 'Reacties voor iedereen op het bord',
+    you: 'Jij',
+    names: ['Duim omhoog', 'Hart', 'Applaus', 'Lachen', 'Verrast', 'Feest'],
+  },
+  boardView: {
+    showEverything: 'Alles tonen',
   },
 }

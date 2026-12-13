@@ -1,4 +1,4 @@
-import { element, history, middle, openBoard } from './board'
+import { boxOf, element, history, middle, openBoard, overlap } from './board'
 import { note } from './boardServer'
 import { expect, test } from './fixtures'
 
@@ -44,5 +44,62 @@ test.describe('minimap', () => {
 
     await toggle.click()
     await expect(minimap(page)).toHaveCount(0)
+  })
+
+  test('lies apart from the zoom island, with the toolbar at the top or the bottom', async ({
+    page,
+  }) => {
+    for (const width of [1400, 900]) {
+      await page.setViewportSize({ width, height: 800 })
+      await openBoard(page)
+      if ((await minimap(page).count()) === 0) {
+        await history(page).getByRole('button', { name: 'Minimap' }).click()
+      }
+      await expect(minimap(page)).toBeVisible()
+      expect(
+        overlap(await boxOf(minimap(page)), await boxOf(history(page))),
+      ).toBe(false)
+    }
+  })
+
+  test('“Show everything” and Shift+1 bring every element into view', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('near', { x: -88, y: -88 }),
+      note('far', { x: 3000, y: 1500, color: 'blue' }),
+    )
+    await openBoard(page)
+    const inView = async (id: string) => {
+      const box = (await element(page, id).boundingBox())!
+      const { width, height } = page.viewportSize()!
+      return (
+        box.x >= 0 &&
+        box.y >= 0 &&
+        box.x + box.width <= width &&
+        box.y + box.height <= height
+      )
+    }
+    const button = history(page).getByRole('button', {
+      name: 'Show everything',
+    })
+    await expect(button).toHaveAttribute('aria-keyshortcuts', 'Shift+1')
+
+    for (const show of [
+      () => button.click(),
+      () => page.keyboard.press('Shift+Digit1'),
+    ]) {
+      await history(page)
+        .getByRole('button', { name: /^Zoom \d+ %/ })
+        .click()
+      await page.mouse.move(400, 400)
+      await page.mouse.wheel(0, 3000)
+      await expect.poll(() => inView('near')).toBe(false)
+      await show()
+      await expect.poll(() => inView('near')).toBe(true)
+      await expect.poll(() => inView('far')).toBe(true)
+    }
   })
 })

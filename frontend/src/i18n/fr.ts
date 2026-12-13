@@ -220,6 +220,25 @@ export const messages: Messages = {
     },
     join: 'Rejoindre le tableau',
   },
+  connect: {
+    expired: 'Cette demande a expiré',
+    expiredText: 'Relance la connexion dans l’application qui t’a envoyé ici.',
+    kicker: 'Connecter un assistant',
+    wants: (name: string) => `${name} veut utiliser tes tableaux`,
+    checked: (host: string) => `Le nom est confirmé par ${host}.`,
+    unchecked:
+      'L’application s’est donné ce nom elle-même ; Boardcraft ne peut pas le confirmer.',
+    returnsTo: 'Si tu acceptes, tu reviens sur',
+    mayAs: (name: string) => `En tant que ${name}, elle peut :`,
+    read: 'Voir les tableaux que tu peux ouvrir et tout ce qu’ils contiennent',
+    write:
+      'Créer, modifier, déplacer et supprimer des éléments sur les tableaux que tu peux modifier',
+    offline: 'Rester connectée jusqu’à ce que tu la déconnectes',
+    limits:
+      'Elle n’a jamais plus de droits que toi sur un tableau. Tu peux la déconnecter à tout moment dans les paramètres.',
+    allow: 'Autoriser',
+    deny: 'Refuser',
+  },
   settings: {
     language: {
       title: 'Langue',
@@ -325,6 +344,54 @@ export const messages: Messages = {
       description:
         'Les outils affichés dans la barre d’outils d’un tableau, et dans quel ordre. Les autres restent dans le menu « Plus d’outils » et gardent leurs touches. Enregistré avec ton compte.',
     },
+    assistants: {
+      title: 'Assistants',
+      description:
+        'Laisse des assistants IA comme Claude lire et modifier tes tableaux, avec tes droits.',
+      off: 'L’administration a désactivé les assistants.',
+      address: 'Adresse du serveur MCP',
+      howTo:
+        'Ajoute cette adresse comme connecteur personnalisé dans Claude, ou comme serveur MCP distant dans un autre assistant. Tu te connectes ici et tu choisis ce qu’il peut faire. Pour les assistants qui ne peuvent pas se connecter, crée un jeton ci-dessous et envoie-le comme',
+      warning:
+        'Le texte d’un tableau peut tenter de diriger un assistant. Ne connecte que des assistants de confiance et préfère « Lecture seule » quand cela suffit.',
+      apps: 'Applications connectées',
+      noApps: 'Aucune application n’est connectée.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · connectée le ${connected} · dernière utilisation ${lastUsed}`,
+      disconnectNamed: (name: string) => `Déconnecter ${name}`,
+      disconnect: 'Déconnecter',
+      tokens: 'Jetons d’accès',
+      noTokens: 'Tu n’as aucun jeton d’accès.',
+      expires: (date: string) => `expire le ${date}`,
+      expired: (date: string) => `expiré le ${date}`,
+      neverExpires: 'n’expire pas',
+      lastUsed: (date: string) => `dernière utilisation ${date}`,
+      neverUsed: 'jamais utilisé',
+      revokeNamed: (name: string) => `Révoquer ${name}`,
+      revoke: 'Révoquer',
+      readOnly: 'Lecture seule',
+      readWrite: 'Lecture et modification',
+      newToken: 'Nouveau jeton d’accès',
+      name: 'Nom du nouveau jeton',
+      nameHint:
+        'Où tu l’utilises, par exemple « Claude Code sur mon portable ».',
+      access: 'Ce qu’il peut faire',
+      expiry: 'Expire après',
+      days30: '30 jours',
+      days90: '90 jours',
+      year: 'Un an',
+      never: 'Jamais',
+      create: 'Créer le jeton',
+      createdTitle: 'Copie ton nouveau jeton',
+      createdText:
+        'Il n’est affiché que cette fois. Garde-le comme un mot de passe : qui l’a peut travailler sur tes tableaux.',
+      done: 'Terminé',
+      revokeTitle: 'Révoquer ce jeton ?',
+      disconnectTitle: (name: string) => `Déconnecter ${name} ?`,
+      endText: (name: string) =>
+        `« ${name} » n’a plus accès à tes tableaux, dès maintenant.`,
+      revokeToken: 'Révoquer le jeton',
+    },
     about: {
       title: 'À propos',
       product: 'Produit',
@@ -419,6 +486,13 @@ export const messages: Messages = {
       description: 'La machine à remonter le temps de chaque tableau.',
       keep: 'Conserver l’historique des tableaux',
       hint: 'Les tableaux gardent chaque modification pendant 90 jours, pour que les membres puissent les rejouer et restaurer un état antérieur. Le désactiver arrête l’enregistrement et masque l’historique ; rien n’est supprimé.',
+    },
+    assistants: {
+      title: 'Assistants (MCP)',
+      description:
+        'Des assistants IA comme Claude, qui travaillent sur les tableaux pour les personnes qui les connectent.',
+      allow: 'Autoriser les assistants',
+      hint: 'Chacun peut connecter un assistant à son compte, qui lit et modifie alors ses tableaux avec ses droits. Le désactiver arrête tous les assistants d’un coup ; les connexions et les jetons sont conservés.',
     },
     accounts: {
       title: 'Comptes',
@@ -552,9 +626,32 @@ export const messages: Messages = {
         on
           ? 'a activé l’historique des tableaux'
           : 'a désactivé l’historique des tableaux',
+      assistants: (on) =>
+        on ? 'a activé les assistants' : 'a désactivé les assistants',
       noteSize: (size) =>
         `a fixé la taille des nouvelles notes adhésives à ${size}`,
       changed: (key) => `a modifié ${key}`,
+    },
+    account: {
+      data: 'Compte',
+      boards: 'Tableaux possédés',
+      boardsExplained:
+        'Noms et nombres seulement. Les administrateurs ne voient pas le contenu d’un tableau.',
+      noBoards: 'Ce compte ne possède aucun tableau.',
+      inBin: 'Dans la corbeille',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('fr', elements, { one: '1 élément', other: '# éléments' })} · ` +
+        `${plural('fr', members, { one: '1 membre', other: '# membres' })} · modifié le ${changed}`,
+      signIns: 'Connexions récentes',
+      signInsExplained:
+        'Les 20 dernières, la plus récente d’abord, enregistrées depuis cette version. Aucune adresse IP n’est conservée.',
+      noSignIns: 'Aucune connexion enregistrée pour l’instant.',
+      methods: {
+        password: 'Mot de passe',
+        passkey: 'Clé d’accès',
+        oidc: 'Authentification unique',
+        registration: 'Inscription',
+      },
     },
   },
   trash: {
@@ -734,5 +831,27 @@ export const messages: Messages = {
     deleteFolder: 'Supprimer le dossier',
     deleteFolderExplained: (target) =>
       `Les tableaux et dossiers qu’il contient sont conservés et vont dans « ${target} ».`,
+  },
+  board: {
+    toolbar: {
+      twoRows: 'Deux rangées',
+      twoColumns: 'Deux colonnes',
+    },
+  },
+  live: {
+    button: 'Envoyer une réaction',
+    row: 'Réactions pour tout le monde sur le tableau',
+    you: 'Toi',
+    names: [
+      'Pouce levé',
+      'Cœur',
+      'Applaudissements',
+      'Rire',
+      'Surpris',
+      'Fête',
+    ],
+  },
+  boardView: {
+    showEverything: 'Tout afficher',
   },
 }

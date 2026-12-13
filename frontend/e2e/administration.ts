@@ -123,6 +123,54 @@ export async function mockAdministration(page: Page) {
       return route.fulfill({ json: rows })
     }
     const part = url.pathname.split('/').slice(5)
+    if (part.length === 0 && method === 'GET') {
+      const found = rows.find((entry) => entry.id === id)
+      if (found === undefined) {
+        return route.fulfill({
+          status: 404,
+          json: { code: 'not_found', message: 'Not found.' },
+        })
+      }
+      return route.fulfill({
+        json: {
+          account: found,
+          boards:
+            id === grace.id
+              ? [
+                  {
+                    name: 'Launch plan',
+                    elements: 42,
+                    members: 3,
+                    lastEditedAt: '2026-12-11T09:00:00Z',
+                    inBin: false,
+                  },
+                  {
+                    name: 'Old ideas',
+                    elements: 1,
+                    members: 1,
+                    lastEditedAt: '2026-11-02T09:00:00Z',
+                    inBin: true,
+                  },
+                ]
+              : [],
+          signIns:
+            id === grace.id
+              ? [
+                  {
+                    at: '2026-12-12T08:30:00Z',
+                    method: 'passkey',
+                    device: 'Safari on iOS',
+                  },
+                  {
+                    at: '2026-12-10T17:45:00Z',
+                    method: 'password',
+                    device: '',
+                  },
+                ]
+              : [],
+        },
+      })
+    }
     if (part[0] === 'passkeys' && method === 'GET') {
       return route.fulfill({ json: passkeys.get(id) ?? [] })
     }

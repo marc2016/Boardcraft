@@ -18,6 +18,7 @@ import tools.jackson.databind.JsonNode;
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountService;
 import app.boardcraft.accounts.AccountService.Registration;
+import app.boardcraft.accounts.AccountSignIns.Method;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.security.OidcSignIn;
 import app.boardcraft.security.Passkeys;
@@ -103,14 +104,14 @@ class AuthController {
         if (registration.confirmationRequired()) {
             return new RegisterResponse(null, true);
         }
-        this.signIn.signIn(registration.account(), request, response);
+        this.signIn.signIn(registration.account(), Method.REGISTRATION, request, response);
         return new RegisterResponse(AccountView.of(registration.account()), false);
     }
 
     @PostMapping("/sign-in")
     SignedIn signIn(@RequestBody SignInRequest body, HttpServletRequest request, HttpServletResponse response) {
         Account account = this.accounts.authenticate(body.email(), body.password(), request.getRemoteAddr());
-        this.signIn.signIn(account, request, response);
+        this.signIn.signIn(account, Method.PASSWORD, request, response);
         return new SignedIn(AccountView.of(account));
     }
 
@@ -124,7 +125,7 @@ class AuthController {
             HttpServletResponse response) {
         Account account = this.accounts.require(this.passkeys.authenticate(credential, request));
         this.accounts.requireConfirmedEmail(account);
-        this.signIn.signIn(account, request, response);
+        this.signIn.signIn(account, Method.PASSKEY, request, response);
         return new SignedIn(AccountView.of(account));
     }
 

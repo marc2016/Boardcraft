@@ -220,6 +220,26 @@ export const messages: Messages = {
     },
     join: 'Board beitreten',
   },
+  connect: {
+    expired: 'Diese Anfrage ist abgelaufen',
+    expiredText:
+      'Starte die Verbindung noch einmal in der App, die dich hergeschickt hat.',
+    kicker: 'Assistenten verbinden',
+    wants: (name: string) => `${name} möchte deine Boards nutzen`,
+    checked: (host: string) => `Der Name ist von ${host} bestätigt.`,
+    unchecked:
+      'Die App hat sich diesen Namen selbst gegeben; Boardcraft kann ihn nicht bestätigen.',
+    returnsTo: 'Wenn du zustimmst, kehrst du zurück zu',
+    mayAs: (name: string) => `Als ${name} darf sie:`,
+    read: 'Die Boards sehen, die du öffnen kannst, und alles darauf',
+    write:
+      'Elemente auf Boards erstellen, ändern, verschieben und löschen, die du bearbeiten darfst',
+    offline: 'Verbunden bleiben, bis du sie trennst',
+    limits:
+      'Sie bekommt nie mehr Rechte, als du auf einem Board hast. Du kannst sie jederzeit in den Einstellungen trennen.',
+    allow: 'Erlauben',
+    deny: 'Ablehnen',
+  },
   settings: {
     language: {
       title: 'Sprache',
@@ -326,6 +346,53 @@ export const messages: Messages = {
       description:
         'Welche Werkzeuge die Werkzeugleiste eines Boards zeigt und in welcher Reihenfolge. Die anderen bleiben im Menü „Weitere Werkzeuge“ und behalten ihre Tasten. Wird mit deinem Konto gespeichert.',
     },
+    assistants: {
+      title: 'Assistenten',
+      description:
+        'Lass KI-Assistenten wie Claude deine Boards lesen und bearbeiten, mit deinen Rechten.',
+      off: 'Die Administration hat Assistenten ausgeschaltet.',
+      address: 'Adresse des MCP-Servers',
+      howTo:
+        'Füge diese Adresse in Claude als eigenen Connector hinzu oder in einem anderen Assistenten als entfernten MCP-Server. Du meldest dich hier an und legst fest, was er darf. Für Assistenten, die sich nicht anmelden können, erstellst du unten ein Token und schickst es als',
+      warning:
+        'Text auf einem Board kann versuchen, einen Assistenten zu lenken. Verbinde nur Assistenten, denen du vertraust, und nimm „Nur lesen“, wo das reicht.',
+      apps: 'Verbundene Apps',
+      noApps: 'Keine App ist verbunden.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · verbunden am ${connected} · zuletzt genutzt ${lastUsed}`,
+      disconnectNamed: (name: string) => `${name} trennen`,
+      disconnect: 'Trennen',
+      tokens: 'Zugangstokens',
+      noTokens: 'Du hast keine Zugangstokens.',
+      expires: (date: string) => `läuft ab am ${date}`,
+      expired: (date: string) => `abgelaufen am ${date}`,
+      neverExpires: 'läuft nicht ab',
+      lastUsed: (date: string) => `zuletzt genutzt ${date}`,
+      neverUsed: 'nie genutzt',
+      revokeNamed: (name: string) => `${name} widerrufen`,
+      revoke: 'Widerrufen',
+      readOnly: 'Nur lesen',
+      readWrite: 'Lesen und bearbeiten',
+      newToken: 'Neues Zugangstoken',
+      name: 'Name des neuen Tokens',
+      nameHint: 'Wo du es nutzt, zum Beispiel „Claude Code auf meinem Laptop“.',
+      access: 'Was es darf',
+      expiry: 'Läuft ab nach',
+      days30: '30 Tagen',
+      days90: '90 Tagen',
+      year: 'einem Jahr',
+      never: 'Nie',
+      create: 'Token erstellen',
+      createdTitle: 'Kopiere dein neues Token',
+      createdText:
+        'Es wird nur dieses eine Mal gezeigt. Bewahre es wie ein Passwort auf: Wer es hat, kann an deinen Boards arbeiten.',
+      done: 'Fertig',
+      revokeTitle: 'Dieses Token widerrufen?',
+      disconnectTitle: (name: string) => `${name} trennen?`,
+      endText: (name: string) =>
+        `„${name}“ kommt ab sofort nicht mehr an deine Boards.`,
+      revokeToken: 'Token widerrufen',
+    },
     about: {
       title: 'Über',
       product: 'Produkt',
@@ -419,6 +486,13 @@ export const messages: Messages = {
       description: 'Die Zeitmaschine jedes Boards.',
       keep: 'Board-Verlauf aufbewahren',
       hint: 'Boards behalten jede Änderung 90 Tage lang, damit Mitglieder sie abspielen und einen früheren Stand wiederherstellen können. Ausschalten beendet die Aufzeichnung und blendet den Verlauf aus; gelöscht wird nichts.',
+    },
+    assistants: {
+      title: 'Assistenten (MCP)',
+      description:
+        'KI-Assistenten wie Claude, die für die Leute, die sie verbinden, an Boards arbeiten.',
+      allow: 'Assistenten erlauben',
+      hint: 'Jede und jeder kann einen Assistenten mit dem eigenen Konto verbinden, der dann die eigenen Boards mit den eigenen Rechten liest und bearbeitet. Ausschalten stoppt alle Assistenten auf einmal; Verbindungen und Tokens bleiben erhalten.',
     },
     accounts: {
       title: 'Konten',
@@ -553,8 +627,31 @@ export const messages: Messages = {
         on
           ? 'hat den Board-Verlauf eingeschaltet'
           : 'hat den Board-Verlauf ausgeschaltet',
+      assistants: (on) =>
+        on ? 'hat Assistenten eingeschaltet' : 'hat Assistenten ausgeschaltet',
       noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
       changed: (key) => `hat ${key} geändert`,
+    },
+    account: {
+      data: 'Konto',
+      boards: 'Eigene Boards',
+      boardsExplained:
+        'Nur Namen und Zahlen. Administratoren sehen nicht, was auf einem Board ist.',
+      noBoards: 'Dieses Konto hat keine eigenen Boards.',
+      inBin: 'Im Papierkorb',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('de', elements, { one: '1 Element', other: '# Elemente' })} · ` +
+        `${plural('de', members, { one: '1 Mitglied', other: '# Mitglieder' })} · geändert ${changed}`,
+      signIns: 'Letzte Anmeldungen',
+      signInsExplained:
+        'Die letzten 20, neueste zuerst, aufgezeichnet seit dieser Version. IP-Adressen werden nicht gespeichert.',
+      noSignIns: 'Noch keine Anmeldungen aufgezeichnet.',
+      methods: {
+        password: 'Passwort',
+        passkey: 'Passkey',
+        oidc: 'Single Sign-on',
+        registration: 'Registrierung',
+      },
     },
   },
   trash: {
@@ -731,5 +828,20 @@ export const messages: Messages = {
     deleteFolder: 'Ordner löschen',
     deleteFolderExplained: (target) =>
       `Die Boards und Ordner darin bleiben erhalten und kommen nach „${target}“.`,
+  },
+  board: {
+    toolbar: {
+      twoRows: 'Zwei Zeilen',
+      twoColumns: 'Zwei Spalten',
+    },
+  },
+  live: {
+    button: 'Reaktion senden',
+    row: 'Reaktionen für alle auf dem Board',
+    you: 'Du',
+    names: ['Daumen hoch', 'Herz', 'Applaus', 'Lachen', 'Überrascht', 'Feiern'],
+  },
+  boardView: {
+    showEverything: 'Alles anzeigen',
   },
 }

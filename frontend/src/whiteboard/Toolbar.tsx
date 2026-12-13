@@ -15,6 +15,7 @@ import {
   mdiRectangleOutline,
   mdiRhombusOutline,
   mdiTuneVariant,
+  mdiViewGridOutline,
 } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -25,6 +26,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useT } from '@/i18n/LanguageContext'
 import { cn } from '@/lib/utils'
 
 import { gridPlacement, placeNote, placeShape } from './actions'
@@ -46,7 +48,7 @@ import {
 } from './model'
 import type { Tool } from './store'
 import { ToolbarCustomizerDialog } from './ToolbarCustomizer'
-import { nearestEdge, type Edge } from './toolbarEdge'
+import { nearestEdge, readDouble, storeDouble, type Edge } from './toolbarEdge'
 import { arrange, TOOLBAR_ENTRIES, type ToolbarEntry } from './toolbarLayout'
 import { useToolbarLayout } from './useToolbarLayout'
 
@@ -96,8 +98,11 @@ export function Toolbar({
   /** Images are being uploaded. */
   uploading?: boolean
 }) {
+  const t = useT()
   const fileInput = useRef<HTMLInputElement>(null)
   const { store } = useBoard()
+  // In two rows, or two columns at a side; remembered on the device like the edge.
+  const [chosenDouble, setDouble] = useState(readDouble)
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
   const dragStart = useRef<{ x: number; y: number } | null>(null)
   const upright = edge === 'left' || edge === 'right'
@@ -111,6 +116,9 @@ export function Toolbar({
   }
   const flyout = drag === null && !folded
   const { layout } = useToolbarLayout()
+  // Viewers have a short bar and no need to fold it.
+  const foldable = store.canEdit
+  const double = chosenDouble && foldable
   // The dialog for customizing, with the button to give the focus back to.
   const [customizing, setCustomizing] = useState<HTMLElement | null | false>(
     false,
@@ -128,12 +136,12 @@ export function Toolbar({
     ? arrange(layout, available)
     : { shown: available, hidden: [] }
   // Where there is little room, the buttons that do not fit go into the menu as well.
-  const crowded = fixed && arranged.shown.length > CRAMPED_BUTTONS
-  const shown = crowded
-    ? arranged.shown.slice(0, CRAMPED_BUTTONS - 1)
-    : arranged.shown
+  // In two rows there is room for twice as many; the switch comes on top.
+  const room = double ? 2 * CRAMPED_BUTTONS : CRAMPED_BUTTONS
+  const crowded = fixed && arranged.shown.length > room
+  const shown = crowded ? arranged.shown.slice(0, room - 1) : arranged.shown
   const more = [
-    ...(crowded ? arranged.shown.slice(CRAMPED_BUTTONS - 1) : []),
+    ...(crowded ? arranged.shown.slice(room - 1) : []),
     ...arranged.hidden,
   ]
 
@@ -192,15 +200,24 @@ export function Toolbar({
       aria-label="Tools"
       aria-orientation={upright ? 'vertical' : 'horizontal'}
       data-edge={edge}
+      data-double={double || undefined}
       className={cn(
         PLACE[edge],
-        upright && 'flex-col',
+        upright && !double && 'flex-col',
         // At the side of a low window the buttons give up some height, to stay clear of the corners.
         upright &&
+          !double &&
           'max-h-[calc(100vh-10rem)] [&>button]:min-h-7 [&>button]:shrink',
         // On a narrow window the buttons give up some width rather than the toolbar leaving it.
         !upright &&
+          !double &&
           'max-w-[calc(100vw-1.5rem)] [&>button]:min-w-7 [&>button]:shrink',
+        // Folded in two: the buttons in pairs across the bar, in the person's order;
+        // the handle, the dividers and the switch span both rows or columns.
+        double &&
+          (upright
+            ? 'grid grid-flow-row grid-cols-2 [&>[data-span]]:col-span-2'
+            : 'grid grid-flow-col grid-rows-2 [&>[data-span]]:row-span-2'),
         drag !== null && 'cursor-grabbing transition-none',
       )}
       style={
@@ -213,11 +230,14 @@ export function Toolbar({
         <>
           <button
             type="button"
+            data-span=""
             aria-label="Move toolbar"
             title="Drag to another edge, or use the arrow keys"
             className={cn(
               'flex cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-ring',
               upright ? 'h-5 w-9' : 'h-9 w-5',
+              // Folded in two, the handle runs along both rows or columns.
+              double && (upright ? 'w-auto' : 'h-auto'),
             )}
             onPointerDown={onHandleDown}
             onPointerMove={onHandleMove}
@@ -227,7 +247,7 @@ export function Toolbar({
           >
             <Icon path={upright ? mdiDragHorizontal : mdiDragVertical} />
           </button>
-          <IslandDivider vertical={upright} />
+          <IslandDivider vertical={upright} span />
         </>
       )}
       {shown.map((entry) => {
@@ -293,6 +313,28 @@ export function Toolbar({
             )}
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {foldable && (
+        <>
+          <IslandDivider vertical={upright} span />
+          <IconButton
+            data-span=""
+            icon={mdiViewGridOutline}
+            name={
+              upright ? t.board.toolbar.twoColumns : t.board.toolbar.twoRows
+            }
+            pressed={double}
+            className={cn(
+              // Pressed, it looks quieter than a chosen tool: it is no tool.
+              'aria-pressed:bg-accent aria-pressed:text-foreground aria-pressed:hover:bg-accent/80',
+              double && (upright ? 'justify-self-center' : 'self-center'),
+            )}
+            onClick={() => {
+              storeDouble(!double)
+              setDouble(!double)
+            }}
+          />
+        </>
       )}
       {customizing !== false && (
         <ToolbarCustomizerDialog

@@ -16,7 +16,7 @@ import app.boardcraft.videos.VideoLinks;
  * an element of its type has. Whatever else was sent along is dropped, so that
  * nothing unknown is stored or passed on to other people.
  */
-final class ElementCheck {
+public final class ElementCheck {
 
     static final int MAX_TEXT = 10_000;
 
@@ -117,14 +117,14 @@ final class ElementCheck {
      * element back. {@code copyOf} names the note a new note was duplicated from,
      * whose reactions it gets; it is null for everything else and never stored.
      */
-    record Incoming(UUID id, String type, double z, ObjectNode data, boolean restore, UUID copyOf) {
+    public record Incoming(UUID id, String type, double z, ObjectNode data, boolean restore, UUID copyOf) {
     }
 
     private ElementCheck() {
     }
 
     /** @throws Refused with the code {@code invalid_element} for everything that is not an element */
-    static Incoming check(JsonNode element) {
+    public static Incoming check(JsonNode element) {
         if (element == null || !element.isObject()) {
             throw invalid();
         }

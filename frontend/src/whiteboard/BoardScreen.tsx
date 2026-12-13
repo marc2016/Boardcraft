@@ -26,6 +26,7 @@ import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
 import { FollowFrame } from './FollowFrame'
+import { LiveReactions } from './LiveReactions'
 import { HistoryIsland } from './HistoryIsland'
 import {
   ELEMENTS_TYPE,
@@ -35,7 +36,6 @@ import {
   plainTextOf,
   readCopied,
 } from './clipboard'
-import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
@@ -87,7 +87,7 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /** Below this width the toolbar at the bottom, with its flyout, and the island in the bottom corner would meet. */
-const ROOM_AT_THE_BOTTOM = '(min-width: 1200px)'
+const ROOM_AT_THE_BOTTOM = '(min-width: 1432px)'
 
 /** Asks the server why a connection could not be opened: a browser does not say. */
 async function probe(boardId: string): Promise<'ok' | 'gone' | 'signed-out'> {
@@ -516,7 +516,7 @@ function Screen({
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
       <FollowFrame />
-      {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
+      <LiveReactions />
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <CommentsPanel
         className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}

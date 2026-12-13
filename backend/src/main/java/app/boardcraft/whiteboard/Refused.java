@@ -1,7 +1,7 @@
 package app.boardcraft.whiteboard;
 
 /** A change that the server does not accept. The code tells the web app why. */
-class Refused extends RuntimeException {
+public class Refused extends RuntimeException {
 
     private final String code;
 

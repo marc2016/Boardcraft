@@ -217,6 +217,26 @@ export const messages: Messages = {
     },
     join: 'Unirse al tablero',
   },
+  connect: {
+    expired: 'Esta solicitud ha caducado',
+    expiredText:
+      'Vuelve a iniciar la conexión en la aplicación que te envió aquí.',
+    kicker: 'Conectar un asistente',
+    wants: (name: string) => `${name} quiere usar tus tableros`,
+    checked: (host: string) => `El nombre lo confirma ${host}.`,
+    unchecked:
+      'La aplicación se ha dado este nombre a sí misma; Boardcraft no puede confirmarlo.',
+    returnsTo: 'Si aceptas, vuelves a',
+    mayAs: (name: string) => `Como ${name}, puede:`,
+    read: 'Ver los tableros que puedes abrir y todo lo que contienen',
+    write:
+      'Crear, cambiar, mover y eliminar elementos en los tableros que puedes editar',
+    offline: 'Seguir conectada hasta que la desconectes',
+    limits:
+      'Nunca tiene más permisos que tú en un tablero. Puedes desconectarla en cualquier momento en los ajustes.',
+    allow: 'Permitir',
+    deny: 'Rechazar',
+  },
   settings: {
     language: {
       title: 'Idioma',
@@ -323,6 +343,53 @@ export const messages: Messages = {
       description:
         'Qué herramientas muestra la barra de herramientas de un tablero y en qué orden. Las demás quedan en el menú «Más herramientas» y conservan sus teclas. Se guarda con tu cuenta.',
     },
+    assistants: {
+      title: 'Asistentes',
+      description:
+        'Deja que asistentes de IA como Claude lean y editen tus tableros, con tus permisos.',
+      off: 'La administración ha desactivado los asistentes.',
+      address: 'Dirección del servidor MCP',
+      howTo:
+        'Añade esta dirección como conector personalizado en Claude, o como servidor MCP remoto en otro asistente. Inicias sesión aquí y eliges lo que puede hacer. Para asistentes que no pueden iniciar sesión, crea un token abajo y envíalo como',
+      warning:
+        'El texto de un tablero puede intentar dirigir a un asistente. Conecta solo asistentes de confianza y prefiere «Solo lectura» cuando baste.',
+      apps: 'Aplicaciones conectadas',
+      noApps: 'No hay ninguna aplicación conectada.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · conectada el ${connected} · último uso ${lastUsed}`,
+      disconnectNamed: (name: string) => `Desconectar ${name}`,
+      disconnect: 'Desconectar',
+      tokens: 'Tokens de acceso',
+      noTokens: 'No tienes tokens de acceso.',
+      expires: (date: string) => `caduca el ${date}`,
+      expired: (date: string) => `caducó el ${date}`,
+      neverExpires: 'no caduca',
+      lastUsed: (date: string) => `último uso ${date}`,
+      neverUsed: 'nunca usado',
+      revokeNamed: (name: string) => `Revocar ${name}`,
+      revoke: 'Revocar',
+      readOnly: 'Solo lectura',
+      readWrite: 'Lectura y edición',
+      newToken: 'Nuevo token de acceso',
+      name: 'Nombre del nuevo token',
+      nameHint: 'Dónde lo usas, por ejemplo «Claude Code en mi portátil».',
+      access: 'Qué puede hacer',
+      expiry: 'Caduca tras',
+      days30: '30 días',
+      days90: '90 días',
+      year: 'Un año',
+      never: 'Nunca',
+      create: 'Crear token',
+      createdTitle: 'Copia tu nuevo token',
+      createdText:
+        'Solo se muestra esta vez. Guárdalo como una contraseña: quien lo tenga puede trabajar en tus tableros.',
+      done: 'Listo',
+      revokeTitle: '¿Revocar este token?',
+      disconnectTitle: (name: string) => `¿Desconectar ${name}?`,
+      endText: (name: string) =>
+        `«${name}» ya no puede acceder a tus tableros desde ahora.`,
+      revokeToken: 'Revocar token',
+    },
     about: {
       title: 'Acerca de',
       product: 'Producto',
@@ -417,6 +484,13 @@ export const messages: Messages = {
       description: 'La máquina del tiempo de cada tablero.',
       keep: 'Guardar el historial de tableros',
       hint: 'Los tableros guardan cada cambio durante 90 días, para que los miembros puedan reproducirlos y restaurar un estado anterior. Desactivarlo detiene la grabación y oculta el historial; no se borra nada.',
+    },
+    assistants: {
+      title: 'Asistentes (MCP)',
+      description:
+        'Asistentes de IA como Claude, que trabajan en los tableros para las personas que los conectan.',
+      allow: 'Permitir asistentes',
+      hint: 'Cada persona puede conectar un asistente a su cuenta, que entonces lee y edita sus tableros con sus permisos. Desactivarlo detiene todos los asistentes a la vez; las conexiones y los tokens se conservan.',
     },
     accounts: {
       title: 'Cuentas',
@@ -552,9 +626,32 @@ export const messages: Messages = {
         on
           ? 'activó el historial de tableros'
           : 'desactivó el historial de tableros',
+      assistants: (on) =>
+        on ? 'activó los asistentes' : 'desactivó los asistentes',
       noteSize: (size) =>
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
       changed: (key) => `cambió ${key}`,
+    },
+    account: {
+      data: 'Cuenta',
+      boards: 'Tableros propios',
+      boardsExplained:
+        'Solo nombres y cifras. Los administradores no ven lo que hay en un tablero.',
+      noBoards: 'Esta cuenta no tiene tableros propios.',
+      inBin: 'En la papelera',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('es', elements, { one: '1 elemento', other: '# elementos' })} · ` +
+        `${plural('es', members, { one: '1 miembro', other: '# miembros' })} · modificado el ${changed}`,
+      signIns: 'Inicios de sesión recientes',
+      signInsExplained:
+        'Los últimos 20, el más reciente primero, registrados desde esta versión. No se guardan direcciones IP.',
+      noSignIns: 'Aún no hay inicios de sesión registrados.',
+      methods: {
+        password: 'Contraseña',
+        passkey: 'Llave de acceso',
+        oidc: 'Inicio de sesión único',
+        registration: 'Registro',
+      },
     },
   },
   trash: {
@@ -733,5 +830,27 @@ export const messages: Messages = {
     deleteFolder: 'Eliminar carpeta',
     deleteFolderExplained: (target) =>
       `Los tableros y carpetas que contiene se conservan y pasan a «${target}».`,
+  },
+  board: {
+    toolbar: {
+      twoRows: 'Dos filas',
+      twoColumns: 'Dos columnas',
+    },
+  },
+  live: {
+    button: 'Enviar una reacción',
+    row: 'Reacciones para todos en el tablero',
+    you: 'Tú',
+    names: [
+      'Pulgar arriba',
+      'Corazón',
+      'Aplausos',
+      'Risa',
+      'Sorpresa',
+      'Celebrar',
+    ],
+  },
+  boardView: {
+    showEverything: 'Mostrar todo',
   },
 }

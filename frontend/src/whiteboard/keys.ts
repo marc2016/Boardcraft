@@ -8,6 +8,7 @@ import {
   nudgeSelection,
   selectAll,
   toggleKeyboardFocus,
+  showEverything,
   toggleLockSelection,
 } from './actions'
 import { boundsOf, union } from './geometry'
@@ -155,6 +156,12 @@ export function useBoardKeys(store: BoardStore) {
       if (event.key === ':' && store.canEdit) {
         event.preventDefault()
         store.searchEmojiFor(':')
+        return
+      }
+      // Shift+1 shows everything on the board, as in other whiteboards; the code, since the key differs by layout.
+      if (event.code === 'Digit1' && event.shiftKey) {
+        event.preventDefault()
+        showEverything(store)
         return
       }
       if (key in TOOL_KEYS) {

@@ -23,6 +23,13 @@ import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import type { BoardComment } from './comments'
 import {
+  freeLane,
+  isLiveEmoji,
+  LIVE_MOST,
+  type LiveEmoji,
+  type LiveReaction,
+} from './liveReactions'
+import {
   DEFAULT_NOTE_SIZE,
   inOrder,
   isQuickReaction,
@@ -212,6 +219,8 @@ export interface ChangeListener {
   viewChanged?(view: SharedView): void
   /** The person started or stopped following someone's view. */
   follows?(id: string, on: boolean): void
+  /** The person sent a live reaction to everybody on the board. */
+  live?(emoji: LiveEmoji): void
 }
 
 /** The part of the board a person sees: its middle and its size, in board units. */
@@ -334,6 +343,9 @@ export class BoardStore {
   following: string | null = null
   /** The connections that follow this person's view. */
   followers: ReadonlySet<string> = new Set()
+  /** The live reactions shown now, the oldest first. */
+  liveReactions: readonly LiveReaction[] = []
+  private liveKey = 0
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
@@ -1760,6 +1772,47 @@ export class BoardStore {
     if (this.following === id) {
       this.showView(view)
     }
+  }
+
+  /** Sends a live reaction to everybody on the board and shows it here at once. */
+  sendLive(emoji: string) {
+    if (!isLiveEmoji(emoji) || this.me === null) {
+      return
+    }
+    this.listener?.live?.(emoji)
+    this.showLive(emoji, this.me, true)
+  }
+
+  /** Someone else sent a live reaction. */
+  liveArrived(id: string, emoji: string) {
+    const person = this.people.find((other) => other.id === id)
+    if (!isLiveEmoji(emoji) || person === undefined) {
+      return
+    }
+    this.showLive(emoji, person, false)
+  }
+
+  /** A live reaction has been shown long enough. */
+  liveDone(key: number) {
+    if (this.liveReactions.some((reaction) => reaction.key === key)) {
+      this.liveReactions = this.liveReactions.filter(
+        (reaction) => reaction.key !== key,
+      )
+      this.notify()
+    }
+  }
+
+  private showLive(emoji: LiveEmoji, person: Person, mine: boolean) {
+    const reaction: LiveReaction = {
+      key: ++this.liveKey,
+      emoji,
+      name: mine ? '' : person.name,
+      color: person.color,
+      mine,
+      lane: freeLane(this.liveReactions),
+    }
+    this.liveReactions = [...this.liveReactions, reaction].slice(-LIVE_MOST)
+    this.notify()
   }
 
   /** Someone started or stopped following this person. */

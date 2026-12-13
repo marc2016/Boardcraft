@@ -56,6 +56,11 @@ abstract class IntegrationTest {
         return Http.get(this.port, path);
     }
 
+    /** An MCP client with a bearer token, or without one for null. */
+    Assistant assistant(String token) {
+        return new Assistant(this.port, token);
+    }
+
     /** A browser that has not been here before. */
     Browser browser() {
         return new Browser(this.port);

@@ -295,6 +295,18 @@ test.describe('targets for fingers', () => {
     await tap(page, await centreOf(element(page, 'n1')))
     await expect(selectionBar(page)).toBeVisible()
 
+    // Measured once the buttons stand still: a pressed tool pops for a moment.
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation.effect?.getComputedTiming().endTime !== Infinity,
+          )
+          .map((animation) => animation.finished.catch(() => undefined)),
+      ),
+    )
     const buttons = await page.locator('[data-island] button:visible').all()
     expect(buttons.length).toBeGreaterThan(10)
     for (const button of buttons) {
@@ -449,23 +461,23 @@ test.describe('layout', () => {
 })
 
 test.describe('notes by finger', () => {
-  test('a note dragged with one finger lifts its folded corner and lays it flat when let go', async ({
+  test('a note dragged with one finger lifts and lays flat again when let go', async ({
     page,
     boardServer,
   }) => {
     boardServer.has('b-sprint', note('n1'))
     await openBoard(page)
     const theNote = elements(page, 'note')
-    const lifted = theNote.locator('.note-fold-lifted')
+    const shadow = theNote.locator('.note-shadow')
     const from = await centreOf(theNote)
 
     await dragAndHold(page, from, { x: from.x + 60, y: from.y + 40 })
     await expect(theNote).toHaveAttribute('data-lifted', '')
-    await expect.poll(async () => css(lifted, 'opacity')).toBe('1')
+    await expect.poll(async () => css(shadow, 'filter')).toContain('blur')
 
     await liftFingers(page)
     await expect(theNote).not.toHaveAttribute('data-lifted')
-    await expect.poll(async () => css(lifted, 'opacity')).toBe('0')
+    await expect.poll(async () => css(shadow, 'filter')).toBe('none')
   })
 })
 
