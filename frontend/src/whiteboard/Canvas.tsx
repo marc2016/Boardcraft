@@ -572,6 +572,8 @@ export function Canvas() {
     }
   }, [store.tool])
   const root = useRef<HTMLDivElement>(null)
+  /** Whether a press that began on the board still lasts. */
+  const pressed = useRef(false)
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
@@ -1160,6 +1162,51 @@ export function Canvas() {
     return () => element.removeEventListener('selectstart', stop)
   }, [])
 
+  // While a press that began on the board lasts, and as it ends, no text of the page is selected:
+  // picking several elements with Shift, the frame or several taps let Safari select the text of the
+  // whole page, outside the board too, where the guard above does not reach.
+  useEffect(() => {
+    const clear = () => {
+      const selection = window.getSelection()
+      if (
+        selection !== null &&
+        selection.rangeCount > 0 &&
+        !selection.isCollapsed &&
+        !isTyping(document.activeElement) &&
+        !isTyping(selection.anchorNode) &&
+        !isTyping(selection.focusNode)
+      ) {
+        selection.removeAllRanges()
+      }
+    }
+    const stop = (event: Event) => {
+      if (pressed.current && !isTyping(event.target)) {
+        event.preventDefault()
+      }
+    }
+    const changed = () => {
+      if (pressed.current) {
+        clear()
+      }
+    }
+    const release = () => {
+      if (pressed.current) {
+        pressed.current = false
+        clear()
+      }
+    }
+    document.addEventListener('selectstart', stop, true)
+    document.addEventListener('selectionchange', changed)
+    window.addEventListener('pointerup', release, true)
+    window.addEventListener('pointercancel', release, true)
+    return () => {
+      document.removeEventListener('selectstart', stop, true)
+      document.removeEventListener('selectionchange', changed)
+      window.removeEventListener('pointerup', release, true)
+      window.removeEventListener('pointercancel', release, true)
+    }
+  }, [])
+
   // iPadOS takes an Apple Pencil's touches for itself where it can: for handwriting
   // (Scribble), or as a double tap. Safari then swallows the stylus's pointerdown or
   // cancels its pointer, and a stroke is lost. Cancelling the stylus's own touch events
@@ -1548,6 +1595,15 @@ export function Canvas() {
     store.stopEditing()
     // A selection left from before, also outside the board, would only flicker while the pointer moves.
     window.getSelection()?.removeAllRanges()
+    pressed.current = !isTyping(event.target)
+    // Shift or Cmd with a click picks several elements; to the browser, it extends a text selection.
+    if (
+      event.pointerType === 'mouse' &&
+      (event.shiftKey || togglesSelection(event)) &&
+      !isTyping(event.target)
+    ) {
+      event.preventDefault()
+    }
     // The pointer takes over from the keys.
     store.setKeyboardFocus(null)
     const screen = at(event)
@@ -2475,7 +2531,7 @@ export function Canvas() {
         aria-describedby="board-canvas-description"
         tabIndex={0}
         className={cn(
-          'absolute inset-0 touch-none outline-none select-none',
+          'absolute inset-0 touch-none outline-none select-none [-webkit-touch-callout:none]',
           'focus-visible:shadow-[inset_0_0_0_3px_var(--ring)]',
         )}
         style={{ cursor }}
