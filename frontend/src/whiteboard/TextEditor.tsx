@@ -34,7 +34,7 @@ import {
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
-import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
 import { caretAfter } from './textMerge'
 import { nextPart, typePartName } from './tables'
 import {
@@ -127,8 +127,14 @@ function Field({
   const layout = textLayout(element)
   const centered = element.type !== 'text'
   const height = layout.lines.length * layout.fontSize * LINE_HEIGHT
+  // A topic is only as wide as its text without the spaces at its end: room for
+  // them on both sides, or the field breaks the line at a space just typed (#240).
+  const slack =
+    element.type === 'topic'
+      ? trailingSpaceWidth(element.data.text, layout.fontSize)
+      : 0
   const origin = store.toScreen({
-    x: layout.box.x,
+    x: layout.box.x - slack,
     y: centered ? layout.box.y + (layout.box.h - height) / 2 : layout.box.y,
   })
   // A turned element is typed in a field turned the same way around its centre.
@@ -183,7 +189,7 @@ function Field({
           degrees !== 0
             ? `${pivot.x - origin.x}px ${pivot.y - origin.y}px`
             : undefined,
-        width: layout.box.w * zoom,
+        width: (layout.box.w + 2 * slack) * zoom,
         // One line more than there is, so that a line just begun has room.
         height: (height + layout.fontSize * LINE_HEIGHT) * zoom,
         fontFamily: FONT_FAMILY,
@@ -201,6 +207,17 @@ function Field({
       }}
     />
   )
+}
+
+/** The width of the widest run of spaces at the end of a line of the text, plus a pixel for rounding. */
+function trailingSpaceWidth(text: string, fontSize: number): number {
+  const widest = Math.max(
+    0,
+    ...text
+      .split('\n')
+      .map((line) => textWidth(/[^\S\n]*$/.exec(line)![0], fontSize)),
+  )
+  return widest > 0 ? widest + 1 : 0
 }
 
 /** The one-line field over the label of a parking lot or a note inbox while it is typed. */

@@ -205,4 +205,50 @@ test.describe('mind maps', () => {
     expect(penne.x).toBeGreaterThan(pasta.x + pasta.width - 1)
     await page.screenshot({ path: 'test-results/mind-map-buttons.png' })
   })
+
+  test('keep a space typed at the end of a topic on its line (#240)', async ({
+    page,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page, BOARD)
+
+    await page.keyboard.press('m')
+    await clickAt(page, { x: 720, y: 450 })
+    await page.keyboard.type('Trip')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('Food ')
+
+    // Where the caret stands: the text before it laid out as the field lays it out.
+    const caret = await page
+      .getByRole('textbox')
+      .evaluate((field: HTMLTextAreaElement) => {
+        const style = getComputedStyle(field)
+        const copy = document.createElement('div')
+        for (const key of [
+          'width',
+          'font',
+          'lineHeight',
+          'whiteSpace',
+          'overflowWrap',
+          'textAlign',
+          'padding',
+          'boxSizing',
+        ] as const) {
+          copy.style[key] = style[key]
+        }
+        copy.style.position = 'absolute'
+        copy.textContent = field.value.slice(0, field.selectionStart)
+        const mark = copy.appendChild(document.createElement('span'))
+        mark.textContent = '\u200b'
+        document.body.append(copy)
+        const top = mark.offsetTop
+        copy.remove()
+        return { top, value: field.value }
+      })
+    expect(caret).toEqual({ top: 0, value: 'Food ' })
+
+    await page.keyboard.type('trip')
+    await page.keyboard.press('Escape')
+    await expect(topic(page, 'Food trip')).toHaveCount(1)
+  })
 })
