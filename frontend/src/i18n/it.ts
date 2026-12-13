@@ -844,4 +844,7 @@ export const messages: Messages = {
       'Festa',
     ],
   },
+  boardView: {
+    showEverything: 'Mostra tutto',
+  },
 }

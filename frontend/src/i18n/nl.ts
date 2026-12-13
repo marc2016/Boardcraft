@@ -830,4 +830,7 @@ export const messages: Messages = {
     you: 'Jij',
     names: ['Duim omhoog', 'Hart', 'Applaus', 'Lachen', 'Verrast', 'Feest'],
   },
+  boardView: {
+    showEverything: 'Alles tonen',
+  },
 }

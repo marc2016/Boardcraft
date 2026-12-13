@@ -835,4 +835,7 @@ export const messages: Messages = {
     you: 'Du',
     names: ['Daumen hoch', 'Herz', 'Applaus', 'Lachen', 'Überrascht', 'Feiern'],
   },
+  boardView: {
+    showEverything: 'Alles anzeigen',
+  },
 }

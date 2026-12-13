@@ -7,10 +7,13 @@ import { fingers, stylus, swipe } from './touch'
 
 /** A stylus such as the Apple Pencil on an emulated tablet or phone, next to fingers. */
 
-/** A point above the pen's flyout, which covers the middle of a phone turned sideways. */
+/**
+ * A point above the pen's flyout, which covers the middle of a phone turned sideways,
+ * and right of the island "History and zoom", which reaches that height there.
+ */
 function free(page: Page) {
   const { width, height } = page.viewportSize()!
-  return { x: width / 2, y: Math.round(height * 0.25) }
+  return { x: Math.round(width * 0.6), y: Math.round(height * 0.25) }
 }
 
 const onlyStylus = (page: Page) =>

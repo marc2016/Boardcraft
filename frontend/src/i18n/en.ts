@@ -836,6 +836,9 @@ export const en = {
       'Celebrate',
     ],
   },
+  boardView: {
+    showEverything: 'Show everything',
+  },
 }
 
 export type Messages = typeof en
