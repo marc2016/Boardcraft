@@ -137,7 +137,8 @@ export type ScreenBoard = Pick<
   | 'noteSize'
   | 'history'
   | 'historyAvailable'
->
+> &
+  Partial<Pick<BoardDetails, 'previewVersion'>>
 
 /**
  * The screen of one board: the canvas across the whole window and the islands
@@ -224,6 +225,7 @@ export function BoardScreen({
           history={history && guest === undefined}
           onHistory={() => setTimeMachine(true)}
           onHistoryChanged={setHistory}
+          previewMissing={board.previewVersion === null}
         />
       )}
     </BoardContext>
@@ -244,6 +246,7 @@ function Screen({
   history,
   onHistory,
   onHistoryChanged,
+  previewMissing = false,
 }: {
   onGone: (reason?: 'full') => void
   /** For a guest: whether videos can be played. Guests place no images or videos. */
@@ -252,6 +255,8 @@ function Screen({
   history: boolean
   onHistory: () => void
   onHistoryChanged: (on: boolean) => void
+  /** The board has no preview picture yet. */
+  previewMissing?: boolean
 }) {
   const t = useT()
   const { store, boardId, sync, guestToken } = useBoard()
@@ -279,7 +284,7 @@ function Screen({
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
   useBoardKeys(store)
-  useBoardPreview(store, boardId, !guest)
+  useBoardPreview(store, boardId, !guest, previewMissing)
 
   // A window that changes its size, as a turned phone does, keeps the middle of the view in the middle.
   useEffect(() => {
