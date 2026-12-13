@@ -21,6 +21,12 @@ import type { ChangeCause, ElementChange } from './store'
 
 /** How long a glide to a new place and size takes, in milliseconds. */
 export const GLIDE_MS = 220
+/**
+ * The most a glide moves on between two frames, in milliseconds. A page that is
+ * held up, as while a slow device draws a change, would otherwise show a glide
+ * already over, or nearly, once it draws again: a jump instead of a glide (#239).
+ */
+export const MAX_FRAME_STEP_MS = 40
 /** How long a new sticky note pops in. Matches `note-enter` in index.css. */
 export const ENTER_MS = 320
 /** How long a deleted sticky note takes to leave. Matches `note-exit` in index.css. */
@@ -193,6 +199,8 @@ export class Motion {
   private exits = new Map<string, Exit>()
   private listeners = new Set<() => void>()
   private running = false
+  /** When the last frame of a glide was drawn. */
+  private lastFrame = 0
   private disposed = false
 
   private readonly scene: Scene
@@ -380,12 +388,22 @@ export class Motion {
       return
     }
     this.running = true
+    this.lastFrame = this.now()
     const tick = () => {
       if (this.disposed) {
         this.running = false
         return
       }
       const now = this.now()
+      for (const glide of this.glides.values()) {
+        // A frame came late: hold the glide back, so that it moves on no more
+        // than a short step and the rest of the way still shows.
+        const late = now - Math.max(this.lastFrame, glide.start)
+        if (late > MAX_FRAME_STEP_MS) {
+          glide.start += late - MAX_FRAME_STEP_MS
+        }
+      }
+      this.lastFrame = now
       for (const [id, glide] of this.glides) {
         if (now - glide.start >= GLIDE_MS) {
           this.glides.delete(id)

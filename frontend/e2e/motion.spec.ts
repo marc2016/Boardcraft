@@ -90,13 +90,14 @@ test.describe('buttons respond with playful motion', () => {
     await entry.hover()
 
     await expect(entry).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, -2)')
+    // Both at rest: the spring overshoots, so a scale that passes 1.16 on its
+    // way can come with a rotation that has not come back to -8 yet (#239).
     await expect
-      .poll(async () => (await transformOf(entry.locator('svg'))).scale)
-      .toBeCloseTo(1.16, 2)
-    expect((await transformOf(entry.locator('svg'))).rotation).toBeCloseTo(
-      -8,
-      1,
-    )
+      .poll(async () => {
+        const { scale, rotation } = await transformOf(entry.locator('svg'))
+        return Math.abs(scale - 1.16) < 0.005 && Math.abs(rotation + 8) < 0.05
+      })
+      .toBe(true)
 
     await page.mouse.move(700, 500)
 
@@ -308,13 +309,17 @@ test.describe('reduced motion is respected', () => {
 })
 
 /** Samples a value on every frame for a while, starting now. */
-function sampleFrames(page: Page, read: string, ms: number): Promise<number[]> {
+function sampleFrames<T = number>(
+  page: Page,
+  read: string,
+  ms: number,
+): Promise<T[]> {
   return page.evaluate(
     ({ read, ms }) =>
-      new Promise<number[]>((resolve) => {
+      new Promise<T[]>((resolve) => {
         // A function from the test, run in the page on every frame.
-        const value = new Function(`return (${read})`) as () => number
-        const samples: number[] = []
+        const value = new Function(`return (${read})`) as () => T
+        const samples: T[] = []
         const start = performance.now()
         const tick = () => {
           samples.push(value())
@@ -451,22 +456,23 @@ test.describe('sticky notes move like paper', () => {
     const moved = await paper(theNote).evaluate(
       (node) => (node as SVGGraphicsElement).getBBox().y,
     )
-    const [tops, offsets] = await Promise.all([
-      sampleFrames(page, noteTop, 500),
-      sampleFrames(page, offset, 500),
+    // One sampler for both, so that they come from the same frames and a busy
+    // runner has half the work in each frame (#239).
+    const [samples] = await Promise.all([
+      sampleFrames<[number, number]>(page, `[${noteTop}, ${offset}]`, 500),
       history(page).getByRole('button', { name: 'Undo' }).click(),
     ])
+    const tops = samples.map(([top]) => top)
+    const offsets = samples.map(([, off]) => off)
 
-    // On its way back over several frames, not in one jump.
     expect(moved).toBeGreaterThan(250)
     // Close to: Firefox and WebKit leave a rounding error of the transform.
     expect(tops[0]).toBeCloseTo(moved, 3)
     expect(tops.at(-1)).toBeCloseTo(0, 3)
-    expect(tops.filter((y) => y > 20 && y < moved - 20).length).toBeGreaterThan(
-      2,
-    )
-    // Well under the whole way between two frames; WebKit on a busy runner
-    // skips frames, so half the way is too tight there.
+    // On its way back over several frames, not in one jump: even where a frame
+    // comes late, as in headless WebKit on a busy runner, the glide moves on
+    // only a short step (#239).
+    expect(tops.filter((y) => y > 1 && y < moved - 1).length).toBeGreaterThan(2)
     expect(largestStep(tops)).toBeLessThan(moved * 0.6)
     // The arrow stays at the middle of the note's right side all along.
     expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1)
