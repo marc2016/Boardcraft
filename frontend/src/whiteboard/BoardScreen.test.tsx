@@ -139,6 +139,7 @@ describe('the board screen', () => {
       'To-do list',
       'Parking lot',
       'Note inbox',
+      'Note pad',
       'Mind map',
       'Image',
       'Video',

@@ -45,6 +45,7 @@ import {
   type NoteElement,
   type InboxElement,
   type ParkingElement,
+  type PadElement,
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
@@ -62,6 +63,7 @@ import {
   signBox,
 } from './parking'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
+import { stripHeight } from './pads'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -742,6 +744,12 @@ export const ElementView = memo(function ElementView({
           <ParkingBody element={element} hideText={hideText} />
         </g>
       )
+    case 'pad':
+      return (
+        <g data-element={elementId} data-type="pad">
+          <PadBody element={element} />
+        </g>
+      )
     case 'inbox':
       return (
         <g data-element={elementId} data-type="inbox">
@@ -1208,5 +1216,69 @@ function StackCount({ note, count }: { note: NoteElement; count: number }) {
         {label}
       </text>
     </g>
+  )
+}
+
+/**
+ * A note pad: the top sheet in the note colour with two sheet edges below it,
+ * down and to the right as on a stack, and the glued strip across its top in
+ * the colour of a note's back. A dashed line marks where a sheet tears off.
+ */
+function PadBody({ element }: { element: PadElement }) {
+  const { x, y, w, h, color } = element.data
+  const strip = stripHeight(element)
+  const edge = { stroke: 'rgb(17 24 39 / 0.18)', strokeWidth: 1 }
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w + 2 * STACK_EDGE - 2}
+        height={h + 2 * STACK_EDGE}
+        rx={2}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      {[2, 1].map((depth) => (
+        <rect
+          key={depth}
+          x={x + depth * STACK_EDGE}
+          y={y + depth * STACK_EDGE}
+          width={w}
+          height={h}
+          rx={2}
+          fill={NOTE_COLORS[color]}
+          {...edge}
+        />
+      ))}
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={2}
+        fill={NOTE_COLORS[color]}
+        className="note-paper"
+        {...edge}
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={strip}
+        rx={2}
+        fill={NOTE_BACK_COLORS[color]}
+        data-pad-strip=""
+      />
+      <line
+        x1={x + 4}
+        y1={y + strip}
+        x2={x + w - 4}
+        y2={y + strip}
+        stroke="rgb(17 24 39 / 0.3)"
+        strokeWidth={1}
+        strokeDasharray="4 3"
+      />
+    </>
   )
 }

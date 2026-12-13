@@ -594,6 +594,24 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsANotePadInANoteColourWithoutText() {
+        String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        ObjectNode data = check("pad",
+                "{'x':10,'y':20,'w':144,'h':144,'color':'green','text':'hi','locked':true,'group':'" + group
+                        + "','rotation':30,'stacked':true}")
+            .data();
+        assertThat(data.get("color").stringValue()).isEqualTo("green");
+        assertThat(data.get("w").doubleValue()).isEqualTo(144);
+        assertThat(data.get("locked").booleanValue()).isTrue();
+        assertThat(data.get("group").stringValue()).isEqualTo(group);
+        assertThat(data.has("text")).isFalse();
+        assertThat(data.has("rotation")).isFalse();
+        assertThat(data.has("stacked")).isFalse();
+        refused("pad", "{'x':0,'y':0,'w':144,'h':144,'color':'teal'}");
+        refused("pad", "{'x':0,'y':0,'w':144,'color':'yellow'}");
+    }
+
+    @Test
     void keepsTheAngleOfRotatableTypesWithinOneTurn() {
         String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
         assertThat(check("note", note + ",'rotation':30}").data().get("rotation").doubleValue()).isEqualTo(30);

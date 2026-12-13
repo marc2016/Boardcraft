@@ -372,6 +372,19 @@ export interface InboxData extends Lockable {
   color: ShapeColor
 }
 
+/**
+ * A note pad: a pile of empty sticky notes of one colour. A drag on its sheet
+ * tears off a new note of its colour and size; the pad itself stays. It has no
+ * text. See `pads.ts`.
+ */
+export interface PadData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  color: NoteColor
+}
+
 /** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
 export interface TodoEntry {
   id: string
@@ -555,6 +568,7 @@ export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type InboxElement = Common & { type: 'inbox'; data: InboxData }
+export type PadElement = Common & { type: 'pad'; data: PadData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -570,6 +584,7 @@ export type BoardElement =
   | ParkingElement
   | TodoElement
   | InboxElement
+  | PadElement
 export type ElementType = BoardElement['type']
 
 /** Whether the element is locked against changes. */
@@ -739,7 +754,7 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 
 /** The colour names an element of this type can take: none for an image or an emoji. */
 export function colorsFor(type: ElementType): readonly string[] {
-  return type === 'note' || type === 'todo'
+  return type === 'note' || type === 'todo' || type === 'pad'
     ? Object.keys(NOTE_COLORS)
     : type === 'shape' ||
         type === 'icon' ||

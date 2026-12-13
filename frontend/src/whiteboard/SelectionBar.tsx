@@ -2,6 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiAccountGroupOutline,
   mdiCardMultipleOutline,
+  mdiNotePlusOutline,
   mdiCommentOutline,
   mdiViewGridOutline,
   mdiAccountMultipleRemoveOutline,
@@ -25,6 +26,7 @@ import {
   mdiTrashCanOutline,
 } from '@mdi/js'
 
+import { selectedPad, tearOffBeside } from './pads'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -196,9 +198,12 @@ export function SelectionBar() {
   // Images and emoji have no colour: the palette is for the rest, and is not
   // offered when nothing else is selected.
   const colorable = open.filter((element) => colorsFor(element.type).length > 0)
-  // To-do lists take the colours of sticky notes.
+  // To-do lists and note pads take the colours of sticky notes.
   const notes = open.filter(
-    (element) => element.type === 'note' || element.type === 'todo',
+    (element) =>
+      element.type === 'note' ||
+      element.type === 'todo' ||
+      element.type === 'pad',
   )
   const todos = open.filter((element) => element.type === 'todo')
   const allDoneHidden =
@@ -222,6 +227,7 @@ export function SelectionBar() {
   const allTogether =
     videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
+  const pad = store.canEdit ? selectedPad(store) : undefined
 
   return (
     <Island
@@ -341,6 +347,13 @@ export function SelectionBar() {
           name="Unpark all"
           disabled={store.parkedIn(lot.id).length === 0}
           onClick={() => store.unparkAll(lot.id)}
+        />
+      )}
+      {pad !== undefined && (
+        <IconButton
+          icon={mdiNotePlusOutline}
+          name="Tear off a note"
+          onClick={() => tearOffBeside(store)}
         />
       )}
       {coarse && <TouchActions store={store} />}

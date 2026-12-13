@@ -9,6 +9,8 @@ import type {
   LineElement,
   NoteData,
   NoteElement,
+  PadData,
+  PadElement,
   ParkingData,
   ParkingElement,
   PenData,
@@ -262,5 +264,16 @@ export function timer(id: string, data: Partial<TimerData> = {}): TimerElement {
       seconds: 300,
       ...data,
     },
+  }
+}
+
+/** A note pad: a yellow square of 100 at the origin unless the test says otherwise. */
+export function pad(id: string, data: Partial<PadData> = {}): PadElement {
+  return {
+    id,
+    type: 'pad',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 100, h: 100, color: 'yellow', ...data },
   }
 }

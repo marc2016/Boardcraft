@@ -31,6 +31,7 @@ import { useBoard } from './BoardContext'
 import { Bin } from './Bin'
 import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
+import { onStrip, placePad, tornNote } from './pads'
 import {
   dockableSelection,
   DOCK_REACH,
@@ -100,6 +101,7 @@ import {
   SIDES,
   TEXT_COLOR,
   type BoardElement,
+  type PadElement,
   type AttachableElement,
   type BoxElement,
   type LineEnd,
@@ -206,6 +208,8 @@ type Gesture =
       targets: SnapTarget[]
       /** Pressed without dragging on one of several selected elements: only it (or its group) stays selected. */
       collapse: readonly string[] | null
+      /** Pressed on the sheet of a pad: a drag tears off a new note and moves that, not the pad. */
+      tear?: PadElement
     }
   | {
       kind: 'resize'
@@ -1363,6 +1367,28 @@ export function Canvas() {
       store.select(base)
       return { kind: 'marquee', start: point, base }
     }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'pad' &&
+      rotationOf(hit) === 0 &&
+      !onStrip(hit, point)
+    ) {
+      // The sheet of a pad, locked or not: a click selects the pad, a drag tears off a note.
+      if (!store.selection.includes(hit.id)) {
+        store.select(pickFor(store, hit.id, false))
+      }
+      return {
+        kind: 'move',
+        startScreen: screen,
+        start: point,
+        originals: null,
+        startBox: null,
+        targets: [],
+        collapse: store.selection.length > 1 ? [hit.id] : null,
+        tear: hit,
+      }
+    }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
       store.select(pickFor(store, hit.id, false))
@@ -1527,6 +1553,7 @@ export function Canvas() {
           }
           break
         case 'note':
+        case 'pad':
         case 'text':
         case 'icon':
         case 'mindmap':
@@ -1657,12 +1684,21 @@ export function Canvas() {
           if (distance(screen, current.startScreen) < DRAG_THRESHOLD) {
             return
           }
-          // The ink of a moved note goes with the note, not on its own.
-          // Locked elements of the selection stay where they are.
-          current.originals = withoutCarried(
-            unlocked(store.selected()),
-            store.scene,
-          )
+          if (current.tear !== undefined) {
+            // Torn off the pad: the new note is what moves, in the same step as its making.
+            store.begin()
+            const note = tornNote(current.tear, store.top())
+            store.set(note)
+            store.select([note.id])
+            current.originals = [note]
+          } else {
+            // The ink of a moved note goes with the note, not on its own.
+            // Locked elements of the selection stay where they are.
+            current.originals = withoutCarried(
+              unlocked(store.selected()),
+              store.scene,
+            )
+          }
           // A branch of a mind map goes where it is dropped; only a centre snaps.
           const branchMoves = current.originals.some(
             (element) =>
@@ -2007,6 +2043,12 @@ export function Canvas() {
           }
           store.commit()
           lastTap.current = null
+          if (current.tear !== undefined) {
+            const note = current.originals[0]
+            if (store.get(note.id)?.type === 'note') {
+              store.startEditing(note.id)
+            }
+          }
         } else if (finger && doubleTapped(screen, point)) {
           break
         } else if (current.collapse !== null) {
@@ -2111,6 +2153,8 @@ export function Canvas() {
             placeParking(store, point, snap)
           } else if (store.tool === 'inbox') {
             placeInbox(store, point, snap)
+          } else if (store.tool === 'pad') {
+            placePad(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -2317,6 +2361,7 @@ export function Canvas() {
         ref={surface}
         data-board-canvas=""
         data-tool={store.tool}
+        data-can-edit={store.canEdit ? '' : undefined}
         // Without videos, a video shows its picture and nothing that looks like it plays.
         data-videos={store.videosEnabled ? undefined : 'off'}
         role="application"
