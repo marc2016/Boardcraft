@@ -27,3 +27,8 @@ SHALL hold twice as many buttons in two rows before the rest go into "More tools
 
 - **WHEN** the person presses the button again
 - **THEN** the toolbar is in one row again
+
+#### Scenario: Viewers
+
+- **WHEN** a viewer opens a board
+- **THEN** the toolbar has no button for two rows and stays in one row

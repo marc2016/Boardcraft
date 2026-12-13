@@ -25,13 +25,17 @@ place next to the bar. The hidden file input takes no cell.
 ## The toggle
 
 An `IconButton` with `aria-pressed`, after a divider at the end of the bar, behind
-"More tools". Its name follows the edge: "Two rows" or "Two columns". It is shown to
-viewers too, though their bar is short. Icon `mdiViewGridOutline`.
+"More tools". Its name follows the edge: "Two rows" or "Two columns". Icon
+`mdiViewGridOutline`. Pressed, it takes the quiet accent background rather than the
+primary colour of a chosen tool, since it is no tool. Viewers, whose bar holds only
+select and hand, get no switch and always see one row.
 
 ## Little room
 
-On a cramped window the bar shows at most 8 buttons, "More tools" included. In two rows
-the limit is 16, so that the second row takes what would otherwise go into the menu.
+On a cramped window the bar shows at most 8 buttons, "More tools" included, and the
+switch after them; nine buttons still fit a 360 px phone, as the buttons may shrink.
+In two rows the limit is 16, so that the second row takes what would otherwise go into
+the menu.
 
 ## Texts
 

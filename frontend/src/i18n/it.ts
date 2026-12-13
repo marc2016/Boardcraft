@@ -810,4 +810,10 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Le lavagne e le cartelle al suo interno vengono conservate e passano in «${target}».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Due righe',
+      twoColumns: 'Due colonne',
+    },
+  },
 }

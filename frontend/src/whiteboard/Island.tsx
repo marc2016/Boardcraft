@@ -57,14 +57,18 @@ export function IconButton({
 
 export function IslandDivider({
   vertical = false,
+  span = false,
   className,
 }: {
   vertical?: boolean
+  /** Spans both rows or columns of a toolbar folded in two. */
+  span?: boolean
   className?: string
 }) {
   return (
     <span
       aria-hidden="true"
+      data-span={span ? '' : undefined}
       className={cn(
         className,
         'shrink-0 bg-border',

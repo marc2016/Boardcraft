@@ -808,4 +808,10 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Die Boards und Ordner darin bleiben erhalten und kommen nach „${target}“.`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Zwei Zeilen',
+      twoColumns: 'Zwei Spalten',
+    },
+  },
 }

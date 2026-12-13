@@ -802,6 +802,14 @@ export const en = {
     deleteFolderExplained: (target: string) =>
       `The boards and folders in it are kept and move to “${target}”.`,
   },
+  board: {
+    toolbar: {
+      /** Folds the toolbar at the top or bottom edge into two rows. */
+      twoRows: 'Two rows',
+      /** Folds the toolbar at a side into two columns. */
+      twoColumns: 'Two columns',
+    },
+  },
 }
 
 export type Messages = typeof en

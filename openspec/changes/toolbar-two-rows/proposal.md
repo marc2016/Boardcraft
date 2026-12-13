@@ -19,6 +19,7 @@ switched by a small button.
 - The choice is remembered on the device, like the edge the toolbar lies at.
 - Where there is little room (phones), the toolbar keeps the toggle as well; in two
   rows it holds twice as many buttons before the rest go into "More tools".
+- Viewers keep their short bar in one row, without the toggle.
 - New texts in all eight languages.
 
 ## Capabilities

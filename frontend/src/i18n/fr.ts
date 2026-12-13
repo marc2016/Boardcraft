@@ -811,4 +811,10 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Les tableaux et dossiers qu’il contient sont conservés et vont dans « ${target} ».`,
   },
+  board: {
+    toolbar: {
+      twoRows: 'Deux rangées',
+      twoColumns: 'Deux colonnes',
+    },
+  },
 }
