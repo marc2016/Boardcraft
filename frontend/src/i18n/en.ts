@@ -569,6 +569,99 @@ export const en = {
       'The board and everything on it are gone for all its members. This cannot be undone.',
   },
   boards: {
+    menu: {
+      rename: 'Rename',
+      duplicate: 'Duplicate',
+      move: 'Move to folder',
+      settings: 'Settings',
+      publish: 'Publish as template',
+      updateTemplate: 'Update template',
+      delete: 'Delete',
+      leave: 'Leave board',
+    },
+    folder: {
+      contents: (folders: number, boards: number) =>
+        (folders > 0
+          ? plural('en', folders, { one: '1 folder, ', other: '# folders, ' })
+          : '') + plural('en', boards, { one: '1 board', other: '# boards' }),
+      sharedBy: (name: string) => `Shared by ${name}`,
+      sharedWith: (count: number) =>
+        plural('en', count, {
+          one: 'Shared with 1 person',
+          other: 'Shared with # people',
+        }),
+      menu: (name: string) => `Menu of folder ${name}`,
+      leave: 'Leave folder',
+      share: 'Share…',
+    },
+    settings: {
+      title: 'Board settings',
+      people: 'People with access',
+      you: '(you)',
+      throughFolder: (role: string, folder: string) =>
+        `${role}, through folder ${folder}`,
+      makeOwner: 'Make owner',
+      makeOwnerNamed: (name: string) => `Make ${name} the owner`,
+      transferQuestion: (name: string) => `Make ${name} the owner?`,
+      transferExplained: (name: string, board: string) =>
+        `Make ${name} the owner of “${board}”? ${name} will be able to do everything, including deleting the board. You become an editor and can no longer manage who has access.`,
+      roleOf: (name: string) => `Role of ${name}`,
+      removeNamed: (name: string) => `Remove ${name}`,
+      addPerson: 'Add a person',
+      addPlaceholder: (letters: number) =>
+        `Email address, or ${letters}+ letters of a name`,
+      matching: 'Matching people',
+      alreadyMember: 'Already a member',
+      newRole: 'Role of the new member',
+      add: 'Add',
+      invites: {
+        title: 'Invite links',
+        explained:
+          'Whoever opens a link signs in and can join the board with the role of the link. Revoking a link stops further joining; people who already joined stay until you remove them.',
+        linkFor: (role: 'editor' | 'viewer'): string =>
+          role === 'editor' ? 'Link for editors' : 'Link for viewers',
+        created: (date: string) => `Created ${date}`,
+        inviteLinkFor: (role: 'editor' | 'viewer'): string =>
+          role === 'editor'
+            ? 'Invite link for editors'
+            : 'Invite link for viewers',
+        revoke: (role: 'editor' | 'viewer'): string =>
+          role === 'editor'
+            ? 'Revoke link for editors'
+            : 'Revoke link for viewers',
+        create: (role: 'editor' | 'viewer'): string =>
+          role === 'editor'
+            ? 'Create link for editors'
+            : 'Create link for viewers',
+      },
+      history: {
+        title: 'History',
+        on: 'This board keeps a history of its changes for 90 days.',
+        off: 'The owner switched the history of this board off.',
+        keep: 'Keep history',
+        hint: 'Members can play back the changes of the last 90 days and restore an earlier state. Switched off, nothing is recorded and the history is hidden, but not deleted.',
+      },
+      details: {
+        title: 'Details',
+        created: 'Created',
+        lastWorked: 'Last worked on',
+        lastOpened: 'Last opened',
+        notOpened: 'Not opened yet',
+        atBy: (at: string, name: string) => `${at} by ${name}`,
+      },
+      deleteExplained:
+        'The board moves to your trash and disappears for all its members. You can restore it from there for 30 days.',
+      leaveExplained:
+        'The board disappears from your overview. You need a new invitation to come back.',
+      toTrash: 'Move to trash',
+      leave: 'Leave',
+      deleteBoard: 'Delete board',
+    },
+    share: {
+      title: (name: string) => `Share “${name}”`,
+      explained:
+        'People you add here become members of every board you own in this folder and in the folders inside it, also of boards you put there later. Boards you take out of the folder are no longer shared with them.',
+    },
     edited: (date: string) => `Edited ${date}`,
     name: 'Name',
     move: {
@@ -581,6 +674,60 @@ export const en = {
         'You have no folders yet. Create one with “New folder” in the overview.',
       submit: 'Move',
     },
+  },
+  overview: {
+    titles: {
+      all: 'All boards',
+      recent: 'Recent',
+      shared: 'Shared with me',
+    },
+    empty: {
+      all: 'There are no boards here yet.',
+      folder: 'This folder is empty.',
+      recent: 'You have not opened a board yet.',
+      shared: 'Nobody has shared a board with you yet.',
+    },
+    folderNotFound: 'Folder not found',
+    backToAll: 'Back to all boards',
+    path: 'Path',
+    search: 'Search boards',
+    importBoard: 'Import board',
+    newFolder: 'New folder',
+    newBoard: 'New board',
+    loading: 'Loading boards…',
+    imported: (name: string, skipped: number) =>
+      `“${name}” was imported. ${plural('en', skipped, {
+        one: '1 element was',
+        other: '# elements were',
+      })} left out because this version of Boardcraft does not know them.`,
+    openBoard: 'Open the board',
+    folders: 'Folders',
+    boards: 'Boards',
+    noMatch: (query: string) => `No board matches “${query}”.`,
+    noneTitle: 'No boards yet',
+    noneExplained:
+      'A board is a shared canvas for notes, shapes and arrows. Create your first one, or ask somebody for an invite link.',
+    createBoard: 'Create a board',
+    untitled: 'Untitled board',
+    fromTemplate: 'Start from a template',
+    createFolder: 'Create folder',
+    renameBoard: 'Rename board',
+    publishExplained:
+      'Everybody on this instance can start a board from the template. It shows the board as it is now; later changes reach it only when you update it.',
+    publish: 'Publish',
+    updateTitle: (name: string) => `Update the template of “${name}”?`,
+    updateExplained:
+      'The template then shows the board as it is now. Its name, description and ratings stay. Boards already started from it do not change.',
+    deleteTitle: (name: string) => `Delete “${name}”?`,
+    leaveTitle: (name: string) => `Leave “${name}”?`,
+    renameFolder: 'Rename folder',
+    leaveFolderTitle: (name: string) => `Leave folder “${name}”?`,
+    leaveFolderExplained:
+      'The folder and the boards you have through it disappear from your overview. Boards you were added to yourself stay.',
+    deleteFolderTitle: (name: string) => `Delete folder “${name}”?`,
+    deleteFolder: 'Delete folder',
+    deleteFolderExplained: (target: string) =>
+      `The boards and folders in it are kept and move to “${target}”.`,
   },
 }
 

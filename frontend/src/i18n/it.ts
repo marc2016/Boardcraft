@@ -571,6 +571,102 @@ export const messages: Messages = {
       'La lavagna e tutto ciò che contiene spariscono per tutti i suoi membri. Non si può annullare.',
   },
   boards: {
+    menu: {
+      rename: 'Rinomina',
+      duplicate: 'Duplica',
+      move: 'Sposta in una cartella',
+      settings: 'Impostazioni',
+      publish: 'Pubblica come modello',
+      updateTemplate: 'Aggiorna modello',
+      delete: 'Elimina',
+      leave: 'Lascia la lavagna',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('it', folders, {
+              one: '1 cartella, ',
+              other: '# cartelle, ',
+            })
+          : '') +
+        plural('it', boards, { one: '1 lavagna', other: '# lavagne' }),
+      sharedBy: (name) => `Condivisa da ${name}`,
+      sharedWith: (count) =>
+        plural('it', count, {
+          one: 'Condivisa con 1 persona',
+          other: 'Condivisa con # persone',
+        }),
+      menu: (name) => `Menu della cartella ${name}`,
+      leave: 'Lascia la cartella',
+      share: 'Condividi…',
+    },
+    settings: {
+      title: 'Impostazioni della lavagna',
+      people: 'Persone con accesso',
+      you: '(tu)',
+      throughFolder: (role, folder) => `${role}, tramite la cartella ${folder}`,
+      makeOwner: 'Rendi proprietario',
+      makeOwnerNamed: (name) => `Rendi ${name} proprietario`,
+      transferQuestion: (name) => `Rendere ${name} proprietario?`,
+      transferExplained: (name, board) =>
+        `Rendere ${name} proprietario di «${board}»? ${name} potrà fare tutto, anche eliminare la lavagna. Tu diventi editor e non puoi più gestire chi ha accesso.`,
+      roleOf: (name) => `Ruolo di ${name}`,
+      removeNamed: (name) => `Rimuovi ${name}`,
+      addPerson: 'Aggiungi una persona',
+      addPlaceholder: (letters) =>
+        `Indirizzo email, o ${letters}+ lettere di un nome`,
+      matching: 'Persone corrispondenti',
+      alreadyMember: 'Già membro',
+      newRole: 'Ruolo del nuovo membro',
+      add: 'Aggiungi',
+      invites: {
+        title: 'Link di invito',
+        explained:
+          'Chi apre un link accede e può entrare nella lavagna con il ruolo del link. Revocare un link impedisce altri ingressi; chi è già entrato resta finché non lo rimuovi.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Link per gli editor' : 'Link per i lettori',
+        created: (date) => `Creato ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Link di invito per gli editor'
+            : 'Link di invito per i lettori',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Revoca il link per gli editor'
+            : 'Revoca il link per i lettori',
+        create: (role) =>
+          role === 'editor'
+            ? 'Crea un link per gli editor'
+            : 'Crea un link per i lettori',
+      },
+      history: {
+        title: 'Cronologia',
+        on: 'Questa lavagna conserva una cronologia delle sue modifiche per 90 giorni.',
+        off: 'Il proprietario ha disattivato la cronologia di questa lavagna.',
+        keep: 'Conserva la cronologia',
+        hint: 'I membri possono riprodurre le modifiche degli ultimi 90 giorni e ripristinare uno stato precedente. Disattivata, non viene registrato nulla e la cronologia è nascosta, ma non cancellata.',
+      },
+      details: {
+        title: 'Dettagli',
+        created: 'Creata',
+        lastWorked: 'Ultima modifica',
+        lastOpened: 'Ultima apertura',
+        notOpened: 'Non ancora aperta',
+        atBy: (at, name) => `${at} da ${name}`,
+      },
+      deleteExplained:
+        'La lavagna finisce nel tuo cestino e sparisce per tutti i suoi membri. Da lì puoi ripristinarla per 30 giorni.',
+      leaveExplained:
+        'La lavagna sparisce dalla tua panoramica. Per tornare ti serve un nuovo invito.',
+      toTrash: 'Sposta nel cestino',
+      leave: 'Lascia',
+      deleteBoard: 'Elimina lavagna',
+    },
+    share: {
+      title: (name) => `Condividi «${name}»`,
+      explained:
+        'Le persone che aggiungi qui diventano membri di ogni lavagna tua in questa cartella e nelle cartelle al suo interno, anche di quelle che ci metterai dopo. Le lavagne che togli dalla cartella non sono più condivise con loro.',
+    },
     edited: (date) => `Modificata ${date}`,
     name: 'Nome',
     move: {
@@ -583,5 +679,59 @@ export const messages: Messages = {
         'Non hai ancora cartelle. Creane una con «Nuova cartella» nella panoramica.',
       submit: 'Sposta',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Tutte le lavagne',
+      recent: 'Recenti',
+      shared: 'Condivise con me',
+    },
+    empty: {
+      all: 'Qui non ci sono ancora lavagne.',
+      folder: 'Questa cartella è vuota.',
+      recent: 'Non hai ancora aperto nessuna lavagna.',
+      shared: 'Nessuno ha ancora condiviso una lavagna con te.',
+    },
+    folderNotFound: 'Cartella non trovata',
+    backToAll: 'Torna a tutte le lavagne',
+    path: 'Percorso',
+    search: 'Cerca lavagne',
+    importBoard: 'Importa lavagna',
+    newFolder: 'Nuova cartella',
+    newBoard: 'Nuova lavagna',
+    loading: 'Caricamento delle lavagne…',
+    imported: (name, skipped) =>
+      `«${name}» è stata importata. ${plural('it', skipped, {
+        one: '1 elemento è stato tralasciato',
+        other: '# elementi sono stati tralasciati',
+      })} perché questa versione di Boardcraft non li conosce.`,
+    openBoard: 'Apri la lavagna',
+    folders: 'Cartelle',
+    boards: 'Lavagne',
+    noMatch: (query) => `Nessuna lavagna corrisponde a «${query}».`,
+    noneTitle: 'Ancora nessuna lavagna',
+    noneExplained:
+      'Una lavagna è una superficie condivisa per note, forme e frecce. Crea la tua prima lavagna o chiedi a qualcuno un link di invito.',
+    createBoard: 'Crea una lavagna',
+    untitled: 'Lavagna senza titolo',
+    fromTemplate: 'Inizia da un modello',
+    createFolder: 'Crea cartella',
+    renameBoard: 'Rinomina lavagna',
+    publishExplained:
+      'Chiunque su questa istanza può iniziare una lavagna dal modello. Mostra la lavagna com’è adesso; le modifiche successive arrivano solo quando lo aggiorni.',
+    publish: 'Pubblica',
+    updateTitle: (name) => `Aggiornare il modello di «${name}»?`,
+    updateExplained:
+      'Il modello mostrerà la lavagna com’è adesso. Nome, descrizione e voti restano. Le lavagne già iniziate da lì non cambiano.',
+    deleteTitle: (name) => `Eliminare «${name}»?`,
+    leaveTitle: (name) => `Lasciare «${name}»?`,
+    renameFolder: 'Rinomina cartella',
+    leaveFolderTitle: (name) => `Lasciare la cartella «${name}»?`,
+    leaveFolderExplained:
+      'La cartella e le lavagne che hai tramite essa spariscono dalla tua panoramica. Le lavagne a cui sei stato aggiunto direttamente restano.',
+    deleteFolderTitle: (name) => `Eliminare la cartella «${name}»?`,
+    deleteFolder: 'Elimina cartella',
+    deleteFolderExplained: (target) =>
+      `Le lavagne e le cartelle al suo interno vengono conservate e passano in «${target}».`,
   },
 }

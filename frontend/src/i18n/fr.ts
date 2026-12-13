@@ -573,6 +573,101 @@ export const messages: Messages = {
       'Le tableau et tout ce qu’il contient disparaissent pour tous ses membres. C’est irréversible.',
   },
   boards: {
+    menu: {
+      rename: 'Renommer',
+      duplicate: 'Dupliquer',
+      move: 'Déplacer dans un dossier',
+      settings: 'Paramètres',
+      publish: 'Publier comme modèle',
+      updateTemplate: 'Mettre à jour le modèle',
+      delete: 'Supprimer',
+      leave: 'Quitter le tableau',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('fr', folders, { one: '# dossier, ', other: '# dossiers, ' })
+          : '') +
+        plural('fr', boards, { one: '# tableau', other: '# tableaux' }),
+      sharedBy: (name) => `Partagé par ${name}`,
+      sharedWith: (count) =>
+        plural('fr', count, {
+          one: 'Partagé avec # personne',
+          other: 'Partagé avec # personnes',
+        }),
+      menu: (name) => `Menu du dossier ${name}`,
+      leave: 'Quitter le dossier',
+      share: 'Partager…',
+    },
+    settings: {
+      title: 'Paramètres du tableau',
+      people: 'Personnes ayant accès',
+      you: '(toi)',
+      throughFolder: (role, folder) => `${role}, via le dossier ${folder}`,
+      makeOwner: 'Nommer propriétaire',
+      makeOwnerNamed: (name) => `Nommer ${name} propriétaire`,
+      transferQuestion: (name) => `Nommer ${name} propriétaire ?`,
+      transferExplained: (name, board) =>
+        `Nommer ${name} propriétaire de « ${board} » ? ${name} pourra tout faire, y compris supprimer le tableau. Tu deviens éditeur et ne peux plus gérer qui a accès.`,
+      roleOf: (name) => `Rôle de ${name}`,
+      removeNamed: (name) => `Retirer ${name}`,
+      addPerson: 'Ajouter une personne',
+      addPlaceholder: (letters) =>
+        `Adresse e-mail, ou ${letters}+ lettres d’un nom`,
+      matching: 'Personnes correspondantes',
+      alreadyMember: 'Déjà membre',
+      newRole: 'Rôle du nouveau membre',
+      add: 'Ajouter',
+      invites: {
+        title: 'Liens d’invitation',
+        explained:
+          'Quiconque ouvre un lien se connecte et peut rejoindre le tableau avec le rôle du lien. Révoquer un lien empêche d’autres de rejoindre ; les personnes déjà là restent jusqu’à ce que tu les retires.',
+        linkFor: (role) =>
+          role === 'editor'
+            ? 'Lien pour les éditeurs'
+            : 'Lien pour les lecteurs',
+        created: (date) => `Créé ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Lien d’invitation pour les éditeurs'
+            : 'Lien d’invitation pour les lecteurs',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Révoquer le lien pour les éditeurs'
+            : 'Révoquer le lien pour les lecteurs',
+        create: (role) =>
+          role === 'editor'
+            ? 'Créer un lien pour les éditeurs'
+            : 'Créer un lien pour les lecteurs',
+      },
+      history: {
+        title: 'Historique',
+        on: 'Ce tableau garde un historique de ses modifications pendant 90 jours.',
+        off: 'Le propriétaire a désactivé l’historique de ce tableau.',
+        keep: 'Conserver l’historique',
+        hint: 'Les membres peuvent rejouer les modifications des 90 derniers jours et restaurer un état antérieur. Désactivé, rien n’est enregistré et l’historique est masqué, mais pas supprimé.',
+      },
+      details: {
+        title: 'Détails',
+        created: 'Créé',
+        lastWorked: 'Dernière modification',
+        lastOpened: 'Dernière ouverture',
+        notOpened: 'Pas encore ouvert',
+        atBy: (at, name) => `${at} par ${name}`,
+      },
+      deleteExplained:
+        'Le tableau va dans ta corbeille et disparaît pour tous ses membres. Tu peux le restaurer depuis là pendant 30 jours.',
+      leaveExplained:
+        'Le tableau disparaît de ta vue d’ensemble. Il te faudra une nouvelle invitation pour revenir.',
+      toTrash: 'Mettre à la corbeille',
+      leave: 'Quitter',
+      deleteBoard: 'Supprimer le tableau',
+    },
+    share: {
+      title: (name) => `Partager « ${name} »`,
+      explained:
+        'Les personnes que tu ajoutes ici deviennent membres de chaque tableau qui t’appartient dans ce dossier et dans ses sous-dossiers, y compris ceux que tu y mettras plus tard. Les tableaux que tu sors du dossier ne sont plus partagés avec elles.',
+    },
     edited: (date) => `Modifié ${date}`,
     name: 'Nom',
     move: {
@@ -585,5 +680,59 @@ export const messages: Messages = {
         'Tu n’as pas encore de dossier. Crées-en un avec « Nouveau dossier » dans la vue d’ensemble.',
       submit: 'Déplacer',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Tous les tableaux',
+      recent: 'Récents',
+      shared: 'Partagés avec moi',
+    },
+    empty: {
+      all: 'Il n’y a pas encore de tableaux ici.',
+      folder: 'Ce dossier est vide.',
+      recent: 'Tu n’as encore ouvert aucun tableau.',
+      shared: 'Personne n’a encore partagé de tableau avec toi.',
+    },
+    folderNotFound: 'Dossier introuvable',
+    backToAll: 'Retour à tous les tableaux',
+    path: 'Chemin',
+    search: 'Rechercher des tableaux',
+    importBoard: 'Importer un tableau',
+    newFolder: 'Nouveau dossier',
+    newBoard: 'Nouveau tableau',
+    loading: 'Chargement des tableaux…',
+    imported: (name, skipped) =>
+      `« ${name} » a été importé. ${plural('fr', skipped, {
+        one: '# élément a été laissé',
+        other: '# éléments ont été laissés',
+      })} de côté, car cette version de Boardcraft ne les connaît pas.`,
+    openBoard: 'Ouvrir le tableau',
+    folders: 'Dossiers',
+    boards: 'Tableaux',
+    noMatch: (query) => `Aucun tableau ne correspond à « ${query} ».`,
+    noneTitle: 'Pas encore de tableaux',
+    noneExplained:
+      'Un tableau est une surface partagée pour des notes, des formes et des flèches. Crée ton premier tableau, ou demande un lien d’invitation à quelqu’un.',
+    createBoard: 'Créer un tableau',
+    untitled: 'Tableau sans titre',
+    fromTemplate: 'Partir d’un modèle',
+    createFolder: 'Créer le dossier',
+    renameBoard: 'Renommer le tableau',
+    publishExplained:
+      'Tout le monde sur cette instance peut commencer un tableau à partir du modèle. Il montre le tableau tel qu’il est maintenant ; les changements ultérieurs n’y arrivent que si tu le mets à jour.',
+    publish: 'Publier',
+    updateTitle: (name) => `Mettre à jour le modèle de « ${name} » ?`,
+    updateExplained:
+      'Le modèle montre alors le tableau tel qu’il est maintenant. Son nom, sa description et ses notes restent. Les tableaux déjà commencés à partir de lui ne changent pas.',
+    deleteTitle: (name) => `Supprimer « ${name} » ?`,
+    leaveTitle: (name) => `Quitter « ${name} » ?`,
+    renameFolder: 'Renommer le dossier',
+    leaveFolderTitle: (name) => `Quitter le dossier « ${name} » ?`,
+    leaveFolderExplained:
+      'Le dossier et les tableaux que tu as par lui disparaissent de ta vue d’ensemble. Les tableaux auxquels tu as été ajouté directement restent.',
+    deleteFolderTitle: (name) => `Supprimer le dossier « ${name} » ?`,
+    deleteFolder: 'Supprimer le dossier',
+    deleteFolderExplained: (target) =>
+      `Les tableaux et dossiers qu’il contient sont conservés et vont dans « ${target} ».`,
   },
 }
