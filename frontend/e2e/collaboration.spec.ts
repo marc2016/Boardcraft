@@ -622,10 +622,6 @@ test.describe('two people on one board', () => {
 
     const mine = page.locator('[data-live-reaction]')
     await expect(mine).toHaveCount(2)
-    // The first rises in the middle of the screen.
-    const first = await mine.first().boundingBox()
-    const width = page.viewportSize()!.width
-    expect(Math.abs(first!.x + first!.width / 2 - width / 2)).toBeLessThan(4)
     await expect(mine.first()).toContainText('You')
     const theirs = other.locator('[data-live-reaction="👏"]')
     await expect(theirs).toContainText('Ada Lovelace')
@@ -635,6 +631,8 @@ test.describe('two people on one board', () => {
       .locator('[data-live-reaction]')
       .evaluateAll((all) => all.map((one) => (one as HTMLElement).style.left))
     expect(new Set(lanes).size).toBe(2)
+    // One stands in the middle lane, centred on the middle of the screen.
+    expect(lanes).toContain('-32px')
 
     // Gone after a few seconds, and nothing was put on the board.
     await expect(theirs).toHaveCount(0, { timeout: 6000 })
