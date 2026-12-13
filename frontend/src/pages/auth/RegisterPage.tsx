@@ -21,9 +21,12 @@ import {
   passkeysSupported,
 } from '@/lib/passkeys'
 import { useAction } from '@/lib/useAction'
+import { useLanguage, useT } from '@/i18n/LanguageContext'
 
 export default function RegisterPage() {
   const auth = useAuth()
+  const t = useT()
+  const language = useLanguage().language
   const location = useLocation()
   const { pending, error, run } = useAction()
   const [email, setEmail] = useState('')
@@ -56,14 +59,18 @@ export default function RegisterPage() {
     if (withPassword) {
       void run(async () => {
         registered(
-          await register({ email, name, password }),
+          await register({ email, name, password, language }),
           passkeysSupported(),
         )
       })
       return
     }
     void run(async () => {
-      const options = await fetchPasskeyRegistrationOptions({ email, name })
+      const options = await fetchPasskeyRegistrationOptions({
+        email,
+        name,
+        language,
+      })
       let credential: unknown
       try {
         credential = await createPasskey(options)
@@ -75,7 +82,7 @@ export default function RegisterPage() {
         throw failure
       }
       registered(
-        await registerWithPasskey(defaultPasskeyName(), credential),
+        await registerWithPasskey(defaultPasskeyName(t), credential),
         false,
       )
     })
@@ -90,15 +97,16 @@ export default function RegisterPage() {
     return (
       <div className="grid gap-4">
         <h1 className="text-xl font-semibold tracking-tight">
-          Confirm your email address
+          {t.auth.confirmYourEmail}
         </h1>
         <Alert variant="success">
-          We sent a link to <strong className="break-all">{sentTo}</strong>.
-          Open it to finish registering.
+          {t.auth.linkSentTo[0]}
+          <strong className="break-all">{sentTo}</strong>
+          {t.auth.linkSentTo[1]}
         </Alert>
         <p className="text-sm text-muted-foreground">
           <TextLink to="/sign-in" state={location.state}>
-            Back to sign in
+            {t.auth.backToSignIn}
           </TextLink>
         </p>
       </div>
@@ -108,11 +116,13 @@ export default function RegisterPage() {
   if (!auth.registrationOpen) {
     return (
       <div className="grid gap-4">
-        <h1 className="text-xl font-semibold tracking-tight">Register</h1>
-        <Alert>Registration is closed on this instance.</Alert>
+        <h1 className="text-xl font-semibold tracking-tight">
+          {t.auth.register}
+        </h1>
+        <Alert>{t.errors.codes.registration_closed}</Alert>
         <p className="text-sm text-muted-foreground">
           <TextLink to="/sign-in" state={location.state}>
-            Back to sign in
+            {t.auth.backToSignIn}
           </TextLink>
         </p>
       </div>
@@ -121,16 +131,14 @@ export default function RegisterPage() {
 
   return (
     <div className="grid gap-5">
-      <h1 className="text-xl font-semibold tracking-tight">Register</h1>
+      <h1 className="text-xl font-semibold tracking-tight">
+        {t.auth.register}
+      </h1>
       {error && <Alert variant="destructive">{error}</Alert>}
-      {cancelled && (
-        <Alert>
-          No account was created. Try again, or use a password instead.
-        </Alert>
-      )}
+      {cancelled && <Alert>{t.auth.passkeyCancelled}</Alert>}
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <Field
-          label="Email address"
+          label={t.auth.email}
           type="email"
           name="email"
           autoComplete="email"
@@ -140,36 +148,36 @@ export default function RegisterPage() {
           onChange={(event) => setEmail(event.target.value)}
         />
         <Field
-          label="Name"
+          label={t.auth.name}
           name="name"
           autoComplete="name"
           required
           maxLength={80}
-          hint="Shown to the people you work with."
+          hint={t.auth.nameHint}
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
         {withPassword && (
           <Field
-            label="Password"
+            label={t.auth.password}
             type="password"
             name="password"
             autoComplete="new-password"
             required
             autoFocus={passkeysSupported()}
-            hint="At least 10 characters."
+            hint={t.auth.passwordHint}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
         )}
         {withPassword ? (
           <Button type="submit" disabled={pending}>
-            Create account
+            {t.auth.createAccount}
           </Button>
         ) : (
           <Button type="submit" disabled={pending}>
             <Icon path={mdiFingerprint} />
-            Create account with a passkey
+            {t.auth.createAccountWithPasskey}
           </Button>
         )}
         {passkeysSupported() && (
@@ -179,20 +187,21 @@ export default function RegisterPage() {
             disabled={pending}
             onClick={() => choosePassword(!withPassword)}
           >
-            {withPassword ? 'Use a passkey instead' : 'Use a password instead'}
+            {withPassword
+              ? t.auth.usePasskeyInstead
+              : t.auth.usePasswordInstead}
           </Button>
         )}
       </form>
       {!withPassword && (
         <p className="text-sm text-muted-foreground">
-          You sign in with your fingerprint, your face or your device's PIN. No
-          password needed.
+          {t.auth.passkeyExplained}
         </p>
       )}
       <p className="text-sm text-muted-foreground">
-        Already have an account?{' '}
+        {t.auth.haveAccount}{' '}
         <TextLink to="/sign-in" state={location.state}>
-          Sign in
+          {t.auth.signIn}
         </TextLink>
       </p>
     </div>

@@ -3,6 +3,8 @@ import { mdiKeyPlus, mdiRobotOutline, mdiShieldKeyOutline } from '@mdi/js'
 
 import { CopyField } from '@/components/CopyField'
 import { Field } from '@/components/Field'
+import type { Messages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 import { Icon } from '@/components/Icon'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -31,9 +33,11 @@ import { useAction } from '@/lib/useAction'
 import { SettingsSection } from './SettingsSection'
 
 /** What a scope lets an assistant do, in words. */
-function accessName(scopes: string[] | string): string {
+function accessName(t: Messages, scopes: string[] | string): string {
   const list = typeof scopes === 'string' ? scopes.split(' ') : scopes
-  return list.includes('boards:write') ? 'Read and edit' : 'Read only'
+  return list.includes('boards:write')
+    ? t.settings.assistants.readWrite
+    : t.settings.assistants.readOnly
 }
 
 type Ending =
@@ -44,6 +48,8 @@ type Ending =
  * apps connected through OAuth, and personal access tokens for the others.
  */
 export function AssistantsSection() {
+  const t = useT()
+  const a = t.settings.assistants
   const [assistants, setAssistants] = useState<Assistants | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [ending, setEnding] = useState<Ending | null>(null)
@@ -62,43 +68,26 @@ export function AssistantsSection() {
   }, [])
 
   return (
-    <SettingsSection
-      title="Assistants"
-      description="Let AI assistants such as Claude read and edit your boards, with your rights."
-    >
+    <SettingsSection title={a.title} description={a.description}>
       <div className="grid gap-5">
         {loadError && <Alert variant="destructive">{loadError}</Alert>}
-        {assistants && !assistants.enabled && (
-          <Alert>The administrator has switched assistants off.</Alert>
-        )}
+        {assistants && !assistants.enabled && <Alert>{a.off}</Alert>}
         {assistants && assistants.enabled && (
           <>
             <div className="grid gap-2">
-              <CopyField
-                label="Address of the MCP server"
-                value={assistants.address}
-              />
+              <CopyField label={a.address} value={assistants.address} />
               <p className="text-sm text-muted-foreground">
-                Add this address as a custom connector in Claude, or as a remote
-                MCP server in another assistant. You sign in here and choose
-                what it may do. For assistants that cannot sign in, create a
-                token below and send it as{' '}
+                {a.howTo}{' '}
                 <code className="text-xs">Authorization: Bearer …</code>.
               </p>
-              <p className="text-sm text-muted-foreground">
-                Text on a board can try to steer an assistant. Connect only
-                assistants you trust, and prefer “Read only” where that is
-                enough.
-              </p>
+              <p className="text-sm text-muted-foreground">{a.warning}</p>
             </div>
             <div className="grid gap-2">
-              <p className="text-sm font-medium">Connected apps</p>
+              <p className="text-sm font-medium">{a.apps}</p>
               {assistants.apps.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No app is connected.
-                </p>
+                <p className="text-sm text-muted-foreground">{a.noApps}</p>
               ) : (
-                <ul aria-label="Connected apps" className="grid gap-2">
+                <ul aria-label={a.apps} className="grid gap-2">
                   {assistants.apps.map((app) => (
                     <li
                       key={app.id}
@@ -113,18 +102,20 @@ export function AssistantsSection() {
                           {app.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {accessName(app.scopes)} · connected{' '}
-                          {formatDate(app.createdAt)} · last used{' '}
-                          {formatDateTime(app.lastUsedAt)}
+                          {a.appLine(
+                            accessName(t, app.scopes),
+                            formatDate(app.createdAt),
+                            formatDateTime(app.lastUsedAt),
+                          )}
                         </p>
                       </div>
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Disconnect ${app.name}`}
+                        aria-label={a.disconnectNamed(app.name)}
                         onClick={() => setEnding({ kind: 'app', app })}
                       >
-                        Disconnect
+                        {a.disconnect}
                       </Button>
                     </li>
                   ))}
@@ -132,13 +123,11 @@ export function AssistantsSection() {
               )}
             </div>
             <div className="grid gap-2">
-              <p className="text-sm font-medium">Access tokens</p>
+              <p className="text-sm font-medium">{a.tokens}</p>
               {assistants.tokens.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  You have no access tokens.
-                </p>
+                <p className="text-sm text-muted-foreground">{a.noTokens}</p>
               ) : (
-                <ul aria-label="Access tokens" className="grid gap-2">
+                <ul aria-label={a.tokens} className="grid gap-2">
                   {assistants.tokens.map((token) => (
                     <li
                       key={token.id}
@@ -153,22 +142,26 @@ export function AssistantsSection() {
                           {token.name}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                          {accessName(token.scope)} ·{' '}
-                          {token.expiresAt
-                            ? `${new Date(token.expiresAt) < new Date() ? 'expired' : 'expires'} ${formatDate(token.expiresAt)}`
-                            : 'does not expire'}
-                          {token.lastUsedAt
-                            ? ` · last used ${formatDateTime(token.lastUsedAt)}`
-                            : ' · never used'}
+                          {[
+                            accessName(t, token.scope),
+                            token.expiresAt
+                              ? new Date(token.expiresAt) < new Date()
+                                ? a.expired(formatDate(token.expiresAt))
+                                : a.expires(formatDate(token.expiresAt))
+                              : a.neverExpires,
+                            token.lastUsedAt
+                              ? a.lastUsed(formatDateTime(token.lastUsedAt))
+                              : a.neverUsed,
+                          ].join(' · ')}
                         </p>
                       </div>
                       <Button
                         variant="ghost"
                         size="sm"
-                        aria-label={`Revoke ${token.name}`}
+                        aria-label={a.revokeNamed(token.name)}
                         onClick={() => setEnding({ kind: 'token', token })}
                       >
-                        Revoke
+                        {a.revoke}
                       </Button>
                     </li>
                   ))}
@@ -212,18 +205,18 @@ export function AssistantsSection() {
   )
 }
 
-const EXPIRIES = [
-  { value: '30', name: '30 days' },
-  { value: '90', name: '90 days' },
-  { value: '365', name: 'One year' },
-  { value: 'never', name: 'Never' },
-]
-
 function NewTokenForm({
   onCreated,
 }: {
   onCreated: (token: string, tokens: AccessToken[]) => void
 }) {
+  const a = useT().settings.assistants
+  const expiries = [
+    { value: '30', name: a.days30 },
+    { value: '90', name: a.days90 },
+    { value: '365', name: a.year },
+    { value: 'never', name: a.never },
+  ]
   const { pending, error, run } = useAction()
   const [name, setName] = useState('')
   const [access, setAccess] = useState<'read' | 'write'>('read')
@@ -247,21 +240,21 @@ function NewTokenForm({
       onSubmit={submit}
       className="mt-2 grid gap-3"
       noValidate
-      aria-label="New access token"
+      aria-label={a.newToken}
     >
       {error && <Alert variant="destructive">{error}</Alert>}
       <Field
-        label="Name of the new token"
+        label={a.name}
         name="token-name"
         autoComplete="off"
         maxLength={60}
-        hint="Where you use it, for example “Claude Code on my laptop”."
+        hint={a.nameHint}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
       <div className="grid gap-2">
         <span id="token-access-label" className="text-sm font-medium">
-          What it may do
+          {a.access}
         </span>
         <RadioGroup
           aria-labelledby="token-access-label"
@@ -271,8 +264,8 @@ function NewTokenForm({
         >
           {(
             [
-              ['read', 'Read only'],
-              ['write', 'Read and edit'],
+              ['read', a.readOnly],
+              ['write', a.readWrite],
             ] as const
           ).map(([value, label]) => (
             <RadioGroupItem
@@ -287,7 +280,7 @@ function NewTokenForm({
       </div>
       <div className="grid gap-1.5">
         <label htmlFor="token-expiry" className="text-sm font-medium">
-          Expires after
+          {a.expiry}
         </label>
         <Select
           id="token-expiry"
@@ -295,7 +288,7 @@ function NewTokenForm({
           onChange={(event) => setExpiry(event.target.value)}
           className="max-w-48"
         >
-          {EXPIRIES.map((option) => (
+          {expiries.map((option) => (
             <option key={option.value} value={option.value}>
               {option.name}
             </option>
@@ -309,7 +302,7 @@ function NewTokenForm({
         disabled={pending || name.trim() === ''}
       >
         <Icon path={mdiKeyPlus} />
-        Create token
+        {a.create}
       </Button>
     </form>
   )
@@ -322,6 +315,7 @@ function CreatedDialog({
   token: string | null
   onClose: () => void
 }) {
+  const a = useT().settings.assistants
   return (
     <Dialog
       open={token !== null}
@@ -333,15 +327,12 @@ function CreatedDialog({
     >
       {token && (
         <DialogContent>
-          <DialogTitle>Copy your new token</DialogTitle>
-          <DialogDescription>
-            This is the only time it is shown. Keep it like a password: whoever
-            has it can work on your boards.
-          </DialogDescription>
-          <CopyField label="New access token" value={token} />
+          <DialogTitle>{a.createdTitle}</DialogTitle>
+          <DialogDescription>{a.createdText}</DialogDescription>
+          <CopyField label={a.newToken} value={token} />
           <div className="flex justify-end">
             <DialogClose asChild>
-              <Button>Done</Button>
+              <Button>{a.done}</Button>
             </DialogClose>
           </div>
         </DialogContent>
@@ -359,6 +350,8 @@ function EndDialog({
   onClose: () => void
   onEnded: (ended: Ending) => void
 }) {
+  const t = useT()
+  const a = t.settings.assistants
   const { pending, error, setError, run } = useAction()
 
   function end(target: Ending) {
@@ -389,24 +382,20 @@ function EndDialog({
       {ending && (
         <DialogContent>
           <DialogTitle>
-            {ending.kind === 'token'
-              ? 'Revoke this token?'
-              : `Disconnect ${name}?`}
+            {ending.kind === 'token' ? a.revokeTitle : a.disconnectTitle(name)}
           </DialogTitle>
-          <DialogDescription>
-            “{name}” can no longer reach your boards, starting now.
-          </DialogDescription>
+          <DialogDescription>{a.endText(name)}</DialogDescription>
           {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
-              <Button variant="ghost">Cancel</Button>
+              <Button variant="ghost">{t.common.cancel}</Button>
             </DialogClose>
             <Button
               variant="destructive"
               disabled={pending}
               onClick={() => end(ending)}
             >
-              {ending.kind === 'token' ? 'Revoke token' : 'Disconnect'}
+              {ending.kind === 'token' ? a.revokeToken : a.disconnect}
             </Button>
           </div>
         </DialogContent>

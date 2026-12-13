@@ -28,6 +28,7 @@ import {
   passkeysSupported,
 } from '@/lib/passkeys'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 import { SettingsSection } from './SettingsSection'
 
@@ -35,6 +36,7 @@ export function PasskeysSection() {
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [removing, setRemoving] = useState<Passkey | null>(null)
+  const t = useT()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -50,18 +52,18 @@ export function PasskeysSection() {
 
   return (
     <SettingsSection
-      title="Passkeys"
-      description="Sign in with your fingerprint, your face or your device's PIN instead of the password."
+      title={t.settings.passkeys.title}
+      description={t.settings.passkeys.description}
     >
       <div className="grid gap-4">
         {loadError && <Alert variant="destructive">{loadError}</Alert>}
         {passkeys !== null && passkeys.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            You have no passkeys yet.
+            {t.settings.passkeys.none}
           </p>
         )}
         {passkeys !== null && passkeys.length > 0 && (
-          <ul aria-label="Your passkeys" className="grid gap-2">
+          <ul aria-label={t.settings.passkeys.list} className="grid gap-2">
             {passkeys.map((passkey) => (
               <li
                 key={passkey.id}
@@ -74,19 +76,21 @@ export function PasskeysSection() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{passkey.name}</p>
                   <p className="text-xs text-muted-foreground">
-                    Added {formatDateTime(passkey.createdAt)}
+                    {t.settings.passkeys.added(
+                      formatDateTime(passkey.createdAt),
+                    )}
                     {passkey.lastUsedAt &&
                       passkey.lastUsedAt !== passkey.createdAt &&
-                      ` · last used ${formatDateTime(passkey.lastUsedAt)}`}
+                      ` · ${t.settings.passkeys.lastUsed(formatDateTime(passkey.lastUsedAt))}`}
                   </p>
                 </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Remove ${passkey.name}`}
+                  aria-label={t.settings.passkeys.removeNamed(passkey.name)}
                   onClick={() => setRemoving(passkey)}
                 >
-                  Remove
+                  {t.common.remove}
                 </Button>
               </li>
             ))}
@@ -99,7 +103,7 @@ export function PasskeysSection() {
             }
           />
         ) : (
-          <Alert>This browser does not support passkeys.</Alert>
+          <Alert>{t.settings.passkeys.unsupported}</Alert>
         )}
       </div>
       <RemovePasskeyDialog
@@ -117,8 +121,9 @@ export function PasskeysSection() {
 }
 
 function AddPasskeyForm({ onAdded }: { onAdded: (passkey: Passkey) => void }) {
+  const t = useT()
   const { pending, error, run } = useAction()
-  const [name, setName] = useState(defaultPasskeyName)
+  const [name, setName] = useState(() => defaultPasskeyName(t))
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -139,11 +144,11 @@ function AddPasskeyForm({ onAdded }: { onAdded: (passkey: Passkey) => void }) {
     <form onSubmit={submit} className="grid gap-3" noValidate>
       {error && <Alert variant="destructive">{error}</Alert>}
       <Field
-        label="Name of the new passkey"
+        label={t.settings.passkeys.newName}
         name="passkey-name"
         autoComplete="off"
         maxLength={80}
-        hint="Helps you tell your passkeys apart, for example the device."
+        hint={t.settings.passkeys.newNameHint}
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
@@ -154,7 +159,7 @@ function AddPasskeyForm({ onAdded }: { onAdded: (passkey: Passkey) => void }) {
         disabled={pending}
       >
         <Icon path={mdiFingerprint} />
-        Add a passkey
+        {t.settings.passkeys.add}
       </Button>
     </form>
   )
@@ -170,6 +175,7 @@ function RemovePasskeyDialog({
   onRemoved: (passkey: Passkey) => void
 }) {
   const { pending, error, setError, run } = useAction()
+  const t = useT()
 
   function remove(target: Passkey) {
     void run(async () => {
@@ -191,22 +197,21 @@ function RemovePasskeyDialog({
     >
       {passkey && (
         <DialogContent>
-          <DialogTitle>Remove this passkey?</DialogTitle>
+          <DialogTitle>{t.settings.passkeys.removeTitle}</DialogTitle>
           <DialogDescription>
-            “{passkey.name}” can no longer be used to sign in. The passkey stays
-            on your device until you delete it there.
+            {t.settings.passkeys.removeExplained(passkey.name)}
           </DialogDescription>
           {error && <Alert variant="destructive">{error}</Alert>}
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
-              <Button variant="ghost">Cancel</Button>
+              <Button variant="ghost">{t.common.cancel}</Button>
             </DialogClose>
             <Button
               variant="destructive"
               disabled={pending}
               onClick={() => remove(passkey)}
             >
-              Remove passkey
+              {t.settings.passkeys.removeConfirm}
             </Button>
           </div>
         </DialogContent>

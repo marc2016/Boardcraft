@@ -103,18 +103,19 @@ public class AccountService {
      * exist yet. Registering with a passkey keeps it in the session between the
      * two steps.
      */
-    public record PendingRegistration(UUID accountId, String email, String displayName) implements Serializable {
+    public record PendingRegistration(UUID accountId, String email, String displayName, String language)
+            implements Serializable {
     }
 
     @Transactional
-    public Registration register(String email, String displayName, String password) {
-        PendingRegistration pending = checkRegistration(email, displayName, true, password);
+    public Registration register(String email, String displayName, String password, String language) {
+        PendingRegistration pending = checkRegistration(email, displayName, true, password, language);
         return completeRegistration(createAccount(pending, this.passwordEncoder.encode(password)));
     }
 
     /** Checks the details of a registration without a password, before the passkey is created. */
-    public PendingRegistration prepareRegistration(String email, String displayName) {
-        return checkRegistration(email, displayName, false, null);
+    public PendingRegistration prepareRegistration(String email, String displayName, String language) {
+        return checkRegistration(email, displayName, false, null, language);
     }
 
     /**
@@ -132,7 +133,7 @@ public class AccountService {
         Instant now = this.clock.instant();
         try {
             return this.accounts.insert(pending.accountId(), pending.email(), pending.displayName(), passwordHash,
-                    null, this.mailer.enabled() ? null : now, now);
+                    null, this.mailer.enabled() ? null : now, now, pending.language());
         }
         catch (DuplicateKeyException ex) {
             throw emailInUse();
@@ -150,7 +151,7 @@ public class AccountService {
     }
 
     private PendingRegistration checkRegistration(String email, String displayName, boolean withPassword,
-            String password) {
+            String password, String language) {
         String address = checkedEmail(email);
         String name = checkedName(displayName);
         if (withPassword) {
@@ -160,7 +161,7 @@ public class AccountService {
             throw registrationClosed();
         }
         requireUnused(address);
-        return new PendingRegistration(UUID.randomUUID(), address, name);
+        return new PendingRegistration(UUID.randomUUID(), address, name, Languages.known(language));
     }
 
     /**
@@ -249,15 +250,8 @@ public class AccountService {
         }
         this.accounts.findByEmail(email.strip()).ifPresent((account) -> {
             String token = this.tokens.create(account.id(), Purpose.PASSWORD_RESET, EMAILED_RESET_VALIDITY, null, true);
-            this.mailer.send(account.email(), "Reset your Boardcraft password", """
-                    Hello %s,
-
-                    someone asked to reset the password of your Boardcraft account. Open this link to choose a new one:
-
-                    %s
-
-                    The link works once and for one hour. If you did not ask for it, you can ignore this message; your password stays as it is.
-                    """.formatted(account.displayName(), resetUrl(token)));
+            this.mailer.send(account.email(), MailTexts.text(account.language(), "reset.subject"),
+                    MailTexts.text(account.language(), "reset.body", account.displayName(), resetUrl(token)));
         });
     }
 
@@ -406,6 +400,12 @@ public class AccountService {
 
     // ---- The own account ------------------------------------------------------
 
+    /** Sets the language the person chose, or none with null. */
+    public Account updateLanguage(UUID accountId, String language) {
+        this.accounts.updateLanguage(accountId, Languages.checked(language));
+        return require(accountId);
+    }
+
     public Account updateDisplayName(UUID accountId, String displayName) {
         this.accounts.updateDisplayName(accountId, checkedName(displayName));
         return require(accountId);
@@ -493,7 +493,7 @@ public class AccountService {
         }
         Instant now = this.clock.instant();
         try {
-            return this.accounts.insert(UUID.randomUUID(), address, name, null, subject, now, now);
+            return this.accounts.insert(UUID.randomUUID(), address, name, null, subject, now, now, null);
         }
         catch (DuplicateKeyException ex) {
             throw ApiException.conflict("oidc_account_exists", "An account with this email address exists.");
@@ -539,15 +539,8 @@ public class AccountService {
         String token = this.tokens.create(account.id(), Purpose.EMAIL_CONFIRMATION, CONFIRMATION_VALIDITY, newEmail,
                 true);
         String to = newEmail != null ? newEmail : account.email();
-        this.mailer.send(to, "Confirm your email address for Boardcraft", """
-                Hello %s,
-
-                open this link to confirm that this address is yours:
-
-                %s
-
-                The link works once and for 24 hours. If you did not ask for it, you can ignore this message.
-                """.formatted(account.displayName(), this.settings.link("/confirm-email?token=" + token)));
+        this.mailer.send(to, MailTexts.text(account.language(), "confirm.subject"), MailTexts.text(account.language(),
+                "confirm.body", account.displayName(), this.settings.link("/confirm-email?token=" + token)));
     }
 
     private String resetUrl(String token) {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 
 import { useAccount } from '@/auth/AuthContext'
+import { useT } from '@/i18n/LanguageContext'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,13 +21,6 @@ import {
 import { describeError } from '@/lib/errors'
 import { useAction } from '@/lib/useAction'
 
-const SCOPE_SENTENCES: Record<string, string> = {
-  'boards:read': 'See the boards you can open and everything on them',
-  'boards:write':
-    'Create, change, move and delete elements on boards you may edit',
-  offline_access: 'Stay connected until you disconnect it',
-}
-
 type State =
   | { status: 'loading' }
   | { status: 'invalid' }
@@ -40,6 +34,12 @@ type State =
 export default function ConnectPage() {
   const { requestId = '' } = useParams()
   const account = useAccount()
+  const t = useT()
+  const scopeSentences: Record<string, string> = {
+    'boards:read': t.connect.read,
+    'boards:write': t.connect.write,
+    offline_access: t.connect.offline,
+  }
   const [state, setState] = useState<State>({ status: 'loading' })
   const { pending, error, run } = useAction()
 
@@ -73,7 +73,7 @@ export default function ConnectPage() {
         {state.status === 'loading' && (
           <CardContent>
             <p role="status" className="text-sm text-muted-foreground">
-              Loading…
+              {t.common.loading}
             </p>
           </CardContent>
         )}
@@ -81,15 +81,13 @@ export default function ConnectPage() {
           <>
             <CardHeader>
               <CardTitle>
-                <h1 className="text-xl">This request has expired</h1>
+                <h1 className="text-xl">{t.connect.expired}</h1>
               </CardTitle>
-              <CardDescription>
-                Start connecting again in the app that sent you here.
-              </CardDescription>
+              <CardDescription>{t.connect.expiredText}</CardDescription>
             </CardHeader>
             <CardContent>
               <Button asChild variant="outline">
-                <Link to="/">Go to your boards</Link>
+                <Link to="/">{t.join.goToBoards}</Link>
               </Button>
             </CardContent>
           </>
@@ -102,46 +100,45 @@ export default function ConnectPage() {
         {state.status === 'ready' && (
           <>
             <CardHeader>
-              <CardDescription>Connect an assistant</CardDescription>
+              <CardDescription>{t.connect.kicker}</CardDescription>
               <CardTitle>
                 <h1 className="text-xl">
-                  {state.request.clientName} wants to use your boards
+                  {t.connect.wants(state.request.clientName)}
                 </h1>
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4">
               <p className="text-sm">
                 {state.request.clientChecked
-                  ? `The name is confirmed by ${new URL(state.request.clientId).host}.`
-                  : 'The app gave this name itself; Boardcraft cannot confirm it.'}{' '}
-                After you agree, you return to{' '}
-                <strong>{state.request.returnsTo}</strong>.
+                  ? t.connect.checked(new URL(state.request.clientId).host)
+                  : t.connect.unchecked}{' '}
+                {t.connect.returnsTo} <strong>{state.request.returnsTo}</strong>
+                .
               </p>
               <div className="grid gap-1.5">
                 <p className="text-sm font-medium">
-                  As {account.name}, it may:
+                  {t.connect.mayAs(account.name)}
                 </p>
                 <ul className="list-disc pl-5 text-sm">
                   {state.request.scopes.map((scope) => (
-                    <li key={scope}>{SCOPE_SENTENCES[scope] ?? scope}</li>
+                    <li key={scope}>{scopeSentences[scope] ?? scope}</li>
                   ))}
                 </ul>
                 <p className="text-sm text-muted-foreground">
-                  It never gets more rights than you have on a board. You can
-                  disconnect it at any time in the settings.
+                  {t.connect.limits}
                 </p>
               </div>
               {error && <Alert variant="destructive">{error}</Alert>}
               <div className="flex gap-2">
                 <Button disabled={pending} onClick={() => decide(true)}>
-                  Allow
+                  {t.connect.allow}
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={pending}
                   onClick={() => decide(false)}
                 >
-                  Deny
+                  {t.connect.deny}
                 </Button>
               </div>
             </CardContent>

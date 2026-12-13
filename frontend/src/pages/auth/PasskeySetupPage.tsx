@@ -10,10 +10,12 @@ import { addPasskey, fetchPasskeyCreationOptions } from '@/lib/api'
 import { defaultPasskeyName } from '@/lib/passkeyName'
 import { createPasskey, passkeyCancelled } from '@/lib/passkeys'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 /** The offer right after registering: a passkey makes the next sign-in quicker. */
 export default function PasskeySetupPage() {
   const auth = useAuth()
+  const t = useT()
   const navigate = useNavigate()
   const requested = useRequestedAddress()
   const { pending, error, run } = useAction()
@@ -28,7 +30,7 @@ export default function PasskeySetupPage() {
       try {
         const options = await fetchPasskeyCreationOptions()
         const credential = await createPasskey(options)
-        await addPasskey(defaultPasskeyName(), credential)
+        await addPasskey(defaultPasskeyName(t), credential)
       } catch (failure) {
         if (passkeyCancelled(failure)) {
           return
@@ -42,21 +44,19 @@ export default function PasskeySetupPage() {
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-semibold tracking-tight">
-        Sign in faster next time
+        {t.auth.signInFaster}
       </h1>
       <p className="text-sm text-muted-foreground">
-        With a passkey you sign in with your fingerprint, your face or your
-        device's PIN instead of the password. You can also do this later in the
-        settings.
+        {t.auth.signInFasterExplained}
       </p>
       {error && <Alert variant="destructive">{error}</Alert>}
       <div className="grid gap-2">
         <Button onClick={setUp} disabled={pending}>
           <Icon path={mdiFingerprint} />
-          Set up a passkey
+          {t.auth.setUpPasskey}
         </Button>
         <Button variant="ghost" onClick={goOn} disabled={pending}>
-          Not now
+          {t.auth.notNow}
         </Button>
       </div>
     </div>

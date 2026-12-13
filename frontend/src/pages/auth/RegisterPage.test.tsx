@@ -65,6 +65,7 @@ describe('registration page', () => {
       email: ADA.email,
       name: ADA.name,
       password: 'correct horse battery',
+      language: 'en',
     })
   })
 
@@ -252,7 +253,7 @@ describe('registration with a passkey', () => {
     ).toBeInTheDocument()
     expect(
       server.requests('POST', '/api/auth/register/passkey/options')[0].body,
-    ).toEqual({ email: ADA.email, name: ADA.name })
+    ).toEqual({ email: ADA.email, name: ADA.name, language: 'en' })
     expect(passkeys.create).toHaveBeenCalledWith({ challenge: 'abc' })
     expect(
       server.requests('POST', '/api/auth/register/passkey')[0].body,

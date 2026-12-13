@@ -13,15 +13,17 @@ import {
 } from '@/lib/api'
 import { initials } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 import { PictureDialog } from './PictureDialog'
 import { SettingsSection } from './SettingsSection'
 
 export function ProfileSection() {
+  const t = useT()
   return (
     <SettingsSection
-      title="Profile"
-      description="Your picture and name as others see them, and the address you sign in with."
+      title={t.settings.profile.title}
+      description={t.settings.profile.description}
     >
       <div className="grid gap-6">
         <PictureForm />
@@ -37,6 +39,7 @@ function PictureForm() {
   const account = useAccount()
   const { pending, error, run } = useAction()
   const input = useRef<HTMLInputElement>(null)
+  const t = useT()
   const [file, setFile] = useState<File | null>(null)
   // The button that chose the file gets the focus back when the dialog closes.
   const [opener, setOpener] = useState<HTMLElement | null>(null)
@@ -63,7 +66,9 @@ function PictureForm() {
               input.current?.click()
             }}
           >
-            {account.picture ? 'Change picture' : 'Choose picture'}
+            {account.picture
+              ? t.settings.profile.changePicture
+              : t.settings.profile.choosePicture}
           </Button>
           {account.picture && (
             <Button
@@ -76,7 +81,7 @@ function PictureForm() {
                 )
               }
             >
-              Remove picture
+              {t.settings.profile.removePicture}
             </Button>
           )}
         </div>
@@ -94,7 +99,7 @@ function PictureForm() {
         />
       </div>
       <p className="text-sm text-muted-foreground">
-        Shown in place of your initials, for example on boards you are on.
+        {t.settings.profile.pictureHint}
       </p>
       {file && (
         <PictureDialog
@@ -115,6 +120,7 @@ function NameForm() {
   const account = useAccount()
   const { pending, error, run } = useAction()
   const [name, setName] = useState(account.name)
+  const t = useT()
   const [saved, setSaved] = useState(false)
 
   function submit(event: FormEvent) {
@@ -131,9 +137,9 @@ function NameForm() {
   return (
     <form onSubmit={submit} className="grid gap-3" noValidate>
       {error && <Alert variant="destructive">{error}</Alert>}
-      {saved && <Alert variant="success">Your name has been saved.</Alert>}
+      {saved && <Alert variant="success">{t.settings.profile.nameSaved}</Alert>}
       <Field
-        label="Name"
+        label={t.auth.name}
         name="name"
         autoComplete="name"
         required
@@ -147,7 +153,7 @@ function NameForm() {
         className="justify-self-start"
         disabled={pending || name.trim() === account.name}
       >
-        Save name
+        {t.settings.profile.saveName}
       </Button>
     </form>
   )
@@ -158,6 +164,7 @@ function EmailForm() {
   const account = useAccount()
   const { pending, error, run } = useAction()
   const [email, setEmail] = useState(account.email)
+  const t = useT()
   const [currentPassword, setCurrentPassword] = useState('')
   const [result, setResult] = useState<
     { kind: 'saved' } | { kind: 'sent'; to: string } | null
@@ -184,16 +191,17 @@ function EmailForm() {
     <form onSubmit={submit} className="grid gap-3" noValidate>
       {error && <Alert variant="destructive">{error}</Alert>}
       {result?.kind === 'saved' && (
-        <Alert variant="success">Your email address has been changed.</Alert>
+        <Alert variant="success">{t.settings.profile.emailChanged}</Alert>
       )}
       {result?.kind === 'sent' && (
         <Alert variant="success">
-          We sent a link to <strong className="break-all">{result.to}</strong>.
-          Your address changes when you open it.
+          {t.settings.profile.emailLinkSent[0]}
+          <strong className="break-all">{result.to}</strong>
+          {t.settings.profile.emailLinkSent[1]}
         </Alert>
       )}
       <Field
-        label="Email address"
+        label={t.auth.email}
         type="email"
         name="email"
         autoComplete="email"
@@ -203,12 +211,12 @@ function EmailForm() {
       />
       {account.hasPassword && (
         <Field
-          label="Current password"
+          label={t.settings.password.current}
           type="password"
           name="email-current-password"
           autoComplete="current-password"
           required
-          hint="Needed to change the email address."
+          hint={t.settings.profile.passwordNeeded}
           value={currentPassword}
           onChange={(event) => setCurrentPassword(event.target.value)}
         />
@@ -219,7 +227,7 @@ function EmailForm() {
         className="justify-self-start"
         disabled={pending || email.trim() === account.email}
       >
-        Change email address
+        {t.settings.profile.changeEmail}
       </Button>
     </form>
   )

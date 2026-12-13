@@ -8,6 +8,7 @@ import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ApiError, resetPassword } from '@/lib/api'
 import { describeError } from '@/lib/errors'
+import { useT } from '@/i18n/LanguageContext'
 
 type State =
   | { status: 'form'; error: string | null; pending: boolean }
@@ -17,6 +18,7 @@ type State =
 /** Where a link to reset the password leads: the person sets a new one. */
 export default function ResetPasswordPage() {
   const auth = useAuth()
+  const t = useT()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const [password, setPassword] = useState('')
@@ -46,26 +48,21 @@ export default function ResetPasswordPage() {
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-semibold tracking-tight">
-        Set a new password
+        {t.auth.setNewPassword}
       </h1>
       {state.status === 'invalid' && (
         <>
-          <Alert variant="destructive">
-            This link is not valid any more. A link works once and for a limited
-            time.
-          </Alert>
+          <Alert variant="destructive">{t.errors.invalidLinkLong}</Alert>
           <p className="text-sm text-muted-foreground">
-            <TextLink to="/forgot-password">Ask for a new link</TextLink>
+            <TextLink to="/forgot-password">{t.auth.askForNewLink}</TextLink>
           </p>
         </>
       )}
       {state.status === 'done' && (
         <>
-          <Alert variant="success">
-            Your password has been changed. Sign in with the new one.
-          </Alert>
+          <Alert variant="success">{t.auth.passwordChanged}</Alert>
           <p className="text-sm text-muted-foreground">
-            <TextLink to="/sign-in">Sign in</TextLink>
+            <TextLink to="/sign-in">{t.auth.signIn}</TextLink>
           </p>
         </>
       )}
@@ -74,18 +71,18 @@ export default function ResetPasswordPage() {
           {state.error && <Alert variant="destructive">{state.error}</Alert>}
           <form onSubmit={submit} className="grid gap-4" noValidate>
             <Field
-              label="New password"
+              label={t.auth.newPassword}
               type="password"
               name="password"
               autoComplete="new-password"
               required
               autoFocus
-              hint="At least 10 characters."
+              hint={t.auth.passwordHint}
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />
             <Button type="submit" disabled={state.pending}>
-              Set password
+              {t.auth.setPassword}
             </Button>
           </form>
         </>
