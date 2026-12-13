@@ -164,6 +164,14 @@ export function useBoardKeys(store: BoardStore) {
         showEverything(store)
         return
       }
+      // Shift+P points everybody on the board to the selection; plain P is the pen.
+      if (event.code === 'KeyP' && event.shiftKey) {
+        if (store.selection.length > 0) {
+          event.preventDefault()
+          store.highlight(store.selection)
+        }
+        return
+      }
       if (key in TOOL_KEYS) {
         // The tool may open a field that takes the focus; the letter is not meant for it.
         event.preventDefault()

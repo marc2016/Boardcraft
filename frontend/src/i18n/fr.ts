@@ -1295,6 +1295,23 @@ export const messages: Messages = {
       moreEmoji: 'Plus d’emoji…',
       reactWith: 'Réagir avec un emoji',
       editText: 'Modifier le texte',
+      mark: 'Marque',
+      marks: 'Marques',
+      moreMarks: 'Plus d’emoji et d’icônes…',
+      removeMark: 'Retirer la marque',
+      markWith: 'Marquer avec un emoji ou une icône',
+      markNames: {
+        plus: 'Plus',
+        minus: 'Moins',
+        thumbsUp: 'Pouce levé',
+        thumbsDown: 'Pouce baissé',
+        check: 'Coche',
+        cross: 'Croix',
+        question: 'Point d’interrogation',
+        star: 'Étoile',
+        warning: 'Attention',
+        idea: 'Idée',
+      },
     },
     island: {
       boardMenu: ', menu du tableau',
@@ -1496,6 +1513,7 @@ export const messages: Messages = {
       results: 'Résultats',
       recent: 'Récents',
       reactHint: 'Choisis un emoji pour réagir.',
+      markHint: 'Choisis un emoji ou une icône pour le sujet.',
       emojiHint: 'Choisis un emoji, puis clique sur le tableau.',
       iconHint: 'Choisis une icône, puis clique sur le tableau.',
       place: (emoji) => `Clique sur le tableau pour placer ${emoji}.`,
@@ -1629,6 +1647,16 @@ export const messages: Messages = {
       seconds: (n) =>
         plural('fr', n, { one: '1 seconde', other: '# secondes' }),
     },
+  },
+  highlight: {
+    menu: 'Montrer à tout le monde',
+    sent: 'Montré à tout le monde sur le tableau',
+    title: (name) => `${name} veut te montrer quelque chose`,
+    count: (count) =>
+      plural('fr', count, { one: '# élément', other: '# éléments' }),
+    jump: 'Y aller',
+    dismiss: 'Ignorer',
+    you: 'Toi',
   },
   chat: {
     button: 'Chat',

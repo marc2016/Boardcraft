@@ -549,7 +549,8 @@ public final class ElementCheck {
 
     /**
      * A topic of a mind map: its box, its text, the side and order among its
-     * siblings, whether its branch is folded, an optional colour and the topic it
+     * siblings, whether its branch is folded, an optional colour, an optional
+     * mark (an emoji or an icon of the sets, never both) and the topic it
      * hangs from. Whether that topic exists is not checked, as for the ends of
      * lines: a deletion and a new topic can cross, and a topic without its topic
      * above is shown as a centre.
@@ -568,6 +569,27 @@ public final class ElementCheck {
         JsonNode parent = data.get("parent");
         if (parent != null && !parent.isNull()) {
             clean.put("parent", id(parent).toString());
+        }
+        JsonNode emoji = data.get("emoji");
+        JsonNode icon = data.get("icon");
+        boolean hasEmoji = emoji != null && !emoji.isNull();
+        boolean hasIcon = icon != null && !icon.isNull();
+        if (hasEmoji && hasIcon) {
+            throw invalid();
+        }
+        if (hasEmoji) {
+            String value = string(emoji, EmojiSet.MAX_LENGTH);
+            if (!EmojiSet.contains(value)) {
+                throw invalid();
+            }
+            clean.put("emoji", value);
+        }
+        if (hasIcon) {
+            String value = string(icon, IconNames.MAX_LENGTH);
+            if (!IconNames.contains(value)) {
+                throw invalid();
+            }
+            clean.put("icon", value);
         }
         return clean;
     }

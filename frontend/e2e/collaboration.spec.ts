@@ -629,8 +629,10 @@ test.describe('two people on one board', () => {
     // Side by side, not on top of each other.
     const lanes = await other
       .locator('[data-live-reaction]')
-      .evaluateAll((all) => all.map((one) => (one as HTMLElement).style.right))
+      .evaluateAll((all) => all.map((one) => (one as HTMLElement).style.left))
     expect(new Set(lanes).size).toBe(2)
+    // One stands in the middle lane, centred on the middle of the screen.
+    expect(lanes).toContain('-32px')
 
     // Gone after a few seconds, and nothing was put on the board.
     await expect(theirs).toHaveCount(0, { timeout: 6000 })
@@ -639,6 +641,89 @@ test.describe('two people on one board', () => {
       history(page).getByRole('button', { name: 'Undo' }),
     ).toBeDisabled()
   })
+})
+
+test('a highlight glows for everybody, and whoever does not see it can jump there or dismiss it (#242)', async ({
+  page,
+  other,
+  boardServer,
+}) => {
+  boardServer.has(
+    BOARD,
+    note('n1', { x: 0, y: 0, text: 'Here' }),
+    note('n2', { x: 3000, y: 2000, text: 'Over there' }),
+  )
+  boardServer.setRole(BOARD, grace.id, 'viewer')
+  await openBoard(page, BOARD)
+  await openBoard(other, BOARD)
+  await expect(people(page).getByRole('listitem')).toHaveCount(2)
+  const notice = (on: Page) => on.locator('[data-highlight-notice]')
+  const glows = (on: Page) => on.locator('[data-highlight-glow]')
+  const inViewport = async (on: Page, id: string) => {
+    const box = await boxOf(element(on, id))
+    return (
+      box.x >= 0 &&
+      box.y >= 0 &&
+      box.x + box.width <= 1440 &&
+      box.y + box.height <= 900
+    )
+  }
+
+  // Grace zooms in to 100 %, where the far note is out of view.
+  await history(other).getByRole('button', { name: 'Back to 100 %' }).click()
+  await expect.poll(() => inViewport(other, 'n2')).toBe(false)
+
+  // Ada points everybody to the far note with Shift+P.
+  await element(page, 'n2').click()
+  await page.keyboard.press('Shift+P')
+  await expect(glows(page)).toContainText('You')
+  await expect(notice(page)).toHaveCount(0)
+
+  // Grace gets a notice near the bottom, not at the top edge.
+  await expect(notice(other)).toContainText(
+    'Ada Lovelace wants to show you something',
+  )
+  await expect(notice(other)).toContainText('Sticky note')
+  await expect(notice(other)).toHaveAttribute('role', 'status')
+  const placed = await boxOf(notice(other))
+  expect(placed.y).toBeGreaterThan(450)
+  await expect(glows(other)).toHaveAttribute('data-highlight-ids', 'n2')
+
+  // Jumping there brings the note into view and lets it glow again.
+  await notice(other).getByRole('button', { name: 'Jump there' }).click()
+  await expect(notice(other)).toHaveCount(0)
+  await expect.poll(() => inViewport(other, 'n2')).toBe(true)
+  await expect(glows(other).last()).toContainText('Ada Lovelace')
+
+  // A highlight of the note Grace no longer sees: she dismisses it and stays where she is.
+  await element(page, 'n1').click()
+  await page.keyboard.press('Shift+P')
+  await expect(notice(other)).toBeVisible()
+  // Once the glide has ended.
+  let before = await boxOf(element(other, 'n2'))
+  await expect
+    .poll(async () => {
+      const last = before
+      await other.waitForTimeout(100)
+      before = await boxOf(element(other, 'n2'))
+      return before.x === last.x && before.y === last.y
+    })
+    .toBe(true)
+  await notice(other).getByRole('button', { name: 'Dismiss' }).click()
+  await expect(notice(other)).toHaveCount(0)
+  expect(await boxOf(element(other, 'n2'))).toEqual(before)
+
+  // A viewer may highlight too, from the menu; Ada sees the note already, so it only glows.
+  await element(other, 'n2').click({ button: 'right' })
+  await other.getByRole('menuitem', { name: 'Show to everyone' }).click()
+  await expect(glows(page).last()).toContainText('Grace Hopper')
+  await expect(notice(page)).toHaveCount(0)
+
+  // Nothing was put on the board, and the glow leaves again.
+  await expect(glows(page)).toHaveCount(0, { timeout: 6000 })
+  await expect(
+    history(page).getByRole('button', { name: 'Undo' }),
+  ).toBeDisabled()
 })
 
 function xy(point: { x: number; y: number }): [number, number] {

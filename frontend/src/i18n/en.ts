@@ -1274,6 +1274,23 @@ export const en = {
       moreEmoji: 'More emoji…',
       reactWith: 'React with an emoji',
       editText: 'Edit text',
+      mark: 'Mark',
+      marks: 'Marks',
+      moreMarks: 'More emoji and icons…',
+      removeMark: 'Remove mark',
+      markWith: 'Mark with an emoji or an icon',
+      markNames: {
+        plus: 'Plus',
+        minus: 'Minus',
+        thumbsUp: 'Thumbs up',
+        thumbsDown: 'Thumbs down',
+        check: 'Check mark',
+        cross: 'Cross',
+        question: 'Question mark',
+        star: 'Star',
+        warning: 'Warning',
+        idea: 'Idea',
+      },
     },
     island: {
       boardMenu: ', board menu',
@@ -1474,6 +1491,7 @@ export const en = {
       results: 'Results',
       recent: 'Recent',
       reactHint: 'Choose an emoji to react with.',
+      markHint: 'Choose an emoji or an icon for the topic.',
       emojiHint: 'Choose an emoji, then click on the board.',
       iconHint: 'Choose an icon, then click on the board.',
       place: (emoji: string) => `Click on the board to place ${emoji}.`,
@@ -1610,6 +1628,16 @@ export const en = {
       seconds: (n: number) =>
         plural('en', n, { one: '1 second', other: '# seconds' }),
     },
+  },
+  highlight: {
+    menu: 'Show to everyone',
+    sent: 'Shown to everyone on the board',
+    title: (name: string) => `${name} wants to show you something`,
+    count: (count: number) =>
+      plural('en', count, { one: '1 element', other: '# elements' }),
+    jump: 'Jump there',
+    dismiss: 'Dismiss',
+    you: 'You',
   },
   chat: {
     button: 'Chat',

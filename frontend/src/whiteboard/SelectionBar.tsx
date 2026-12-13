@@ -9,6 +9,7 @@ import {
   mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
+  mdiBullseyeArrow,
   mdiContentDuplicate,
   mdiEmoticonHappyOutline,
   mdiEyeOffOutline,
@@ -24,6 +25,8 @@ import {
   mdiSelectionMultiple,
   mdiTagTextOutline,
   mdiTextBoxEditOutline,
+  mdiThumbsUpDownOutline,
+  mdiCloseCircleOutline,
   mdiTrashCanOutline,
 } from '@mdi/js'
 
@@ -70,6 +73,7 @@ import { dockableSelection } from './docking'
 import { boundsOf, union } from './geometry'
 import { IconButton, Island, IslandDivider } from './Island'
 import { HeadPicker, LinePicker } from './LineOptions'
+import { markTopics, selectedTopics } from './mindmapActions'
 import { selectedLot } from './parking'
 import { toggleReaction } from './reactions'
 import { canComment } from './comments'
@@ -123,6 +127,7 @@ function CommentsButton({
 }
 
 const ReactionPicker = lazy(() => import('./ReactionPicker'))
+const TopicMarkPicker = lazy(() => import('./TopicMarkPicker'))
 
 /**
  * The bar next to the selection with what can be done to it. It lies above the
@@ -142,9 +147,8 @@ export function SelectionBar() {
     selected.length === 1 && canComment(selected[0]) && !store.isGuest
       ? selected[0]
       : null
-  // Viewers get the bar only to react to a single note or comment on a single element.
-  const shown =
-    (store.canEdit ? selected.length > 0 : commentable !== null) && !store.busy
+  // Viewers get the bar only to react, comment, or show the selection to everyone.
+  const shown = selected.length > 0 && !store.busy
 
   // The bar is as wide as its buttons, which depend on what is selected.
   const kinds = [...new Set(selected.map((element) => element.type))]
@@ -196,6 +200,12 @@ export function SelectionBar() {
         {commentable !== null && (
           <CommentsButton store={store} element={commentable.id} />
         )}
+        <IconButton
+          icon={mdiBullseyeArrow}
+          name={t.highlight.menu}
+          shortcut="Shift+P"
+          onClick={() => store.highlight(store.selection)}
+        />
       </Island>
     )
   }
@@ -348,6 +358,9 @@ export function SelectionBar() {
             onClick={() => defaultNoteSize(store)}
           />
         )}
+      {open.length > 0 && selectedTopics(store).length > 0 && (
+        <MarkMenu store={store} />
+      )}
       {note !== null && <ReactMenu store={store} note={note.id} />}
       {commentable !== null && (
         <CommentsButton store={store} element={commentable.id} />
@@ -505,6 +518,119 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
           <ReactionPicker
             onReact={(emoji) => {
               store.react(note, reactionFor(emoji), true)
+              setPicking(false)
+            }}
+            onClose={() => setPicking(false)}
+          />
+        </Suspense>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/** The quick marks for topics, for pros and cons and the like: fully qualified emoji of the set. */
+const QUICK_MARKS = [
+  ['plus', '➕'],
+  ['minus', '➖'],
+  ['thumbsUp', '👍'],
+  ['thumbsDown', '👎'],
+  ['check', '✅'],
+  ['cross', '❌'],
+  ['question', '❓'],
+  ['star', '⭐'],
+  ['warning', '⚠️'],
+  ['idea', '💡'],
+] as const
+
+/**
+ * "Mark": the quick marks for the selected topics, "More emoji and icons…",
+ * which opens the picker, and "Remove mark" when a topic has one.
+ */
+function MarkMenu({ store }: { store: BoardStore }) {
+  const t = useT()
+  const [picking, setPicking] = useState(false)
+  // The picker opens once the menu has closed, so that closing does not close it again.
+  const pickNext = useRef(false)
+  const topics = selectedTopics(store)
+  const marked = topics.some(
+    (topic) => topic.data.emoji !== undefined || topic.data.icon !== undefined,
+  )
+  const every = (emoji: string) =>
+    topics.every((topic) => topic.data.emoji === emoji)
+  return (
+    <Popover open={picking} onOpenChange={setPicking}>
+      <DropdownMenu>
+        <PopoverAnchor asChild>
+          <DropdownMenuTrigger asChild>
+            <IconButton icon={mdiThumbsUpDownOutline} name={t.board.bar.mark} />
+          </DropdownMenuTrigger>
+        </PopoverAnchor>
+        <DropdownMenuContent
+          align="start"
+          className="flex w-[12.5rem] min-w-0 flex-wrap gap-0.5 p-1"
+          aria-label={t.board.bar.marks}
+          data-slot="mark-menu"
+          onCloseAutoFocus={(event) => {
+            if (pickNext.current) {
+              pickNext.current = false
+              event.preventDefault()
+              setPicking(true)
+            }
+          }}
+        >
+          {QUICK_MARKS.map(([name, emoji]) => (
+            <DropdownMenuItem
+              key={name}
+              aria-label={t.board.bar.markNames[name]}
+              title={t.board.bar.markNames[name]}
+              data-mark={emoji}
+              data-given={every(emoji) || undefined}
+              className="size-9 justify-center p-0 data-given:bg-accent"
+              onSelect={() => markTopics(store, { emoji })}
+            >
+              <EmojiImage emoji={emoji} className="size-5" />
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem
+            aria-label={t.board.bar.moreMarks}
+            title={t.board.bar.moreMarks}
+            className="size-9 justify-center p-0"
+            onSelect={() => {
+              pickNext.current = true
+            }}
+          >
+            <Icon path={mdiPlus} className="size-5" />
+          </DropdownMenuItem>
+          {marked && (
+            <DropdownMenuItem
+              aria-label={t.board.bar.removeMark}
+              title={t.board.bar.removeMark}
+              className="size-9 justify-center p-0"
+              onSelect={() => markTopics(store, null)}
+            >
+              <Icon path={mdiCloseCircleOutline} className="size-5" />
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <PopoverContent
+        align="start"
+        aria-label={t.board.bar.markWith}
+        data-slot="mark-picker"
+        className="w-[17.5rem] max-w-[calc(100vw-1.5rem)]"
+        // The search field takes the focus itself.
+        onOpenAutoFocus={(event) => event.preventDefault()}
+      >
+        <Suspense
+          fallback={
+            <p className="px-1 py-1.5 text-sm text-muted-foreground">
+              {t.common.loading}
+            </p>
+          }
+        >
+          <TopicMarkPicker
+            onMark={(mark) => {
+              markTopics(store, mark)
               setPicking(false)
             }}
             onClose={() => setPicking(false)}

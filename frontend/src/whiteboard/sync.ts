@@ -174,6 +174,7 @@ type ServerMessage =
   | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
   | { type: 'followed'; by: string; on: boolean }
   | { type: 'live'; by: string; emoji: string }
+  | { type: 'highlight'; by: string; ids: string[] }
   | { type: 'chat'; by: string; seq?: number; messages: ChatMessage[] }
   | { type: 'unchatted'; by: string; seq?: number; id: string }
   | {
@@ -721,6 +722,10 @@ export class BoardSync implements ChangeListener {
     this.sendNow({ type: 'live', emoji })
   }
 
+  highlight(ids: readonly string[]) {
+    this.sendNow({ type: 'highlight', ids })
+  }
+
   private sendCursor() {
     clearTimeout(this.cursorTimer)
     this.cursorTimer = undefined
@@ -1253,6 +1258,9 @@ export class BoardSync implements ChangeListener {
         break
       case 'live':
         store.liveArrived(message.by, message.emoji)
+        break
+      case 'highlight':
+        store.highlightArrived(message.by, message.ids)
         break
       case 'chat':
         if (message.seq !== undefined && message.by === store.me?.id) {

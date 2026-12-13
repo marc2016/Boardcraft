@@ -14,6 +14,7 @@ import {
   hiddenIds,
   layoutOf,
   mapOf,
+  markSpace,
   orderAfter,
   orderAt,
   sideForNewMain,
@@ -432,5 +433,19 @@ describe('the size of a topic', () => {
     expect(topicSize({ text: 'Trip' }).h).toBeGreaterThan(
       topicSize({ parent: 'c', text: 'Trip' }).h,
     )
+  })
+})
+
+describe('the size of a marked topic', () => {
+  it('makes room for the mark before the text, up to the same largest width', () => {
+    const plain = topicSize({ parent: 'c', text: 'Cheap' })
+    const marked = topicSize({ parent: 'c', text: 'Cheap', emoji: '👍' })
+    expect(marked.w).toBeGreaterThan(plain.w)
+    expect(marked.h).toBe(plain.h)
+    const long = 'A very long topic that wraps over several lines of text'
+    expect(topicSize({ parent: 'c', text: long, icon: 'star' }).w).toBe(
+      topicSize({ parent: 'c', text: long }).w,
+    )
+    expect(markSpace({ parent: 'c' })).toBe(0)
   })
 })

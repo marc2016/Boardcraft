@@ -32,6 +32,13 @@ import {
   type LiveReaction,
 } from './liveReactions'
 import {
+  GLIDE_DURATION,
+  HIGHLIGHT_MOST,
+  glideStep,
+  type Glow,
+  type HighlightNotice,
+} from './highlights'
+import {
   DEFAULT_NOTE_SIZE,
   inOrder,
   isQuickReaction,
@@ -227,6 +234,8 @@ export interface ChangeListener {
   follows?(id: string, on: boolean): void
   /** The person sent a live reaction to everybody on the board. */
   live?(emoji: LiveEmoji): void
+  /** The person pointed everybody on the board to these elements. */
+  highlight?(ids: readonly string[]): void
   /** The person opened the chat. */
   chatOpened?(): void
 }
@@ -371,6 +380,13 @@ export class BoardStore {
   /** The live reactions shown now, the oldest first. */
   liveReactions: readonly LiveReaction[] = []
   private liveKey = 0
+  /** The elements glowing now, the oldest first. */
+  glows: readonly Glow[] = []
+  /** The newest highlight of someone else that was not answered yet, or null. */
+  highlightNotice: HighlightNotice | null = null
+  private highlightKey = 0
+  private glideFrame: number | null = null
+  private gliding = false
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
@@ -1738,6 +1754,10 @@ export class BoardStore {
   }
 
   setView(view: View, { followed = false }: { followed?: boolean } = {}) {
+    // Any other move of the view ends a glide.
+    if (!this.gliding) {
+      this.stopGlide()
+    }
     // Moving the view oneself ends following someone else's.
     if (!followed && this.following !== null) {
       this.stopFollowing()
@@ -1815,6 +1835,125 @@ export class BoardStore {
       return
     }
     this.showLive(emoji, person, false)
+  }
+
+  /** Points everybody on the board to these elements; they glow here at once. */
+  highlight(ids: readonly string[]) {
+    const present = [...new Set(ids)]
+      .filter((id) => this.get(id) !== undefined)
+      .slice(0, HIGHLIGHT_MOST)
+    if (present.length === 0 || this.me === null) {
+      return
+    }
+    this.listener?.highlight?.(present)
+    this.glow(present, this.me, true)
+    this.announce(currentMessages().highlight.sent)
+  }
+
+  /** Someone else pointed everybody to elements. */
+  highlightArrived(id: string, ids: unknown) {
+    const person = this.people.find((other) => other.id === id)
+    if (person === undefined || !Array.isArray(ids)) {
+      return
+    }
+    const present = ids.filter(
+      (one): one is string =>
+        typeof one === 'string' && this.get(one) !== undefined,
+    )
+    if (present.length === 0) {
+      return
+    }
+    this.glow(present, person, false)
+    this.highlightNotice = {
+      key: ++this.highlightKey,
+      ids: present,
+      name: person.name,
+      color: person.color,
+    }
+    this.notify()
+  }
+
+  /** Elements have glowed long enough. */
+  glowDone(key: number) {
+    if (this.glows.some((glow) => glow.key === key)) {
+      this.glows = this.glows.filter((glow) => glow.key !== key)
+      this.notify()
+    }
+  }
+
+  /** Closes the notice of a highlight, if it is still the one shown. */
+  dismissHighlight(key: number) {
+    if (this.highlightNotice?.key === key) {
+      this.highlightNotice = null
+      this.notify()
+    }
+  }
+
+  /**
+   * Moves the view to the elements of the notice, gliding for `duration`
+   * milliseconds, and lets them glow again. Ends following someone.
+   */
+  jumpToHighlight(key: number, target: View, duration = GLIDE_DURATION) {
+    const notice = this.highlightNotice
+    if (notice === null || notice.key !== key) {
+      return
+    }
+    this.highlightNotice = null
+    this.stopFollowing()
+    this.glideTo(target, duration)
+    const present = notice.ids.filter((id) => this.get(id) !== undefined)
+    if (present.length > 0) {
+      this.glow(present, { name: notice.name, color: notice.color }, false)
+    }
+    this.notify()
+  }
+
+  /** Moves the view to `target`, gliding for `duration` milliseconds; at once without one. */
+  glideTo(target: View, duration = GLIDE_DURATION) {
+    this.stopGlide()
+    if (duration <= 0 || typeof requestAnimationFrame !== 'function') {
+      this.setView(target)
+      return
+    }
+    const from = { ...this.view }
+    let start: number | null = null
+    const step = (now: number) => {
+      start ??= now
+      const t = (now - start) / duration
+      this.gliding = true
+      try {
+        this.setView(glideStep(from, target, t))
+      } finally {
+        this.gliding = false
+      }
+      this.glideFrame = t < 1 ? requestAnimationFrame(step) : null
+    }
+    this.glideFrame = requestAnimationFrame(step)
+  }
+
+  private stopGlide() {
+    if (this.glideFrame !== null) {
+      cancelAnimationFrame(this.glideFrame)
+      this.glideFrame = null
+    }
+  }
+
+  private glow(
+    ids: readonly string[],
+    person: { name: string; color: number },
+    mine: boolean,
+  ) {
+    this.glows = [
+      ...this.glows,
+      {
+        key: ++this.highlightKey,
+        ids,
+        name: mine ? '' : person.name,
+        color: person.color,
+        mine,
+      },
+    ]
+    this.notify()
   }
 
   /** A live reaction has been shown long enough. */

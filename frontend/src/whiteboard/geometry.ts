@@ -21,7 +21,7 @@ import {
   type Side,
 } from './model'
 import { getStroke } from 'perfect-freehand'
-import { topicFontSize, topicPadding } from './mindmap'
+import { markSpace, topicFontSize, topicPadding } from './mindmap'
 import { linesHeight, textWidth, wrapText } from './text'
 import { INBOX_MIN } from './inbox'
 import { todoLayout } from './todo'
@@ -77,10 +77,11 @@ function textArea(element: TextBoxElement): Box {
   const { h } = element.data
   if (element.type === 'topic') {
     const padding = topicPadding(element.data)
+    const mark = markSpace(element.data)
     return {
-      x: x + padding.x,
+      x: x + padding.x + mark,
       y: y + padding.y,
-      w: Math.max(w - 2 * padding.x, ELEMENT_FONT_SIZE),
+      w: Math.max(w - 2 * padding.x - mark, ELEMENT_FONT_SIZE),
       h: Math.max(h - 2 * padding.y, 0),
     }
   }

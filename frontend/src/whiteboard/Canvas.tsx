@@ -1291,11 +1291,7 @@ export function Canvas() {
       return
     }
     // What the keyboard sends comes with the left button and without Ctrl, at no point of its own.
-    if (
-      !store.canEdit ||
-      store.tool !== 'select' ||
-      (event.button === 0 && !event.ctrlKey)
-    ) {
+    if (store.tool !== 'select' || (event.button === 0 && !event.ctrlKey)) {
       return
     }
     const current = gesture.current
@@ -1321,6 +1317,7 @@ export function Canvas() {
     if (!store.selection.includes(hit.id)) {
       store.select(pickFor(store, hit.id, false))
     }
+    // A viewer's menu offers only what changes nothing, such as showing the selection to everyone.
     store.openMenu({ x: event.clientX, y: event.clientY })
   }
 

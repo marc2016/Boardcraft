@@ -645,7 +645,7 @@
   }
 }
 
-/* Live reactions rise along the right edge and fade out; with reduced motion they only fade. */
+/* Live reactions rise through the middle of the screen and fade out; with reduced motion they only fade. */
 @keyframes live-rise {
   0% {
     opacity: 0;
@@ -680,5 +680,76 @@
 
   @media (prefers-reduced-motion: reduce) {
     animation-name: live-fade;
+  }
+}
+
+/* Highlighted elements: a ring that pulses three times; with reduced motion it stays and fades. */
+@keyframes highlight-pulse {
+  0%,
+  33%,
+  66% {
+    box-shadow:
+      0 0 0 0 color-mix(in srgb, var(--highlight-colour) 45%, transparent),
+      0 0 18px color-mix(in srgb, var(--highlight-colour) 40%, transparent);
+  }
+  16%,
+  50%,
+  83% {
+    box-shadow:
+      0 0 0 10px color-mix(in srgb, var(--highlight-colour) 0%, transparent),
+      0 0 26px color-mix(in srgb, var(--highlight-colour) 55%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+    opacity: 0;
+  }
+}
+
+@keyframes highlight-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+[data-highlight-glow] {
+  animation: highlight-pulse var(--highlight-duration, 3000ms) ease-in-out
+    forwards;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: highlight-fade;
+    animation-timing-function: linear;
+  }
+}
+
+/* The notice of a highlight slides up from below; with reduced motion it only fades in. */
+@keyframes highlight-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes highlight-notice-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+[data-highlight-notice] {
+  animation: highlight-notice-in 200ms ease-out;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation-name: highlight-notice-fade;
   }
 }

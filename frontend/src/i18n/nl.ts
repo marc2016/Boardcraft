@@ -1289,6 +1289,23 @@ export const messages: Messages = {
       moreEmoji: 'Meer emoji…',
       reactWith: 'Reageren met een emoji',
       editText: 'Tekst bewerken',
+      mark: 'Markering',
+      marks: 'Markeringen',
+      moreMarks: 'Meer emoji en iconen…',
+      removeMark: 'Markering weghalen',
+      markWith: 'Markeren met een emoji of icoon',
+      markNames: {
+        plus: 'Plus',
+        minus: 'Min',
+        thumbsUp: 'Duim omhoog',
+        thumbsDown: 'Duim omlaag',
+        check: 'Vinkje',
+        cross: 'Kruis',
+        question: 'Vraagteken',
+        star: 'Ster',
+        warning: 'Waarschuwing',
+        idea: 'Idee',
+      },
     },
     island: {
       boardMenu: ', bordmenu',
@@ -1488,6 +1505,7 @@ export const messages: Messages = {
       results: 'Resultaten',
       recent: 'Recent',
       reactHint: 'Kies een emoji om mee te reageren.',
+      markHint: 'Kies een emoji of een icoon voor het onderwerp.',
       emojiHint: 'Kies een emoji en klik dan op het bord.',
       iconHint: 'Kies een pictogram en klik dan op het bord.',
       place: (emoji) => `Klik op het bord om ${emoji} te plaatsen.`,
@@ -1624,6 +1642,16 @@ export const messages: Messages = {
       seconds: (n) =>
         plural('nl', n, { one: '1 seconde', other: '# seconden' }),
     },
+  },
+  highlight: {
+    menu: 'Aan iedereen laten zien',
+    sent: 'Aan iedereen op het bord laten zien',
+    title: (name) => `${name} wil je iets laten zien`,
+    count: (count) =>
+      plural('nl', count, { one: '1 element', other: '# elementen' }),
+    jump: 'Ernaartoe',
+    dismiss: 'Sluiten',
+    you: 'Jij',
   },
   chat: {
     button: 'Chat',
