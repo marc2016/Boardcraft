@@ -649,6 +649,100 @@ export const messages: Messages = {
       'El tablero y todo lo que contiene desaparecen para todos sus miembros. No se puede deshacer.',
   },
   boards: {
+    menu: {
+      rename: 'Cambiar nombre',
+      duplicate: 'Duplicar',
+      move: 'Mover a carpeta',
+      settings: 'Ajustes',
+      publish: 'Publicar como plantilla',
+      updateTemplate: 'Actualizar plantilla',
+      delete: 'Eliminar',
+      leave: 'Salir del tablero',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('es', folders, { one: '1 carpeta, ', other: '# carpetas, ' })
+          : '') +
+        plural('es', boards, { one: '1 tablero', other: '# tableros' }),
+      sharedBy: (name) => `Compartida por ${name}`,
+      sharedWith: (count) =>
+        plural('es', count, {
+          one: 'Compartida con 1 persona',
+          other: 'Compartida con # personas',
+        }),
+      menu: (name) => `Menú de la carpeta ${name}`,
+      leave: 'Salir de la carpeta',
+      share: 'Compartir…',
+    },
+    settings: {
+      title: 'Ajustes del tablero',
+      people: 'Personas con acceso',
+      you: '(tú)',
+      throughFolder: (role, folder) =>
+        `${role}, a través de la carpeta ${folder}`,
+      makeOwner: 'Hacer propietario',
+      makeOwnerNamed: (name) => `Hacer propietario a ${name}`,
+      transferQuestion: (name) => `¿Hacer propietario a ${name}?`,
+      transferExplained: (name, board) =>
+        `¿Hacer a ${name} propietario de «${board}»? ${name} podrá hacerlo todo, incluso eliminar el tablero. Tú pasas a ser editor y ya no puedes gestionar quién tiene acceso.`,
+      roleOf: (name) => `Rol de ${name}`,
+      removeNamed: (name) => `Quitar a ${name}`,
+      addPerson: 'Añadir una persona',
+      addPlaceholder: (letters) =>
+        `Correo electrónico, o ${letters}+ letras de un nombre`,
+      matching: 'Personas que coinciden',
+      alreadyMember: 'Ya es miembro',
+      newRole: 'Rol del nuevo miembro',
+      add: 'Añadir',
+      invites: {
+        title: 'Enlaces de invitación',
+        explained:
+          'Quien abre un enlace inicia sesión y puede unirse al tablero con el rol del enlace. Revocar un enlace impide que se una nadie más; quien ya se unió se queda hasta que lo quites.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Enlace para editores' : 'Enlace para lectores',
+        created: (date) => `Creado ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Enlace de invitación para editores'
+            : 'Enlace de invitación para lectores',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Revocar el enlace para editores'
+            : 'Revocar el enlace para lectores',
+        create: (role) =>
+          role === 'editor'
+            ? 'Crear enlace para editores'
+            : 'Crear enlace para lectores',
+      },
+      history: {
+        title: 'Historial',
+        on: 'Este tablero guarda un historial de sus cambios durante 90 días.',
+        off: 'El propietario desactivó el historial de este tablero.',
+        keep: 'Guardar historial',
+        hint: 'Los miembros pueden reproducir los cambios de los últimos 90 días y restaurar un estado anterior. Desactivado, no se graba nada y el historial se oculta, pero no se borra.',
+      },
+      details: {
+        title: 'Detalles',
+        created: 'Creado',
+        lastWorked: 'Última edición',
+        lastOpened: 'Última apertura',
+        notOpened: 'Aún no se ha abierto',
+        atBy: (at, name) => `${at} por ${name}`,
+      },
+      deleteExplained:
+        'El tablero va a tu papelera y desaparece para todos sus miembros. Puedes restaurarlo desde allí durante 30 días.',
+      leaveExplained:
+        'El tablero desaparece de tu vista general. Necesitas una nueva invitación para volver.',
+      toTrash: 'Mover a la papelera',
+      leave: 'Salir',
+      deleteBoard: 'Eliminar tablero',
+    },
+    share: {
+      title: (name) => `Compartir «${name}»`,
+      explained:
+        'Las personas que añadas aquí pasan a ser miembros de cada tablero tuyo en esta carpeta y en las carpetas que contiene, también de los tableros que pongas después. Los tableros que saques de la carpeta dejan de estar compartidos con ellas.',
+    },
     edited: (date) => `Editado ${date}`,
     name: 'Nombre',
     move: {
@@ -661,5 +755,59 @@ export const messages: Messages = {
         'Aún no tienes carpetas. Crea una con «Nueva carpeta» en la vista general.',
       submit: 'Mover',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Todos los tableros',
+      recent: 'Recientes',
+      shared: 'Compartidos conmigo',
+    },
+    empty: {
+      all: 'Aún no hay tableros aquí.',
+      folder: 'Esta carpeta está vacía.',
+      recent: 'Aún no has abierto ningún tablero.',
+      shared: 'Nadie ha compartido todavía un tablero contigo.',
+    },
+    folderNotFound: 'Carpeta no encontrada',
+    backToAll: 'Volver a todos los tableros',
+    path: 'Ruta',
+    search: 'Buscar tableros',
+    importBoard: 'Importar tablero',
+    newFolder: 'Nueva carpeta',
+    newBoard: 'Nuevo tablero',
+    loading: 'Cargando tableros…',
+    imported: (name, skipped) =>
+      `«${name}» se importó. ${plural('es', skipped, {
+        one: '1 elemento se dejó',
+        other: '# elementos se dejaron',
+      })} fuera porque esta versión de Boardcraft no los conoce.`,
+    openBoard: 'Abrir el tablero',
+    folders: 'Carpetas',
+    boards: 'Tableros',
+    noMatch: (query) => `Ningún tablero coincide con «${query}».`,
+    noneTitle: 'Aún no hay tableros',
+    noneExplained:
+      'Un tablero es un lienzo compartido para notas, formas y flechas. Crea el primero o pide a alguien un enlace de invitación.',
+    createBoard: 'Crear un tablero',
+    untitled: 'Tablero sin título',
+    fromTemplate: 'Empezar con una plantilla',
+    createFolder: 'Crear carpeta',
+    renameBoard: 'Cambiar el nombre del tablero',
+    publishExplained:
+      'Cualquiera en esta instancia puede empezar un tablero con la plantilla. Muestra el tablero tal como está ahora; los cambios posteriores solo llegan cuando la actualizas.',
+    publish: 'Publicar',
+    updateTitle: (name) => `¿Actualizar la plantilla de «${name}»?`,
+    updateExplained:
+      'La plantilla mostrará el tablero tal como está ahora. Su nombre, descripción y valoraciones se mantienen. Los tableros ya empezados con ella no cambian.',
+    deleteTitle: (name) => `¿Eliminar «${name}»?`,
+    leaveTitle: (name) => `¿Salir de «${name}»?`,
+    renameFolder: 'Cambiar el nombre de la carpeta',
+    leaveFolderTitle: (name) => `¿Salir de la carpeta «${name}»?`,
+    leaveFolderExplained:
+      'La carpeta y los tableros que tienes a través de ella desaparecen de tu vista general. Los tableros a los que te añadieron directamente se quedan.',
+    deleteFolderTitle: (name) => `¿Eliminar la carpeta «${name}»?`,
+    deleteFolder: 'Eliminar carpeta',
+    deleteFolderExplained: (target) =>
+      `Los tableros y carpetas que contiene se conservan y pasan a «${target}».`,
   },
 }

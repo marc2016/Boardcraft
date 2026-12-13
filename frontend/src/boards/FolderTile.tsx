@@ -19,6 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useT } from '@/i18n/LanguageContext'
 import type { Folder } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -42,6 +43,7 @@ export function FolderTile({
   folderCount?: number
   onAction: (action: FolderAction, opener: HTMLElement | null) => void
 }) {
+  const t = useT()
   const trigger = useRef<HTMLButtonElement>(null)
   const drop = useBoardDrop(folder)
   const foreign = Boolean(folder.owner)
@@ -71,19 +73,17 @@ export function FolderTile({
             {folder.name}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {folderCount > 0 &&
-              `${folderCount} ${folderCount === 1 ? 'folder' : 'folders'}, `}
-            {boardCount} {boardCount === 1 ? 'board' : 'boards'}
+            {t.boards.folder.contents(folderCount, boardCount)}
           </span>
           {folder.owner && (
             <span className="block truncate text-xs text-muted-foreground">
-              Shared by {folder.owner.name}
+              {t.boards.folder.sharedBy(folder.owner.name)}
             </span>
           )}
           {!foreign && sharedWith > 0 && (
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <Icon path={mdiAccountMultipleOutline} className="size-3.5" />
-              Shared with {sharedWith} {sharedWith === 1 ? 'person' : 'people'}
+              {t.boards.folder.sharedWith(sharedWith)}
             </span>
           )}
         </span>
@@ -92,7 +92,7 @@ export function FolderTile({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             ref={trigger}
-            aria-label={`Menu of folder ${folder.name}`}
+            aria-label={t.boards.folder.menu(folder.name)}
             className="pressable absolute top-1/2 right-2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none [--press-lift:0px] hover:bg-accent hover:text-foreground focus-ring data-[state=open]:bg-accent"
           >
             <Icon path={mdiDotsHorizontal} className="size-5" />
@@ -103,7 +103,7 @@ export function FolderTile({
                 onSelect={() => onAction('leave', trigger.current)}
               >
                 <Icon path={mdiExitToApp} />
-                Leave folder
+                {t.boards.folder.leave}
               </DropdownMenuItem>
             ) : (
               <>
@@ -111,25 +111,25 @@ export function FolderTile({
                   onSelect={() => onAction('rename', trigger.current)}
                 >
                   <Icon path={mdiPencilOutline} />
-                  Rename
+                  {t.boards.menu.rename}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => onAction('move', trigger.current)}
                 >
                   <Icon path={mdiFolderMoveOutline} />
-                  Move to folder
+                  {t.boards.menu.move}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => onAction('share', trigger.current)}
                 >
                   <Icon path={mdiShareVariantOutline} />
-                  Share…
+                  {t.boards.folder.share}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={() => onAction('delete', trigger.current)}
                 >
                   <Icon path={mdiTrashCanOutline} />
-                  Delete
+                  {t.boards.menu.delete}
                 </DropdownMenuItem>
               </>
             )}
