@@ -38,3 +38,26 @@ export function nearestEdge(x: number, y: number): Edge {
     distances[edge] < distances[nearest] ? edge : nearest,
   )
 }
+
+export const TOOLBAR_DOUBLE_KEY = 'boardcraft.board.toolbar-double'
+
+/** Whether the toolbar is folded into two rows or columns on this device. */
+export function readDouble(): boolean {
+  try {
+    return localStorage.getItem(TOOLBAR_DOUBLE_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function storeDouble(double: boolean) {
+  try {
+    if (double) {
+      localStorage.setItem(TOOLBAR_DOUBLE_KEY, 'true')
+    } else {
+      localStorage.removeItem(TOOLBAR_DOUBLE_KEY)
+    }
+  } catch {
+    // The choice then holds until the page is closed.
+  }
+}

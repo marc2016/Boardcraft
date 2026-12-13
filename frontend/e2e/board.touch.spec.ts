@@ -461,23 +461,23 @@ test.describe('layout', () => {
 })
 
 test.describe('notes by finger', () => {
-  test('a note dragged with one finger lifts its folded corner and lays it flat when let go', async ({
+  test('a note dragged with one finger lifts and lays flat again when let go', async ({
     page,
     boardServer,
   }) => {
     boardServer.has('b-sprint', note('n1'))
     await openBoard(page)
     const theNote = elements(page, 'note')
-    const lifted = theNote.locator('.note-fold-lifted')
+    const shadow = theNote.locator('.note-shadow')
     const from = await centreOf(theNote)
 
     await dragAndHold(page, from, { x: from.x + 60, y: from.y + 40 })
     await expect(theNote).toHaveAttribute('data-lifted', '')
-    await expect.poll(async () => css(lifted, 'opacity')).toBe('1')
+    await expect.poll(async () => css(shadow, 'filter')).toContain('blur')
 
     await liftFingers(page)
     await expect(theNote).not.toHaveAttribute('data-lifted')
-    await expect.poll(async () => css(lifted, 'opacity')).toBe('0')
+    await expect.poll(async () => css(shadow, 'filter')).toBe('none')
   })
 })
 
