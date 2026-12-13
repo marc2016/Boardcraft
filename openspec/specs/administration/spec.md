@@ -197,6 +197,17 @@ The administration page SHALL show the log newest first, 50 entries at a time, w
 - **WHEN** a person who is not an administrator requests the log
 - **THEN** the request is refused
 
+### Requirement: Switching board history on and off
+The administration SHALL offer administrators a switch for board history of the whole instance, next to the switch for registration, showing its current state. What the switch does is defined by the `board-history` capability.
+
+#### Scenario: Switching off
+- **WHEN** an administrator switches board history off in the administration
+- **THEN** the switch shows it as off, also after reloading the page
+
+#### Scenario: Not an administrator
+- **WHEN** a user who is not an administrator sends a request to change the switch
+- **THEN** the request is refused and the setting does not change
+
 ### Requirement: Finding accounts
 The administration SHALL offer a search over display names and email addresses, a filter and an order for the list of accounts, and SHALL say how many of all accounts it shows. The filter SHALL offer administrators, disabled accounts, unconfirmed email addresses, accounts that never signed in, accounts signed in now, and each way to sign in. The order SHALL offer name, last sign-in, creation and number of owned boards.
 

@@ -548,4 +548,36 @@ describe('leaving and deleting from the settings', () => {
     expect(dialog.getByRole('button', { name: 'Delete board' })).toBeEnabled()
     expect(server.requests('DELETE', '/api/boards/b-sprint')).toHaveLength(0)
   })
+
+  it('lets the owner switch the history and tells the others', async () => {
+    const current = serve(details({ history: true, historyAvailable: true }))
+    server.on('PUT', '/api/boards/b-sprint/history', (call: Call) => {
+      current.board = {
+        ...current.board,
+        history: (call.body as { on: boolean }).on,
+      }
+      return call.body
+    })
+
+    const dialog = await openSettingsOf('Sprint planning')
+    const keep = dialog.getByRole('switch', { name: 'Keep history' })
+    expect(keep).toBeChecked()
+    await userEvent.click(keep)
+
+    expect(
+      server.requests('PUT', '/api/boards/b-sprint/history')[0]?.body,
+    ).toEqual({ on: false })
+    await waitFor(() => expect(keep).not.toBeChecked())
+  })
+
+  it('shows an editor whether the board keeps its history', async () => {
+    serve(detailsFor('editor', { history: false, historyAvailable: true }))
+
+    const dialog = await openSettingsOf('Roadmap')
+
+    expect(dialog.queryByRole('switch')).not.toBeInTheDocument()
+    expect(
+      dialog.getByText('The owner switched the history of this board off.'),
+    ).toBeInTheDocument()
+  })
 })

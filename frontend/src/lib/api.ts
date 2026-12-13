@@ -486,6 +486,8 @@ export interface InstanceSettings {
   noteSize: number
   /** Missing from a server before videos. */
   videosEnabled?: boolean
+  /** Whether boards keep a history of their changes; missing from a server before it. */
+  boardHistory?: boolean
 }
 
 export function fetchInstanceSettings(signal?: AbortSignal) {
@@ -585,6 +587,10 @@ export interface BoardDetails extends Board {
   inviteLinks: InviteLink[] | null
   /** The side of a new sticky note on this instance; missing from an older server. */
   noteSize?: number
+  /** Whether the board keeps a history of its changes; missing from an older server. */
+  history?: boolean
+  /** Whether the instance keeps board history at all; missing from an older server. */
+  historyAvailable?: boolean
 }
 
 /** What an invite link stands for, and what the person already is on that board. */
@@ -606,6 +612,75 @@ export function createBoard(name: string, folderId: string | null) {
 
 export function fetchBoard(id: string, signal?: AbortSignal) {
   return request<BoardDetails>('GET', `/api/boards/${id}`, { signal })
+}
+
+/** An element as the history of a board holds it. */
+export interface HistoryElement {
+  id: string
+  type: string
+  z: number
+  data: Record<string, unknown>
+  /** Only in a step that deleted it. */
+  deleted?: true
+}
+
+/** One change in the history of a board. `gap` holds the whole board after history was off. */
+export interface HistoryStep {
+  seq: number
+  kind: 'change' | 'gap'
+  /** Null for a guest's note or a removed account. */
+  by: string | null
+  at: string
+  elements: HistoryElement[]
+}
+
+/** The whole board after the step `seq`. */
+export interface HistoryFrame {
+  seq: number
+  at: string
+  elements: HistoryElement[]
+}
+
+/** What the history of a board covers; `first` is null while it is empty. */
+export interface HistoryRange {
+  first: number | null
+  firstAt: string | null
+  last: number | null
+  lastAt: string | null
+  /** Names by account id. */
+  people: Record<string, string>
+}
+
+export interface HistoryPage {
+  frame: HistoryFrame
+  steps: HistoryStep[]
+}
+
+export function fetchHistory(boardId: string, signal?: AbortSignal) {
+  return request<HistoryRange>('GET', `/api/boards/${boardId}/history`, {
+    signal,
+  })
+}
+
+/** The frame at or before `from` and the steps after it up to `to`, at most 1 000. */
+export function fetchHistorySteps(
+  boardId: string,
+  from: number,
+  to: number,
+  signal?: AbortSignal,
+) {
+  return request<HistoryPage>(
+    'GET',
+    `/api/boards/${boardId}/history/steps?from=${from}&to=${to}`,
+    { signal },
+  )
+}
+
+/** Switches the board's history; only its owner may. */
+export function setBoardHistory(boardId: string, on: boolean) {
+  return request<{ on: boolean }>('PUT', `/api/boards/${boardId}/history`, {
+    body: { on },
+  })
 }
 
 export function renameBoard(id: string, name: string) {
