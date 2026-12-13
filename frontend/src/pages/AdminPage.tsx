@@ -63,6 +63,7 @@ import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
 import { useT } from '@/i18n/LanguageContext'
+import { miroImportShown } from '@/boards/miroImport'
 
 /** For administrators. Everybody else sees the same page as for an unknown address. */
 export default function AdminPage() {
@@ -81,7 +82,7 @@ export default function AdminPage() {
       <BoardHistorySection />
       <AssistantsSwitchSection />
       <GuestLinksSwitchSection />
-      <MiroImportSwitchSection />
+      {miroImportShown() && <MiroImportSwitchSection />}
       <AccountsSection />
       <AdminLogSection />
     </div>
