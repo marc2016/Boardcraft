@@ -10,6 +10,7 @@ import { deleteSelection } from './actions'
 import { boundsOf, centerOf, moved, union, type Point } from './geometry'
 import { regrouped } from './groups'
 import { withInk } from './ink'
+import { copiedCell } from './tableLayout'
 import { relayoutAround } from './mindmapActions'
 import { hasText, newId, withLock, type BoardElement } from './model'
 import type { BoardStore } from './store'
@@ -165,6 +166,8 @@ export function pastedElements(
         delete data.note
         return { ...copy, data }
       }
+      case 'note':
+        return copiedCell(copy, ids)
       case 'image':
         return images === null
           ? copy

@@ -612,6 +612,90 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsATableWithItsColumnsAndRows() {
+        String column = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        String row = "7f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        ObjectNode data = check("table", "{'x':0,'y':0,'w':400,'h':300,'columns':[{'id':'" + column
+                + "','name':'To do','extra':1}],'rows':[{'id':'" + row + "','name':''}],'rotation':30,'color':'green'}")
+            .data();
+        assertThat(data.get("columns").get(0).get("id").stringValue()).isEqualTo(column);
+        assertThat(data.get("columns").get(0).get("name").stringValue()).isEqualTo("To do");
+        assertThat(data.get("columns").get(0).has("extra")).isFalse();
+        assertThat(data.get("rows").get(0).get("name").stringValue()).isEmpty();
+        assertThat(data.get("color").stringValue()).isEqualTo("green");
+        assertThat(data.has("rotation")).isFalse();
+        assertThat(check("table", "{'x':0,'y':0,'w':400,'h':300,'columns':[{'id':'" + column
+                + "','name':'A'}],'rows':[],'color':'white'}")
+            .data()
+            .get("rows")
+            .size()).isZero();
+    }
+
+    @Test
+    void refusesTablesOutOfShape() {
+        String box = "'x':0,'y':0,'w':400,'h':300,'color':'blue'";
+        refused("table", "{" + box + ",'columns':[],'rows':[]}");
+        refused("table", "{" + box + ",'columns':" + parts(21) + ",'rows':[]}");
+        refused("table", "{" + box + ",'columns':" + parts(1) + ",'rows':" + parts(51) + "}");
+        refused("table", "{" + box + ",'columns':[{'id':'nope','name':'A'}],'rows':[]}");
+        refused("table", "{" + box + ",'columns':[{'id':'" + UUID.randomUUID() + "','name':'"
+                + "x".repeat(81) + "'}],'rows':[]}");
+        refused("table", "{" + box + ",'columns':[{'id':'" + UUID.randomUUID() + "','name':'a\\nb'}],'rows':[]}");
+        String same = UUID.randomUUID().toString();
+        refused("table", "{" + box + ",'columns':[{'id':'" + same + "','name':'A'},{'id':'" + same
+                + "','name':'B'}],'rows':[]}");
+        refused("table", "{" + box + ",'columns':" + parts(1) + "}");
+        refused("table", "{'x':0,'y':0,'w':400,'h':300,'columns':" + parts(1) + ",'rows':[]}");
+        refused("table", "{'x':0,'y':0,'w':400,'h':300,'color':'mauve','columns':" + parts(1) + ",'rows':[]}");
+        // 20 columns and 50 rows are fine.
+        assertThat(check("table", "{" + box + ",'columns':" + parts(20) + ",'rows':" + parts(50) + "}").data()
+            .get("rows")
+            .size()).isEqualTo(50);
+    }
+
+    @Test
+    void keepsTheCellOfANoteOnlyWhenItIsWellFormed() {
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        String table = UUID.randomUUID().toString();
+        String column = UUID.randomUUID().toString();
+        String row = UUID.randomUUID().toString();
+        ObjectNode cell = (ObjectNode) check("note", note + ",'cell':{'table':'" + table + "','column':'" + column
+                + "','row':'" + row + "','order':2,'extra':true}}")
+            .data()
+            .get("cell");
+        assertThat(cell.get("table").stringValue()).isEqualTo(table);
+        assertThat(cell.get("column").stringValue()).isEqualTo(column);
+        assertThat(cell.get("row").stringValue()).isEqualTo(row);
+        assertThat(cell.get("order").doubleValue()).isEqualTo(2);
+        assertThat(cell.has("extra")).isFalse();
+        assertThat(check("note", note + ",'cell':{'table':'" + table + "','column':'" + column + "','order':0}}")
+            .data()
+            .get("cell")
+            .has("row")).isFalse();
+        assertThat(check("note", note + ",'cell':{'table':'x','column':'" + column + "','order':0}}").data()
+            .has("cell")).isFalse();
+        assertThat(check("note", note + ",'cell':{'table':'" + table + "','column':'" + column + "','row':'x',"
+                + "'order':0}}")
+            .data()
+            .has("cell")).isFalse();
+        assertThat(check("note", note + ",'cell':{'table':'" + table + "','column':'" + column + "'}}").data()
+            .has("cell")).isFalse();
+    }
+
+    private static String parts(int count) {
+        StringBuilder parts = new StringBuilder("[");
+        for (int index = 0; index < count; index++) {
+            parts.append(index == 0 ? "" : ",")
+                .append("{'id':'")
+                .append(UUID.randomUUID())
+                .append("','name':'P")
+                .append(index)
+                .append("'}");
+        }
+        return parts.append("]").toString();
+    }
+
+    @Test
     void keepsTheAngleOfRotatableTypesWithinOneTurn() {
         String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
         assertThat(check("note", note + ",'rotation':30}").data().get("rotation").doubleValue()).isEqualTo(30);

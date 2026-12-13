@@ -243,6 +243,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'parking':
     case 'inbox':
     case 'pad':
+    case 'table':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -830,6 +831,7 @@ export function hits(
     case 'parking':
     case 'inbox':
     case 'pad':
+    case 'table':
     case 'todo':
       return contains(
         frameOf(element, scene),
@@ -901,6 +903,7 @@ export function moved<T extends BoardElement>(
     case 'parking':
     case 'inbox':
     case 'pad':
+    case 'table':
     case 'todo':
       return {
         ...element,
@@ -1060,7 +1063,8 @@ export function resized<T extends BoardElement>(
         },
       }
     case 'topic':
-      // A topic takes the size of its text: among others it only moves.
+    case 'table':
+      // A topic takes the size of its text, a table that of its cells: among others they only move.
       return {
         ...element,
         data: {

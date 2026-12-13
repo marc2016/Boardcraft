@@ -15,6 +15,7 @@ import {
   type BoardElement,
   type LineElement,
 } from './model'
+import { tableName } from './tables'
 import { progressOf, progressText } from './todo'
 
 /** How much of a text the name of an element at the end of a line quotes. */
@@ -154,6 +155,8 @@ function name(element: BoardElement, longest: number): string {
       )
     case 'pad':
       return `${COLOR_NAMES[element.data.color]} note pad`
+    case 'table':
+      return tableName(element)
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(
