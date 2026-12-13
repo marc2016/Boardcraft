@@ -57,6 +57,7 @@ function board(id: string, name: string, changes: object = {}) {
     lastEditedBy: adaAsPerson,
     lastOpenedByMeAt: null as string | null,
     templateId: null as string | null,
+    viaFolder: null as string | null,
     ...changes,
   }
 }
@@ -93,14 +94,42 @@ function sampleBoards() {
 /** Answers everything under `/api/boards` and `/api/folders` from a list the test can change. */
 async function mockBoards(
   page: Page,
-  withBoards: boolean,
+  which: Options['boards'],
   person: { id: string; name: string },
   boardServer: BoardServer,
 ) {
+  const withBoards = which !== 'none'
   let boards = withBoards ? sampleBoards() : []
   const previews = new Map<string, Buffer>()
-  let folders: { id: string; name: string; parentId: string | null }[] =
-    withBoards ? [{ id: 'f-clients', name: 'Clients', parentId: null }] : []
+  let folders: {
+    id: string
+    name: string
+    parentId: string | null
+    owner?: { id: string; name: string } | null
+    sharedWith?: number
+  }[] = withBoards ? [{ id: 'f-clients', name: 'Clients', parentId: null }] : []
+  if (which === 'shared-folder') {
+    // Grace shared her folder "Workshops" with Ada, who is a viewer of its board through it.
+    folders = [
+      ...folders,
+      { id: 'f-workshops', name: 'Workshops', parentId: null, owner: grace },
+    ]
+    boards = [
+      ...boards,
+      board('b-kickoff', 'Kickoff', {
+        role: 'viewer',
+        owner: grace,
+        folderId: 'f-workshops',
+        viaFolder: 'f-workshops',
+        lastEditedBy: grace,
+      }),
+    ]
+  }
+  // Who each of Ada's folders is shared with, by folder.
+  const folderMembers = new Map<
+    string,
+    { id: string; name: string; email: string; role: string }[]
+  >()
   let trash: {
     id: string
     name: string
@@ -136,6 +165,45 @@ async function mockBoards(
     }
     const body = (request.postDataJSON() ?? {}) as Record<string, string>
 
+    if (kind === 'folders' && part === 'member-candidates') {
+      return route.fulfill({ json: [] })
+    }
+    if (kind === 'folders' && part === 'members') {
+      const shared = folderMembers.get(id) ?? []
+      const memberId = new URL(request.url()).pathname.split('/')[5]
+      if (method === 'POST') {
+        const added = {
+          ...grace,
+          email: body.email,
+          role: body.role,
+        }
+        folderMembers.set(id, [...shared, added])
+        return route.fulfill({ status: 201, json: added })
+      }
+      if (method === 'PATCH') {
+        const changed = shared.map((member) =>
+          member.id === memberId ? { ...member, role: body.role } : member,
+        )
+        folderMembers.set(id, changed)
+        return route.fulfill({
+          json: changed.find((member) => member.id === memberId),
+        })
+      }
+      if (method === 'DELETE') {
+        if (memberId === person.id) {
+          folders = folders.filter((folder) => folder.id !== id)
+          boards = boards.filter((entry) => entry.viaFolder !== id)
+        }
+        folderMembers.set(
+          id,
+          shared.filter((member) => member.id !== memberId),
+        )
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({
+        json: [{ ...adaAsPerson, email: ada.email, role: 'owner' }, ...shared],
+      })
+    }
     if (kind === 'folders') {
       if (method === 'POST') {
         const folder = {
@@ -177,7 +245,15 @@ async function mockBoards(
         boards = [created, ...boards]
         return route.fulfill({ status: 201, json: created })
       }
-      return route.fulfill({ json: { boards, folders } })
+      return route.fulfill({
+        json: {
+          boards,
+          folders: folders.map((folder) => ({
+            ...folder,
+            sharedWith: folderMembers.get(folder.id)?.length ?? 0,
+          })),
+        },
+      })
     }
     if (id === 'trash') {
       if (method === 'DELETE') {
@@ -255,7 +331,14 @@ async function mockBoards(
           },
           owner
             ? { ...grace, email: 'grace@example.com', role: 'editor' }
-            : { ...adaAsPerson, email: null, role: found.role },
+            : {
+                ...adaAsPerson,
+                email: null,
+                role: found.role,
+                viaFolder: found.viaFolder
+                  ? { id: found.viaFolder, name: 'Workshops' }
+                  : null,
+              },
         ],
         inviteLinks: owner ? links : null,
       },
@@ -271,8 +354,11 @@ type Options = {
   server: 'connected' | 'unreachable'
   /** Who is signed in when the test starts: an ordinary person, an administrator or nobody. */
   account: 'user' | 'administrator' | 'none'
-  /** Whether the signed-in person has boards and a folder, or nothing yet. */
-  boards: 'some' | 'none'
+  /**
+   * Whether the signed-in person has boards and a folder, or nothing yet; with
+   * "shared-folder" also a folder Grace shared with them, holding one board.
+   */
+  boards: 'some' | 'none' | 'shared-folder'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
   /** The colour scheme stored on the device, or null for the default (light). */
@@ -300,7 +386,7 @@ export async function mockBackend(
 ) {
   const person = { ...ada, ...as, admin: account === 'administrator' }
   if (server === 'connected') {
-    await mockBoards(page, boards === 'some', person, boardServer)
+    await mockBoards(page, boards, person, boardServer)
   } else {
     await page.route(/\/api\/(boards|folders)(\/.*)?$/, (route) =>
       route.abort('connectionrefused'),

@@ -40,8 +40,11 @@ export function readDraggedBoard(text: string): DraggedBoard | null {
   return null
 }
 
-/** What makes a board's tile draggable onto folders. */
+/** What makes a board's tile draggable onto folders. A board that comes with a shared folder stays where it is. */
 export function boardDragProps(board: Board) {
+  if (board.viaFolder) {
+    return {}
+  }
   return {
     draggable: true,
     onDragStart(event: DragEvent) {
@@ -77,8 +80,14 @@ function carriesBoard(event: DragEvent) {
  * A place a board can be dropped on: a folder (its id and name) or the top
  * level (null). `over` is true while a board is held over it.
  */
-export function useBoardDrop(target: { id: string; name: string } | null) {
+export function useBoardDrop(
+  target: { id: string; name: string; owner?: unknown } | null,
+) {
   const [over, setOver] = useState(false)
+  // A folder somebody else shared takes no boards: only its owner files into it.
+  if (target?.owner) {
+    return { over: false, props: {} }
+  }
   const props = {
     onDragOver(event: DragEvent) {
       if (!carriesBoard(event)) {

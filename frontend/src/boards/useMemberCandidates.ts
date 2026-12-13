@@ -4,6 +4,7 @@ import {
   fetchMemberCandidates,
   MIN_MEMBER_SEARCH,
   type MemberCandidate,
+  type MemberTarget,
 } from '@/lib/api'
 
 /** How long typing has to pause before the server is asked. */
@@ -15,7 +16,7 @@ const PAUSE = 200
  * answer is on its way, the last one stays, so that the list does not flicker.
  */
 export function useMemberCandidates(
-  boardId: string,
+  target: string | MemberTarget,
   query: string,
 ): MemberCandidate[] {
   const [found, setFound] = useState<{
@@ -23,6 +24,15 @@ export function useMemberCandidates(
     candidates: MemberCandidate[]
   }>({ query: '', candidates: [] })
   const search = query.trim()
+  // Plain values, so that a new object for the same target does not ask again.
+  const board =
+    typeof target === 'string'
+      ? target
+      : 'board' in target
+        ? target.board
+        : null
+  const folder =
+    typeof target !== 'string' && 'folder' in target ? target.folder : null
 
   useEffect(() => {
     if (search.length < MIN_MEMBER_SEARCH) {
@@ -30,7 +40,11 @@ export function useMemberCandidates(
     }
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
-      fetchMemberCandidates(boardId, search, controller.signal).then(
+      fetchMemberCandidates(
+        board !== null ? { board } : { folder: folder! },
+        search,
+        controller.signal,
+      ).then(
         (candidates) => setFound({ query: search, candidates }),
         () => setFound({ query: search, candidates: [] }),
       )
@@ -39,7 +53,7 @@ export function useMemberCandidates(
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [boardId, search])
+  }, [board, folder, search])
 
   return search.length >= MIN_MEMBER_SEARCH && found.query !== ''
     ? found.candidates

@@ -1,6 +1,6 @@
 ## 1. Server
 
-- [ ] 1.1 Migration `V20__folder_sharing`: table `folder_members`, column `board_members.via_folder`, indexes
+- [ ] 1.1 Migration `V21__folder_sharing`: table `folder_members`, column `board_members.via_folder`, indexes
 - [ ] 1.2 `FolderShares`: members of a folder (list, add, change, remove, leave), candidates, `sync(ownerId)` with `BoardChanged` for changed boards
 - [ ] 1.3 Call the sync from `Folders` (create inside, move, delete), `Boards` (create, file, restore, copies), `BoardMembers` (remove, transfer) and templates/import where they take a folder
 - [ ] 1.4 `BoardMembers.add` turns a membership through a folder into a direct one; remove, leave and filing refused with `managed_by_folder`

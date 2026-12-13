@@ -47,6 +47,8 @@ export function BoardMenu({
   const trigger = useRef<HTMLButtonElement>(null)
   const choose = (action: BoardAction) => () =>
     onAction(action, trigger.current)
+  // A board that comes with a shared folder lies where the folder's owner put it, and goes with the folder.
+  const throughFolder = Boolean(board.viaFolder)
 
   return (
     // Not modal: an entry opens a dialog, which takes over the page itself.
@@ -74,10 +76,12 @@ export function BoardMenu({
             Duplicate
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem onSelect={choose('move')}>
-          <Icon path={mdiFolderMoveOutline} />
-          Move to folder
-        </DropdownMenuItem>
+        {!throughFolder && (
+          <DropdownMenuItem onSelect={choose('move')}>
+            <Icon path={mdiFolderMoveOutline} />
+            Move to folder
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={choose('settings')}>
           <Icon path={mdiCogOutline} />
           Settings
@@ -100,10 +104,12 @@ export function BoardMenu({
             Delete
           </DropdownMenuItem>
         ) : (
-          <DropdownMenuItem onSelect={choose('leave')}>
-            <Icon path={mdiExitToApp} />
-            Leave board
-          </DropdownMenuItem>
+          !throughFolder && (
+            <DropdownMenuItem onSelect={choose('leave')}>
+              <Icon path={mdiExitToApp} />
+              Leave board
+            </DropdownMenuItem>
+          )
         )}
       </DropdownMenuContent>
     </DropdownMenu>

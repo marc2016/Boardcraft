@@ -68,4 +68,4 @@ Only top-level shares by the owner are offered in the UI for any of the owner's 
 
 ## Migration Plan
 
-`V20__folder_sharing`: new table, new nullable column, indexes. Existing rows get `via_folder` null and stay direct. Rollback: an older server ignores the column and table; memberships through folders would then look direct, so roll back only before folders are shared.
+`V21__folder_sharing`: new table, new nullable column, indexes. Existing rows get `via_folder` null and stay direct. Rollback: an older server ignores the column and table; memberships through folders would then look direct, so roll back only before folders are shared.

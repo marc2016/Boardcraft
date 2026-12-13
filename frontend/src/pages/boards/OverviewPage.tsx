@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/boards/ConfirmDialog'
 import { FolderTile, type FolderAction } from '@/boards/FolderTile'
 import { MoveDialog } from '@/boards/MoveDialog'
 import { NameDialog } from '@/boards/NameDialog'
+import { ShareFolderDialog } from '@/boards/ShareFolderDialog'
 import { TemplateDetailsDialog } from '@/templates/TemplateDetailsDialog'
 import { Icon } from '@/components/Icon'
 import { TextLink } from '@/components/TextLink'
@@ -37,6 +38,7 @@ import {
   importBoard,
   moveFolder,
   publishTemplate,
+  removeFolderMember,
   removeMember,
   renameBoard,
   renameFolder,
@@ -68,7 +70,15 @@ const EMPTY: Record<View, string> = {
 type Request = { opener: HTMLElement | null } & (
   | { kind: 'new-board' | 'new-folder' }
   | { kind: BoardAction; board: Board }
-  | { kind: 'rename-folder' | 'move-folder' | 'delete-folder'; folder: Folder }
+  | {
+      kind:
+        | 'rename-folder'
+        | 'move-folder'
+        | 'share-folder'
+        | 'delete-folder'
+        | 'leave-folder'
+      folder: Folder
+    }
 )
 
 /** The boards a view shows, before the search narrows them. */
@@ -156,6 +166,9 @@ export default function OverviewPage({ view }: { view: View }) {
     (view === 'all' || view === 'folder') && !searching
       ? foldersIn(allFolders, view === 'folder' ? (folderId ?? null) : null)
       : []
+  // Only the person's own folders take new boards and folders, and boards moved there.
+  const ownFolders = allFolders.filter((entry) => !entry.owner)
+  const foreign = Boolean(folder?.owner)
   const above = folder ? pathTo(allFolders, folder.id).slice(0, -1) : []
   const title = view === 'folder' ? (folder?.name ?? '') : TITLES[view]
   const nothingAtAll =
@@ -192,6 +205,11 @@ export default function OverviewPage({ view }: { view: View }) {
           <h1 className="truncate text-2xl font-semibold tracking-tight">
             {title}
           </h1>
+          {folder?.owner && (
+            <p className="text-sm text-muted-foreground">
+              Shared by {folder.owner.name}
+            </p>
+          )}
         </div>
         <div className="relative">
           <Icon
@@ -234,7 +252,7 @@ export default function OverviewPage({ view }: { view: View }) {
             />
           </>
         )}
-        {(view === 'all' || view === 'folder') && (
+        {(view === 'all' || (view === 'folder' && !foreign)) && (
           <Button
             variant="outline"
             onClick={(event) =>
@@ -245,7 +263,7 @@ export default function OverviewPage({ view }: { view: View }) {
             New folder
           </Button>
         )}
-        {(view === 'all' || view === 'folder') && (
+        {(view === 'all' || (view === 'folder' && !foreign)) && (
           <Button
             onClick={(event) =>
               setRequest({ kind: 'new-board', opener: event.currentTarget })
@@ -450,7 +468,7 @@ export default function OverviewPage({ view }: { view: View }) {
         <MoveDialog
           name={request.board.name}
           current={request.board.folderId}
-          folders={allFolders}
+          folders={ownFolders}
           opener={request.opener}
           onClose={close}
           onSubmit={async (target) => {
@@ -518,7 +536,7 @@ export default function OverviewPage({ view }: { view: View }) {
         <MoveDialog
           name={request.folder.name}
           current={request.folder.parentId}
-          folders={allFolders}
+          folders={ownFolders}
           excluded={withInside(allFolders, request.folder.id)}
           opener={request.opener}
           onClose={close}
@@ -527,6 +545,32 @@ export default function OverviewPage({ view }: { view: View }) {
             await reload()
           }}
         />
+      )}
+      {request?.kind === 'share-folder' && (
+        <ShareFolderDialog
+          folder={request.folder}
+          opener={request.opener}
+          onClose={close}
+          onChanged={() => void reload()}
+        />
+      )}
+      {request?.kind === 'leave-folder' && (
+        <ConfirmDialog
+          title={`Leave folder “${request.folder.name}”?`}
+          confirmLabel="Leave folder"
+          opener={request.opener}
+          onClose={close}
+          onConfirm={async () => {
+            await removeFolderMember(request.folder.id, account.id)
+            await reload()
+            if (view === 'folder') {
+              navigate('/')
+            }
+          }}
+        >
+          The folder and the boards you have through it disappear from your
+          overview. Boards you were added to yourself stay.
+        </ConfirmDialog>
       )}
       {request?.kind === 'delete-folder' && (
         <ConfirmDialog

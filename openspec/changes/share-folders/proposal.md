@@ -32,4 +32,4 @@ Not in this change (new issues): invite links for folders, an email when a folde
 
 ## Impact
 
-Server: migration `V20__folder_sharing` (table `folder_members`, column `board_members.via_folder`), a service `FolderShares` that keeps the memberships in step (called after every change of folders, filing, board ownership and folder members), folder member endpoints under `/api/folders/{id}/members`, folders shared with a person in `GET /api/boards`, `viaFolder` in board and member views. Web app: `FolderTile`, a share dialog, `BoardMenu`, `BoardSettingsDialog`, `OverviewPage`, `api.ts`, mock server and e2e tests.
+Server: migration `V21__folder_sharing` (table `folder_members`, column `board_members.via_folder`), a service `FolderShares` that keeps the memberships in step (called after every change of folders, filing, board ownership and folder members), folder member endpoints under `/api/folders/{id}/members`, folders shared with a person in `GET /api/boards`, `viaFolder` in board and member views. Web app: `FolderTile`, a share dialog, `BoardMenu`, `BoardSettingsDialog`, `OverviewPage`, `api.ts`, mock server and e2e tests.
