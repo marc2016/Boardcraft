@@ -27,6 +27,16 @@ const arrow = (from, to, color = 'ink') =>
     endHead: true,
   })
 
+// The other people in the pictures, as the live state names them.
+const grace = {
+  accountId: '0b6f8a0e-0000-4000-8000-000000000002',
+  name: 'Grace Hopper',
+}
+const alan = {
+  accountId: '0b6f8a0e-0000-4000-8000-000000000003',
+  name: 'Alan Turing',
+}
+
 function sprint() {
   const title = text(0, -86, 520, 'l', 'Sprint 12 planning')
   const underline = pen(
@@ -112,11 +122,17 @@ function retrospective() {
     ['To improve', 'pink', ['Late scope', 'Flaky tests']],
     ['Actions', 'blue', ['Fix the tests', 'Plan earlier']],
   ]
+  const elements = columns.flatMap(([title, color, cards], column) => [
+    text(column * 230, -64, 200, 'm', title),
+    ...cards.map((card, row) => note(column * 230, row * 196, color, card)),
+  ])
   return {
-    elements: columns.flatMap(([title, color, cards], column) => [
-      text(column * 230, -64, 200, 'm', title),
-      ...cards.map((card, row) => note(column * 230, row * 196, color, card)),
-    ]),
+    elements,
+    marks: {
+      selectedByGrace: elements[1].id,
+      graceAt: { x: 720, y: 100 },
+      alanAt: { x: 260, y: 520 },
+    },
   }
 }
 
@@ -167,10 +183,223 @@ function journey() {
   }
 }
 
+// A workshop with the newer elements. The mind map is placed where its layout
+// puts it (`layoutOf` in src/whiteboard/mindmap.ts), so that it looks as the
+// app draws it; sizes are those of `topicSize`, measured in the browser.
+function workshop() {
+  let order = 0
+  const topic = (text, parent, side, x, y, w, h, color) =>
+    element('topic', {
+      x,
+      y,
+      w,
+      h,
+      text,
+      ...(parent ? { parent: parent.id } : {}),
+      side,
+      order: ++order,
+      folded: false,
+      ...(color ? { color } : {}),
+    })
+  const centre = topic('Launch 2027', null, 'right', 0, 0, 164, 50, 'purple')
+  const product = topic('Product', centre, 'left', -156, 9, 84, 33, 'blue')
+  const marketing = topic(
+    'Marketing',
+    centre,
+    'right',
+    236,
+    9,
+    100,
+    33,
+    'orange',
+  )
+  const team = topic('Team', centre, 'up', 49, -81, 66, 33, 'green')
+  const budget = topic('Budget', centre, 'down', 43, 98, 79, 33, 'pink')
+  const topics = [
+    centre,
+    product,
+    marketing,
+    team,
+    budget,
+    topic('Mobile app', product, 'right', -304, -12, 108, 33),
+    topic('Templates', product, 'right', -298, 31, 102, 33),
+    topic('Blog post', marketing, 'right', 376, -34, 96, 33),
+    topic('Newsletter', marketing, 'right', 376, 9, 106, 33),
+    topic('Meetup', marketing, 'right', 376, 52, 82, 33),
+    topic('Hire designer', team, 'right', 19, -142, 126, 33),
+    topic('Ask for quotes', budget, 'right', 15, 159, 135, 33),
+  ]
+  const title = text(-310, -270, 520, 'l', 'Kick-off workshop')
+  const clock = element('timer', {
+    x: 620,
+    y: -190,
+    w: 220,
+    h: 130,
+    label: 'Brainstorm',
+    color: 'white',
+    mode: 'countdown',
+    seconds: 600,
+  })
+  const lot = element('parking', {
+    x: 620,
+    y: -20,
+    w: 260,
+    h: 180,
+    label: 'Done',
+    color: 'green',
+  })
+  const list = element('todo', {
+    x: -310,
+    y: 250,
+    w: 260,
+    color: 'yellow',
+    title: 'Before the launch',
+    hideDone: false,
+    entries: [
+      { id: 't1', text: 'Book the room', done: true },
+      { id: 't2', text: 'Invite the team', done: true },
+      { id: 't3', text: 'Print the agenda', done: false },
+    ],
+  })
+  const stacked = (y, color, content) =>
+    element('note', {
+      x: 0,
+      y,
+      w: 144,
+      h: 144,
+      color,
+      text: content,
+      group: 'g-stack',
+      stacked: true,
+    })
+  const stack = [
+    stacked(260, 'pink', 'Price page'),
+    stacked(260, 'pink', 'Pricing in euros'),
+    stacked(260, 'pink', 'Who decides on the price?'),
+  ]
+  const demo = element('note', {
+    x: 200,
+    y: 260,
+    w: 144,
+    h: 144,
+    color: 'blue',
+    text: 'Demo on day one',
+  })
+  const pad = element('pad', { x: 400, y: 260, w: 144, h: 144, color: 'green' })
+  const rocket = element('emoji', { x: 620, y: 230, w: 72, h: 72, emoji: '🚀' })
+  const idea = element('icon', {
+    x: 720,
+    y: 230,
+    w: 72,
+    h: 72,
+    icon: 'lightbulb-on-outline',
+    color: 'orange',
+  })
+  return {
+    elements: [
+      title,
+      ...topics,
+      clock,
+      lot,
+      list,
+      ...stack,
+      demo,
+      pad,
+      rocket,
+      idea,
+    ],
+    // What the board's live state holds besides its elements.
+    init: {
+      reactions: [
+        {
+          element: demo.id,
+          emoji: 'thumbs-up',
+          people: [grace, alan],
+        },
+        { element: demo.id, emoji: 'heart', people: [grace] },
+      ],
+      comments: [
+        {
+          id: 'c-demo',
+          element: demo.id,
+          accountId: grace.id,
+          name: grace.name,
+          text: 'Who prepares the demo board?',
+          at: Date.parse('2026-12-11T10:00:00Z'),
+        },
+      ],
+      parkings: [{ element: lot.id, people: [grace, alan] }],
+    },
+    marks: {
+      selectedByGrace: marketing.id,
+      graceAt: { x: 700, y: 90 },
+      alanAt: { x: 180, y: -100 },
+    },
+  }
+}
+
 export const scenes = {
   'b-sprint': sprint(),
   'b-roadmap': roadmap(),
   'b-retro': retrospective(),
   'b-budget': budget(),
   'b-journey': journey(),
+  'b-kickoff': workshop(),
+}
+
+/** A note inbox, open for guests, with the notes three of them sent. */
+export const inboxScene = (() => {
+  const box = element('inbox', {
+    x: 0,
+    y: 0,
+    w: 752,
+    h: 568,
+    label: 'What should the launch party have?',
+    color: 'blue',
+  })
+  // The grid below the header: cells of 168 with gaps of 16 (src/whiteboard/inbox.ts).
+  const cell = (index, color, content, guest) =>
+    element('note', {
+      x: 16 + (index % 4) * 184,
+      y: 200 + Math.floor(index / 4) * 184,
+      w: 168,
+      h: 168,
+      color,
+      text: content,
+      guest,
+    })
+  return {
+    elements: [
+      box,
+      cell(0, 'yellow', 'Live music', 'Sam'),
+      cell(1, 'pink', 'A photo booth', 'Robin'),
+      cell(2, 'yellow', 'Vegan food', 'Sam'),
+      cell(3, 'green', 'Start early, end early', 'Kim'),
+      cell(4, 'pink', 'Name tags', 'Robin'),
+    ],
+    init: {
+      inboxes: [
+        {
+          element: box.id,
+          open: true,
+          url: 'https://boards.example.com/g/k3Jx0cQ2mZ8tR5vN1yB7wD4h',
+          closesAt: Date.now() + 2 * 60 * 60 * 1000,
+        },
+      ],
+    },
+  }
+})()
+
+/** A note pad on an empty board, to tear notes off. */
+export const padScene = (() => {
+  const pad = element('pad', { x: 0, y: 0, w: 176, h: 176, color: 'yellow' })
+  const hint = text(0, -80, 400, 'm', 'Party planning')
+  return { elements: [hint, pad], marks: { pad: pad.id } }
+})()
+
+/** The sprint board as it grew: one element a step, ten minutes apart. */
+export const timeLapse = {
+  steps: scenes['b-sprint'].elements,
+  at: (step) =>
+    new Date(Date.parse('2026-12-10T09:00:00Z') + step * 600_000).toISOString(),
 }
