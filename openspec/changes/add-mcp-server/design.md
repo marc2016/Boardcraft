@@ -89,7 +89,7 @@ Instance setting `mcp_enabled` (default on), a switch "Assistants (MCP)" in the 
 
 ## Migration Plan
 
-`V20__assistant_access` creates the tables; next free number at the time of writing (V19 is board history). Before merging, check open pull requests (#188, #15, #175) and renumber if one of them has taken V20. Rolling back: switch MCP off; the table can stay.
+`V22__assistant_access` creates the tables; V20 and V21 are taken by the open pull requests of #15 and #175. Before merging, check main again and renumber if needed. Rolling back: switch MCP off; the table can stay.
 
 ## Open Questions
 

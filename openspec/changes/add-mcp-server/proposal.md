@@ -33,7 +33,7 @@ Not in this change: the assistant panel in the app (#143), MCP resources and pro
 
 ## Impact
 
-- Backend: new package `app.boardcraft.mcp` (endpoint, token filter, tools, element summaries, OAuth endpoints), a migration `V20__assistant_access` (tokens, OAuth clients, authorizations, grants) (number checked against open pull requests before merging), `BoardRooms` gains an entry point for changes that do not come from a browser connection, `SecurityConfiguration` gets a second filter chain for `/mcp`, instance setting `mcp_enabled`.
+- Backend: new package `app.boardcraft.mcp` (endpoint, token filter, tools, element summaries, OAuth endpoints), a migration `V22__assistant_access` (tokens, OAuth clients, authorizations, grants) (V20 and V21 are taken by #15 and #175), `BoardRooms` gains an entry point for changes that do not come from a browser connection, `SecurityConfiguration` gets a second filter chain for `/mcp`, instance setting `mcp_enabled`.
 - Dependencies: `io.modelcontextprotocol.sdk:mcp-core` and `mcp-json-jackson3` (2.2.x), which bring `reactor-core`.
 - Frontend: settings section "Assistants" (server address, how to connect, connected apps, tokens), consent page `/connect/:id`, admin switch.
 - Delivery: nginx and the Vite dev server forward `/mcp`, `/oauth/` and `/.well-known/oauth-*` to the server.

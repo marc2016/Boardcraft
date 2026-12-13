@@ -1,6 +1,6 @@
 ## 1. Tokens
 
-- [ ] 1.1 Migration `V20__assistant_access` (access tokens, OAuth clients, authorizations, grants); `AccessTokens` repository with create, list, revoke, revoke all, find by token
+- [ ] 1.1 Migration `V22__assistant_access` (access tokens, OAuth clients, authorizations, grants); `AccessTokens` repository with create, list, revoke, revoke all, find by token
 - [ ] 1.2 `/api/account/tokens` (GET, POST, DELETE `{id}`); limit 20; revoke all on "sign out everywhere"
 - [ ] 1.3 Backend tests: hashing, expiry, revoke, disabled account, limit
 
