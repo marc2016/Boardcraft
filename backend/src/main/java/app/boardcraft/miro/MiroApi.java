@@ -44,6 +44,9 @@ class MiroApi {
     /** A board id as it appears in a board's link, such as {@code uXjVOfjkmAk=}. */
     static final Pattern BOARD_ID = Pattern.compile("[A-Za-z0-9_=-]{4,64}");
 
+    /** An item id, such as {@code 3458764517517819000}. */
+    private static final Pattern ITEM_ID = Pattern.compile("[A-Za-z0-9_=-]{1,64}");
+
     private static final Pattern BOARD_LINK = Pattern.compile("/app/(?:board|live-embed)/([A-Za-z0-9_=-]{4,64})");
 
     private static final Duration TIMEOUT = Duration.ofSeconds(20);
@@ -132,6 +135,25 @@ class MiroApi {
             }
         }
         return all;
+    }
+
+    /**
+     * One item as its own endpoint returns it, such as {@code /sticky_notes/<id>}, which unlike the list of
+     * items carries its {@code style}; null if Miro no longer has it.
+     */
+    JsonNode item(String token, String board, String kind, String id) {
+        if (!ITEM_ID.matcher(id).matches()) {
+            return null;
+        }
+        try {
+            return json(token, path(board, "/" + kind + "/" + id));
+        }
+        catch (MiroFailure ex) {
+            if (ex.code().equals("miro_board_not_found")) {
+                return null;
+            }
+            throw ex;
+        }
     }
 
     /** The number of items Miro reports for the board, or -1 where it says none. */
