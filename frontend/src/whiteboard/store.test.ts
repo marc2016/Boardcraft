@@ -276,6 +276,16 @@ describe('undo and redo', () => {
     expect(sent).toEqual([])
   })
 
+  it('bring back what the step removed itself, even after the server passed the removal on', () => {
+    add(note('a'))
+    store.begin()
+    store.remove('a')
+    store.applyRemoteDeletion('a')
+    store.commit()
+    store.undo()
+    expect(store.get('a')).toBeDefined()
+  })
+
   it('keep the version the server knows', () => {
     add({ ...note('a'), version: 0 })
     store.acknowledge('a', 1)

@@ -2,6 +2,7 @@ import {
   mdiArrowTopRight,
   mdiCursorDefaultOutline,
   mdiEmoticonHappyOutline,
+  mdiEraser,
   mdiFilmstrip,
   mdiFormatListChecks,
   mdiFormatText,
@@ -46,6 +47,7 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = [
   { item: 'shape', name: 'Shape', shortcut: 'S', icon: mdiShapeOutline },
   { item: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
   { item: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
+  { item: 'eraser', name: 'Eraser', shortcut: 'E', icon: mdiEraser },
   { item: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
   {
     item: 'icon',

@@ -73,6 +73,7 @@ export type Tool =
   | 'shape'
   | 'text'
   | 'pen'
+  | 'eraser'
   | 'arrow'
   | 'icon'
   | 'timer'
@@ -1030,7 +1031,8 @@ export class BoardStore {
   /** Somebody deleted the element. That counts whatever the person is doing with it. */
   applyRemoteDeletion(id: string) {
     this.forgetMoved(id)
-    if (this.step?.has(id)) {
+    // An element the open step removed itself stays a removal of the step, which undo takes back.
+    if (this.step?.has(id) && this.elements.has(id)) {
       this.goneInStep.add(id)
     }
     const wasEditing = this.editing === id

@@ -77,6 +77,21 @@ test.describe('moving and zooming with two fingers', () => {
     expect(stored.version).toBe(1)
   })
 
+  test('a finger erases with the eraser', async ({ page }) => {
+    await openBoard(page)
+    await tool(page, 'Pen').tap()
+    // Above the middle, clear of the pen's flyout on a phone held sideways.
+    const { x } = middle(page)
+    const y = page.viewportSize()!.height * 0.35
+    await swipe(page, { x: x - 100, y }, { x: x + 100, y })
+    await expect(elements(page, 'pen')).toHaveCount(1)
+
+    await tool(page, 'Eraser').tap()
+    await swipe(page, { x, y: y - 30 }, { x, y: y + 30 })
+
+    await expect(elements(page, 'pen')).toHaveCount(2)
+  })
+
   test('a second finger while drawing drops the stroke and moves the view', async ({
     page,
   }) => {

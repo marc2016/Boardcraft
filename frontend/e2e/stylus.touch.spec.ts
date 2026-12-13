@@ -40,6 +40,31 @@ test.describe('drawing with a stylus', () => {
     expect(pressures[0]).toBeLessThan(pressures.at(-1)!)
   })
 
+  test('the eraser keeps the pressures of what remains', async ({
+    page,
+    boardServer,
+  }) => {
+    await openBoard(page)
+    await tool(page, 'Pen').tap()
+    const { x, y } = free(page)
+    await stylus.stroke(page, { x: x - 100, y }, { x: x + 100, y })
+    await expect(elements(page, 'pen')).toHaveCount(1)
+
+    await tool(page, 'Eraser').tap()
+    await stylus.stroke(page, { x, y: y - 30 }, { x, y: y + 30 })
+
+    await expect(elements(page, 'pen')).toHaveCount(2)
+    await expect(canvas(page).locator('[data-pressure]')).toHaveCount(2)
+    await expect.poll(() => boardServer.elements('b-sprint').length).toBe(2)
+    for (const { data } of boardServer.elements('b-sprint')) {
+      const { points, pressures } = data as {
+        points: number[]
+        pressures: number[]
+      }
+      expect(pressures).toHaveLength(points.length / 2)
+    }
+  })
+
   test('after a stylus, one finger moves the view and draws nothing', async ({
     page,
     boardServer,

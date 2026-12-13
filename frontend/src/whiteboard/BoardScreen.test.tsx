@@ -132,6 +132,7 @@ describe('the board screen', () => {
       'Shape',
       'Text',
       'Pen',
+      'Eraser',
       'Arrow',
       'Emoji and icons',
       'Timer',
@@ -260,7 +261,7 @@ describe('customized toolbar', () => {
           .getAllByRole('button')
           .map((button) => button.getAttribute('aria-label'))
           .slice(1, 4),
-      ).toEqual(['Select', 'Pen', 'Arrow']),
+      ).toEqual(['Select', 'Pen', 'Eraser']),
     )
     expect(
       within(tools).queryByRole('button', { name: 'Sticky note' }),
@@ -318,7 +319,7 @@ describe('customized toolbar', () => {
       'shape',
       'pen',
       'text',
-      'arrow',
+      'eraser',
     ])
     expect(dialog.getByRole('status')).toHaveTextContent(
       'Pen moved to place 5 of',
@@ -4922,5 +4923,131 @@ describe('locked elements', () => {
     expect(screen.queryByRole('button', { name: 'Unlock' })).toBeNull()
     key('L', { ctrlKey: true, shiftKey: true })
     expect(stored('a')?.data).toMatchObject({ locked: true })
+  })
+})
+
+describe('the eraser', () => {
+  /** The pen strokes the server has, with their points. */
+  const strokes = () =>
+    boardServer
+      .live()
+      .filter((element) => element.type === 'pen') as PenElement[]
+
+  // A stroke from (-100, 0) to (100, 0) lies centred: from (412, 384) to (612, 384) on the screen.
+  const across = () =>
+    pen('s', { points: [-100, 0, 100, 0], color: 'red', width: 2 })
+
+  it('is chosen with E, after the pen', async () => {
+    await openBoard()
+
+    key('e')
+
+    expect(tool('Eraser')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('cuts a stroke in two where it is dragged across, and is one step', async () => {
+    await openBoard('owner', across())
+
+    key('e')
+    drag({ x: CENTER.x, y: CENTER.y - 30 }, { x: CENTER.x, y: CENTER.y + 30 })
+
+    const pieces = strokes()
+    expect(pieces).toHaveLength(2)
+    expect(stored('s')).toBeUndefined()
+    for (const piece of pieces) {
+      expect(piece.data).toMatchObject({ color: 'red', width: 2 })
+    }
+    const ends = pieces
+      .map((piece) => piece.data.points[0])
+      .sort((a, b) => a - b)
+    expect(ends[0]).toBe(-100)
+    expect(ends[1]).toBeGreaterThan(5)
+
+    key('z', { ctrlKey: true })
+    expect(strokes()).toHaveLength(1)
+    expect((stored('s') as PenElement | undefined)?.data.points).toEqual([
+      -100, 0, 100, 0,
+    ])
+
+    key('z', { ctrlKey: true, shiftKey: true })
+    expect(strokes()).toHaveLength(2)
+  })
+
+  it('leaves notes, shapes and locked strokes alone', async () => {
+    await openBoard(
+      'owner',
+      across(),
+      pen('locked', { points: [-100, 20, 100, 20], locked: true }),
+      note('n', { x: -20, y: 40, w: 40, h: 40 }),
+      shape('r', { x: -20, y: -60, w: 40, h: 40 }),
+    )
+
+    key('e')
+    drag({ x: CENTER.x, y: CENTER.y - 60 }, { x: CENTER.x, y: CENTER.y + 70 })
+
+    expect(stored('locked')).toBeDefined()
+    expect(stored('n')).toBeDefined()
+    expect(stored('r')).toBeDefined()
+    expect(stored('s')).toBeUndefined()
+  })
+
+  it('keeps the pieces of ink on their note', async () => {
+    await openBoard(
+      'owner',
+      note('n', { x: -100, y: -50, w: 200, h: 100 }),
+      pen('ink', { points: [-80, 0, 80, 0], note: 'n', width: 2 }),
+    )
+
+    key('e')
+    drag({ x: CENTER.x, y: CENTER.y - 20 }, { x: CENTER.x, y: CENTER.y + 20 })
+
+    const pieces = strokes()
+    expect(pieces).toHaveLength(2)
+    for (const piece of pieces) {
+      expect(piece.data.note).toBe('n')
+    }
+  })
+
+  it('erases with the eraser end of a stylus while the pen stays chosen', async () => {
+    await openBoard('owner', across())
+
+    key('p')
+    pointer('pointerDown', CENTER.x, CENTER.y - 30, {
+      pointerType: 'pen',
+      button: 5,
+      buttons: 32,
+    })
+    pointer('pointerMove', CENTER.x, CENTER.y + 30, {
+      pointerType: 'pen',
+      buttons: 32,
+    })
+    pointer('pointerUp', CENTER.x, CENTER.y + 30, {
+      pointerType: 'pen',
+      button: 5,
+    })
+
+    expect(strokes()).toHaveLength(2)
+    expect(tool('Pen')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('shows its size as a circle under the pointer', async () => {
+    await openBoard()
+
+    key('e')
+    pointer('pointerMove', 300, 200)
+
+    const circle = document.querySelector<HTMLElement>('[data-eraser-circle]')!
+    expect(circle.style.display).toBe('block')
+    key('v')
+    expect(circle.style.display).toBe('none')
+  })
+
+  it('is not offered to viewers', async () => {
+    await openBoard('viewer', across())
+
+    key('e')
+    drag({ x: CENTER.x, y: CENTER.y - 30 }, { x: CENTER.x, y: CENTER.y + 30 })
+
+    expect(stored('s')).toBeDefined()
   })
 })

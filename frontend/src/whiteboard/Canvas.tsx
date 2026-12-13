@@ -41,6 +41,7 @@ import {
   MARKER_RADIUS,
 } from './docking'
 import { ElementView, NoteInk } from './ElementView'
+import { ERASER_RADIUS, erase, sweptBox } from './eraser'
 import {
   drawGroups,
   isInk,
@@ -93,6 +94,7 @@ import {
   MIN_SIZE,
   newId,
   INK_COLORS,
+  MAX_PEN_POINTS,
   PEN_WIDTHS,
   PERSON_COLORS,
   SIDES,
@@ -178,7 +180,6 @@ const LONG_PRESS = 500
 /** Two taps on the same element at most this far apart in time and space are a double tap. */
 const DOUBLE_TAP_TIME = 300
 const DOUBLE_TAP_DISTANCE = 24
-const MAX_PEN_POINTS = 5_000
 
 const HANDLE_CURSOR: Record<Handle, string> = {
   nw: 'nwse-resize',
@@ -245,6 +246,8 @@ type Gesture =
       targets: SnapTarget[]
     }
   | { kind: 'pen'; element: PenElement }
+  /** The eraser, or the eraser end of a stylus, rubbing out strokes; `last` is where it was. */
+  | { kind: 'erase'; last: Point }
   | {
       kind: 'arrow'
       startScreen: Point
@@ -276,6 +279,18 @@ function rememberNoteSize(
   if (note?.type === 'note') {
     store.rememberNoteSize({ w: note.data.w, h: note.data.h })
   }
+}
+
+/** Whether a stylus presses with its eraser end or eraser button, which browsers report as button 5. */
+function rubsOut(event: {
+  pointerType: string
+  button: number
+  buttons: number
+}): boolean {
+  return (
+    event.pointerType === 'pen' &&
+    (event.button === 5 || (event.buttons & 32) !== 0)
+  )
 }
 
 function distance(a: Point, b: Point): number {
@@ -517,6 +532,13 @@ function LeavingView({
 export function Canvas() {
   const { store, sync } = useBoard()
   const surface = useRef<HTMLDivElement>(null)
+  /** The eraser's circle, moved by hand so that a moving pointer does not draw the board again. */
+  const eraserCircle = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (store.tool !== 'eraser' && eraserCircle.current !== null) {
+      eraserCircle.current.style.display = 'none'
+    }
+  }, [store.tool])
   const root = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const touches = useRef(new Map<number, Point>())
@@ -647,6 +669,57 @@ export function Canvas() {
     store.announce(
       ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
     )
+  }
+
+  /**
+   * Rubs out what the eraser passes over on its way from one point to the next.
+   * Touched strokes are replaced by the pieces that remain. Inside a step.
+   */
+  function eraseAlong(from: Point, to: Point) {
+    const radius = ERASER_RADIUS / store.view.zoom
+    const swept = sweptBox(from, to, radius)
+    const erased: string[] = []
+    for (const element of store.all()) {
+      if (
+        element.type !== 'pen' ||
+        isLocked(element) ||
+        store.isHidden(element.id) ||
+        !intersects(boundsOf(element, store.scene), swept)
+      ) {
+        continue
+      }
+      // Ink on a locked note is as locked as its note.
+      const note = noteOf(element, store.scene)
+      if (note !== undefined && isLocked(note)) {
+        continue
+      }
+      const pieces = erase(element.data, from, to, radius)
+      if (pieces === null) {
+        continue
+      }
+      store.remove(element.id)
+      for (const data of pieces) {
+        store.set({ id: newId(), type: 'pen', z: element.z, version: 0, data })
+      }
+      erased.push(element.id)
+    }
+    if (erased.some((id) => store.selection.includes(id))) {
+      store.select(store.selection.filter((id) => !erased.includes(id)))
+    }
+  }
+
+  /** Shows the eraser's circle at a point on the screen, or hides it. */
+  function showEraser(screen: Point | null) {
+    const circle = eraserCircle.current
+    if (circle === null) {
+      return
+    }
+    if (screen === null) {
+      circle.style.display = 'none'
+      return
+    }
+    circle.style.display = 'block'
+    circle.style.transform = `translate(${screen.x - ERASER_RADIUS}px, ${screen.y - ERASER_RADIUS}px)`
   }
 
   function at(event: { clientX: number; clientY: number }): Point {
@@ -1424,6 +1497,14 @@ export function Canvas() {
       (event.pointerType === 'touch' && fingersOnlyMove(store.stylus))
     ) {
       gesture.current = { kind: 'pan', last: screen }
+    } else if (
+      store.canEdit &&
+      (rubsOut(event) || (store.tool === 'eraser' && event.button === 0))
+    ) {
+      store.begin()
+      gesture.current = { kind: 'erase', last: point }
+      eraseAlong(point, point)
+      showEraser(screen)
     } else if (event.button !== 0) {
       return
     } else {
@@ -1549,11 +1630,24 @@ export function Canvas() {
     }
 
     const current = gesture.current
+    // The eraser's circle follows a mouse or a stylus; a finger shows it only while it rubs.
+    showEraser(
+      current?.kind === 'erase' ||
+        (current === null &&
+          store.tool === 'eraser' &&
+          event.pointerType !== 'touch')
+        ? screen
+        : null,
+    )
     if (current === null) {
       hover(event, screen, point)
       return
     }
     switch (current.kind) {
+      case 'erase':
+        eraseAlong(current.last, point)
+        current.last = point
+        break
       case 'pan':
         store.panBy(screen.x - current.last.x, screen.y - current.last.y)
         current.last = screen
@@ -1949,6 +2043,12 @@ export function Canvas() {
           )
         }
         break
+      case 'erase':
+        store.commit()
+        if (finger || store.tool !== 'eraser') {
+          showEraser(null)
+        }
+        break
       case 'pen': {
         // A stroke written on a sticky note belongs to it, and is sent once, with its note.
         const stroke = store.get(current.element.id)
@@ -2078,8 +2178,11 @@ export function Canvas() {
       return
     }
     // Safari cancels a stylus when iPadOS takes its touch for itself, such as for
-    // handwriting: what was drawn by then stays, as if the stylus had lifted.
-    if (event.pointerType === 'pen' && gesture.current?.kind === 'pen') {
+    // handwriting: what was drawn or erased by then stays, as if the stylus had lifted.
+    if (
+      event.pointerType === 'pen' &&
+      (gesture.current?.kind === 'pen' || gesture.current?.kind === 'erase')
+    ) {
       onPointerUp(event)
       return
     }
@@ -2092,6 +2195,7 @@ export function Canvas() {
       gesture.current = null
       store.cancel()
     }
+    showEraser(null)
     setMarquee(null)
     setLifted(NONE)
     setBinShown(false)
@@ -2129,9 +2233,11 @@ export function Canvas() {
       ? 'grab'
       : store.tool === 'select'
         ? 'default'
-        : store.tool === 'text'
-          ? 'text'
-          : 'crosshair'
+        : store.tool === 'eraser'
+          ? 'none'
+          : store.tool === 'text'
+            ? 'text'
+            : 'crosshair'
   const selectionBox =
     selection.box !== null ? store.boxToScreen(selection.box) : null
   // The group a member was picked in shows where it ends.
@@ -2197,6 +2303,17 @@ export function Canvas() {
     >
       {binShown && <Bin ref={bin} open={overBin} />}
       <div
+        ref={eraserCircle}
+        data-eraser-circle=""
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-0 z-10 rounded-full border border-neutral-500 bg-white/40 shadow-[0_0_0_1px_rgba(255,255,255,0.8)]"
+        style={{
+          display: 'none',
+          width: 2 * ERASER_RADIUS,
+          height: 2 * ERASER_RADIUS,
+        }}
+      />
+      <div
         ref={surface}
         data-board-canvas=""
         data-tool={store.tool}
@@ -2219,6 +2336,7 @@ export function Canvas() {
           setStylusHover(null)
           if (gesture.current === null) {
             unhover()
+            showEraser(null)
           }
         }}
         onDoubleClick={onDoubleClick}

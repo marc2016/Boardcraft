@@ -20,7 +20,7 @@ describe('arranging the toolbar', () => {
     )
     expect(names(arranged.ordered)).toEqual([
       'pen',
-      'arrow',
+      'eraser',
       'select',
       'hand',
       'note',

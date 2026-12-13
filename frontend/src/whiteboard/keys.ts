@@ -31,6 +31,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   s: 'shape',
   t: 'text',
   p: 'pen',
+  e: 'eraser',
   a: 'arrow',
   i: 'icon',
   c: 'timer',

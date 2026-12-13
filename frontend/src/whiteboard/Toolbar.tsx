@@ -195,6 +195,9 @@ export function Toolbar({
       className={cn(
         PLACE[edge],
         upright && 'flex-col',
+        // At the side of a low window the buttons give up some height, to stay clear of the corners.
+        upright &&
+          'max-h-[calc(100vh-10rem)] [&>button]:min-h-7 [&>button]:shrink',
         // On a narrow window the buttons give up some width rather than the toolbar leaving it.
         !upright &&
           'max-w-[calc(100vw-1.5rem)] [&>button]:min-w-7 [&>button]:shrink',
