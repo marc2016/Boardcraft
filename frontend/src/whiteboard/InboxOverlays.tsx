@@ -92,7 +92,7 @@ function Inbox({
             ? 'Closed for guests'
             : `Scan to send a note · ${timeLeft(open.closesAt, store.clock.now())}`}
         </p>
-        {store.canEdit && open === null && (
+        {store.canEdit && !store.isGuest && open === null && (
           <div className="pointer-events-auto flex items-center gap-1.5">
             <label className="sr-only" htmlFor={`inbox-time-${inbox.id}`}>
               How long
@@ -125,7 +125,7 @@ function Inbox({
             </button>
           </div>
         )}
-        {store.canEdit && open !== null && (
+        {store.canEdit && !store.isGuest && open !== null && (
           <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"

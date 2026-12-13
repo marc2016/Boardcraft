@@ -10,6 +10,7 @@ import {
   ApiError,
   changeBoardBackground,
   fetchBoard,
+  fetchGuestBoard,
   renameBoard,
   type BoardDetails,
 } from '@/lib/api'
@@ -45,13 +46,13 @@ import { printBoard } from './pdf'
 import { TimeMachine } from './TimeMachine'
 import { TimerDialog } from './TimerDialog'
 import { TimerIsland } from './TimerIsland'
-import type { Background } from './model'
+import { setGuestImages, type Background } from './model'
 import { PeopleIsland } from './PeopleIsland'
 import { exportBoard } from './picture'
 import { SelectionBar } from './SelectionBar'
 import { SelectionMenu } from './SelectionMenu'
 import { BoardStore } from './store'
-import { BoardSync, boardSocketUrl } from './sync'
+import { BoardSync, boardSocketUrl, guestSocketUrl } from './sync'
 import { Toolbar } from './Toolbar'
 import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
 import { useBoardPreview } from './usePreview'
@@ -104,6 +105,32 @@ async function probe(boardId: string): Promise<'ok' | 'gone' | 'signed-out'> {
   }
 }
 
+/** Asks the server why a guest's connection could not be opened. */
+async function probeGuest(token: string): Promise<'ok' | 'gone'> {
+  try {
+    await fetchGuestBoard(token)
+    return 'ok'
+  } catch (failure) {
+    // A link that ended or a guest who was removed: either way, the board is gone for them.
+    return failure instanceof ApiError &&
+      (failure.status === 404 || failure.status === 401)
+      ? 'gone'
+      : 'ok'
+  }
+}
+
+/** What the board screen needs of a board: what members get, or what a guest gets. */
+export type ScreenBoard = Pick<
+  BoardDetails,
+  | 'id'
+  | 'name'
+  | 'role'
+  | 'background'
+  | 'noteSize'
+  | 'history'
+  | 'historyAvailable'
+>
+
 /**
  * The screen of one board: the canvas across the whole window and the islands
  * above it. It opens the live connection and closes it when the screen is left.
@@ -111,10 +138,13 @@ async function probe(boardId: string): Promise<'ok' | 'gone' | 'signed-out'> {
 export function BoardScreen({
   board,
   onGone,
+  guest,
 }: {
-  board: BoardDetails
-  /** The board is not there for this person any more. */
-  onGone: () => void
+  board: ScreenBoard
+  /** The board is not there for this person any more, or has no room for another guest. */
+  onGone: (reason?: 'full') => void
+  /** For a guest (#13): the guest link, and whether videos can be played. */
+  guest?: { token: string; videos: boolean }
 }) {
   const [open] = useState<OpenBoard>(() => {
     const store = new BoardStore()
@@ -126,12 +156,23 @@ export function BoardScreen({
     return {
       boardId: board.id,
       store,
+      guestToken: guest?.token,
       sync: new BoardSync(store, {
-        url: boardSocketUrl(board.id),
-        probe: () => probe(board.id),
+        url: guest ? guestSocketUrl(guest.token) : boardSocketUrl(board.id),
+        probe: guest ? () => probeGuest(guest.token) : () => probe(board.id),
       }),
     }
   })
+
+  // A guest's browser loads the board's images through the guest link.
+  const guestToken = guest?.token ?? null
+  useEffect(() => {
+    if (guestToken === null) {
+      return
+    }
+    setGuestImages(guestToken)
+    return () => setGuestImages(null)
+  }, [guestToken])
 
   useEffect(() => {
     open.sync?.start()
@@ -170,7 +211,8 @@ export function BoardScreen({
       ) : (
         <Screen
           onGone={onGone}
-          history={history}
+          guestVideos={guest?.videos}
+          history={history && guest === undefined}
           onHistory={() => setTimeMachine(true)}
           onHistoryChanged={setHistory}
         />
@@ -189,17 +231,21 @@ const ROWS = ['top-[4.25rem]', 'top-[7.75rem]', 'top-[11.25rem]']
 
 function Screen({
   onGone,
+  guestVideos,
   history,
   onHistory,
   onHistoryChanged,
 }: {
-  onGone: () => void
+  onGone: (reason?: 'full') => void
+  /** For a guest: whether videos can be played. Guests place no images or videos. */
+  guestVideos?: boolean
   /** Whether the time machine can be opened. */
   history: boolean
   onHistory: () => void
   onHistoryChanged: (on: boolean) => void
 }) {
-  const { store, boardId, sync } = useBoard()
+  const { store, boardId, sync, guestToken } = useBoard()
+  const guest = guestToken !== undefined
   const navigate = useNavigate()
   const cramped = useMediaQuery(CRAMPED_VIEWPORT)
   const roomAtTheBottom = useMediaQuery(ROOM_AT_THE_BOTTOM)
@@ -209,10 +255,10 @@ function Screen({
   const shownOnce = useRef(false)
   const { images, videos } = useAuth()
   const [uploading, setUploading] = useState(0)
-  const canPlaceImages = images && store.canEdit
+  const canPlaceImages = images && store.canEdit && !guest
   // Servers before videos do not say; they have none.
-  const videosEnabled = videos === true
-  const canPlaceVideos = videosEnabled && store.canEdit
+  const videosEnabled = guest ? guestVideos === true : videos === true
+  const canPlaceVideos = videosEnabled && store.canEdit && !guest
 
   useEffect(() => {
     store.setVideosEnabled(videosEnabled)
@@ -221,7 +267,7 @@ function Screen({
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
   useBoardKeys(store)
-  useBoardPreview(store, boardId)
+  useBoardPreview(store, boardId, !guest)
 
   // A window that changes its size, as a turned phone does, keeps the middle of the view in the middle.
   useEffect(() => {
@@ -288,13 +334,15 @@ function Screen({
     previousStatus.current = status
   }, [status])
   useEffect(() => {
-    if (status === 'gone') {
+    if (status === 'full') {
+      onGone('full')
+    } else if (status === 'gone' || (guest && status === 'signed-out')) {
       onGone()
     } else if (status === 'signed-out') {
       // Any request now tells the app that the session is over, which leads to the sign-in page.
       fetchBoard(boardId).catch(() => undefined)
     }
-  }, [status, boardId, onGone])
+  }, [status, boardId, onGone, guest])
 
   // The first look at a board shows everything that is on it.
   useEffect(() => {
@@ -332,6 +380,10 @@ function Screen({
       const copied = readCopied(data.getData(ELEMENTS_TYPE))
       if (copied !== null) {
         event.preventDefault()
+        // Images of another board would have to be copied through the server, which guests cannot reach.
+        if (guest && copied.board !== boardId) {
+          return
+        }
         void pasteElements(store, boardId, copied, pasteTarget(store))
         return
       }
@@ -512,7 +564,11 @@ function Screen({
         onBackground={(background) => void setBackground(background)}
       />
       <PeopleIsland
-        onShare={(opener) => setDialog({ kind: 'settings', opener })}
+        onShare={
+          guest
+            ? undefined
+            : (opener) => setDialog({ kind: 'settings', opener })
+        }
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
       <FollowFrame />

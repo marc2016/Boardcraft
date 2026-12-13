@@ -85,14 +85,28 @@ interface WireReaction {
   people: Reactor[]
 }
 
+/** A person as the server sends them: a guest has no account, but an id of its own. */
+type WirePerson = Omit<Person, 'accountId'> & {
+  accountId: string | null
+  guestId?: string
+}
+
+/** Guests are told apart by their guest id where people are by their account. */
+function personOf(wire: WirePerson): Person {
+  const { guestId, ...person } = wire
+  return wire.guest === true || wire.accountId === null
+    ? { ...person, accountId: `guest:${guestId ?? wire.id}`, guest: true }
+    : { ...person, accountId: wire.accountId }
+}
+
 type ServerMessage =
   | {
       type: 'init'
-      you: Person
+      you: WirePerson
       role: Role
       board: { name: string; background: Background }
       elements: WireElement[]
-      people: Person[]
+      people: WirePerson[]
       /** Missing from a server before reactions. */
       reactions?: WireReaction[]
       /** Missing from a server before comments. */
@@ -145,7 +159,7 @@ type ServerMessage =
   | { type: 'parkings'; parkings: WireLot[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
   | { type: 'move'; by: string; elements: Omit<WireElement, 'version'>[] }
-  | ({ type: 'joined' } & Person)
+  | ({ type: 'joined' } & WirePerson)
   | { type: 'left'; id: string }
   | { type: 'cursor'; id: string; x: number; y: number }
   | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
@@ -210,10 +224,17 @@ const TIMER_REFUSALS: Record<string, string> = {
 /** Closing codes with which the server says why. */
 const GONE = 4404
 const SIGNED_OUT = 4401
+const TOO_MANY_GUESTS = 4429
 
 export function boardSocketUrl(boardId: string): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
   return `${scheme}://${window.location.host}/ws/boards/${boardId}`
+}
+
+/** The live connection of a guest, through the guest link. */
+export function guestSocketUrl(token: string): string {
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
+  return `${scheme}://${window.location.host}/ws/guest/${encodeURIComponent(token)}`
 }
 
 /** The text of an element's data, for the elements that have one. */
@@ -793,6 +814,10 @@ export class BoardSync implements ChangeListener {
       this.store.setStatus(code === GONE ? 'gone' : 'signed-out')
       return
     }
+    if (code === TOO_MANY_GUESTS) {
+      this.store.setStatus('full')
+      return
+    }
     if (this.store.loaded) {
       this.store.setStatus('reconnecting')
     }
@@ -838,7 +863,10 @@ export class BoardSync implements ChangeListener {
         }
         store.setRole(message.role)
         store.setBoard(message.board.name, message.board.background)
-        store.setPeople(message.you, message.people)
+        store.setPeople(
+          personOf(message.you),
+          message.people.map((person) => personOf(person)),
+        )
         // Text typed here while the line was down is merged with what others typed meanwhile.
         const merged = new Map<string, string>()
         for (const wire of message.elements) {
@@ -1088,13 +1116,17 @@ export class BoardSync implements ChangeListener {
         break
       }
       case 'joined':
-        store.personJoined({
-          id: message.id,
-          accountId: message.accountId,
-          name: message.name,
-          picture: message.picture ?? null,
-          color: message.color,
-        })
+        store.personJoined(
+          personOf({
+            id: message.id,
+            accountId: message.accountId,
+            guestId: message.guestId,
+            guest: message.guest,
+            name: message.name,
+            picture: message.picture ?? null,
+            color: message.color,
+          }),
+        )
         break
       case 'left':
         store.personLeft(message.id)

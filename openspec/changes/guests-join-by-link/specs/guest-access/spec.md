@@ -69,7 +69,7 @@ A guest SHALL see the whole board live, with the cursors of the people on it. A 
 - **THEN** every person on the board sees the note at once
 
 ### Requirement: What guests may never do
-No guest SHALL be able to react to or comment on elements, park elements, open or close note inboxes, upload or add images, files or videos, open the time machine, export, copy or print the board, or open the board settings. The server SHALL refuse every such request from a guest and change nothing.
+No guest SHALL be able to react to or comment on elements, park elements, open or close note inboxes, upload or add images, files or videos, open the time machine, export, print or duplicate the board, or open the board settings. The server SHALL refuse every such request from a guest and change nothing.
 
 #### Scenario: Reaction refused
 - **WHEN** a guest's browser sends a reaction to a sticky note
@@ -77,18 +77,18 @@ No guest SHALL be able to react to or comment on elements, park elements, open o
 
 #### Scenario: Upload refused
 - **WHEN** a guest of a link to edit pastes an image file
-- **THEN** no image is added, and the guest is told that guests cannot add images
+- **THEN** no image is added, and the board does not change
 
 #### Scenario: Not offered
 - **WHEN** a guest has the board open
 - **THEN** there is no "Share" button, no board menu, no reactions, no comments, no time machine and no PDF export
 
 ### Requirement: Guests see nothing about people
-The server SHALL give a guest only the board's name, its background, its elements, the live state of the board and, for the people currently on it, their name, colour and whether they are a guest. It SHALL give a guest no email addresses, no members list, no profile pictures, no invite or guest links, and nothing about other boards or the instance.
+The server SHALL give a guest only the board's name, its background, its elements, the live state of the board and, for the people currently on it, their name, colour and whether they are a guest. It SHALL give a guest no email addresses, no members list, no invite or guest links, and nothing about other boards or the instance.
 
 #### Scenario: People on the board
 - **WHEN** a guest has the board open while two members are on it
-- **THEN** the guest sees their names and cursors, but no email addresses and no profile pictures
+- **THEN** the guest sees their names and cursors, but no email addresses
 
 #### Scenario: Other endpoints
 - **WHEN** a guest's browser calls any endpoint of the signed-in API

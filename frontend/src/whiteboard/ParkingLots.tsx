@@ -112,7 +112,7 @@ function Lot({ lot }: { lot: ParkingElement }) {
           </li>
         )}
       </ul>
-      {store.me !== null && (
+      {store.me !== null && !store.isGuest && (
         <Button
           type="button"
           data-slot="parking-button"

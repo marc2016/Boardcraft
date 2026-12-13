@@ -827,9 +827,19 @@ export const VIDEO_FRAME = 28
 /** No video is made smaller than this, so that its frame and play button stay usable. */
 export const VIDEO_MIN_SIZE = { w: 160, h: 90 }
 
+/** While a guest has a board open, the guest link through which its images come. */
+let guestImages: string | null = null
+
+/** Images come through this guest link until it is set back to null. */
+export function setGuestImages(token: string | null) {
+  guestImages = token
+}
+
 /** Where the file of an uploaded image is. */
 export function imageUrl(image: string): string {
-  return `/api/images/${image}`
+  return guestImages === null
+    ? `/api/images/${image}`
+    : `/api/guest/boards/${encodeURIComponent(guestImages)}/images/${image}`
 }
 
 export function withColor(element: BoardElement, color: string): BoardElement {

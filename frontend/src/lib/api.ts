@@ -661,6 +661,8 @@ export interface InstanceSettings {
   boardHistory?: boolean
   /** Whether AI assistants may reach boards through the MCP server; missing from a server before it. */
   mcpEnabled?: boolean
+  /** Whether owners may let guests onto boards through guest links; missing from a server before it. */
+  guestLinks?: boolean
 }
 
 export function fetchInstanceSettings(signal?: AbortSignal) {
@@ -827,6 +829,8 @@ export interface HistoryStep {
   kind: 'change' | 'gap'
   /** Null for a guest's note or a removed account. */
   by: string | null
+  /** The name of the guest who made the change through a guest link; missing for others. */
+  guest?: string | null
   at: string
   elements: HistoryElement[]
 }
@@ -1300,4 +1304,100 @@ export function sendGuestNote(
     `/api/guest/inboxes/${encodeURIComponent(token)}/notes`,
     { body: note },
   )
+}
+
+// ---- Guest links (#13) ------------------------------------------------------------
+
+/** How long a guest link works. */
+export type GuestLinkLifetime = '1d' | '7d' | '30d' | 'none'
+
+export interface BoardGuest {
+  id: string
+  name: string
+  joinedAt: string
+  lastSeenAt: string
+}
+
+export interface GuestLink {
+  id: string
+  role: AssignableRole
+  url: string
+  createdAt: string
+  /** Null for a link that works until it is revoked. */
+  endsAt: string | null
+  guests: BoardGuest[]
+}
+
+export interface GuestLinks {
+  /** Whether an administrator switched guest links on. */
+  available: boolean
+  links: GuestLink[]
+}
+
+/** The guest links of a board and their guests, for its owner. */
+export function fetchGuestLinks(boardId: string, signal?: AbortSignal) {
+  return request<GuestLinks>('GET', `/api/boards/${boardId}/guest-links`, {
+    signal,
+  })
+}
+
+export function createGuestLink(
+  boardId: string,
+  role: AssignableRole,
+  lifetime: GuestLinkLifetime,
+) {
+  return request<GuestLink>('POST', `/api/boards/${boardId}/guest-links`, {
+    body: { role, lifetime },
+  })
+}
+
+export function revokeGuestLink(boardId: string, linkId: string) {
+  return request<void>('DELETE', `/api/boards/${boardId}/guest-links/${linkId}`)
+}
+
+export function removeBoardGuest(boardId: string, guestId: string) {
+  return request<void>('DELETE', `/api/boards/${boardId}/guests/${guestId}`)
+}
+
+/** What the page of a guest link shows before joining. */
+export interface GuestLinkInfo {
+  boardName: string
+  role: AssignableRole
+  endsAt: string | null
+  /** The name this browser joined under, if it did. */
+  guestName: string | null
+}
+
+/** What a guest's browser needs to open the board. */
+export interface GuestBoard {
+  id: string
+  name: string
+  background: BoardBackground
+  role: AssignableRole
+  guestName: string
+  noteSize: number
+  videos: boolean
+}
+
+function guestPath(token: string) {
+  return `/api/guest/boards/${encodeURIComponent(token)}`
+}
+
+export function fetchGuestLink(token: string, signal?: AbortSignal) {
+  return request<GuestLinkInfo>('GET', guestPath(token), { signal })
+}
+
+export function joinAsGuest(token: string, name: string) {
+  return request<GuestBoard>('POST', `${guestPath(token)}/join`, {
+    body: { name },
+  })
+}
+
+export function fetchGuestBoard(token: string, signal?: AbortSignal) {
+  return request<GuestBoard>('GET', `${guestPath(token)}/board`, { signal })
+}
+
+/** Where a guest's browser loads an image of the board. */
+export function guestImageAddress(token: string, imageId: string) {
+  return `${guestPath(token)}/images/${encodeURIComponent(imageId)}`
 }

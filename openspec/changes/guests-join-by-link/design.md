@@ -47,7 +47,7 @@ Tokens: 32 random bytes, URL-safe Base64, like invite links. They are kept in pl
 
 Public, under the existing permit of `/api/guest/**`, CSRF as everywhere:
 
-- `GET /api/guest/boards/{token}` → `{ boardName, role }` or 404 `guest_link_invalid`. Also says `joined: true` when the request carries a valid cookie for this link.
+- `GET /api/guest/boards/{token}` → `{ boardName, role, endsAt, guestName }` or 404 `guest_link_invalid`; `guestName` is set when the request carries a valid cookie for this link.
 - `POST /api/guest/boards/{token}/join` `{ name }` → sets the cookie, 201. 429 `too_many_joins` after 20 per address in 10 minutes.
 - `GET /api/guest/boards/{token}/board` (cookie required) → name, background, role, note size, videos flag; no members, no links.
 - `GET /api/guest/boards/{token}/images/{imageId}` (cookie required) → the image only if it belongs to that board.
@@ -55,13 +55,13 @@ Public, under the existing permit of `/api/guest/**`, CSRF as everywhere:
 Owner, signed in, under the existing board controller:
 
 - `GET|POST /api/boards/{id}/guest-links` (`{ role, lifetime: '1d'|'7d'|'30d'|'none' }`), `DELETE /api/boards/{id}/guest-links/{linkId}`, `DELETE /api/boards/{id}/guests/{guestId}`. Owner only; refused with 409 `guest_links_off` while the flag is off.
-- Board details for the owner gain `guestLinks` (with their guests) and `guestLinksAvailable`.
+- `GET /api/boards/{id}/guest-links` answers `{ available, links }` with the guests of each link, so that the board details stay as they are; the settings dialog asks for it only for the owner and leaves the section out on any failure (an older server).
 
 Admin: `guestLinks` in `/api/admin/settings`, logged like the other switches.
 
 ### 4. The guest socket
 
-`/ws/guest/{token}` is permitted in the security configuration; its handshake checks the origin like the board socket, then the cookie for this link, link validity, and the guest limit of 30 connected guests on the board. `BoardRooms.joinGuest` creates a `Connection` with `accountId = null`, `guestId`, the guest's name, no picture, and the link's role. The `person` payload carries `guest: true` and no account id.
+`/ws/guest/{token}` is permitted in the security configuration; its handshake checks the origin like the board socket, then the cookie for this link, link validity, and the guest limit of 30 connected guests on the board. `BoardRooms.joinGuest` creates a `Connection` with `accountId = null`, `guestId`, the guest's name, no picture, and the link's role. The `person` payload carries `guest: true`, a `guestId` and `accountId: null`; the web app keys guests by `guest:<guestId>`. A full board closes the socket with 4429, which the web app shows as "too many guests".
 
 Inside `BoardRooms`, every message type is checked against a list: guests may send cursor, selection, element puts and deletes (editor links only), undo/redo of their own changes, timer start/pause/reset (editor links only), video playback follow. Everything else (reactions, comments, parking, inboxes, history, live reactions) is refused with `forbidden` for guests. Element writes pass `null` as account and the guest name to the history.
 
@@ -70,7 +70,7 @@ The minute recheck and every board change event recheck guest connections too: l
 ### 5. Frontend
 
 - Route `/guest/:token`, outside `RequireAccount`: loads the link, shows the board name, role and a name field (remembered in `localStorage`), joins, then renders `BoardScreen` with a `guest` flag and the socket address `/ws/guest/{token}`.
-- `BoardScreen` in guest mode hides Share, the board menu, time machine, PDF export, comments, reactions, parking and inbox controls, and image/file/video tools; a view link shows no editing tools at all.
+- `BoardScreen` in guest mode takes images through `/api/guest/boards/{token}/images/{id}`, and hides Share, the board menu, time machine, PDF export, comments, reactions, parking and inbox controls, and image/file/video tools; a view link shows no editing tools at all.
 - People island: "Guest" tag next to guest names.
 - Board settings (owner, flag on): a "Guest links" section with the two roles, lifetime choice, copy and revoke, and the guests of each link with "Remove".
 - Admin page: switch "Guest links", off by default.

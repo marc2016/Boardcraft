@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { BoardDetails, InviteLink } from '@/lib/api'
+import type { BoardDetails, GuestLink, InviteLink } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { board, details, detailsFor, sharedBoard } from '@/test/boards'
 import { renderAppAt } from '@/test/render'
@@ -578,6 +578,81 @@ describe('leaving and deleting from the settings', () => {
     expect(dialog.queryByRole('switch')).not.toBeInTheDocument()
     expect(
       dialog.getByText('The owner switched the history of this board off.'),
+    ).toBeInTheDocument()
+  })
+})
+
+describe('guest links', () => {
+  const LINK: GuestLink = {
+    id: 'g-editor',
+    role: 'editor',
+    url: 'https://boards.example.com/guest/the-guest-token',
+    createdAt: '2026-12-08T12:00:00Z',
+    endsAt: '2026-12-15T12:00:00Z',
+    guests: [
+      {
+        id: 'guest-kim',
+        name: 'Kim',
+        joinedAt: '2026-12-08T13:00:00Z',
+        lastSeenAt: '2026-12-08T14:00:00Z',
+      },
+    ],
+  }
+
+  it('are not offered while they are switched off', async () => {
+    serve(details())
+    server.on('GET', '/api/boards/b-sprint/guest-links', {
+      available: false,
+      links: [],
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+    await waitFor(() =>
+      expect(
+        server.requests('GET', '/api/boards/b-sprint/guest-links'),
+      ).not.toHaveLength(0),
+    )
+    expect(
+      dialog.queryByRole('heading', { name: 'Guest links' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('creates a link with the chosen lifetime and removes a guest', async () => {
+    serve(details())
+    const state = { links: [] as GuestLink[] }
+    server.on('GET', '/api/boards/b-sprint/guest-links', () => ({
+      available: true,
+      links: state.links,
+    }))
+    server.on('POST', '/api/boards/b-sprint/guest-links', () => {
+      state.links = [LINK]
+      return LINK
+    })
+    server.on('DELETE', '/api/boards/b-sprint/guests/guest-kim', () => {
+      state.links = [{ ...LINK, guests: [] }]
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.selectOptions(
+      await dialog.findByRole('combobox', { name: 'How long the link works' }),
+      '30d',
+    )
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Create guest link to edit' }),
+    )
+
+    expect(await dialog.findByLabelText('Guest link to edit')).toHaveValue(
+      LINK.url,
+    )
+    expect(
+      server.requests('POST', '/api/boards/b-sprint/guest-links')[0].body,
+    ).toEqual({ role: 'editor', lifetime: '30d' })
+    expect(
+      dialog.getByText(`Works until ${formatDate(LINK.endsAt!)}`),
+    ).toBeInTheDocument()
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove Kim' }))
+    expect(
+      await dialog.findByText('Nobody has joined yet.'),
     ).toBeInTheDocument()
   })
 })

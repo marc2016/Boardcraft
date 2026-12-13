@@ -43,6 +43,7 @@ import { focusOnClose } from '@/lib/focus'
 import { formatDate, formatDateTime, initials } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
+import { GuestLinksSection } from './GuestLinksSection'
 import { useMemberCandidates } from './useMemberCandidates'
 
 import { atLeast } from './roles'
@@ -136,6 +137,7 @@ export function BoardSettingsDialog({
                 onChanged={changed}
               />
             )}
+            {board.inviteLinks && <GuestLinksSection boardId={board.id} />}
             {board.historyAvailable === true && (
               <HistorySection board={board} onChanged={changed} />
             )}

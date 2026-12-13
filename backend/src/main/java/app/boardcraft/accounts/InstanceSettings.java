@@ -19,6 +19,8 @@ public class InstanceSettings {
 
     private static final String MCP_ENABLED = "mcp_enabled";
 
+    private static final String GUEST_LINKS = "guest_links";
+
     /** The side of a new sticky note, in board units, until an administrator changes it. */
     public static final int DEFAULT_NOTE_SIZE = 144;
 
@@ -71,6 +73,20 @@ public class InstanceSettings {
 
     public void setMcpEnabled(boolean enabled) {
         setFlag(MCP_ENABLED, enabled);
+    }
+
+    /** Whether owners may let guests onto boards through guest links: off unless an administrator switched it on. */
+    public boolean guestLinks() {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(GUEST_LINKS)
+            .query(String.class)
+            .optional()
+            .map(Boolean::parseBoolean)
+            .orElse(false);
+    }
+
+    public void setGuestLinks(boolean on) {
+        setFlag(GUEST_LINKS, on);
     }
 
     /** A setting that is on unless it was switched off. */

@@ -186,6 +186,12 @@ export const en = {
       video_unavailable: 'This video is not available to the public.',
       videos_off: 'Videos are switched off on this instance.',
       invalid_language: 'This language is not offered.',
+      guest_link_invalid: 'This guest link is no longer valid.',
+      too_many_joins:
+        'Too many guests joined from here. Wait a moment and try again.',
+      invalid_guest_name: 'Give a name of 1 to 40 characters.',
+      guest_links_off: 'Guest links are switched off on this instance.',
+      guest_not_joined: 'Join the board with a name first.',
     },
   },
   roles: {
@@ -510,6 +516,13 @@ export const en = {
         'AI assistants such as Claude, working on boards for the people who connect them.',
       allow: 'Allow assistants',
       hint: 'People can connect an assistant to their account, which then reads and edits their boards with their rights. Switching it off stops every assistant at once; connections and tokens are kept.',
+    },
+    guestLinks: {
+      title: 'Guest links',
+      description:
+        'People without an account on a board, through a link from its owner.',
+      allow: 'Allow guest links',
+      hint: 'Owners can let people without an account onto a board through a link that ends. Switching it off takes every guest off at once; links that have not run out work again when you switch it back on.',
     },
     accounts: {
       title: 'Accounts',
@@ -888,6 +901,51 @@ export const en = {
     deleteFolder: 'Delete folder',
     deleteFolderExplained: (target: string) =>
       `The boards and folders in it are kept and move to “${target}”.`,
+  },
+  guests: {
+    linksTitle: 'Guest links',
+    linksExplained:
+      'Whoever opens a guest link joins the board without an account, under a name of their choice, until the link ends. Guests never become members and cannot react, comment, upload or see who has access.',
+    linkFor: (role: 'editor' | 'viewer'): string =>
+      role === 'editor' ? 'Guests can edit' : 'Guests can view',
+    copyLabel: (role: 'editor' | 'viewer'): string =>
+      role === 'editor' ? 'Guest link to edit' : 'Guest link to view',
+    endsOn: (date: string) => `Works until ${date}`,
+    untilRevoked: 'Works until you revoke it',
+    lifetime: 'How long the link works',
+    lifetimes: {
+      day: '1 day',
+      week: '7 days',
+      month: '30 days',
+      none: 'Until revoked',
+    },
+    create: (role: 'editor' | 'viewer'): string =>
+      role === 'editor'
+        ? 'Create guest link to edit'
+        : 'Create guest link to view',
+    revoke: (role: 'editor' | 'viewer'): string =>
+      role === 'editor'
+        ? 'Revoke guest link to edit'
+        : 'Revoke guest link to view',
+    guestsTitle: 'Guests of this link',
+    noGuests: 'Nobody has joined yet.',
+    lastSeen: (date: string) => `last there ${date}`,
+    remove: (name: string) => `Remove ${name}`,
+    tag: 'Guest',
+    pageTitle: 'Join as a guest',
+    invitedTo: (board: string) => `You are invited to “${board}” as a guest.`,
+    canEdit: 'You can view and change the board.',
+    canView: 'You can view the board.',
+    yourName: 'Your name',
+    nameHint: 'Shown to the others on the board.',
+    join: 'Join',
+    joining: 'Joining…',
+    nameMissing: 'Enter a name.',
+    invalid: 'This guest link is no longer valid.',
+    invalidHint: 'Ask whoever sent it for a new one.',
+    boardFull: 'This board has too many guests right now. Try again later.',
+    ended: 'Your access to this board has ended.',
+    endedHint: 'The link was revoked, has run out, or the owner removed you.',
   },
   board: {
     toolbar: {

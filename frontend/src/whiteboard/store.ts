@@ -112,6 +112,8 @@ export interface Person {
   picture?: string | null
   /** An index into the colours of people. */
   color: number
+  /** Somebody on the board through a guest link, without an account; their `accountId` is made up. */
+  guest?: boolean
 }
 
 export interface Cursor extends Point {
@@ -120,6 +122,8 @@ export interface Cursor extends Point {
 }
 
 export type Status =
+  /** A guest was turned away: the board has as many guests as it takes. */
+  | 'full'
   | 'connecting'
   | 'connected'
   | 'reconnecting'
@@ -335,6 +339,11 @@ export class BoardStore {
   background: Background = 'grid'
   status: Status = 'connecting'
   me: Person | null = null
+
+  /** Whether this person is on the board through a guest link, without an account. */
+  get isGuest(): boolean {
+    return this.me?.guest === true
+  }
   people: readonly Person[] = []
   cursors: ReadonlyMap<string, Cursor> = new Map()
   /** What the others see, by connection, as far as they told. */
@@ -1987,6 +1996,10 @@ export class BoardStore {
    * in the history; every role may do it.
    */
   react(element: string, emoji: Reaction, on: boolean) {
+    // Reactions and parking belong to accounts; guests have none.
+    if (this.isGuest) {
+      return
+    }
     if (
       this.me === null ||
       this.elements.get(element)?.type !== 'note' ||
@@ -2211,6 +2224,10 @@ export class BoardStore {
    * lot, or takes it out again. Every role may; it is no step in the history.
    */
   park(element: string, on: boolean) {
+    // Reactions and parking belong to accounts; guests have none.
+    if (this.isGuest) {
+      return
+    }
     const me = this.me
     if (
       me === null ||
@@ -2226,6 +2243,10 @@ export class BoardStore {
 
   /** Editors and the owner take everybody out of a lot. It is no step in the history. */
   unparkAll(element: string) {
+    // Reactions and parking belong to accounts; guests have none.
+    if (this.isGuest) {
+      return
+    }
     if (
       !this.canEdit ||
       this.elements.get(element)?.type !== 'parking' ||

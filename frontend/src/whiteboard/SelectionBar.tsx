@@ -134,8 +134,11 @@ export function SelectionBar() {
   const selected = store.selected()
   const note =
     selected.length === 1 && selected[0].type === 'note' ? selected[0] : null
+  // Guests have no account to comment with.
   const commentable =
-    selected.length === 1 && canComment(selected[0]) ? selected[0] : null
+    selected.length === 1 && canComment(selected[0]) && !store.isGuest
+      ? selected[0]
+      : null
   // Viewers get the bar only to react to a single note or comment on a single element.
   const shown =
     (store.canEdit ? selected.length > 0 : commentable !== null) && !store.busy
@@ -184,7 +187,9 @@ export function SelectionBar() {
         data-slot="selection-bar"
         style={{ left, top }}
       >
-        {note !== null && <ReactMenu store={store} note={note.id} />}
+        {note !== null && !store.isGuest && (
+          <ReactMenu store={store} note={note.id} />
+        )}
         {commentable !== null && (
           <CommentsButton store={store} element={commentable.id} />
         )}
@@ -344,7 +349,7 @@ export function SelectionBar() {
       {commentable !== null && (
         <CommentsButton store={store} element={commentable.id} />
       )}
-      {lot !== null && (
+      {lot !== null && !store.isGuest && (
         <IconButton
           icon={mdiAccountMultipleRemoveOutline}
           name="Unpark all"

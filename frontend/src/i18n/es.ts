@@ -192,6 +192,13 @@ export const messages: Messages = {
       video_unavailable: 'Este vídeo no es público.',
       videos_off: 'Los vídeos están desactivados en esta instancia.',
       invalid_language: 'Este idioma no está disponible.',
+      guest_link_invalid: 'Este enlace de invitado ya no es válido.',
+      too_many_joins:
+        'Se han unido demasiados invitados desde aquí. Espera un momento e inténtalo de nuevo.',
+      invalid_guest_name: 'Escribe un nombre de 1 a 40 caracteres.',
+      guest_links_off:
+        'Los enlaces de invitado están desactivados en esta instancia.',
+      guest_not_joined: 'Únete primero al tablero con un nombre.',
     },
   },
   roles: {
@@ -512,6 +519,13 @@ export const messages: Messages = {
         'Asistentes de IA como Claude, que trabajan en los tableros para las personas que los conectan.',
       allow: 'Permitir asistentes',
       hint: 'Cada persona puede conectar un asistente a su cuenta, que entonces lee y edita sus tableros con sus permisos. Desactivarlo detiene todos los asistentes a la vez; las conexiones y los tokens se conservan.',
+    },
+    guestLinks: {
+      title: 'Enlaces de invitado',
+      description:
+        'Personas sin cuenta en un tablero, mediante un enlace de su propietario.',
+      allow: 'Permitir enlaces de invitado',
+      hint: 'Los propietarios pueden dejar entrar en un tablero a personas sin cuenta con un enlace que caduca. Al desactivarlo, todos los invitados salen al instante; los enlaces aún válidos vuelven a funcionar al activarlo de nuevo.',
     },
     accounts: {
       title: 'Cuentas',
@@ -900,6 +914,56 @@ export const messages: Messages = {
     deleteFolder: 'Eliminar carpeta',
     deleteFolderExplained: (target) =>
       `Los tableros y carpetas que contiene se conservan y pasan a «${target}».`,
+  },
+  guests: {
+    linksTitle: 'Enlaces de invitado',
+    linksExplained:
+      'Quien abre un enlace de invitado entra en el tablero sin cuenta, con el nombre que elija, hasta que el enlace termine. Los invitados nunca son miembros y no pueden reaccionar, comentar, subir archivos ni ver quién tiene acceso.',
+    linkFor: (role) =>
+      role === 'editor'
+        ? 'Los invitados pueden editar'
+        : 'Los invitados pueden ver',
+    copyLabel: (role) =>
+      role === 'editor'
+        ? 'Enlace de invitado para editar'
+        : 'Enlace de invitado para ver',
+    endsOn: (date) => `Válido hasta ${date}`,
+    untilRevoked: 'Válido hasta que lo revoques',
+    lifetime: 'Cuánto tiempo vale el enlace',
+    lifetimes: {
+      day: '1 día',
+      week: '7 días',
+      month: '30 días',
+      none: 'Hasta revocarlo',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Crear enlace de invitado para editar'
+        : 'Crear enlace de invitado para ver',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Revocar enlace de invitado para editar'
+        : 'Revocar enlace de invitado para ver',
+    guestsTitle: 'Invitados de este enlace',
+    noGuests: 'Todavía no se ha unido nadie.',
+    lastSeen: (date) => `visto por última vez ${date}`,
+    remove: (name) => `Quitar a ${name}`,
+    tag: 'Invitado',
+    pageTitle: 'Unirte como invitado',
+    invitedTo: (board) => `Estás invitado a «${board}» como invitado.`,
+    canEdit: 'Puedes ver y cambiar el tablero.',
+    canView: 'Puedes ver el tablero.',
+    yourName: 'Tu nombre',
+    nameHint: 'Lo verán los demás en el tablero.',
+    join: 'Unirte',
+    joining: 'Uniéndote…',
+    nameMissing: 'Escribe un nombre.',
+    invalid: 'Este enlace de invitado ya no es válido.',
+    invalidHint: 'Pide uno nuevo a quien te lo envió.',
+    boardFull:
+      'Este tablero tiene demasiados invitados ahora mismo. Inténtalo más tarde.',
+    ended: 'Tu acceso a este tablero ha terminado.',
+    endedHint: 'El enlace se revocó, caducó o el propietario te quitó.',
   },
   board: {
     toolbar: {

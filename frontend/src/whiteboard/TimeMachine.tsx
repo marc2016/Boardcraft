@@ -18,6 +18,7 @@ import {
 import { Slider } from '@/components/ui/slider'
 import { fetchHistory, fetchHistorySteps, type HistoryRange } from '@/lib/api'
 import { describeError } from '@/lib/errors'
+import { useT } from '@/i18n/LanguageContext'
 import { formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -139,6 +140,7 @@ function Player({
   canRestore: boolean
   onRestore: (state: ShownState) => void
 }) {
+  const t = useT()
   const { store, boardId } = useBoard()
   const [pages] = useState(
     () => new HistoryPages((from, to) => fetchHistorySteps(boardId, from, to)),
@@ -238,14 +240,17 @@ function Player({
   }, [step])
 
   const current = shown?.step ?? null
+  const guestTag = t.guests.tag
   const who =
     current === null
       ? null
       : current.kind === 'gap'
         ? 'While history was off'
-        : current.by === null
-          ? 'A guest or a removed account'
-          : (range.people[current.by] ?? 'Somebody')
+        : typeof current.guest === 'string'
+          ? `${current.guest} (${guestTag})`
+          : current.by === null
+            ? 'A guest or a removed account'
+            : (range.people[current.by] ?? 'Somebody')
   const when =
     current?.at ?? (seq === first ? range.firstAt : null) ?? range.lastAt
   const total = last - first
