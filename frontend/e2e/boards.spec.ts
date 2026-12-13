@@ -427,6 +427,26 @@ test.describe('board settings dialog', () => {
     ).toBeVisible()
   })
 
+  test('is wide on a wide screen and keeps a margin on a phone', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await openSettingsOf(page, 'Sprint planning')
+    await settled(page)
+    // 48rem at 16px, with room for members, roles and links (#264).
+    expect((await settingsDialog(page).boundingBox())!.width).toBeCloseTo(
+      768,
+      0,
+    )
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await settled(page)
+    expect((await settingsDialog(page).boundingBox())!.width).toBeCloseTo(
+      390 - 32,
+      0,
+    )
+  })
+
   test('is denser than the tiles with the glass look, so that it stays readable', async ({
     page,
   }) => {
