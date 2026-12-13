@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -164,6 +165,9 @@ public class BoardRooms {
         private volatile Role role;
 
         private volatile int colour;
+
+        /** When this connection sent its last live reactions, the oldest first. */
+        private final ArrayDeque<Long> liveSentAt = new ArrayDeque<>();
 
         private Connection(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId, String name,
                 Role role) {
@@ -332,6 +336,7 @@ public class BoardRooms {
                 case "cursor" -> cursor(room, connection, message);
                 case "view" -> view(room, connection, message);
                 case "follow" -> follow(room, connection, message);
+                case "live" -> live(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
                 case "comment" -> comment(room, connection, seq, message);
@@ -1420,6 +1425,37 @@ public class BoardRooms {
             .findFirst()
             .ifPresent((other) -> send(other,
                     message("followed").put("by", connection.id).put("on", on.booleanValue())));
+    }
+
+    /** The emoji people may send as live reactions. */
+    static final Set<String> LIVE_EMOJI = Set.of("👍", "❤️", "👏", "😂", "😮", "🎉");
+
+    /** How many live reactions one connection may send within {@link #LIVE_WINDOW}. */
+    static final int LIVE_LIMIT = 10;
+
+    static final Duration LIVE_WINDOW = Duration.ofSeconds(10);
+
+    /**
+     * A live reaction: passed on to the others at once and never stored. Any member may
+     * send one, viewers too; emoji outside the set and more than the limit are dropped.
+     */
+    private void live(Room room, Connection connection, JsonNode message) {
+        String emoji = string(message.get("emoji"));
+        if (emoji == null || !LIVE_EMOJI.contains(emoji)) {
+            return;
+        }
+        long now = this.clock.millis();
+        synchronized (connection.liveSentAt) {
+            while (!connection.liveSentAt.isEmpty()
+                    && connection.liveSentAt.peekFirst() <= now - LIVE_WINDOW.toMillis()) {
+                connection.liveSentAt.pollFirst();
+            }
+            if (connection.liveSentAt.size() >= LIVE_LIMIT) {
+                return;
+            }
+            connection.liveSentAt.addLast(now);
+        }
+        sendToOthers(room, connection, message("live").put("by", connection.id).put("emoji", emoji));
     }
 
     private void selection(Room room, Connection connection, JsonNode list) {

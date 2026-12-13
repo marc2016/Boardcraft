@@ -643,6 +643,27 @@ export const messages: Messages = {
       noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
       changed: (key) => `zmienił(a): ${key}`,
     },
+    account: {
+      data: 'Konto',
+      boards: 'Własne tablice',
+      boardsExplained:
+        'Tylko nazwy i liczby. Administratorzy nie widzą, co jest na tablicy.',
+      noBoards: 'To konto nie ma własnych tablic.',
+      inBin: 'W koszu',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('pl', elements, { one: '1 element', few: '# elementy', many: '# elementów', other: '# elementów' })} · ` +
+        `${plural('pl', members, { one: '1 członek', few: '# członkowie', many: '# członków', other: '# członków' })} · zmieniono ${changed}`,
+      signIns: 'Ostatnie logowania',
+      signInsExplained:
+        'Ostatnie 20, najnowsze najpierw, zapisywane od tej wersji. Adresy IP nie są przechowywane.',
+      noSignIns: 'Brak zapisanych logowań.',
+      methods: {
+        password: 'Hasło',
+        passkey: 'Klucz dostępu',
+        oidc: 'Logowanie jednokrotne',
+        registration: 'Rejestracja',
+      },
+    },
   },
   trash: {
     intro: 'Usunięte tablice zostają tu 30 dni, a potem są usuwane na zawsze.',
@@ -837,5 +858,18 @@ export const messages: Messages = {
       twoRows: 'Dwa rzędy',
       twoColumns: 'Dwie kolumny',
     },
+  },
+  live: {
+    button: 'Wyślij reakcję',
+    row: 'Reakcje dla wszystkich na tablicy',
+    you: 'Ty',
+    names: [
+      'Kciuk w górę',
+      'Serce',
+      'Brawa',
+      'Śmiech',
+      'Zaskoczenie',
+      'Świętuj',
+    ],
   },
 }

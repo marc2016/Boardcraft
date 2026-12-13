@@ -28,3 +28,32 @@
   toggle.hidden = false
   render()
 })()
+
+// The recordings play on their own while they are in view, without controls.
+// Without this script, or when the system asks for reduced motion, they keep
+// their controls and wait to be started.
+;(function () {
+  var videos = document.querySelectorAll('.clip video')
+  var still =
+    window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (still || !('IntersectionObserver' in window)) return
+
+  var observer = new IntersectionObserver(
+    function (entries) {
+      entries.forEach(function (entry) {
+        var video = entry.target
+        if (entry.isIntersecting) {
+          var playing = video.play()
+          if (playing && playing.catch) playing.catch(function () {})
+        } else {
+          video.pause()
+        }
+      })
+    },
+    { threshold: 0.4 },
+  )
+  Array.prototype.forEach.call(videos, function (video) {
+    video.controls = false
+    observer.observe(video)
+  })
+})()

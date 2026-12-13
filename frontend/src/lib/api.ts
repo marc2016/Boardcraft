@@ -464,6 +464,38 @@ export function fetchAccounts(signal?: AbortSignal) {
   return request<AccountRow[]>('GET', '/api/admin/accounts', { signal })
 }
 
+/** A board an account owns, as its page in the administration shows it: name and counts only. */
+export interface OwnedBoard {
+  name: string
+  elements: number
+  members: number
+  lastEditedAt: string
+  inBin: boolean
+}
+
+export type SignInMethod = 'password' | 'passkey' | 'oidc' | 'registration'
+
+export interface AccountSignIn {
+  at: string
+  method: SignInMethod
+  /** Browser and system, such as "Firefox on Linux"; may be empty. */
+  device: string
+}
+
+export interface AccountDetails {
+  account: AccountRow
+  boards: OwnedBoard[]
+  signIns: AccountSignIn[]
+}
+
+export function fetchAccountDetails(accountId: string, signal?: AbortSignal) {
+  return request<AccountDetails>(
+    'GET',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}`,
+    { signal },
+  )
+}
+
 /** One thing an administrator did. Names are as they were at the time. */
 export interface AdminLogEntry {
   id: number
