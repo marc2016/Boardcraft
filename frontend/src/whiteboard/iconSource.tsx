@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { useT } from '@/i18n/LanguageContext'
+import { useLanguage } from '@/i18n/LanguageContext'
 
 import { gridPlacement, placeIcon } from './actions'
 import { useBoard } from './BoardContext'
@@ -13,6 +13,7 @@ import type { PickerSource } from './GlyphPicker'
 import { IconColors } from './IconPalette'
 import { IconGlyph as Glyph } from './IconGlyph'
 import {
+  categoryName,
   iconsIn,
   loadIconIndex,
   searchIcons,
@@ -22,7 +23,7 @@ import { iconLabel } from './reading'
 
 /** The icons tab; its list is loaded the first time `shown` is true. */
 export function useIconSource(shown: boolean): PickerSource {
-  const t = useT()
+  const { t, language } = useLanguage()
   const { store } = useBoard()
   const [index, setIndex] = useState<IconIndex | null>(null)
   const [failed, setFailed] = useState(false)
@@ -49,9 +50,9 @@ export function useIconSource(shown: boolean): PickerSource {
       index === null
         ? []
         : index.categories
-            .map((name, at) => ({ name, at }))
-            .sort((a, b) => a.name.localeCompare(b.name)),
-    [index],
+            .map((_, at) => ({ name: categoryName(index, at, language), at }))
+            .sort((a, b) => a.name.localeCompare(b.name, language)),
+    [index, language],
   )
 
   return useMemo((): PickerSource => {
@@ -89,7 +90,7 @@ export function useIconSource(shown: boolean): PickerSource {
             title:
               category < 0
                 ? t.board.picker.allIcons
-                : index.categories[category],
+                : categoryName(index, category, language),
             keys: pool.icons.map((entry) => entry.name),
           },
         ]
@@ -122,5 +123,5 @@ export function useIconSource(shown: boolean): PickerSource {
           ? t.board.picker.iconHint
           : t.board.picker.placeQuoted(iconLabel(chosen)),
     }
-  }, [store, index, failed, categories, color, recent, chosen, t])
+  }, [store, index, failed, categories, color, recent, chosen, t, language])
 }
