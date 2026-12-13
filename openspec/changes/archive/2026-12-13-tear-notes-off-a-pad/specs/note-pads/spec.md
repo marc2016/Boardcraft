@@ -8,7 +8,7 @@ An editor SHALL be able to place a note pad with the tool "Note pad" (shortcut B
 - **THEN** a yellow note pad of the size of a new note lies there, selected
 
 ### Requirement: Tearing off a note
-Dragging from the sheet of a pad SHALL create a new empty note of the pad's colour and size that follows the pointer, lies where it is let go and opens for writing. The pad SHALL stay where it was. Dropped over another note, the new note SHALL go onto that note's stack. Each tear SHALL be one step that undo reverts. Viewers SHALL NOT tear notes off.
+Dragging from the sheet of a pad SHALL create a new empty note of the pad's colour and size that follows the pointer, lies where it is let go and opens for writing. The new note SHALL be an ordinary sticky note, like every other note on the board. The pad SHALL stay where it was. Dropped over another note, the new note SHALL go onto that note's stack. Each tear SHALL be one step that undo reverts. Viewers SHALL NOT tear notes off.
 
 #### Scenario: Dragging a note off the pad
 - **WHEN** an editor presses on the sheet of a blue pad, drags 300 to the right and lets go
