@@ -857,6 +857,8 @@ export const messages: Messages = {
     newFolder: 'Nova pasta',
     newBoard: 'Novo quadro',
     loading: 'A carregar quadros…',
+    showMore: 'Mostrar mais quadros',
+    shown: (shown: number, total: number) => `${shown} de ${total} quadros`,
     imported: (name, skipped) =>
       `«${name}» foi importado. ${plural('pt', skipped, {
         one: '1 elemento ficou',

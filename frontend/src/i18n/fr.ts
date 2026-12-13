@@ -867,6 +867,8 @@ export const messages: Messages = {
     newFolder: 'Nouveau dossier',
     newBoard: 'Nouveau tableau',
     loading: 'Chargement des tableaux…',
+    showMore: 'Afficher plus de tableaux',
+    shown: (shown: number, total: number) => `${shown} sur ${total} tableaux`,
     imported: (name, skipped) =>
       `« ${name} » a été importé. ${plural('fr', skipped, {
         one: '# élément a été laissé',

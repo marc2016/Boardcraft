@@ -726,12 +726,39 @@ export interface Folder {
   sharedWith?: number
   /** How a folder somebody else shared is shared with the person; null or missing for their own folders. */
   role?: AssignableRole | null
+  /** How many boards the person filed in it; missing where the server does not count them. */
+  boards?: number | null
 }
 
 /** Everything the overview shows, in one answer. */
 export interface Overview {
   boards: Board[]
   folders: Folder[]
+}
+
+/** The views of the overview, which the server answers a page at a time. */
+export type BoardView = 'all' | 'folder' | 'recent' | 'shared'
+
+/** What the overview asks the server for: one page of a view, searched in the names. */
+export interface BoardQuery {
+  view: BoardView
+  /** The folder of the view "folder". */
+  folder?: string
+  query?: string
+  offset?: number
+  limit?: number
+}
+
+/** One page of the boards of a view, and how many the view holds. */
+export interface BoardPage {
+  boards: Board[]
+  total: number
+}
+
+/** The folders the overview shows, each with its boards counted, and how many boards the person has. */
+export interface FolderList {
+  folders: Folder[]
+  boards: number
 }
 
 export interface TrashedBoard {
@@ -801,6 +828,22 @@ export interface Invitation {
 
 export function fetchOverview(signal?: AbortSignal) {
   return request<Overview>('GET', '/api/boards', { signal })
+}
+
+export function fetchBoardPage(search: BoardQuery, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(search)) {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
+    }
+  }
+  return request<BoardPage>('GET', `/api/boards?${params.toString()}`, {
+    signal,
+  })
+}
+
+export function fetchFolders(signal?: AbortSignal) {
+  return request<FolderList>('GET', '/api/folders', { signal })
 }
 
 export function createBoard(name: string, folderId: string | null) {

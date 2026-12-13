@@ -1,6 +1,8 @@
 import { vi } from 'vitest'
 
-import type { Account, Session } from '@/lib/api'
+import type { Account, Overview, Session } from '@/lib/api'
+
+import { answerBoardPage, answerFolders } from './overviewAnswers'
 
 /** An ordinary signed-in person, the default of every test. */
 export const ADA: Account = {
@@ -149,7 +151,28 @@ class FakeServer {
     if (method !== 'GET' && call.headers.get('X-XSRF-TOKEN') !== CSRF_TOKEN) {
       return refusal(403, 'forbidden', 'CSRF token missing.')
     }
-    const handler = this.handlers.get(`${method} ${path.split('?')[0]}`)
+    const [bare, search = ''] = path.split('?')
+    const params = new URLSearchParams(search)
+    // The overview asks for pages and folders; tests set all boards at once.
+    const overview = this.handlers.get('GET /api/boards')
+    if (
+      method === 'GET' &&
+      overview &&
+      ((bare === '/api/boards' && params.has('view')) ||
+        (bare === '/api/folders' && !this.handlers.has('GET /api/folders')))
+    ) {
+      const all = await overview(call)
+      if (all instanceof Response) {
+        return all
+      }
+      const { boards, folders } = all as Overview
+      return json(
+        bare === '/api/folders'
+          ? answerFolders(boards, folders)
+          : answerBoardPage(boards, params),
+      )
+    }
+    const handler = this.handlers.get(`${method} ${bare}`)
     if (!handler) {
       return refusal(404, 'not_found', 'Not found.')
     }

@@ -861,6 +861,8 @@ export const messages: Messages = {
     newFolder: 'Neuer Ordner',
     newBoard: 'Neues Board',
     loading: 'Boards werden geladen…',
+    showMore: 'Mehr Boards zeigen',
+    shown: (shown: number, total: number) => `${shown} von ${total} Boards`,
     imported: (name, skipped) =>
       `„${name}“ wurde importiert. ${plural('de', skipped, {
         one: '1 Element wurde',

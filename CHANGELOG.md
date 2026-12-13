@@ -17,6 +17,13 @@ is made is described in the [README](README.md#releasing).
   the rest as strokes of their own; one drag is one step for undo. The eraser end
   of a stylus erases too, where the browser reports it.
 
+### Around the boards
+
+- The overview loads boards 48 at a time with "Show more boards", and searches on
+  the server, so that accounts with thousands of boards open quickly. Folder tiles
+  count their boards on the server. `GET /api/boards?view=…` answers a page,
+  `GET /api/folders` the folders; `GET /api/boards` without `view` is unchanged.
+
 ### Assistants
 
 - An MCP server at `/mcp` lets AI assistants such as Claude read and edit boards
