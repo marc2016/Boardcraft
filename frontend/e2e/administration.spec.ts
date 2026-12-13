@@ -335,6 +335,10 @@ test.describe('accounts in the administration', () => {
     await bar.getByRole('button', { name: 'Enable' }).click()
     await expect.poll(() => changes.length).toBe(3)
     expect(changes[2]).toBe(`PUT ${grace.id}/disabled`)
+    // The page lets go of the selection once the change is done; selecting
+    // before that would be undone.
+    await expect(bar).toHaveCount(0)
+    await expect(accountRow(page, 'Grace Hopper')).not.toContainText('Disabled')
 
     await page.getByRole('checkbox', { name: 'Select Grace Hopper' }).check()
     await page.getByRole('checkbox', { name: 'Select Linus Torvalds' }).check()
