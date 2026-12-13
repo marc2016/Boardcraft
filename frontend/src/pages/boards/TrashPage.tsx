@@ -12,6 +12,7 @@ import {
 import { describeError } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 type Loaded = { boards: TrashedBoard[] } | { failure: string }
 
@@ -25,6 +26,7 @@ async function load(signal?: AbortSignal): Promise<Loaded> {
 
 /** The boards the person deleted. They wait here for 30 days. */
 export default function TrashPage() {
+  const t = useT()
   const [boards, setBoards] = useState<TrashedBoard[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const [asking, setAsking] = useState<{
@@ -56,17 +58,18 @@ export default function TrashPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-1 py-4 md:px-6 md:py-6">
       <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Trash</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          {t.nav.trash}
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Boards you deleted stay here for 30 days and are then deleted for
-          good.
+          {t.trash.intro}
         </p>
       </header>
       {failure && (
         <div className="surface flex flex-col items-start gap-3 p-4">
           <Alert variant="destructive">{failure}</Alert>
           <Button variant="outline" size="sm" onClick={() => void reload()}>
-            Try again
+            {t.common.tryAgain}
           </Button>
         </div>
       )}
@@ -77,14 +80,14 @@ export default function TrashPage() {
       )}
       {boards === null && !failure && (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading…
+          {t.common.loading}
         </p>
       )}
       {boards?.length === 0 && (
-        <p className="text-sm text-muted-foreground">The trash is empty.</p>
+        <p className="text-sm text-muted-foreground">{t.trash.empty}</p>
       )}
       {boards && boards.length > 0 && (
-        <ul aria-label="Deleted boards" className="surface divide-y">
+        <ul aria-label={t.trash.list} className="surface divide-y">
           {boards.map((board) => (
             <li
               key={board.id}
@@ -93,15 +96,17 @@ export default function TrashPage() {
               <div className="mr-auto min-w-0">
                 <p className="truncate text-sm font-semibold">{board.name}</p>
                 <p className="text-xs text-muted-foreground">
-                  Deleted {formatDate(board.deletedAt)} · will be deleted for
-                  good on {formatDate(board.purgeAt)}
+                  {t.trash.dates(
+                    formatDate(board.deletedAt),
+                    formatDate(board.purgeAt),
+                  )}
                 </p>
               </div>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={pending}
-                aria-label={`Restore ${board.name}`}
+                aria-label={t.trash.restoreNamed(board.name)}
                 onClick={() =>
                   void run(async () => {
                     await restoreBoard(board.id)
@@ -109,18 +114,18 @@ export default function TrashPage() {
                   })
                 }
               >
-                Restore
+                {t.trash.restore}
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 className="text-destructive hover:text-destructive"
-                aria-label={`Delete ${board.name} for good`}
+                aria-label={t.trash.deleteNamed(board.name)}
                 onClick={(event) =>
                   setAsking({ board, opener: event.currentTarget })
                 }
               >
-                Delete for good
+                {t.trash.delete}
               </Button>
             </li>
           ))}
@@ -128,8 +133,8 @@ export default function TrashPage() {
       )}
       {asking && (
         <ConfirmDialog
-          title={`Delete “${asking.board.name}” for good?`}
-          confirmLabel="Delete for good"
+          title={t.trash.deleteTitle(asking.board.name)}
+          confirmLabel={t.trash.delete}
           opener={asking.opener}
           onClose={() => setAsking(null)}
           onConfirm={async () => {
@@ -137,8 +142,7 @@ export default function TrashPage() {
             await reload()
           }}
         >
-          The board and everything on it are gone for all its members. This
-          cannot be undone.
+          {t.trash.deleteExplained}
         </ConfirmDialog>
       )}
     </div>

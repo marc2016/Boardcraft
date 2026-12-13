@@ -21,6 +21,7 @@ import {
 import { describeError } from '@/lib/errors'
 import { formatDate } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 /**
  * Lets an administrator fix another account: its name and email address, the
@@ -37,6 +38,7 @@ export function EditAccountDialog({
   onClose: () => void
 }) {
   const [shown, setShown] = useState(account)
+  const t = useT()
   const [name, setName] = useState(account.name)
   const [email, setEmail] = useState(account.email)
   const [confirmed, setConfirmed] = useState(account.emailConfirmed)
@@ -97,9 +99,9 @@ export function EditAccountDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[calc(100svh-2rem)] max-w-lg gap-6 overflow-y-auto">
         <div className="grid gap-2">
-          <DialogTitle>Edit the account of {shown.name}</DialogTitle>
+          <DialogTitle>{t.admin.edit.title(shown.name)}</DialogTitle>
           <DialogDescription>
-            Changes take effect at once. The person is not told by email.
+            {t.admin.edit.description}
           </DialogDescription>
         </div>
         <form onSubmit={save} className="grid gap-4">
@@ -107,7 +109,7 @@ export function EditAccountDialog({
             <Alert variant="destructive">{details.error}</Alert>
           )}
           <Field
-            label="Name"
+            label={t.auth.name}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={100}
@@ -115,7 +117,7 @@ export function EditAccountDialog({
             autoComplete="off"
           />
           <Field
-            label="Email address"
+            label={t.auth.email}
             type="email"
             value={email}
             onChange={(event) => {
@@ -134,14 +136,13 @@ export function EditAccountDialog({
                 htmlFor="account-email-confirmed"
                 className="text-sm font-medium"
               >
-                Email address confirmed
+                {t.admin.edit.confirmed}
               </label>
               <p
                 id="account-email-confirmed-description"
                 className="text-sm text-muted-foreground"
               >
-                Only switch this on if you know the address belongs to the
-                person.
+                {t.admin.edit.confirmedHint}
               </p>
             </div>
             <Switch
@@ -157,28 +158,29 @@ export function EditAccountDialog({
           </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={details.pending || unchanged}>
-              Save
+              {t.common.save}
             </Button>
           </div>
         </form>
         <section className="grid gap-3" aria-labelledby="account-ways">
           <h3 id="account-ways" className="text-sm font-semibold">
-            Ways to sign in
+            {t.admin.edit.ways}
           </h3>
           {ways.error && <Alert variant="destructive">{ways.error}</Alert>}
           <p className="text-sm text-muted-foreground">
-            {shown.hasPassword ? 'Has a password.' : 'Has no password.'} The
-            last way to sign in cannot be removed; send a password reset link
-            first.
+            {shown.hasPassword
+              ? t.admin.edit.hasPassword
+              : t.admin.edit.hasNoPassword}{' '}
+            {t.admin.edit.lastWay}
           </p>
           {passkeys === null ? (
             <p role="status" className="text-sm text-muted-foreground">
-              Loading passkeys…
+              {t.admin.edit.loadingPasskeys}
             </p>
           ) : passkeys.length === 0 ? (
-            <p className="text-sm">No passkeys.</p>
+            <p className="text-sm">{t.admin.edit.noPasskeys}</p>
           ) : (
-            <ul aria-label="Passkeys" className="grid gap-1">
+            <ul aria-label={t.settings.passkeys.title} className="grid gap-1">
               {passkeys.map((passkey) => (
                 <li
                   key={passkey.id}
@@ -189,17 +191,17 @@ export function EditAccountDialog({
                       {passkey.name}
                     </span>
                     <span className="block text-xs text-muted-foreground">
-                      Added {formatDate(passkey.createdAt)}
+                      {t.settings.passkeys.added(formatDate(passkey.createdAt))}
                     </span>
                   </span>
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={ways.pending}
-                    aria-label={`Remove passkey ${passkey.name}`}
+                    aria-label={t.admin.edit.removePasskey(passkey.name)}
                     onClick={() => removePasskey(passkey)}
                   >
-                    Remove
+                    {t.common.remove}
                   </Button>
                 </li>
               ))}
@@ -207,14 +209,14 @@ export function EditAccountDialog({
           )}
           {shown.oidcConnected && (
             <div className="flex items-center justify-between gap-3">
-              <span className="text-sm">Signs in with single sign-on.</span>
+              <span className="text-sm">{t.admin.edit.oidc}</span>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={ways.pending}
                 onClick={disconnect}
               >
-                Disconnect
+                {t.settings.oidc.disconnect}
               </Button>
             </div>
           )}

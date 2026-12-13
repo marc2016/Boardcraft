@@ -24,6 +24,7 @@ import { TemplateDetailsDialog } from '@/templates/TemplateDetailsDialog'
 import { TemplateDialog } from '@/templates/TemplateDialog'
 import { orderTemplates, type TemplateOrder } from '@/templates/order'
 import { TemplateTile, type TemplateAction } from '@/templates/TemplateTile'
+import { useT } from '@/i18n/LanguageContext'
 
 type Loaded = { templates: Template[] } | { failure: string }
 
@@ -42,14 +43,12 @@ type Request = {
   opener: HTMLElement | null
 }
 
-const ORDERS: { value: TemplateOrder; label: string }[] = [
-  { value: 'best', label: 'Best rated' },
-  { value: 'newest', label: 'Newest' },
-]
+const ORDERS: TemplateOrder[] = ['best', 'newest']
 
 /** Every template of the instance, to start a board from and to rate. */
 export default function TemplatesPage() {
   const account = useAccount()
+  const t = useT()
   const navigate = useNavigate()
   const [templates, setTemplates] = useState<Template[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -116,31 +115,31 @@ export default function TemplatesPage() {
     <div className="flex w-full flex-col gap-6 px-1 py-4 md:px-4 md:py-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-4">
         <div className="mr-auto min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">Templates</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t.nav.templates}</h1>
           <p className="text-sm text-muted-foreground">
-            Boards that people on this instance share to start from.
+            {t.templates.intro}
           </p>
         </div>
         <div
           role="radiogroup"
-          aria-label="Order"
+          aria-label={t.templates.order}
           className="inline-flex rounded-md border border-input bg-white p-0.5 shadow-xs"
         >
-          {ORDERS.map((entry) => (
+          {ORDERS.map((value) => (
             <button
-              key={entry.value}
+              key={value}
               type="button"
               role="radio"
-              aria-checked={order === entry.value}
-              onClick={() => setOrder(entry.value)}
+              aria-checked={order === value}
+              onClick={() => setOrder(value)}
               className={cn(
                 'rounded-sm px-2.5 py-1 text-sm outline-none focus-ring',
-                order === entry.value
+                order === value
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:text-foreground',
               )}
             >
-              {entry.label}
+              {t.templates.orders[value]}
             </button>
           ))}
         </div>
@@ -151,8 +150,8 @@ export default function TemplatesPage() {
           />
           <Input
             type="search"
-            aria-label="Search templates"
-            placeholder="Search templates"
+            aria-label={t.templates.search}
+            placeholder={t.templates.search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="w-52 pl-8"
@@ -162,14 +161,14 @@ export default function TemplatesPage() {
 
       {templates === null && failure === null && (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading templates…
+          {t.templates.loading}
         </p>
       )}
       {failure && (
         <div className="surface flex flex-col items-start gap-3 p-4">
           <Alert variant="destructive">{failure}</Alert>
           <Button variant="outline" size="sm" onClick={() => void reload()}>
-            Try again
+            {t.common.tryAgain}
           </Button>
         </div>
       )}
@@ -177,7 +176,7 @@ export default function TemplatesPage() {
 
       {shown.length > 0 && (
         <ul
-          aria-label="Templates"
+          aria-label={t.nav.templates}
           className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-4"
         >
           {shown.map((template) => (
@@ -199,16 +198,15 @@ export default function TemplatesPage() {
 
       {templates && templates.length === 0 && (
         <div className="surface flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <h2 className="text-lg font-semibold">No templates yet</h2>
+          <h2 className="text-lg font-semibold">{t.templates.none}</h2>
           <p className="max-w-sm text-sm text-muted-foreground">
-            Turn a board you own into a template with “Publish as template” in
-            its menu. Everybody on this instance can then start a board from it.
+            {t.templates.noneExplained}
           </p>
         </div>
       )}
       {templates && templates.length > 0 && shown.length === 0 && (
         <p className="text-sm text-muted-foreground">
-          No template matches “{query.trim()}”.
+          {t.templates.noMatch(query.trim())}
         </p>
       )}
 
@@ -224,9 +222,9 @@ export default function TemplatesPage() {
       )}
       {request?.kind === 'use' && (
         <NameDialog
-          title="Start a board from this template"
+          title={t.templates.startTitle}
           initialName={request.template.name}
-          submitLabel="Create board"
+          submitLabel={t.templates.createBoard}
           opener={request.opener}
           onClose={close}
           onSubmit={async (name) => {
@@ -237,10 +235,10 @@ export default function TemplatesPage() {
       )}
       {request?.kind === 'edit' && (
         <TemplateDetailsDialog
-          title="Edit template"
+          title={t.templates.editTitle}
           initialName={request.template.name}
           initialDescription={request.template.description}
-          submitLabel="Save"
+          submitLabel={t.common.save}
           opener={request.opener}
           onClose={close}
           onSubmit={async (name, description) => {
@@ -252,8 +250,8 @@ export default function TemplatesPage() {
       )}
       {request?.kind === 'remove' && (
         <ConfirmDialog
-          title={`Remove “${request.template.name}”?`}
-          confirmLabel="Remove template"
+          title={t.templates.removeTitle(request.template.name)}
+          confirmLabel={t.templates.removeConfirm}
           opener={request.opener}
           onClose={close}
           onConfirm={async () => {
@@ -261,8 +259,7 @@ export default function TemplatesPage() {
             await reload()
           }}
         >
-          The template disappears for everybody, together with its ratings.
-          Boards started from it stay as they are.
+          {t.templates.removeExplained}
         </ConfirmDialog>
       )}
     </div>

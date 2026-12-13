@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Wersja',
   },
   common: {
+    save: 'Zapisz',
+    saved: 'Zapisano',
+    yes: 'Tak',
+    no: 'Nie',
     cancel: 'Anuluj',
     close: 'Zamknij',
     remove: 'Usuń',
@@ -350,5 +354,232 @@ export const messages: Messages = {
       typeToConfirm: (email) => `Wpisz ${email}, aby potwierdzić`,
       confirm: 'Usuń moje konto',
     },
+  },
+  templates: {
+    intro: 'Tablice, które osoby na tej instancji udostępniają na start.',
+    order: 'Kolejność',
+    orders: { best: 'Najlepiej oceniane', newest: 'Najnowsze' },
+    search: 'Szukaj szablonów',
+    loading: 'Ładowanie szablonów…',
+    none: 'Jeszcze nie ma szablonów',
+    noneExplained:
+      'Zrób szablon z tablicy, której jesteś właścicielem, przez „Opublikuj jako szablon” w jej menu. Wtedy każdy na tej instancji może zacząć z niego tablicę.',
+    noMatch: (query) => `Żaden szablon nie pasuje do „${query}”.`,
+    startTitle: 'Zacznij tablicę z tego szablonu',
+    createBoard: 'Utwórz tablicę',
+    editTitle: 'Edytuj szablon',
+    removeTitle: (name) => `Usunąć „${name}”?`,
+    removeConfirm: 'Usuń szablon',
+    removeExplained:
+      'Szablon znika dla wszystkich razem z ocenami. Tablice zaczęte z niego zostają bez zmian.',
+    by: (author) => `Autor: ${author}`,
+    authorUnknown: 'Autor nieznany',
+    use: 'Użyj szablonu',
+    yourRating: (name) => `Twoja ocena: ${name}`,
+    stars: (count) =>
+      plural('pl', count, {
+        one: '1 gwiazdka',
+        few: '# gwiazdki',
+        many: '# gwiazdek',
+        other: '# gwiazdki',
+      }),
+    removeRating: 'Usuń ocenę',
+    descriptionOptional: 'Opis (opcjonalnie)',
+    show: (name) => `Pokaż ${name}`,
+    yours: 'Twój szablon',
+    menu: (name) => `Menu: ${name}`,
+    editDetails: 'Edytuj szczegóły',
+    noRatings: 'Jeszcze bez ocen',
+    ratings: (count) =>
+      plural('pl', count, {
+        one: '# ocena',
+        few: '# oceny',
+        many: '# ocen',
+        other: '# oceny',
+      }),
+  },
+  admin: {
+    registration: {
+      title: 'Rejestracja',
+      description: 'Kto może założyć konto na tej instancji.',
+      open: 'Otwarta rejestracja',
+      hint: 'Każdy, kto dotrze do tej instancji, może się zarejestrować. Gdy jest wyłączona, nowe konta powstają tylko przy pierwszym logowaniu przez skonfigurowaną usługę logowania.',
+    },
+    notes: {
+      title: 'Karteczki',
+      description:
+        'Jak duże są nowe karteczki na wszystkich tablicach tej instancji.',
+      size: 'Rozmiar nowych karteczek',
+      hint: (min, max, step) =>
+        `Bok nowej karteczki w jednostkach tablicy, od ${min} do ${max} co ${step}, zgodnie z siatką tablicy. Dotyczy nowych karteczek od następnego otwarcia tablicy; karteczki już na tablicy zachowują swój rozmiar. Kto zmienił rozmiar karteczki, dostaje zamiast tego ten rozmiar dla nowych karteczek na swoim urządzeniu.`,
+    },
+    videos: {
+      title: 'Filmy',
+      description: 'Filmy z YouTube i Vimeo na tablicach.',
+      allow: 'Zezwalaj na filmy',
+      hint: 'Edytorzy mogą umieszczać na tablicach filmy z YouTube i Vimeo. Nic stamtąd się nie ładuje, dopóki ktoś nie odtworzy filmu. Gdy jest wyłączone, filmy pokazują tylko obrazek podglądu.',
+    },
+    history: {
+      title: 'Historia tablic',
+      description: 'Wehikuł czasu każdej tablicy.',
+      keep: 'Zachowuj historię tablic',
+      hint: 'Tablice zachowują każdą zmianę przez 90 dni, aby członkowie mogli je odtworzyć i przywrócić wcześniejszy stan. Wyłączenie zatrzymuje nagrywanie i ukrywa historię; nic nie jest usuwane.',
+    },
+    accounts: {
+      title: 'Konta',
+      description: 'Wszyscy, którzy mają konto na tej instancji.',
+      find: 'Znajdź konta',
+      search: 'Szukaj',
+      searchPlaceholder: 'Nazwa lub adres e-mail',
+      show: 'Pokaż',
+      sortBy: 'Sortuj według',
+      count: (count) =>
+        plural('pl', count, {
+          one: '1 konto',
+          few: '# konta',
+          many: '# kont',
+          other: '# konta',
+        }),
+      countOf: (shown, all) => `${shown} z ${all} kont`,
+      administrator: 'Administrator',
+      disabled: 'Wyłączone',
+      none: 'Brak',
+      never: 'Nigdy',
+      signIn: 'Logowanie',
+      emailConfirmed: 'E-mail potwierdzony',
+      boards: 'Tablice',
+      created: 'Utworzono',
+      lastSignIn: 'Ostatnie logowanie',
+      sessions: 'Sesje',
+      actions: 'Akcje',
+      moreActions: (name) => `Więcej akcji: ${name}`,
+      removeAdmin: 'Odbierz rolę administratora',
+      makeAdmin: 'Nadaj rolę administratora',
+      enable: 'Włącz konto',
+      disable: 'Wyłącz konto',
+      signOut: 'Wyloguj wszędzie',
+      edit: 'Edytuj konto…',
+      passkeys: (count) =>
+        plural('pl', count, {
+          one: '1 klucz dostępu',
+          few: '# klucze dostępu',
+          many: '# kluczy dostępu',
+          other: '# klucza dostępu',
+        }),
+      provider: 'Usługa logowania',
+    },
+    filters: {
+      all: 'Wszystkie konta',
+      admins: 'Administratorzy',
+      disabled: 'Wyłączone',
+      unconfirmed: 'E-mail niepotwierdzony',
+      'never-signed-in': 'Nigdy niezalogowani',
+      'signed-in-now': 'Teraz zalogowani',
+      password: 'Logowanie hasłem',
+      passkey: 'Logowanie kluczem dostępu',
+      oidc: 'Logowanie jednokrotne (SSO)',
+    },
+    orders: {
+      name: 'Nazwa',
+      'last-sign-in': 'Ostatnie logowanie, najnowsze najpierw',
+      created: 'Utworzenie, najnowsze najpierw',
+      boards: 'Tablice, najwięcej najpierw',
+    },
+    delete: {
+      title: (name) => `Usunąć konto ${name}?`,
+      explained: (name, email) =>
+        `Osoba ${name} (${email}) nie będzie mogła się już zalogować i zostanie usunięta ze wszystkich tablic. Tego nie da się cofnąć.`,
+      owns: (count) =>
+        plural('pl', count, {
+          one: 'To konto jest właścicielem 1 tablicy. Co z nią zrobić?',
+          few: 'To konto jest właścicielem # tablic. Co z nimi zrobić?',
+          many: 'To konto jest właścicielem # tablic. Co z nimi zrobić?',
+          other: 'To konto jest właścicielem # tablicy. Co z nimi zrobić?',
+        }),
+      takeOver: 'Przejmij tablice',
+      takeOverHint:
+        'Zostajesz ich właścicielem. Pozostali członkowie dalej nad nimi pracują.',
+      deleteBoards: 'Usuń tablice',
+      deleteBoardsHint: 'Zostaną usunięte na zawsze, dla wszystkich członków.',
+    },
+    reset: {
+      title: 'Link do zresetowania hasła',
+      titleFor: (name) => `Link do zresetowania hasła: ${name}`,
+      button: 'Link do resetu',
+      explained:
+        'Kto otworzy link, może ustawić nowe hasło dla tego konta. Działa raz i przez 24 godziny. Obecne hasło pozostaje do tego czasu ważne.',
+      generate: 'Wygeneruj link',
+      passOn: (name, until) =>
+        `Przekaż ten link: ${name}. Jest ważny do ${until} i nie zostanie pokazany ponownie.`,
+    },
+    edit: {
+      title: (name) => `Edytuj konto: ${name}`,
+      description: 'Zmiany działają od razu. Osoba nie dostaje o tym e-maila.',
+      confirmed: 'Adres e-mail potwierdzony',
+      confirmedHint:
+        'Włącz to tylko, jeśli wiesz, że adres należy do tej osoby.',
+      ways: 'Sposoby logowania',
+      hasPassword: 'Ma hasło.',
+      hasNoPassword: 'Nie ma hasła.',
+      lastWay:
+        'Ostatniego sposobu logowania nie można usunąć; najpierw wyślij link do zresetowania hasła.',
+      loadingPasskeys: 'Ładowanie kluczy dostępu…',
+      noPasskeys: 'Brak kluczy dostępu.',
+      removePasskey: (name) => `Usuń klucz dostępu ${name}`,
+      oidc: 'Loguje się przez logowanie jednokrotne (SSO).',
+    },
+    log: {
+      title: 'Dziennik',
+      description:
+        'Co administratorzy zrobili na tej instancji, od najnowszych.',
+      empty: 'Jeszcze nic.',
+      entries: 'Wpisy dziennika',
+      refresh: 'Odśwież',
+      older: 'Pokaż starsze',
+      anAccount: 'konto',
+      disabled: (target) => `wyłączył(a): ${target}`,
+      enabled: (target) => `włączył(a): ${target}`,
+      madeAdmin: (target) => `nadał(a) rolę administratora: ${target}`,
+      removedAdmin: (target) => `odebrał(a) rolę administratora: ${target}`,
+      signedOut: (target) => `wylogował(a) wszędzie: ${target}`,
+      renamed: (target, name) => `zmienił(a) nazwę ${target} na ${name}`,
+      changedEmail: (target, email) =>
+        `zmienił(a) adres e-mail ${target} na ${email}`,
+      confirmedEmail: (target) => `potwierdził(a) adres e-mail: ${target}`,
+      edited: (target) => `edytował(a): ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `usunął(-ęła) klucz dostępu „${passkey}”: ${target}`,
+      aPasskeyRemoved: (target) => `usunął(-ęła) klucz dostępu: ${target}`,
+      oidcDisconnected: (target) =>
+        `odłączył(a) logowanie jednokrotne: ${target}`,
+      resetLink: (target) =>
+        `utworzył(a) link do zresetowania hasła: ${target}`,
+      deleted: (target) => `usunął(-ęła): ${target}`,
+      deletedTookOver: (target, boards) =>
+        `usunął(-ęła) ${target} i przejął(-ęła) ${plural('pl', boards, { one: '1 tablicę', few: '# tablice', many: '# tablic', other: '# tablicy' })}`,
+      deletedWithBoards: (target, boards) =>
+        `usunął(-ęła) ${target} i ${plural('pl', boards, { one: '1 tablicę', few: '# tablice', many: '# tablic', other: '# tablicy' })}`,
+      registration: (open) =>
+        open ? 'otworzył(a) rejestrację' : 'zamknął(-ęła) rejestrację',
+      videos: (on) => (on ? 'zezwolił(a) na filmy' : 'wyłączył(a) filmy'),
+      history: (on) =>
+        on ? 'włączył(a) historię tablic' : 'wyłączył(a) historię tablic',
+      noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
+      changed: (key) => `zmienił(a): ${key}`,
+    },
+  },
+  trash: {
+    intro: 'Usunięte tablice zostają tu 30 dni, a potem są usuwane na zawsze.',
+    empty: 'Kosz jest pusty.',
+    list: 'Usunięte tablice',
+    dates: (deleted, purge) =>
+      `Usunięto ${deleted} · zostanie usunięta na zawsze ${purge}`,
+    restoreNamed: (name) => `Przywróć ${name}`,
+    restore: 'Przywróć',
+    deleteNamed: (name) => `Usuń ${name} na zawsze`,
+    delete: 'Usuń na zawsze',
+    deleteTitle: (name) => `Usunąć „${name}” na zawsze?`,
+    deleteExplained:
+      'Tablica i wszystko na niej znika dla wszystkich członków. Tego nie da się cofnąć.',
   },
 }

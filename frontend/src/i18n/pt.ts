@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Versão',
   },
   common: {
+    save: 'Guardar',
+    saved: 'Guardado',
+    yes: 'Sim',
+    no: 'Não',
     cancel: 'Cancelar',
     close: 'Fechar',
     remove: 'Remover',
@@ -350,5 +354,217 @@ export const messages: Messages = {
       typeToConfirm: (email) => `Escreve ${email} para confirmar`,
       confirm: 'Eliminar a minha conta',
     },
+  },
+  templates: {
+    intro: 'Quadros que as pessoas desta instância partilham para começar.',
+    order: 'Ordem',
+    orders: { best: 'Mais bem avaliados', newest: 'Mais recentes' },
+    search: 'Pesquisar modelos',
+    loading: 'A carregar modelos…',
+    none: 'Ainda não há modelos',
+    noneExplained:
+      'Transforma um quadro teu num modelo com «Publicar como modelo» no menu dele. Assim qualquer pessoa nesta instância pode começar um quadro a partir dele.',
+    noMatch: (query) => `Nenhum modelo corresponde a «${query}».`,
+    startTitle: 'Começar um quadro a partir deste modelo',
+    createBoard: 'Criar quadro',
+    editTitle: 'Editar modelo',
+    removeTitle: (name) => `Remover «${name}»?`,
+    removeConfirm: 'Remover modelo',
+    removeExplained:
+      'O modelo desaparece para todos, juntamente com as avaliações. Os quadros começados a partir dele ficam como estão.',
+    by: (author) => `De ${author}`,
+    authorUnknown: 'Autor desconhecido',
+    use: 'Usar modelo',
+    yourRating: (name) => `A tua avaliação de ${name}`,
+    stars: (count) =>
+      plural('pt', count, { one: '1 estrela', other: '# estrelas' }),
+    removeRating: 'Remover avaliação',
+    descriptionOptional: 'Descrição (opcional)',
+    show: (name) => `Ver ${name}`,
+    yours: 'O teu modelo',
+    menu: (name) => `Menu de ${name}`,
+    editDetails: 'Editar detalhes',
+    noRatings: 'Ainda sem avaliações',
+    ratings: (count) =>
+      plural('pt', count, { one: '# avaliação', other: '# avaliações' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registo',
+      description: 'Quem pode criar uma conta nesta instância.',
+      open: 'Registo aberto',
+      hint: 'Qualquer pessoa que chegue a esta instância se pode registar. Enquanto está desligado, as contas novas só surgem do primeiro início de sessão num serviço de início de sessão configurado.',
+    },
+    notes: {
+      title: 'Notas adesivas',
+      description:
+        'O tamanho das notas adesivas novas em todos os quadros desta instância.',
+      size: 'Tamanho das notas adesivas novas',
+      hint: (min, max, step) =>
+        `O lado de uma nota nova em unidades do quadro, de ${min} a ${max} em passos de ${step}, a grelha do quadro. Aplica-se às notas novas na próxima vez que um quadro é aberto; as notas que já lá estão mantêm o tamanho. Quem redimensionou uma nota recebe antes esse tamanho para as notas novas no seu dispositivo.`,
+    },
+    videos: {
+      title: 'Vídeos',
+      description: 'Vídeos do YouTube e do Vimeo nos quadros.',
+      allow: 'Permitir vídeos',
+      hint: 'Os editores podem pôr vídeos do YouTube e do Vimeo nos quadros. Nada é carregado de lá até alguém reproduzir um vídeo. Enquanto está desligado, os vídeos só mostram a imagem de pré-visualização.',
+    },
+    history: {
+      title: 'Histórico dos quadros',
+      description: 'A máquina do tempo de cada quadro.',
+      keep: 'Guardar o histórico dos quadros',
+      hint: 'Os quadros guardam cada alteração durante 90 dias, para que os membros as possam reproduzir e restaurar um estado anterior. Desligar para a gravação e esconde o histórico; nada é apagado.',
+    },
+    accounts: {
+      title: 'Contas',
+      description: 'Todas as pessoas que têm conta nesta instância.',
+      find: 'Encontrar contas',
+      search: 'Pesquisar',
+      searchPlaceholder: 'Nome ou endereço de email',
+      show: 'Mostrar',
+      sortBy: 'Ordenar por',
+      count: (count) =>
+        plural('pt', count, { one: '1 conta', other: '# contas' }),
+      countOf: (shown, all) => `${shown} de ${all} contas`,
+      administrator: 'Administrador',
+      disabled: 'Desativada',
+      none: 'Nenhum',
+      never: 'Nunca',
+      signIn: 'Início de sessão',
+      emailConfirmed: 'Email confirmado',
+      boards: 'Quadros',
+      created: 'Criada',
+      lastSignIn: 'Último início de sessão',
+      sessions: 'Sessões',
+      actions: 'Ações',
+      moreActions: (name) => `Mais ações para ${name}`,
+      removeAdmin: 'Retirar o papel de administrador',
+      makeAdmin: 'Tornar administrador',
+      enable: 'Ativar conta',
+      disable: 'Desativar conta',
+      signOut: 'Terminar sessão em todo o lado',
+      edit: 'Editar conta…',
+      passkeys: (count) =>
+        plural('pt', count, {
+          one: '1 chave de acesso',
+          other: '# chaves de acesso',
+        }),
+      provider: 'Serviço de início de sessão',
+    },
+    filters: {
+      all: 'Todas as contas',
+      admins: 'Administradores',
+      disabled: 'Desativadas',
+      unconfirmed: 'Email não confirmado',
+      'never-signed-in': 'Nunca iniciaram sessão',
+      'signed-in-now': 'Com sessão iniciada agora',
+      password: 'Início de sessão com palavra-passe',
+      passkey: 'Início de sessão com chave de acesso',
+      oidc: 'Início de sessão único',
+    },
+    orders: {
+      name: 'Nome',
+      'last-sign-in': 'Último início de sessão, mais recentes primeiro',
+      created: 'Criação, mais recentes primeiro',
+      boards: 'Quadros, mais primeiro',
+    },
+    delete: {
+      title: (name) => `Apagar a conta de ${name}?`,
+      explained: (name, email) =>
+        `${name} (${email}) deixa de poder iniciar sessão e é removido de todos os quadros. Isto não pode ser desfeito.`,
+      owns: (count) =>
+        plural('pt', count, {
+          one: 'Esta conta é proprietária de 1 quadro. O que lhe acontece?',
+          other: 'Esta conta é proprietária de # quadros. O que lhes acontece?',
+        }),
+      takeOver: 'Ficar com os quadros',
+      takeOverHint:
+        'Passas a ser o proprietário. Os outros membros continuam a trabalhar neles.',
+      deleteBoards: 'Apagar os quadros',
+      deleteBoardsHint: 'São apagados para sempre, para todos os membros.',
+    },
+    reset: {
+      title: 'Ligação para repor a palavra-passe',
+      titleFor: (name) => `Ligação para repor a palavra-passe de ${name}`,
+      button: 'Ligação de reposição',
+      explained:
+        'Quem abrir a ligação pode definir uma palavra-passe nova para esta conta. Funciona uma vez e durante 24 horas. A palavra-passe atual continua válida até lá.',
+      generate: 'Gerar ligação',
+      passOn: (name, until) =>
+        `Passa esta ligação a ${name}. É válida até ${until} e não volta a ser mostrada.`,
+    },
+    edit: {
+      title: (name) => `Editar a conta de ${name}`,
+      description:
+        'As alterações aplicam-se de imediato. A pessoa não recebe nenhum email.',
+      confirmed: 'Endereço de email confirmado',
+      confirmedHint:
+        'Liga isto só se souberes que o endereço pertence à pessoa.',
+      ways: 'Formas de iniciar sessão',
+      hasPassword: 'Tem palavra-passe.',
+      hasNoPassword: 'Não tem palavra-passe.',
+      lastWay:
+        'A última forma de iniciar sessão não pode ser removida; envia primeiro uma ligação para repor a palavra-passe.',
+      loadingPasskeys: 'A carregar chaves de acesso…',
+      noPasskeys: 'Nenhuma chave de acesso.',
+      removePasskey: (name) => `Remover a chave de acesso ${name}`,
+      oidc: 'Inicia sessão com início de sessão único.',
+    },
+    log: {
+      title: 'Registo de atividade',
+      description:
+        'O que os administradores fizeram nesta instância, mais recentes primeiro.',
+      empty: 'Ainda nada.',
+      entries: 'Entradas do registo',
+      refresh: 'Atualizar',
+      older: 'Mostrar anteriores',
+      anAccount: 'uma conta',
+      disabled: (target) => `desativou ${target}`,
+      enabled: (target) => `ativou ${target}`,
+      madeAdmin: (target) => `tornou ${target} administrador`,
+      removedAdmin: (target) => `retirou o papel de administrador a ${target}`,
+      signedOut: (target) => `terminou a sessão de ${target} em todo o lado`,
+      renamed: (target, name) => `mudou o nome de ${target} para ${name}`,
+      changedEmail: (target, email) =>
+        `mudou o email de ${target} para ${email}`,
+      confirmedEmail: (target) => `confirmou o email de ${target}`,
+      edited: (target) => `editou ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `removeu a chave de acesso «${passkey}» de ${target}`,
+      aPasskeyRemoved: (target) => `removeu uma chave de acesso de ${target}`,
+      oidcDisconnected: (target) =>
+        `desligou o início de sessão único de ${target}`,
+      resetLink: (target) =>
+        `criou uma ligação para repor a palavra-passe de ${target}`,
+      deleted: (target) => `apagou ${target}`,
+      deletedTookOver: (target, boards) =>
+        `apagou ${target} e ficou com ${plural('pt', boards, { one: '1 quadro', other: '# quadros' })}`,
+      deletedWithBoards: (target, boards) =>
+        `apagou ${target} e ${plural('pt', boards, { one: '1 quadro', other: '# quadros' })}`,
+      registration: (open) => (open ? 'abriu o registo' : 'fechou o registo'),
+      videos: (on) => (on ? 'permitiu vídeos' : 'desligou os vídeos'),
+      history: (on) =>
+        on
+          ? 'ligou o histórico dos quadros'
+          : 'desligou o histórico dos quadros',
+      noteSize: (size) =>
+        `definiu o tamanho das notas adesivas novas para ${size}`,
+      changed: (key) => `alterou ${key}`,
+    },
+  },
+  trash: {
+    intro:
+      'Os quadros que apagaste ficam aqui 30 dias e depois são apagados para sempre.',
+    empty: 'O lixo está vazio.',
+    list: 'Quadros apagados',
+    dates: (deleted, purge) =>
+      `Apagado ${deleted} · será apagado para sempre a ${purge}`,
+    restoreNamed: (name) => `Restaurar ${name}`,
+    restore: 'Restaurar',
+    deleteNamed: (name) => `Apagar ${name} para sempre`,
+    delete: 'Apagar para sempre',
+    deleteTitle: (name) => `Apagar «${name}» para sempre?`,
+    deleteExplained:
+      'O quadro e tudo o que tem desaparecem para todos os membros. Isto não pode ser desfeito.',
   },
 }

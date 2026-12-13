@@ -18,6 +18,7 @@ import { templatePreviewUrl, type Template } from '@/lib/api'
 
 import { ratingSummary } from './rating'
 import { StarRating, Stars } from './StarRating'
+import { useT } from '@/i18n/LanguageContext'
 
 export type TemplateAction = 'show' | 'use' | 'edit' | 'remove'
 
@@ -39,6 +40,7 @@ export function TemplateTile({
   onRate: (stars: number) => void
   onClearRating: () => void
 }) {
+  const t = useT()
   const trigger = useRef<HTMLButtonElement>(null)
   const hasMenu = template.mine || canRemove
 
@@ -49,7 +51,7 @@ export function TemplateTile({
     >
       <button
         type="button"
-        aria-label={`Show ${template.name}`}
+        aria-label={t.templates.show(template.name)}
         onClick={(event) => onAction('show', event.currentTarget)}
         className="pressable block rounded-t-[inherit] outline-none [--press-scale:0.98] focus-ring"
       >
@@ -59,7 +61,9 @@ export function TemplateTile({
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold">{template.name}</h2>
           <p className="truncate text-xs text-muted-foreground">
-            {template.author ? template.author.name : 'Author unknown'}
+            {template.author
+              ? template.author.name
+              : t.templates.authorUnknown}
           </p>
         </div>
         {template.description && (
@@ -69,11 +73,11 @@ export function TemplateTile({
         )}
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Stars value={template.average} />
-          {ratingSummary(template.average, template.ratingCount)}
+          {ratingSummary(t, template.average, template.ratingCount)}
         </p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
           {template.mine ? (
-            <span className="text-xs text-muted-foreground">Your template</span>
+            <span className="text-xs text-muted-foreground">{t.templates.yours}</span>
           ) : (
             <StarRating
               name={template.name}
@@ -86,7 +90,7 @@ export function TemplateTile({
             size="sm"
             onClick={(event) => onAction('use', event.currentTarget)}
           >
-            Use template
+            {t.templates.use}
           </Button>
         </div>
       </div>
@@ -94,7 +98,7 @@ export function TemplateTile({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             ref={trigger}
-            aria-label={`Menu of ${template.name}`}
+            aria-label={t.templates.menu(template.name)}
             className="paper pressable absolute top-2 right-2 inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-ring data-[state=open]:bg-white data-[state=open]:text-foreground"
           >
             <Icon path={mdiDotsHorizontal} className="size-5" />
@@ -105,7 +109,7 @@ export function TemplateTile({
                 onSelect={() => onAction('edit', trigger.current)}
               >
                 <Icon path={mdiPencilOutline} />
-                Edit details
+                {t.templates.editDetails}
               </DropdownMenuItem>
             )}
             {canRemove && (
@@ -113,7 +117,7 @@ export function TemplateTile({
                 onSelect={() => onAction('remove', trigger.current)}
               >
                 <Icon path={mdiTrashCanOutline} />
-                Remove
+                {t.common.remove}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>

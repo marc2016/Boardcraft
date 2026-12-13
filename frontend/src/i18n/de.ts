@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Version',
   },
   common: {
+    save: 'Speichern',
+    saved: 'Gespeichert',
+    yes: 'Ja',
+    no: 'Nein',
     cancel: 'Abbrechen',
     close: 'Schließen',
     remove: 'Entfernen',
@@ -355,5 +359,217 @@ export const messages: Messages = {
       typeToConfirm: (email) => `Gib ${email} zur Bestätigung ein`,
       confirm: 'Mein Konto löschen',
     },
+  },
+  templates: {
+    intro: 'Boards, die Leute auf dieser Instanz als Vorlage teilen.',
+    order: 'Reihenfolge',
+    orders: { best: 'Am besten bewertet', newest: 'Neueste' },
+    search: 'Vorlagen durchsuchen',
+    loading: 'Vorlagen werden geladen…',
+    none: 'Noch keine Vorlagen',
+    noneExplained:
+      'Mach aus einem Board, das dir gehört, eine Vorlage: mit „Als Vorlage veröffentlichen“ in seinem Menü. Dann kann jede Person auf dieser Instanz ein Board damit beginnen.',
+    noMatch: (query) => `Keine Vorlage passt zu „${query}“.`,
+    startTitle: 'Board mit dieser Vorlage beginnen',
+    createBoard: 'Board erstellen',
+    editTitle: 'Vorlage bearbeiten',
+    removeTitle: (name) => `„${name}“ entfernen?`,
+    removeConfirm: 'Vorlage entfernen',
+    removeExplained:
+      'Die Vorlage verschwindet für alle, zusammen mit ihren Bewertungen. Boards, die mit ihr begonnen wurden, bleiben, wie sie sind.',
+    by: (author) => `Von ${author}`,
+    authorUnknown: 'Autor unbekannt',
+    use: 'Vorlage verwenden',
+    yourRating: (name) => `Deine Bewertung von ${name}`,
+    stars: (count) =>
+      plural('de', count, { one: '1 Stern', other: '# Sterne' }),
+    removeRating: 'Bewertung entfernen',
+    descriptionOptional: 'Beschreibung (optional)',
+    show: (name) => `${name} ansehen`,
+    yours: 'Deine Vorlage',
+    menu: (name) => `Menü von ${name}`,
+    editDetails: 'Angaben bearbeiten',
+    noRatings: 'Noch keine Bewertungen',
+    ratings: (count) =>
+      plural('de', count, { one: '# Bewertung', other: '# Bewertungen' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registrierung',
+      description: 'Wer auf dieser Instanz ein Konto anlegen kann.',
+      open: 'Registrierung offen',
+      hint: 'Alle, die diese Instanz erreichen, können sich registrieren. Ist sie aus, entstehen neue Konten nur bei der ersten Anmeldung über einen eingerichteten Anmeldedienst.',
+    },
+    notes: {
+      title: 'Haftnotizen',
+      description:
+        'Wie groß neue Haftnotizen auf allen Boards dieser Instanz sind.',
+      size: 'Größe neuer Haftnotizen',
+      hint: (min, max, step) =>
+        `Die Seitenlänge einer neuen Notiz in Board-Einheiten, von ${min} bis ${max} in Schritten von ${step}, dem Raster des Boards. Sie gilt für neue Notizen, sobald ein Board das nächste Mal geöffnet wird; Notizen auf einem Board behalten ihre Größe. Wer eine Notiz in der Größe verändert hat, bekommt stattdessen diese Größe für neue Notizen auf dem eigenen Gerät.`,
+    },
+    videos: {
+      title: 'Videos',
+      description: 'Videos von YouTube und Vimeo auf Boards.',
+      allow: 'Videos erlauben',
+      hint: 'Wer bearbeiten darf, kann Videos von YouTube und Vimeo auf Boards legen. Von dort wird erst etwas geladen, wenn jemand ein Video abspielt. Ist es aus, zeigen Videos auf Boards nur ihr Vorschaubild.',
+    },
+    history: {
+      title: 'Board-Verlauf',
+      description: 'Die Zeitmaschine jedes Boards.',
+      keep: 'Board-Verlauf aufbewahren',
+      hint: 'Boards behalten jede Änderung 90 Tage lang, damit Mitglieder sie abspielen und einen früheren Stand wiederherstellen können. Ausschalten beendet die Aufzeichnung und blendet den Verlauf aus; gelöscht wird nichts.',
+    },
+    accounts: {
+      title: 'Konten',
+      description: 'Alle, die auf dieser Instanz ein Konto haben.',
+      find: 'Konten finden',
+      search: 'Suchen',
+      searchPlaceholder: 'Name oder E-Mail-Adresse',
+      show: 'Zeigen',
+      sortBy: 'Sortieren nach',
+      count: (count) =>
+        plural('de', count, { one: '1 Konto', other: '# Konten' }),
+      countOf: (shown, all) => `${shown} von ${all} Konten`,
+      administrator: 'Administrator',
+      disabled: 'Gesperrt',
+      none: 'Keine',
+      never: 'Nie',
+      signIn: 'Anmeldung',
+      emailConfirmed: 'E-Mail bestätigt',
+      boards: 'Boards',
+      created: 'Angelegt',
+      lastSignIn: 'Letzte Anmeldung',
+      sessions: 'Sitzungen',
+      actions: 'Aktionen',
+      moreActions: (name) => `Weitere Aktionen für ${name}`,
+      removeAdmin: 'Administratorrolle entziehen',
+      makeAdmin: 'Zum Administrator machen',
+      enable: 'Konto entsperren',
+      disable: 'Konto sperren',
+      signOut: 'Überall abmelden',
+      edit: 'Konto bearbeiten…',
+      passkeys: (count) =>
+        plural('de', count, { one: '1 Passkey', other: '# Passkeys' }),
+      provider: 'Anmeldedienst',
+    },
+    filters: {
+      all: 'Alle Konten',
+      admins: 'Administratoren',
+      disabled: 'Gesperrt',
+      unconfirmed: 'E-Mail nicht bestätigt',
+      'never-signed-in': 'Nie angemeldet',
+      'signed-in-now': 'Gerade angemeldet',
+      password: 'Anmeldung mit Passwort',
+      passkey: 'Anmeldung mit Passkey',
+      oidc: 'Anmeldung über Single Sign-on',
+    },
+    orders: {
+      name: 'Name',
+      'last-sign-in': 'Letzte Anmeldung, neueste zuerst',
+      created: 'Angelegt, neueste zuerst',
+      boards: 'Boards, meiste zuerst',
+    },
+    delete: {
+      title: (name) => `Das Konto von ${name} löschen?`,
+      explained: (name, email) =>
+        `${name} (${email}) kann sich nicht mehr anmelden und wird aus allen Boards entfernt. Das lässt sich nicht rückgängig machen.`,
+      owns: (count) =>
+        plural('de', count, {
+          one: 'Diesem Konto gehört 1 Board. Was passiert damit?',
+          other: 'Diesem Konto gehören # Boards. Was passiert mit ihnen?',
+        }),
+      takeOver: 'Boards übernehmen',
+      takeOverHint:
+        'Du wirst Eigentümer. Die anderen Mitglieder arbeiten weiter daran.',
+      deleteBoards: 'Boards löschen',
+      deleteBoardsHint: 'Sie werden endgültig gelöscht, für alle Mitglieder.',
+    },
+    reset: {
+      title: 'Link zum Zurücksetzen des Passworts',
+      titleFor: (name) => `Link zum Zurücksetzen des Passworts für ${name}`,
+      button: 'Link zum Zurücksetzen',
+      explained:
+        'Wer den Link öffnet, kann ein neues Passwort für dieses Konto setzen. Er funktioniert einmal und 24 Stunden lang. Das aktuelle Passwort bleibt bis dahin gültig.',
+      generate: 'Link erzeugen',
+      passOn: (name, until) =>
+        `Gib diesen Link an ${name} weiter. Er gilt bis ${until} und wird nicht noch einmal angezeigt.`,
+    },
+    edit: {
+      title: (name) => `Das Konto von ${name} bearbeiten`,
+      description:
+        'Änderungen wirken sofort. Die Person bekommt keine E-Mail darüber.',
+      confirmed: 'E-Mail-Adresse bestätigt',
+      confirmedHint:
+        'Schalte das nur ein, wenn du weißt, dass die Adresse der Person gehört.',
+      ways: 'Wege zur Anmeldung',
+      hasPassword: 'Hat ein Passwort.',
+      hasNoPassword: 'Hat kein Passwort.',
+      lastWay:
+        'Der letzte Weg zur Anmeldung lässt sich nicht entfernen; schick zuerst einen Link zum Zurücksetzen des Passworts.',
+      loadingPasskeys: 'Passkeys werden geladen…',
+      noPasskeys: 'Keine Passkeys.',
+      removePasskey: (name) => `Passkey ${name} entfernen`,
+      oidc: 'Meldet sich über Single Sign-on an.',
+    },
+    log: {
+      title: 'Protokoll',
+      description:
+        'Was Administratoren auf dieser Instanz getan haben, neueste zuerst.',
+      empty: 'Noch nichts.',
+      entries: 'Protokolleinträge',
+      refresh: 'Aktualisieren',
+      older: 'Ältere zeigen',
+      anAccount: 'ein Konto',
+      disabled: (target) => `hat ${target} gesperrt`,
+      enabled: (target) => `hat ${target} entsperrt`,
+      madeAdmin: (target) => `hat ${target} zum Administrator gemacht`,
+      removedAdmin: (target) => `hat ${target} die Administratorrolle entzogen`,
+      signedOut: (target) => `hat ${target} überall abgemeldet`,
+      renamed: (target, name) => `hat ${target} in ${name} umbenannt`,
+      changedEmail: (target, email) =>
+        `hat die E-Mail-Adresse von ${target} in ${email} geändert`,
+      confirmedEmail: (target) =>
+        `hat die E-Mail-Adresse von ${target} bestätigt`,
+      edited: (target) => `hat ${target} bearbeitet`,
+      passkeyRemoved: (target, passkey) =>
+        `hat den Passkey „${passkey}“ von ${target} entfernt`,
+      aPasskeyRemoved: (target) => `hat einen Passkey von ${target} entfernt`,
+      oidcDisconnected: (target) =>
+        `hat das Single Sign-on von ${target} getrennt`,
+      resetLink: (target) =>
+        `hat einen Link zum Zurücksetzen des Passworts für ${target} erzeugt`,
+      deleted: (target) => `hat ${target} gelöscht`,
+      deletedTookOver: (target, boards) =>
+        `hat ${target} gelöscht und ${plural('de', boards, { one: '1 Board', other: '# Boards' })} übernommen`,
+      deletedWithBoards: (target, boards) =>
+        `hat ${target} und ${plural('de', boards, { one: '1 Board', other: '# Boards' })} gelöscht`,
+      registration: (open) =>
+        open
+          ? 'hat die Registrierung geöffnet'
+          : 'hat die Registrierung geschlossen',
+      videos: (on) => (on ? 'hat Videos erlaubt' : 'hat Videos ausgeschaltet'),
+      history: (on) =>
+        on
+          ? 'hat den Board-Verlauf eingeschaltet'
+          : 'hat den Board-Verlauf ausgeschaltet',
+      noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
+      changed: (key) => `hat ${key} geändert`,
+    },
+  },
+  trash: {
+    intro:
+      'Boards, die du gelöscht hast, bleiben 30 Tage hier und werden dann endgültig gelöscht.',
+    empty: 'Der Papierkorb ist leer.',
+    list: 'Gelöschte Boards',
+    dates: (deleted, purge) =>
+      `Gelöscht ${deleted} · wird am ${purge} endgültig gelöscht`,
+    restoreNamed: (name) => `${name} wiederherstellen`,
+    restore: 'Wiederherstellen',
+    deleteNamed: (name) => `${name} endgültig löschen`,
+    delete: 'Endgültig löschen',
+    deleteTitle: (name) => `„${name}“ endgültig löschen?`,
+    deleteExplained:
+      'Das Board und alles darauf ist für alle Mitglieder weg. Das lässt sich nicht rückgängig machen.',
   },
 }

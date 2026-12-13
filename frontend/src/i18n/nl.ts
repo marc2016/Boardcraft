@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Versie',
   },
   common: {
+    save: 'Opslaan',
+    saved: 'Opgeslagen',
+    yes: 'Ja',
+    no: 'Nee',
     cancel: 'Annuleren',
     close: 'Sluiten',
     remove: 'Verwijderen',
@@ -348,5 +352,218 @@ export const messages: Messages = {
       typeToConfirm: (email) => `Typ ${email} om te bevestigen`,
       confirm: 'Mijn account verwijderen',
     },
+  },
+  templates: {
+    intro: 'Borden die mensen op deze instantie delen om mee te beginnen.',
+    order: 'Volgorde',
+    orders: { best: 'Best beoordeeld', newest: 'Nieuwste' },
+    search: 'Sjablonen zoeken',
+    loading: 'Sjablonen laden…',
+    none: 'Nog geen sjablonen',
+    noneExplained:
+      'Maak van een bord dat van jou is een sjabloon met ‘Publiceren als sjabloon’ in het menu. Dan kan iedereen op deze instantie er een bord mee beginnen.',
+    noMatch: (query) => `Geen sjabloon past bij ‘${query}’.`,
+    startTitle: 'Een bord beginnen met dit sjabloon',
+    createBoard: 'Bord maken',
+    editTitle: 'Sjabloon bewerken',
+    removeTitle: (name) => `‘${name}’ verwijderen?`,
+    removeConfirm: 'Sjabloon verwijderen',
+    removeExplained:
+      'Het sjabloon verdwijnt voor iedereen, samen met de beoordelingen. Borden die ermee begonnen zijn, blijven zoals ze zijn.',
+    by: (author) => `Door ${author}`,
+    authorUnknown: 'Auteur onbekend',
+    use: 'Sjabloon gebruiken',
+    yourRating: (name) => `Jouw beoordeling van ${name}`,
+    stars: (count) =>
+      plural('nl', count, { one: '1 ster', other: '# sterren' }),
+    removeRating: 'Beoordeling verwijderen',
+    descriptionOptional: 'Beschrijving (optioneel)',
+    show: (name) => `${name} bekijken`,
+    yours: 'Jouw sjabloon',
+    menu: (name) => `Menu van ${name}`,
+    editDetails: 'Gegevens bewerken',
+    noRatings: 'Nog geen beoordelingen',
+    ratings: (count) =>
+      plural('nl', count, { one: '# beoordeling', other: '# beoordelingen' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registratie',
+      description: 'Wie een account kan maken op deze instantie.',
+      open: 'Registratie open',
+      hint: 'Iedereen die deze instantie bereikt, kan zich registreren. Staat ze uit, dan ontstaan nieuwe accounts alleen bij de eerste keer inloggen via een ingestelde inlogdienst.',
+    },
+    notes: {
+      title: 'Plakbriefjes',
+      description:
+        'Hoe groot nieuwe plakbriefjes zijn op alle borden van deze instantie.',
+      size: 'Grootte van nieuwe plakbriefjes',
+      hint: (min, max, step) =>
+        `De zijde van een nieuw briefje in bordeenheden, van ${min} tot ${max} in stappen van ${step}, het raster van het bord. Het geldt voor nieuwe briefjes zodra een bord de volgende keer wordt geopend; briefjes die al op een bord staan, houden hun grootte. Wie een briefje van grootte heeft veranderd, krijgt die grootte voor nieuwe briefjes op het eigen apparaat.`,
+    },
+    videos: {
+      title: 'Video’s',
+      description: 'Video’s van YouTube en Vimeo op borden.',
+      allow: 'Video’s toestaan',
+      hint: 'Bewerkers kunnen video’s van YouTube en Vimeo op borden zetten. Daar wordt niets van geladen tot iemand een video afspeelt. Staat het uit, dan tonen video’s alleen hun voorbeeldafbeelding.',
+    },
+    history: {
+      title: 'Bordgeschiedenis',
+      description: 'De tijdmachine van elk bord.',
+      keep: 'Bordgeschiedenis bewaren',
+      hint: 'Borden bewaren elke wijziging 90 dagen, zodat leden ze kunnen afspelen en een eerdere stand kunnen herstellen. Uitzetten stopt het opnemen en verbergt de geschiedenis; er wordt niets verwijderd.',
+    },
+    accounts: {
+      title: 'Accounts',
+      description: 'Iedereen die een account heeft op deze instantie.',
+      find: 'Accounts zoeken',
+      search: 'Zoeken',
+      searchPlaceholder: 'Naam of e-mailadres',
+      show: 'Tonen',
+      sortBy: 'Sorteren op',
+      count: (count) =>
+        plural('nl', count, { one: '1 account', other: '# accounts' }),
+      countOf: (shown, all) => `${shown} van ${all} accounts`,
+      administrator: 'Beheerder',
+      disabled: 'Uitgeschakeld',
+      none: 'Geen',
+      never: 'Nooit',
+      signIn: 'Inloggen',
+      emailConfirmed: 'E-mail bevestigd',
+      boards: 'Borden',
+      created: 'Aangemaakt',
+      lastSignIn: 'Laatst ingelogd',
+      sessions: 'Sessies',
+      actions: 'Acties',
+      moreActions: (name) => `Meer acties voor ${name}`,
+      removeAdmin: 'Beheerdersrol afnemen',
+      makeAdmin: 'Beheerder maken',
+      enable: 'Account inschakelen',
+      disable: 'Account uitschakelen',
+      signOut: 'Overal uitloggen',
+      edit: 'Account bewerken…',
+      passkeys: (count) =>
+        plural('nl', count, { one: '1 passkey', other: '# passkeys' }),
+      provider: 'Inlogdienst',
+    },
+    filters: {
+      all: 'Alle accounts',
+      admins: 'Beheerders',
+      disabled: 'Uitgeschakeld',
+      unconfirmed: 'E-mail niet bevestigd',
+      'never-signed-in': 'Nooit ingelogd',
+      'signed-in-now': 'Nu ingelogd',
+      password: 'Inloggen met wachtwoord',
+      passkey: 'Inloggen met passkey',
+      oidc: 'Inloggen via single sign-on',
+    },
+    orders: {
+      name: 'Naam',
+      'last-sign-in': 'Laatst ingelogd, nieuwste eerst',
+      created: 'Aangemaakt, nieuwste eerst',
+      boards: 'Borden, meeste eerst',
+    },
+    delete: {
+      title: (name) => `Het account van ${name} verwijderen?`,
+      explained: (name, email) =>
+        `${name} (${email}) kan niet meer inloggen en wordt van alle borden verwijderd. Dit kan niet ongedaan worden gemaakt.`,
+      owns: (count) =>
+        plural('nl', count, {
+          one: 'Dit account is eigenaar van 1 bord. Wat gebeurt ermee?',
+          other: 'Dit account is eigenaar van # borden. Wat gebeurt ermee?',
+        }),
+      takeOver: 'Borden overnemen',
+      takeOverHint:
+        'Jij wordt eigenaar. De andere leden werken er gewoon aan verder.',
+      deleteBoards: 'Borden verwijderen',
+      deleteBoardsHint: 'Ze worden definitief verwijderd, voor al hun leden.',
+    },
+    reset: {
+      title: 'Link om het wachtwoord opnieuw in te stellen',
+      titleFor: (name) =>
+        `Link om het wachtwoord van ${name} opnieuw in te stellen`,
+      button: 'Herstellink',
+      explained:
+        'Wie de link opent, kan een nieuw wachtwoord voor dit account instellen. Hij werkt één keer en 24 uur lang. Het huidige wachtwoord blijft tot dan geldig.',
+      generate: 'Link maken',
+      passOn: (name, until) =>
+        `Geef deze link aan ${name}. Hij is geldig tot ${until} en wordt niet nog eens getoond.`,
+    },
+    edit: {
+      title: (name) => `Het account van ${name} bewerken`,
+      description:
+        'Wijzigingen gelden meteen. De persoon krijgt er geen e-mail over.',
+      confirmed: 'E-mailadres bevestigd',
+      confirmedHint:
+        'Zet dit alleen aan als je weet dat het adres van de persoon is.',
+      ways: 'Manieren om in te loggen',
+      hasPassword: 'Heeft een wachtwoord.',
+      hasNoPassword: 'Heeft geen wachtwoord.',
+      lastWay:
+        'De laatste manier om in te loggen kan niet worden verwijderd; stuur eerst een link om het wachtwoord opnieuw in te stellen.',
+      loadingPasskeys: 'Passkeys laden…',
+      noPasskeys: 'Geen passkeys.',
+      removePasskey: (name) => `Passkey ${name} verwijderen`,
+      oidc: 'Logt in via single sign-on.',
+    },
+    log: {
+      title: 'Logboek',
+      description:
+        'Wat beheerders op deze instantie hebben gedaan, nieuwste eerst.',
+      empty: 'Nog niets.',
+      entries: 'Logboekregels',
+      refresh: 'Vernieuwen',
+      older: 'Oudere tonen',
+      anAccount: 'een account',
+      disabled: (target) => `heeft ${target} uitgeschakeld`,
+      enabled: (target) => `heeft ${target} ingeschakeld`,
+      madeAdmin: (target) => `heeft ${target} beheerder gemaakt`,
+      removedAdmin: (target) => `heeft ${target} de beheerdersrol afgenomen`,
+      signedOut: (target) => `heeft ${target} overal uitgelogd`,
+      renamed: (target, name) => `heeft ${target} hernoemd naar ${name}`,
+      changedEmail: (target, email) =>
+        `heeft het e-mailadres van ${target} gewijzigd in ${email}`,
+      confirmedEmail: (target) =>
+        `heeft het e-mailadres van ${target} bevestigd`,
+      edited: (target) => `heeft ${target} bewerkt`,
+      passkeyRemoved: (target, passkey) =>
+        `heeft de passkey ‘${passkey}’ van ${target} verwijderd`,
+      aPasskeyRemoved: (target) => `heeft een passkey van ${target} verwijderd`,
+      oidcDisconnected: (target) =>
+        `heeft de single sign-on van ${target} losgekoppeld`,
+      resetLink: (target) =>
+        `heeft een link gemaakt om het wachtwoord van ${target} opnieuw in te stellen`,
+      deleted: (target) => `heeft ${target} verwijderd`,
+      deletedTookOver: (target, boards) =>
+        `heeft ${target} verwijderd en ${plural('nl', boards, { one: '1 bord', other: '# borden' })} overgenomen`,
+      deletedWithBoards: (target, boards) =>
+        `heeft ${target} en ${plural('nl', boards, { one: '1 bord', other: '# borden' })} verwijderd`,
+      registration: (open) =>
+        open ? 'heeft de registratie geopend' : 'heeft de registratie gesloten',
+      videos: (on) =>
+        on ? 'heeft video’s toegestaan' : 'heeft video’s uitgezet',
+      history: (on) =>
+        on
+          ? 'heeft de bordgeschiedenis aangezet'
+          : 'heeft de bordgeschiedenis uitgezet',
+      noteSize: (size) =>
+        `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
+      changed: (key) => `heeft ${key} gewijzigd`,
+    },
+  },
+  trash: {
+    intro:
+      'Borden die je hebt verwijderd, blijven hier 30 dagen en worden daarna definitief verwijderd.',
+    empty: 'De prullenbak is leeg.',
+    list: 'Verwijderde borden',
+    dates: (deleted, purge) =>
+      `Verwijderd ${deleted} · wordt op ${purge} definitief verwijderd`,
+    restoreNamed: (name) => `${name} terugzetten`,
+    restore: 'Terugzetten',
+    deleteNamed: (name) => `${name} definitief verwijderen`,
+    delete: 'Definitief verwijderen',
+    deleteTitle: (name) => `‘${name}’ definitief verwijderen?`,
+    deleteExplained:
+      'Het bord en alles erop is weg voor al zijn leden. Dit kan niet ongedaan worden gemaakt.',
   },
 }
