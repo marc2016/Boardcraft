@@ -23,8 +23,17 @@ import static app.boardcraft.boards.Sql.timestamp;
 @Service
 public class BoardMembers {
 
-    /** A member; {@code picture} is the address of their profile picture or null. */
-    public record Member(UUID id, String name, String email, Role role, String picture) {
+    /**
+     * A member; {@code picture} is the address of their profile picture or null.
+     * {@code viaFolder} and {@code viaFolderName} name the shared folder they are a
+     * member through, and are null for a membership given on the board.
+     */
+    public record Member(UUID id, String name, String email, Role role, String picture, UUID viaFolder,
+            String viaFolderName) {
+
+        Member(UUID id, String name, String email, Role role, String picture) {
+            this(id, name, email, role, picture, null, null);
+        }
     }
 
     private final JdbcClient jdbc;
@@ -37,20 +46,25 @@ public class BoardMembers {
 
     private final ApplicationEventPublisher events;
 
+    private final FolderShares shares;
+
     BoardMembers(JdbcClient jdbc, BoardAccess access, AccountRepository accounts, Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, FolderShares shares) {
         this.jdbc = jdbc;
         this.access = access;
         this.accounts = accounts;
         this.clock = clock;
         this.events = events;
+        this.shares = shares;
     }
 
     /** The members of a board the caller may see: the owner first, then by name. */
     public List<Member> of(UUID boardId) {
         return this.jdbc.sql("""
-                SELECT a.id, a.display_name, a.email, m.role, a.picture_updated_at
+                SELECT a.id, a.display_name, a.email, m.role, a.picture_updated_at, m.via_folder,
+                       f.name AS via_folder_name
                 FROM board_members m JOIN accounts a ON a.id = m.account_id
+                LEFT JOIN folders f ON f.id = m.via_folder
                 WHERE m.board_id = ?
                 ORDER BY (m.role = 'owner') DESC, lower(a.display_name), a.id
                 """)
@@ -60,7 +74,8 @@ public class BoardMembers {
                 java.sql.Timestamp picture = rs.getTimestamp("picture_updated_at");
                 return new Member(id, rs.getString("display_name"), rs.getString("email"),
                         Role.of(rs.getString("role")),
-                        Account.pictureOf(id, picture == null ? null : picture.toInstant()));
+                        Account.pictureOf(id, picture == null ? null : picture.toInstant()),
+                        rs.getObject("via_folder", UUID.class), rs.getString("via_folder_name"));
             })
             .list();
     }
@@ -113,6 +128,12 @@ public class BoardMembers {
             .flatMap(this.accounts::findByEmail)
             .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "no_such_account",
                     "There is no account with this email address."));
+        if (throughFolder(boardId, account.id())) {
+            // Added on the board itself: the membership no longer depends on the folder.
+            makeDirect(boardId, account.id(), role);
+            this.events.publishEvent(new BoardChanged(boardId));
+            return new Member(account.id(), account.displayName(), account.email(), role, account.picture());
+        }
         try {
             insert(boardId, account.id(), role);
         }
@@ -129,6 +150,9 @@ public class BoardMembers {
         Member member = member(boardId, memberId);
         if (member.role() == Role.OWNER) {
             throw ownerIsFixed();
+        }
+        if (member.viaFolder() != null) {
+            throw managedByFolder();
         }
         setRole(boardId, memberId, role);
         this.events.publishEvent(new BoardChanged(boardId));
@@ -155,6 +179,9 @@ public class BoardMembers {
         // In this order: a board has one owner at any moment.
         setRole(boardId, ownerId, Role.EDITOR);
         setRole(boardId, memberId, Role.OWNER);
+        // The board no longer follows the folders of the old owner, and now follows those of the new one.
+        this.shares.sync(ownerId);
+        this.shares.sync(memberId);
         this.events.publishEvent(new BoardChanged(boardId));
         return of(boardId);
     }
@@ -162,9 +189,14 @@ public class BoardMembers {
     /** Removes a member. The owner removes anybody but themself; everybody else only themself. */
     @Transactional
     public void remove(UUID boardId, UUID accountId, UUID memberId) {
-        this.access.require(boardId, accountId, memberId.equals(accountId) ? Role.VIEWER : Role.OWNER);
-        if (member(boardId, memberId).role() == Role.OWNER) {
+        Board board = this.access.require(boardId, accountId,
+                memberId.equals(accountId) ? Role.VIEWER : Role.OWNER);
+        Member member = member(boardId, memberId);
+        if (member.role() == Role.OWNER) {
             throw ownerIsFixed();
+        }
+        if (member.viaFolder() != null) {
+            throw managedByFolder();
         }
         this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
             .params(boardId, memberId)
@@ -173,6 +205,8 @@ public class BoardMembers {
         this.jdbc.sql("DELETE FROM element_parkings WHERE board_id = ? AND account_id = ?")
             .params(boardId, memberId)
             .update();
+        // A person a folder with the board is shared with gets it through the folder again.
+        this.shares.sync(board.owner().id());
         this.events.publishEvent(new BoardChanged(boardId));
     }
 
@@ -190,10 +224,37 @@ public class BoardMembers {
             .update();
     }
 
+    /**
+     * Sets a member's role. An owner is always a direct member: a member through a
+     * folder who becomes the owner no longer depends on the folder and leaves its
+     * place to the top level of their overview.
+     */
     void setRole(UUID boardId, UUID accountId, Role role) {
+        if (role == Role.OWNER) {
+            this.jdbc.sql("""
+                    UPDATE board_members SET role = 'owner', via_folder = NULL,
+                           folder_id = CASE WHEN via_folder IS NULL THEN folder_id END
+                    WHERE board_id = ? AND account_id = ?
+                    """).params(boardId, accountId).update();
+            return;
+        }
         this.jdbc.sql("UPDATE board_members SET role = ? WHERE board_id = ? AND account_id = ?")
             .params(role.key(), boardId, accountId)
             .update();
+    }
+
+    /** Whether the person is a member of the board only through a shared folder. */
+    boolean throughFolder(UUID boardId, UUID accountId) {
+        return this.jdbc.sql("SELECT EXISTS (SELECT 1 FROM board_members WHERE board_id = ? AND account_id = ? "
+                + "AND via_folder IS NOT NULL)").params(boardId, accountId).query(Boolean.class).single();
+    }
+
+    /** Turns a membership through a folder into one given on the board, at the top level of the person's overview. */
+    void makeDirect(UUID boardId, UUID accountId, Role role) {
+        this.jdbc.sql("""
+                UPDATE board_members SET role = ?, via_folder = NULL, folder_id = NULL
+                WHERE board_id = ? AND account_id = ?
+                """).params(role.key(), boardId, accountId).update();
     }
 
     private Member member(UUID boardId, UUID memberId) {
@@ -201,6 +262,11 @@ public class BoardMembers {
             .filter((member) -> member.id().equals(memberId))
             .findFirst()
             .orElseThrow(ApiException::notFound);
+    }
+
+    static ApiException managedByFolder() {
+        return ApiException.conflict("managed_by_folder",
+                "This membership comes from a shared folder. Change it on the folder.");
     }
 
     private static ApiException ownerIsFixed() {

@@ -34,6 +34,7 @@ import {
   type InviteLink,
   type Member,
   type MemberCandidate,
+  type MemberTarget,
   type Person,
 } from '@/lib/api'
 import { describeError } from '@/lib/errors'
@@ -135,7 +136,10 @@ export function BoardSettingsDialog({
               <HistorySection board={board} onChanged={changed} />
             )}
             <DetailsSection board={board} />
-            <LeaveOrDeleteSection board={board} onGone={onGone} />
+            {/* Somebody on the board through a shared folder leaves the folder, not the board. */}
+            {!board.viaFolder && (
+              <LeaveOrDeleteSection board={board} onGone={onGone} />
+            )}
           </>
         )}
       </DialogContent>
@@ -246,7 +250,25 @@ function MembersSection({
                 </span>
               )}
             </span>
-            {owner && member.role !== 'owner' ? (
+            {member.viaFolder ? (
+              <span className="ml-auto flex items-center gap-1">
+                <span className="text-sm text-muted-foreground">
+                  {ROLE_LABEL[member.role]}, through folder{' '}
+                  {member.viaFolder.name}
+                </span>
+                {owner && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    aria-label={`Make ${member.name} the owner`}
+                    onClick={() => setTransfer(member)}
+                  >
+                    Make owner
+                  </Button>
+                )}
+              </span>
+            ) : owner && member.role !== 'owner' ? (
               <MemberControls
                 member={member}
                 disabled={pending}
@@ -272,7 +294,13 @@ function MembersSection({
           </li>
         ))}
       </ul>
-      {owner && <AddMemberForm boardId={board.id} onChanged={onChanged} />}
+      {owner && (
+        <AddMemberForm
+          target={{ board: board.id }}
+          add={(email, role) => addMember(board.id, email, role)}
+          onChanged={onChanged}
+        />
+      )}
       {transfer && (
         <div
           role="group"
@@ -311,7 +339,7 @@ function MembersSection({
   )
 }
 
-function MemberControls({
+export function MemberControls({
   member,
   disabled,
   onRole,
@@ -322,7 +350,8 @@ function MemberControls({
   disabled: boolean
   onRole: (role: AssignableRole) => void
   onRemove: () => void
-  onMakeOwner: () => void
+  /** Left out where nobody can be made the owner, as in a shared folder. */
+  onMakeOwner?: () => void
 }) {
   return (
     // On a narrow screen the controls go below the name.
@@ -339,15 +368,17 @@ function MemberControls({
           </option>
         ))}
       </Select>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={disabled}
-        aria-label={`Make ${member.name} the owner`}
-        onClick={onMakeOwner}
-      >
-        Make owner
-      </Button>
+      {onMakeOwner && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={`Make ${member.name} the owner`}
+          onClick={onMakeOwner}
+        >
+          Make owner
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="sm"
@@ -361,11 +392,14 @@ function MemberControls({
   )
 }
 
-function AddMemberForm({
-  boardId,
+/** Adds a person by email address, with suggestions of registered people: to a board, or to a shared folder. */
+export function AddMemberForm({
+  target,
+  add,
   onChanged,
 }: {
-  boardId: string
+  target: MemberTarget
+  add: (email: string, role: AssignableRole) => Promise<unknown>
   onChanged: () => Promise<void>
 }) {
   const [email, setEmail] = useState('')
@@ -373,14 +407,14 @@ function AddMemberForm({
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const { pending, error, run } = useAction()
-  const candidates = useMemberCandidates(boardId, open ? email : '')
+  const candidates = useMemberCandidates(target, open ? email : '')
   const listId = useId()
   const shown = open && candidates.length > 0
 
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
-      await addMember(boardId, email.trim(), role)
+      await add(email.trim(), role)
       setEmail('')
       setOpen(false)
       await onChanged()

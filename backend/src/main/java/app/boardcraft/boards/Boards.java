@@ -34,24 +34,33 @@ public class Boards {
 
     private final BoardCopies copies;
 
-    Boards(JdbcClient jdbc, BoardAccess access, Clock clock, ApplicationEventPublisher events, BoardCopies copies) {
+    private final FolderShares shares;
+
+    Boards(JdbcClient jdbc, BoardAccess access, Clock clock, ApplicationEventPublisher events, BoardCopies copies,
+            FolderShares shares) {
         this.jdbc = jdbc;
         this.access = access;
         this.clock = clock;
         this.events = events;
         this.copies = copies;
+        this.shares = shares;
     }
 
     @Transactional
     public Board create(UUID accountId, String name, String folderId) {
         String cleanName = Sql.name(name);
         UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
-        return insert(accountId, cleanName, folder);
+        Board board = insert(accountId, cleanName, folder);
+        if (folder != null) {
+            this.shares.sync(accountId);
+        }
+        return board;
     }
 
     /**
      * Makes a copy of the board for the person, owned by them alone, in the folder
-     * where they filed the original.
+     * where they filed the original, or at the top level when they reach the original
+     * through a folder somebody shared with them.
      */
     @Transactional
     public Board duplicate(UUID boardId, UUID accountId) {
@@ -60,8 +69,12 @@ public class Boards {
         if (name.length() > 100) {
             name = name.substring(0, 100).strip();
         }
-        Board copy = insert(accountId, name, original.folderId());
+        UUID folder = original.viaFolder() == null ? original.folderId() : null;
+        Board copy = insert(accountId, name, folder);
         this.copies.copy(boardId, copy.id(), accountId);
+        if (folder != null) {
+            this.shares.sync(accountId);
+        }
         return this.access.require(copy.id(), accountId, Role.OWNER);
     }
 
@@ -115,11 +128,17 @@ public class Boards {
     /** Files the board in one of the person's folders, or at the top level for null. */
     @Transactional
     public Board file(UUID boardId, UUID accountId, String folderId) {
-        this.access.require(boardId, accountId, Role.VIEWER);
+        Board board = this.access.require(boardId, accountId, Role.VIEWER);
+        if (board.viaFolder() != null) {
+            throw BoardMembers.managedByFolder();
+        }
         UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
         this.jdbc.sql("UPDATE board_members SET folder_id = ? WHERE board_id = ? AND account_id = ?")
             .params(folder, boardId, accountId)
             .update();
+        if (board.role() == Role.OWNER) {
+            this.shares.sync(accountId);
+        }
         return this.access.require(boardId, accountId, Role.VIEWER);
     }
 
