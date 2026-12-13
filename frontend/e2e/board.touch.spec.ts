@@ -551,3 +551,26 @@ test.describe('the bin', () => {
     await expect.poll(() => boardServer.elements('b-sprint')).toEqual([])
   })
 })
+
+test('"Show to everyone" is in the bar and at the top of the menu, in sight without scrolling (#273)', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has('b-sprint', note('n', { x: 0, y: 0 }))
+  await openBoard(page)
+  const at = await centreOf(element(page, 'n'))
+
+  await tap(page, at)
+  await expect(
+    selectionBar(page).getByRole('button', { name: 'Show to everyone' }),
+  ).toBeVisible()
+
+  await longPress(page, at)
+  const item = page
+    .getByRole('menu', { name: 'Selection' })
+    .getByRole('menuitem')
+    .first()
+  await expect(item).toHaveText(/^Show to everyone/)
+  const box = (await item.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height)
+})

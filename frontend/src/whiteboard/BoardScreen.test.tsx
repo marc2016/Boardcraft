@@ -749,6 +749,7 @@ describe('editing elements', () => {
       'Default size',
       'React',
       'Comments',
+      'Show to everyone',
       'Lock',
       'Duplicate',
       'Bring to front',
@@ -1426,6 +1427,7 @@ describe('the menu of the selection', () => {
     )
 
   const EVERYTHING = [
+    'Show to everyone',
     'Duplicate',
     'Bring to front',
     'Send to back',
@@ -1441,7 +1443,6 @@ describe('the menu of the selection', () => {
     'Rotate 90°',
     'Stack',
     'Group',
-    'Show to everyone',
     'Lock',
     'Delete',
   ]
@@ -1483,11 +1484,11 @@ describe('the menu of the selection', () => {
     await screen.findByRole('menu', { name: 'Selection' })
     expect(frame()).toBe(106)
     expect(items()).toEqual([
+      'Show to everyone',
       'Duplicate',
       'Bring to front',
       'Send to back',
       'Rotate 90°',
-      'Show to everyone',
       'Lock',
       'Delete',
     ])
@@ -1651,10 +1652,12 @@ describe('the menu of the selection', () => {
     expect([anchor.style.left, anchor.style.top]).toEqual(['512px', '384px'])
     await waitFor(() =>
       expect(
-        within(opened).getByRole('menuitem', { name: 'Duplicate' }),
+        within(opened).getByRole('menuitem', { name: /^Show to everyone/ }),
       ).toHaveFocus(),
     )
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}')
+    await userEvent.keyboard(
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}',
+    )
     expect(screen.getByRole('menuitem', { name: 'Align left' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
 
@@ -1867,7 +1870,7 @@ describe('the keys and the screen reader', () => {
     await userEvent.keyboard('{Shift>}{F10}{/Shift}')
     await screen.findByRole('menu', { name: 'Selection' })
     await userEvent.keyboard(
-      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}',
+      '{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{Enter}',
     )
     await waitFor(() => expect(said()).toHaveTextContent('Aligned left'))
 
@@ -4935,7 +4938,7 @@ describe('locked elements', () => {
       within(bar)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Comments', 'Unlock', 'Duplicate'])
+    ).toEqual(['Comments', 'Show to everyone', 'Unlock', 'Duplicate'])
     expect(badge('bg')).toHaveAccessibleName('Unlock')
     expect(document.querySelector('[data-handle]')).toBeNull()
 
