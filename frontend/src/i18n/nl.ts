@@ -1616,6 +1616,16 @@ export const messages: Messages = {
         plural('nl', n, { one: '1 seconde', other: '# seconden' }),
     },
   },
+  highlight: {
+    menu: 'Aan iedereen laten zien',
+    sent: 'Aan iedereen op het bord laten zien',
+    title: (name) => `${name} wil je iets laten zien`,
+    count: (count) =>
+      plural('nl', count, { one: '1 element', other: '# elementen' }),
+    jump: 'Ernaartoe',
+    dismiss: 'Sluiten',
+    you: 'Jij',
+  },
   live: {
     button: 'Reactie sturen',
     row: 'Reacties voor iedereen op het bord',

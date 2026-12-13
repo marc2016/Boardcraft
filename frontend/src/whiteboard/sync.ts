@@ -166,6 +166,7 @@ type ServerMessage =
   | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
   | { type: 'followed'; by: string; on: boolean }
   | { type: 'live'; by: string; emoji: string }
+  | { type: 'highlight'; by: string; ids: string[] }
   | { type: 'selection'; id: string; ids: string[] }
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
@@ -623,6 +624,10 @@ export class BoardSync implements ChangeListener {
 
   live(emoji: string) {
     this.sendNow({ type: 'live', emoji })
+  }
+
+  highlight(ids: readonly string[]) {
+    this.sendNow({ type: 'highlight', ids })
   }
 
   private sendCursor() {
@@ -1146,6 +1151,9 @@ export class BoardSync implements ChangeListener {
         break
       case 'live':
         store.liveArrived(message.by, message.emoji)
+        break
+      case 'highlight':
+        store.highlightArrived(message.by, message.ids)
         break
       case 'board':
         store.setBoard(message.name, message.background)

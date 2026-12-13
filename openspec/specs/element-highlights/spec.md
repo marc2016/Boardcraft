@@ -1,4 +1,10 @@
-## ADDED Requirements
+# element-highlights Specification
+
+## Purpose
+
+Lets anybody on a board point everybody else to elements for a moment: they glow, and whoever does not see them can jump there, without anything being stored.
+
+## Requirements
 
 ### Requirement: Highlighting elements for everybody
 Every member of a board, whatever their role, and every guest SHALL be able to highlight the selected elements for everybody who has the board open, with "Show to everyone" in the menu of the selection or with Shift+P. A highlight SHALL NOT be stored, kept in the board's history or undone.
@@ -31,7 +37,7 @@ A person who does not see all highlighted elements in their view SHALL get a sma
 
 #### Scenario: Out of view
 - **WHEN** Marc highlights a note that lies outside Anna's view
-- **THEN** Anna sees a popup near the bottom of her screen saying that Marc shows her a sticky note, with "Jump there" and "Dismiss"
+- **THEN** Anna sees a popup near the bottom of her screen saying that Marc wants to show her something, a sticky note, with "Jump there" and "Dismiss"
 
 #### Scenario: In view
 - **WHEN** the highlighted note is already in Anna's view

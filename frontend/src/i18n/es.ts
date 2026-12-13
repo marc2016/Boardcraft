@@ -1623,6 +1623,16 @@ export const messages: Messages = {
         plural('es', n, { one: '1 segundo', other: '# segundos' }),
     },
   },
+  highlight: {
+    menu: 'Mostrar a todos',
+    sent: 'Mostrado a todos en el tablero',
+    title: (name) => `${name} quiere enseñarte algo`,
+    count: (count) =>
+      plural('es', count, { one: '1 elemento', other: '# elementos' }),
+    jump: 'Ir allí',
+    dismiss: 'Descartar',
+    you: 'Tú',
+  },
   live: {
     button: 'Enviar una reacción',
     row: 'Reacciones para todos en el tablero',

@@ -1608,6 +1608,16 @@ export const messages: Messages = {
         plural('pt', n, { one: '1 segundo', other: '# segundos' }),
     },
   },
+  highlight: {
+    menu: 'Mostrar a todos',
+    sent: 'Mostrado a todos no quadro',
+    title: (name) => `${name} quer mostrar-te uma coisa`,
+    count: (count) =>
+      plural('pt', count, { one: '1 elemento', other: '# elementos' }),
+    jump: 'Ir para lá',
+    dismiss: 'Ignorar',
+    you: 'Tu',
+  },
   live: {
     button: 'Enviar uma reação',
     row: 'Reações para todos no quadro',

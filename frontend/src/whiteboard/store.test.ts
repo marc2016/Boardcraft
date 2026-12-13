@@ -1742,6 +1742,70 @@ describe('following a view', () => {
   })
 })
 
+describe('highlights', () => {
+  const ADA = { id: 'c1', accountId: 'ada', name: 'Ada', color: 0 }
+  const GRACE = { id: 'g', accountId: 'grace', name: 'Grace', color: 1 }
+
+  it('are sent with what is on the board and glow here at once', () => {
+    const highlight = vi.fn<(ids: readonly string[]) => void>()
+    store.listener = { ...listener, highlight }
+    store.setPeople(ADA, [GRACE])
+    add(note('a'), note('b'))
+    store.highlight(['a', 'gone', 'a', 'b'])
+    expect(highlight).toHaveBeenCalledWith(['a', 'b'])
+    expect(store.glows).toMatchObject([{ ids: ['a', 'b'], mine: true }])
+    expect(store.highlightNotice).toBeNull()
+
+    store.highlight(['gone'])
+    expect(highlight).toHaveBeenCalledTimes(1)
+    // Nothing goes into the history.
+    expect(store.canUndo).toBe(true)
+    store.undo()
+    expect(store.get('a')).toBeUndefined()
+  })
+
+  it('of others glow, bring a notice, and a newer one replaces it', () => {
+    store.setPeople(ADA, [GRACE])
+    add(note('a'), note('b'))
+    store.highlightArrived('g', ['a', 'gone'])
+    expect(store.glows).toMatchObject([{ ids: ['a'], name: 'Grace' }])
+    const first = store.highlightNotice!
+    expect(first).toMatchObject({ ids: ['a'], name: 'Grace', color: 1 })
+
+    store.highlightArrived('g', ['b'])
+    expect(store.highlightNotice?.ids).toEqual(['b'])
+    store.dismissHighlight(first.key)
+    expect(store.highlightNotice?.ids).toEqual(['b'])
+    store.dismissHighlight(store.highlightNotice!.key)
+    expect(store.highlightNotice).toBeNull()
+
+    // Nobody known, or nothing on the board: nothing at all.
+    store.highlightArrived('nobody', ['a'])
+    store.highlightArrived('g', ['gone'])
+    store.highlightArrived('g', 'a')
+    expect(store.highlightNotice).toBeNull()
+
+    for (const glow of store.glows) {
+      store.glowDone(glow.key)
+    }
+    expect(store.glows).toEqual([])
+  })
+
+  it('are jumped to: the view moves, following ends and the elements glow again', () => {
+    store.setPeople(ADA, [GRACE])
+    add(note('a'))
+    store.viewOf('g', { x: 0, y: 0, w: 800, h: 600 })
+    store.follow('g')
+    store.highlightArrived('g', ['a'])
+    const key = store.highlightNotice!.key
+    store.jumpToHighlight(key, { x: -500, y: -300, zoom: 1 }, 0)
+    expect(store.view).toEqual({ x: -500, y: -300, zoom: 1 })
+    expect(store.following).toBeNull()
+    expect(store.highlightNotice).toBeNull()
+    expect(store.glows).toHaveLength(2)
+  })
+})
+
 describe('restoring an earlier state', () => {
   it('writes, removes and brings back as one step that undo takes back', () => {
     add(note('a', { text: 'now' }), note('b'))

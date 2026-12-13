@@ -154,12 +154,15 @@ test.describe('timers on the board', () => {
       'aria-label',
       'Timer sound',
     )
-    // No settings either: only comments.
+    // No settings either: only comments, and showing it to everyone.
     await clickAt(page, await centreOf(element(page, 't')))
-    await expect(selectionBar(page).getByRole('button')).toHaveCount(1)
-    await expect(selectionBar(page).getByRole('button')).toHaveAccessibleName(
-      'Comments',
-    )
+    await expect(selectionBar(page).getByRole('button')).toHaveCount(2)
+    await expect(
+      selectionBar(page).getByRole('button').first(),
+    ).toHaveAccessibleName('Comments')
+    await expect(
+      selectionBar(page).getByRole('button').last(),
+    ).toHaveAccessibleName('Show to everyone')
     await expect(canvas(page)).toBeVisible()
   })
 })

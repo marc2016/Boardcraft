@@ -100,6 +100,9 @@ class GuestLinkTests extends IntegrationTest {
         kimsTab.put(note(note));
         kimsTab.next("elements");
         assertThat(JsonPath.<List<String>>read(adasTab.next("elements"), "$.elements[*].id")).containsExactly(note);
+        // A guest may point the others to an element.
+        kimsTab.send("highlight", Map.of("ids", List.of(note)));
+        assertThat(JsonPath.<List<String>>read(adasTab.next("highlight"), "$.ids")).containsExactly(note);
         // The history names the guest.
         String steps = ada.get("/api/boards/" + board + "/history/steps?from=0&to=100").body();
         assertThat(steps).contains("\"guest\":\"Kim\"");

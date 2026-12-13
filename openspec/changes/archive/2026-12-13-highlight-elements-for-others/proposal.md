@@ -8,7 +8,7 @@ In a meeting people often say "look at this note" and the others have to search 
 
 ## What Changes
 
-- "Show to everyone" in the menu of the selection (right click, long press, the "…" of the selection bar) and Shift+P highlight the selected elements for everybody on the board.
+- "Show to everyone" in the menu of the selection (right click, long press), in the selection bar of viewers, and Shift+P highlight the selected elements for everybody on the board.
 - The elements glow for a few seconds on every screen that shows them, with the sender's name in their colour.
 - Whoever does not see all of them in their view gets a small popup that floats above the bottom of the screen, not at its top edge: the sender's name, what they show, and two buttons, "Jump there" and "Dismiss". "Jump there" glides the view to the elements and lets them glow again. The popup closes by itself after 12 seconds.
 - Every member may highlight, viewers and guests too. Nothing is stored, nothing goes into the history or undo.

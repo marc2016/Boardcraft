@@ -3,6 +3,7 @@ package app.boardcraft;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -462,6 +463,52 @@ class WhiteboardTests extends IntegrationTest {
         assertThat(JsonPath.<String>read(gracesTab.next("live"), "$.emoji")).isEqualTo("❤️");
 
         assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void highlightsPassOnWithElementsOfTheBoardWithinTheLimit() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "viewer");
+        Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
+        String note = UUID.randomUUID().toString();
+        adasTab.put(note(note, 1, "Look here"));
+        adasTab.next("elements");
+        Socket gracesTab = grace.socket(board);
+        String gracesId = JsonPath.read(gracesTab.next("init"), "$.you.id");
+        adasTab.next("joined");
+        String historyBefore = ada.get("/api/boards/" + board + "/history/steps?from=0&to=100").body();
+
+        // A viewer may highlight; unknown ids are left out, and it reaches the others, not the sender.
+        String gone = UUID.randomUUID().toString();
+        gracesTab.send("highlight", Map.of("ids", List.of(note, gone, note, "not an id")));
+        String highlight = adasTab.next("highlight");
+        assertThat(JsonPath.<String>read(highlight, "$.by")).isEqualTo(gracesId);
+        assertThat(JsonPath.<List<String>>read(highlight, "$.ids")).containsExactly(note);
+        assertThat(gracesTab.receives("highlight", A_MOMENT)).isFalse();
+
+        // Nothing of the board, nothing at all, or too many ids: dropped.
+        adasTab.send("highlight", Map.of("ids", List.of(gone)));
+        adasTab.send("highlight", Map.of("ids", List.of()));
+        adasTab.send("highlight", Map.of("ids", Collections.nCopies(51, note)));
+        adasTab.send("highlight", Map.of("ids", "nothing"));
+        assertThat(gracesTab.receives("highlight", A_MOMENT)).isFalse();
+
+        // At most five in ten seconds.
+        for (int i = 0; i < 8; i++) {
+            adasTab.send("highlight", Map.of("ids", List.of(note)));
+        }
+        for (int i = 0; i < 5; i++) {
+            assertThat(JsonPath.<String>read(gracesTab.next("highlight"), "$.by")).isEqualTo(adasId);
+        }
+        assertThat(gracesTab.receives("highlight", A_MOMENT)).isFalse();
+        this.clock.advance(Duration.ofSeconds(11));
+        adasTab.send("highlight", Map.of("ids", List.of(note)));
+        assertThat(JsonPath.<List<String>>read(gracesTab.next("highlight"), "$.ids")).containsExactly(note);
+
+        // Nothing is stored.
+        assertThat(ada.get("/api/boards/" + board + "/history/steps?from=0&to=100").body()).isEqualTo(historyBefore);
     }
 
     @Test
