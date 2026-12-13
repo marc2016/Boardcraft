@@ -37,6 +37,7 @@ import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
 import { caretAfter } from './textMerge'
 import { nextPart, typePartName } from './tables'
+import { ROOM_NAME_MAX, ROOM_NAME_SIZE, roomNameBox } from './roomLayout'
 import {
   notesOf,
   partBox,
@@ -316,7 +317,13 @@ function LabelField({
 
   const { zoom } = store.view
   const inbox = element.type === 'inbox'
-  const box = inbox ? inboxLabelBox(element) : labelBox(element)
+  const room = element.type === 'room'
+  const box =
+    element.type === 'inbox'
+      ? inboxLabelBox(element)
+      : element.type === 'room'
+        ? roomNameBox(element)
+        : labelBox(element)
   const origin = store.toScreen({ x: box.x, y: box.y })
 
   return (
@@ -324,7 +331,10 @@ function LabelField({
       ref={field}
       aria-label={t.board.editor.label}
       value={element.data.label}
-      maxLength={inbox ? INBOX_LABEL_MAX : PARKING_LABEL_MAX}
+      maxLength={
+        inbox ? INBOX_LABEL_MAX : room ? ROOM_NAME_MAX : PARKING_LABEL_MAX
+      }
+      placeholder={room ? t.board.breakout.room : undefined}
       spellCheck={false}
       onChange={(event) => typeLabel(store, event.target.value)}
       onBlur={() => store.stopEditing()}
@@ -343,7 +353,12 @@ function LabelField({
         width: box.w * zoom,
         height: box.h * zoom,
         fontFamily: FONT_FAMILY,
-        fontSize: (inbox ? INBOX_LABEL_SIZE : PARKING_LABEL_SIZE) * zoom,
+        fontSize:
+          (inbox
+            ? INBOX_LABEL_SIZE
+            : room
+              ? ROOM_NAME_SIZE
+              : PARKING_LABEL_SIZE) * zoom,
         fontWeight: 600,
         color: TEXT_COLOR,
       }}

@@ -32,6 +32,14 @@ public final class ElementCheck {
 
     static final double MIN_PARKING_HEIGHT = 96;
 
+    /** The longest name of a room. */
+    static final int MAX_ROOM_NAME = 40;
+
+    /** The smallest room: a frame that groups of people work in. */
+    static final double MIN_ROOM_WIDTH = 400;
+
+    static final double MIN_ROOM_HEIGHT = 300;
+
     /** The longest label of a line. */
     static final int MAX_LINE_LABEL = 200;
 
@@ -157,6 +165,7 @@ public final class ElementCheck {
             case "inbox" -> inbox(data);
             case "pad" -> pad(data);
             case "table" -> table(data);
+            case "room" -> room(data);
             default -> throw invalid();
         };
         JsonNode locked = data.get("locked");
@@ -455,6 +464,22 @@ public final class ElementCheck {
             throw invalid();
         }
         clean.put("label", label);
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        return clean;
+    }
+
+    /**
+     * A room: a named frame that marks an area of the board, at least
+     * {@link #MIN_ROOM_WIDTH} by {@link #MIN_ROOM_HEIGHT}, with a one-line name of
+     * up to {@link #MAX_ROOM_NAME} characters and a shape colour for its tint.
+     */
+    private static ObjectNode room(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_ROOM_WIDTH || clean.get("h").doubleValue() < MIN_ROOM_HEIGHT) {
+            throw invalid();
+        }
+        // Blank while it is typed; the web app shows a blank name as "Room".
+        clean.put("label", oneLine(string(data.get("label"), MAX_ROOM_NAME)));
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
     }

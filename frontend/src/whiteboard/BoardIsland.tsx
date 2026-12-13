@@ -2,6 +2,7 @@ import { useT } from '@/i18n/LanguageContext'
 import {
   mdiChevronDown,
   mdiCogOutline,
+  mdiDoorOpen,
   mdiFileDownloadOutline,
   mdiFilePdfBox,
   mdiHistory,
@@ -34,6 +35,7 @@ import type { Background } from './model'
 export type BoardCommand =
   | 'rename'
   | 'timer'
+  | 'breakout'
   | 'export'
   | 'export-pdf'
   | 'export-file'
@@ -133,6 +135,17 @@ export function BoardIsland({
                     {t.board.island.timer}
                   </DropdownMenuItem>
                 )}
+                <DropdownMenuItem
+                  onSelect={() =>
+                    onCommand(
+                      'breakout',
+                      document.getElementById('board-menu-button'),
+                    )
+                  }
+                >
+                  <Icon path={mdiDoorOpen} />
+                  {t.board.breakout.menu}
+                </DropdownMenuItem>
               </>
             )}
             {store.size > 0 && (

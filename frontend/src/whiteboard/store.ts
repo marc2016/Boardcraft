@@ -38,6 +38,7 @@ import {
   type Glow,
   type HighlightNotice,
 } from './highlights'
+import { moveFor, personKey, roomOf, type Breakout } from './breakout'
 
 /** That someone brought this person to their view, and where the person was before. */
 export interface BringNotice {
@@ -122,6 +123,12 @@ export interface View {
 export const MIN_ZOOM = 0.1
 export const MAX_ZOOM = 4
 const HISTORY_LIMIT = 100
+
+/** Where the view is to glide because of the breakout. */
+export interface BreakoutGlide {
+  key: number
+  to: { kind: 'room'; room: string } | { kind: 'view'; view: SharedView }
+}
 
 export interface Person {
   /** The connection, one per open tab. */
@@ -409,6 +416,15 @@ export class BoardStore {
   frozen = false
   /** The board's countdown, as the server sent it last, or null. */
   timer: BoardTimer | null = null
+  /** The board's breakout (#270), as the server last said, or null. */
+  breakout: Breakout | null = null
+  /**
+   * Where the person's view is to glide because of the breakout: into their
+   * room, or back to the facilitator. The breakout bar does it, as it knows the
+   * screen; a newer one has a greater key.
+   */
+  breakoutGlide: BreakoutGlide | null = null
+  private breakoutKey = 0
   /** The server's clock, which every countdown is counted against. */
   readonly clock = new ServerClock()
   /** Whether the end of a countdown is heard here, as the person chose on this device. */
@@ -1256,6 +1272,67 @@ export class BoardStore {
   // ---- The board's timer ----------------------------------------------------------
 
   /** The server sent the board's timer. */
+  /**
+   * The breakout as the server says it now. When it sends the person to a room,
+   * or brings everybody back with `back`, the view is to glide there; the
+   * facilitator who brought them back stays where they are.
+   */
+  setBreakout(
+    breakout: Breakout | null,
+    { back, byMe = false }: { back?: SharedView; byMe?: boolean } = {},
+  ) {
+    const before = this.breakout
+    this.breakout = breakout
+    const me = this.me === null ? null : personKey(this.me)
+    if (
+      breakout === null &&
+      before?.state === 'running' &&
+      back !== undefined
+    ) {
+      if (!byMe) {
+        this.breakoutGlide = {
+          key: ++this.breakoutKey,
+          to: { kind: 'view', view: back },
+        }
+      }
+    } else if (me !== null) {
+      const move = moveFor(before, breakout, me)
+      if (move?.kind === 'room') {
+        this.breakoutGlide = {
+          key: ++this.breakoutKey,
+          to: { kind: 'room', room: move.room },
+        }
+      }
+    }
+    this.notify()
+  }
+
+  /** Glides into one's room again, as "Back to my room" does. */
+  backToRoom() {
+    const room =
+      this.me === null ? null : roomOf(this.breakout, personKey(this.me))
+    if (room !== null) {
+      this.breakoutGlide = {
+        key: ++this.breakoutKey,
+        to: { kind: 'room', room },
+      }
+      this.notify()
+    }
+  }
+
+  /** Glides into a room, as a facilitator visiting it does. */
+  visitRoom(room: string) {
+    this.breakoutGlide = { key: ++this.breakoutKey, to: { kind: 'room', room } }
+    this.notify()
+  }
+
+  /** The glide asked for was done. */
+  breakoutGlided(key: number) {
+    if (this.breakoutGlide?.key === key) {
+      this.breakoutGlide = null
+    }
+  }
+
   setTimer(timer: BoardTimer | null) {
     this.timer = timer
     if (timer !== null && timer.state !== 'ended') {

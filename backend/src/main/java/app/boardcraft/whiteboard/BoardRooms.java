@@ -1,6 +1,7 @@
 package app.boardcraft.whiteboard;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -8,10 +9,12 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -118,6 +121,11 @@ public class BoardRooms {
 
     private final BoardTimers timers;
 
+    private final BoardBreakouts breakouts;
+
+    /** Spreads people over the rooms of a breakout. */
+    private final Random random = new SecureRandom();
+
     private final ElementTimers elementTimers;
 
     private final BoardAccess access;
@@ -144,7 +152,8 @@ public class BoardRooms {
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
             Clock clock, BoardImages images, BoardVideos videos, NoteInboxes inboxes, BoardcraftSettings settings,
-            InstanceSettings instanceSettings, ElementComments comments, BoardChat chat) {
+            InstanceSettings instanceSettings, ElementComments comments, BoardChat chat, BoardBreakouts breakouts) {
+        this.breakouts = breakouts;
         this.comments = comments;
         this.chat = chat;
         this.guests = guests;
@@ -251,6 +260,9 @@ public class BoardRooms {
         /** The board's timer as it is stored, or null. Only changed through the room. */
         private BoardTimer timer;
 
+        /** The board's breakout as it is stored, or null. Only changed through the room. */
+        private Breakout breakout;
+
         /** The run of the timer whose end everybody was told of. */
         private UUID endTold;
 
@@ -353,18 +365,29 @@ public class BoardRooms {
                     continue;
                 }
                 connection.colour = colourFor(room, connection.person());
+                boolean placed = placeLateComer(room, connection);
                 // Sent before the connection is in the room: no change can slip in between.
                 send(connection, init(room, connection, boardName, background));
                 room.connections.add(connection);
                 sendToOthers(room, connection, person(message("joined"), connection));
+                if (placed) {
+                    sendToOthers(room, connection, breakoutMessage(room, null, null));
+                }
                 return connection;
             }
         }
     }
 
     private Room newRoom(UUID boardId) {
-        return new Room(boardId, this.elements.idsOf(boardId), this.timers.of(boardId).orElse(null),
+        Room room = new Room(boardId, this.elements.idsOf(boardId), this.timers.of(boardId).orElse(null),
                 this.elementTimers.of(boardId), this.inboxes.of(boardId), this.clock.instant());
+        Breakout breakout = this.breakouts.of(boardId).orElse(null);
+        if (breakout != null && breakout.forgotten(this.clock.instant())) {
+            this.breakouts.delete(boardId);
+            breakout = null;
+        }
+        room.breakout = breakout;
+        return room;
     }
 
     void leave(Connection connection) {
@@ -449,6 +472,7 @@ public class BoardRooms {
                 case "video" -> video(room, connection, seq, message);
                 case "todo" -> todo(room, connection, seq, message);
                 case "inbox" -> inbox(room, connection, seq, message);
+                case "breakout" -> breakout(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
                 default -> refuse(connection, seq, "invalid_message");
             }
@@ -1317,6 +1341,10 @@ public class BoardRooms {
                 if (!room.closed) {
                     tellElementTimerEnds(room, now);
                     closeEndedInboxes(room, now);
+                    if (room.breakout != null && room.breakout.forgotten(now)) {
+                        setBreakout(room, null);
+                        sendToAll(room, breakoutMessage(room, null, null));
+                    }
                 }
                 if (room.closed || timer == null || !timer.countdown().ended(now)) {
                     continue;
@@ -1340,6 +1368,245 @@ public class BoardRooms {
                 sendToAll(room, elementTimerMessage(room, timer.element(), null, null, now));
             }
         }
+    }
+
+    // ---- Breakout rooms (#270) ------------------------------------------------------------
+
+    /**
+     * A command of the breakout: place a person ({@code assign}), spread everybody
+     * ({@code shuffle}), send them to their rooms ({@code start}) or bring them back
+     * ({@code end}). Owner and editors only, never guests. Everybody is told the whole
+     * breakout after each change.
+     */
+    private void breakout(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        String action = string(message.get("action"));
+        if (action == null) {
+            throw new Refused("invalid_breakout");
+        }
+        synchronized (room) {
+            Instant now = this.clock.instant();
+            Breakout current = room.breakout;
+            if (current != null && current.forgotten(now)) {
+                current = null;
+            }
+            switch (action) {
+                case "assign" -> {
+                    UUID person = uuid(message.get("person"));
+                    JsonNode roomNode = message.get("room");
+                    UUID target = roomNode == null || roomNode.isNull() ? null : uuid(roomNode);
+                    if (person == null || (target == null && roomNode != null && !roomNode.isNull())) {
+                        throw new Refused("invalid_breakout");
+                    }
+                    Breakout base = current != null ? current : Breakout.empty(now);
+                    String name = nameOf(room, person);
+                    if (name == null && base.members().containsKey(person)) {
+                        name = base.members().get(person).name();
+                    }
+                    if (name == null) {
+                        throw new Refused("invalid_breakout");
+                    }
+                    if (target != null) {
+                        requireRoom(room, target);
+                        if (!base.rooms().contains(target) && base.rooms().size() >= Breakout.MOST_ROOMS) {
+                            throw new Refused("invalid_breakout");
+                        }
+                        if (!base.members().containsKey(person) && base.members().size() >= Breakout.MOST_MEMBERS) {
+                            throw new Refused("invalid_breakout");
+                        }
+                    }
+                    setBreakout(room, base.placed(person, name, target));
+                }
+                case "shuffle" -> {
+                    List<UUID> rooms = roomsOf(room, message.get("rooms"));
+                    Map<UUID, String> people = new LinkedHashMap<>();
+                    room.connections.stream()
+                        .filter((other) -> !other.person().equals(connection.person()))
+                        .limit(Breakout.MOST_MEMBERS)
+                        .forEach((other) -> people.putIfAbsent(other.person(), other.name));
+                    Breakout base = current != null ? current : Breakout.empty(now);
+                    setBreakout(room, base.shuffled(rooms, people, this.random));
+                }
+                case "start" -> {
+                    JsonNode seconds = message.get("seconds");
+                    if (seconds == null || !seconds.isIntegralNumber()
+                            || !Breakout.SECONDS.contains(seconds.intValue())) {
+                        throw new Refused("invalid_breakout");
+                    }
+                    List<UUID> rooms = message.has("rooms") ? roomsOf(room, message.get("rooms")) : null;
+                    if (current != null && current.running()) {
+                        refuse(connection, seq, "breakout_running");
+                        send(connection, breakoutMessage(room, null, null));
+                        return;
+                    }
+                    if (current == null || current.members().isEmpty()) {
+                        throw new Refused("breakout_empty");
+                    }
+                    Breakout base = rooms != null ? current.withRooms(mergedRooms(rooms, current)) : current;
+                    UUID run = null;
+                    if (seconds.intValue() > 0) {
+                        Countdown countdown = Countdown.start(Duration.ofSeconds(seconds.intValue()), now);
+                        setTimer(room, new BoardTimer(countdown, connection.accountId, connection.name));
+                        sendToAll(room, timerMessage(room, connection, null, now));
+                        run = countdown.run();
+                    }
+                    setBreakout(room, base.started(connection.accountId, run, now));
+                }
+                case "end" -> {
+                    ObjectNode view = viewOf(message.get("view"));
+                    if (current == null) {
+                        send(connection, breakoutMessage(room, connection, seq));
+                        return;
+                    }
+                    if (current.timerRun() != null && room.timer != null
+                            && room.timer.countdown().run().equals(current.timerRun())) {
+                        setTimer(room, null);
+                        sendToAll(room, timerMessage(room, connection, null, now));
+                    }
+                    setBreakout(room, null);
+                    ObjectNode ended = breakoutMessage(room, connection, seq);
+                    if (view != null) {
+                        ended.set("back", view);
+                    }
+                    sendToAll(room, ended);
+                    return;
+                }
+                default -> throw new Refused("invalid_breakout");
+            }
+            sendToAll(room, breakoutMessage(room, connection, seq));
+        }
+    }
+
+    /** The rooms asked for, then those of the breakout that are still rooms, without doubles. */
+    private static List<UUID> mergedRooms(List<UUID> asked, Breakout current) {
+        List<UUID> rooms = new ArrayList<>(asked);
+        current.members().values().stream().map(Breakout.Member::room).distinct().filter((id) -> !rooms.contains(id))
+            .forEach(rooms::add);
+        if (rooms.size() > Breakout.MOST_ROOMS) {
+            throw new Refused("invalid_breakout");
+        }
+        return rooms;
+    }
+
+    /** One to {@link Breakout#MOST_ROOMS} room elements of the board, in the order given. */
+    private List<UUID> roomsOf(Room room, JsonNode list) {
+        if (list == null || !list.isArray() || list.isEmpty() || list.size() > Breakout.MOST_ROOMS) {
+            throw new Refused("invalid_breakout");
+        }
+        List<UUID> rooms = new ArrayList<>();
+        for (JsonNode item : list) {
+            UUID id = uuid(item);
+            if (id == null || rooms.contains(id)) {
+                throw new Refused("invalid_breakout");
+            }
+            requireRoom(room, id);
+            rooms.add(id);
+        }
+        return rooms;
+    }
+
+    private void requireRoom(Room room, UUID id) {
+        if (!room.live.contains(id) || !"room".equals(this.elements.typeOf(room.boardId, id))) {
+            throw new Refused("invalid_breakout");
+        }
+    }
+
+    /** The name of a person on the board, or null if they are not there. */
+    private static String nameOf(Room room, UUID person) {
+        return room.connections.stream()
+            .filter((other) -> other.person().equals(person))
+            .map((other) -> other.name)
+            .findFirst()
+            .orElse(null);
+    }
+
+    /** A view as {@code view} sends it, checked, or null when it is missing or not one. */
+    private static ObjectNode viewOf(JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        ObjectNode view = JSON.createObjectNode();
+        for (String name : List.of("x", "y", "w", "h")) {
+            JsonNode value = node.get(name);
+            if (value == null || !value.isNumber() || !Double.isFinite(value.doubleValue())) {
+                return null;
+            }
+            view.put(name, value.doubleValue());
+        }
+        double w = view.get("w").doubleValue();
+        double h = view.get("h").doubleValue();
+        if (w <= 0 || h <= 0 || w > MAX_VIEW_SIDE || h > MAX_VIEW_SIDE) {
+            return null;
+        }
+        return view;
+    }
+
+    /**
+     * Places a person who opens the board during a breakout and has no room in the room
+     * with the fewest people present. The lock is held. @return whether they were placed
+     */
+    private boolean placeLateComer(Room room, Connection connection) {
+        Breakout breakout = room.breakout;
+        if (breakout == null || !breakout.running() || breakout.members().containsKey(connection.person())
+                || breakout.members().size() >= Breakout.MOST_MEMBERS) {
+            return false;
+        }
+        // Owners and editors who come late are facilitators, not participants.
+        if (!connection.guest() && connection.role.atLeast(Role.EDITOR)
+                && connection.accountId.equals(breakout.startedBy())) {
+            return false;
+        }
+        UUID target = breakout.emptiest(room.connections.stream().map(Connection::person).toList());
+        if (target == null) {
+            return false;
+        }
+        setBreakout(room, breakout.placed(connection.person(), connection.name, target));
+        return true;
+    }
+
+    private void setBreakout(Room room, Breakout breakout) {
+        if (breakout == null) {
+            this.breakouts.delete(room.boardId);
+        }
+        else {
+            this.breakouts.save(room.boardId, breakout);
+        }
+        room.breakout = breakout;
+    }
+
+    private static ObjectNode breakoutMessage(Room room, Connection by, Long seq) {
+        ObjectNode message = message("breakout");
+        if (by != null) {
+            message.put("by", by.id);
+        }
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        return putBreakout(message, room.breakout);
+    }
+
+    private static ObjectNode putBreakout(ObjectNode message, Breakout breakout) {
+        if (breakout == null) {
+            message.putNull("breakout");
+            return message;
+        }
+        ObjectNode node = message.putObject("breakout").put("state", breakout.running() ? "running" : "assigning");
+        if (breakout.timerRun() != null) {
+            node.put("timerRun", breakout.timerRun().toString());
+        }
+        else {
+            node.putNull("timerRun");
+        }
+        node.put("startedBy", breakout.startedBy() != null ? breakout.startedBy().toString() : null);
+        ArrayNode rooms = node.putArray("rooms");
+        breakout.rooms().forEach((id) -> rooms.add(id.toString()));
+        ArrayNode members = node.putArray("members");
+        breakout.members()
+            .forEach((person, member) -> members.addObject()
+                .put("person", person.toString())
+                .put("name", member.name())
+                .put("room", member.room().toString()));
+        return message;
     }
 
     // ---- Note inboxes ------------------------------------------------------------------
@@ -1568,6 +1835,14 @@ public class BoardRooms {
         closed.forEach(room.openInboxes::remove);
         changed(room, accountId, by, seq, sender, tombstones);
         closed.forEach((element) -> sendToAll(room, inboxMessage(element, null, null, null)));
+        // The people of a room that goes are no longer placed.
+        if (room.breakout != null) {
+            Breakout left = room.breakout.without(tombstones.stream().map(Element::id).toList());
+            if (left != room.breakout) {
+                setBreakout(room, left);
+                sendToAll(room, breakoutMessage(room, null, null));
+            }
+        }
         return tombstones;
     }
 
@@ -1939,6 +2214,7 @@ public class BoardRooms {
         Instant now = this.clock.instant();
         init.put("now", now.toEpochMilli());
         putTimer(init, room.timer, now);
+        putBreakout(init, room.breakout);
         ArrayNode inboxes = init.putArray("inboxes");
         this.inboxes.of(room.boardId).forEach((inbox) -> inboxes.add(putInbox(JSON.createObjectNode()
             .put("element", inbox.elementId().toString()), inbox)));

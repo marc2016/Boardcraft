@@ -1182,6 +1182,7 @@ describe('the menu of the board', () => {
     ).toEqual([
       'Rename',
       'Timer',
+      'Breakout rooms',
       'Export as image',
       'Export as PDF…',
       'Export as Boardcraft file',

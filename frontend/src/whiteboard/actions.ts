@@ -85,6 +85,7 @@ import { regrouped } from './groups'
 import { newParking } from './parking'
 import { INBOX_SIZE, newInbox } from './inbox'
 import { describeElement, readingOrder } from './reading'
+import { ROOM_NAME_MAX } from './roomLayout'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
 import { copiedCell } from './tableLayout'
@@ -1248,7 +1249,12 @@ export function typeLabel(store: BoardStore, label: string) {
   if (!isLabelled(element)) {
     return
   }
-  const most = element.type === 'inbox' ? INBOX_LABEL_MAX : PARKING_LABEL_MAX
+  const most =
+    element.type === 'inbox'
+      ? INBOX_LABEL_MAX
+      : element.type === 'room'
+        ? ROOM_NAME_MAX
+        : PARKING_LABEL_MAX
   store.set({
     ...element,
     data: {

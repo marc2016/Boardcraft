@@ -401,6 +401,22 @@ export interface PadData extends Lockable {
   color: NoteColor
 }
 
+/**
+ * A room: a named frame that marks an area of the board, which a group works in
+ * during a breakout (#270). It lies below every other element; what lies in it,
+ * by its middle, moves with it. Who is in which room is not part of it: the
+ * store keeps the breakout apart. A blank name shows as "Room". See `rooms.ts`.
+ */
+export interface RoomData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line of up to 40 characters. */
+  label: string
+  color: ShapeColor
+}
+
 /** A column or a row of a table. Its id stays with it when it is renamed or others are removed. */
 export interface TablePart {
   id: string
@@ -598,6 +614,7 @@ export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type InboxElement = Common & { type: 'inbox'; data: InboxData }
 export type PadElement = Common & { type: 'pad'; data: PadData }
 export type TableElement = Common & { type: 'table'; data: TableData }
+export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -615,6 +632,7 @@ export type BoardElement =
   | InboxElement
   | PadElement
   | TableElement
+  | RoomElement
 export type ElementType = BoardElement['type']
 
 /** Whether the element is locked against changes. */
@@ -672,13 +690,17 @@ export function isTopic(
   return element?.type === 'topic'
 }
 
-/** Elements with a one-line label that is typed in place: parking lots and note inboxes. */
-export type LabelledElement = ParkingElement | InboxElement
+/** Elements with a one-line label that is typed in place: parking lots, note inboxes and rooms. */
+export type LabelledElement = ParkingElement | InboxElement | RoomElement
 
 export function isLabelled(
   element: BoardElement | undefined,
 ): element is LabelledElement {
-  return element?.type === 'parking' || element?.type === 'inbox'
+  return (
+    element?.type === 'parking' ||
+    element?.type === 'inbox' ||
+    element?.type === 'room'
+  )
 }
 
 /** Elements whose words are typed in place: text boxes, and the label of a parking lot, an inbox or a line. */
@@ -772,10 +794,23 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
-/** The elements from the lowest to the highest. Equal orders fall back on the id, the same for everybody. */
+/**
+ * The elements from the lowest to the highest. Rooms lie below everything
+ * else, whatever their order. Equal orders fall back on the id, the same for everybody.
+ */
 export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   return [...elements].sort((a, b) =>
-    a.z !== b.z ? a.z - b.z : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    (a.type === 'room') !== (b.type === 'room')
+      ? a.type === 'room'
+        ? -1
+        : 1
+      : a.z !== b.z
+        ? a.z - b.z
+        : a.id < b.id
+          ? -1
+          : a.id > b.id
+            ? 1
+            : 0,
   )
 }
 
@@ -789,7 +824,8 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'inbox' ||
         type === 'timer' ||
         type === 'topic' ||
-        type === 'table'
+        type === 'table' ||
+        type === 'room'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' || type === 'emoji' || type === 'video'
         ? []

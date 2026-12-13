@@ -24,6 +24,7 @@ import { getStroke } from 'perfect-freehand'
 import { markSpace, topicFontSize, topicPadding } from './mindmap'
 import { linesHeight, textWidth, wrapText } from './text'
 import { INBOX_MIN } from './inbox'
+import { ROOM_EDGE, ROOM_HEADER, ROOM_MIN } from './roomLayout'
 import { todoLayout } from './todo'
 
 export interface Point {
@@ -245,6 +246,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'inbox':
     case 'pad':
     case 'table':
+    case 'room':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -839,6 +841,20 @@ export function hits(
         intoFrame(element, point, scene),
         tolerance / 2,
       )
+    case 'room': {
+      // A room is grabbed by its name or its edge: inside, the board stays free to select and pan.
+      const frame = frameOf(element, scene)
+      if (!contains(frame, point, tolerance / 2)) {
+        return false
+      }
+      const edge = ROOM_EDGE + tolerance
+      return (
+        point.y <= frame.y + ROOM_HEADER ||
+        point.x <= frame.x + edge ||
+        point.x >= frame.x + frame.w - edge ||
+        point.y >= frame.y + frame.h - edge
+      )
+    }
     case 'pen': {
       const { points } = element.data
       const reach = inkWidth(element.data) / 2 + tolerance
@@ -906,6 +922,7 @@ export function moved<T extends BoardElement>(
     case 'pad':
     case 'table':
     case 'todo':
+    case 'room':
       return {
         ...element,
         data: {
@@ -1072,6 +1089,18 @@ export function resized<T extends BoardElement>(
           ...element.data,
           x: mapX(element.data.x),
           y: mapY(element.data.y),
+        },
+      }
+    case 'room':
+      // A room keeps room for its name and a group's work; what lies in it stays where it is.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), ROOM_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), ROOM_MIN.h),
         },
       }
     case 'parking':
