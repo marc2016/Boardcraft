@@ -115,7 +115,7 @@ export function BoardSettingsDialog({
       <DialogContent
         aria-describedby={undefined}
         onCloseAutoFocus={focusOnClose(opener)}
-        className="max-h-[calc(100svh-2rem)] max-w-xl gap-6 overflow-y-auto"
+        className="max-h-[calc(100svh-2rem)] max-w-3xl gap-6 overflow-y-auto"
       >
         <DialogTitle>{t.boards.settings.title}</DialogTitle>
         {failure && <Alert variant="destructive">{failure}</Alert>}
