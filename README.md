@@ -148,6 +148,9 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 - **In and out.** Export a board as a PNG, as a PDF (fit to the board, A4, A3 or
   Letter), or as a Boardcraft file with its images that any Boardcraft server imports
   again.
+- **Import from Miro.** Paste the link of a Miro board, connect Miro or paste a Miro
+  token, and get a new board with its sticky notes, shapes, text, arrows, pictures,
+  frames, cards and YouTube or Vimeo videos; the rest is listed as left out.
 
 ### Accounts and administration
 
@@ -287,7 +290,7 @@ videos of the app at work are on the [website](https://marc2016.github.io/Boardc
 | Release 0.1.0 | The first release, with a changelog, release notes on GitHub, published images and the MIT License | Done |
 | Since the release | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages throughout, MCP server for assistants, richer administration, backup and restore | Done |
 | More for assistants | An assistant panel on the board ([#143](https://github.com/marc2016/Boardcraft/issues/143)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
-| Later | Guests through a link without an account ([#13](https://github.com/marc2016/Boardcraft/issues/13)), import from Miro ([#62](https://github.com/marc2016/Boardcraft/issues/62)), own video uploads ([#120](https://github.com/marc2016/Boardcraft/issues/120)), several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
+| Later | Guests through a link without an account ([#13](https://github.com/marc2016/Boardcraft/issues/13)), own video uploads ([#120](https://github.com/marc2016/Boardcraft/issues/120)), several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
 
 Every feature starts as a written proposal with requirements, a design and a task
 list, linked to its issue. They live in [`openspec/`](openspec/) next to the code.
@@ -775,6 +778,30 @@ Browsers contact the provider only when somebody presses play, and then only
 wanted, an administrator switches videos off under _Administration → Videos_: the
 button goes away, links are no longer turned into videos, and videos already on
 boards show only their picture.
+
+### Import from Miro
+
+People import a Miro board from the overview ("Import from Miro"). The server reads
+the board through Miro's REST API (`api.miro.com`, outgoing HTTPS through the proxy of
+the JVM, if one is set), fetches the pictures from the addresses Miro hands out
+(public addresses only) and creates the new board at the end, so that a failed import
+leaves nothing behind. Frames become rectangles with their title, cards become sticky
+notes; documents, other embeds and mind maps are left out and listed.
+
+Access to Miro works in one of two ways:
+
+- **A Miro token**, always: the person creates an app in Miro's developer settings
+  with the permission `boards:read`, installs it to their team and pastes its access
+  token. It is used for that one import and never stored.
+- **Connect Miro**, when the instance has a Miro app: create an app at
+  [Miro's developer settings](https://miro.com/app/settings/user-profile/apps) with the
+  permission `boards:read` and the redirect URI
+  `<BOARDCRAFT_BASE_URL>/api/miro/callback`, and set `BOARDCRAFT_MIRO_CLIENT_ID` and
+  `BOARDCRAFT_MIRO_CLIENT_SECRET` in `.env`. People then press "Connect Miro" and
+  allow access; the access is kept in memory for that import only. For people of
+  other Miro teams, enable distribution of the app in Miro.
+
+An administrator switches the import off under _Administration → Import from Miro_.
 
 ### AI assistants (MCP)
 

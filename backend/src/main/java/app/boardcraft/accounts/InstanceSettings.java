@@ -20,6 +20,7 @@ public class InstanceSettings {
     private static final String MCP_ENABLED = "mcp_enabled";
 
     private static final String GUEST_LINKS = "guest_links";
+    private static final String MIRO_IMPORT = "miro_import";
 
     /** The side of a new sticky note, in board units, until an administrator changes it. */
     public static final int DEFAULT_NOTE_SIZE = 144;
@@ -87,6 +88,15 @@ public class InstanceSettings {
 
     public void setGuestLinks(boolean on) {
         setFlag(GUEST_LINKS, on);
+    }
+
+    /** Whether people may import boards from Miro: on unless an administrator switched it off. */
+    public boolean miroImport() {
+        return flag(MIRO_IMPORT);
+    }
+
+    public void setMiroImport(boolean on) {
+        setFlag(MIRO_IMPORT, on);
     }
 
     /** A setting that is on unless it was switched off. */

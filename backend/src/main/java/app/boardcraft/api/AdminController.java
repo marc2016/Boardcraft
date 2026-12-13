@@ -33,6 +33,7 @@ import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
 import app.boardcraft.boards.GuestLinks;
+import app.boardcraft.miro.MiroAuthorization;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.Passkeys;
 import app.boardcraft.web.ApiException;
@@ -72,7 +73,7 @@ class AdminController {
 
     /** The settings of the instance; a field left out of a change stays as it is. */
     record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
-            Boolean mcpEnabled, Boolean guestLinks) {
+            Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks) {
     }
 
     private final AccountRepository accounts;
@@ -97,9 +98,12 @@ class AdminController {
 
     private final GuestLinks guestLinks;
 
+    private final MiroAuthorization miro;
+
     AdminController(GuestLinks guestLinks, AccountSearch search, AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
-            BoardHistory history) {
+            BoardHistory history, MiroAuthorization miro) {
+        this.miro = miro;
         this.search = search;
         this.guestLinks = guestLinks;
         this.signIns = signIns;
@@ -270,7 +274,8 @@ class AdminController {
     Settings settings() {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
                 this.instanceSettings.videosEnabled(), this.history.onForInstance(),
-                this.instanceSettings.mcpEnabled(), this.guestLinks.available());
+                this.instanceSettings.mcpEnabled(), this.instanceSettings.miroImport(), this.miro.configured(),
+                this.guestLinks.available());
     }
 
     @PutMapping("/settings")
@@ -302,6 +307,10 @@ class AdminController {
         if (settings.guestLinks() != null && settings.guestLinks() != this.guestLinks.available()) {
             this.guestLinks.setAvailable(settings.guestLinks());
             changed.put("guestLinks", settings.guestLinks());
+        }
+        if (settings.miroImport() != null && settings.miroImport() != this.instanceSettings.miroImport()) {
+            this.instanceSettings.setMiroImport(settings.miroImport());
+            changed.put("miroImport", settings.miroImport());
         }
         if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
             this.instanceSettings.setNoteSize(settings.noteSize());

@@ -394,6 +394,32 @@ describe('administration page', () => {
     })
   })
 
+  it('switches the import from Miro off and says whether Miro can be connected', async () => {
+    server.on('GET', '/api/admin/settings', {
+      registrationOpen: true,
+      miroImport: true,
+      miroConnect: false,
+    })
+    server.on('PUT', '/api/admin/settings', (call: Call) => ({
+      registrationOpen: true,
+      miroConnect: false,
+      ...(call.body as object),
+    }))
+    await renderAppAt('/admin')
+    const control = screen.getByRole('switch', {
+      name: 'Allow importing from Miro',
+    })
+    await waitFor(() => expect(control).toBeChecked())
+    expect(screen.getByText(/No Miro app is set up\./)).toBeInTheDocument()
+
+    await userEvent.click(control)
+
+    await waitFor(() => expect(control).not.toBeChecked())
+    expect(server.requests('PUT', '/api/admin/settings')[0].body).toEqual({
+      miroImport: false,
+    })
+  })
+
   it('says so when a change could not be saved, and keeps the state', async () => {
     server.on('PUT', '/api/admin/settings', () => refusal(503, 'unreachable'))
     await renderAppAt('/admin')

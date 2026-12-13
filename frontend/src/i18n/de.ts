@@ -1597,4 +1597,86 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Alles anzeigen',
   },
+  miroImport: {
+    button: 'Aus Miro importieren',
+    title: 'Board aus Miro importieren',
+    intro:
+      'Füge den Link eines Miro-Boards ein. Boardcraft macht daraus ein neues Board für dich; das Miro-Board bleibt, wie es ist.',
+    link: 'Link des Miro-Boards',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Zugriff auf Miro',
+    connect: 'Mit Miro verbinden',
+    connectHint:
+      'Miro fragt dich, ob Boardcraft deine Boards lesen darf. Der Zugriff gilt nur für diesen Import.',
+    connected: 'Miro ist verbunden.',
+    connectFailed:
+      'Die Verbindung mit Miro hat nicht geklappt. Versuch es noch einmal oder nimm einen Token.',
+    connectUnavailable:
+      'Die Verbindung mit Miro ist auf dieser Instanz nicht eingerichtet. Nimm einen Token.',
+    orToken: 'Stattdessen einen Miro-Token verwenden',
+    token: 'Miro-Zugriffstoken',
+    tokenHint:
+      'Öffne in Miro deine Profileinstellungen und dann „Your apps“. Lege eine App mit der Berechtigung boards:read an, installiere sie in deinem Team und kopiere ihren Zugriffstoken. Er wird nur für diesen Import verwendet und nicht gespeichert.',
+    start: 'Importieren',
+    reading: (done, total) =>
+      total > 0
+        ? `Board wird gelesen … ${done} von ${total} Elementen`
+        : 'Board wird gelesen …',
+    pictures: (done, total) => `Bilder werden kopiert … ${done} von ${total}`,
+    saving: 'Board wird angelegt …',
+    background:
+      'Du kannst dieses Fenster schließen. Das neue Board erscheint in deiner Übersicht, sobald es fertig ist.',
+    done: (name, count) =>
+      plural('de', count, {
+        one: `„${name}“ wurde mit # Element importiert.`,
+        other: `„${name}“ wurde mit # Elementen importiert.`,
+      }),
+    skipped: 'Ausgelassen:',
+    kinds: {
+      document: 'Dokumente',
+      embed: 'eingebettete Inhalte',
+      image: 'Bilder, die nicht kopiert werden konnten',
+      connector: 'Pfeile ohne beide Enden',
+      preview: 'Link-Vorschauen',
+      mindmap_node: 'Mindmap-Themen',
+      doc_format: 'Docs',
+      data_table_format: 'Tabellen',
+      invalid: 'Elemente, die gegen die Regeln verstießen',
+      other: 'andere Elemente',
+    },
+    frames: 'Frames wurden zu Rechtecken mit ihrem Titel darüber.',
+    open: 'Board öffnen',
+    again: 'Weiteres Board importieren',
+    errors: {
+      miro_link_invalid: 'Das ist nicht der Link eines Miro-Boards.',
+      miro_not_connected:
+        'Verbinde zuerst Miro oder füge einen Miro-Token ein.',
+      miro_access_denied:
+        'Miro hat den Zugriff nicht akzeptiert. Prüf den Token oder verbinde Miro noch einmal.',
+      miro_board_not_found:
+        'Miro hat den Zugriff auf dieses Board nicht erlaubt. Prüf den Link und ob du das Board in Miro öffnen kannst.',
+      miro_unavailable:
+        'Miro ist nicht erreichbar. Versuch es später noch einmal.',
+      miro_board_too_large:
+        'Das Miro-Board hat mehr als 5.000 Elemente, mehr als ein Board hier fassen kann.',
+      miro_import_running:
+        'Es läuft schon ein Import aus Miro. Warte, bis er fertig ist.',
+      miro_import_disabled:
+        'Der Import aus Miro ist auf dieser Instanz ausgeschaltet.',
+      miro_import_failed:
+        'Der Import hat nicht geklappt. Es wurde nichts angelegt. Versuch es noch einmal.',
+      images_unavailable: 'Diese Instanz hat keinen Speicher für Bilder.',
+    },
+    admin: {
+      title: 'Import aus Miro',
+      description:
+        'Alle können ihre Miro-Boards in Boards von Boardcraft verwandeln.',
+      allow: 'Import aus Miro erlauben',
+      hint: 'Man fügt einen Miro-Token ein oder verbindet Miro mit einem Klick, wenn eine Miro-App eingerichtet ist.',
+      oauthOn: 'Eine Miro-App ist eingerichtet: Man kann Miro verbinden.',
+      oauthOff:
+        'Es ist keine Miro-App eingerichtet. Setze BOARDCRAFT_MIRO_CLIENT_ID und BOARDCRAFT_MIRO_CLIENT_SECRET, damit man Miro verbinden kann.',
+    },
+    log: (on) => (on ? 'Miro-Import an' : 'Miro-Import aus'),
+  },
 }
