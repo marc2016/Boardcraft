@@ -15,6 +15,8 @@ export type Auth = {
   images: boolean
   /** Whether videos of YouTube and Vimeo can be put on boards and played. */
   videos?: boolean
+  /** The largest video file editors may upload, in bytes; 0 or missing means no uploads. */
+  videoUploadLimit?: number
   /** Whether boards can be imported from Miro. */
   miroImport?: boolean
   /** Set right after registering: the next page offers to set up a passkey. */

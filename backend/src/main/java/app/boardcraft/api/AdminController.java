@@ -73,7 +73,8 @@ class AdminController {
 
     /** The settings of the instance; a field left out of a change stays as it is. */
     record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
-            Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks) {
+            Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks,
+            Integer videoUploadMb) {
     }
 
     private final AccountRepository accounts;
@@ -275,7 +276,7 @@ class AdminController {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
                 this.instanceSettings.videosEnabled(), this.history.onForInstance(),
                 this.instanceSettings.mcpEnabled(), this.instanceSettings.miroImport(), this.miro.configured(),
-                this.guestLinks.available());
+                this.guestLinks.available(), this.instanceSettings.videoUploadMb());
     }
 
     @PutMapping("/settings")
@@ -285,6 +286,10 @@ class AdminController {
                     "The size of new sticky notes must be a multiple of %d from %d to %d."
                         .formatted(InstanceSettings.NOTE_SIZE_STEP, InstanceSettings.MIN_NOTE_SIZE,
                                 InstanceSettings.MAX_NOTE_SIZE));
+        }
+        if (settings.videoUploadMb() != null && !InstanceSettings.validVideoUploadMb(settings.videoUploadMb())) {
+            throw ApiException.badRequest("invalid_video_limit",
+                    "The largest video file must be from 0 to %d MB.".formatted(InstanceSettings.MAX_VIDEO_UPLOAD_MB));
         }
         Map<String, Object> changed = new LinkedHashMap<>();
         if (settings.registrationOpen() != null
@@ -315,6 +320,10 @@ class AdminController {
         if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
             this.instanceSettings.setNoteSize(settings.noteSize());
             changed.put("noteSize", settings.noteSize());
+        }
+        if (settings.videoUploadMb() != null && settings.videoUploadMb() != this.instanceSettings.videoUploadMb()) {
+            this.instanceSettings.setVideoUploadMb(settings.videoUploadMb());
+            changed.put("videoUploadMb", settings.videoUploadMb());
         }
         if (!changed.isEmpty()) {
             this.log.record(principal.id(), Action.SETTINGS, null, changed);

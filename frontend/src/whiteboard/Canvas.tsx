@@ -1877,11 +1877,12 @@ export function Canvas() {
         )
         setGuides(snapped.guides)
         const free = dragged(current.from, current.handle, snapped.point)
-        // A single image keeps its proportions at a corner; at a side it stretches.
+        // A single image or video keeps its proportions at a corner; at a side it stretches.
         // A selection with a turned element always keeps them.
         const to =
           (current.originals.length === 1 &&
-            current.originals[0].type === 'image') ||
+            (current.originals[0].type === 'image' ||
+              current.originals[0].type === 'video')) ||
           current.originals.some((element) => rotationOf(element) !== 0)
             ? inProportion(current.from, current.handle, free)
             : free

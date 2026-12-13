@@ -766,7 +766,8 @@ settings), Boardcraft runs as before and the image button is hidden.
 
 ### Videos
 
-Videos come from YouTube and Vimeo; Boardcraft stores no video files. When an editor
+Videos come from YouTube and Vimeo, or are MP4 and WebM files that editors upload.
+When an editor
 adds a link, the server asks the provider once for the title and the preview picture
 and keeps the picture with the images of the board. For that the server needs
 outgoing HTTPS to `www.youtube.com`, `vimeo.com`, `i.ytimg.com` and `i.vimeocdn.com`
@@ -778,6 +779,27 @@ Browsers contact the provider only when somebody presses play, and then only
 wanted, an administrator switches videos off under _Administration → Videos_: the
 button goes away, links are no longer turned into videos, and videos already on
 boards show only their picture.
+
+**Uploaded video files** are kept in the same folder or bucket as images, under
+`boards/<board>/videos/`, and are part of every backup of `./files` or the bucket.
+Editors upload them in the "Video" dialog or by dropping them onto a board; the
+browser checks that it can play the file and takes a still from it as its preview
+picture. Nothing is converted, so a file plays only in browsers that know its codec
+(H.264 and VP8/VP9 play everywhere, HEVC not). Each file may be at most 200 MB;
+administrators change that under _Administration → Videos_, and 0 switches uploads off
+while links keep working. Board files exported from a board hold its videos too, so
+they can be large; their import takes up to 2 GB and needs that much free space in the
+server container's temporary folder.
+
+Players seek in a video without loading all of it. From a folder, the server answers
+the range requests itself. From an S3 store, the server checks who asks and then sends
+the browser to a signed address of the store that is valid for an hour, so that the
+video streams from the store and not through the server. Browsers must reach the store
+for that: when the server reaches it under an internal address, such as
+`http://minio:9000`, set `BOARDCRAFT_S3_PUBLIC_ENDPOINT` to the address browsers use,
+for example `https://files.example.org`. A reverse proxy in front of Boardcraft must
+let large uploads through (for nginx `client_max_body_size 0;`); the frontend
+container already does.
 
 ### Import from Miro
 

@@ -8,6 +8,7 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.core.io.InputStreamResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -32,6 +33,7 @@ import app.boardcraft.boards.GuestLinks.Visitor;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.images.BoardImages;
 import app.boardcraft.images.BoardImages.Delivery;
+import app.boardcraft.images.BoardVideos;
 import app.boardcraft.web.ApiException;
 
 /**
@@ -62,17 +64,20 @@ class GuestBoardController {
 
     private final BoardImages images;
 
+    private final BoardVideos videos;
+
     private final InstanceSettings instanceSettings;
 
     private final BoardcraftSettings settings;
 
     private final JdbcClient jdbc;
 
-    GuestBoardController(GuestLinks links, GuestJoinLimits limits, BoardImages images,
+    GuestBoardController(GuestLinks links, GuestJoinLimits limits, BoardImages images, BoardVideos videos,
             InstanceSettings instanceSettings, BoardcraftSettings settings, JdbcClient jdbc) {
         this.links = links;
         this.limits = limits;
         this.images = images;
+        this.videos = videos;
         this.instanceSettings = instanceSettings;
         this.settings = settings;
         this.jdbc = jdbc;
@@ -126,6 +131,14 @@ class GuestBoardController {
             .header("X-Content-Type-Options", "nosniff")
             .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox")
             .body(new InputStreamResource(image.content()));
+    }
+
+    /** An uploaded video of the board, with seeking as for members. */
+    @GetMapping("/video-files/{videoId}")
+    ResponseEntity<Resource> video(@PathVariable String token, @PathVariable UUID videoId,
+            HttpServletRequest request) {
+        Visitor visitor = visitor(token, request);
+        return VideoFileController.answer(this.videos.deliverOf(videoId, visitor.link().boardId()));
     }
 
     private Visitor visitor(String token, HttpServletRequest request) {

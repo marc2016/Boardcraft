@@ -77,6 +77,8 @@ function describeAction(t: Messages, entry: AdminLogEntry): string {
               return t.miroImport.log(value === true)
             case 'noteSize':
               return log.noteSize(String(value))
+            case 'videoUploadMb':
+              return log.videoUploadMb(String(value))
             default:
               return log.changed(key)
           }

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import app.boardcraft.images.BoardImages;
+import app.boardcraft.images.BoardVideos;
 
 import static app.boardcraft.boards.Sql.timestamp;
 
@@ -29,10 +30,13 @@ public class BoardCopies {
 
     private final BoardImages images;
 
-    BoardCopies(JdbcClient jdbc, Clock clock, BoardImages images) {
+    private final BoardVideos videos;
+
+    BoardCopies(JdbcClient jdbc, Clock clock, BoardImages images, BoardVideos videos) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.images = images;
+        this.videos = videos;
     }
 
     /** Replaces whatever the target board holds with the content of the source board. */
@@ -56,6 +60,11 @@ public class BoardCopies {
         copiedImages.forEach((from, to) -> this.jdbc.sql("""
                 UPDATE board_elements SET data = jsonb_set(data, '{image}', to_jsonb(?::text))
                 WHERE board_id = ? AND type IN ('image', 'video') AND data ->> 'image' = ?
+                """).params(to.toString(), toBoardId, from.toString()).update());
+        Map<UUID, UUID> copiedVideos = this.videos.copy(fromBoardId, toBoardId, accountId);
+        copiedVideos.forEach((from, to) -> this.jdbc.sql("""
+                UPDATE board_elements SET data = jsonb_set(data, '{video}', to_jsonb(?::text))
+                WHERE board_id = ? AND type = 'video' AND data ->> 'provider' = 'file' AND data ->> 'video' = ?
                 """).params(to.toString(), toBoardId, from.toString()).update());
     }
 }

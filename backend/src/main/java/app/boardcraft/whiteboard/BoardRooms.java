@@ -46,6 +46,7 @@ import app.boardcraft.boards.GuestLinks;
 import app.boardcraft.boards.Role;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.images.BoardImages;
+import app.boardcraft.images.BoardVideos;
 import app.boardcraft.web.ApiException;
 import app.boardcraft.whiteboard.BoardTimers.BoardTimer;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
@@ -100,6 +101,8 @@ public class BoardRooms {
 
     private final BoardImages images;
 
+    private final BoardVideos videoFiles;
+
     private final Map<UUID, Room> rooms = new ConcurrentHashMap<>();
 
     private final BoardElements elements;
@@ -137,7 +140,7 @@ public class BoardRooms {
     BoardRooms(GuestLinks guests, BoardElements elements, ElementReactions reactions, ElementParkings parkings, BoardTimers timers,
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
-            Clock clock, BoardImages images, NoteInboxes inboxes, BoardcraftSettings settings,
+            Clock clock, BoardImages images, BoardVideos videos, NoteInboxes inboxes, BoardcraftSettings settings,
             InstanceSettings instanceSettings, ElementComments comments) {
         this.comments = comments;
         this.guests = guests;
@@ -146,6 +149,7 @@ public class BoardRooms {
         this.instanceSettings = instanceSettings;
         this.elementTimers = elementTimers;
         this.images = images;
+        this.videoFiles = videos;
         this.elements = elements;
         this.reactions = reactions;
         this.parkings = parkings;
@@ -446,19 +450,34 @@ public class BoardRooms {
         for (int i = 0; i < list.size(); i++) {
             incoming.add(ElementCheck.check(list.get(i)));
         }
-        // An image element shows only an image that was uploaded for this board.
-        Set<UUID> shown = new HashSet<>();
-        incoming.forEach((element) -> {
-            UUID image = ElementCheck.imageOf(element);
-            if (image != null) {
-                shown.add(image);
-            }
-        });
-        if (!this.images.foreign(room.boardId, shown).isEmpty()) {
-            throw new Refused("invalid_element");
-        }
+        requireOwnFiles(room.boardId, incoming);
         synchronized (room) {
             store(room, connection.accountId, connection.id, seq, connection, incoming);
+        }
+    }
+
+    /**
+     * Elements show only images and play only video files that were uploaded for
+     * their own board. @throws Refused {@code invalid_element} otherwise
+     */
+    private void requireOwnFiles(UUID boardId, List<Incoming> incoming) {
+        Set<UUID> images = new HashSet<>();
+        Set<UUID> videos = new HashSet<>();
+        for (Incoming element : incoming) {
+            UUID image = ElementCheck.imageOf(element);
+            if (image != null) {
+                images.add(image);
+            }
+            UUID video = ElementCheck.videoFileOf(element);
+            if (video != null) {
+                videos.add(video);
+            }
+        }
+        if (!images.isEmpty() && !this.images.foreign(boardId, images).isEmpty()) {
+            throw new Refused("invalid_element");
+        }
+        if (!videos.isEmpty() && !this.videoFiles.foreign(boardId, videos).isEmpty()) {
+            throw new Refused("invalid_element");
         }
     }
 
@@ -531,18 +550,10 @@ public class BoardRooms {
             throw new Refused("invalid_message");
         }
         List<Incoming> incoming = new ArrayList<>();
-        Set<UUID> shown = new HashSet<>();
         for (int i = 0; i < list.size(); i++) {
-            Incoming element = ElementCheck.check(list.get(i));
-            incoming.add(element);
-            UUID image = ElementCheck.imageOf(element);
-            if (image != null) {
-                shown.add(image);
-            }
+            incoming.add(ElementCheck.check(list.get(i)));
         }
-        if (!shown.isEmpty() && !this.images.foreign(room.boardId, shown).isEmpty()) {
-            throw new Refused("invalid_element");
-        }
+        requireOwnFiles(room.boardId, incoming);
         ObjectNode message = message("move").put("by", connection.id);
         ArrayNode elements = message.putArray("elements");
         synchronized (room) {
@@ -1264,16 +1275,7 @@ public class BoardRooms {
         if (puts.size() + deletes.size() > MAX_BATCH) {
             throw new Refused("invalid_message");
         }
-        Set<UUID> shown = new HashSet<>();
-        puts.forEach((element) -> {
-            UUID image = ElementCheck.imageOf(element);
-            if (image != null) {
-                shown.add(image);
-            }
-        });
-        if (!shown.isEmpty() && !this.images.foreign(boardId, shown).isEmpty()) {
-            throw new Refused("invalid_element");
-        }
+        requireOwnFiles(boardId, puts);
         while (true) {
             Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
             synchronized (room) {
