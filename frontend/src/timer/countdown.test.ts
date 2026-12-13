@@ -24,6 +24,12 @@ describe('a countdown', () => {
     expect(remaining(running, 1_000_400_000)).toBe(0)
   })
 
+  it('never shows more than the server had left, when this clock lags', () => {
+    // The browser reads the server's clock 3 ms late, just after the start.
+    expect(remaining(running, 1_000_000_000 - 3)).toBe(300_000)
+    expect(format(remaining(running, 1_000_000_000 - 3))).toBe('5:00')
+  })
+
   it('holds a paused countdown', () => {
     const paused: Countdown = {
       ...running,

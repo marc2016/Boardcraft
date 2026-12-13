@@ -24,7 +24,12 @@ export interface Countdown {
   remainingMs: number
 }
 
-/** What is left at this moment of the server's clock, never less than nothing. */
+/**
+ * What is left at this moment of the server's clock, never less than nothing,
+ * and never more than was left when the server sent it: the browser only
+ * knows the server's clock to a few milliseconds, and one that lags would show
+ * a 2:00 countdown just started as 2:01.
+ */
 export function remaining(countdown: Countdown, serverNow: number): number {
   if (countdown.state === 'ended') {
     return 0
@@ -32,7 +37,10 @@ export function remaining(countdown: Countdown, serverNow: number): number {
   if (countdown.state === 'paused' || countdown.endsAt === null) {
     return Math.max(0, countdown.remainingMs)
   }
-  return Math.max(0, countdown.endsAt - serverNow)
+  return Math.max(
+    0,
+    Math.min(countdown.remainingMs, countdown.endsAt - serverNow),
+  )
 }
 
 /** Whether it ran out by this moment of the server's clock. */
