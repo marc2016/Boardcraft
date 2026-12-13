@@ -567,4 +567,18 @@ export const messages: Messages = {
     deleteExplained:
       'O quadro e tudo o que tem desaparecem para todos os membros. Isto não pode ser desfeito.',
   },
+  boards: {
+    edited: (date) => `Editado ${date}`,
+    name: 'Nome',
+    move: {
+      title: (name) => `Mover «${name}»`,
+      description:
+        'As pastas são a tua própria organização. Os outros membros não veem onde guardas um quadro.',
+      folder: 'Pasta',
+      noFolder: 'Sem pasta',
+      noFolders:
+        'Ainda não tens pastas. Cria uma com «Nova pasta» na vista geral.',
+      submit: 'Mover',
+    },
+  },
 }

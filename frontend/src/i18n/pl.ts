@@ -582,4 +582,18 @@ export const messages: Messages = {
     deleteExplained:
       'Tablica i wszystko na niej znika dla wszystkich członków. Tego nie da się cofnąć.',
   },
+  boards: {
+    edited: (date) => `Edytowano ${date}`,
+    name: 'Nazwa',
+    move: {
+      title: (name) => `Przenieś „${name}”`,
+      description:
+        'Foldery to twój własny porządek. Inni członkowie nie widzą, gdzie odkładasz tablicę.',
+      folder: 'Folder',
+      noFolder: 'Bez folderu',
+      noFolders:
+        'Nie masz jeszcze folderów. Utwórz folder przez „Nowy folder” w przeglądzie.',
+      submit: 'Przenieś',
+    },
+  },
 }

@@ -572,4 +572,18 @@ export const messages: Messages = {
     deleteExplained:
       'Le tableau et tout ce qu’il contient disparaissent pour tous ses membres. C’est irréversible.',
   },
+  boards: {
+    edited: (date) => `Modifié ${date}`,
+    name: 'Nom',
+    move: {
+      title: (name) => `Déplacer « ${name} »`,
+      description:
+        'Les dossiers sont ton propre rangement. Les autres membres ne voient pas où tu ranges un tableau.',
+      folder: 'Dossier',
+      noFolder: 'Aucun dossier',
+      noFolders:
+        'Tu n’as pas encore de dossier. Crées-en un avec « Nouveau dossier » dans la vue d’ensemble.',
+      submit: 'Déplacer',
+    },
+  },
 }

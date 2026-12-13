@@ -568,6 +568,20 @@ export const en = {
     deleteExplained:
       'The board and everything on it are gone for all its members. This cannot be undone.',
   },
+  boards: {
+    edited: (date: string) => `Edited ${date}`,
+    name: 'Name',
+    move: {
+      title: (name: string) => `Move “${name}”`,
+      description:
+        'Folders are your own order. Other members do not see where you file a board.',
+      folder: 'Folder',
+      noFolder: 'No folder',
+      noFolders:
+        'You have no folders yet. Create one with “New folder” in the overview.',
+      submit: 'Move',
+    },
+  },
 }
 
 export type Messages = typeof en

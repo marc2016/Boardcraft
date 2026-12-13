@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { useT } from '@/i18n/LanguageContext'
 import { focusOnClose } from '@/lib/focus'
 import { useAction } from '@/lib/useAction'
 
@@ -35,6 +36,7 @@ export function NameDialog({
   /** Shown beside the buttons, for example a link to another way. */
   footer?: ReactNode
 }) {
+  const t = useT()
   const [name, setName] = useState(initialName)
   const { pending, error, run } = useAction()
 
@@ -56,7 +58,7 @@ export function NameDialog({
         <form onSubmit={submit} className="grid gap-4">
           {error && <Alert variant="destructive">{error}</Alert>}
           <Field
-            label="Name"
+            label={t.boards.name}
             value={name}
             onChange={(event) => setName(event.target.value)}
             onFocus={(event) => event.target.select()}
@@ -69,7 +71,7 @@ export function NameDialog({
             {footer && <div className="mr-auto">{footer}</div>}
             <DialogClose asChild>
               <Button type="button" variant="ghost">
-                Cancel
+                {t.common.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={pending || name.trim() === ''}>

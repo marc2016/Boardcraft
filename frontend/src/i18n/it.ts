@@ -570,4 +570,18 @@ export const messages: Messages = {
     deleteExplained:
       'La lavagna e tutto ciò che contiene spariscono per tutti i suoi membri. Non si può annullare.',
   },
+  boards: {
+    edited: (date) => `Modificata ${date}`,
+    name: 'Nome',
+    move: {
+      title: (name) => `Sposta «${name}»`,
+      description:
+        'Le cartelle sono il tuo ordine personale. Gli altri membri non vedono dove metti una lavagna.',
+      folder: 'Cartella',
+      noFolder: 'Nessuna cartella',
+      noFolders:
+        'Non hai ancora cartelle. Creane una con «Nuova cartella» nella panoramica.',
+      submit: 'Sposta',
+    },
+  },
 }

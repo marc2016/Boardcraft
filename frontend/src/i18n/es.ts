@@ -572,4 +572,18 @@ export const messages: Messages = {
     deleteExplained:
       'El tablero y todo lo que contiene desaparecen para todos sus miembros. No se puede deshacer.',
   },
+  boards: {
+    edited: (date) => `Editado ${date}`,
+    name: 'Nombre',
+    move: {
+      title: (name) => `Mover «${name}»`,
+      description:
+        'Las carpetas son tu propio orden. Los demás miembros no ven dónde guardas un tablero.',
+      folder: 'Carpeta',
+      noFolder: 'Sin carpeta',
+      noFolders:
+        'Aún no tienes carpetas. Crea una con «Nueva carpeta» en la vista general.',
+      submit: 'Mover',
+    },
+  },
 }

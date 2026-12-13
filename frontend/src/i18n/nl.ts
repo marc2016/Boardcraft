@@ -566,4 +566,18 @@ export const messages: Messages = {
     deleteExplained:
       'Het bord en alles erop is weg voor al zijn leden. Dit kan niet ongedaan worden gemaakt.',
   },
+  boards: {
+    edited: (date) => `Bewerkt ${date}`,
+    name: 'Naam',
+    move: {
+      title: (name) => `‘${name}’ verplaatsen`,
+      description:
+        'Mappen zijn je eigen ordening. Andere leden zien niet waar je een bord opbergt.',
+      folder: 'Map',
+      noFolder: 'Geen map',
+      noFolders:
+        'Je hebt nog geen mappen. Maak er een met ‘Nieuwe map’ in het overzicht.',
+      submit: 'Verplaatsen',
+    },
+  },
 }

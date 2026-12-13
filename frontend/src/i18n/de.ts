@@ -572,4 +572,18 @@ export const messages: Messages = {
     deleteExplained:
       'Das Board und alles darauf ist für alle Mitglieder weg. Das lässt sich nicht rückgängig machen.',
   },
+  boards: {
+    edited: (date) => `Bearbeitet ${date}`,
+    name: 'Name',
+    move: {
+      title: (name) => `„${name}“ verschieben`,
+      description:
+        'Ordner sind deine eigene Ordnung. Andere Mitglieder sehen nicht, wo du ein Board ablegst.',
+      folder: 'Ordner',
+      noFolder: 'Kein Ordner',
+      noFolders:
+        'Du hast noch keine Ordner. Leg einen mit „Neuer Ordner“ in der Übersicht an.',
+      submit: 'Verschieben',
+    },
+  },
 }
