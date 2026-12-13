@@ -1982,6 +1982,27 @@ describe('other people on the board', () => {
     expect(document.querySelector('[data-selected-by]')).toBeNull()
   })
 
+  it('let a pointer glide to where it was seen last, instead of jumping there', async () => {
+    await openBoard('owner', note('a'))
+    const grace = joins('grace', 'Grace Hopper')
+    act(() => grace.send(JSON.stringify({ type: 'cursor', x: 50, y: 50 })))
+    const pointerOfGrace = document.querySelector('[data-slot="remote-cursor"]')
+    expect(pointerOfGrace).toHaveStyle({
+      transform: `translate(${CENTER.x}px, ${CENTER.y}px)`,
+    })
+
+    // A finger put down elsewhere: the pointer is not there at once, but soon.
+    act(() => grace.send(JSON.stringify({ type: 'cursor', x: 450, y: 50 })))
+    expect(pointerOfGrace).toHaveStyle({
+      transform: `translate(${CENTER.x}px, ${CENTER.y}px)`,
+    })
+    await waitFor(() =>
+      expect(pointerOfGrace).toHaveStyle({
+        transform: `translate(${CENTER.x + 400}px, ${CENTER.y}px)`,
+      }),
+    )
+  })
+
   it('are not shown while the connection is lost: nobody knows where they are', async () => {
     await openBoard('owner', note('a'))
     const grace = joins('grace', 'Grace Hopper')

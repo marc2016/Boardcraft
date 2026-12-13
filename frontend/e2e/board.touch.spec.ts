@@ -77,6 +77,23 @@ test.describe('moving and zooming with two fingers', () => {
     expect(stored.version).toBe(1)
   })
 
+  test('the others see the pointer of the first finger, not one jumping between both', async ({
+    page,
+    boardServer,
+  }) => {
+    await openBoard(page)
+
+    // Fingers 120 pixels apart: each stays on its own point of the board.
+    await pinch(page, middle(page), 1.8)
+
+    await expect(zoomLevel(page)).not.toHaveAccessibleName(/^Zoom 100 %/)
+    await expect
+      .poll(() => boardServer.cursors('b-sprint').length)
+      .toBeGreaterThan(0)
+    const xs = boardServer.cursors('b-sprint').map((cursor) => cursor.x)
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(20)
+  })
+
   test('a finger erases with the eraser', async ({ page }) => {
     await openBoard(page)
     await tool(page, 'Pen').tap()
