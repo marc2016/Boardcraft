@@ -9,6 +9,7 @@ import {
   history,
   openBoard,
   overlap,
+  selectionBar,
   withoutSnapping,
 } from './board'
 import { expect, grace, mockBackend, test as base } from './fixtures'
@@ -95,6 +96,86 @@ test.describe('mind maps', () => {
       .poll(async () => (await centreOf(topic(page, 'Pizza'))).x)
       .toBeCloseTo(pizzaBefore.x - 100, 0)
     await page.screenshot({ path: 'test-results/mind-map-moved.png' })
+  })
+
+  test('mark topics as pros and cons from the bar, with any emoji or icon', async ({
+    page,
+    other,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+
+    await page.keyboard.press('m')
+    await clickAt(page, { x: 720, y: 450 })
+    await page.keyboard.type('Move')
+    await page.keyboard.press('Tab')
+    await page.keyboard.type('Cheap')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('Loud')
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+
+    // One click: a pro.
+    const cheapWidth = (await boxOf(topic(page, 'Cheap'))).width
+    await clickAt(page, await centreOf(topic(page, 'Cheap')))
+    await selectionBar(page).getByRole('button', { name: 'Mark' }).click()
+    await page.getByRole('menuitem', { name: 'Thumbs up' }).click()
+    await expect(
+      topic(page, 'Cheap').locator('[data-slot="topic-mark"]'),
+    ).toHaveAttribute('data-mark', '👍')
+    await expect
+      .poll(async () => (await boxOf(topic(page, 'Cheap'))).width)
+      .toBeGreaterThan(cheapWidth)
+    // Grace sees it, and the server keeps it.
+    await expect(
+      topic(other, 'Cheap').locator('[data-slot="topic-mark"]'),
+    ).toHaveAttribute('data-mark', '👍')
+    await expect
+      .poll(() =>
+        boardServer
+          .elements(BOARD)
+          .some(
+            (element) =>
+              element.type === 'topic' &&
+              (element.data as { emoji?: string }).emoji === '👍',
+          ),
+      )
+      .toBe(true)
+
+    // Any emoji from the picker: a con.
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await clickAt(page, await centreOf(topic(page, 'Loud')))
+    await selectionBar(page).getByRole('button', { name: 'Mark' }).click()
+    await page.getByRole('menuitem', { name: 'More emoji and icons…' }).click()
+    const picker = page.getByRole('dialog', {
+      name: 'Mark with an emoji or an icon',
+    })
+    await expect(picker).toBeVisible()
+    await picker.getByRole('combobox', { name: 'Search emoji' }).fill('bicycle')
+    await picker
+      .getByRole('listbox', { name: 'Emoji' })
+      .getByRole('option', { name: 'Bicycle', exact: true })
+      .click()
+    await expect(picker).toHaveCount(0)
+    await expect(
+      topic(page, 'Loud').locator('[data-slot="topic-mark"]'),
+    ).toHaveAttribute('data-mark', '🚲')
+
+    // Removed again, and undone.
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await selectionBar(page).getByRole('button', { name: 'Mark' }).click()
+    await page.getByRole('menuitem', { name: 'Remove mark' }).click()
+    await expect(
+      topic(page, 'Loud').locator('[data-slot="topic-mark"]'),
+    ).not.toHaveAttribute('data-mark')
+    await history(page).getByRole('button', { name: 'Undo' }).click()
+    await expect(
+      topic(page, 'Loud').locator('[data-slot="topic-mark"]'),
+    ).toHaveAttribute('data-mark', '🚲')
+    await page.keyboard.press('Escape')
+    await page.screenshot({ path: 'test-results/mind-map-marks.png' })
   })
 
   test('grow in all four directions, chosen with Alt and the arrow keys, and move between them', async ({

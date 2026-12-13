@@ -16,6 +16,7 @@ import {
   isLocked,
   type BoardElement,
   type LineElement,
+  type TopicData,
 } from './model'
 import { tableName } from './tables'
 import { progressOf, progressText } from './todo'
@@ -156,7 +157,7 @@ function name(element: BoardElement, longest: number): string {
     case 'topic':
       return withText(
         element.data.parent === undefined ? words.centre : words.topic,
-        element.data.text,
+        topicWords(element.data),
         longest,
       )
     case 'parking':
@@ -197,7 +198,7 @@ export function describeTopic(id: string, forest: Forest): string {
   const parts = [
     withText(
       node.depth === 0 ? words.centre : words.topic,
-      node.topic.data.text,
+      topicWords(node.topic.data),
       Infinity,
     ),
   ]
@@ -209,6 +210,12 @@ export function describeTopic(id: string, forest: Forest): string {
     parts.push(words.folded(countBelow(forest, id)))
   }
   return parts.join(', ')
+}
+
+/** The text of a topic as read out: its mark first, the emoji itself or the name of the icon. */
+function topicWords(data: TopicData): string {
+  const mark = data.emoji ?? (data.icon && iconLabel(data.icon))
+  return mark ? `${mark} ${data.text}` : data.text
 }
 
 /** The name of an icon as words: `lightbulb-outline` is "lightbulb outline". */

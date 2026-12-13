@@ -18,7 +18,7 @@ import {
   type TopicSide,
   TOPIC_SIDES,
 } from './model'
-import { linesHeight, textWidth, wrapText } from './text'
+import { LINE_HEIGHT, linesHeight, textWidth, wrapText } from './text'
 
 // ---- Size of a topic ------------------------------------------------------------------
 
@@ -50,19 +50,51 @@ export function topicPadding(data: Pick<TopicData, 'parent'>): {
   return storedAsCentre(data) ? CENTRE_PADDING : TOPIC_PADDING
 }
 
-/** The size a topic takes for its text: as wide as its longest line, up to the largest width. */
-export function topicSize(data: Pick<TopicData, 'parent' | 'text'>): {
+/** The space between a mark and the text, as a share of the font size. */
+const MARK_GAP = 0.35
+
+/** The side of the square a topic's mark is drawn in: one line of its text. */
+export function markSize(data: Pick<TopicData, 'parent'>): number {
+  return topicFontSize(data) * LINE_HEIGHT
+}
+
+/** The width a topic's mark takes before its text, gap included; 0 without a mark. */
+export function markSpace(
+  data: Pick<TopicData, 'parent' | 'emoji' | 'icon'>,
+): number {
+  return data.emoji === undefined && data.icon === undefined
+    ? 0
+    : markSize(data) + topicFontSize(data) * MARK_GAP
+}
+
+/** Where a topic's mark is drawn: at the start of its first line. */
+export function markBox(data: Pick<TopicData, 'parent' | 'x' | 'y'>): {
+  x: number
+  y: number
+  w: number
+  h: number
+} {
+  const padding = topicPadding(data)
+  const side = markSize(data)
+  return { x: data.x + padding.x, y: data.y + padding.y, w: side, h: side }
+}
+
+/** The size a topic takes for its mark and text: as wide as its longest line, up to the largest width. */
+export function topicSize(
+  data: Pick<TopicData, 'parent' | 'text' | 'emoji' | 'icon'>,
+): {
   w: number
   h: number
 } {
   const fontSize = topicFontSize(data)
   const padding = topicPadding(data)
   const max = storedAsCentre(data) ? CENTRE_MAX_WIDTH : TOPIC_MAX_WIDTH
-  const lines = wrapText(data.text, max - 2 * padding.x, fontSize)
+  const mark = markSpace(data)
+  const lines = wrapText(data.text, max - 2 * padding.x - mark, fontSize)
   const widest = Math.max(0, ...lines.map((line) => textWidth(line, fontSize)))
   return {
     w: Math.ceil(
-      Math.min(max, Math.max(TOPIC_MIN_WIDTH, widest + 2 * padding.x)),
+      Math.min(max, Math.max(TOPIC_MIN_WIDTH, widest + 2 * padding.x + mark)),
     ),
     h: Math.ceil(linesHeight(lines.length, fontSize) + 2 * padding.y),
   }

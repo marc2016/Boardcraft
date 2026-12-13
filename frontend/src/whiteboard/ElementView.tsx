@@ -25,7 +25,7 @@ import {
 import { turnOf } from './rotation'
 import { EMOJI_VIEWBOX, useEmojiBody } from './emoji'
 import { useIconPath } from './icons'
-import { lookOf } from './mindmap'
+import { lookOf, markBox } from './mindmap'
 import {
   HIGHLIGHT_OPACITY,
   ICON_COLORS,
@@ -298,6 +298,7 @@ function Topic({
           />
         </>
       )}
+      <TopicMarkPicture data={element.data} fill={look.stroke ?? look.text} />
       {layout && <Lines layout={layout} centered color={look.text} />}
     </>
   )
@@ -398,10 +399,25 @@ function Box({
  */
 function Emoji({ element }: { element: EmojiElement }) {
   const { x, y, w, h, emoji } = element.data
-  const body = useEmojiBody(emoji)
   return (
     <>
       <rect x={x} y={y} width={w} height={h} fill="transparent" />
+      <EmojiPicture emoji={emoji} box={{ x, y, w, h }} />
+    </>
+  )
+}
+
+/** An emoji of the set drawn into a box, or a question mark where its file is missing. */
+function EmojiPicture({
+  emoji,
+  box: { x, y, w, h },
+}: {
+  emoji: string
+  box: { x: number; y: number; w: number; h: number }
+}) {
+  const body = useEmojiBody(emoji)
+  return (
+    <>
       {body === 'missing' ? (
         <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
           <path
@@ -430,20 +446,57 @@ function Emoji({ element }: { element: EmojiElement }) {
 
 function Icon({ element }: { element: IconElement }) {
   const { x, y, w, h, icon, color } = element.data
-  const path = useIconPath(icon)
   return (
     <>
       <rect x={x} y={y} width={w} height={h} fill="transparent" />
-      {path !== undefined && (
-        <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
-          <path
-            d={path === 'missing' ? mdiHelpBoxOutline : path}
-            fill={ICON_COLORS[color]}
-            fillOpacity={path === 'missing' ? 0.5 : undefined}
-          />
-        </svg>
-      )}
+      <IconPicture icon={icon} fill={ICON_COLORS[color]} box={{ x, y, w, h }} />
     </>
+  )
+}
+
+/** An icon of the set drawn into a box in a colour, or a question mark where it is missing. */
+function IconPicture({
+  icon,
+  fill,
+  box: { x, y, w, h },
+}: {
+  icon: string
+  fill: string
+  box: { x: number; y: number; w: number; h: number }
+}) {
+  const path = useIconPath(icon)
+  return (
+    path !== undefined && (
+      <svg x={x} y={y} width={w} height={h} viewBox="0 0 24 24">
+        <path
+          d={path === 'missing' ? mdiHelpBoxOutline : path}
+          fill={fill}
+          fillOpacity={path === 'missing' ? 0.5 : undefined}
+        />
+      </svg>
+    )
+  )
+}
+
+/** The mark before the text of a topic: its emoji, or its icon in the colour of its text on a filled centre and of its branch elsewhere. */
+function TopicMarkPicture({
+  data,
+  fill,
+}: {
+  data: TopicElement['data']
+  fill: string
+}) {
+  const box = markBox(data)
+  return (
+    <g data-slot="topic-mark" data-mark={data.emoji ?? data.icon}>
+      {data.emoji !== undefined ? (
+        <EmojiPicture emoji={data.emoji} box={box} />
+      ) : (
+        data.icon !== undefined && (
+          <IconPicture icon={data.icon} fill={fill} box={box} />
+        )
+      )}
+    </g>
   )
 }
 
