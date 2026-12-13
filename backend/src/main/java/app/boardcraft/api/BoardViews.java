@@ -6,6 +6,8 @@ import java.util.List;
 import app.boardcraft.boards.Board;
 import app.boardcraft.boards.BoardMembers.Member;
 import app.boardcraft.boards.Boards;
+import app.boardcraft.boards.FolderShares.FolderMember;
+import app.boardcraft.boards.FolderShares.SharedFolder;
 import app.boardcraft.boards.Folders.Folder;
 import app.boardcraft.boards.InviteLinks.InviteLink;
 import app.boardcraft.boards.Role;
@@ -26,10 +28,11 @@ final class BoardViews {
     /**
      * {@code previewVersion} changes with the preview picture and is null while there is none.
      * {@code templateId} is the template the person published from the board, or null.
+     * {@code viaFolder} is the shared folder the person is a member through, or null.
      */
     record BoardView(String id, String name, String role, PersonView owner, String folderId, int memberCount,
             Instant createdAt, Instant lastEditedAt, PersonView lastEditedBy, Instant lastOpenedByMeAt,
-            String background, Long previewVersion, String templateId) {
+            String background, Long previewVersion, String templateId, String viaFolder) {
 
         static BoardView of(Board board) {
             return new BoardView(board.id().toString(), board.name(), board.role().key(),
@@ -37,15 +40,38 @@ final class BoardViews {
                     board.memberCount(), board.createdAt(), board.lastEditedAt(),
                     PersonView.of(board.lastEditedBy()), board.lastOpenedByMeAt(), board.background(),
                     board.previewUpdatedAt() != null ? board.previewUpdatedAt().toEpochMilli() : null,
-                    board.templateId() != null ? board.templateId().toString() : null);
+                    board.templateId() != null ? board.templateId().toString() : null,
+                    board.viaFolder() != null ? board.viaFolder().toString() : null);
         }
     }
 
-    record FolderView(String id, String name, String parentId) {
+    /**
+     * {@code owner} is null for the person's own folders and names the owner of a folder shared with them.
+     * {@code sharedWith} counts the people an own folder is shared with.
+     */
+    record FolderView(String id, String name, String parentId, PersonView owner, int sharedWith) {
 
         static FolderView of(Folder folder) {
+            return of(folder, 0);
+        }
+
+        static FolderView of(Folder folder, int sharedWith) {
             return new FolderView(folder.id().toString(), folder.name(),
-                    folder.parentId() != null ? folder.parentId().toString() : null);
+                    folder.parentId() != null ? folder.parentId().toString() : null, null, sharedWith);
+        }
+
+        static FolderView of(SharedFolder folder) {
+            return new FolderView(folder.id().toString(), folder.name(),
+                    folder.parentId() != null ? folder.parentId().toString() : null, PersonView.of(folder.owner()), 0);
+        }
+    }
+
+    /** The email address is left out for everybody but the owner of the folder. */
+    record FolderMemberView(String id, String name, String email, String role, String picture) {
+
+        static FolderMemberView of(FolderMember member, boolean withEmail) {
+            return new FolderMemberView(member.id().toString(), member.name(), withEmail ? member.email() : null,
+                    member.role().key(), member.picture());
         }
     }
 
@@ -60,12 +86,20 @@ final class BoardViews {
         }
     }
 
-    /** The email address is left out for everybody but the owner of the board. */
-    record MemberView(String id, String name, String email, String role, String picture) {
+    /** A shared folder somebody is a member of a board through. */
+    record FolderRef(String id, String name) {
+    }
+
+    /**
+     * The email address is left out for everybody but the owner of the board. {@code viaFolder} names the
+     * shared folder the member is a member through, or is null.
+     */
+    record MemberView(String id, String name, String email, String role, String picture, FolderRef viaFolder) {
 
         static MemberView of(Member member, boolean withEmail) {
             return new MemberView(member.id().toString(), member.name(), withEmail ? member.email() : null,
-                    member.role().key(), member.picture());
+                    member.role().key(), member.picture(), member.viaFolder() != null
+                            ? new FolderRef(member.viaFolder().toString(), member.viaFolderName()) : null);
         }
     }
 
