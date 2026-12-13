@@ -188,6 +188,12 @@ export const messages: Messages = {
       video_unavailable: 'Ten film nie jest publiczny.',
       videos_off: 'Filmy są wyłączone na tej instancji.',
       invalid_language: 'Ten język nie jest dostępny.',
+      guest_link_invalid: 'Ten link dla gości nie jest już ważny.',
+      too_many_joins:
+        'Z tego miejsca dołączyło za dużo gości. Poczekaj chwilę i spróbuj ponownie.',
+      invalid_guest_name: 'Podaj imię od 1 do 40 znaków.',
+      guest_links_off: 'Linki dla gości są wyłączone w tej instancji.',
+      guest_not_joined: 'Najpierw dołącz do tablicy z imieniem.',
     },
   },
   roles: {
@@ -519,6 +525,12 @@ export const messages: Messages = {
         'Asystenci AI, tacy jak Claude, pracujący na tablicach dla osób, które ich połączą.',
       allow: 'Zezwalaj na asystentów',
       hint: 'Każdy może połączyć asystenta ze swoim kontem, który wtedy czyta i edytuje jego tablice z jego uprawnieniami. Wyłączenie zatrzymuje od razu wszystkich asystentów; połączenia i tokeny zostają.',
+    },
+    guestLinks: {
+      title: 'Linki dla gości',
+      description: 'Osoby bez konta na tablicy, przez link od jej właściciela.',
+      allow: 'Zezwól na linki dla gości',
+      hint: 'Właściciele mogą wpuszczać na tablicę osoby bez konta przez link, który wygasa. Wyłączenie od razu usuwa wszystkich gości; linki, które jeszcze nie wygasły, znów działają po ponownym włączeniu.',
     },
     accounts: {
       title: 'Konta',
@@ -933,6 +945,53 @@ export const messages: Messages = {
     deleteFolder: 'Usuń folder',
     deleteFolderExplained: (target) =>
       `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
+  },
+  guests: {
+    linksTitle: 'Linki dla gości',
+    linksExplained:
+      'Kto otworzy link dla gości, dołącza do tablicy bez konta, pod wybranym przez siebie imieniem, aż link wygaśnie. Goście nigdy nie zostają członkami i nie mogą reagować, komentować, przesyłać plików ani widzieć, kto ma dostęp.',
+    linkFor: (role) =>
+      role === 'editor' ? 'Goście mogą edytować' : 'Goście mogą przeglądać',
+    copyLabel: (role) =>
+      role === 'editor'
+        ? 'Link dla gości do edycji'
+        : 'Link dla gości do przeglądania',
+    endsOn: (date) => `Ważny do ${date}`,
+    untilRevoked: 'Ważny, dopóki go nie unieważnisz',
+    lifetime: 'Jak długo link jest ważny',
+    lifetimes: {
+      day: '1 dzień',
+      week: '7 dni',
+      month: '30 dni',
+      none: 'Do unieważnienia',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Utwórz link dla gości do edycji'
+        : 'Utwórz link dla gości do przeglądania',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Unieważnij link dla gości do edycji'
+        : 'Unieważnij link dla gości do przeglądania',
+    guestsTitle: 'Goście tego linku',
+    noGuests: 'Nikt jeszcze nie dołączył.',
+    lastSeen: (date) => `ostatnio ${date}`,
+    remove: (name) => `Usuń: ${name}`,
+    tag: 'Gość',
+    pageTitle: 'Dołącz jako gość',
+    invitedTo: (board) => `Zaproszono cię jako gościa do „${board}”.`,
+    canEdit: 'Możesz przeglądać i zmieniać tablicę.',
+    canView: 'Możesz przeglądać tablicę.',
+    yourName: 'Twoje imię',
+    nameHint: 'Widoczne dla innych na tablicy.',
+    join: 'Dołącz',
+    joining: 'Dołączanie…',
+    nameMissing: 'Wpisz imię.',
+    invalid: 'Ten link dla gości nie jest już ważny.',
+    invalidHint: 'Poproś osobę, która go wysłała, o nowy.',
+    boardFull: 'Na tej tablicy jest teraz za dużo gości. Spróbuj później.',
+    ended: 'Twój dostęp do tej tablicy się zakończył.',
+    endedHint: 'Link unieważniono, wygasł albo właściciel cię usunął.',
   },
   board: {
     colors: {

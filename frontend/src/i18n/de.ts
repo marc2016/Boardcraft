@@ -191,6 +191,12 @@ export const messages: Messages = {
       video_unavailable: 'Dieses Video ist nicht öffentlich verfügbar.',
       videos_off: 'Videos sind auf dieser Instanz ausgeschaltet.',
       invalid_language: 'Diese Sprache gibt es nicht.',
+      guest_link_invalid: 'Dieser Gast-Link gilt nicht mehr.',
+      too_many_joins:
+        'Von hier sind zu viele Gäste beigetreten. Warte einen Moment und versuch es noch einmal.',
+      invalid_guest_name: 'Gib einen Namen mit 1 bis 40 Zeichen ein.',
+      guest_links_off: 'Gast-Links sind auf dieser Instanz ausgeschaltet.',
+      guest_not_joined: 'Tritt dem Board zuerst mit einem Namen bei.',
     },
   },
   roles: {
@@ -514,6 +520,13 @@ export const messages: Messages = {
         'KI-Assistenten wie Claude, die für die Leute, die sie verbinden, an Boards arbeiten.',
       allow: 'Assistenten erlauben',
       hint: 'Jede und jeder kann einen Assistenten mit dem eigenen Konto verbinden, der dann die eigenen Boards mit den eigenen Rechten liest und bearbeitet. Ausschalten stoppt alle Assistenten auf einmal; Verbindungen und Tokens bleiben erhalten.',
+    },
+    guestLinks: {
+      title: 'Gast-Links',
+      description:
+        'Menschen ohne Konto auf einem Board, über einen Link vom Eigentümer.',
+      allow: 'Gast-Links erlauben',
+      hint: 'Eigentümer können Menschen ohne Konto über einen Link mit Ablauf auf ein Board lassen. Ausschalten nimmt alle Gäste sofort vom Board; noch gültige Links funktionieren wieder, wenn du es erneut einschaltest.',
     },
     accounts: {
       title: 'Konten',
@@ -900,6 +913,53 @@ export const messages: Messages = {
     deleteFolder: 'Ordner löschen',
     deleteFolderExplained: (target) =>
       `Die Boards und Ordner darin bleiben erhalten und kommen nach „${target}“.`,
+  },
+  guests: {
+    linksTitle: 'Gast-Links',
+    linksExplained:
+      'Wer einen Gast-Link öffnet, kommt ohne Konto unter einem selbst gewählten Namen aufs Board, bis der Link endet. Gäste werden nie Mitglieder und können nicht reagieren, kommentieren, hochladen oder sehen, wer Zugriff hat.',
+    linkFor: (role) =>
+      role === 'editor' ? 'Gäste können bearbeiten' : 'Gäste können ansehen',
+    copyLabel: (role) =>
+      role === 'editor' ? 'Gast-Link zum Bearbeiten' : 'Gast-Link zum Ansehen',
+    endsOn: (date) => `Gilt bis ${date}`,
+    untilRevoked: 'Gilt, bis du ihn widerrufst',
+    lifetime: 'Wie lange der Link gilt',
+    lifetimes: {
+      day: '1 Tag',
+      week: '7 Tage',
+      month: '30 Tage',
+      none: 'Bis zum Widerruf',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Gast-Link zum Bearbeiten erstellen'
+        : 'Gast-Link zum Ansehen erstellen',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Gast-Link zum Bearbeiten widerrufen'
+        : 'Gast-Link zum Ansehen widerrufen',
+    guestsTitle: 'Gäste dieses Links',
+    noGuests: 'Noch niemand ist beigetreten.',
+    lastSeen: (date) => `zuletzt da ${date}`,
+    remove: (name) => `${name} entfernen`,
+    tag: 'Gast',
+    pageTitle: 'Als Gast beitreten',
+    invitedTo: (board) => `Du bist als Gast zu „${board}“ eingeladen.`,
+    canEdit: 'Du kannst das Board ansehen und ändern.',
+    canView: 'Du kannst das Board ansehen.',
+    yourName: 'Dein Name',
+    nameHint: 'Wird den anderen auf dem Board angezeigt.',
+    join: 'Beitreten',
+    joining: 'Trete bei…',
+    nameMissing: 'Gib einen Namen ein.',
+    invalid: 'Dieser Gast-Link gilt nicht mehr.',
+    invalidHint: 'Bitte die Person, die ihn geschickt hat, um einen neuen.',
+    boardFull:
+      'Auf diesem Board sind gerade zu viele Gäste. Versuch es später noch einmal.',
+    ended: 'Dein Zugang zu diesem Board ist beendet.',
+    endedHint:
+      'Der Link wurde widerrufen, ist abgelaufen, oder der Eigentümer hat dich entfernt.',
   },
   board: {
     colors: {

@@ -45,9 +45,11 @@ function present(people: readonly Person[], me: Person | null): Person[] {
 export function PeopleIsland({
   onShare,
 }: {
-  onShare: (opener: HTMLElement) => void
+  /** Left out for a guest, who cannot share the board. */
+  onShare?: (opener: HTMLElement) => void
 }) {
   const t = useT()
+  const guestTag = t.guests.tag
   const { store } = useBoard()
   const narrow = useMediaQuery(NARROW_VIEWPORT)
   const people = present(store.people, store.me)
@@ -76,10 +78,14 @@ export function PeopleIsland({
         {shown.map((person) => {
           const mine = person.accountId === store.me?.accountId
           const followed = store.following === person.id
+          const label =
+            (mine ? t.board.people.you(person.name) : person.name) +
+            (person.guest === true ? ` (${guestTag})` : '')
           return (
             <li
               key={person.accountId}
-              title={mine ? t.board.people.you(person.name) : person.name}
+              title={label}
+              data-guest={person.guest === true ? '' : undefined}
               className={cn(
                 'relative flex size-7 items-center justify-center rounded-full text-[0.6875rem] font-semibold text-white ring-2 ring-white select-none',
                 followed && 'ring-primary',
@@ -91,9 +97,15 @@ export function PeopleIsland({
             >
               <span aria-hidden="true">{initials(person.name)}</span>
               <AvatarPicture src={person.picture} />
-              <span className="sr-only">
-                {mine ? t.board.people.you(person.name) : person.name}
-              </span>
+              <span className="sr-only">{label}</span>
+              {person.guest === true && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 -bottom-1 rounded-sm bg-foreground px-0.5 text-[0.5rem] leading-3 font-semibold text-background"
+                >
+                  {guestTag.slice(0, 1)}
+                </span>
+              )}
               {!mine && (
                 <button
                   type="button"
@@ -120,16 +132,18 @@ export function PeopleIsland({
           </li>
         )}
       </ul>
-      {store.me !== null && <LiveReactionButton />}
-      <Button
-        size="sm"
-        className="h-9"
-        aria-label={t.board.people.share}
-        onClick={(event) => onShare(event.currentTarget)}
-      >
-        <Icon path={mdiAccountMultipleOutline} />
-        {!narrow && t.board.people.share}
-      </Button>
+      {store.me !== null && !store.isGuest && <LiveReactionButton />}
+      {onShare !== undefined && (
+        <Button
+          size="sm"
+          className="h-9"
+          aria-label={t.board.people.share}
+          onClick={(event) => onShare(event.currentTarget)}
+        >
+          <Icon path={mdiAccountMultipleOutline} />
+          {!narrow && t.board.people.share}
+        </Button>
+      )}
     </Island>
   )
 }

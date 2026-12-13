@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -129,6 +130,19 @@ public class BoardImages {
 
     /** The image, if the person is a member of its board. @throws ApiException "not found" otherwise */
     public Delivery open(UUID imageId, UUID accountId) {
+        return open(imageId, (boardId) -> this.access.require(boardId, accountId, Role.VIEWER));
+    }
+
+    /** An image of this board, for a guest on it; any other image is not there. */
+    public Delivery openOf(UUID imageId, UUID boardId) {
+        return open(imageId, (owner) -> {
+            if (!owner.equals(boardId)) {
+                throw ApiException.notFound();
+            }
+        });
+    }
+
+    private Delivery open(UUID imageId, Consumer<UUID> allowed) {
         record Row(UUID boardId, String contentType, long size) {
         }
         Row row = this.jdbc.sql("SELECT board_id, content_type, size FROM board_images WHERE id = ?")
@@ -137,7 +151,7 @@ public class BoardImages {
                     rs.getLong("size")))
             .optional()
             .orElseThrow(ApiException::notFound);
-        this.access.require(row.boardId(), accountId, Role.VIEWER);
+        allowed.accept(row.boardId());
         FileStore store = this.storage.store().orElseThrow(ApiException::notFound);
         Optional<InputStream> content;
         try {

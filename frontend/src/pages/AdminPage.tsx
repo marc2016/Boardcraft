@@ -80,6 +80,7 @@ export default function AdminPage() {
       <VideosSection />
       <BoardHistorySection />
       <AssistantsSwitchSection />
+      <GuestLinksSwitchSection />
       <MiroImportSwitchSection />
       <AccountsSection />
       <AdminLogSection />
@@ -405,6 +406,59 @@ function AssistantsSwitchSection() {
             disabled={pending}
             onCheckedChange={change}
             aria-describedby="mcp-enabled-description"
+          />
+        </div>
+      </div>
+    </SettingsSection>
+  )
+}
+
+function GuestLinksSwitchSection() {
+  const a = useT().admin.guestLinks
+  const { pending, error, setError, run } = useAction()
+  const [on, setOn] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => setOn(settings.guestLinks === true))
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(guestLinks: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ guestLinks })
+      setOn(settings.guestLinks === true)
+    })
+  }
+
+  return (
+    <SettingsSection title={a.title} description={a.description}>
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="guest-links" className="text-sm font-medium">
+              {a.allow}
+            </label>
+            <p
+              id="guest-links-description"
+              className="text-sm text-muted-foreground"
+            >
+              {a.hint}
+            </p>
+          </div>
+          <Switch
+            id="guest-links"
+            checked={on}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="guest-links-description"
           />
         </div>
       </div>
