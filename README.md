@@ -172,9 +172,7 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
   person can switch off, and a light, dark or system colour scheme; boards stay light
   paper.
 - **Eight languages:** English, German, French, Spanish, Italian, Dutch, Polish and
-  Portuguese, chosen per account. Menus, settings, the overview and emails are
-  translated; the board screen follows in
-  [#15](https://github.com/marc2016/Boardcraft/issues/15).
+  Portuguese, chosen per account: every screen, the board included, and the emails.
 - **Your toolbar.** Choose which tools it shows and in which order, dock it to any
   edge, and fold it into two rows or columns with one button. The choice follows the
   account.
@@ -287,8 +285,7 @@ videos of the app at work are on the [website](https://marc2016.github.io/Boardc
 | --- | --- | --- |
 | The first plan | Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard | Done |
 | Release 0.1.0 | The first release, with a changelog, release notes on GitHub, published images and the MIT License | Done |
-| Since the release | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages, MCP server for assistants, richer administration, backup and restore | Done |
-| The whole board translated | The board screen in all eight languages ([#15](https://github.com/marc2016/Boardcraft/issues/15)) | In review |
+| Since the release | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages throughout, MCP server for assistants, richer administration, backup and restore | Done |
 | More for assistants | An assistant panel on the board ([#143](https://github.com/marc2016/Boardcraft/issues/143)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
 | Later | Guests through a link without an account ([#13](https://github.com/marc2016/Boardcraft/issues/13)), import from Miro ([#62](https://github.com/marc2016/Boardcraft/issues/62)), own video uploads ([#120](https://github.com/marc2016/Boardcraft/issues/120)), several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
 
