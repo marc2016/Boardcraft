@@ -383,8 +383,8 @@ export interface TableControl {
 const PLUS_OFFSET = 18
 
 /**
- * The buttons of a selected table: a plus after the last column, a plus below
- * the last row, and a minus on the name of each column (unless it is the only
+ * The buttons of a selected table: a plus after the last column, a plus left
+ * of the last row, and a minus on the name of each column (unless it is the only
  * one) and of each row. `touch` makes them big enough for a finger.
  */
 export function tableControls(
@@ -405,15 +405,13 @@ export function tableControls(
       radius,
     })
   }
-  const bottom = toScreen({
-    x: x + (hasRows(table) ? ROW_NAME_WIDTH / 2 : layout.w / 2),
-    y: y + layout.h,
-  })
+  // Left of the table at its bottom: the bar at the selection lies above or below its middle.
+  const bottom = toScreen({ x, y: y + layout.h })
   if (options.canAddRow) {
     controls.push({
       kind: 'add-row',
       table: table.id,
-      at: { x: bottom.x, y: bottom.y + PLUS_OFFSET },
+      at: { x: bottom.x - PLUS_OFFSET, y: bottom.y - radius - 6 },
       radius,
     })
   }

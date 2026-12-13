@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import { note, shape, table } from '@/test/elements'
 
-import { deleteSelection, duplicateSelection, lockSelection } from './actions'
+import {
+  bringToFront,
+  deleteSelection,
+  duplicateSelection,
+  lockSelection,
+} from './actions'
 import { setCarrying } from './ink'
 import { moved } from './geometry'
 import type { BoardElement, NoteElement, TableElement } from './model'
@@ -330,6 +335,17 @@ describe('a table and its notes as one', () => {
       y: before.y + 100,
       cell: before.cell,
     })
+  })
+
+  it('keeps its notes above it when it is brought to the front', () => {
+    const store = filled()
+    store.select(['t'])
+
+    bringToFront(store)
+
+    const tableZ = getTable(store).z
+    expect(getNote(store, 'a').z).toBeGreaterThan(tableZ)
+    expect(getNote(store, 'b').z).toBeGreaterThan(tableZ)
   })
 
   it('duplicates its notes into the copy of the table', () => {

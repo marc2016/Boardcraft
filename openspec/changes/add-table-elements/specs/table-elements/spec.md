@@ -18,21 +18,25 @@ An editor SHALL be able to place a table with the tool "Table". A new table SHAL
 - **THEN** they see the table and its notes but cannot place, change or sort into a table
 
 ### Requirement: Names of columns and rows
-Every column SHALL show its name at its top, and every row its name at its left. An editor SHALL be able to change a name in place by double-clicking it, or by pressing Enter while it has the focus. A name SHALL be one line of at most 80 characters and MAY be empty.
+Every column SHALL show its name at its top, and every row its name at its left. An editor SHALL be able to change a name in place by double-clicking or double-tapping it, or by pressing Enter while the table is selected, which opens the name of the first column; Tab SHALL go on to the next name and Shift+Tab back. A name SHALL be one line of at most 80 characters and MAY be empty.
 
 #### Scenario: Renaming a column
 - **WHEN** an editor double-clicks the name "Column 1", types "To do" and presses Enter
 - **THEN** the column is named "To do" for everybody on the board
 
+#### Scenario: Going through the names with the keyboard
+- **WHEN** an editor selects a table, presses Enter, then Tab, and types "Soon"
+- **THEN** the second column is named "Soon"
+
 ### Requirement: Adding columns and rows
-A selected table SHALL show a plus button after its last column and a plus button below its last row, or below its header when it has no rows. The first adds a column at the right, the second a row at the bottom. New columns and rows SHALL be named after their place, such as "Column 3" or "Row 1". Adding the first row SHALL turn a columns-only table into a grid; the notes already in a column SHALL then be in that column's cell of the first row.
+A selected table SHALL show a plus button after its last column and a plus button left of the table at its bottom edge, where the bar at the selection does not cover it. The first adds a column at the right, the second a row at the bottom. New columns and rows SHALL be named after their place, such as "Column 3" or "Row 1". Adding the first row SHALL turn a columns-only table into a grid; the notes already in a column SHALL then be in that column's cell of the first row.
 
 #### Scenario: Adding a column
 - **WHEN** an editor presses the plus button after the last column of a table with two columns
 - **THEN** the table has a third column "Column 3" at the right and is wider by one column
 
 #### Scenario: Adding the first row
-- **WHEN** an editor presses the plus button below the header of a columns-only table whose first column holds two notes
+- **WHEN** an editor presses the row plus button of a columns-only table whose first column holds two notes
 - **THEN** the table has the row "Row 1" with a name at its left, and the two notes are in the cell of the first column and that row
 
 ### Requirement: Removing columns and rows
@@ -94,7 +98,7 @@ When the notes of a cell need more height than the cell has, the row of that cel
 - **THEN** the row is as high as before
 
 ### Requirement: A table and its notes act as one
-Moving a table SHALL move its notes with it. Copying, duplicating and deleting a table SHALL include its notes, and the copies SHALL be in the same cells of the copied table. Each of these SHALL be one step that undo reverts. Selecting a note of a table SHALL select the note alone. A locked table SHALL not be moved, changed or deleted, and notes SHALL not be sorted into or out of it, but its notes can still be edited unless they are locked themselves.
+Moving a table SHALL move its notes with it. Copying, duplicating and deleting a table SHALL include its notes, and the copies SHALL be in the same cells of the copied table. Each of these SHALL be one step that undo reverts. Selecting a note of a table SHALL select the note alone. The notes of a table SHALL always lie above it, also after the table was brought to the front.
 
 #### Scenario: Moving a table
 - **WHEN** an editor drags a table that holds four notes
@@ -104,8 +108,11 @@ Moving a table SHALL move its notes with it. Copying, duplicating and deleting a
 - **WHEN** an editor deletes a table that holds four notes and then presses undo
 - **THEN** the table and its four notes are gone, and after undo all are back in their cells
 
-#### Scenario: Locked table
-- **WHEN** an editor drags a note onto a cell of a locked table
+### Requirement: A locked table holds its notes
+A locked table SHALL not be moved, changed or deleted, and notes SHALL not be sorted into or out of it. Its notes SHALL still be edited unless they are locked themselves.
+
+#### Scenario: Note dropped on a locked table
+- **WHEN** an editor drags a free note onto a cell of a locked table
 - **THEN** the note lies on the table as on the board and is not sorted in
 
 ### Requirement: Tables are checked and stored by the server

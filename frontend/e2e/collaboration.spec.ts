@@ -609,3 +609,49 @@ test.describe('two people on one board', () => {
 function xy(point: { x: number; y: number }): [number, number] {
   return [point.x, point.y]
 }
+
+test('a note sorted into a table by one shows in the same cell for the other (#188)', async ({
+  page,
+  other,
+  boardServer,
+}) => {
+  await withoutSnapping(page)
+  boardServer.has(
+    BOARD,
+    {
+      id: 't',
+      type: 'table',
+      z: 1,
+      version: 1,
+      data: {
+        x: -340,
+        y: -200,
+        w: 672,
+        h: 224,
+        columns: [
+          { id: 'c1', name: 'Now' },
+          { id: 'c2', name: 'Later' },
+        ],
+        rows: [],
+      },
+    },
+    note('n', { x: -340, y: 120, w: 144, h: 144, text: 'Shared' }),
+  )
+  await openBoard(page, BOARD)
+  await openBoard(other, BOARD)
+
+  const table = await boxOf(element(page, 't'))
+  await drag(page, await centreOf(element(page, 'n')), {
+    x: table.x + table.width * 0.7,
+    y: table.y + table.height * 0.6,
+  })
+
+  const theirs = element(other, 'n')
+  const theirTable = await boxOf(element(other, 't'))
+  await expect
+    .poll(async () => (await boxOf(theirs)).x - theirTable.x)
+    .toBeGreaterThan(theirTable.width / 2)
+  expect(
+    boardServer.elements(BOARD).find((e) => e.id === 'n')?.data?.cell,
+  ).toMatchObject({ table: 't', column: 'c2' })
+})

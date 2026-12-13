@@ -1622,6 +1622,7 @@ export function Canvas() {
           break
         case 'note':
         case 'pad':
+        case 'table':
         case 'text':
         case 'icon':
         case 'mindmap':

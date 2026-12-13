@@ -749,9 +749,19 @@ export class BoardStore {
     const elements = [...this.elements.values()]
     for (const id of touched) {
       const table = this.elements.get(id)
-      if (table?.type === 'table') {
-        for (const write of tableWrites(table, notesOf(table, elements))) {
-          this.set(write, { layout: true })
+      if (table?.type !== 'table') {
+        continue
+      }
+      const notes = notesOf(table, elements)
+      for (const write of tableWrites(table, notes)) {
+        this.set(write, { layout: true })
+      }
+      // The notes of a table lie above it, also after it was brought to the front.
+      let top = this.top()
+      for (const note of notes.sort((a, b) => a.z - b.z)) {
+        const now = this.elements.get(note.id)
+        if (now !== undefined && now.z <= table.z) {
+          this.set({ ...now, z: top++ }, { layout: true })
         }
       }
     }

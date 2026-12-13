@@ -35,7 +35,7 @@ The table's `w` is the number of columns times the column width; `h` follows fro
 
 A new module `tables.ts` holds the sizes (header height, row-name width, gap, column width = two default notes and three gaps) and `tableLayout(table, notes)`, which returns the box of every cell and the position of every note, and the table's height. Per cell: notes flow left to right in lines as wide as the column, each line as high as its highest note; the cell needs the sum of its lines plus gaps. A row is as high as its highest cell, at least one default note plus gaps. In a columns-only table there is one implicit row.
 
-`relayoutTable(store, id)` writes the table's `w`/`h` and the notes' `x`/`y` where they differ, with `layout: true`, inside the current step. It is called after every change that can move notes: a drop, adding or removing a column or row, a note resized or deleted, an undo that brought notes back, a remote change of a note's `cell`. Like mind maps, a remote change is laid out by the receiving browser too; both browsers write the same positions, so the extra writes are idempotent.
+The store lays tables out at the end of every step (`commit`): it collects the tables that the step changed or whose notes it changed (`tablesTouched`), and writes the table's `w`/`h` and the notes' `x`/`y` where they differ (`tableWrites`), with `layout: true`, inside the step. So every change that can move notes is covered in one place: a drop, adding or removing a column or row, a note resized, grown by its text or deleted. The positions go out with the change that caused them, so other browsers receive them laid out and need no layout of their own; undo restores a state that was laid out when it was made. The same pass raises notes of a touched table above it when they lie below, so a table brought to the front never covers its notes.
 
 The note size comes from each note (`w`/`h`), so notes of the size set per board (#94) or resized by hand fit; a note wider than the column gets a line of its own and widens nothing.
 
@@ -43,13 +43,13 @@ The note size comes from each note (`w`/`h`), so notes of the size set per board
 
 After a move, `settleTables(store, moved, point)` runs in the same step, before `settleStacks` gets the chance to stack notes that were let go over a cell. It finds the cell under the pointer (`cellAt`), skips locked tables, grouped notes and stacked notes, and gives each moved note the cell and an `order` between the neighbours nearest to the drop point (the slot whose layout position is closest, computed with the layout). Moved notes that had a cell and were let go outside any table lose their `cell`. Then the tables they left and entered are laid out again.
 
-While dragging, the cell under the pointer is highlighted and a thin marker shows the slot, both from the same `cellAt`.
+While dragging, the cell under the pointer is highlighted, from the same `dropTarget` that the drop uses.
 
 Notes in a cell are never stacked by dropping one on another inside a table: the drop goes to the cell. This keeps one meaning for "let go over a table".
 
 ### 4. Moving, copying, deleting and locking
 
-- A table's members are its notes plus their ink. `withInk` gets a sibling `withTableNotes(store, ids)` used by the same callers (move, duplicate, copy, delete, bin): a selection that holds a table holds its notes. Copies get new ids for the table and its columns and rows, and the copied notes' `cell` is rewritten to them.
+- A table carries its notes and their ink: `withInk` adds the notes of every table among the elements, so the callers that already take ink along (duplicate, copy, delete, the bin) take the notes too; `withoutCarried` leaves them out of a drag, and `setCarrying` moves them with their table. Copies get a new id for the table; columns and rows keep their ids, which only need to be unique within a table, and the copied notes' `cell` is rewritten to the new table (`copiedCell`). A note copied without its table is free.
 - Selecting a note inside a table selects the note alone; dragging the table by its header or border moves all.
 - The table's lock is checked in `settleTables`; its notes keep their own lock flag.
 
@@ -57,7 +57,7 @@ Notes in a cell are never stacked by dropping one on another inside a table: the
 
 Columns and rows have short random ids, so that renaming or removing one never changes what another note points to. New names are "Column n"/"Row n", with n one more than the count after adding. Removing a column or row writes the table without it and removes `cell` from its notes, which keep their positions. Adding the first row gives every note the new row's id; removing the last row drops `row` from every note. Each is one `store.run` step.
 
-The plus and minus buttons are HTML overlays at the selected table, like the "+" buttons of mind-map topics (#131), so they work with mouse, trackpad, touch and keyboard, and they are not exported. Names are edited with the existing one-line label field used for parking lots and inboxes.
+The plus and minus buttons are drawn in pixels of the screen and hit by the canvas, like the "+" buttons of mind-map topics (#131), bigger after a touch, and they are not exported. The row plus lies left of the table at its bottom, where the bar at the selection (above or below the middle) never covers it. Names are edited with the existing one-line label field used for parking lots and inboxes.
 
 ### 6. Server
 
