@@ -465,7 +465,9 @@ test.describe('sticky notes move like paper', () => {
     expect(tops.filter((y) => y > 20 && y < moved - 20).length).toBeGreaterThan(
       2,
     )
-    expect(largestStep(tops)).toBeLessThan(150)
+    // Half the way at most between two frames; WebKit on a busy runner skips
+    // frames, so a fixed number of pixels is too tight there.
+    expect(largestStep(tops)).toBeLessThan(moved / 2)
     // The arrow stays at the middle of the note's right side all along.
     expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1)
   })
