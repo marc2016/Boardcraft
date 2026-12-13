@@ -16,20 +16,6 @@ export const NOTE_COLORS = {
 } as const
 export type NoteColor = keyof typeof NOTE_COLORS
 
-/**
- * The back of each note colour, shown on a note's folded corner: the colour
- * mixed with 12 % of the text colour, so that it stands out a little and dark
- * text stays readable on it.
- */
-export const NOTE_BACK_COLORS: Record<NoteColor, string> = {
-  yellow: '#e1cd7e',
-  orange: '#e2c09a',
-  pink: '#dfb9d1',
-  purple: '#c5bfe4',
-  blue: '#aac4e4',
-  green: '#a7dcbc',
-}
-
 /** Colours for lines, strokes and text. */
 export const INK_COLORS = {
   ink: { stroke: '#111827' },

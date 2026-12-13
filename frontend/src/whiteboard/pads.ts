@@ -19,6 +19,9 @@ import type { BoardStore } from './store'
 /** The glued strip is a sixth of the pad's height, and never thinner than this, in board units. */
 export const PAD_STRIP_MIN = 14
 
+/** How far the edge of each sheet below the top one shows under it, in board units. */
+export const PAD_SHEET_EDGE = 3
+
 /** The gap between a pad and a note torn off beside it. */
 export const PAD_GAP = 24
 

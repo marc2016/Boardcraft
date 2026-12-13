@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { line, note, pen, shape, todo } from '@/test/elements'
 
 import { BoardPicture } from './BoardPicture'
-import { INK_COLORS, NOTE_BACK_COLORS } from './model'
-import { foldSize, notePaper } from './note'
+import { INK_COLORS, NOTE_COLORS } from './model'
+import { notePaper } from './note'
 import { BoardStore } from './store'
 
 describe('the picture of a board', () => {
@@ -105,11 +105,11 @@ describe('the picture of a board', () => {
     const ink = card.querySelector('[data-ink="card"]')!
     expect(ink.querySelector('[data-element="word"]')).not.toBeNull()
     const clip = ink.querySelector('clipPath')!
-    // Clipped to the paper, whose bottom-right corner is folded away.
+    // Clipped to the paper, with its rounded corners.
     const { x, y, w, h } = note('card', { w: 120 }).data
     expect(clip.querySelector('path')).toHaveAttribute(
       'd',
-      notePaper(x, y, w, h, foldSize(w, h)),
+      notePaper(x, y, w, h),
     )
     expect(ink.querySelector('g[clip-path]')).toHaveAttribute(
       'clip-path',
@@ -125,7 +125,7 @@ describe('the picture of a board', () => {
     ).toBeNull()
   })
 
-  it('shows the folded corner of a note flat, in the back colour of the note', () => {
+  it('draws a note as rounded paper without a folded corner', () => {
     const store = new BoardStore()
     store.setRole('editor')
     store.run(() => store.set(note('card', { color: 'blue' })))
@@ -141,15 +141,16 @@ describe('the picture of a board', () => {
     )
 
     const card = container.querySelector('[data-element="card"]')!
-    expect(card).not.toHaveAttribute('data-lifted')
-    expect(
-      card.querySelector('.note-fold-flat .note-fold-back'),
-    ).toHaveAttribute('fill', NOTE_BACK_COLORS.blue)
-    // A picture carries no styles: the lifted corner is hidden by its attribute.
-    expect(card.querySelector('.note-fold-lifted')).toHaveAttribute(
-      'opacity',
-      '0',
+    const { x, y, w, h } = note('card').data
+    expect(card.querySelector('.note-paper')).toHaveAttribute(
+      'd',
+      notePaper(x, y, w, h),
     )
+    expect(card.querySelector('.note-paper')).toHaveAttribute(
+      'fill',
+      NOTE_COLORS.blue,
+    )
+    expect(card.querySelector('[class^="note-fold"]')).toBeNull()
   })
 
   it('shows a to-do list with its progress and struck-through done entries', () => {

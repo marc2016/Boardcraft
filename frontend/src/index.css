@@ -415,16 +415,6 @@
         opacity 200ms ease,
         filter 200ms ease;
     }
-
-    /*
-     * The folded corner: flat, or standing up off the paper while the note is
-     * lifted. Only the opacity changes; transforms and filters on the corner
-     * lag behind a moving note in WebKit.
-     */
-    & .note-fold-flat,
-    & .note-fold-lifted {
-      transition: opacity 200ms ease;
-    }
   }
 
   & [data-type='note'][data-lifted] {
@@ -439,17 +429,6 @@
         transform 150ms ease-out,
         opacity 150ms ease-out,
         filter 150ms ease-out;
-    }
-
-    /* Picked up, the folded corner stands up off the paper. */
-    & .note-fold-flat {
-      opacity: 0;
-      transition: opacity 120ms ease-out;
-    }
-
-    & .note-fold-lifted {
-      opacity: 1;
-      transition: opacity 120ms ease-out;
     }
   }
 
@@ -491,14 +470,6 @@
         transform: none;
         filter: none;
         opacity: 1;
-      }
-
-      & .note-fold-flat {
-        opacity: 1;
-      }
-
-      & .note-fold-lifted {
-        opacity: 0;
       }
     }
 
