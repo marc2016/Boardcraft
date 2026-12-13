@@ -99,6 +99,7 @@ class BoardFileTests extends IntegrationTest {
             .formatted(UUID.randomUUID())));
         refused.put("board_file_too_new", zip("""
                 {"format": "boardcraft-board", "version": 2, "name": "Future", "elements": []}"""));
+        refused.put("miro_backup_file", miroBackup());
         int before = ada.get("/api/boards").<List<Object>>read("$.boards").size();
         for (Map.Entry<String, byte[]> file : refused.entrySet()) {
             Browser.Response answer = ada.postBytes("/api/boards/import", file.getValue(), "application/zip");
@@ -131,6 +132,20 @@ class BoardFileTests extends IntegrationTest {
         try (ZipOutputStream zip = new ZipOutputStream(out)) {
             zip.putNextEntry(new ZipEntry("board.json"));
             zip.write(boardJson.getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        return out.toByteArray();
+    }
+
+    /** Shaped like a Miro backup (.rtb): a ZIP whose encrypted board is canvas.json. */
+    private static byte[] miroBackup() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            zip.putNextEntry(new ZipEntry("canvas.json"));
+            zip.write(new byte[] { 0x13, 0x7f, 0x00, 0x42 });
+            zip.closeEntry();
+            zip.putNextEntry(new ZipEntry("resources/picture.svg"));
+            zip.write("<svg/>".getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
         }
         return out.toByteArray();

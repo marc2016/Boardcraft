@@ -41,6 +41,7 @@ import {
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { ChatPanel } from './ChatPanel'
 import { CommentsPanel } from './CommentsPanel'
 import { PdfDialog } from './PdfDialog'
 import { printBoard } from './pdf'
@@ -136,7 +137,8 @@ export type ScreenBoard = Pick<
   | 'noteSize'
   | 'history'
   | 'historyAvailable'
->
+> &
+  Partial<Pick<BoardDetails, 'previewVersion'>>
 
 /**
  * The screen of one board: the canvas across the whole window and the islands
@@ -167,6 +169,7 @@ export function BoardScreen({
       sync: new BoardSync(store, {
         url: guest ? guestSocketUrl(guest.token) : boardSocketUrl(board.id),
         probe: guest ? () => probeGuest(guest.token) : () => probe(board.id),
+        chatBoard: board.id,
       }),
     }
   })
@@ -222,6 +225,7 @@ export function BoardScreen({
           history={history && guest === undefined}
           onHistory={() => setTimeMachine(true)}
           onHistoryChanged={setHistory}
+          previewMissing={board.previewVersion === null}
         />
       )}
     </BoardContext>
@@ -242,6 +246,7 @@ function Screen({
   history,
   onHistory,
   onHistoryChanged,
+  previewMissing = false,
 }: {
   onGone: (reason?: 'full') => void
   /** For a guest: whether videos can be played. Guests place no images or videos. */
@@ -250,6 +255,8 @@ function Screen({
   history: boolean
   onHistory: () => void
   onHistoryChanged: (on: boolean) => void
+  /** The board has no preview picture yet. */
+  previewMissing?: boolean
 }) {
   const t = useT()
   const { store, boardId, sync, guestToken } = useBoard()
@@ -277,7 +284,7 @@ function Screen({
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
   useBoardKeys(store)
-  useBoardPreview(store, boardId, !guest)
+  useBoardPreview(store, boardId, !guest, previewMissing)
 
   // A window that changes its size, as a turned phone does, keeps the middle of the view in the middle.
   useEffect(() => {
@@ -617,6 +624,9 @@ function Screen({
       <LiveReactions />
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <CommentsPanel
+        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+      />
+      <ChatPanel
         className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
       />
       <Toolbar

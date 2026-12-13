@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
 import { Island } from './Island'
+import { ChatButton } from './ChatPanel'
 import { LiveReactionButton } from './LiveReactions'
 import { PERSON_COLORS } from './model'
 import type { Person } from './store'
@@ -59,7 +60,9 @@ export function PeopleIsland({
   const reconnecting = store.status === 'reconnecting'
 
   return (
-    <Island className="top-3 right-3 gap-2 pl-2">
+    <Island
+      className={cn('top-3 right-3', narrow ? 'gap-1 pl-1.5' : 'gap-2 pl-2')}
+    >
       <span
         role="status"
         data-slot="connection-status"
@@ -133,10 +136,11 @@ export function PeopleIsland({
         )}
       </ul>
       {store.me !== null && !store.isGuest && <LiveReactionButton />}
+      {store.me !== null && <ChatButton />}
       {onShare !== undefined && (
         <Button
           size="sm"
-          className="h-9"
+          className={cn('h-9', narrow && 'w-9 px-0')}
           aria-label={t.board.people.share}
           onClick={(event) => onShare(event.currentTarget)}
         >

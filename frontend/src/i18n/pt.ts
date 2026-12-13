@@ -194,6 +194,15 @@ export const messages: Messages = {
       video_uploads_off: 'Esta instância não aceita ficheiros de vídeo.',
       video_not_stored: 'Não foi possível guardar o vídeo. Tenta mais tarde.',
       video_not_received: 'O vídeo não chegou completo. Tenta de novo.',
+      invalid_board_file:
+        'O ficheiro não é um ficheiro de quadro do Boardcraft válido.',
+      board_file_too_large: 'O ficheiro é demasiado grande para ser importado.',
+      board_file_too_new:
+        'O ficheiro vem de uma versão mais recente do Boardcraft. Atualiza esta instância para o importares.',
+      board_file_not_read:
+        'Não foi possível ler o ficheiro. Tenta novamente mais tarde.',
+      miro_backup_file:
+        'O Miro encripta os seus ficheiros de cópia de segurança (.rtb), por isso não podem ser importados. Importa antes o quadro pela sua ligação com «Importar do Miro».',
       board_file_video_too_large:
         'Um vídeo do ficheiro é maior do que esta instância permite.',
       invalid_video_limit:
@@ -1624,6 +1633,37 @@ export const messages: Messages = {
       minutes: (n) => plural('pt', n, { one: '1 minuto', other: '# minutos' }),
       seconds: (n) =>
         plural('pt', n, { one: '1 segundo', other: '# segundos' }),
+    },
+  },
+  chat: {
+    button: 'Chat',
+    close: 'Fechar o chat',
+    title: 'Chat',
+    none: 'Ainda não há mensagens. Diz olá!',
+    you: 'Tu',
+    write: 'Escrever uma mensagem',
+    placeholder: 'Escreve uma mensagem…',
+    send: 'Enviar',
+    hint: 'Enter envia, Shift+Enter cria uma linha nova.',
+    delete: 'Apagar mensagem',
+    deleteBy: (name) => `Apagar a mensagem de ${name}`,
+    newMessages: 'Mensagens novas',
+    older: 'A carregar mensagens anteriores…',
+    log: 'Mensagens do chat',
+    unread: (count) =>
+      plural('pt', count, {
+        one: 'Chat, # mensagem nova',
+        other: 'Chat, # mensagens novas',
+      }),
+    arrived: (name) => `Nova mensagem de ${name} no chat`,
+    offline: 'O chat volta a funcionar quando a ligação voltar.',
+    failed: 'Não foi possível enviar a mensagem.',
+    refusals: {
+      chat_too_fast:
+        'Estás a escrever depressa. Espera um momento e envia de novo.',
+      forbidden:
+        'Só quem a escreveu e o proprietário do quadro podem apagar uma mensagem.',
+      invalid_chat: 'Uma mensagem tem de 1 a 1000 caracteres.',
     },
   },
   live: {

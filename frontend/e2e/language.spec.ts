@@ -115,4 +115,37 @@ test.describe('language on a board', () => {
       page.getByText('Haftnotiz in Gelb „Hallo“').first(),
     ).toBeAttached()
   })
+
+  test('the emoji and icon picker names emoji and categories in the chosen language', async ({
+    page,
+  }) => {
+    await adaSpeaks(page, 'de')
+    await page.goto('/b/b-sprint')
+    await page
+      .getByRole('button', { name: 'Emoji und Symbole' })
+      .first()
+      .click()
+    const picker = page.getByRole('group', {
+      name: 'Emoji und Symbole',
+      exact: true,
+    })
+    await picker.getByRole('combobox', { name: 'Emoji suchen' }).fill('Rakete')
+    await expect(
+      picker
+        .getByRole('listbox', { name: 'Emoji' })
+        .getByRole('option', { name: 'Rakete', exact: true }),
+    ).toBeVisible()
+    await expect(
+      picker.getByRole('combobox', { name: 'Kategorie' }).locator('option', {
+        hasText: 'Flaggen',
+      }),
+    ).toHaveCount(1)
+
+    await picker.getByRole('tab', { name: 'Symbole' }).click()
+    await expect(
+      picker.getByRole('combobox', { name: 'Kategorie' }).locator('option', {
+        hasText: 'Wetter',
+      }),
+    ).toHaveCount(1)
+  })
 })

@@ -85,6 +85,19 @@ test.describe('icons on the board', () => {
     expect(fetched.every((url) => url.startsWith(origin))).toBe(true)
   })
 
+  test('icons are found by words and categories in another language of the app', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await page.keyboard.press('i')
+    await search(page).fill('Mülleimer')
+    await expect(option(page, 'trash can')).toBeVisible()
+    await search(page).fill('Wetter')
+    await expect(option(page, 'weather sunny')).toBeVisible()
+    await search(page).fill('maison')
+    await expect(option(page, 'home')).toBeVisible()
+  })
+
   test('an icon is coloured from its palette and stays so after a reload', async ({
     page,
     boardServer,

@@ -55,7 +55,7 @@ export function BoardIsland({
   const { store } = useBoard()
 
   return (
-    <Island className="top-3 left-3 max-w-[calc(100vw-11.5rem)] md:max-w-[min(26rem,calc(100vw-24rem))]">
+    <Island className="top-3 left-3 max-w-[calc(100vw-14rem)] md:max-w-[min(26rem,calc(100vw-24rem))]">
       {store.isGuest ? (
         // A guest has no boards of their own to go back to, and no menu: everything in it needs an account.
         <>

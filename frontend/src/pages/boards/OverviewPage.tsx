@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils'
 import { useBoardDrop } from '@/boards/boardDrag'
 import { foldersIn, organises, pathTo, withInside } from '@/boards/folders'
 import {
+  ApiError,
   createBoard,
   createFolder,
   deleteBoard,
@@ -133,6 +134,14 @@ export default function OverviewPage({ view }: { view: View }) {
 
   function importFile(file: File) {
     void importing.run(async () => {
+      if (/\.rtb$/i.test(file.name)) {
+        // A Miro backup: Miro encrypts the board in it, so it is not sent at all.
+        throw new ApiError(
+          400,
+          'miro_backup_file',
+          'Miro backup files cannot be imported.',
+        )
+      }
       const { board, skipped } = await importBoard(file)
       await reload()
       if (skipped === 0) {

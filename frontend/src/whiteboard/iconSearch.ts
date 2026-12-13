@@ -1,48 +1,105 @@
 /**
  * The list of icons the picker offers and the search over it. The list is the
  * `index.json` that `scripts/icons.mjs` writes next to the icons; it is loaded
- * the first time the picker opens.
+ * the first time the picker opens. The icons are named in English; the list
+ * also holds the categories in the other languages of the app and common
+ * words of those languages with the English words they stand for
+ * (`scripts/iconWords.mjs`).
  */
 
-import { ICON_BASE } from './icons'
+import type { Language } from '@/i18n/languages'
 
-/** As stored: the categories, and per icon its name, aliases and category indexes. */
+import { ICON_BASE } from './icons'
+import { folded, searchWords as words, startsAny } from './searchWords'
+
+/** As stored: the categories, per icon its name, aliases and category indexes, and the other languages. */
 export interface IconIndexFile {
   categories: string[]
   icons: [name: string, aliases: string[], categories: number[]][]
+  translations?: Partial<
+    Record<
+      Language,
+      { categories: string[]; words: [word: string, english: string[]][] }
+    >
+  >
 }
 
 export interface IconEntry {
   name: string
-  /** The words a search can start with: of the aliases and the categories. */
+  /** The words of the name, such as `trash` and `can`. */
+  nameWords: string[]
+  /** The words a search can start with: of the aliases and the categories, in every language. */
   aliasWords: string[]
+  /** The aliases as names are written, such as `thumb-up`. */
+  aliasNames: string[]
   categoryWords: string[]
   categories: number[]
 }
 
 export interface IconIndex {
+  /** The English category names. */
   categories: string[]
+  /** The category names in the other languages. */
+  categoryNames: Partial<Record<Language, string[]>>
+  /** Words of every language, without accents, with the English words they stand for. */
+  dictionary: [word: string, english: string[]][]
   icons: IconEntry[]
 }
 
-function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
+/**
+ * A word of the dictionary as a query word is compared: folded, without
+ * hyphens; a German word with umlauts also as typed without them ("muell").
+ */
+function dictionaryWords(word: string): string[] {
+  const plain = words(word).join('')
+  const spelled = words(
+    word.toLowerCase().replace(/[äöü]/g, (char) => `${folded(char)}e`),
+  ).join('')
+  return spelled === plain ? [plain] : [plain, spelled]
 }
 
 export function indexFrom(file: IconIndexFile): IconIndex {
-  const categoryWords = file.categories.map(words)
+  const translations = Object.entries(file.translations ?? {}) as [
+    Language,
+    NonNullable<NonNullable<IconIndexFile['translations']>[Language]>,
+  ][]
+  const categoryWords = file.categories.map((category, at) => [
+    ...new Set([
+      ...words(category),
+      ...translations.flatMap(([, list]) => words(list.categories[at] ?? '')),
+    ]),
+  ])
   return {
     categories: file.categories,
+    categoryNames: Object.fromEntries(
+      translations.map(([language, list]) => [language, list.categories]),
+    ),
+    dictionary: translations.flatMap(([, list]) =>
+      list.words.flatMap(([word, english]) =>
+        dictionaryWords(word).map((key): [string, string[]] => [
+          key,
+          english.map(folded),
+        ]),
+      ),
+    ),
     icons: file.icons.map(([name, aliases, categories]) => ({
       name,
+      nameWords: name.split('-'),
       aliasWords: aliases.flatMap(words),
+      aliasNames: aliases.map((alias) => words(alias).join('-')),
       categoryWords: categories.flatMap((index) => categoryWords[index] ?? []),
       categories,
     })),
   }
+}
+
+/** The name of a category in a language, English where that language has none. */
+export function categoryName(
+  index: IconIndex,
+  category: number,
+  language: Language,
+): string {
+  return index.categoryNames[language]?.[category] ?? index.categories[category]
 }
 
 let loading: Promise<IconIndex> | undefined
@@ -69,18 +126,55 @@ export function forgetIconIndex() {
   loading = undefined
 }
 
-function startsAny(list: readonly string[], query: string): boolean {
-  return list.some((word) => word.startsWith(query))
+/** The English words a query word stands for: those of the dictionary words it starts. */
+function englishFor(index: IconIndex, part: string): string[] {
+  if (part.length < 2) {
+    return []
+  }
+  const english = new Set<string>()
+  for (const [word, targets] of index.dictionary) {
+    if (word.startsWith(part)) {
+      targets.forEach((target) => english.add(target))
+    }
+  }
+  english.delete(part)
+  return [...english]
+}
+
+/** Whether the query word is part of the name, or one of its English words starts a word of the name. */
+function nameHas(entry: IconEntry, [part, ...english]: string[]): boolean {
+  return (
+    entry.name.includes(part) ||
+    english.some((word) =>
+      word.includes('-')
+        ? entry.name.includes(word)
+        : entry.nameWords.includes(word),
+    )
+  )
+}
+
+/** Whether the query word starts a word of an alias, or one of its English words is one. */
+function aliasHas(entry: IconEntry, [part, ...english]: string[]): boolean {
+  return (
+    startsAny(entry.aliasWords, part) ||
+    english.some((word) =>
+      word.includes('-')
+        ? entry.aliasNames.some((alias) => alias.includes(word))
+        : entry.aliasWords.includes(word),
+    )
+  )
 }
 
 /**
- * The icons a query finds, best first. Every word of the query has to be part
- * of the icon's name, or start a word of an alias or of a category. Icons found by their
- * name alone come first, then those found with their aliases, then those found
- * with their categories; within each, shorter names first.
+ * The icons a query finds, best first. Every word of the query, or one of the
+ * English words it stands for in another language, has to be part of the
+ * icon's name, or start a word of an alias or of a category (in any
+ * language). Icons found by their name alone come first, then those found
+ * with their aliases, then those found with their categories; within each,
+ * shorter names first.
  */
 export function searchIcons(index: IconIndex, query: string): IconEntry[] {
-  const parts = words(query)
+  const parts = words(query).map((part) => [part, ...englishFor(index, part)])
   if (parts.length === 0) {
     return index.icons
   }
@@ -88,13 +182,13 @@ export function searchIcons(index: IconIndex, query: string): IconEntry[] {
   for (const entry of index.icons) {
     let rank = 0
     let found = true
-    for (const part of parts) {
-      if (entry.name.includes(part)) {
+    for (const alternatives of parts) {
+      if (nameHas(entry, alternatives)) {
         continue
       }
-      if (startsAny(entry.aliasWords, part)) {
+      if (aliasHas(entry, alternatives)) {
         rank = Math.max(rank, 1)
-      } else if (startsAny(entry.categoryWords, part)) {
+      } else if (startsAny(entry.categoryWords, alternatives[0])) {
         rank = 2
       } else {
         found = false

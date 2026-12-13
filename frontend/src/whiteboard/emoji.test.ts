@@ -5,12 +5,15 @@ import twemojiIcons from '@iconify-json/twemoji/icons.json?raw'
 import twemojiChars from '@iconify-json/twemoji/chars.json?raw'
 import emojiData from 'emojibase-data/en/data.json?raw'
 import emojiMessages from 'emojibase-data/en/messages.json?raw'
+import germanData from 'emojibase-data/de/data.json?raw'
+import germanMessages from 'emojibase-data/de/messages.json?raw'
 import github from 'emojibase-data/en/shortcodes/github.json?raw'
 import cldr from 'emojibase-data/en/shortcodes/cldr.json?raw'
 import emojiFile from '../../../backend/src/main/resources/emoji/emoji.txt?raw'
 import {
   emojiIndex,
   emojiKey as scriptKey,
+  emojiNames,
   mergedEmoji,
   prefixedBody,
   // @ts-expect-error The build script is plain JavaScript.
@@ -28,8 +31,11 @@ import {
 } from './emoji'
 import {
   emojiIndexFrom,
+  emojiLabel,
+  groupName,
   searchEmoji,
   toned,
+  withNames,
   type EmojiIndexFile,
 } from './emojiSearch'
 import { readEmojiChoice, withRecentEmoji } from './emojiChoice'
@@ -42,7 +48,7 @@ const built = () =>
     [JSON.parse(github), JSON.parse(cldr)],
     JSON.parse(twemojiIcons),
     JSON.parse(twemojiChars),
-  ) as { index: EmojiIndexFile; drawable: string[] }
+  ) as { index: EmojiIndexFile; drawable: string[]; groupOrders: number[] }
 
 describe('the emoji set', () => {
   it('is the version the board looks for', () => {
@@ -129,6 +135,23 @@ describe('loading emoji', () => {
   })
 })
 
+describe('emoji names in other languages', () => {
+  it('names every offered emoji and group in German, in the order of the index', () => {
+    const { index, groupOrders } = built()
+    const names = emojiNames(
+      index,
+      groupOrders,
+      JSON.parse(germanData),
+      JSON.parse(germanMessages),
+    ) as { groups: string[]; emoji: [string, string[]][] }
+    expect(names.emoji).toHaveLength(index.emoji.length)
+    expect(names.emoji.filter(([name]) => name === '')).toEqual([])
+    expect(names.groups).toContain('Flaggen')
+    const rocket = index.emoji.findIndex(([emoji]) => emoji === '🚀')
+    expect(names.emoji[rocket][0]).toBe('Rakete')
+  })
+})
+
 describe('searching emoji', () => {
   const index = emojiIndexFrom({
     groups: ['Smileys & Emotion', 'People & Body'],
@@ -158,6 +181,50 @@ describe('searching emoji', () => {
     expect(found(':+1')).toEqual(['👍'])
     expect(found(':tad')).toEqual(['🎉'])
     expect(found('thumbsup')).toEqual(['👍'])
+  })
+
+  const named = withNames(index, {
+    de: {
+      groups: ['Smileys & Emotionen', 'Menschen & Körper'],
+      emoji: [
+        ['feiernder Smiley', ['Feier', 'Party']],
+        ['grinsendes Gesicht', ['fröhlich']],
+        ['Daumen hoch', ['gut', 'ja']],
+        ['Konfettibombe', ['Feier', 'Party']],
+      ],
+    },
+    fr: {
+      groups: ['Smileys et émotions', 'Personnes et corps'],
+      emoji: [
+        ['visage festif', ['fête']],
+        ['visage souriant', ['content']],
+        ['pouce vers le haut', ['oui']],
+        ['cotillons', ['fête']],
+      ],
+    },
+  })
+  const foundIn = (query: string) =>
+    searchEmoji(named, query).map((entry) => entry.emoji)
+
+  it('finds emoji by names and keywords of every language', () => {
+    expect(foundIn('daumen')).toEqual(['👍'])
+    expect(foundIn('pouce')).toEqual(['👍'])
+    expect(foundIn('feier')).toEqual(['🥳', '🎉'])
+    expect(foundIn('party')).toEqual(['🥳', '🎉'])
+    expect(foundIn('grinning')).toEqual(['😀'])
+  })
+
+  it('ignores accents and case', () => {
+    expect(foundIn('FROHLICH')).toEqual(['😀'])
+    expect(foundIn('fete')).toEqual(['🥳', '🎉'])
+    expect(foundIn('fête')).toEqual(['🥳', '🎉'])
+  })
+
+  it('names emoji and groups in a language, English where it has none', () => {
+    expect(emojiLabel(named.byEmoji.get('👍')!, 'de')).toBe('Daumen hoch')
+    expect(emojiLabel(named.byEmoji.get('👍')!, 'it')).toBe('thumbs up')
+    expect(groupName(named, 1, 'fr')).toBe('Personnes et corps')
+    expect(groupName(index, 1, 'fr')).toBe('People & Body')
   })
 
   it('puts on a skin tone only where the emoji has one', () => {

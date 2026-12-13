@@ -3,6 +3,9 @@
  * apart so that the unit tests can check it against the installed packages.
  */
 
+/** The languages of the app besides English, whose emoji names `names.json` holds. */
+export const NAME_LANGUAGES = ['de', 'fr', 'es', 'it', 'nl', 'pl', 'pt']
+
 /** The group of emoji that only build others: skin-tone swatches, hair. */
 const COMPONENT_GROUP = 2
 
@@ -124,7 +127,32 @@ export function emojiIndex(data, messages, shortcodes, twemoji, chars) {
     }
     emoji.push(row)
   }
-  return { index: { groups, emoji }, drawable }
+  return {
+    index: { groups, emoji },
+    drawable,
+    groupOrders: [...groupAt.keys()],
+  }
+}
+
+/**
+ * The names of the offered emoji in another language: the group names, and
+ * per emoji of `index` its name and keywords, in the order of `index`. An
+ * emoji the language does not name gets an empty name.
+ */
+export function emojiNames(index, groupOrders, data, messages) {
+  const byEmoji = new Map(data.map((entry) => [entry.emoji, entry]))
+  return {
+    groups: groupOrders.map((order, at) => {
+      const message = messages.groups.find((g) => g.order === order)
+      return message === undefined
+        ? index.groups[at]
+        : capitalised(message.message)
+    }),
+    emoji: index.emoji.map(([value]) => {
+      const entry = byEmoji.get(value)
+      return [entry?.label ?? '', entry?.tags ?? []]
+    }),
+  }
 }
 
 function capitalised(text) {
