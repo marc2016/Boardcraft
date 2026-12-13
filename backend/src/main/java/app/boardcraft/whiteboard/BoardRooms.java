@@ -85,7 +85,7 @@ public class BoardRooms {
 
     /** What a guest may send; everything else is refused. Editing is checked as for members. */
     private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
-            "selection", "timer", "video", "todo", "ping");
+            "selection", "timer", "video", "todo", "ping", "chat", "unchat", "chat_more", "chat_unread");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -110,6 +110,8 @@ public class BoardRooms {
     private final ElementReactions reactions;
 
     private final ElementComments comments;
+
+    private final BoardChat chat;
 
     private final ElementParkings parkings;
 
@@ -141,8 +143,9 @@ public class BoardRooms {
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
             Clock clock, BoardImages images, BoardVideos videos, NoteInboxes inboxes, BoardcraftSettings settings,
-            InstanceSettings instanceSettings, ElementComments comments) {
+            InstanceSettings instanceSettings, ElementComments comments, BoardChat chat) {
         this.comments = comments;
+        this.chat = chat;
         this.guests = guests;
         this.inboxes = inboxes;
         this.settings = settings;
@@ -191,6 +194,9 @@ public class BoardRooms {
 
         /** When this connection sent its last live reactions, the oldest first. */
         private final ArrayDeque<Long> liveSentAt = new ArrayDeque<>();
+
+        /** When this connection sent its last chat messages, the oldest first. */
+        private final ArrayDeque<Long> chatSentAt = new ArrayDeque<>();
 
         private Connection(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId, String name,
                 Role role) {
@@ -426,6 +432,10 @@ public class BoardRooms {
                 case "react" -> react(room, connection, seq, message);
                 case "comment" -> comment(room, connection, seq, message);
                 case "uncomment" -> uncomment(room, connection, seq, message);
+                case "chat" -> chat(room, connection, seq, message);
+                case "unchat" -> unchat(room, connection, seq, message);
+                case "chat_more" -> chatMore(room, connection, seq, message);
+                case "chat_unread" -> chatUnread(room, connection, seq, message);
                 case "park" -> park(room, connection, seq, message);
                 case "unpark-all" -> unparkAll(room, connection, seq, message);
                 case "timer" -> timer(room, connection, seq, message);
@@ -769,6 +779,132 @@ public class BoardRooms {
             sendToAll(room, comments(connection.id, seq, List.of(comment.elementId()),
                     this.comments.on(room.boardId, comment.elementId())));
         }
+    }
+
+    /** At most this many chat messages per connection within {@link #CHAT_WINDOW}. */
+    static final int CHAT_LIMIT = 10;
+
+    static final Duration CHAT_WINDOW = Duration.ofSeconds(10);
+
+    /**
+     * Writes a message in the chat of the board (#241). Everybody on the board may
+     * do this, viewers and guests too. A message whose id is stored already is not
+     * added again: the sender gets it back, nobody else.
+     */
+    private void chat(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID id = uuid(message.get("id"));
+        String text = string(message.get("text")).strip();
+        if (id == null || text.isEmpty() || text.length() > BoardChat.MAX_LENGTH) {
+            throw new Refused("invalid_chat");
+        }
+        long now = this.clock.millis();
+        synchronized (connection.chatSentAt) {
+            while (!connection.chatSentAt.isEmpty()
+                    && connection.chatSentAt.peekFirst() <= now - CHAT_WINDOW.toMillis()) {
+                connection.chatSentAt.pollFirst();
+            }
+            if (connection.chatSentAt.size() >= CHAT_LIMIT) {
+                throw new Refused("chat_too_fast");
+            }
+            connection.chatSentAt.addLast(now);
+        }
+        synchronized (room) {
+            boolean added = this.chat.add(room.boardId, id, connection.accountId, connection.guestId,
+                    connection.guestName(), text);
+            BoardChat.Message stored = this.chat.find(room.boardId, id).orElse(null);
+            ObjectNode answer = message("chat").put("by", connection.id);
+            if (seq != null) {
+                answer.put("seq", seq);
+            }
+            ArrayNode list = answer.putArray("messages");
+            if (stored != null) {
+                putChatMessage(list.addObject(), stored);
+            }
+            if (added) {
+                sendToAll(room, answer);
+            }
+            else {
+                send(connection, answer);
+            }
+        }
+    }
+
+    /**
+     * Deletes a chat message: one's own, or any as the board's owner. Deleting
+     * one that is gone changes nothing.
+     */
+    private void unchat(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID id = uuid(message.get("id"));
+        if (id == null) {
+            throw new Refused("invalid_chat");
+        }
+        synchronized (room) {
+            ObjectNode answer = message("unchatted").put("by", connection.id).put("id", id.toString());
+            if (seq != null) {
+                answer.put("seq", seq);
+            }
+            BoardChat.Message stored = this.chat.find(room.boardId, id).orElse(null);
+            if (stored == null) {
+                send(connection, answer);
+                return;
+            }
+            if (!stored.by(connection.person()) && connection.role != Role.OWNER) {
+                throw new Refused("forbidden");
+            }
+            this.chat.delete(room.boardId, id);
+            sendToAll(room, answer);
+        }
+    }
+
+    /** A page of the chat for the sender: the newest messages, or those before a given one. */
+    private void chatMore(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID before = null;
+        JsonNode given = message.get("before");
+        if (given != null && !given.isNull()) {
+            before = uuid(given);
+            if (before == null) {
+                throw new Refused("invalid_chat");
+            }
+        }
+        BoardChat.Page page = this.chat.before(room.boardId, before);
+        ObjectNode answer = message("chat_page");
+        if (seq != null) {
+            answer.put("seq", seq);
+        }
+        if (before != null) {
+            answer.put("before", before.toString());
+        }
+        else {
+            answer.putNull("before");
+        }
+        answer.put("more", page.more());
+        ArrayNode list = answer.putArray("messages");
+        page.messages().forEach((stored) -> putChatMessage(list.addObject(), stored));
+        send(connection, answer);
+    }
+
+    /** How many messages others wrote after a time the sender gives, in the server's milliseconds. */
+    private void chatUnread(Room room, Connection connection, Long seq, JsonNode message) {
+        JsonNode after = message.get("after");
+        if (after == null || !after.isIntegralNumber()) {
+            throw new Refused("invalid_chat");
+        }
+        int count = this.chat.unread(room.boardId, connection.person(), Instant.ofEpochMilli(after.longValue()));
+        ObjectNode answer = message("chat_unread").put("count", count);
+        if (seq != null) {
+            answer.put("seq", seq);
+        }
+        send(connection, answer);
+    }
+
+    private static ObjectNode putChatMessage(ObjectNode node, BoardChat.Message message) {
+        UUID writer = message.accountId() != null ? message.accountId() : message.guestId();
+        return node.put("id", message.id().toString())
+            .put("writer", writer == null ? null : writer.toString())
+            .put("name", message.name())
+            .put("guest", message.guest())
+            .put("text", message.text())
+            .put("at", message.createdAt().toEpochMilli());
     }
 
     /**

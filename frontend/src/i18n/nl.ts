@@ -1616,6 +1616,37 @@ export const messages: Messages = {
         plural('nl', n, { one: '1 seconde', other: '# seconden' }),
     },
   },
+  chat: {
+    button: 'Chat',
+    close: 'Chat sluiten',
+    title: 'Chat',
+    none: 'Nog geen berichten. Zeg hallo!',
+    you: 'Jij',
+    write: 'Bericht schrijven',
+    placeholder: 'Schrijf een bericht…',
+    send: 'Versturen',
+    hint: 'Enter verstuurt, Shift+Enter maakt een nieuwe regel.',
+    delete: 'Bericht verwijderen',
+    deleteBy: (name) => `Bericht van ${name} verwijderen`,
+    newMessages: 'Nieuwe berichten',
+    older: 'Oudere berichten laden…',
+    log: 'Chatberichten',
+    unread: (count) =>
+      plural('nl', count, {
+        one: 'Chat, # nieuw bericht',
+        other: 'Chat, # nieuwe berichten',
+      }),
+    arrived: (name) => `Nieuw chatbericht van ${name}`,
+    offline: 'De chat werkt weer zodra de verbinding terug is.',
+    failed: 'Het bericht kon niet worden verstuurd.',
+    refusals: {
+      chat_too_fast:
+        'Je schrijft snel. Wacht even en verstuur het dan opnieuw.',
+      forbidden:
+        'Alleen de schrijver en de eigenaar van het bord kunnen een bericht verwijderen.',
+      invalid_chat: 'Een bericht heeft 1 tot 1000 tekens.',
+    },
+  },
   live: {
     button: 'Reactie sturen',
     row: 'Reacties voor iedereen op het bord',
