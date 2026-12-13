@@ -221,6 +221,9 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
       : null
   return (
     <>
+      {/* First, so that it is in sight without scrolling a long menu on a small screen. */}
+      <HighlightItem />
+      <DropdownMenuSeparator />
       {line !== null && (
         <>
           <Item
@@ -385,7 +388,6 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
         </>
       )}
       <DropdownMenuSeparator />
-      <HighlightItem />
       <Item
         icon={locked ? mdiLockOpenVariant : mdiLock}
         keys={apple ? '⇧⌘L' : 'Ctrl+Shift+L'}

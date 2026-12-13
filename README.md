@@ -15,6 +15,8 @@
   &nbsp;·&nbsp;
   <a href="https://marc2016.github.io/Boardcraft/">Website</a>
   &nbsp;·&nbsp;
+  <a href="https://marc2016.github.io/Boardcraft/#film">Film (3 min)</a>
+  &nbsp;·&nbsp;
   <a href="#try-it">Try it</a>
   &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a>
