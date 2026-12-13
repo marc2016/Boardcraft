@@ -460,8 +460,35 @@ export function disconnectOidc() {
 
 // ---- Administration ---------------------------------------------------------------
 
-export function fetchAccounts(signal?: AbortSignal) {
-  return request<AccountRow[]>('GET', '/api/admin/accounts', { signal })
+/** One page of the accounts that match, how many match and how many there are at all. */
+export interface AccountPage {
+  accounts: AccountRow[]
+  total: number
+  all: number
+}
+
+/** What the account list asks the server for. */
+export interface AccountQuery {
+  query?: string
+  filter?: string
+  order?: string
+  offset?: number
+  limit?: number
+}
+
+export function fetchAccounts(search: AccountQuery = {}, signal?: AbortSignal) {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries(search)) {
+    if (value !== undefined && value !== '') {
+      params.set(key, String(value))
+    }
+  }
+  const query = params.toString()
+  return request<AccountPage>(
+    'GET',
+    `/api/admin/accounts${query === '' ? '' : `?${query}`}`,
+    { signal },
+  )
 }
 
 /** A board an account owns, as its page in the administration shows it: name and counts only. */

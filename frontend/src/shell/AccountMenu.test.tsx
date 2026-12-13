@@ -27,7 +27,7 @@ describe('navigation entries', () => {
 
   it('has an "Administration" entry for an administrator', async () => {
     server.signedIn(GRACE)
-    server.on('GET', '/api/admin/accounts', [])
+    server.on('GET', '/api/admin/accounts', { accounts: [], total: 0, all: 0 })
     server.on('GET', '/api/admin/settings', { registrationOpen: true })
 
     await renderAppAt('/')
@@ -87,7 +87,7 @@ describe('account in the sidebar', () => {
   })
 
   it('does not lead the next person to the page that was left', async () => {
-    server.on('GET', '/api/admin/accounts', [])
+    server.on('GET', '/api/admin/accounts', { accounts: [], total: 0, all: 0 })
     server.on('GET', '/api/admin/settings', { registrationOpen: true })
     server.on('POST', '/api/auth/sign-in', () => {
       server.signedIn(GRACE)

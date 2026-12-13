@@ -257,8 +257,8 @@ test.describe('administration entry', () => {
     test.use({ account: 'administrator' })
 
     test('is listed and leads to the administration page', async ({ page }) => {
-      await page.route('**/api/admin/accounts', (route) =>
-        route.fulfill({ json: [] }),
+      await page.route('**/api/admin/accounts?*', (route) =>
+        route.fulfill({ json: { accounts: [], total: 0, all: 0 } }),
       )
       await page.route('**/api/admin/settings', (route) =>
         route.fulfill({ json: { registrationOpen: true } }),

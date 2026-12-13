@@ -31,7 +31,7 @@ class AccountAdministrationTests extends IntegrationTest {
         Browser.Response wrong = signIn(browser(), "grace@example.com", "not the password");
         assertThat(wrong.status()).isEqualTo(401);
         assertThat(wrong.code()).isEqualTo("invalid_credentials");
-        assertThat(admin.get("/api/admin/accounts").<List<Boolean>>read("$[*].disabled")).containsExactly(false, true);
+        assertThat(admin.get("/api/admin/accounts").<List<Boolean>>read("$.accounts[*].disabled")).containsExactly(false, true);
 
         Browser.Response enabled = admin.put(path + "/disabled", Map.of("disabled", false));
 
@@ -48,7 +48,7 @@ class AccountAdministrationTests extends IntegrationTest {
         Browser gracesPhone = browser();
         assertThat(signIn(gracesPhone, "grace@example.com", PASSWORD).status()).isEqualTo(200);
         String path = "/api/admin/accounts/" + idOf("grace@example.com");
-        assertThat(admin.get("/api/admin/accounts").<List<Integer>>read("$[?(@.email == 'grace@example.com')].sessions"))
+        assertThat(admin.get("/api/admin/accounts").<List<Integer>>read("$.accounts[?(@.email == 'grace@example.com')].sessions"))
             .containsExactly(2);
 
         Browser.Response answer = admin.post(path + "/sign-out", null);
@@ -79,7 +79,7 @@ class AccountAdministrationTests extends IntegrationTest {
         this.jdbc.sql("UPDATE accounts SET disabled_at = now() WHERE email = 'grace@example.com'").update();
 
         assertThat(signedInEmail(grace)).isNull();
-        assertThat(admin.get("/api/admin/accounts").<List<Boolean>>read("$[*].disabled")).containsExactly(false, true);
+        assertThat(admin.get("/api/admin/accounts").<List<Boolean>>read("$.accounts[*].disabled")).containsExactly(false, true);
     }
 
     @Test
@@ -151,7 +151,7 @@ class AccountAdministrationTests extends IntegrationTest {
         }
 
         assertThat(signedInEmail(admin)).isEqualTo("admin@example.com");
-        assertThat(admin.get("/api/admin/accounts").<List<Boolean>>read("$[*].admin")).containsExactly(true);
+        assertThat(admin.get("/api/admin/accounts").<List<Boolean>>read("$.accounts[*].admin")).containsExactly(true);
     }
 
     @Test
@@ -182,7 +182,7 @@ class AccountAdministrationTests extends IntegrationTest {
 
         assertThat(admin.delete("/api/admin/accounts/" + idOf("grace@example.com")).status()).isEqualTo(204);
 
-        assertThat(admin.get("/api/admin/accounts").<List<String>>read("$[*].email"))
+        assertThat(admin.get("/api/admin/accounts").<List<String>>read("$.accounts[*].email"))
             .containsExactly("admin@example.com");
         assertThat(signedInEmail(grace)).isNull();
         assertThat(signIn(browser(), "grace@example.com", PASSWORD).code()).isEqualTo("invalid_credentials");
@@ -197,7 +197,7 @@ class AccountAdministrationTests extends IntegrationTest {
         Browser grace = signedIn("grace@example.com");
         String board = createBoard(grace, "Planning");
         String path = "/api/admin/accounts/" + idOf("grace@example.com");
-        assertThat(admin.get("/api/admin/accounts").<List<Integer>>read("$[*].ownedBoards")).containsExactly(0, 1);
+        assertThat(admin.get("/api/admin/accounts").<List<Integer>>read("$.accounts[*].ownedBoards")).containsExactly(0, 1);
 
         Browser.Response refused = admin.delete(path);
 
