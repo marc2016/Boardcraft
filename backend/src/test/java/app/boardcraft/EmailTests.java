@@ -414,6 +414,24 @@ class EmailTests extends IntegrationTest {
         return browser;
     }
 
+    @Test
+    void anAccountAnAdministratorCreatedGetsTheLinkByEmailAndUsingItConfirmsTheAddress() throws Exception {
+        Browser admin = confirmedAccount("admin@example.com");
+
+        Browser.Response created = admin.post("/api/admin/accounts",
+                Map.of("email", "grace@example.com", "name", "Grace Hopper"));
+
+        assertThat(created.status()).isEqualTo(201);
+        assertThat(created.<Boolean>read("$.emailed")).isTrue();
+        assertThat(created.<Object>read("$.link")).isNull();
+        MimeMessage message = onlyMessageTo("grace@example.com");
+        assertThat(message.getSubject()).contains("Name of admin@example.com");
+        assertThat(linkIn(message)).startsWith(PUBLIC_ADDRESS + "/reset-password?welcome=1&token=");
+        browser().post("/api/auth/password-reset/confirm",
+                Map.of("token", tokenIn(message), "password", "chosen by grace"));
+        assertThat(signIn(browser(), "grace@example.com", "chosen by grace").status()).isEqualTo(200);
+    }
+
     private Browser.Response confirm(String token) {
         return browser().post("/api/auth/email-confirmation/confirm", Map.of("token", token));
     }

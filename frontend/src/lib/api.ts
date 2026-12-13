@@ -538,6 +538,7 @@ export interface AdminLogEntry {
     | 'deleted'
     | 'settings'
     | 'signed_out'
+    | 'created'
     | 'edited'
     | 'passkey_removed'
     | 'oidc_disconnected'
@@ -553,6 +554,20 @@ export function fetchAdminLog(before?: number, signal?: AbortSignal) {
     `/api/admin/log?limit=50${before === undefined ? '' : `&before=${before}`}`,
     { signal },
   )
+}
+
+/** A new account; the link to choose a password only when it was not emailed. */
+export interface CreatedAccount {
+  account: AccountRow
+  emailed: boolean
+  link: ResetLink | null
+}
+
+/** Creates an account for somebody and invites them, also while registration is closed. */
+export function createAccount(email: string, name: string, language: string) {
+  return request<CreatedAccount>('POST', '/api/admin/accounts', {
+    body: { email, name, language },
+  })
 }
 
 export function createPasswordResetLink(accountId: string) {

@@ -1,5 +1,10 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
-import { mdiCheck, mdiContentCopy, mdiDotsHorizontal } from '@mdi/js'
+import {
+  mdiAccountPlusOutline,
+  mdiCheck,
+  mdiContentCopy,
+  mdiDotsHorizontal,
+} from '@mdi/js'
 
 import { useAccount, useAuth } from '@/auth/AuthContext'
 import { Icon } from '@/components/Icon'
@@ -51,6 +56,7 @@ import {
 } from './accountSearch'
 import { signInWays } from './accountWays'
 import { AccountLink, Badge } from './adminParts'
+import { AddAccountDialog } from './AddAccountDialog'
 import { AdminLogSection } from './AdminLogSection'
 import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
@@ -414,6 +420,7 @@ function AccountsSection() {
   const [deleting, setDeleting] = useState<AccountRow[] | null>(null)
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [editing, setEditing] = useState<AccountRow | null>(null)
+  const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<AccountFilter>('all')
   const [order, setOrder] = useState<AccountOrder>('name')
@@ -573,6 +580,12 @@ function AccountsSection() {
       description={t.admin.accounts.description}
     >
       {error && <Alert variant="destructive">{error}</Alert>}
+      <div className="flex justify-end">
+        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+          <Icon path={mdiAccountPlusOutline} />
+          {t.admin.create.button}
+        </Button>
+      </div>
       {page !== null && (
         <div
           role="search"
@@ -880,6 +893,9 @@ function AccountsSection() {
             </Button>
           </span>
         </nav>
+      )}
+      {adding && (
+        <AddAccountDialog onCreated={load} onClose={() => setAdding(false)} />
       )}
       <ResetLinkDialog account={resetFor} onClose={() => setResetFor(null)} />
       {editing && (
@@ -1190,7 +1206,6 @@ function ResetLinkDialog({
   )
 }
 
-/** Whether an element is narrower than a width, as it is now; false until it has been measured. */
 /** The value once it has stayed the same for a while. */
 function useDebounced<T>(value: T, delay: number): T {
   const [settled, setSettled] = useState(value)
@@ -1201,6 +1216,7 @@ function useDebounced<T>(value: T, delay: number): T {
   return settled
 }
 
+/** Whether an element is narrower than a width, as it is now; false until it has been measured. */
 function useNarrowerThan(
   element: RefObject<HTMLElement | null>,
   width: number,

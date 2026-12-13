@@ -101,6 +101,7 @@ export const messages: Messages = {
       'Met een passkey log je in met je vingerafdruk, je gezicht of de pincode van je apparaat in plaats van je wachtwoord. Dit kan ook later in de instellingen.',
     setUpPasskey: 'Passkey instellen',
     notNow: 'Niet nu',
+    chooseFirstPassword: 'Kies je wachtwoord',
   },
   passkeyName: {
     iPhone: 'iPhone of iPad',
@@ -647,6 +648,8 @@ export const messages: Messages = {
       noteSize: (size) =>
         `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
       changed: (key) => `heeft ${key} gewijzigd`,
+      created: (target: string) => `heeft ${target} aangemaakt`,
+      invited: (target: string) => `heeft ${target} aangemaakt en uitgenodigd`,
     },
     account: {
       data: 'Account',
@@ -690,6 +693,19 @@ export const messages: Messages = {
           other: 'Deze accounts hebben # borden. Wat gebeurt ermee?',
         }),
       deleteButton: (count: number) => `${count} accounts verwijderen`,
+    },
+    create: {
+      button: 'Account toevoegen…',
+      title: 'Een account toevoegen',
+      explained:
+        'Werkt ook als registratie gesloten is. De persoon kiest een wachtwoord via een link die 7 dagen werkt: per e-mail als deze instantie e-mail kan sturen, anders hier getoond zodat jij hem doorgeeft.',
+      language: 'Taal van de uitnodiging',
+      submit: 'Account aanmaken',
+      emailed: (name: string, email: string) =>
+        `${name} krijgt een e-mail op ${email} met een link om een wachtwoord te kiezen.`,
+      passOn: (name: string, until: string) =>
+        `Geef deze link door aan ${name}. Hij werkt één keer, tot ${until}, en wordt niet opnieuw getoond.`,
+      link: 'Link om een wachtwoord te kiezen',
     },
   },
   trash: {

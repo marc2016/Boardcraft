@@ -99,6 +99,7 @@ export const en = {
       "With a passkey you sign in with your fingerprint, your face or your device's PIN instead of the password. You can also do this later in the settings.",
     setUpPasskey: 'Set up a passkey',
     notNow: 'Not now',
+    chooseFirstPassword: 'Choose your password',
   },
   passkeyName: {
     iPhone: 'iPhone or iPad',
@@ -649,6 +650,8 @@ export const en = {
         on ? 'switched assistants on' : 'switched assistants off',
       noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
       changed: (key: string) => `changed ${key}`,
+      created: (target: string) => `created ${target}`,
+      invited: (target: string) => `created ${target} and sent an invitation`,
     },
     account: {
       data: 'Account',
@@ -692,6 +695,19 @@ export const en = {
           other: 'These accounts own # boards. What happens to them?',
         }),
       deleteButton: (count: number) => `Delete ${count} accounts`,
+    },
+    create: {
+      button: 'Add account…',
+      title: 'Add an account',
+      explained:
+        'Works while registration is closed, too. The person chooses a password through a link that works for 7 days: sent by email when this instance can send email, otherwise shown here for you to pass on.',
+      language: 'Language of the invitation',
+      submit: 'Create account',
+      emailed: (name: string, email: string) =>
+        `${name} gets an email at ${email} with a link to choose a password.`,
+      passOn: (name: string, until: string) =>
+        `Pass this link on to ${name}. It works once, until ${until}, and is not shown again.`,
+      link: 'Link to choose a password',
     },
   },
   trash: {

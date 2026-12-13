@@ -101,6 +101,7 @@ export const messages: Messages = {
       'Con una passkey accedi con l’impronta, il volto o il PIN del tuo dispositivo invece della password. Puoi farlo anche più tardi nelle impostazioni.',
     setUpPasskey: 'Configura una passkey',
     notNow: 'Non ora',
+    chooseFirstPassword: 'Scegli la tua password',
   },
   passkeyName: {
     iPhone: 'iPhone o iPad',
@@ -654,6 +655,8 @@ export const messages: Messages = {
       noteSize: (size) =>
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
       changed: (key) => `ha cambiato ${key}`,
+      created: (target: string) => `ha creato ${target}`,
+      invited: (target: string) => `ha creato ${target} e inviato un invito`,
     },
     account: {
       data: 'Account',
@@ -697,6 +700,19 @@ export const messages: Messages = {
           other: 'Questi account possiedono # lavagne. Cosa succede?',
         }),
       deleteButton: (count: number) => `Elimina ${count} account`,
+    },
+    create: {
+      button: 'Aggiungi account…',
+      title: 'Aggiungi un account',
+      explained:
+        'Funziona anche con la registrazione chiusa. La persona sceglie una password tramite un link valido 7 giorni: inviato per e-mail se questa istanza può inviarne, altrimenti mostrato qui perché tu lo inoltri.',
+      language: 'Lingua dell’invito',
+      submit: 'Crea account',
+      emailed: (name: string, email: string) =>
+        `${name} riceve un’e-mail a ${email} con un link per scegliere una password.`,
+      passOn: (name: string, until: string) =>
+        `Inoltra questo link a ${name}. Funziona una volta, fino al ${until}, e non verrà mostrato di nuovo.`,
+      link: 'Link per scegliere una password',
     },
   },
   trash: {

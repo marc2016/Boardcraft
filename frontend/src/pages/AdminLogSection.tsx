@@ -27,6 +27,10 @@ function describeAction(t: Messages, entry: AdminLogEntry): string {
       return log.removedAdmin(target)
     case 'signed_out':
       return log.signedOut(target)
+    case 'created':
+      return entry.details.emailed === true
+        ? log.invited(target)
+        : log.created(target)
     case 'edited': {
       const parts: string[] = []
       if (typeof entry.details.name === 'string') {
