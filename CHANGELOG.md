@@ -50,6 +50,7 @@ Boardcraft in eight languages.
 - A board can have several owners with equal rights.
 - Export a board as PDF, or as a Boardcraft file that can be imported again.
 - The time machine keeps the history of a board and plays it back.
+- Picking several elements in Safari no longer marks the text of the whole page.
 - Every board has a chat: the chat button next to the people opens a panel from
   the right edge (on phones it covers the board), and everybody on the board,
   viewers and guests too, writes to each other there. Messages are kept with the
