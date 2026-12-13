@@ -645,7 +645,7 @@
   }
 }
 
-/* Live reactions rise along the right edge and fade out; with reduced motion they only fade. */
+/* Live reactions rise through the middle of the screen and fade out; with reduced motion they only fade. */
 @keyframes live-rise {
   0% {
     opacity: 0;
