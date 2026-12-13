@@ -6,12 +6,18 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+## [0.2.0]
+
+Everything since the first release, among it the MCP server for AI assistants and
+Boardcraft in eight languages.
+
 ### Languages
 
 - Boardcraft speaks English, German, French, Spanish, Italian, Dutch, Polish and
   Portuguese, everywhere including the board, the guest page and the emails. The
   language is chosen in _Settings_ and kept with the account; without a choice
   the browser's language decides. Every language addresses people informally.
+- The emoji and icon search understands words in every one of these languages.
 
 ### Boards
 
@@ -23,6 +29,28 @@ is made is described in the [README](README.md#releasing).
 - An eraser (key `E`) rubs out the parts of pen strokes it passes over and leaves
   the rest as strokes of their own; one drag is one step for undo. The eraser end
   of a stylus erases too, where the browser reports it.
+- Drawing with a stylus such as the Apple Pencil follows its pressure, ignores the
+  palm, and lets a finger move the view.
+- Sticky notes stack on each other, note pads tear off new sticky notes, and
+  tables sort sticky notes into rows and columns. Sticky notes and the note pad
+  have a new look that matches the board.
+- Comments on elements, with a badge that counts them.
+- Editors upload their own MP4 and WebM videos besides YouTube and Vimeo; guests
+  can play them too. SVG images are allowed.
+- Mind map topics can carry an emoji or an icon, for example for pro and contra.
+- A minimap, and a button next to it (Shift+1) that shows the whole board.
+- Follow another person's view by their picture in the people island.
+- "Show to everyone" highlights an element, and everybody else can jump to it.
+- Live reactions: six emoji that rise through the middle of everybody's screen.
+- Typing `:` and a name places an emoji; arrows can be drawn with the keyboard.
+- Copy and paste elements between boards. Two people typing in the same text at
+  once no longer overwrite each other.
+- The toolbar shows the tools each person chooses, folds into two rows or columns,
+  and can be placed anywhere on the screen.
+- A board can have several owners with equal rights.
+- Export a board as PDF, or as a Boardcraft file that can be imported again.
+- The time machine keeps the history of a board and plays it back.
+- Picking several elements in Safari no longer marks the text of the whole page.
 - Every board has a chat: the chat button next to the people opens a panel from
   the right edge (on phones it covers the board), and everybody on the board,
   viewers and guests too, writes to each other there. Messages are kept with the
@@ -31,12 +59,25 @@ is made is described in the [README](README.md#releasing).
   menu of an avatar ("Bring Anna to me", "Bring everyone to me"). Whoever is
   brought follows that view and can go back to where they were.
 
+### Working together
+
+- Guests join a board through a link without an account, under a name of their
+  choice, once an administrator switches guest links on; owners hand out and
+  revoke them.
+- People added to a board, or to a shared folder, get an email; registered people
+  are suggested while typing.
+
 ### Around the boards
 
+- Folders inside folders, boards dragged into folders, and shared folders with
+  members, invite links and editors who organise them. The overview shows folders
+  together with their boards.
 - The overview loads boards 48 at a time with "Show more boards", and searches on
   the server, so that accounts with thousands of boards open quickly. Folder tiles
   count their boards on the server. `GET /api/boards?view=…` answers a page,
   `GET /api/folders` the folders; `GET /api/boards` without `view` is unchanged.
+- A dark colour scheme, and the pages beside the board lie on one pane.
+- A profile picture, cropped when it is chosen, and deleting one's own account.
 
 ### Assistants
 
@@ -46,11 +87,20 @@ is made is described in the [README](README.md#releasing).
   personal access token; _Settings → Assistants_ lists and ends them, and
   administrators can switch assistants off.
 
+### Administration
+
+- A page per account, where administrators edit it, sign it out everywhere, or
+  act on several accounts at once; the account list is paged and searched on the
+  server.
+- Administrators create accounts and invite the people by email.
+- A log of what administrators did.
+
 ### Running it
 
 - `backup.sh` writes the database and the uploaded images into one archive while
   Boardcraft runs, also from a timer; `restore.sh` puts such a backup back, on the
   same or a new server. The setup and `update.sh` put both next to `update.sh`.
+- Browser tests run in Chromium, Firefox and WebKit, and against the real server.
 
 ## [0.1.0]
 
