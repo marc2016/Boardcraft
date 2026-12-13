@@ -18,6 +18,7 @@ import type { Role } from '@/lib/api'
 import type { Point } from './geometry'
 import type { InboxDuration } from './inbox'
 import { COMMENT_REFUSALS, type BoardComment } from './comments'
+import { mergeTexts } from './textMerge'
 import {
   isReaction,
   newId,
@@ -214,6 +215,12 @@ export function boardSocketUrl(boardId: string): string {
   return `${scheme}://${window.location.host}/ws/boards/${boardId}`
 }
 
+/** The text of an element's data, for the elements that have one. */
+function textOf(data: unknown): string | undefined {
+  const text = (data as { text?: unknown } | undefined)?.text
+  return typeof text === 'string' ? text : undefined
+}
+
 function fromWire(wire: WireElement): BoardElement {
   return {
     id: wire.id,
@@ -239,6 +246,12 @@ export class BoardSync implements ChangeListener {
   private pendingPark: (OwnParking & { count: number }) | null = null
   /** Text typed into entries of lists and not sent yet, by list and entry. */
   private typed = new Map<string, { element: string; op: TodoOp }>()
+  /**
+   * The text of each element with text as the server last had it: what one's
+   * own typing started from, so that text somebody else typed meanwhile can be
+   * merged into it instead of being overwritten.
+   */
+  private serverTexts = new Map<string, string>()
   private typedTimer: ReturnType<typeof setTimeout> | undefined
   /** Elements changed here and not sent yet; the value says whether to restore. */
   private dirty = new Map<string, boolean>()
@@ -821,7 +834,33 @@ export class BoardSync implements ChangeListener {
         store.setRole(message.role)
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(message.you, message.people)
+        // Text typed here while the line was down is merged with what others typed meanwhile.
+        const merged = new Map<string, string>()
+        for (const wire of message.elements) {
+          const text = textOf(wire.data)
+          const local = textOf(store.get(wire.id)?.data)
+          const base = this.serverTexts.get(wire.id)
+          if (
+            keep.has(wire.id) &&
+            text !== undefined &&
+            local !== undefined &&
+            base !== undefined &&
+            text !== base
+          ) {
+            merged.set(wire.id, mergeTexts(base, local, text))
+          }
+        }
+        this.serverTexts = new Map(
+          message.elements.flatMap((wire) => {
+            const text = textOf(wire.data)
+            return text === undefined ? [] : [[wire.id, text] as const]
+          }),
+        )
         store.reset(message.elements.map(fromWire), keep, deletedHere)
+        for (const [id, text] of merged) {
+          store.mergeText(id, text)
+          this.changed(id, false)
+        }
         store.resetComments(message.comments ?? [])
         store.resetReactions(
           (message.reactions ?? []).flatMap((reaction) =>
@@ -892,6 +931,30 @@ export class BoardSync implements ChangeListener {
         store.receive(() => {
           for (const element of message.elements) {
             const mine = this.isMine(element.id)
+            const text = element.deleted ? undefined : textOf(element.data)
+            const base = this.serverTexts.get(element.id)
+            if (text !== undefined) {
+              this.serverTexts.set(element.id, text)
+            }
+            // Somebody else typed into a text that is being typed here too: both are kept.
+            if (
+              mine &&
+              !own &&
+              text !== undefined &&
+              base !== undefined &&
+              text !== base
+            ) {
+              const local = textOf(store.get(element.id)?.data)
+              store.applyRemote(fromWire(element), mine)
+              if (local !== undefined) {
+                const merged = mergeTexts(base, local, text)
+                if (merged !== local) {
+                  store.mergeText(element.id, merged)
+                }
+                this.changed(element.id, false)
+              }
+              continue
+            }
             if (!element.deleted) {
               // The server's answer to one's own change of a list is how the list is,
               // with what others did meanwhile: taken even when its version is known.

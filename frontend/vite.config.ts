@@ -60,7 +60,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     // The end-to-end tests in e2e/ belong to Playwright, not to Vitest.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    exclude: [...configDefaults.exclude, 'e2e/**', 'e2e-real/**'],
     setupFiles: './src/test/setup.ts',
     restoreMocks: true,
     unstubGlobals: true,
