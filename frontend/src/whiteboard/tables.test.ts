@@ -10,7 +10,12 @@ import {
 } from './actions'
 import { setCarrying } from './ink'
 import { moved } from './geometry'
-import type { BoardElement, NoteElement, TableElement } from './model'
+import {
+  withColor,
+  type BoardElement,
+  type NoteElement,
+  type TableElement,
+} from './model'
 import { BoardStore } from './store'
 import {
   addColumn,
@@ -86,7 +91,13 @@ describe('placing a table', () => {
 
     const [placed] = store.all() as TableElement[]
     expect(placed.type).toBe('table')
-    expect(placed.data).toMatchObject({ x: 100, y: 200, rows: [] })
+    expect(placed.data).toMatchObject({
+      x: 100,
+      y: 200,
+      rows: [],
+      color: 'blue',
+    })
+    expect(withColor(placed, 'green').data).toMatchObject({ color: 'green' })
     expect(placed.data.columns.map((column) => column.name)).toEqual([
       'Column 1',
       'Column 2',

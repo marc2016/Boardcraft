@@ -133,6 +133,7 @@ test('the first row turns the columns into a grid, and Enter and Tab go through 
         h: 224,
         columns: [column('c1', 'Now'), column('c2', 'Later')],
         rows: [],
+        color: 'blue',
       },
     },
     note('a', {

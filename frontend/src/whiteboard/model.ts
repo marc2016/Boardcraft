@@ -418,6 +418,8 @@ export interface TableData extends Lockable {
   h: number
   columns: TablePart[]
   rows: TablePart[]
+  /** Tints the table and marks its cells, as the colour of a parking lot does. */
+  color: ShapeColor
 }
 
 /** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
@@ -798,12 +800,10 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'parking' ||
         type === 'inbox' ||
         type === 'timer' ||
-        type === 'topic'
+        type === 'topic' ||
+        type === 'table'
       ? Object.keys(SHAPE_COLORS)
-      : type === 'image' ||
-          type === 'emoji' ||
-          type === 'video' ||
-          type === 'table'
+      : type === 'image' || type === 'emoji' || type === 'video'
         ? []
         : Object.keys(INK_COLORS)
 }
@@ -820,6 +820,8 @@ export const PARKING_COLOR: ShapeColor = 'green'
 export const INBOX_LABEL_MAX = 80
 export const INBOX_LABEL = 'Add your notes'
 export const INBOX_COLOR: ShapeColor = 'blue'
+/** The colour of a new table. */
+export const TABLE_COLOR: ShapeColor = 'blue'
 /** The longest name a guest signs a note with. */
 export const GUEST_NAME_MAX = 40
 

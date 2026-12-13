@@ -633,6 +633,7 @@ test('a note sorted into a table by one shows in the same cell for the other (#1
           { id: 'c2', name: 'Later' },
         ],
         rows: [],
+        color: 'blue',
       },
     },
     note('n', { x: -340, y: 120, w: 144, h: 144, text: 'Shared' }),

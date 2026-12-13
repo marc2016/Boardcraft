@@ -23,6 +23,7 @@ import {
   hasText,
   isLabelled,
   shapeTextColor,
+  shapeBackground,
   LINE_LABEL_MAX,
   type LabelledElement,
   type TableElement,
@@ -399,7 +400,9 @@ function TablePartField({
         fontSize: TABLE_NAME_SIZE * zoom,
         fontWeight: 600,
         color: TEXT_COLOR,
-        background: part.kind === 'column' ? '#eef1f5' : '#f6f7f9',
+        background: `rgb(${shapeBackground(element.data.color, 20)
+          .map(Math.round)
+          .join(' ')})`,
       }}
     />
   )

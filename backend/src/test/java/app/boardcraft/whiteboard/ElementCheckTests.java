@@ -616,15 +616,16 @@ class ElementCheckTests {
         String column = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
         String row = "7f1c2a3e-1b2c-4d5e-8f90-123456789abc";
         ObjectNode data = check("table", "{'x':0,'y':0,'w':400,'h':300,'columns':[{'id':'" + column
-                + "','name':'To do','extra':1}],'rows':[{'id':'" + row + "','name':''}],'rotation':30}")
+                + "','name':'To do','extra':1}],'rows':[{'id':'" + row + "','name':''}],'rotation':30,'color':'green'}")
             .data();
         assertThat(data.get("columns").get(0).get("id").stringValue()).isEqualTo(column);
         assertThat(data.get("columns").get(0).get("name").stringValue()).isEqualTo("To do");
         assertThat(data.get("columns").get(0).has("extra")).isFalse();
         assertThat(data.get("rows").get(0).get("name").stringValue()).isEmpty();
+        assertThat(data.get("color").stringValue()).isEqualTo("green");
         assertThat(data.has("rotation")).isFalse();
         assertThat(check("table", "{'x':0,'y':0,'w':400,'h':300,'columns':[{'id':'" + column
-                + "','name':'A'}],'rows':[]}")
+                + "','name':'A'}],'rows':[],'color':'white'}")
             .data()
             .get("rows")
             .size()).isZero();
@@ -632,7 +633,7 @@ class ElementCheckTests {
 
     @Test
     void refusesTablesOutOfShape() {
-        String box = "'x':0,'y':0,'w':400,'h':300";
+        String box = "'x':0,'y':0,'w':400,'h':300,'color':'blue'";
         refused("table", "{" + box + ",'columns':[],'rows':[]}");
         refused("table", "{" + box + ",'columns':" + parts(21) + ",'rows':[]}");
         refused("table", "{" + box + ",'columns':" + parts(1) + ",'rows':" + parts(51) + "}");
@@ -644,6 +645,8 @@ class ElementCheckTests {
         refused("table", "{" + box + ",'columns':[{'id':'" + same + "','name':'A'},{'id':'" + same
                 + "','name':'B'}],'rows':[]}");
         refused("table", "{" + box + ",'columns':" + parts(1) + "}");
+        refused("table", "{'x':0,'y':0,'w':400,'h':300,'columns':" + parts(1) + ",'rows':[]}");
+        refused("table", "{'x':0,'y':0,'w':400,'h':300,'color':'mauve','columns':" + parts(1) + ",'rows':[]}");
         // 20 columns and 50 rows are fine.
         assertThat(check("table", "{" + box + ",'columns':" + parts(20) + ",'rows':" + parts(50) + "}").data()
             .get("rows")

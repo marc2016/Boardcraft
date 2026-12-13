@@ -23,6 +23,7 @@ test('a finger sorts a note into a cell and adds a row with a plus big enough fo
         h: 224,
         columns: [{ id: 'c1', name: 'Now' }],
         rows: [],
+        color: 'blue',
       },
     },
     note('a', { x: -72, y: 80, w: 144, h: 144, z: 2 }),

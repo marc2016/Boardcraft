@@ -66,6 +66,9 @@ import {
 import { STACK_EDGE, STACK_EDGES } from './stacks'
 import { stripHeight } from './pads'
 import {
+  COLUMN_WIDTH,
+  columnCounts,
+  countChipWidth,
   hasRows,
   ROW_NAME_WIDTH,
   TABLE_GAP,
@@ -1306,13 +1309,22 @@ function PadBody({ element }: { element: PadElement }) {
   )
 }
 
-const TABLE_RADIUS = 8
-const TABLE_LINE = 'rgb(17 24 39 / 0.16)'
+const TABLE_RADIUS = 12
+/** The app's blue, for the cells of a white table. */
+const TABLE_PRIMARY = '#2f5bea'
+
+/** The colour of a table's cells and counts: its colour, dark enough to stand out (3:1). */
+function tableAccent(table: TableElement): string {
+  const { color } = table.data
+  return color === 'white' ? TABLE_PRIMARY : ICON_COLORS[color]
+}
 
 /**
- * A table: a white sheet with the names of the columns in a grey strip at the
- * top and, if it has rows, their names in a strip at the left, and thin lines
- * between the cells. The notes in it are elements of their own, drawn above.
+ * A table, in the look of a parking lot: a card tinted in its colour with a
+ * soft shadow, the names of the columns along the top with the number of
+ * notes in each, the names of the rows at the left, and each cell a pale bay
+ * with a dashed edge in the table's colour. The notes are elements of their
+ * own, drawn above it.
  */
 function TableBody({
   element,
@@ -1323,10 +1335,14 @@ function TableBody({
   layout: TableLayout
   hideText: boolean
 }) {
-  const { x, y, columns, rows } = element.data
+  const { x, y, columns, rows, color } = element.data
   const { w, h } = layout
   const rowed = hasRows(element)
   const clip = `table-${element.id}`
+  const accent = tableAccent(element)
+  const background = shapeBackground(color, 20)
+  const inset = TABLE_GAP / 2
+  const counts = columnCounts(layout)
   return (
     <>
       <rect
@@ -1336,95 +1352,91 @@ function TableBody({
         width={w - 2}
         height={h}
         rx={TABLE_RADIUS}
-        fill="rgb(17 24 39 / 0.12)"
+        fill="rgb(17 24 39 / 0.14)"
       />
-      <clipPath id={clip}>
-        <rect x={x} y={y} width={w} height={h} rx={TABLE_RADIUS} />
-      </clipPath>
-      <g clipPath={`url(#${clip})`}>
-        <rect x={x} y={y} width={w} height={h} fill="#ffffff" />
-        <rect
-          data-slot="table-header"
-          x={x}
-          y={y}
-          width={w}
-          height={TABLE_HEADER}
-          fill="#eef1f5"
-        />
-        {rowed && (
-          <rect
-            data-slot="table-row-names"
-            x={x}
-            y={y + TABLE_HEADER}
-            width={ROW_NAME_WIDTH}
-            height={h - TABLE_HEADER}
-            fill="#f6f7f9"
-          />
-        )}
-        {layout.columns.slice(rowed ? 0 : 1).map((column) => (
-          <line
-            key={column.id}
-            x1={column.x}
-            y1={y}
-            x2={column.x}
-            y2={y + h}
-            stroke={TABLE_LINE}
-            strokeWidth={1}
-          />
-        ))}
-        {layout.rows.map((row, index) => (
-          <line
-            key={row.id ?? index}
-            x1={x}
-            y1={row.y}
-            x2={x + w}
-            y2={row.y}
-            stroke={TABLE_LINE}
-            strokeWidth={1}
-          />
-        ))}
-        {!hideText &&
-          layout.columns.map((column, index) => (
-            <TableName
-              key={column.id}
-              id={`${clip}-c-${column.id}`}
-              box={{
-                x: column.x + TABLE_GAP,
-                y,
-                w: layout.columns[index + 1]
-                  ? layout.columns[index + 1].x - column.x - 2 * TABLE_GAP
-                  : x + w - column.x - 2 * TABLE_GAP,
-                h: TABLE_HEADER,
-              }}
-              name={columns[index]?.name ?? ''}
-            />
-          ))}
-        {!hideText &&
-          rowed &&
-          layout.rows.map((row, index) => (
-            <TableName
-              key={row.id ?? index}
-              id={`${clip}-r-${row.id}`}
-              box={{
-                x: x + TABLE_GAP,
-                y: row.y + TABLE_GAP,
-                w: ROW_NAME_WIDTH - 2 * TABLE_GAP,
-                h: 24,
-              }}
-              name={rows[index]?.name ?? ''}
-            />
-          ))}
-      </g>
       <rect
         x={x}
         y={y}
         width={w}
         height={h}
         rx={TABLE_RADIUS}
-        fill="none"
-        stroke="rgb(17 24 39 / 0.22)"
-        strokeWidth={1}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
       />
+      {layout.cells.map((cell) => (
+        <rect
+          key={`${cell.column}/${cell.row ?? ''}`}
+          data-slot="table-cell"
+          x={cell.box.x + inset}
+          y={cell.box.y + inset}
+          width={cell.box.w - 2 * inset}
+          height={cell.box.h - 2 * inset}
+          rx={8}
+          fill="#ffffff"
+          fillOpacity={0.55}
+          stroke={accent}
+          strokeOpacity={0.45}
+          strokeWidth={1.5}
+          strokeDasharray="6 4"
+        />
+      ))}
+      {!hideText &&
+        layout.columns.map((column, index) => {
+          const count = counts.get(column.id) ?? 0
+          const label = String(count)
+          const chipW = countChipWidth(count)
+          return (
+            <g key={column.id}>
+              <TableName
+                id={`${clip}-c-${column.id}`}
+                box={{
+                  x: column.x + TABLE_GAP,
+                  y,
+                  w: COLUMN_WIDTH - 3 * TABLE_GAP - chipW,
+                  h: TABLE_HEADER,
+                }}
+                name={columns[index]?.name ?? ''}
+              />
+              <g data-slot="table-count">
+                <rect
+                  x={column.x + COLUMN_WIDTH - TABLE_GAP - chipW}
+                  y={y + TABLE_HEADER / 2 - 10}
+                  width={chipW}
+                  height={20}
+                  rx={10}
+                  fill="#ffffff"
+                  fillOpacity={0.8}
+                />
+                <text
+                  x={column.x + COLUMN_WIDTH - TABLE_GAP - chipW / 2}
+                  y={y + TABLE_HEADER / 2}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={12}
+                  fontWeight={600}
+                  fill={accent}
+                >
+                  {label}
+                </text>
+              </g>
+            </g>
+          )
+        })}
+      {!hideText &&
+        rowed &&
+        layout.rows.map((row, index) => (
+          <TableName
+            key={row.id ?? index}
+            id={`${clip}-r-${row.id}`}
+            box={{
+              x: x + TABLE_GAP,
+              y: row.y + inset,
+              w: ROW_NAME_WIDTH - 2 * TABLE_GAP,
+              h: 40,
+            }}
+            name={rows[index]?.name ?? ''}
+          />
+        ))}
     </>
   )
 }

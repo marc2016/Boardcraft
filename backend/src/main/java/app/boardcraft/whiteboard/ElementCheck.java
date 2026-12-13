@@ -251,13 +251,15 @@ final class ElementCheck {
 
     /**
      * A table: its box, 1 to {@link #MAX_TABLE_COLUMNS} columns and up to
-     * {@link #MAX_TABLE_ROWS} rows, each with an id and a one-line name. The
+     * {@link #MAX_TABLE_ROWS} rows, each with an id and a one-line name, and a
+     * colour of shapes. The
      * notes in its cells are elements of their own that name it.
      */
     private static ObjectNode table(JsonNode data) {
         ObjectNode clean = box(data);
         clean.set("columns", tableParts(data.get("columns"), 1, MAX_TABLE_COLUMNS));
         clean.set("rows", tableParts(data.get("rows"), 0, MAX_TABLE_ROWS));
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
         return clean;
     }
 

@@ -308,6 +308,20 @@ export function copiedCell(
   return { ...copy, data }
 }
 
+/** How wide the chip with the number of notes of a column is, at the right of its name. */
+export function countChipWidth(count: number): number {
+  return 12 + String(count).length * 8
+}
+
+/** How many notes each column of the layout holds, by column id. */
+export function columnCounts(layout: TableLayout): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const cell of layout.cells) {
+    counts.set(cell.column, (counts.get(cell.column) ?? 0) + cell.notes.length)
+  }
+  return counts
+}
+
 /** A column or a row of a table, as the name field and the controls name it. */
 export interface PartRef {
   kind: 'column' | 'row'
@@ -340,7 +354,7 @@ export function partBox(
     x: table.data.x + TABLE_GAP,
     y: row.y + TABLE_GAP / 2,
     w: ROW_NAME_WIDTH - 2 * TABLE_GAP,
-    h: 32,
+    h: 40,
   }
 }
 
@@ -417,16 +431,19 @@ export function tableControls(
   }
   const inset = radius + 6
   if (layout.columns.length > 1) {
+    const counts = columnCounts(layout)
     for (const column of layout.columns) {
+      // Left of the chip with the number of notes.
+      const chip = countChipWidth(counts.get(column.id) ?? 0)
       const at = toScreen({
-        x: column.x + COLUMN_WIDTH,
+        x: column.x + COLUMN_WIDTH - TABLE_GAP - chip - TABLE_GAP / 2,
         y: y + TABLE_HEADER / 2,
       })
       controls.push({
         kind: 'remove-column',
         table: table.id,
         part: column.id,
-        at: { x: at.x - inset, y: at.y },
+        at: { x: at.x - radius, y: at.y },
         radius,
       })
     }

@@ -12,6 +12,7 @@ import { groupOf } from './groups'
 import {
   isLocked,
   newId,
+  TABLE_COLOR,
   type BoardElement,
   type NoteCell,
   type NoteElement,
@@ -58,6 +59,7 @@ export function newTable(corner: Point, z: number): TableElement {
         { id: newId(), name: columnName(1) },
       ],
       rows: [],
+      color: TABLE_COLOR,
     },
   }
   const layout = tableLayout(table, [])

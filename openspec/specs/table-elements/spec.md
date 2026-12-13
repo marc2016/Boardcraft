@@ -17,6 +17,17 @@ An editor SHALL be able to place a table with the tool "Table". A new table SHAL
 - **WHEN** a viewer opens a board with a table
 - **THEN** they see the table and its notes but cannot place, change or sort into a table
 
+### Requirement: How a table looks
+A table SHALL look like the other boxes of the board, such as the parking lot: a card tinted in its colour with a soft shadow and round corners, the names of the columns along its top, each with a chip that counts the notes in that column, the names of the rows at its left, and each cell a pale bay with a dashed edge in the table's colour. Its colour SHALL be chosen in the bar at the selection from the 15 colours of shapes; a new table is blue.
+
+#### Scenario: Colouring a table
+- **WHEN** an editor selects a table and picks green in the bar's colour palette
+- **THEN** the card is tinted green and the edges of its cells are green, for everybody
+
+#### Scenario: Counting notes
+- **WHEN** the column "Doing" holds three notes
+- **THEN** the chip beside "Doing" reads 3
+
 ### Requirement: Names of columns and rows
 Every column SHALL show its name at its top, and every row its name at its left. An editor SHALL be able to change a name in place by double-clicking or double-tapping it, or by pressing Enter while the table is selected, which opens the name of the first column; Tab SHALL go on to the next name and Shift+Tab back. A name SHALL be one line of at most 80 characters and MAY be empty.
 
@@ -116,7 +127,7 @@ A locked table SHALL not be moved, changed or deleted, and notes SHALL not be so
 - **THEN** the note lies on the table as on the board and is not sorted in
 
 ### Requirement: Tables are checked and stored by the server
-The server SHALL accept tables with a position, a width, a height, between 1 and 20 columns and between 0 and 50 rows, each with an id and a name of at most 80 characters, and SHALL refuse others. A note MAY name the table, the column and, when the table has rows, the row it lies in, and its place in the cell; the server SHALL keep these only when they are ids of the expected form and the place is a number.
+The server SHALL accept tables with a position, a width, a height, a colour of shapes, between 1 and 20 columns and between 0 and 50 rows, each with an id and a name of at most 80 characters, and SHALL refuse others. A note MAY name the table, the column and, when the table has rows, the row it lies in, and its place in the cell; the server SHALL keep these only when they are ids of the expected form and the place is a number.
 
 #### Scenario: Too many columns
 - **WHEN** a client sends a table with 21 columns

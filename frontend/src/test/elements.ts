@@ -305,6 +305,7 @@ export function table(
         name: `Column ${column}`,
       })),
       rows: rows.map((row) => ({ id: row, name: `Row ${row}` })),
+      color: 'blue',
       ...data,
     },
   }
