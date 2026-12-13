@@ -1608,6 +1608,37 @@ export const messages: Messages = {
         plural('pt', n, { one: '1 segundo', other: '# segundos' }),
     },
   },
+  chat: {
+    button: 'Chat',
+    close: 'Fechar o chat',
+    title: 'Chat',
+    none: 'Ainda não há mensagens. Diz olá!',
+    you: 'Tu',
+    write: 'Escrever uma mensagem',
+    placeholder: 'Escreve uma mensagem…',
+    send: 'Enviar',
+    hint: 'Enter envia, Shift+Enter cria uma linha nova.',
+    delete: 'Apagar mensagem',
+    deleteBy: (name) => `Apagar a mensagem de ${name}`,
+    newMessages: 'Mensagens novas',
+    older: 'A carregar mensagens anteriores…',
+    log: 'Mensagens do chat',
+    unread: (count) =>
+      plural('pt', count, {
+        one: 'Chat, # mensagem nova',
+        other: 'Chat, # mensagens novas',
+      }),
+    arrived: (name) => `Nova mensagem de ${name} no chat`,
+    offline: 'O chat volta a funcionar quando a ligação voltar.',
+    failed: 'Não foi possível enviar a mensagem.',
+    refusals: {
+      chat_too_fast:
+        'Estás a escrever depressa. Espera um momento e envia de novo.',
+      forbidden:
+        'Só quem a escreveu e o proprietário do quadro podem apagar uma mensagem.',
+      invalid_chat: 'Uma mensagem tem de 1 a 1000 caracteres.',
+    },
+  },
   live: {
     button: 'Enviar uma reação',
     row: 'Reações para todos no quadro',

@@ -1604,6 +1604,36 @@ export const en = {
         plural('en', n, { one: '1 second', other: '# seconds' }),
     },
   },
+  chat: {
+    button: 'Chat',
+    close: 'Close chat',
+    title: 'Chat',
+    none: 'No messages yet. Say hello!',
+    you: 'You',
+    write: 'Write a message',
+    placeholder: 'Write a message…',
+    send: 'Send',
+    hint: 'Enter sends, Shift+Enter makes a new line.',
+    delete: 'Delete message',
+    deleteBy: (name: string) => `Delete message by ${name}`,
+    newMessages: 'New messages',
+    older: 'Loading older messages…',
+    log: 'Chat messages',
+    unread: (count: number): string =>
+      plural('en', count, {
+        one: 'Chat, # new message',
+        other: 'Chat, # new messages',
+      }),
+    arrived: (name: string) => `New chat message from ${name}`,
+    offline: 'The chat works again once the connection is back.',
+    failed: 'The message could not be sent.',
+    refusals: {
+      chat_too_fast: 'You are writing fast. Wait a moment, then send again.',
+      forbidden:
+        'Only its writer and the owner of the board can delete a message.',
+      invalid_chat: 'A message holds 1 to 1000 characters.',
+    } as Record<string, string>,
+  },
   live: {
     button: 'Send a reaction',
     row: 'Reactions for everybody on the board',

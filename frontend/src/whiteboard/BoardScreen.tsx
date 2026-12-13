@@ -41,6 +41,7 @@ import {
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { ChatPanel } from './ChatPanel'
 import { CommentsPanel } from './CommentsPanel'
 import { PdfDialog } from './PdfDialog'
 import { printBoard } from './pdf'
@@ -167,6 +168,7 @@ export function BoardScreen({
       sync: new BoardSync(store, {
         url: guest ? guestSocketUrl(guest.token) : boardSocketUrl(board.id),
         probe: guest ? () => probeGuest(guest.token) : () => probe(board.id),
+        chatBoard: board.id,
       }),
     }
   })
@@ -617,6 +619,9 @@ function Screen({
       <LiveReactions />
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <CommentsPanel
+        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+      />
+      <ChatPanel
         className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
       />
       <Toolbar
