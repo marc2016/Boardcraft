@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { useT } from '@/i18n/LanguageContext'
+
 import { useBoard } from './BoardContext'
 import { inkedNotes } from './ink'
 import { describeElement, describeSelection, readingOrder } from './reading'
@@ -56,6 +58,7 @@ export function BoardAnnouncer() {
  * is made anew when the elements change, not in the middle of a gesture.
  */
 export function BoardContent() {
+  const t = useT()
   const { store } = useBoard()
   const elements = store.all()
   const [shown, setShown] = useState(elements)
@@ -75,9 +78,9 @@ export function BoardContent() {
       aria-labelledby="board-content-heading"
       className="sr-only"
     >
-      <h2 id="board-content-heading">Content of the board</h2>
+      <h2 id="board-content-heading">{t.board.words.content}</h2>
       {words.length === 0 ? (
-        <p>Nothing is on this board yet.</p>
+        <p>{t.board.words.empty}</p>
       ) : (
         <ol>
           {words.map((text, index) => (

@@ -36,7 +36,7 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
     >
       <Island
         role="toolbar"
-        aria-label="History and zoom"
+        aria-label={t.board.zoom.island}
         data-place={atTheTop ? 'top' : 'bottom'}
         className="relative"
       >
@@ -44,13 +44,13 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
           <>
             <IconButton
               icon={mdiUndo}
-              name="Undo"
+              name={t.board.zoom.undo}
               disabled={!store.canUndo}
               onClick={() => store.undo()}
             />
             <IconButton
               icon={mdiRedo}
-              name="Redo"
+              name={t.board.zoom.redo}
               disabled={!store.canRedo}
               onClick={() => store.redo()}
             />
@@ -59,14 +59,14 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
         )}
         <IconButton
           icon={mdiMinus}
-          name="Zoom out"
+          name={t.board.zoom.out}
           disabled={store.view.zoom <= MIN_ZOOM}
           onClick={() => zoomOut(store)}
         />
         <button
           type="button"
-          aria-label={`Zoom ${percent} %, back to 100 %`}
-          title="Back to 100 %"
+          aria-label={t.board.zoom.level(percent)}
+          title={t.board.zoom.reset}
           className="pressable h-9 min-w-13 rounded-md px-1.5 text-sm font-medium tabular-nums outline-none hover:bg-accent focus-ring"
           onClick={() => resetZoom(store)}
         >
@@ -74,7 +74,7 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
         </button>
         <IconButton
           icon={mdiPlus}
-          name="Zoom in"
+          name={t.board.zoom.in}
           disabled={store.view.zoom >= MAX_ZOOM}
           onClick={() => zoomIn(store)}
         />
@@ -87,7 +87,7 @@ export function HistoryIsland({ atTheTop }: { atTheTop: boolean }) {
         />
         <IconButton
           icon={mdiMapOutline}
-          name="Minimap"
+          name={t.board.minimap.name}
           pressed={store.minimap}
           className="max-sm:hidden"
           onClick={() => store.setMinimap(!store.minimap)}

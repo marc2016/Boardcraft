@@ -1,11 +1,10 @@
+import { translated } from '@/i18n'
+
 import type { TableControl } from './tableLayout'
 
-const NAMES: Record<TableControl['kind'], string> = {
-  'add-column': 'Add a column',
-  'add-row': 'Add a row',
-  'remove-column': 'Remove this column',
-  'remove-row': 'Remove this row',
-}
+const NAMES: Record<TableControl['kind'], string> = translated(
+  (texts) => texts.board.tableControls,
+)
 
 /**
  * The plus and minus buttons of a selected table, drawn in pixels of the

@@ -7,6 +7,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
+import { useT } from '@/i18n/LanguageContext'
+
 import { gridPlacement, placeEmoji } from './actions'
 import { useBoard } from './BoardContext'
 import { Credit, EmojiImage, SkinTones } from './EmojiParts'
@@ -32,6 +34,7 @@ export function useEmojiSource(
   shown: boolean,
   give?: (emoji: string, base: string) => void,
 ): PickerSource {
+  const t = useT()
   const { store } = useBoard()
   const [index, setIndex] = useState<EmojiIndex | null>(null)
   const [failed, setFailed] = useState(false)
@@ -73,16 +76,16 @@ export function useEmojiSource(
         return
       }
       store.setEmoji({ emoji, base })
-      store.announce(`${label(base)} chosen. Click on the board to place it.`)
+      store.announce(t.board.announce.chosen(label(base)))
     }
     return {
       tab: 'emoji',
-      title: 'Emoji',
-      searchLabel: 'Search emoji',
-      listLabel: 'Emoji',
-      loadingText: 'Loading emoji…',
-      failedText: 'The emoji could not be loaded.',
-      nothingText: 'No emoji found',
+      title: t.board.picker.emoji,
+      searchLabel: t.board.picker.searchEmoji,
+      listLabel: t.board.picker.emoji,
+      loadingText: t.board.picker.loadingEmoji,
+      failedText: t.board.picker.emojiFailed,
+      nothingText: t.board.picker.noEmoji,
       state: failed ? 'failed' : index === null ? 'loading' : 'ready',
       categories,
       sections(category, query) {
@@ -94,21 +97,22 @@ export function useEmojiSource(
         if (query.trim() !== '') {
           return [
             {
-              title: 'Results',
+              title: t.board.picker.results,
               keys: searchEmoji(pool, query).map((entry) => entry.emoji),
             },
           ]
         }
         return [
           {
-            title: 'Recent',
+            title: t.board.picker.recent,
             keys:
               category < 0
                 ? recent.filter((base) => index.byEmoji.has(base))
                 : [],
           },
           {
-            title: category < 0 ? 'All emoji' : index.groups[category],
+            title:
+              category < 0 ? t.board.picker.allEmoji : index.groups[category],
             keys: pool.emoji.map((entry) => entry.emoji),
           },
         ]
@@ -145,10 +149,10 @@ export function useEmojiSource(
       ),
       hint:
         give !== undefined
-          ? 'Choose an emoji to react with.'
+          ? t.board.picker.reactHint
           : chosen === null
-            ? 'Choose an emoji, then click on the board.'
-            : `Click on the board to place ${chosen.emoji}.`,
+            ? t.board.picker.emojiHint
+            : t.board.picker.place(chosen.emoji),
     }
-  }, [store, index, failed, categories, tone, recent, chosen, give])
+  }, [store, index, failed, categories, tone, recent, chosen, give, t])
 }

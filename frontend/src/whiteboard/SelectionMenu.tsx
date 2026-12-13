@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import type { ReactNode } from 'react'
 import {
   mdiAccountMultipleRemoveOutline,
@@ -81,32 +82,28 @@ import {
 import { useBoard } from './BoardContext'
 import { onApple } from './platform'
 
-const ALIGNMENTS: { edge: AlignEdge; name: string; icon: string }[] = [
-  { edge: 'left', name: 'Align left', icon: mdiAlignHorizontalLeft },
+const ALIGNMENTS: { edge: AlignEdge; icon: string }[] = [
+  { edge: 'left', icon: mdiAlignHorizontalLeft },
   {
     edge: 'centerX',
-    name: 'Align horizontal centres',
     icon: mdiAlignHorizontalCenter,
   },
-  { edge: 'right', name: 'Align right', icon: mdiAlignHorizontalRight },
-  { edge: 'top', name: 'Align top', icon: mdiAlignVerticalTop },
+  { edge: 'right', icon: mdiAlignHorizontalRight },
+  { edge: 'top', icon: mdiAlignVerticalTop },
   {
     edge: 'centerY',
-    name: 'Align vertical centres',
     icon: mdiAlignVerticalCenter,
   },
-  { edge: 'bottom', name: 'Align bottom', icon: mdiAlignVerticalBottom },
+  { edge: 'bottom', icon: mdiAlignVerticalBottom },
 ]
 
-const DISTRIBUTIONS: { axis: Axis; name: string; icon: string }[] = [
+const DISTRIBUTIONS: { axis: Axis; icon: string }[] = [
   {
     axis: 'x',
-    name: 'Distribute horizontally',
     icon: mdiDistributeHorizontalCenter,
   },
   {
     axis: 'y',
-    name: 'Distribute vertically',
     icon: mdiDistributeVerticalCenter,
   },
 ]
@@ -116,6 +113,7 @@ const DISTRIBUTIONS: { axis: Axis; name: string; icon: string }[] = [
  * the store says (`menuAt`). It hangs from an invisible anchor at that point.
  */
 export function SelectionMenu() {
+  const t = useT()
   const { store } = useBoard()
   const at = store.menuAt
   const onBoard = store.menuKind === 'board'
@@ -145,7 +143,7 @@ export function SelectionMenu() {
         align="start"
         sideOffset={4}
         collisionPadding={8}
-        aria-label={onBoard ? 'Board' : 'Selection'}
+        aria-label={onBoard ? t.board.menu.board : t.board.menu.selection}
         aria-labelledby={undefined}
         data-slot="selection-menu"
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-60 overflow-y-auto"
@@ -170,13 +168,13 @@ export function SelectionMenu() {
               ariaKeys={apple ? 'Meta+A' : 'Control+A'}
               onSelect={() => selectAll(store)}
             >
-              Select all
+              {t.board.menu.selectAll}
             </Item>
             <Item
               icon={mdiSelectionMultiple}
               onSelect={() => store.setMultiSelect(true)}
             >
-              Select several
+              {t.board.menu.selectSeveral}
             </Item>
           </>
         ) : (
@@ -189,6 +187,7 @@ export function SelectionMenu() {
 
 /** What the menu offers for the selection. */
 function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
+  const t = useT()
   const { store } = useBoard()
   const lot = selectedLot(store)
   const locked = selectionLocked(store)
@@ -208,7 +207,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
             ariaKeys="Enter"
             onSelect={() => store.startEditing(line.id)}
           >
-            Edit label
+            {t.board.menu.editLabel}
           </Item>
           <DropdownMenuSeparator />
         </>
@@ -220,7 +219,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
             disabled={store.parkedIn(lot.id).length === 0}
             onSelect={() => store.unparkAll(lot.id)}
           >
-            Unpark all
+            {t.board.menu.unparkAll}
           </Item>
           <DropdownMenuSeparator />
         </>
@@ -231,7 +230,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
         ariaKeys={apple ? 'Meta+D' : 'Control+D'}
         onSelect={() => duplicateSelection(store)}
       >
-        Duplicate
+        {t.board.menu.duplicate}
       </Item>
       {open && (
         <>
@@ -239,10 +238,10 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
             icon={mdiArrangeBringToFront}
             onSelect={() => bringToFront(store)}
           >
-            Bring to front
+            {t.board.menu.toFront}
           </Item>
           <Item icon={mdiArrangeSendToBack} onSelect={() => sendToBack(store)}>
-            Send to back
+            {t.board.menu.toBack}
           </Item>
         </>
       )}
@@ -253,31 +252,31 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
             icon={mdiArrowRightThin}
             onSelect={() => connectSelection(store)}
           >
-            Connect with arrows
+            {t.board.menu.connect}
           </Item>
         </>
       )}
       {count >= 2 && (
         <>
           <DropdownMenuSeparator />
-          {ALIGNMENTS.map(({ edge, name, icon }) => (
+          {ALIGNMENTS.map(({ edge, icon }) => (
             <Item
               key={edge}
               icon={icon}
               onSelect={() => alignSelection(store, edge)}
             >
-              {name}
+              {t.board.menu.align[edge]}
             </Item>
           ))}
           <DropdownMenuSeparator />
-          {DISTRIBUTIONS.map(({ axis, name, icon }) => (
+          {DISTRIBUTIONS.map(({ axis, icon }) => (
             <Item
               key={axis}
               icon={icon}
               disabled={count < 3}
               onSelect={() => distributeSelection(store, axis)}
             >
-              {name}
+              {t.board.menu.distribute[axis]}
             </Item>
           ))}
         </>
@@ -289,11 +288,11 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
             icon={mdiFormatRotate90}
             onSelect={() => rotateSelection(store, 90)}
           >
-            Rotate 90°
+            {t.board.menu.rotate}
           </Item>
           {selectionTurned(store) && (
             <Item icon={mdiRestore} onSelect={() => straightenSelection(store)}>
-              Straighten
+              {t.board.menu.straighten}
             </Item>
           )}
         </>
@@ -302,7 +301,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
         <>
           <DropdownMenuSeparator />
           <Item icon={mdiNotePlusOutline} onSelect={() => tearOffBeside(store)}>
-            Tear off a note
+            {t.board.menu.tearOff}
           </Item>
         </>
       )}
@@ -314,25 +313,25 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               icon={mdiCardMultipleOutline}
               onSelect={() => stackSelection(store)}
             >
-              Stack
+              {t.board.menu.stack}
             </Item>
           )}
           {canSpread(store) && (
             <>
               <Item icon={mdiCardOutline} onSelect={() => takeTopNote(store)}>
-                Take top note
+                {t.board.menu.takeTop}
               </Item>
               <Item
                 icon={mdiViewColumnOutline}
                 onSelect={() => spreadSelection(store, 'row')}
               >
-                Spread into a row
+                {t.board.menu.spreadRow}
               </Item>
               <Item
                 icon={mdiViewGridOutline}
                 onSelect={() => spreadSelection(store, 'grid')}
               >
-                Spread into a grid
+                {t.board.menu.spreadGrid}
               </Item>
             </>
           )}
@@ -348,7 +347,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               ariaKeys={apple ? 'Meta+G' : 'Control+G'}
               onSelect={() => groupSelection(store)}
             >
-              Group
+              {t.board.menu.group}
             </Item>
           )}
           {canUngroup(store) && (
@@ -358,7 +357,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               ariaKeys={apple ? 'Meta+Shift+G' : 'Control+Shift+G'}
               onSelect={() => ungroupSelection(store)}
             >
-              Ungroup
+              {t.board.menu.ungroup}
             </Item>
           )}
         </>
@@ -370,17 +369,17 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
         ariaKeys={apple ? 'Meta+Shift+L' : 'Control+Shift+L'}
         onSelect={() => lockSelection(store, !locked)}
       >
-        {locked ? 'Unlock' : 'Lock'}
+        {locked ? t.board.menu.unlock : t.board.menu.lock}
       </Item>
       {open && (
         <>
           <Item
             icon={mdiTrashCanOutline}
             keys={apple ? '⌫' : 'Del'}
-            ariaKeys="Delete"
+            ariaKeys={t.board.menu.delete}
             onSelect={() => deleteSelection(store)}
           >
-            Delete
+            {t.board.menu.delete}
           </Item>
         </>
       )}

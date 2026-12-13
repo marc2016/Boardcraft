@@ -1,3 +1,4 @@
+import { currentMessages } from '@/i18n'
 import { createContext, useCallback, useSyncExternalStore } from 'react'
 
 import { format, hasEnded, spoken } from '@/timer/countdown'
@@ -97,7 +98,9 @@ export function setReading(element: TimerElement): TimerReading {
   return {
     status: 'set',
     time: stopwatch ? formatElapsed(0) : format(ms),
-    spokenTime: stopwatch ? 'not started' : `set to ${spoken(ms)}`,
+    spokenTime: stopwatch
+      ? currentMessages().board.timer.notStarted
+      : currentMessages().board.timer.setTo(spoken(ms)),
     progress: null,
   }
 }
@@ -147,8 +150,11 @@ export function useTimerReading(
           : 'running',
       time: format(left),
       spokenTime: ended
-        ? "time's up"
-        : `${spoken(left)} left${countdown.state === 'paused' ? ', paused' : ''}`,
+        ? currentMessages().board.timer.timesUp
+        : currentMessages().board.timer.left(
+            spoken(left),
+            countdown.state === 'paused',
+          ),
       progress: ended
         ? 0
         : Math.min(1, Math.max(0, left / Math.max(1, countdown.durationMs))),
@@ -157,7 +163,10 @@ export function useTimerReading(
   return {
     status: stopwatch!.state === 'paused' ? 'paused' : 'running',
     time: formatElapsed(counted),
-    spokenTime: `${spoken(Math.floor(counted / 1000) * 1000)}${stopwatch!.state === 'paused' ? ', paused' : ''}`,
+    spokenTime: currentMessages().board.timer.counted(
+      spoken(Math.floor(counted / 1000) * 1000),
+      stopwatch!.state === 'paused',
+    ),
     progress: null,
   }
 }
@@ -170,7 +179,7 @@ export function timerName(element: TimerElement, reading: TimerReading) {
   const label = element.data.label.trim()
   return [
     label === '' ? null : label,
-    TIMER_MODE_NAMES[element.data.mode].toLowerCase(),
+    currentMessages().board.reading.inName(TIMER_MODE_NAMES[element.data.mode]),
     reading.spokenTime,
   ]
     .filter((part) => part !== null)

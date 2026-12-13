@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { mdiLock } from '@mdi/js'
 
 import { Icon } from '@/components/Icon'
@@ -16,6 +17,7 @@ import { isLocked } from './model'
  * buttons of timers, and is not part of the picture of the board.
  */
 export function LockBadges({ hovered }: { hovered: string | null }) {
+  const t = useT()
   const { store } = useBoard()
   const coarse = useCoarsePointer()
   if (store.busy) {
@@ -52,8 +54,8 @@ export function LockBadges({ hovered }: { hovered: string | null }) {
             <span
               key={element!.id}
               role="img"
-              aria-label="Locked"
-              title="Locked"
+              aria-label={t.board.announce.locked}
+              title={t.board.announce.locked}
               data-lock-of={element!.id}
               className={look}
               style={style}
@@ -66,8 +68,8 @@ export function LockBadges({ hovered }: { hovered: string | null }) {
           <button
             key={element!.id}
             type="button"
-            aria-label="Unlock"
-            title="Unlock"
+            aria-label={t.board.menu.unlock}
+            title={t.board.menu.unlock}
             data-lock-of={element!.id}
             className={cn(
               look,

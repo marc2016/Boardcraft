@@ -4,6 +4,8 @@
  * history of the board: a comment is written and deleted, not undone.
  */
 
+import { translated } from '@/i18n'
+
 import type { BoardElement } from './model'
 
 /** The longest comment, in characters, as the server allows it. */
@@ -28,7 +30,6 @@ export function canComment(element: BoardElement | undefined): boolean {
 }
 
 /** What the server's refusals of comments mean, in words. */
-export const COMMENT_REFUSALS: Record<string, string> = {
-  too_many_comments: 'This element holds as many comments as it can.',
-  forbidden: 'Only its writer and the owner of the board can delete a comment.',
-}
+export const COMMENT_REFUSALS: Record<string, string> = translated(
+  (texts) => texts.board.comments.refusals,
+)

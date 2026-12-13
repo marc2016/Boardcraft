@@ -5,6 +5,8 @@
  * graphics, text stays text in the app's typeface, and no PDF library is needed.
  */
 
+import { translated } from '@/i18n'
+
 import type { Box } from './geometry'
 import {
   embeddedImages,
@@ -20,12 +22,9 @@ import type { BoardStore } from './store'
 export type Paper = 'fit' | 'a4' | 'a3' | 'letter'
 export type Orientation = 'portrait' | 'landscape'
 
-export const PAPER_NAMES: Record<Paper, string> = {
-  fit: 'The whole board on one page',
-  a4: 'A4',
-  a3: 'A3',
-  letter: 'Letter',
-}
+export const PAPER_NAMES: Record<Paper, string> = translated(
+  (texts) => texts.board.pdf.papers,
+)
 
 /** Width and height in millimetres, upright. */
 const PAPER_SIZES: Record<Exclude<Paper, 'fit'>, [number, number]> = {
