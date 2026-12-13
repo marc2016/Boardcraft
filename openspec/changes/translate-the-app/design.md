@@ -4,7 +4,7 @@ About 200 components carry English text directly in JSX and in attributes such a
 
 ## Goals / Non-Goals
 
-**Goals:** English and German everywhere in the web app and in emails; a choice per account; one file per language; type-checked keys.
+**Goals:** English, German, French, Spanish, Italian and Dutch everywhere in the web app and in emails; a choice per account; one file per language; type-checked keys.
 
 **Non-Goals:** right-to-left languages; translating content people write; the website and documentation; translating server log lines or messages only administrators see in logs.
 
@@ -12,15 +12,15 @@ About 200 components carry English text directly in JSX and in attributes such a
 
 ### Own small module instead of a library
 
-`frontend/src/i18n/` holds `en.ts` (the source), `de.ts`, a `LanguageProvider` and a hook `useT()`. Texts are nested objects by area (`settings.appearance.title`). A text is a string with `{name}` placeholders, or, where a number decides the form, an object `{ one, other }` chosen with `Intl.PluralRules`. `de.ts` is typed as `Messages` derived from `en.ts`, so a missing or extra key fails the type check; a unit test also compares the placeholders of each text.
+`frontend/src/i18n/` holds `en.ts` (the source), one file per other language (`de.ts`, `fr.ts`, `es.ts`, `it.ts`, `nl.ts`), a `LanguageProvider` and a hook `useT()`. Texts are nested objects by area (`t.settings.appearance.title`). A text is a string, or, where it holds values, a function of typed arguments (`deleted: (count: number) => …`); a helper `plural(language, count, { one, other })` picks the form with `Intl.PluralRules`. Every other language file is typed as `Messages`, the type of `en.ts`, so a missing key or a different argument list fails the type check; a unit test also compares the keys of all files.
 
-Alternatives: `react-i18next` or `FormatJS` bring ICU messages, lazy loading and tooling, but cost ~30–50 kB, add a dependency and loose string keys. For two languages and ~1,000 short texts, a typed object is enough and simpler to review. If a third language with complex grammar comes, switching to ICU messages stays possible because every text already goes through one function.
+Alternatives: `react-i18next` or `FormatJS` bring ICU messages, lazy loading and tooling, but cost ~30–50 kB, add a dependency and loose string keys. For a handful of languages and ~1,000 short texts, typed objects are enough and simpler to review. If a language with complex grammar comes, switching to ICU messages stays possible because every text already goes through one object. Only the chosen language's file is loaded: the others are separate chunks loaded on demand, so the bundle grows little.
 
 Code outside React (`errors.ts`, `format.ts`, `templates/rating.ts`) reads the current language from the module (`currentLanguage()`), which the provider keeps up to date; a change of language re-renders the app from the provider.
 
 ### How the language is chosen
 
-1. The account's choice, if signed in and set (`en` or `de`).
+1. The account's choice, if signed in and set (`en`, `de`, `fr`, `es`, `it`, `nl`).
 2. Otherwise the first of `navigator.languages` whose base language is supported.
 3. Otherwise English.
 
@@ -28,15 +28,15 @@ The last language used in this browser is kept in `localStorage`, so that the si
 
 ### Storage on the server
 
-A nullable column `language varchar(8)` on `accounts` (null = not chosen, follow the browser) in a new Flyway migration. `AccountView` gains `language`. `PUT /api/account/language` with `{ "language": "de" | "en" | null }` sets it; unknown values answer 400 `invalid_language`. The server knows the list of supported languages for validation and emails.
+A nullable column `language varchar(8)` on `accounts` (null = not chosen, follow the browser) in a new Flyway migration. `AccountView` gains `language`. `PUT /api/account/language` with `{ "language": "de" | … | null }` sets it; unknown values answer 400 `invalid_language`. The server knows the list of supported languages for validation and emails.
 
 ### Emails
 
-Email texts move into `messages_en.properties` and `messages_de.properties` read through Spring's `MessageSource`. The recipient's account language decides; without one, English. (An invite to someone without an account stays English, as the server does not know their language.) Registration sends the language the web app was showing, so the confirmation email of a new account matches the page it was asked from.
+Email texts move into one `messages_<language>.properties` per language, read through Spring's `MessageSource`. The recipient's account language decides; without one, English. (An invite to someone without an account stays English, as the server does not know their language.) Registration sends the language the web app was showing, so the confirmation email of a new account matches the page it was asked from.
 
-### German wording
+### Wording
 
-German addresses the person with "du", like most collaboration tools and the informal tone of workshops. Terms kept the same throughout, in a short glossary at the top of `de.ts`: Board, Haftnotiz, Element, Ordner, Vorlage, Mitglied, Gast, Werkzeugleiste. Keyboard shortcuts stay the same in both languages.
+Every language addresses the person informally (German "du", French "tu", Spanish "tú", Italian "tu", Dutch "je"), as Marc chose for German. Each file starts with a short glossary of the terms it keeps the same throughout (German: Board, Haftnotiz, Element, Ordner, Vorlage, Mitglied, Gast, Werkzeugleiste). The translations other than German are written without a native speaker's review; people who speak them can correct the files later. Keyboard shortcuts stay the same in every language.
 
 ### Tests
 
@@ -48,10 +48,11 @@ The change is applied in three PRs, all under this change, the last one archivin
 
 ## Risks / Trade-offs
 
+- [Translations without a native speaker's review read stiffly or are wrong in places] → plain, short sentences; a glossary per language; corrections are one-file changes.
 - [Long German words break tight layouts such as the toolbar and menus] → check the board screen, menus and dialogs in German on phone and desktop widths with screenshots; allow wrapping or shorter wording where needed.
-- [Texts added later in English only] → the type check catches keys missing in German; plain English strings in new code are left to review, as no automatic check for them is planned.
+- [Texts added later in English only] → the type check catches keys missing in any language; plain English strings in new code are left to review, as no automatic check for them is planned.
 - [Conflicts with #188, which edits the board screen] → board screen last.
 
 ## Open Questions
 
-- "du" or "Sie" in German (default: du).
+None. Marc chose "du" for German (Dec 2026).

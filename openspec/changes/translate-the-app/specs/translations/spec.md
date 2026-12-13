@@ -2,7 +2,7 @@
 
 ### Requirement: Languages of the app
 
-The web app SHALL be available in English and German. All texts the web app shows or gives to screen readers SHALL be in the chosen language, including pages, the board screen, dialogs, menus, error messages and accessible names. Content people write, such as names of boards and text on notes, SHALL NOT be translated.
+The web app SHALL be available in English, German, French, Spanish, Italian and Dutch. All texts the web app shows or gives to screen readers SHALL be in the chosen language, including pages, the board screen, dialogs, menus, error messages and accessible names. Content people write, such as names of boards and text on notes, SHALL NOT be translated.
 
 #### Scenario: German chosen
 
@@ -16,7 +16,7 @@ The web app SHALL be available in English and German. All texts the web app show
 
 ### Requirement: Choosing the language
 
-The settings page SHALL have a language section with the choices English, German and "Match the browser". A choice SHALL be stored with the account and apply on every device the person signs in to. It SHALL take effect at once, without reloading the page.
+The settings page SHALL have a language section that offers every language, each named in its own language, and "Match the browser". A choice SHALL be stored with the account and apply on every device the person signs in to. It SHALL take effect at once, without reloading the page.
 
 #### Scenario: Choice follows to another device
 
@@ -39,7 +39,7 @@ When no language is chosen, for example before sign-in, for guests and for accou
 
 #### Scenario: Unsupported browser language
 
-- **WHEN** the browser prefers only French
+- **WHEN** the browser prefers only Japanese
 - **THEN** the app is in English
 
 #### Scenario: After signing out
@@ -72,7 +72,7 @@ Emails the server sends SHALL be in the recipient's chosen language. Without a c
 
 ### Requirement: Every text in every language
 
-Each language SHALL have the same texts with the same placeholders. Adding a language SHALL need only a file of texts, the server's email texts and an entry in the list of languages. A check SHALL fail when a text is missing in a language or its placeholders differ.
+Each language SHALL have the same texts with the same values in them. Adding a language SHALL need only a file of texts, the server's email texts and an entry in the list of languages. A check SHALL fail when a text is missing in a language or takes different values.
 
 #### Scenario: Missing German text
 
