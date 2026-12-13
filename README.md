@@ -26,8 +26,8 @@
   <img src="website/assets/app-workshop-wide.png" width="860" alt="A workshop board in Boardcraft: a mind map, a timer, a parking lot, a to-do list, a stack of sticky notes, a note with reactions and a comment, the pointers of two other people, the toolbar at the bottom and the people on the board at the top right">
 </p>
 
-> **Status: in early development, growing fast.** Version 0.1.0 is released, and
-> much more has landed on `main` since: see [What works today](#what-works-today).
+> **Status: in early development, growing fast.** Version 0.2.0 is the newest
+> release, and `main` keeps growing: see [What works today](#what-works-today).
 > Releases are listed on [GitHub](https://github.com/marc2016/Boardcraft/releases) and
 > in [`CHANGELOG.md`](CHANGELOG.md); the image tag `latest` is the newest of them.
 
@@ -291,9 +291,9 @@ videos of the app at work are on the [website](https://marc2016.github.io/Boardc
 | --- | --- | --- |
 | The first plan | Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard | Done |
 | Release 0.1.0 | The first release, with a changelog, release notes on GitHub, published images and the MIT License | Done |
-| Since the release | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages throughout, MCP server for assistants, richer administration, backup and restore | Done |
+| Release 0.2.0 | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages throughout, MCP server for assistants, richer administration, backup and restore, guests through a link, Miro import, own video uploads and a chat on every board | Done |
 | More for assistants | An assistant panel on the board ([#143](https://github.com/marc2016/Boardcraft/issues/143)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
-| Later | Guests through a link without an account ([#13](https://github.com/marc2016/Boardcraft/issues/13)), own video uploads ([#120](https://github.com/marc2016/Boardcraft/issues/120)), several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
+| Later | Several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
 
 Every feature starts as a written proposal with requirements, a design and a task
 list, linked to its issue. They live in [`openspec/`](openspec/) next to the code.
