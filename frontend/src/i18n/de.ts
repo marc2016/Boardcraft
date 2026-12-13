@@ -1631,6 +1631,16 @@ export const messages: Messages = {
         plural('de', n, { one: '1 Sekunde', other: '# Sekunden' }),
     },
   },
+  highlight: {
+    menu: 'Allen zeigen',
+    sent: 'Allen auf dem Board gezeigt',
+    title: (name) => `${name} möchte dir etwas zeigen`,
+    count: (count) =>
+      plural('de', count, { one: '1 Element', other: '# Elemente' }),
+    jump: 'Hinspringen',
+    dismiss: 'Abbrechen',
+    you: 'Du',
+  },
   chat: {
     button: 'Chat',
     close: 'Chat schließen',

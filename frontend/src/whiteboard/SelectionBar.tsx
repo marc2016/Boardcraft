@@ -9,6 +9,7 @@ import {
   mdiAccountMultipleRemoveOutline,
   mdiArrangeBringToFront,
   mdiArrangeSendToBack,
+  mdiBullseyeArrow,
   mdiContentDuplicate,
   mdiEmoticonHappyOutline,
   mdiEyeOffOutline,
@@ -142,9 +143,8 @@ export function SelectionBar() {
     selected.length === 1 && canComment(selected[0]) && !store.isGuest
       ? selected[0]
       : null
-  // Viewers get the bar only to react to a single note or comment on a single element.
-  const shown =
-    (store.canEdit ? selected.length > 0 : commentable !== null) && !store.busy
+  // Viewers get the bar only to react, comment, or show the selection to everyone.
+  const shown = selected.length > 0 && !store.busy
 
   // The bar is as wide as its buttons, which depend on what is selected.
   const kinds = [...new Set(selected.map((element) => element.type))]
@@ -196,6 +196,12 @@ export function SelectionBar() {
         {commentable !== null && (
           <CommentsButton store={store} element={commentable.id} />
         )}
+        <IconButton
+          icon={mdiBullseyeArrow}
+          name={t.highlight.menu}
+          shortcut="Shift+P"
+          onClick={() => store.highlight(store.selection)}
+        />
       </Island>
     )
   }

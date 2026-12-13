@@ -1611,6 +1611,16 @@ export const en = {
         plural('en', n, { one: '1 second', other: '# seconds' }),
     },
   },
+  highlight: {
+    menu: 'Show to everyone',
+    sent: 'Shown to everyone on the board',
+    title: (name: string) => `${name} wants to show you something`,
+    count: (count: number) =>
+      plural('en', count, { one: '1 element', other: '# elements' }),
+    jump: 'Jump there',
+    dismiss: 'Dismiss',
+    you: 'You',
+  },
   chat: {
     button: 'Chat',
     close: 'Close chat',

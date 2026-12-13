@@ -1630,6 +1630,16 @@ export const messages: Messages = {
         plural('fr', n, { one: '1 seconde', other: '# secondes' }),
     },
   },
+  highlight: {
+    menu: 'Montrer à tout le monde',
+    sent: 'Montré à tout le monde sur le tableau',
+    title: (name) => `${name} veut te montrer quelque chose`,
+    count: (count) =>
+      plural('fr', count, { one: '# élément', other: '# éléments' }),
+    jump: 'Y aller',
+    dismiss: 'Ignorer',
+    you: 'Toi',
+  },
   chat: {
     button: 'Chat',
     close: 'Fermer le chat',

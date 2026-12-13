@@ -1540,8 +1540,11 @@ test.describe('a viewer', () => {
 
     // Dragging the note moves the view with everything on it, and the server hears nothing.
     await clickAt(page, at)
-    // A selected note can only be reacted to and commented on.
-    await expect(selectionBar(page).getByRole('button')).toHaveCount(2)
+    // A selected note can only be reacted to, commented on and shown to everyone.
+    await expect(selectionBar(page).getByRole('button')).toHaveCount(3)
+    await expect(
+      selectionBar(page).getByRole('button', { name: 'Show to everyone' }),
+    ).toBeVisible()
     await expect(
       selectionBar(page).getByRole('button', { name: 'React' }),
     ).toBeVisible()

@@ -85,7 +85,8 @@ public class BoardRooms {
 
     /** What a guest may send; everything else is refused. Editing is checked as for members. */
     private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
-            "selection", "timer", "video", "todo", "ping", "chat", "unchat", "chat_more", "chat_unread");
+            "selection", "timer", "video", "todo", "highlight", "ping", "chat", "unchat", "chat_more",
+            "chat_unread");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -195,6 +196,8 @@ public class BoardRooms {
         /** When this connection sent its last live reactions, the oldest first. */
         private final ArrayDeque<Long> liveSentAt = new ArrayDeque<>();
 
+        /** When this connection sent its last highlights, the oldest first. */
+        private final ArrayDeque<Long> highlightSentAt = new ArrayDeque<>();
         /** When this connection sent its last chat messages, the oldest first. */
         private final ArrayDeque<Long> chatSentAt = new ArrayDeque<>();
 
@@ -428,6 +431,7 @@ public class BoardRooms {
                 case "view" -> view(room, connection, message);
                 case "follow" -> follow(room, connection, message);
                 case "live" -> live(room, connection, message);
+                case "highlight" -> highlight(room, connection, message.get("ids"));
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
                 case "comment" -> comment(room, connection, seq, message);
@@ -1666,18 +1670,61 @@ public class BoardRooms {
         if (emoji == null || !LIVE_EMOJI.contains(emoji)) {
             return;
         }
-        long now = this.clock.millis();
-        synchronized (connection.liveSentAt) {
-            while (!connection.liveSentAt.isEmpty()
-                    && connection.liveSentAt.peekFirst() <= now - LIVE_WINDOW.toMillis()) {
-                connection.liveSentAt.pollFirst();
-            }
-            if (connection.liveSentAt.size() >= LIVE_LIMIT) {
-                return;
-            }
-            connection.liveSentAt.addLast(now);
+        if (!withinLimit(connection.liveSentAt, LIVE_LIMIT)) {
+            return;
         }
         sendToOthers(room, connection, message("live").put("by", connection.id).put("emoji", emoji));
+    }
+
+    /** How many elements one highlight may point at. */
+    static final int HIGHLIGHT_MOST = 50;
+
+    /** How many highlights one connection may send within {@link #LIVE_WINDOW}. */
+    static final int HIGHLIGHT_LIMIT = 5;
+
+    /**
+     * A highlight: elements somebody points everybody to, passed on to the others at once and never
+     * stored. Anybody on the board may send one, viewers and guests too. Ids of elements that are not
+     * on the board are left out; a highlight with none left, too many ids or over the limit is dropped.
+     */
+    private void highlight(Room room, Connection connection, JsonNode list) {
+        if (list == null || !list.isArray() || list.isEmpty() || list.size() > HIGHLIGHT_MOST) {
+            return;
+        }
+        List<UUID> ids = new ArrayList<>();
+        for (JsonNode item : list) {
+            try {
+                ids.add(UUID.fromString(string(item)));
+            }
+            catch (IllegalArgumentException ex) {
+                // Not an element of any board.
+            }
+        }
+        ArrayNode found = JSON.createArrayNode();
+        synchronized (room) {
+            ids.stream().distinct().filter(room.live::contains).forEach((id) -> found.add(id.toString()));
+        }
+        if (found.isEmpty() || !withinLimit(connection.highlightSentAt, HIGHLIGHT_LIMIT)) {
+            return;
+        }
+        ObjectNode message = message("highlight").put("by", connection.id);
+        message.set("ids", found);
+        sendToOthers(room, connection, message);
+    }
+
+    /** Whether one more message fits into the limit within {@link #LIVE_WINDOW}; counts it when it does. */
+    private boolean withinLimit(ArrayDeque<Long> sentAt, int limit) {
+        long now = this.clock.millis();
+        synchronized (sentAt) {
+            while (!sentAt.isEmpty() && sentAt.peekFirst() <= now - LIVE_WINDOW.toMillis()) {
+                sentAt.pollFirst();
+            }
+            if (sentAt.size() >= limit) {
+                return false;
+            }
+            sentAt.addLast(now);
+            return true;
+        }
     }
 
     private void selection(Room room, Connection connection, JsonNode list) {

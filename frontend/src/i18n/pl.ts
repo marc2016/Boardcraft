@@ -1692,6 +1692,21 @@ export const messages: Messages = {
         }),
     },
   },
+  highlight: {
+    menu: 'Pokaż wszystkim',
+    sent: 'Pokazano wszystkim na tablicy',
+    title: (name) => `${name} chce ci coś pokazać`,
+    count: (count) =>
+      plural('pl', count, {
+        one: '1 element',
+        few: '# elementy',
+        many: '# elementów',
+        other: '# elementu',
+      }),
+    jump: 'Przejdź tam',
+    dismiss: 'Zamknij',
+    you: 'Ty',
+  },
   chat: {
     button: 'Czat',
     close: 'Zamknij czat',

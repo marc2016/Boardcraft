@@ -15,6 +15,7 @@ import {
   mdiAlignVerticalTop,
   mdiArrangeBringToFront,
   mdiArrowRightThin,
+  mdiBullseyeArrow,
   mdiArrangeSendToBack,
   mdiContentDuplicate,
   mdiDistributeHorizontalCenter,
@@ -117,8 +118,12 @@ export function SelectionMenu() {
   const { store } = useBoard()
   const at = store.menuAt
   const onBoard = store.menuKind === 'board'
+  // A viewer gets the menu of a selection only, with what changes nothing.
   const open =
-    at !== null && store.canEdit && (onBoard || store.selection.length > 0)
+    at !== null &&
+    (store.canEdit
+      ? onBoard || store.selection.length > 0
+      : !onBoard && store.selection.length > 0)
   const count = participants(unlocked(store.selected()), store.scene).length
   const apple = onApple()
 
@@ -177,8 +182,10 @@ export function SelectionMenu() {
               {t.board.menu.selectSeveral}
             </Item>
           </>
-        ) : (
+        ) : store.canEdit ? (
           <SelectionItems apple={apple} count={count} />
+        ) : (
+          <HighlightItem />
         )}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -186,6 +193,21 @@ export function SelectionMenu() {
 }
 
 /** What the menu offers for the selection. */
+function HighlightItem() {
+  const t = useT()
+  const { store } = useBoard()
+  return (
+    <Item
+      icon={mdiBullseyeArrow}
+      keys="⇧P"
+      ariaKeys="Shift+P"
+      onSelect={() => store.highlight(store.selection)}
+    >
+      {t.highlight.menu}
+    </Item>
+  )
+}
+
 function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
   const t = useT()
   const { store } = useBoard()
@@ -363,6 +385,7 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
         </>
       )}
       <DropdownMenuSeparator />
+      <HighlightItem />
       <Item
         icon={locked ? mdiLockOpenVariant : mdiLock}
         keys={apple ? '⇧⌘L' : 'Ctrl+Shift+L'}

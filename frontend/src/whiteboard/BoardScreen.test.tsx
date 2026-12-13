@@ -1409,7 +1409,7 @@ describe('the menu of the selection', () => {
       .getAllByRole('menuitem')
       .map((item) =>
         item.textContent?.replace(
-          /(Ctrl\+Shift\+L|⇧⌘L|Ctrl\+D|⌘D|Ctrl\+Shift\+G|⇧⌘G|Ctrl\+G|⌘G|Del|⌫)$/,
+          /(Ctrl\+Shift\+L|⇧⌘L|Ctrl\+D|⌘D|Ctrl\+Shift\+G|⇧⌘G|Ctrl\+G|⌘G|Del|⌫|⇧P)$/,
           '',
         ),
       )
@@ -1441,6 +1441,7 @@ describe('the menu of the selection', () => {
     'Rotate 90°',
     'Stack',
     'Group',
+    'Show to everyone',
     'Lock',
     'Delete',
   ]
@@ -1486,6 +1487,7 @@ describe('the menu of the selection', () => {
       'Bring to front',
       'Send to back',
       'Rotate 90°',
+      'Show to everyone',
       'Lock',
       'Delete',
     ])
@@ -1560,7 +1562,7 @@ describe('the menu of the selection', () => {
     expect(menu()).not.toBeInTheDocument()
   })
 
-  it('is not there for a viewer', async () => {
+  it('offers a viewer only to show an element to everyone (#242)', async () => {
     await openBoard('viewer', ...row())
 
     const shown = fireEvent.contextMenu(canvas(), {
@@ -1570,6 +1572,19 @@ describe('the menu of the selection', () => {
     })
 
     expect(shown).toBe(false)
+    await screen.findByRole('menu', { name: 'Selection' })
+    expect(items()).toEqual(['Show to everyone'])
+  })
+
+  it('is not there for a viewer on the empty board', async () => {
+    await openBoard('viewer', ...row())
+
+    fireEvent.contextMenu(canvas(), {
+      clientX: B.x,
+      clientY: B.y + 400,
+      button: 2,
+    })
+
     expect(menu()).not.toBeInTheDocument()
   })
 
@@ -2031,12 +2046,12 @@ describe('the connection', () => {
         { name: 'Sticky note' },
       ),
     ).not.toBeInTheDocument()
-    // What is left for the selected note is to react to it and comment on it.
+    // What is left for the selected note is to react to it, comment on it and show it to everyone.
     expect(
       within(screen.getByRole('toolbar', { name: 'Selection' }))
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['React', 'Comments'])
+    ).toEqual(['React', 'Comments', 'Show to everyone'])
   })
 
   it('shows "Board not found" when access to the board ends', async () => {

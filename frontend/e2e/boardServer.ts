@@ -695,6 +695,17 @@ export class BoardServer {
           broadcast(room, { type: 'live', by, emoji: message.emoji }, from)
         }
         break
+      case 'highlight': {
+        // Passed on to the others with what is on the board, never stored; viewers may send too.
+        const ids = (message.ids as string[]).filter((id) => {
+          const stored = room.elements.get(id)
+          return stored !== undefined && !stored.deleted
+        })
+        if (ids.length > 0) {
+          broadcast(room, { type: 'highlight', by, ids }, from)
+        }
+        break
+      }
       case 'ping':
         send(from, { type: 'pong', now: Date.now() })
         break

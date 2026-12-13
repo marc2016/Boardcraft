@@ -30,6 +30,7 @@ import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
 import { FollowFrame } from './FollowFrame'
 import { LiveReactions } from './LiveReactions'
+import { HighlightGlows, HighlightNotice } from './Highlights'
 import { HistoryIsland } from './HistoryIsland'
 import {
   copiedSelection,
@@ -597,6 +598,7 @@ function Screen({
     >
       <h1 className="sr-only">{store.name}</h1>
       <Canvas />
+      <HighlightGlows />
       <BoardContent />
       <BoardAnnouncer />
       {!loaded && (
@@ -646,6 +648,7 @@ function Screen({
       />
       <SelectionBar />
       <SelectionMenu />
+      <HighlightNotice />
       {message !== null && (
         <Island
           role="alert"

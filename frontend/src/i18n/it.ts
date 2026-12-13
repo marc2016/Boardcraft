@@ -1641,6 +1641,16 @@ export const messages: Messages = {
       seconds: (n) => plural('it', n, { one: '1 secondo', other: '# secondi' }),
     },
   },
+  highlight: {
+    menu: 'Mostra a tutti',
+    sent: 'Mostrato a tutti sulla lavagna',
+    title: (name) => `${name} vuole mostrarti qualcosa`,
+    count: (count) =>
+      plural('it', count, { one: '1 elemento', other: '# elementi' }),
+    jump: 'Vai lì',
+    dismiss: 'Ignora',
+    you: 'Tu',
+  },
   chat: {
     button: 'Chat',
     close: 'Chiudi la chat',
