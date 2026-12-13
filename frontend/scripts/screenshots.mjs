@@ -13,7 +13,13 @@ import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
-import { inboxScene, padScene, scenes, timeLapse } from './scenes.mjs'
+import {
+  inboxScene,
+  padScene,
+  scenes,
+  tableScene,
+  timeLapse,
+} from './scenes.mjs'
 
 const readme = fileURLToPath(
   new URL('../../docs/screenshots/', import.meta.url),
@@ -143,6 +149,31 @@ const shots = [
     scene: inboxScene,
   },
   {
+    file: `${website}app-table.png`,
+    viewport: { width: 1200, height: 720 },
+    path: '/b/b-offer',
+    scene: tableScene,
+  },
+  {
+    file: `${website}app-assistants.png`,
+    viewport: { width: 1200, height: 720 },
+    path: '/settings',
+    act: async (page) => {
+      await page.getByText('Claude', { exact: true }).waitFor()
+      await page
+        .getByRole('heading', { name: 'Assistants', exact: true })
+        .evaluate((heading) => heading.scrollIntoView({ block: 'start' }))
+    },
+  },
+  {
+    file: `${website}app-connect.png`,
+    viewport: { width: 1200, height: 720 },
+    path: '/connect/r-claude',
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Allow' }).waitFor()
+    },
+  },
+  {
     file: `${website}app-guest-phone.png`,
     viewport: { width: 390, height: 720 },
     path: '/g/open-token',
@@ -247,7 +278,16 @@ const shots = [
         await page.waitForTimeout(40)
       }
       live.react('e-live', 'heart', [{ accountId: 'a3', name: 'Alan Turing' }])
-      await page.waitForTimeout(1800)
+      await page.waitForTimeout(900)
+      // Live reactions rise on every screen; Ada answers with applause.
+      live.say({ type: 'live', by: 'c2', emoji: '🎉' })
+      await page.waitForTimeout(300)
+      live.say({ type: 'live', by: 'c3', emoji: '👍' })
+      await page.getByRole('button', { name: 'Send a reaction' }).click()
+      await page.getByRole('button', { name: 'Applause' }).click()
+      await page.waitForTimeout(250)
+      await page.getByRole('button', { name: 'Applause' }).click()
+      await page.waitForTimeout(2500)
     },
   },
   {
@@ -316,6 +356,32 @@ const passkeys = [
     lastUsedAt: '2026-12-01T18:00:00Z',
   },
 ]
+
+/** The assistants connected to Ada's account, for the settings. */
+const assistants = {
+  enabled: true,
+  address: 'https://boards.example.com/mcp',
+  apps: [
+    {
+      id: 'app-claude',
+      name: 'Claude',
+      checked: true,
+      scopes: ['boards:read', 'boards:write'],
+      createdAt: '2026-12-10T10:00:00Z',
+      lastUsedAt: '2026-12-12T16:30:00Z',
+    },
+  ],
+  tokens: [
+    {
+      id: 't-script',
+      name: 'Weekly report script',
+      scope: 'boards:read',
+      createdAt: '2026-12-11T09:00:00Z',
+      expiresAt: '2027-03-11T09:00:00Z',
+      lastUsedAt: '2026-12-12T07:00:00Z',
+    },
+  ],
+}
 
 const ada = { id: account.id, name: account.name }
 const grace = {
@@ -428,6 +494,21 @@ async function mock(page, shot = {}, live = {}) {
   await page.route('**/api/account/passkeys', (route) =>
     route.fulfill({ json: passkeys }),
   )
+  await page.route('**/api/account/assistants', (route) =>
+    route.fulfill({ json: assistants }),
+  )
+  await page.route('**/api/oauth/requests/r-claude', (route) =>
+    route.fulfill({
+      json: {
+        id: 'r-claude',
+        clientName: 'Claude',
+        clientChecked: true,
+        clientId: 'https://claude.ai/oauth/client.json',
+        returnsTo: 'https://claude.ai',
+        scopes: ['boards:read', 'boards:write'],
+      },
+    }),
+  )
   if (shot.guest) {
     await page.route('**/api/guest/inboxes/open-token', (route) =>
       route.fulfill({
@@ -515,6 +596,7 @@ async function mock(page, shot = {}, live = {}) {
       if (part >= 1) at.set(id, point)
       say({ type: 'cursor', id, ...point })
     }
+    live.say = say
     live.add = (by, added) => say({ type: 'elements', by, elements: [added] })
     live.react = (element, emoji, people) =>
       say({
@@ -684,6 +766,7 @@ try {
     })
     const page = await context.newPage()
     const live = {}
+    page.on('pageerror', (error) => console.log(`page error: ${error.message}`))
     if (shot.scheme) {
       await page.addInitScript((scheme) => {
         localStorage.setItem('boardcraft.appearance.scheme', scheme)
