@@ -473,8 +473,7 @@ docker compose up -d
 `latest` is the newest release; what each release brings is in
 [`CHANGELOG.md`](CHANGELOG.md). To run the latest build of the default branch instead,
 set `BOARDCRAFT_VERSION=edge` in `.env`; the script suggests it by itself when it finds
-no release. While the two packages are private, sign in first
-with `docker login ghcr.io` (see [Making the images public](#making-the-images-public)).
+no release. Both packages are public, so no `docker login` is needed.
 
 Boardcraft then answers on port 8080. Put your reverse proxy with TLS in front of it,
 open Boardcraft and register: **the first account becomes the administrator**, so do
@@ -800,7 +799,8 @@ tag again.
 
 ### Making the images public
 
-GitHub creates each container package as private on first publish. To allow pulling
+The packages of this repository are public. In a fork, GitHub creates each container
+package as private on first publish. To allow pulling
 without authentication, open both packages on GitHub (`Packages` on the repository
 page), go to `Package settings` and change the visibility to public.
 
