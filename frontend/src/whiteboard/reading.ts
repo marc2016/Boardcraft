@@ -152,6 +152,8 @@ function name(element: BoardElement, longest: number): string {
         element.data.label,
         longest,
       )
+    case 'pad':
+      return `${COLOR_NAMES[element.data.color]} note pad`
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(

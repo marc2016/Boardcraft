@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   mdiAccountMultipleRemoveOutline,
   mdiCardMultipleOutline,
+  mdiNotePlusOutline,
   mdiCardOutline,
   mdiViewColumnOutline,
   mdiViewGridOutline,
@@ -29,6 +30,7 @@ import {
   mdiTagTextOutline,
 } from '@mdi/js'
 
+import { selectedPad, tearOffBeside } from './pads'
 import { Icon } from '@/components/Icon'
 import {
   DropdownMenu,
@@ -294,6 +296,14 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               Straighten
             </Item>
           )}
+        </>
+      )}
+      {store.canEdit && selectedPad(store) !== undefined && (
+        <>
+          <DropdownMenuSeparator />
+          <Item icon={mdiNotePlusOutline} onSelect={() => tearOffBeside(store)}>
+            Tear off a note
+          </Item>
         </>
       )}
       {(canStack(store) || canSpread(store)) && (

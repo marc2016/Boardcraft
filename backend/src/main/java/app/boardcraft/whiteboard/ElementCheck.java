@@ -143,6 +143,7 @@ final class ElementCheck {
             case "parking" -> parking(data);
             case "todo" -> todo(data);
             case "inbox" -> inbox(data);
+            case "pad" -> pad(data);
             default -> throw invalid();
         };
         JsonNode locked = data.get("locked");
@@ -203,6 +204,13 @@ final class ElementCheck {
                 clean.put("guest", name);
             }
         }
+        return clean;
+    }
+
+    /** A note pad: a box in a note colour, from which sticky notes are torn off. It has no text. */
+    private static ObjectNode pad(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
         return clean;
     }
 

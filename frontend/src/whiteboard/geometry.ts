@@ -242,6 +242,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'topic':
     case 'parking':
     case 'inbox':
+    case 'pad':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -828,6 +829,7 @@ export function hits(
     case 'topic':
     case 'parking':
     case 'inbox':
+    case 'pad':
     case 'todo':
       return contains(
         frameOf(element, scene),
@@ -898,6 +900,7 @@ export function moved<T extends BoardElement>(
     case 'topic':
     case 'parking':
     case 'inbox':
+    case 'pad':
     case 'todo':
       return {
         ...element,
@@ -1020,6 +1023,7 @@ export function resized<T extends BoardElement>(
   }
   switch (element.type) {
     case 'note':
+    case 'pad':
     case 'shape':
     case 'image':
       return {

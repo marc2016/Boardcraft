@@ -61,7 +61,7 @@ public class BoardFiles {
     private static final int MAX_JSON = 50 * 1024 * 1024;
 
     private static final Set<String> KNOWN_TYPES = Set.of("note", "shape", "text", "pen", "line", "icon", "emoji",
-            "image", "timer", "video", "topic", "parking", "todo", "inbox");
+            "image", "timer", "video", "topic", "parking", "todo", "inbox", "pad");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 

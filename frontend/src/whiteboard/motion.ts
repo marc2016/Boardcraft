@@ -105,6 +105,7 @@ export function geometryOf(element: BoardElement): number[] {
     case 'topic':
     case 'parking':
     case 'inbox':
+    case 'pad':
       return [element.data.x, element.data.y, element.data.w, element.data.h]
     case 'text':
     case 'todo':
@@ -133,6 +134,7 @@ function withGeometry(element: BoardElement, g: number[]): BoardElement {
     case 'topic':
     case 'parking':
     case 'inbox':
+    case 'pad':
       return {
         ...element,
         data: { ...element.data, x: g[0], y: g[1], w: g[2], h: g[3] },
