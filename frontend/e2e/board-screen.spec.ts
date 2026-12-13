@@ -1863,6 +1863,10 @@ function xy(point: { x: number; y: number }): [number, number] {
 
 test.describe('board screen on a touch screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Sends touch input through a Chromium DevTools session',
+  )
 
   test('a long press on an element opens the menu of the selection without moving it', async ({
     page,
