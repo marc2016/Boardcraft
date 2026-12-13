@@ -25,6 +25,7 @@ import {
   shapeTextColor,
   LINE_LABEL_MAX,
   type LabelledElement,
+  type TableElement,
   type LineElement,
   type TextBoxElement,
 } from './model'
@@ -32,6 +33,15 @@ import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { caretAfter } from './textMerge'
+import { nextPart, typePartName } from './tables'
+import {
+  notesOf,
+  partBox,
+  TABLE_NAME_MAX,
+  TABLE_NAME_SIZE,
+  tableLayout,
+  type PartRef,
+} from './tableLayout'
 
 /**
  * The text field that lies over a note, a shape or a text while it is being
@@ -42,6 +52,16 @@ export function TextEditor({ onDone }: { onDone: () => void }) {
   const element = store.editing !== null ? store.get(store.editing) : undefined
   if (isLabelled(element)) {
     return <LabelField key={element.id} element={element} onDone={onDone} />
+  }
+  if (element?.type === 'table' && store.editingPart !== null) {
+    return (
+      <TablePartField
+        key={`${element.id}:${store.editingPart.id}`}
+        element={element}
+        part={store.editingPart}
+        onDone={onDone}
+      />
+    )
   }
   if (element?.type === 'line') {
     return <LineLabelField key={element.id} element={element} onDone={onDone} />
@@ -303,6 +323,83 @@ function LabelField({
         fontSize: (inbox ? INBOX_LABEL_SIZE : PARKING_LABEL_SIZE) * zoom,
         fontWeight: 600,
         color: TEXT_COLOR,
+      }}
+    />
+  )
+}
+
+/**
+ * The field over the name of a column or a row of a table. Enter and Escape
+ * end it; Tab goes on to the next name, Shift+Tab back to the one before.
+ */
+function TablePartField({
+  element,
+  part,
+  onDone,
+}: {
+  element: TableElement
+  part: PartRef
+  onDone: () => void
+}) {
+  const { store } = useBoard()
+  const field = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const input = field.current!
+    input.focus({ preventScroll: true })
+    input.select()
+  }, [])
+
+  const parts =
+    part.kind === 'column' ? element.data.columns : element.data.rows
+  const name = parts.find((each) => each.id === part.id)?.name
+  const box = partBox(
+    element,
+    tableLayout(element, notesOf(element, store.everything())),
+    part,
+  )
+  if (name === undefined || box === undefined) {
+    return null
+  }
+  const { zoom } = store.view
+  const origin = store.toScreen({ x: box.x, y: box.y })
+
+  return (
+    <input
+      ref={field}
+      aria-label={part.kind === 'column' ? 'Column name' : 'Row name'}
+      value={name}
+      maxLength={TABLE_NAME_MAX}
+      spellCheck={false}
+      onChange={(event) => typePartName(store, event.target.value)}
+      onBlur={() => store.stopEditing()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' || event.key === 'Enter') {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          onDone()
+        } else if (event.key === 'Tab') {
+          const next = nextPart(element, part, event.shiftKey)
+          if (next !== undefined) {
+            event.preventDefault()
+            event.stopPropagation()
+            store.stopEditing()
+            store.startEditingPart(element.id, next)
+          }
+        }
+      }}
+      className="absolute m-0 rounded-sm border-0 p-0 outline-none"
+      style={{
+        left: origin.x,
+        top: origin.y,
+        width: box.w * zoom,
+        height: box.h * zoom,
+        fontFamily: FONT_FAMILY,
+        fontSize: TABLE_NAME_SIZE * zoom,
+        fontWeight: 600,
+        color: TEXT_COLOR,
+        background: part.kind === 'column' ? '#eef1f5' : '#f6f7f9',
       }}
     />
   )

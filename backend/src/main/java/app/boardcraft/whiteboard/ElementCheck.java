@@ -35,6 +35,13 @@ final class ElementCheck {
     /** The longest label of a line. */
     static final int MAX_LINE_LABEL = 200;
 
+    /** The most columns and rows of a table, and the longest name of one. */
+    static final int MAX_TABLE_COLUMNS = 20;
+
+    static final int MAX_TABLE_ROWS = 50;
+
+    static final int MAX_TABLE_NAME = 80;
+
     /** The longest label of a note inbox. */
     static final int MAX_INBOX_LABEL = 80;
 
@@ -144,6 +151,7 @@ final class ElementCheck {
             case "todo" -> todo(data);
             case "inbox" -> inbox(data);
             case "pad" -> pad(data);
+            case "table" -> table(data);
             default -> throw invalid();
         };
         JsonNode locked = data.get("locked");
@@ -203,6 +211,73 @@ final class ElementCheck {
             if (!name.isEmpty()) {
                 clean.put("guest", name);
             }
+        }
+        ObjectNode cell = cell(data.get("cell"));
+        if (cell != null) {
+            clean.set("cell", cell);
+        }
+        return clean;
+    }
+
+    /**
+     * The cell of a table a note is sorted into: the ids of the table, its
+     * column and, in a table with rows, its row, and the note's place in the
+     * cell. Null where there is none or it is malformed: the note is then free.
+     * Whether the table exists is not checked; a note whose table is gone is free.
+     */
+    private static ObjectNode cell(JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        UUID table = optionalId(node.get("table"));
+        UUID column = optionalId(node.get("column"));
+        JsonNode rowNode = node.get("row");
+        UUID row = optionalId(rowNode);
+        JsonNode order = node.get("order");
+        if (table == null || column == null || (rowNode != null && !rowNode.isNull() && row == null)
+                || order == null || !order.isNumber() || !Double.isFinite(order.doubleValue())
+                || Math.abs(order.doubleValue()) > MAX_ORDER) {
+            return null;
+        }
+        ObjectNode clean = NODES.objectNode();
+        clean.put("table", table.toString());
+        clean.put("column", column.toString());
+        if (row != null) {
+            clean.put("row", row.toString());
+        }
+        clean.put("order", order.doubleValue());
+        return clean;
+    }
+
+    /**
+     * A table: its box, 1 to {@link #MAX_TABLE_COLUMNS} columns and up to
+     * {@link #MAX_TABLE_ROWS} rows, each with an id and a one-line name. The
+     * notes in its cells are elements of their own that name it.
+     */
+    private static ObjectNode table(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.set("columns", tableParts(data.get("columns"), 1, MAX_TABLE_COLUMNS));
+        clean.set("rows", tableParts(data.get("rows"), 0, MAX_TABLE_ROWS));
+        return clean;
+    }
+
+    private static ArrayNode tableParts(JsonNode parts, int least, int most) {
+        if (parts == null || !parts.isArray() || parts.size() < least || parts.size() > most) {
+            throw invalid();
+        }
+        ArrayNode clean = NODES.arrayNode();
+        Set<String> seen = new HashSet<>();
+        for (JsonNode part : parts) {
+            if (part == null || !part.isObject()) {
+                throw invalid();
+            }
+            String id = id(part.get("id")).toString();
+            if (!seen.add(id)) {
+                throw invalid();
+            }
+            ObjectNode cleanPart = clean.addObject();
+            cleanPart.put("id", id);
+            cleanPart.put("name", oneLine(string(part.get("name"), MAX_TABLE_NAME)));
         }
         return clean;
     }

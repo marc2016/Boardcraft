@@ -14,6 +14,7 @@ import {
   mdiParking,
   mdiPencilOutline,
   mdiQrcode,
+  mdiTableLarge,
   mdiShapeOutline,
   mdiTimerOutline,
 } from '@mdi/js'
@@ -71,6 +72,7 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = [
     shortcut: 'B',
     icon: mdiNoteMultipleOutline,
   },
+  { item: 'table', name: 'Table', shortcut: 'G', icon: mdiTableLarge },
   { item: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
   { item: 'image', name: 'Image', icon: mdiImageOutline },
   { item: 'video', name: 'Video', icon: mdiFilmstrip },

@@ -1,3 +1,4 @@
+import { notesOf, tableLayout } from './tableLayout'
 import { ElementView, NoteInk } from './ElementView'
 import { drawGroups } from './ink'
 import { linePath, pathKey, type Box } from './geometry'
@@ -104,6 +105,11 @@ export function BoardPicture({
               key={element.id}
               element={element}
               images={images}
+              table={
+                element.type === 'table'
+                  ? tableLayout(element, notesOf(element, store.everything()))
+                  : undefined
+              }
               ink={
                 element.type === 'note' && ink.length > 0 ? (
                   <NoteInk note={element} idPrefix="picture-ink-">

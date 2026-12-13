@@ -10,6 +10,8 @@ import type {
   NoteData,
   NoteElement,
   PadData,
+  TableData,
+  TableElement,
   PadElement,
   ParkingData,
   ParkingElement,
@@ -275,5 +277,35 @@ export function pad(id: string, data: Partial<PadData> = {}): PadElement {
     z: 1,
     version: 1,
     data: { x: 0, y: 0, w: 100, h: 100, color: 'yellow', ...data },
+  }
+}
+
+/**
+ * A table at the origin with the columns and rows the test names, by id; the
+ * names are "Column <id>" and "Row <id>". Its size is that of its empty layout.
+ */
+export function table(
+  id: string,
+  columns: string[] = ['c1', 'c2'],
+  rows: string[] = [],
+  data: Partial<TableData> = {},
+): TableElement {
+  return {
+    id,
+    type: 'table',
+    z: 0,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 0,
+      h: 0,
+      columns: columns.map((column) => ({
+        id: column,
+        name: `Column ${column}`,
+      })),
+      rows: rows.map((row) => ({ id: row, name: `Row ${row}` })),
+      ...data,
+    },
   }
 }

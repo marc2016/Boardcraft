@@ -41,6 +41,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   l: 'parking',
   k: 'todo',
   q: 'inbox',
+  g: 'table',
 }
 
 /** The side of an element each arrow key points to. */
@@ -224,6 +225,14 @@ export function useBoardKeys(store: BoardStore) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)
+          } else if (element?.type === 'table' && store.canEdit) {
+            // Enter opens the name of the first column; Tab in it goes on to the next name.
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingPart(element.id, {
+              kind: 'column',
+              id: element.data.columns[0].id,
+            })
           } else if (element?.type === 'pad' && store.canEdit) {
             event.preventDefault()
             store.select([element.id])

@@ -46,6 +46,7 @@ import {
   type InboxElement,
   type ParkingElement,
   type PadElement,
+  type TableElement,
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
@@ -64,6 +65,15 @@ import {
 } from './parking'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
 import { stripHeight } from './pads'
+import {
+  hasRows,
+  ROW_NAME_WIDTH,
+  TABLE_GAP,
+  TABLE_HEADER,
+  TABLE_NAME_SIZE,
+  tableLayout,
+  type TableLayout,
+} from './tableLayout'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -641,6 +651,7 @@ export const ElementView = memo(function ElementView({
   topicDepth = 0,
   topicColor = 'ink',
   stack,
+  table,
 }: {
   element: BoardElement
   /** For a note in a stack: how deep it lies (0 on top) and how many notes the stack holds. */
@@ -665,6 +676,8 @@ export const ElementView = memo(function ElementView({
   /** For a topic of a mind map: how far it lies from the centre and the colour of its branch. */
   topicDepth?: number
   topicColor?: ShapeColor
+  /** For a table: where its columns, rows and cells lie, with its notes. */
+  table?: TableLayout
 }) {
   const elementId = leaving ? undefined : element.id
   switch (element.type) {
@@ -742,6 +755,16 @@ export const ElementView = memo(function ElementView({
       return (
         <g data-element={elementId} data-type="parking">
           <ParkingBody element={element} hideText={hideText} />
+        </g>
+      )
+    case 'table':
+      return (
+        <g data-element={elementId} data-type="table">
+          <TableBody
+            element={element}
+            layout={table ?? tableLayout(element, [])}
+            hideText={hideText}
+          />
         </g>
       )
     case 'pad':
@@ -1279,6 +1302,160 @@ function PadBody({ element }: { element: PadElement }) {
         strokeWidth={1}
         strokeDasharray="4 3"
       />
+    </>
+  )
+}
+
+const TABLE_RADIUS = 8
+const TABLE_LINE = 'rgb(17 24 39 / 0.16)'
+
+/**
+ * A table: a white sheet with the names of the columns in a grey strip at the
+ * top and, if it has rows, their names in a strip at the left, and thin lines
+ * between the cells. The notes in it are elements of their own, drawn above.
+ */
+function TableBody({
+  element,
+  layout,
+  hideText,
+}: {
+  element: TableElement
+  layout: TableLayout
+  hideText: boolean
+}) {
+  const { x, y, columns, rows } = element.data
+  const { w, h } = layout
+  const rowed = hasRows(element)
+  const clip = `table-${element.id}`
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={TABLE_RADIUS}
+        fill="rgb(17 24 39 / 0.12)"
+      />
+      <clipPath id={clip}>
+        <rect x={x} y={y} width={w} height={h} rx={TABLE_RADIUS} />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        <rect x={x} y={y} width={w} height={h} fill="#ffffff" />
+        <rect
+          data-slot="table-header"
+          x={x}
+          y={y}
+          width={w}
+          height={TABLE_HEADER}
+          fill="#eef1f5"
+        />
+        {rowed && (
+          <rect
+            data-slot="table-row-names"
+            x={x}
+            y={y + TABLE_HEADER}
+            width={ROW_NAME_WIDTH}
+            height={h - TABLE_HEADER}
+            fill="#f6f7f9"
+          />
+        )}
+        {layout.columns.slice(rowed ? 0 : 1).map((column) => (
+          <line
+            key={column.id}
+            x1={column.x}
+            y1={y}
+            x2={column.x}
+            y2={y + h}
+            stroke={TABLE_LINE}
+            strokeWidth={1}
+          />
+        ))}
+        {layout.rows.map((row, index) => (
+          <line
+            key={row.id ?? index}
+            x1={x}
+            y1={row.y}
+            x2={x + w}
+            y2={row.y}
+            stroke={TABLE_LINE}
+            strokeWidth={1}
+          />
+        ))}
+        {!hideText &&
+          layout.columns.map((column, index) => (
+            <TableName
+              key={column.id}
+              id={`${clip}-c-${column.id}`}
+              box={{
+                x: column.x + TABLE_GAP,
+                y,
+                w: layout.columns[index + 1]
+                  ? layout.columns[index + 1].x - column.x - 2 * TABLE_GAP
+                  : x + w - column.x - 2 * TABLE_GAP,
+                h: TABLE_HEADER,
+              }}
+              name={columns[index]?.name ?? ''}
+            />
+          ))}
+        {!hideText &&
+          rowed &&
+          layout.rows.map((row, index) => (
+            <TableName
+              key={row.id ?? index}
+              id={`${clip}-r-${row.id}`}
+              box={{
+                x: x + TABLE_GAP,
+                y: row.y + TABLE_GAP,
+                w: ROW_NAME_WIDTH - 2 * TABLE_GAP,
+                h: 24,
+              }}
+              name={rows[index]?.name ?? ''}
+            />
+          ))}
+      </g>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={TABLE_RADIUS}
+        fill="none"
+        stroke="rgb(17 24 39 / 0.22)"
+        strokeWidth={1}
+      />
+    </>
+  )
+}
+
+function TableName({
+  id,
+  box,
+  name,
+}: {
+  id: string
+  box: { x: number; y: number; w: number; h: number }
+  name: string
+}) {
+  return (
+    <>
+      <clipPath id={id}>
+        <rect x={box.x} y={box.y} width={Math.max(box.w, 0)} height={box.h} />
+      </clipPath>
+      <text
+        clipPath={`url(#${id})`}
+        x={box.x}
+        y={box.y + box.h / 2}
+        dominantBaseline="central"
+        fontFamily={FONT_FAMILY}
+        fontSize={TABLE_NAME_SIZE}
+        fontWeight={600}
+        fill={TEXT_COLOR}
+        style={{ whiteSpace: 'pre' }}
+      >
+        {name}
+      </text>
     </>
   )
 }

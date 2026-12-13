@@ -18,6 +18,7 @@ import { ServerClock } from '@/timer/serverClock'
 import type { ElementTimer } from '@/timer/elementTimer'
 
 import { readMinimap, storeMinimap } from './minimap'
+import { notesOf, tablesTouched, tableWrites } from './tableLayout'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import type { BoardComment } from './comments'
@@ -71,6 +72,7 @@ export type Tool =
   | 'hand'
   | 'note'
   | 'pad'
+  | 'table'
   | 'shape'
   | 'text'
   | 'pen'
@@ -299,6 +301,8 @@ export class BoardStore {
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
   /** The element whose text is being typed. */
   editing: string | null = null
+  /** While the name of a column or a row of a table is typed: which one. The table is `editing`. */
+  editingPart: { kind: 'column' | 'row'; id: string } | null = null
   /** Where typing starts in the to-do list that is opened: an entry's id, or `title`. Null for the last entry. */
   todoFocus: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
@@ -704,6 +708,7 @@ export class BoardStore {
     if (this.step === null) {
       return
     }
+    this.layOutTables()
     const changes: Change[] = []
     for (const [id, before] of this.step) {
       const after = this.elements.get(id) ?? null
@@ -722,6 +727,34 @@ export class BoardStore {
     }
     this.listener?.committed()
     this.notify()
+  }
+
+  /**
+   * Lays out again, inside the step, every table that it changed or whose
+   * notes it changed, so that the notes sit in their cells and the table fits
+   * them. Every browser computes the same, so this writes nothing new for
+   * changes that are already laid out.
+   */
+  private layOutTables() {
+    const step = this.step!
+    const touched = tablesTouched(
+      [...step].map(([id, before]) => ({
+        before,
+        after: this.elements.get(id) ?? null,
+      })),
+    )
+    if (touched.size === 0) {
+      return
+    }
+    const elements = [...this.elements.values()]
+    for (const id of touched) {
+      const table = this.elements.get(id)
+      if (table?.type === 'table') {
+        for (const write of tableWrites(table, notesOf(table, elements))) {
+          this.set(write, { layout: true })
+        }
+      }
+    }
   }
 
   /** Closes the step and puts everything back as it was before it. Nothing enters the history. */
@@ -1536,6 +1569,18 @@ export class BoardStore {
    * change a step of its own, so no step is opened here. `focus` is the entry
    * where typing starts, or `title`.
    */
+  startEditingPart(id: string, part: { kind: 'column' | 'row'; id: string }) {
+    const table = this.elements.get(id)
+    if (table?.type !== 'table') {
+      return
+    }
+    this.startEditing(id)
+    if (this.editing === id) {
+      this.editingPart = part
+      this.notify()
+    }
+  }
+
   startEditingTodo(id: string, focus: string | null = null) {
     this.stopEditing()
     const list = this.elements.get(id)
@@ -1619,6 +1664,7 @@ export class BoardStore {
       this.set({ ...element, data })
     }
     this.editing = null
+    this.editingPart = null
     this.companions = []
     this.commit()
   }
