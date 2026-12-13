@@ -188,6 +188,19 @@ export const messages: Messages = {
       not_a_video: 'Si possono mostrare solo video di YouTube e Vimeo.',
       video_unavailable: 'Questo video non è pubblico.',
       videos_off: 'I video sono disattivati su questa istanza.',
+      video_too_large:
+        'Il video è più grande di quanto consenta questa istanza.',
+      unsupported_video:
+        'Su una lavagna si possono mettere solo video MP4 e WebM.',
+      video_uploads_off: 'Questa istanza non accetta file video.',
+      video_not_stored:
+        'Non è stato possibile salvare il video. Riprova più tardi.',
+      video_not_received: 'Il video non è arrivato completo. Riprova.',
+      board_file_video_too_large:
+        'Un video nel file è più grande di quanto consenta questa istanza.',
+      invalid_video_limit:
+        'Il file video più grande deve essere tra 0 e 2000 MB.',
+      too_many_videos: 'Si possono incollare al massimo 20 video alla volta.',
       invalid_language: 'Questa lingua non è disponibile.',
       guest_link_invalid: 'Questo link ospite non è più valido.',
       too_many_joins:
@@ -504,6 +517,9 @@ export const messages: Messages = {
       description: 'Video da YouTube e Vimeo sulle lavagne.',
       allow: 'Consenti i video',
       hint: 'Gli editor possono mettere video da YouTube e Vimeo sulle lavagne. Da lì non viene caricato nulla finché qualcuno non avvia un video. Quando è disattivato, i video mostrano solo la loro immagine di anteprima.',
+      uploadLimit: 'File video più grande (MB)',
+      uploadHint: (max: number) =>
+        `Chi modifica può caricare i propri video MP4 e WebM fino a questa dimensione, da 0 a ${max} MB. 0 disattiva i caricamenti; i link a YouTube e Vimeo continuano a funzionare.`,
     },
     history: {
       title: 'Cronologia delle lavagne',
@@ -667,6 +683,8 @@ export const messages: Messages = {
         on ? 'ha attivato gli assistenti' : 'ha disattivato gli assistenti',
       noteSize: (size) =>
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
+      videoUploadMb: (megabytes: string) =>
+        `ha impostato il file video più grande a ${megabytes} MB`,
       changed: (key) => `ha cambiato ${key}`,
       created: (target: string) => `ha creato ${target}`,
       invited: (target: string) => `ha creato ${target} e inviato un invito`,
@@ -1428,6 +1446,22 @@ export const messages: Messages = {
         'Incolla un link a un video su YouTube o Vimeo. Da lì non viene caricato nulla finché qualcuno non lo riproduce.',
       link: 'Link',
       add: 'Aggiungi video',
+      fileSource: 'file video',
+      dialogDescriptionWithFiles:
+        'Incolla un link a un video su YouTube o Vimeo, oppure carica un tuo file MP4 o WebM.',
+      orFile: 'Oppure carica un file video',
+      chooseFile: 'File video',
+      fileHint: (megabytes: number) =>
+        `MP4 o WebM, al massimo ${megabytes} MB. Un fotogramma del video diventa la sua anteprima.`,
+      upload: 'Carica video',
+      uploading: (percent: number) => `Caricamento … ${percent} %`,
+      uploadProgress: 'Avanzamento del caricamento',
+      tooLarge: (megabytes: number) =>
+        `Il video è più grande di ${megabytes} MB.`,
+      notPlayable:
+        'Questo browser non può riprodurre il file. Sono accettati solo video MP4 e WebM.',
+      cannotPlayHere: 'Questo video non può essere riprodotto qui.',
+      dropHint: 'Rilascia un file video per caricarlo',
     },
     pdf: {
       title: 'Esporta come PDF',

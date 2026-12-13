@@ -17,6 +17,6 @@ public record BoardcraftProperties(String baseUrl, String mailFrom, Oidc oidc, S
     }
 
     public record S3(String endpoint, String region, String bucket, String accessKey, String secretKey,
-            Boolean pathStyle) {
+            Boolean pathStyle, String publicEndpoint) {
     }
 }

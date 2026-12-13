@@ -1,4 +1,4 @@
-import type { VideoProvider } from './model'
+import type { LinkProvider } from './model'
 
 /**
  * Talks to the player of YouTube or Vimeo inside an iframe through the
@@ -18,7 +18,18 @@ export interface PlayerState {
   muted: boolean
 }
 
-export const PLAYER_ORIGINS: Record<VideoProvider, string> = {
+/** What the board needs of a player: an iframe of a provider, or the browser's own for a file. */
+export interface VideoPlayer {
+  state: PlayerState
+  currentTime(): number
+  play(): void
+  pause(): void
+  seek(seconds: number): void
+  setMuted(muted: boolean): void
+  dispose(): void
+}
+
+export const PLAYER_ORIGINS: Record<LinkProvider, string> = {
   youtube: 'https://www.youtube-nocookie.com',
   vimeo: 'https://player.vimeo.com',
 }
@@ -34,7 +45,7 @@ const INITIAL: PlayerState = {
 /** How often YouTube is asked to start talking until it does. */
 const HELLO_EVERY = 250
 
-export class EmbeddedPlayer {
+export class EmbeddedPlayer implements VideoPlayer {
   state: PlayerState = INITIAL
   private readonly origin: string
   private readonly onMessage: (event: MessageEvent) => void
@@ -44,13 +55,13 @@ export class EmbeddedPlayer {
   private heardAt = 0
 
   private readonly frame: HTMLIFrameElement
-  private readonly provider: VideoProvider
+  private readonly provider: LinkProvider
   private readonly onChange: (state: PlayerState) => void
   private readonly now: () => number
 
   constructor(
     frame: HTMLIFrameElement,
-    provider: VideoProvider,
+    provider: LinkProvider,
     onChange: (state: PlayerState) => void,
     now: () => number = () => performance.now(),
   ) {

@@ -237,6 +237,27 @@ class GuestLinkTests extends IntegrationTest {
     }
 
     @Test
+    void uploadedVideosOfTheBoardOnlyReachItsGuests() {
+        Browser ada = signedIn("ada@example.com");
+        switchOn(ada);
+        String board = createBoard(ada, "Workshop");
+        String other = createBoard(ada, "Other");
+        String video = ada.postBytes("/api/boards/" + board + "/video-files", VideoFileTests.mp4(5_000), "video/mp4")
+            .read("$.id");
+        String foreign = ada.postBytes("/api/boards/" + other + "/video-files", VideoFileTests.mp4(5_000),
+                "video/mp4").read("$.id");
+        Browser kim = guest(ada, board, "viewer", "Kim");
+        String token = guestToken(ada, board, "viewer");
+        var part = kim.getBytes("/api/guest/boards/" + token + "/video-files/" + video, "Range", "bytes=0-99");
+        assertThat(part.statusCode()).isEqualTo(206);
+        assertThat(part.body()).hasSize(100);
+        assertThat(kim.getBytes("/api/guest/boards/" + token + "/video-files/" + foreign).statusCode())
+            .isEqualTo(404);
+        assertThat(browser().getBytes("/api/guest/boards/" + token + "/video-files/" + video).statusCode())
+            .isEqualTo(401);
+    }
+
+    @Test
     void imagesOfTheBoardOnlyReachItsGuests() {
         Browser ada = signedIn("ada@example.com");
         switchOn(ada);

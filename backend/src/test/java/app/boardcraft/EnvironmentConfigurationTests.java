@@ -147,7 +147,7 @@ class EnvironmentConfigurationTests {
                 "BOARDCRAFT_SMTP_PORT", "BOARDCRAFT_SMTP_USERNAME", "BOARDCRAFT_SMTP_PASSWORD",
                 "BOARDCRAFT_SMTP_SECURITY", "BOARDCRAFT_MAIL_FROM", "BOARDCRAFT_FILES_DIR", "BOARDCRAFT_S3_ENDPOINT",
                 "BOARDCRAFT_S3_REGION", "BOARDCRAFT_S3_BUCKET", "BOARDCRAFT_S3_ACCESS_KEY", "BOARDCRAFT_S3_SECRET_KEY",
-                "BOARDCRAFT_S3_PATH_STYLE")) {
+                "BOARDCRAFT_S3_PATH_STYLE", "BOARDCRAFT_S3_PUBLIC_ENDPOINT")) {
             variables.put(name, "");
         }
         try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
@@ -270,6 +270,7 @@ class EnvironmentConfigurationTests {
             variables.put("BOARDCRAFT_S3_ACCESS_KEY", "key");
             variables.put("BOARDCRAFT_S3_SECRET_KEY", "secret");
             variables.put("BOARDCRAFT_S3_PATH_STYLE", "");
+            variables.put("BOARDCRAFT_S3_PUBLIC_ENDPOINT", "");
             try (ConfigurableApplicationContext context = TestApplication.start(variables)) {
                 assertThat(new Browser(TestApplication.port(context)).get("/api/session").<Boolean>read("$.images"))
                     .isTrue();

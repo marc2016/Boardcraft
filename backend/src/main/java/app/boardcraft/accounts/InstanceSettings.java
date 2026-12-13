@@ -22,6 +22,14 @@ public class InstanceSettings {
     private static final String GUEST_LINKS = "guest_links";
     private static final String MIRO_IMPORT = "miro_import";
 
+    private static final String VIDEO_UPLOAD_MB = "video_upload_mb";
+
+    /** The largest uploaded video, in megabytes, until an administrator changes it. */
+    public static final int DEFAULT_VIDEO_UPLOAD_MB = 200;
+
+    /** The largest limit for uploaded videos an administrator can set, in megabytes. */
+    public static final int MAX_VIDEO_UPLOAD_MB = 2_000;
+
     /** The side of a new sticky note, in board units, until an administrator changes it. */
     public static final int DEFAULT_NOTE_SIZE = 144;
 
@@ -114,6 +122,37 @@ public class InstanceSettings {
                 INSERT INTO instance_settings (key, value) VALUES (?, ?)
                 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
                 """).params(key, Boolean.toString(on)).update();
+    }
+
+    /** The largest video file editors may upload, in megabytes; 0 means no uploads. */
+    public int videoUploadMb() {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(VIDEO_UPLOAD_MB)
+            .query(String.class)
+            .optional()
+            .flatMap(InstanceSettings::parse)
+            .filter(InstanceSettings::validVideoUploadMb)
+            .orElse(DEFAULT_VIDEO_UPLOAD_MB);
+    }
+
+    /** The largest video file editors may upload, in bytes; 0 means no uploads. */
+    public long videoUploadBytes() {
+        return videoUploadMb() * 1024L * 1024L;
+    }
+
+    /** Sets the largest video file; it must be {@linkplain #validVideoUploadMb valid}. */
+    public void setVideoUploadMb(int megabytes) {
+        if (!validVideoUploadMb(megabytes)) {
+            throw new IllegalArgumentException("Invalid video limit " + megabytes);
+        }
+        this.jdbc.sql("""
+                INSERT INTO instance_settings (key, value) VALUES (?, ?)
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+                """).params(VIDEO_UPLOAD_MB, Integer.toString(megabytes)).update();
+    }
+
+    public static boolean validVideoUploadMb(int megabytes) {
+        return megabytes >= 0 && megabytes <= MAX_VIDEO_UPLOAD_MB;
     }
 
     /** The side of a new sticky note, in board units. */

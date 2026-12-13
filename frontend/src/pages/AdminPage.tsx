@@ -245,16 +245,29 @@ function StickyNotesSection() {
   )
 }
 
+/** The largest limit for uploaded videos, in MB, as the server takes it. */
+const VIDEO_UPLOAD_MAX_MB = 2000
+
 function VideosSection() {
   const { refresh, videos } = useAuth()
   const t = useT()
   const { pending, error, setError, run } = useAction()
   const [enabled, setEnabled] = useState(videos !== false)
+  // The largest video file in MB; null for a server without uploads.
+  const [storedLimit, setStoredLimit] = useState<number | null>(null)
+  const [limit, setLimit] = useState('')
+  const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
     fetchInstanceSettings(controller.signal)
-      .then((settings) => setEnabled(settings.videosEnabled !== false))
+      .then((settings) => {
+        setEnabled(settings.videosEnabled !== false)
+        if (settings.videoUploadMb !== undefined) {
+          setStoredLimit(settings.videoUploadMb)
+          setLimit(String(settings.videoUploadMb))
+        }
+      })
       .catch((failure: unknown) => {
         if (!controller.signal.aborted) {
           setError(describeError(failure))
@@ -268,6 +281,29 @@ function VideosSection() {
       const settings = await updateInstanceSettings({ videosEnabled })
       setEnabled(settings.videosEnabled !== false)
       // Boards opened in this browser from now on follow the setting.
+      await refresh().catch(() => undefined)
+    })
+  }
+
+  const limitValue = Number(limit)
+  const limitValid =
+    limit !== '' &&
+    Number.isInteger(limitValue) &&
+    limitValue >= 0 &&
+    limitValue <= VIDEO_UPLOAD_MAX_MB
+
+  function saveLimit(event: React.FormEvent) {
+    event.preventDefault()
+    if (!limitValid) {
+      return
+    }
+    void run(async () => {
+      const settings = await updateInstanceSettings({
+        videoUploadMb: limitValue,
+      })
+      setStoredLimit(settings.videoUploadMb ?? null)
+      setLimit(String(settings.videoUploadMb ?? limitValue))
+      setSaved(true)
       await refresh().catch(() => undefined)
     })
   }
@@ -299,6 +335,59 @@ function VideosSection() {
             aria-describedby="videos-enabled-description"
           />
         </div>
+        {storedLimit !== null && (
+          <form className="grid gap-3" onSubmit={saveLimit}>
+            <div className="grid gap-1">
+              <label
+                htmlFor="video-upload-limit"
+                className="text-sm font-medium"
+              >
+                {t.admin.videos.uploadLimit}
+              </label>
+              <p
+                id="video-upload-limit-description"
+                className="text-sm text-muted-foreground"
+              >
+                {t.admin.videos.uploadHint(VIDEO_UPLOAD_MAX_MB)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                id="video-upload-limit"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={VIDEO_UPLOAD_MAX_MB}
+                step={1}
+                value={limit}
+                disabled={pending || !enabled}
+                aria-describedby="video-upload-limit-description"
+                aria-invalid={!limitValid}
+                className="w-28"
+                onChange={(event) => {
+                  setLimit(event.currentTarget.value)
+                  setSaved(false)
+                }}
+              />
+              <Button
+                type="submit"
+                disabled={
+                  !limitValid ||
+                  pending ||
+                  !enabled ||
+                  limitValue === storedLimit
+                }
+              >
+                {t.common.save}
+              </Button>
+              {saved && limitValue === storedLimit && (
+                <span role="status" className="text-sm text-muted-foreground">
+                  {t.common.saved}
+                </span>
+              )}
+            </div>
+          </form>
+        )}
       </div>
     </SettingsSection>
   )

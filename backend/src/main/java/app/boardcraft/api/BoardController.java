@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.api.BoardViews.BoardDetails;
@@ -222,9 +223,12 @@ class BoardController {
     /** Registered people matching what the owner typed into "Add a person". */
     /** The board as a file that can be imported again. */
     @GetMapping("/{id}/export")
-    ResponseEntity<byte[]> export(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+    ResponseEntity<StreamingResponseBody> export(@AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID id) {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
-        byte[] file = this.files.export(id, principal.id());
+        UUID accountId = principal.id();
+        // Written while it is sent: a board with videos can be large.
+        StreamingResponseBody file = (out) -> this.files.export(id, accountId, out);
         return ResponseEntity.ok()
             .contentType(MediaType.parseMediaType("application/zip"))
             .header("Content-Disposition", ContentDisposition.attachment()
@@ -242,8 +246,7 @@ class BoardController {
     @ResponseStatus(HttpStatus.CREATED)
     ImportedView importBoard(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request)
             throws IOException {
-        byte[] file = request.getInputStream().readNBytes(BoardFiles.MAX_SIZE + 1);
-        BoardFiles.Imported imported = this.files.importFile(principal.id(), file);
+        BoardFiles.Imported imported = this.files.importFile(principal.id(), request.getInputStream());
         return new ImportedView(BoardView.of(imported.board()), imported.skipped());
     }
 

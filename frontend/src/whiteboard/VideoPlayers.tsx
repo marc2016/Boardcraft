@@ -13,8 +13,18 @@ import { Icon } from '@/components/Icon'
 import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
-import { EmbeddedPlayer, type PlayerState } from './embeddedPlayer'
-import { VIDEO_FRAME, VIDEO_PROVIDER_NAMES, type VideoElement } from './model'
+import {
+  EmbeddedPlayer,
+  type PlayerState,
+  type VideoPlayer,
+} from './embeddedPlayer'
+import {
+  VIDEO_FRAME,
+  videoFileUrl,
+  videoSourceName,
+  type VideoElement,
+} from './model'
+import { NativePlayer } from './nativePlayer'
 import { clockTime, positionAt, type Playback } from './playback'
 import { playerUrl } from './videoLinks'
 
@@ -58,7 +68,7 @@ export function VideoPlayers() {
 
 function videoName(video: VideoElement): string {
   const title = video.data.title.trim()
-  const provider = VIDEO_PROVIDER_NAMES[video.data.provider]
+  const provider = videoSourceName(video.data.provider)
   return currentMessages().board.video.name(title, provider)
 }
 
@@ -169,43 +179,75 @@ function Player({
   const t = useT()
   const { store, sync } = useBoard()
   const iframe = useRef<HTMLIFrameElement>(null)
-  const player = useRef<EmbeddedPlayer | null>(null)
+  const native = useRef<HTMLVideoElement>(null)
+  const player = useRef<VideoPlayer | null>(null)
   const [state, setState] = useState<PlayerState | null>(null)
   const [blocked, setBlocked] = useState(false)
+  const [broken, setBroken] = useState(false)
   const [time, setTime] = useState(0)
   const together = playback !== null
   const name = videoName(video)
-  // The address is chosen once: a new one would load the player again.
+  const { provider } = video.data
+  const file = provider === 'file'
+  // The address and where it starts are chosen once: a new one would load the player again.
+  const [start] = useState(() =>
+    together ? positionAt(playback, store.clock.now()) : video.data.start,
+  )
   const [src] = useState(() =>
-    playerUrl(video.data, {
-      start: together
-        ? positionAt(playback, store.clock.now())
-        : video.data.start,
-      controls: !together,
-      origin: window.location.origin,
-      autoplay: !together || playback.state === 'playing',
-    }),
+    provider === 'file'
+      ? videoFileUrl(video.data.video)
+      : playerUrl(
+          { provider, video: video.data.video, hash: video.data.hash },
+          {
+            start,
+            controls: !together,
+            origin: window.location.origin,
+            autoplay: !together || playback.state === 'playing',
+          },
+        ),
   )
 
   useEffect(() => {
+    if (provider === 'file') {
+      const element = native.current
+      if (element === null) {
+        return
+      }
+      const own = new NativePlayer(element, src, setState, () =>
+        setBroken(true),
+      )
+      player.current = own
+      return () => {
+        own.dispose()
+        player.current = null
+      }
+    }
     const frameElement = iframe.current
     if (frameElement === null) {
       return
     }
-    const embedded = new EmbeddedPlayer(
-      frameElement,
-      video.data.provider,
-      setState,
-    )
+    const embedded = new EmbeddedPlayer(frameElement, provider, setState)
     player.current = embedded
     return () => {
       embedded.dispose()
       player.current = null
     }
-  }, [video.data.provider])
+  }, [provider, src])
+
+  // A file played alone starts where it starts, once the browser knows it.
+  const ready = state?.ready === true
+  useEffect(() => {
+    if (!file || together || !ready) {
+      return
+    }
+    if (start > 0) {
+      player.current?.seek(start)
+    }
+    player.current?.play()
+    // Once, when it is ready: where it starts is chosen once and never changes.
+  }, [file, together, ready, start])
 
   // A follower's player is kept where the video is for everybody.
-  const ready = state?.ready === true
   useEffect(() => {
     if (playback === null || !ready) {
       return
@@ -253,24 +295,55 @@ function Player({
 
   return (
     <>
-      <iframe
-        ref={iframe}
-        src={src}
-        title={name}
-        data-player-of={video.id}
-        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-        allowFullScreen
-        referrerPolicy="strict-origin-when-cross-origin"
-        className="absolute border-0 bg-black"
-        style={{
-          left: box.x,
-          top: box.y,
-          width: box.w,
-          height: box.h,
-          // Board gestures pass over the player; a player for everybody is steered by its controls.
-          pointerEvents: store.busy || together ? 'none' : 'auto',
-        }}
-      />
+      {file ? (
+        <video
+          ref={native}
+          src={src}
+          title={name}
+          aria-label={name}
+          data-player-of={video.id}
+          controls={!together}
+          playsInline
+          preload="metadata"
+          className="absolute bg-black object-contain"
+          style={{
+            left: box.x,
+            top: box.y,
+            width: box.w,
+            height: box.h,
+            pointerEvents: store.busy || together ? 'none' : 'auto',
+          }}
+        />
+      ) : (
+        <iframe
+          ref={iframe}
+          src={src}
+          title={name}
+          data-player-of={video.id}
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+          className="absolute border-0 bg-black"
+          style={{
+            left: box.x,
+            top: box.y,
+            width: box.w,
+            height: box.h,
+            // Board gestures pass over the player; a player for everybody is steered by its controls.
+            pointerEvents: store.busy || together ? 'none' : 'auto',
+          }}
+        />
+      )}
+      {broken && (
+        <div
+          role="status"
+          data-broken-of={video.id}
+          className="absolute flex items-center justify-center bg-black/80 p-3 text-center text-sm text-white"
+          style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
+        >
+          {t.board.video.cannotPlayHere}
+        </div>
+      )}
       {!together && (
         <div
           className="absolute flex items-center justify-end pr-1"
