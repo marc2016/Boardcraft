@@ -100,6 +100,9 @@ final class ElementCheck {
     /** The order of a topic among its siblings: any finite number within this range. */
     private static final double MAX_ORDER = 1e15;
 
+    /** The types that can be turned; the angle is in degrees, clockwise. */
+    private static final Set<String> ROTATABLE = Set.of("note", "shape", "text", "icon", "emoji", "image");
+
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
 
     /**
@@ -146,6 +149,28 @@ final class ElementCheck {
         if (locked != null && locked.isBoolean() && locked.booleanValue()) {
             // Every type can be locked; only true is kept, so that an unlocked element carries no field.
             clean.put("locked", true);
+        }
+        UUID group = optionalId(data.get("group"));
+        if (group != null) {
+            // Every type can be grouped; the members share the id.
+            clean.put("group", group.toString());
+            JsonNode stacked = data.get("stacked");
+            if (type.equals("note") && stacked != null && stacked.isBoolean() && stacked.booleanValue()) {
+                // A note of a stack: the notes of its group lie on one pile.
+                clean.put("stacked", true);
+            }
+        }
+        JsonNode rotation = data.get("rotation");
+        if (ROTATABLE.contains(type) && rotation != null && rotation.isNumber()
+                && Double.isFinite(rotation.doubleValue())) {
+            double degrees = rotation.doubleValue() % 360;
+            if (degrees < 0) {
+                degrees += 360;
+            }
+            // Upright elements carry no field.
+            if (degrees != 0 && degrees < 360) {
+                clean.put("rotation", degrees);
+            }
         }
         JsonNode restore = element.get("restore");
         UUID copyOf = type.equals("note") ? optionalId(element.get("copyOf")) : null;
@@ -459,6 +484,21 @@ final class ElementCheck {
         // A highlighter stroke is drawn see-through. Strokes from before it existed have no flag.
         JsonNode highlight = data.get("highlight");
         clean.put("highlight", highlight != null && !highlight.isNull() && bool(highlight));
+        // How hard a stylus pressed at each point, from 0 to 1. Strokes of a mouse or a finger have none.
+        JsonNode pressures = data.get("pressures");
+        if (pressures != null && !pressures.isNull()) {
+            if (!pressures.isArray() || pressures.size() * 2 != points.size()) {
+                throw invalid();
+            }
+            ArrayNode cleanPressures = clean.putArray("pressures");
+            for (JsonNode pressure : pressures) {
+                double value = number(pressure, 1);
+                if (value < 0) {
+                    throw invalid();
+                }
+                cleanPressures.add(value);
+            }
+        }
         // The sticky note the stroke was drawn on. Whether it exists is not checked, as for the
         // ends of lines: a deletion and a new stroke can cross, and a stroke without its note is free.
         JsonNode note = data.get("note");

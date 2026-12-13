@@ -35,6 +35,9 @@ import {
   pathMiddle,
   resized,
   strokePath,
+  hasPressures,
+  inkWidth,
+  strokeOutline,
   textLayout,
   trimmedPath,
   union,
@@ -933,5 +936,53 @@ describe('labels on lines', () => {
     const bounds = boundsOf(labelled, scene)
     expect(bounds.y).toBeCloseTo(box.y)
     expect(bounds.h).toBeCloseTo(box.h)
+  })
+})
+
+describe('strokes with pressure', () => {
+  const stroke = {
+    points: [0, 0, 50, 0, 100, 0],
+    width: 4,
+    pressures: [0.1, 0.5, 1],
+  }
+
+  it('knows whether a stroke has one pressure for each point', () => {
+    expect(hasPressures(stroke)).toBe(true)
+    expect(hasPressures({ points: [0, 0, 5, 5] })).toBe(false)
+    expect(hasPressures({ points: [0, 0, 5, 5], pressures: [1] })).toBe(false)
+  })
+
+  it('is as wide as full pressure draws it', () => {
+    expect(inkWidth(stroke)).toBeCloseTo(6.4)
+    expect(inkWidth({ points: [0, 0], width: 4 })).toBe(4)
+    const box = boundsOf(
+      {
+        id: 'p',
+        type: 'pen',
+        z: 0,
+        version: 0,
+        data: { ...stroke, color: 'ink' },
+      },
+      () => undefined,
+    )
+    expect(box.y).toBeCloseTo(-3.2)
+    expect(box.h).toBeCloseTo(6.4)
+  })
+
+  it('draws a closed outline, wider where pressed harder', () => {
+    const path = strokeOutline(stroke.points, stroke.pressures, stroke.width)
+    expect(path.startsWith('M')).toBe(true)
+    expect(path.endsWith('Z')).toBe(true)
+    const ys = [...path.matchAll(/-?\d+(?:\.\d+)?/g)]
+      .map((match) => Number(match[0]))
+      .filter((_, index) => index % 2 === 1)
+    expect(Math.max(...ys)).toBeGreaterThan(2)
+    expect(Math.max(...ys)).toBeLessThanOrEqual(3.2)
+    // The same stroke gives the same outline, for everybody.
+    expect(strokeOutline(stroke.points, stroke.pressures, 4)).toBe(path)
+  })
+
+  it('draws a dot for a single point', () => {
+    expect(strokeOutline([5, 5], [0.5], 4)).toMatch(/^M.*Z$/)
   })
 })

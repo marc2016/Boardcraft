@@ -1,38 +1,47 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useState,
   type FormEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from 'react'
 
 import { useAccount } from '@/auth/AuthContext'
+import { AvatarPicture } from '@/components/AvatarPicture'
 import { CopyField } from '@/components/CopyField'
 import { Field } from '@/components/Field'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Select } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import {
   addMember,
   changeMemberRole,
   createInviteLink,
   deleteBoard,
   fetchBoard,
+  MIN_MEMBER_SEARCH,
   removeMember,
   transferBoard,
   renameBoard,
   revokeInviteLink,
+  setBoardHistory,
   type AssignableRole,
   type BoardDetails,
   type InviteLink,
   type Member,
+  type MemberCandidate,
   type Person,
 } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { focusOnClose } from '@/lib/focus'
 import { formatDate, formatDateTime, initials } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
+
+import { useMemberCandidates } from './useMemberCandidates'
 
 import { atLeast, ROLE_LABEL } from './roles'
 
@@ -121,6 +130,9 @@ export function BoardSettingsDialog({
                 links={board.inviteLinks}
                 onChanged={changed}
               />
+            )}
+            {board.historyAvailable === true && (
+              <HistorySection board={board} onChanged={changed} />
             )}
             <DetailsSection board={board} />
             <LeaveOrDeleteSection board={board} onGone={onGone} />
@@ -213,9 +225,10 @@ function MembersSection({
           >
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
+              className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground"
             >
               {initials(member.name)}
+              <AvatarPicture src={member.picture} />
             </span>
             <span className="min-w-0 flex-1 basis-36">
               <span className="block truncate text-sm font-medium">
@@ -357,31 +370,124 @@ function AddMemberForm({
 }) {
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<AssignableRole>('editor')
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
   const { pending, error, run } = useAction()
+  const candidates = useMemberCandidates(boardId, open ? email : '')
+  const listId = useId()
+  const shown = open && candidates.length > 0
 
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
       await addMember(boardId, email.trim(), role)
       setEmail('')
+      setOpen(false)
       await onChanged()
     })
+  }
+
+  function choose(candidate: MemberCandidate) {
+    if (candidate.member) {
+      return
+    }
+    setEmail(candidate.email)
+    setOpen(false)
+    setActive(-1)
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!shown) {
+      return
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      const last = candidates.length - 1
+      setActive((current) =>
+        event.key === 'ArrowDown'
+          ? current >= last
+            ? 0
+            : current + 1
+          : current <= 0
+            ? last
+            : current - 1,
+      )
+    } else if (event.key === 'Enter' && candidates[active]) {
+      event.preventDefault()
+      choose(candidates[active])
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      setOpen(false)
+    }
   }
 
   return (
     <form onSubmit={submit} className="grid gap-3">
       {error && <Alert variant="destructive">{error}</Alert>}
       <div className="flex items-end gap-2">
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <Field
             label="Add a person"
             type="email"
-            placeholder="Email address of their account"
+            placeholder={`Email address, or ${MIN_MEMBER_SEARCH}+ letters of a name`}
             value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            onChange={(event) => {
+              setEmail(event.target.value)
+              setOpen(true)
+              setActive(-1)
+            }}
+            onKeyDown={onKeyDown}
+            onBlur={() => setOpen(false)}
             required
             autoComplete="off"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={shown}
+            aria-controls={listId}
+            aria-activedescendant={
+              shown && active >= 0 ? `${listId}-${active}` : undefined
+            }
           />
+          {shown && (
+            <ul
+              id={listId}
+              role="listbox"
+              aria-label="Matching people"
+              className="absolute inset-x-0 top-full mt-1 z-10 grid max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+            >
+              {candidates.map((candidate, index) => (
+                <li
+                  key={candidate.id}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  aria-disabled={candidate.member || undefined}
+                  // Keeps the focus in the field, so that blur does not close the list first.
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(candidate)}
+                  className={`flex items-center gap-2 rounded-sm px-2 py-1.5 text-sm ${
+                    candidate.member
+                      ? 'cursor-default text-muted-foreground'
+                      : 'cursor-pointer hover:bg-accent'
+                  } ${index === active ? 'bg-accent' : ''}`}
+                >
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium">
+                    {initials(candidate.name)}
+                  </span>
+                  <span className="grid min-w-0 flex-1">
+                    <span className="truncate">{candidate.name}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {candidate.email}
+                    </span>
+                  </span>
+                  {candidate.member && (
+                    <span className="shrink-0 text-xs">Already a member</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         <Select
           aria-label="Role of the new member"
@@ -468,6 +574,62 @@ function InviteLinksSection({
           </div>
         )
       })}
+    </Section>
+  )
+}
+
+/** Whether the board keeps its history; only the owner switches it. */
+function HistorySection({
+  board,
+  onChanged,
+}: {
+  board: BoardDetails
+  onChanged: () => Promise<void>
+}) {
+  const { pending, error, run } = useAction()
+  const on = board.history !== false
+
+  if (board.role !== 'owner') {
+    return (
+      <Section title="History">
+        <p className="text-sm">
+          {on
+            ? 'This board keeps a history of its changes for 90 days.'
+            : 'The owner switched the history of this board off.'}
+        </p>
+      </Section>
+    )
+  }
+  return (
+    <Section title="History">
+      {error && <Alert variant="destructive">{error}</Alert>}
+      <div className="flex items-start justify-between gap-6">
+        <div className="grid gap-1">
+          <label htmlFor="board-keeps-history" className="text-sm font-medium">
+            Keep history
+          </label>
+          <p
+            id="board-keeps-history-description"
+            className="text-sm text-muted-foreground"
+          >
+            Members can play back the changes of the last 90 days and restore an
+            earlier state. Switched off, nothing is recorded and the history is
+            hidden, but not deleted.
+          </p>
+        </div>
+        <Switch
+          id="board-keeps-history"
+          checked={on}
+          disabled={pending}
+          onCheckedChange={(checked) =>
+            void run(async () => {
+              await setBoardHistory(board.id, checked)
+              await onChanged()
+            })
+          }
+          aria-describedby="board-keeps-history-description"
+        />
+      </div>
     </Section>
   )
 }

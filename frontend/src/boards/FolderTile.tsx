@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import {
   mdiDotsHorizontal,
+  mdiFolderMoveOutline,
   mdiFolderOutline,
   mdiPencilOutline,
   mdiTrashCanOutline,
@@ -15,23 +16,37 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import type { Folder } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
-export type FolderAction = 'rename' | 'delete'
+import { useBoardDrop } from './boardDrag'
+
+export type FolderAction = 'rename' | 'move' | 'delete'
 
 /** One folder in the overview: a flat tile that opens the folder. */
 export function FolderTile({
   folder,
   boardCount,
+  folderCount = 0,
   onAction,
 }: {
   folder: Folder
   boardCount: number
+  /** How many folders lie directly in it. */
+  folderCount?: number
   onAction: (action: FolderAction, opener: HTMLElement | null) => void
 }) {
   const trigger = useRef<HTMLButtonElement>(null)
+  const drop = useBoardDrop(folder)
 
   return (
-    <li className="surface relative">
+    <li
+      className={cn(
+        'surface relative',
+        drop.over && 'ring-2 ring-primary ring-offset-2',
+      )}
+      data-drop-target={drop.over || undefined}
+      {...drop.props}
+    >
       <Link
         to={`/folders/${folder.id}`}
         className="pressable flex items-center gap-3 rounded-[inherit] py-3 pr-12 pl-3.5 outline-none [--press-scale:0.98] focus-ring"
@@ -42,6 +57,8 @@ export function FolderTile({
             {folder.name}
           </span>
           <span className="block text-xs text-muted-foreground">
+            {folderCount > 0 &&
+              `${folderCount} ${folderCount === 1 ? 'folder' : 'folders'}, `}
             {boardCount} {boardCount === 1 ? 'board' : 'boards'}
           </span>
         </span>
@@ -60,6 +77,10 @@ export function FolderTile({
           >
             <Icon path={mdiPencilOutline} />
             Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onAction('move', trigger.current)}>
+            <Icon path={mdiFolderMoveOutline} />
+            Move to folder
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => onAction('delete', trigger.current)}

@@ -4,6 +4,8 @@ import java.io.Serializable;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.UUID;
@@ -321,6 +323,22 @@ public class AccountService {
     }
 
     /**
+     * Deletes the own account, as {@link #delete} does for an administrator. Whoever
+     * calls this has decided about the boards and checked the confirmation.
+     */
+    @Transactional
+    public void deleteOwn(UUID accountId) {
+        this.accounts.delete(accountId);
+        this.sessions.endAll(accountId);
+    }
+
+    /** Whether the account is the last administrator who can sign in. */
+    public boolean isLastAdmin(UUID accountId) {
+        Account account = require(accountId);
+        return account.admin() && this.accounts.countActiveAdminsOtherThan(accountId) == 0;
+    }
+
+    /**
      * The account an administrator acts on, which is never the own one: this keeps
      * an instance from losing the last administrator who can sign in.
      */
@@ -330,6 +348,61 @@ public class AccountService {
         }
         return this.accounts.findById(accountId).orElseThrow(ApiException::notFound);
     }
+
+    /**
+     * Changes the name, the address or the confirmation of another account, for an
+     * administrator. A field left null stays; an address set here is unconfirmed
+     * unless {@code confirm} says otherwise. Returns what changed, by field.
+     */
+    @Transactional
+    public Map<String, Object> edit(UUID actorId, UUID accountId, String displayName, String email,
+            boolean confirm) {
+        Account account = other(actorId, accountId);
+        Map<String, Object> changed = new LinkedHashMap<>();
+        if (displayName != null) {
+            String name = checkedName(displayName);
+            if (!name.equals(account.displayName())) {
+                this.accounts.updateDisplayName(accountId, name);
+                changed.put("name", name);
+            }
+        }
+        String address = email == null ? account.email() : checkedEmail(email);
+        boolean newAddress = !address.equals(account.email());
+        if (newAddress && !address.equalsIgnoreCase(account.email())) {
+            requireUnused(address);
+        }
+        if (newAddress || (confirm && !account.emailConfirmed())) {
+            Instant confirmedAt = confirm ? this.clock.instant() : newAddress ? null : account.emailConfirmedAt();
+            try {
+                this.accounts.updateEmail(accountId, address, confirmedAt);
+            }
+            catch (DuplicateKeyException ex) {
+                throw emailInUse();
+            }
+            if (newAddress) {
+                changed.put("email", address);
+            }
+            if (confirm && (newAddress || !account.emailConfirmed())) {
+                changed.put("emailConfirmed", true);
+            }
+        }
+        return changed;
+    }
+
+    /** Disconnects the OIDC identity of another account, for an administrator. */
+    @Transactional
+    public Account disconnectOidcOf(UUID actorId, UUID accountId) {
+        Account account = other(actorId, accountId);
+        if (!account.oidcConnected()) {
+            return account;
+        }
+        this.accounts.updateOidcSubject(accountId, null);
+        requireWayToSignIn(accountId, NO_WAY_LEFT);
+        return require(accountId);
+    }
+
+    /** Why an administrator cannot take the last way to sign in from an account. */
+    public static final String NO_WAY_LEFT = "The account would have no way left to sign in. Send a password reset link first.";
 
     // ---- The own account ------------------------------------------------------
 

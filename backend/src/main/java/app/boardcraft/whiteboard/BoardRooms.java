@@ -94,6 +94,8 @@ public class BoardRooms {
 
     private final ElementReactions reactions;
 
+    private final ElementComments comments;
+
     private final ElementParkings parkings;
 
     private final BoardTimers timers;
@@ -122,7 +124,8 @@ public class BoardRooms {
             ElementTimers elementTimers,
             BoardAccess access, Boards boards, AccountRepository accounts, AccountSessions sessions, JdbcClient jdbc,
             Clock clock, BoardImages images, NoteInboxes inboxes, BoardcraftSettings settings,
-            InstanceSettings instanceSettings) {
+            InstanceSettings instanceSettings, ElementComments comments) {
+        this.comments = comments;
         this.inboxes = inboxes;
         this.settings = settings;
         this.instanceSettings = instanceSettings;
@@ -154,6 +157,9 @@ public class BoardRooms {
         private final String httpSessionId;
 
         private final String name;
+
+        /** The address of the person's profile picture when they connected, or null. */
+        private String picture;
 
         private volatile Role role;
 
@@ -239,8 +245,10 @@ public class BoardRooms {
             close(socket, GONE);
             return null;
         }
-        String name = this.accounts.findById(accountId).map(Account::displayName).orElse("");
+        Account account = this.accounts.findById(accountId).orElse(null);
+        String name = account != null ? account.displayName() : "";
         Connection connection = new Connection(socket, boardId, accountId, httpSessionId, name, board.role());
+        connection.picture = account != null ? account.picture() : null;
         // The room's lock is never taken while the map is held, so that leaving
         // (room first, then map) cannot block against joining.
         while (true) {
@@ -322,8 +330,12 @@ public class BoardRooms {
                 case "delete" -> delete(room, connection, seq, message.get("ids"));
                 case "move" -> move(room, connection, message.get("elements"));
                 case "cursor" -> cursor(room, connection, message);
+                case "view" -> view(room, connection, message);
+                case "follow" -> follow(room, connection, message);
                 case "selection" -> selection(room, connection, message.get("ids"));
                 case "react" -> react(room, connection, seq, message);
+                case "comment" -> comment(room, connection, seq, message);
+                case "uncomment" -> uncomment(room, connection, seq, message);
                 case "park" -> park(room, connection, seq, message);
                 case "unpark-all" -> unparkAll(room, connection, seq, message);
                 case "timer" -> timer(room, connection, seq, message);
@@ -389,6 +401,11 @@ public class BoardRooms {
             List<ElementReactions.Reaction> brought = this.reactions.of(room.boardId, arriving);
             if (!brought.isEmpty()) {
                 sendToAll(room, reactions(connection, null, brought));
+            }
+            // And its comments.
+            List<ElementComments.Comment> broughtComments = this.comments.of(room.boardId, arriving);
+            if (!broughtComments.isEmpty()) {
+                sendToAll(room, comments(connection, null, List.copyOf(arriving), broughtComments));
             }
             // And a parking lot brings the people parked in it.
             List<ElementParkings.Lot> lots = this.parkings.of(room.boardId, arriving)
@@ -569,6 +586,78 @@ public class BoardRooms {
             else {
                 send(connection, answer);
             }
+        }
+    }
+
+    /**
+     * Adds a comment to an element. Every role may do this; lines and pen
+     * strokes take no comments. The answer is the complete list of comments on
+     * the element, so that a browser that missed a message still ends right.
+     * A comment whose id is stored already is not added again.
+     */
+    private void comment(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID elementId;
+        UUID id;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+            id = UUID.fromString(string(message.get("id")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_comment");
+        }
+        String text = string(message.get("text")).strip();
+        if (text.isEmpty() || text.length() > ElementComments.MAX_LENGTH) {
+            throw new Refused("invalid_comment");
+        }
+        synchronized (room) {
+            if (!room.live.contains(elementId)) {
+                // Deleted at the same moment, or never there: nothing is stored.
+                send(connection, comments(connection, seq, List.of(elementId), List.of()));
+                return;
+            }
+            String type = this.elements.typeOf(room.boardId, elementId);
+            if ("line".equals(type) || "pen".equals(type)) {
+                throw new Refused("invalid_comment");
+            }
+            if (this.comments.count(room.boardId, elementId) >= ElementComments.MAX_PER_ELEMENT) {
+                throw new Refused("too_many_comments");
+            }
+            boolean added = this.comments.add(room.boardId, elementId, id, connection.accountId, text);
+            ObjectNode answer = comments(connection, seq, List.of(elementId),
+                    this.comments.on(room.boardId, elementId));
+            if (added) {
+                sendToAll(room, answer);
+            }
+            else {
+                send(connection, answer);
+            }
+        }
+    }
+
+    /**
+     * Deletes a comment: one's own, or any as the board's owner. Deleting one
+     * that is gone changes nothing.
+     */
+    private void uncomment(Room room, Connection connection, Long seq, JsonNode message) {
+        UUID id;
+        try {
+            id = UUID.fromString(string(message.get("id")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_comment");
+        }
+        synchronized (room) {
+            ElementComments.Comment comment = this.comments.find(room.boardId, id).orElse(null);
+            if (comment == null) {
+                send(connection, comments(connection, seq, List.of(), List.of()));
+                return;
+            }
+            if (!comment.accountId().equals(connection.accountId) && connection.role != Role.OWNER) {
+                throw new Refused("forbidden");
+            }
+            this.comments.delete(room.boardId, id);
+            sendToAll(room, comments(connection, seq, List.of(comment.elementId()),
+                    this.comments.on(room.boardId, comment.elementId())));
         }
     }
 
@@ -1216,6 +1305,47 @@ public class BoardRooms {
                 message("cursor").put("id", connection.id).put("x", x.doubleValue()).put("y", y.doubleValue()));
     }
 
+    /** The largest side of a shared view, in board units: far beyond any zoom the web app allows. */
+    private static final double MAX_VIEW_SIDE = 1e7;
+
+    /**
+     * The part of the board a person sees: its middle and its size in board units.
+     * Passed on to the others, so that they can follow it.
+     */
+    private void view(Room room, Connection connection, JsonNode message) {
+        double[] values = new double[4];
+        String[] names = { "x", "y", "w", "h" };
+        for (int i = 0; i < names.length; i++) {
+            JsonNode value = message.get(names[i]);
+            if (value == null || !value.isNumber() || !Double.isFinite(value.doubleValue())) {
+                return;
+            }
+            values[i] = value.doubleValue();
+        }
+        if (values[2] <= 0 || values[3] <= 0 || values[2] > MAX_VIEW_SIDE || values[3] > MAX_VIEW_SIDE) {
+            return;
+        }
+        sendToOthers(room, connection, message("view").put("id", connection.id)
+            .put("x", values[0])
+            .put("y", values[1])
+            .put("w", values[2])
+            .put("h", values[3]));
+    }
+
+    /** Tells a person that someone started or stopped following their view. */
+    private void follow(Room room, Connection connection, JsonNode message) {
+        String target = string(message.get("id"));
+        JsonNode on = message.get("on");
+        if (on == null || !on.isBoolean()) {
+            return;
+        }
+        room.connections.stream()
+            .filter((other) -> other != connection && other.id.equals(target))
+            .findFirst()
+            .ifPresent((other) -> send(other,
+                    message("followed").put("by", connection.id).put("on", on.booleanValue())));
+    }
+
     private void selection(Room room, Connection connection, JsonNode list) {
         ObjectNode message = message("selection").put("id", connection.id);
         ArrayNode ids = message.putArray("ids");
@@ -1360,6 +1490,7 @@ public class BoardRooms {
         ArrayNode people = init.putArray("people");
         room.connections.forEach((other) -> person(people.addObject(), other));
         putReactions(init, this.reactions.of(room.boardId));
+        putComments(init, this.comments.of(room.boardId));
         putParkings(init, this.parkings.of(room.boardId));
         Instant now = this.clock.instant();
         init.put("now", now.toEpochMilli());
@@ -1477,6 +1608,32 @@ public class BoardRooms {
         return putReactions(message, reactions);
     }
 
+    /** The comments on these elements, all of them: an element with none listed has none. */
+    private static ObjectNode comments(Connection by, Long seq, List<UUID> elements,
+            List<ElementComments.Comment> comments) {
+        ObjectNode message = message("comments").put("by", by.id);
+        if (seq != null) {
+            message.put("seq", seq);
+        }
+        ArrayNode ids = message.putArray("elements");
+        elements.forEach((element) -> ids.add(element.toString()));
+        return putComments(message, comments);
+    }
+
+    private static ObjectNode putComments(ObjectNode message, List<ElementComments.Comment> comments) {
+        ArrayNode list = message.putArray("comments");
+        for (ElementComments.Comment comment : comments) {
+            list.addObject()
+                .put("id", comment.id().toString())
+                .put("element", comment.elementId().toString())
+                .put("accountId", comment.accountId().toString())
+                .put("name", comment.name())
+                .put("text", comment.text())
+                .put("at", comment.createdAt().toEpochMilli());
+        }
+        return message;
+    }
+
     private static ObjectNode putReactions(ObjectNode message, List<ElementReactions.Reaction> reactions) {
         ArrayNode list = message.putArray("reactions");
         for (ElementReactions.Reaction reaction : reactions) {
@@ -1522,6 +1679,7 @@ public class BoardRooms {
         return node.put("id", connection.id)
             .put("accountId", connection.accountId.toString())
             .put("name", connection.name)
+            .put("picture", connection.picture)
             .put("color", connection.colour);
     }
 

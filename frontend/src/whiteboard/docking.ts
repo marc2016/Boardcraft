@@ -4,7 +4,7 @@
  * shown because of the selection.
  */
 
-import { dockPoint, SIDE_NORMAL, type Point, type Scene } from './geometry'
+import { dockPoint, sideNormal, type Point, type Scene } from './geometry'
 import { isAttachable, SIDES, type AttachableElement, type Side } from './model'
 import type { BoardStore } from './store'
 
@@ -35,9 +35,10 @@ export function markerPoint(
   toScreen: (point: Point) => Point,
 ): Point {
   const dock = toScreen(dockPoint(element, side, scene))
+  const out = sideNormal(element, side)
   return {
-    x: dock.x + SIDE_NORMAL[side].x * MARKER_OFFSET,
-    y: dock.y + SIDE_NORMAL[side].y * MARKER_OFFSET,
+    x: dock.x + out.x * MARKER_OFFSET,
+    y: dock.y + out.y * MARKER_OFFSET,
   }
 }
 

@@ -1,5 +1,6 @@
 import { mdiAccountMultipleOutline, mdiCloudOffOutline } from '@mdi/js'
 
+import { AvatarPicture } from '@/components/AvatarPicture'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/lib/useMediaQuery'
@@ -67,28 +68,46 @@ export function PeopleIsland({
         )}
       </span>
       <ul aria-label="People on this board" className="flex -space-x-0.5">
-        {shown.map((person) => (
-          <li
-            key={person.accountId}
-            title={
-              person.accountId === store.me?.accountId
-                ? `${person.name} (you)`
-                : person.name
-            }
-            className="flex size-7 items-center justify-center rounded-full text-[0.6875rem] font-semibold text-white ring-2 ring-white select-none"
-            style={{
-              backgroundColor:
-                PERSON_COLORS[person.color % PERSON_COLORS.length],
-            }}
-          >
-            <span aria-hidden="true">{initials(person.name)}</span>
-            <span className="sr-only">
-              {person.accountId === store.me?.accountId
-                ? `${person.name} (you)`
-                : person.name}
-            </span>
-          </li>
-        ))}
+        {shown.map((person) => {
+          const mine = person.accountId === store.me?.accountId
+          const followed = store.following === person.id
+          return (
+            <li
+              key={person.accountId}
+              title={mine ? `${person.name} (you)` : person.name}
+              className={cn(
+                'relative flex size-7 items-center justify-center rounded-full text-[0.6875rem] font-semibold text-white ring-2 ring-white select-none',
+                followed && 'ring-primary',
+              )}
+              style={{
+                backgroundColor:
+                  PERSON_COLORS[person.color % PERSON_COLORS.length],
+              }}
+            >
+              <span aria-hidden="true">{initials(person.name)}</span>
+              <AvatarPicture src={person.picture} />
+              <span className="sr-only">
+                {mine ? `${person.name} (you)` : person.name}
+              </span>
+              {!mine && (
+                <button
+                  type="button"
+                  aria-label={`Follow ${person.name}`}
+                  aria-pressed={followed}
+                  title={
+                    followed
+                      ? `Stop following ${person.name}`
+                      : `Follow ${person.name}`
+                  }
+                  className="pressable absolute inset-0 rounded-full outline-none focus-ring"
+                  onClick={() =>
+                    followed ? store.stopFollowing() : store.follow(person.id)
+                  }
+                />
+              )}
+            </li>
+          )
+        })}
         {more > 0 && (
           <li className="flex size-7 items-center justify-center rounded-full bg-secondary text-[0.6875rem] font-semibold ring-2 ring-white select-none">
             <span aria-hidden="true">+{more}</span>

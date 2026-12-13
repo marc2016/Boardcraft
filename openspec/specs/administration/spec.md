@@ -116,14 +116,14 @@ An administrator SHALL be able to delete another account. The account, its ways 
 - **THEN** a dialog names the account and the number of its boards and offers "Take over the boards" and "Delete the boards", with "Take over the boards" chosen
 
 ### Requirement: An administrator cannot lock the instance
-An administrator SHALL NOT be able to disable or delete the own account or to take the administrator role away from it. The web app SHALL NOT offer these actions for the own account.
+An administrator SHALL NOT be able to disable or delete the own account or to take the administrator role away from it through the administration. The web app SHALL NOT offer these actions for the own account there. Deleting the own account from the settings follows the requirements of the own account, which keep the last administrator.
 
 #### Scenario: Own account through the API
-- **WHEN** an administrator requests to disable, to delete or to remove the role of the own account
+- **WHEN** an administrator requests to disable, to delete or to remove the role of the own account through the administration
 - **THEN** the request is refused and nothing changes
 
 #### Scenario: Own account in the web app
-- **WHEN** an administrator opens the actions of the own account
+- **WHEN** an administrator opens the actions of the own account in the administration
 - **THEN** only the password reset link is offered
 
 ### Requirement: Administration on phones and tablets
@@ -166,3 +166,92 @@ An administrator SHALL be able to switch videos from YouTube and Vimeo off and o
 #### Scenario: Switching on again
 - **WHEN** an administrator switches videos on again
 - **THEN** editors can add videos and play the ones on boards
+
+### Requirement: Log of administrator actions
+The server SHALL record every successful administrator action with its time, the administrator, the action and the account acted on: disabling and enabling an account, granting and revoking the administrator role, creating a password reset link, deleting an account with the number of its boards and what became of them, and changing a setting of the instance with the new values of the settings that changed. Names SHALL be kept as they were at the time. Refused actions SHALL NOT be recorded.
+
+#### Scenario: Disabling is logged
+- **WHEN** Ada, an administrator, disables the account of Grace
+- **THEN** the log has an entry that Ada disabled Grace, with the time
+
+#### Scenario: A deleted account stays readable
+- **WHEN** Ada deletes Grace's account and takes over her two boards
+- **THEN** the entry still names Grace and says that two boards were taken over
+
+#### Scenario: Only changes of settings
+- **WHEN** an administrator saves the settings and only registration was changed
+- **THEN** the entry names only that registration was closed
+
+#### Scenario: Refused
+- **WHEN** an administrator tries to disable the own account and is refused
+- **THEN** nothing is logged
+
+### Requirement: Reading the log
+The administration page SHALL show the log newest first, 50 entries at a time, with a way to show older entries. Only administrators SHALL be able to read the log.
+
+#### Scenario: Reading
+- **WHEN** an administrator opens the administration
+- **THEN** a section "Log" lists the latest entries, each with who did what to whom and when
+
+#### Scenario: Not an administrator
+- **WHEN** a person who is not an administrator requests the log
+- **THEN** the request is refused
+
+### Requirement: Switching board history on and off
+The administration SHALL offer administrators a switch for board history of the whole instance, next to the switch for registration, showing its current state. What the switch does is defined by the `board-history` capability.
+
+#### Scenario: Switching off
+- **WHEN** an administrator switches board history off in the administration
+- **THEN** the switch shows it as off, also after reloading the page
+
+#### Scenario: Not an administrator
+- **WHEN** a user who is not an administrator sends a request to change the switch
+- **THEN** the request is refused and the setting does not change
+
+### Requirement: Finding accounts
+The administration SHALL offer a search over display names and email addresses, a filter and an order for the list of accounts, and SHALL say how many of all accounts it shows. The filter SHALL offer administrators, disabled accounts, unconfirmed email addresses, accounts that never signed in, accounts signed in now, and each way to sign in. The order SHALL offer name, last sign-in, creation and number of owned boards.
+
+#### Scenario: Searching
+- **WHEN** an administrator types "linus" into the search
+- **THEN** only accounts whose name or email address contains it are listed, and the list says "1 of 3 accounts"
+
+#### Scenario: Filtering
+- **WHEN** an administrator chooses "Never signed in"
+- **THEN** only accounts without a sign-in are listed
+
+#### Scenario: Ordering
+- **WHEN** an administrator chooses "Boards, most first"
+- **THEN** the account that owns the most boards is listed first
+
+### Requirement: Signing an account out everywhere
+The administration SHALL list how many sessions each account has, and an administrator SHALL be able to end every session of another account without disabling it. Open boards of that account SHALL close. The action SHALL be written to the admin log. The own account SHALL NOT be signed out this way.
+
+#### Scenario: Signing someone out
+- **WHEN** an administrator chooses "Sign out everywhere" for an account with two sessions
+- **THEN** both sessions end, the account can sign in again, and the log reads that the administrator signed the account out everywhere
+
+#### Scenario: Own account
+- **WHEN** an administrator asks the server to sign out their own account everywhere
+- **THEN** the request is refused
+
+### Requirement: Editing another account
+An administrator SHALL be able to change the display name and the email address of another account and to mark its email address as confirmed. An address set by an administrator SHALL count as confirmed only when the administrator marks it so. Names and addresses SHALL be checked as at registration, and an address in use by another account SHALL be refused. The own account SHALL NOT be edited here. Every change SHALL be logged.
+
+#### Scenario: Fixing a name and an address
+- **WHEN** an administrator changes the name and the address of another account and marks the address confirmed
+- **THEN** the account has the new name and the new, confirmed address, and the admin log names what changed
+
+#### Scenario: Address in use
+- **WHEN** an administrator gives an account the address of another account
+- **THEN** the change is refused and nothing changes
+
+### Requirement: Removing ways to sign in of another account
+An administrator SHALL be able to see the passkeys of another account, remove one of them, and disconnect its OIDC identity. A removal that would leave the account without a password, a passkey and an OIDC identity SHALL be refused. Every removal SHALL be logged.
+
+#### Scenario: Lost passkey
+- **WHEN** an administrator removes one of two passkeys of an account
+- **THEN** the account keeps the other one and the admin log shows the removal
+
+#### Scenario: Last way to sign in
+- **WHEN** an administrator tries to disconnect the OIDC identity of an account that has neither password nor passkey
+- **THEN** the change is refused

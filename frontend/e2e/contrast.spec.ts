@@ -49,10 +49,41 @@ async function withoutBlur(page: Page) {
   })
 }
 
+/** The same for the dark scheme. */
+async function withoutBlurDark(page: Page) {
+  await page.addStyleTag({
+    content:
+      ':root[data-glass="on"] { --surface: rgb(23 29 39 / 0.92) !important; --surface-raised: rgb(27 34 48 / 0.96) !important; --surface-filter: none !important }',
+  })
+}
+
 const looks = [
-  { name: 'glass on', stored: 'on', prepare: async () => {} },
-  { name: 'glass off', stored: 'off', prepare: async () => {} },
-  { name: 'glass on without blur', stored: 'on', prepare: withoutBlur },
+  { name: 'glass on', stored: 'on', scheme: null, prepare: async () => {} },
+  { name: 'glass off', stored: 'off', scheme: null, prepare: async () => {} },
+  {
+    name: 'glass on without blur',
+    stored: 'on',
+    scheme: null,
+    prepare: withoutBlur,
+  },
+  {
+    name: 'dark, glass on',
+    stored: 'on',
+    scheme: 'dark',
+    prepare: async () => {},
+  },
+  {
+    name: 'dark, glass off',
+    stored: 'off',
+    scheme: 'dark',
+    prepare: async () => {},
+  },
+  {
+    name: 'dark, glass on without blur',
+    stored: 'on',
+    scheme: 'dark',
+    prepare: withoutBlurDark,
+  },
 ] as const
 
 const screens = [
@@ -69,7 +100,11 @@ test('the measurement itself knows black on white and grey on grey', () => {
 for (const screen of screens) {
   for (const look of looks) {
     test.describe(`text and icons are readable: ${screen.name}, ${look.name}`, () => {
-      test.use({ viewport: screen.viewport, storedGlass: look.stored })
+      test.use({
+        viewport: screen.viewport,
+        storedGlass: look.stored,
+        storedScheme: look.scheme,
+      })
 
       test('overview with folders and boards', async ({ page }) => {
         await page.goto('/')

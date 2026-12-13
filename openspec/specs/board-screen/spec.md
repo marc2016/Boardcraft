@@ -18,7 +18,7 @@ The page of a board SHALL show the canvas across the whole window, without the s
 - **THEN** the islands are translucent or opaque like every other floating surface
 
 ### Requirement: Board island
-The island at the top left SHALL show the logo as the way back to the overview, and the board's name with a menu: rename, background, timer, export as image, board settings. For editors it SHALL also show the "Snapping" button. What needs a role SHALL only be offered to that role.
+The island at the top left SHALL show the logo as the way back to the overview, and the board's name with a menu: rename, background, timer, history (while history is on for the board), export as image, board settings. For editors it SHALL also show the "Snapping" button. What needs a role SHALL only be offered to that role.
 
 #### Scenario: Back to the overview
 - **WHEN** a user activates the logo
@@ -26,7 +26,15 @@ The island at the top left SHALL show the logo as the way back to the overview, 
 
 #### Scenario: Menu of the board
 - **WHEN** an editor opens the menu at the board's name
-- **THEN** it offers "Rename", the background, "Timer", "Export as image" and "Board settings"; a viewer is offered the export and the board settings
+- **THEN** it offers "Rename", the background, "Timer", "History", "Export as image" and "Board settings"; a viewer is offered "History", the export and the board settings
+
+#### Scenario: Opening the history
+- **WHEN** a member chooses "History" in the menu at the board's name
+- **THEN** the time machine of the board is shown
+
+#### Scenario: History switched off
+- **WHEN** history is switched off for the instance or for the board and a member opens the menu at the board's name
+- **THEN** it offers no "History"
 
 #### Scenario: Snapping button beside the name
 - **WHEN** an editor opens a board with a long name on a phone-sized screen
@@ -520,3 +528,48 @@ While only sticky notes are selected, the bar at the selection SHALL offer "Defa
 #### Scenario: Mixed selection
 - **WHEN** an editor selects a sticky note and a shape
 - **THEN** the bar does not offer "Default size"
+
+### Requirement: Typing a colon searches emoji
+When an editor types `:` while the board or the page has the focus and nothing is being edited, the board SHALL choose the tool "Emoji and icons", show the emoji tab and start its search with `:`, with the focus in the search field. Escape SHALL close the picker without placing anything. Viewers SHALL get nothing for the colon.
+
+#### Scenario: Opening the search
+- **WHEN** an editor types `:tad` on the board
+- **THEN** the emoji tab is shown with `:tad` in its search field and 🎉 among the results
+
+#### Scenario: Giving up
+- **WHEN** an editor types `:tad` and presses Escape
+- **THEN** the picker closes and the board is unchanged
+
+#### Scenario: Viewer
+- **WHEN** a viewer types `:`
+- **THEN** no picker opens
+
+#### Scenario: Typing into a note
+- **WHEN** an editor types `:` while editing the text of a note
+- **THEN** the colon is part of the text and no picker opens
+
+### Requirement: Emoji searched with a colon are placed at the pointer
+While the search was opened with a colon, choosing an emoji with Enter or a click SHALL place it centred where the pointer was last on the board, or in the middle of the window if the pointer has not been on the board, select it and put the tool down.
+
+#### Scenario: Placing by shortcode
+- **WHEN** an editor points at a spot on the board, types `:tada` and presses Enter
+- **THEN** 🎉 is placed centred at that spot and selected, the select tool is chosen, and the focus is on the board
+
+#### Scenario: Without a pointer
+- **WHEN** an editor opens a board with the keyboard alone, types `:rocket` and presses Enter
+- **THEN** 🚀 is placed in the middle of the window
+
+### Requirement: Minimap
+The island "History and zoom" SHALL offer a toggle "Minimap", kept on the device and off at first. When it is on, a small overview SHALL be shown next to the island with every element of the board as a small box, sticky notes in their colour, and a frame around the part of the board in view. Pressing or dragging on the overview SHALL move the view so that its middle lies at that point, without changing the zoom. On screens narrower than 640 px, neither the toggle nor the overview SHALL be shown.
+
+#### Scenario: Turning it on
+- **WHEN** a person presses "Minimap"
+- **THEN** the overview shows the elements and the frame of the view, and it is still shown after a reload
+
+#### Scenario: Jumping
+- **WHEN** a person presses on the overview where a far-away note is drawn
+- **THEN** the view moves so that the note lies in the middle of the window, at the same zoom
+
+#### Scenario: Following the view
+- **WHEN** a person zooms out with the minimap shown
+- **THEN** the frame of the view grows accordingly

@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react'
 import {
   mdiAccountMultipleRemoveOutline,
+  mdiCardMultipleOutline,
+  mdiCardOutline,
+  mdiViewColumnOutline,
+  mdiViewGridOutline,
   mdiAlignHorizontalCenter,
   mdiAlignHorizontalLeft,
   mdiAlignHorizontalRight,
@@ -8,10 +12,15 @@ import {
   mdiAlignVerticalCenter,
   mdiAlignVerticalTop,
   mdiArrangeBringToFront,
+  mdiArrowRightThin,
   mdiArrangeSendToBack,
   mdiContentDuplicate,
   mdiDistributeHorizontalCenter,
   mdiDistributeVerticalCenter,
+  mdiFormatRotate90,
+  mdiGroup,
+  mdiRestore,
+  mdiUngroup,
   mdiLock,
   mdiLockOpenVariant,
   mdiTrashCanOutline,
@@ -33,6 +42,8 @@ import {
 import {
   alignSelection,
   bringToFront,
+  canConnect,
+  connectSelection,
   deleteSelection,
   distributeSelection,
   duplicateSelection,
@@ -45,7 +56,26 @@ import {
   type Axis,
   selectAll,
 } from './actions'
+import {
+  canSpread,
+  canStack,
+  spreadSelection,
+  stackSelection,
+  takeTopNote,
+} from './stacks'
+import {
+  canGroup,
+  canUngroup,
+  groupSelection,
+  ungroupSelection,
+} from './groups'
 import { selectedLot } from './parking'
+import {
+  canRotate,
+  rotateSelection,
+  selectionTurned,
+  straightenSelection,
+} from './rotation'
 import { useBoard } from './BoardContext'
 import { onApple } from './platform'
 
@@ -214,6 +244,17 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
           </Item>
         </>
       )}
+      {canConnect(store) && (
+        <>
+          <DropdownMenuSeparator />
+          <Item
+            icon={mdiArrowRightThin}
+            onSelect={() => connectSelection(store)}
+          >
+            Connect with arrows
+          </Item>
+        </>
+      )}
       {count >= 2 && (
         <>
           <DropdownMenuSeparator />
@@ -237,6 +278,79 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
               {name}
             </Item>
           ))}
+        </>
+      )}
+      {canRotate(store) && (
+        <>
+          <DropdownMenuSeparator />
+          <Item
+            icon={mdiFormatRotate90}
+            onSelect={() => rotateSelection(store, 90)}
+          >
+            Rotate 90°
+          </Item>
+          {selectionTurned(store) && (
+            <Item icon={mdiRestore} onSelect={() => straightenSelection(store)}>
+              Straighten
+            </Item>
+          )}
+        </>
+      )}
+      {(canStack(store) || canSpread(store)) && (
+        <>
+          <DropdownMenuSeparator />
+          {canStack(store) && (
+            <Item
+              icon={mdiCardMultipleOutline}
+              onSelect={() => stackSelection(store)}
+            >
+              Stack
+            </Item>
+          )}
+          {canSpread(store) && (
+            <>
+              <Item icon={mdiCardOutline} onSelect={() => takeTopNote(store)}>
+                Take top note
+              </Item>
+              <Item
+                icon={mdiViewColumnOutline}
+                onSelect={() => spreadSelection(store, 'row')}
+              >
+                Spread into a row
+              </Item>
+              <Item
+                icon={mdiViewGridOutline}
+                onSelect={() => spreadSelection(store, 'grid')}
+              >
+                Spread into a grid
+              </Item>
+            </>
+          )}
+        </>
+      )}
+      {(canGroup(store) || canUngroup(store)) && (
+        <>
+          <DropdownMenuSeparator />
+          {canGroup(store) && (
+            <Item
+              icon={mdiGroup}
+              keys={apple ? '⌘G' : 'Ctrl+G'}
+              ariaKeys={apple ? 'Meta+G' : 'Control+G'}
+              onSelect={() => groupSelection(store)}
+            >
+              Group
+            </Item>
+          )}
+          {canUngroup(store) && (
+            <Item
+              icon={mdiUngroup}
+              keys={apple ? '⇧⌘G' : 'Ctrl+Shift+G'}
+              ariaKeys={apple ? 'Meta+Shift+G' : 'Control+Shift+G'}
+              onSelect={() => ungroupSelection(store)}
+            >
+              Ungroup
+            </Item>
+          )}
         </>
       )}
       <DropdownMenuSeparator />

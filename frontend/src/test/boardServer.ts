@@ -875,6 +875,28 @@ export class FakeBoardServer {
       case 'selection':
         this.broadcast({ type: 'selection', id: by, ids: message.ids }, from)
         break
+      case 'view':
+        this.broadcast(
+          {
+            type: 'view',
+            id: by,
+            x: message.x,
+            y: message.y,
+            w: message.w,
+            h: message.h,
+          },
+          from,
+        )
+        break
+      case 'follow': {
+        const target = this.sockets.find(
+          (socket) => socket.person?.id === message.id,
+        )
+        if (target !== undefined && target !== from) {
+          this.send(target, { type: 'followed', by, on: message.on })
+        }
+        break
+      }
       case 'ping':
         this.send(from, { type: 'pong', now: this.now() })
         break

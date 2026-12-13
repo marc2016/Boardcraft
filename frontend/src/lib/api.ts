@@ -18,6 +18,8 @@ export interface Account {
   admin: boolean
   hasPassword: boolean
   oidcConnected: boolean
+  /** The address of the profile picture, or null without one. */
+  picture: string | null
 }
 
 /** Who is signed in, if anyone, and which optional parts this instance offers. */
@@ -54,6 +56,8 @@ export interface AccountRow {
   ownedBoards: number
   createdAt: string
   lastSignInAt: string | null
+  /** How many sessions the account has that have not ended; missing from a server before #53. */
+  sessions?: number
 }
 
 export interface ResetLink {
@@ -311,6 +315,22 @@ export function removePassword(currentPassword: string) {
   })
 }
 
+/** What deleting the own account would do to the boards it owns. */
+export interface OwnDeletion {
+  handedOver: number
+  deleted: number
+  lastAdministrator: boolean
+}
+
+export function fetchOwnDeletion(signal?: AbortSignal) {
+  return request<OwnDeletion>('GET', '/api/account/deletion', { signal })
+}
+
+/** Deletes the own account; `email` is the address typed to confirm. */
+export function deleteOwnAccount(email: string) {
+  return request<void>('POST', '/api/account/delete', { body: { email } })
+}
+
 export function fetchPasskeys(signal?: AbortSignal) {
   return request<Passkey[]>('GET', '/api/account/passkeys', { signal })
 }
@@ -347,6 +367,38 @@ export function fetchAccounts(signal?: AbortSignal) {
   return request<AccountRow[]>('GET', '/api/admin/accounts', { signal })
 }
 
+/** One thing an administrator did. Names are as they were at the time. */
+export interface AdminLogEntry {
+  id: number
+  at: string
+  actorId: string | null
+  actorName: string
+  action:
+    | 'disabled'
+    | 'enabled'
+    | 'made_admin'
+    | 'removed_admin'
+    | 'reset_link'
+    | 'deleted'
+    | 'settings'
+    | 'signed_out'
+    | 'edited'
+    | 'passkey_removed'
+    | 'oidc_disconnected'
+  targetId: string | null
+  targetName: string | null
+  details: Record<string, unknown>
+}
+
+/** The log, newest first: entries older than `before` (an id), or the newest. */
+export function fetchAdminLog(before?: number, signal?: AbortSignal) {
+  return request<AdminLogEntry[]>(
+    'GET',
+    `/api/admin/log?limit=50${before === undefined ? '' : `&before=${before}`}`,
+    { signal },
+  )
+}
+
 export function createPasswordResetLink(accountId: string) {
   return request<ResetLink>(
     'POST',
@@ -370,6 +422,52 @@ export function setAccountAdmin(accountId: string, admin: boolean) {
   )
 }
 
+/** Ends every session of another account, so that it has to sign in again everywhere. */
+/** A change of another account; a field left out stays as it is. */
+export interface AccountEdit {
+  name?: string
+  email?: string
+  /** Only true has an effect: it marks the address as confirmed. */
+  emailConfirmed?: boolean
+}
+
+export function editAccount(accountId: string, edit: AccountEdit) {
+  return request<AccountRow>(
+    'PATCH',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}`,
+    { body: edit },
+  )
+}
+
+export function fetchAccountPasskeys(accountId: string, signal?: AbortSignal) {
+  return request<Passkey[]>(
+    'GET',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/passkeys`,
+    { signal },
+  )
+}
+
+export function removeAccountPasskey(accountId: string, passkeyId: string) {
+  return request<AccountRow>(
+    'DELETE',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/passkeys/${encodeURIComponent(passkeyId)}`,
+  )
+}
+
+export function disconnectAccountOidc(accountId: string) {
+  return request<AccountRow>(
+    'DELETE',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/oidc`,
+  )
+}
+
+export function signOutAccount(accountId: string) {
+  return request<AccountRow>(
+    'POST',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/sign-out`,
+  )
+}
+
 /** What happens to the boards an account owns when it is deleted. */
 export type OwnedBoardsChoice = 'transfer' | 'delete'
 
@@ -388,6 +486,8 @@ export interface InstanceSettings {
   noteSize: number
   /** Missing from a server before videos. */
   videosEnabled?: boolean
+  /** Whether boards keep a history of their changes; missing from a server before it. */
+  boardHistory?: boolean
 }
 
 export function fetchInstanceSettings(signal?: AbortSignal) {
@@ -443,6 +543,8 @@ export type BoardBackground = 'grid' | 'plain'
 export interface Folder {
   id: string
   name: string
+  /** The folder it lies in, or null at the top level. */
+  parentId: string | null
 }
 
 /** Everything the overview shows, in one answer. */
@@ -465,6 +567,8 @@ export interface Member {
   /** Only the owner of the board learns the addresses. */
   email: string | null
   role: Role
+  /** The address of their profile picture, or null without one. */
+  picture?: string | null
 }
 
 export interface InviteLink {
@@ -483,6 +587,10 @@ export interface BoardDetails extends Board {
   inviteLinks: InviteLink[] | null
   /** The side of a new sticky note on this instance; missing from an older server. */
   noteSize?: number
+  /** Whether the board keeps a history of its changes; missing from an older server. */
+  history?: boolean
+  /** Whether the instance keeps board history at all; missing from an older server. */
+  historyAvailable?: boolean
 }
 
 /** What an invite link stands for, and what the person already is on that board. */
@@ -504,6 +612,75 @@ export function createBoard(name: string, folderId: string | null) {
 
 export function fetchBoard(id: string, signal?: AbortSignal) {
   return request<BoardDetails>('GET', `/api/boards/${id}`, { signal })
+}
+
+/** An element as the history of a board holds it. */
+export interface HistoryElement {
+  id: string
+  type: string
+  z: number
+  data: Record<string, unknown>
+  /** Only in a step that deleted it. */
+  deleted?: true
+}
+
+/** One change in the history of a board. `gap` holds the whole board after history was off. */
+export interface HistoryStep {
+  seq: number
+  kind: 'change' | 'gap'
+  /** Null for a guest's note or a removed account. */
+  by: string | null
+  at: string
+  elements: HistoryElement[]
+}
+
+/** The whole board after the step `seq`. */
+export interface HistoryFrame {
+  seq: number
+  at: string
+  elements: HistoryElement[]
+}
+
+/** What the history of a board covers; `first` is null while it is empty. */
+export interface HistoryRange {
+  first: number | null
+  firstAt: string | null
+  last: number | null
+  lastAt: string | null
+  /** Names by account id. */
+  people: Record<string, string>
+}
+
+export interface HistoryPage {
+  frame: HistoryFrame
+  steps: HistoryStep[]
+}
+
+export function fetchHistory(boardId: string, signal?: AbortSignal) {
+  return request<HistoryRange>('GET', `/api/boards/${boardId}/history`, {
+    signal,
+  })
+}
+
+/** The frame at or before `from` and the steps after it up to `to`, at most 1 000. */
+export function fetchHistorySteps(
+  boardId: string,
+  from: number,
+  to: number,
+  signal?: AbortSignal,
+) {
+  return request<HistoryPage>(
+    'GET',
+    `/api/boards/${boardId}/history/steps?from=${from}&to=${to}`,
+    { signal },
+  )
+}
+
+/** Switches the board's history; only its owner may. */
+export function setBoardHistory(boardId: string, on: boolean) {
+  return request<{ on: boolean }>('PUT', `/api/boards/${boardId}/history`, {
+    body: { on },
+  })
 }
 
 export function renameBoard(id: string, name: string) {
@@ -537,6 +714,15 @@ export function uploadBoardImage(boardId: string, file: Blob) {
   return request<UploadedImage>('POST', `/api/boards/${boardId}/images`, {
     raw: file,
   })
+}
+
+/** Copies images of other boards to this one, for pasted elements; the new id of each, by its old id. */
+export function copyBoardImages(boardId: string, images: readonly string[]) {
+  return request<{ images: Record<string, string> }>(
+    'POST',
+    `/api/boards/${boardId}/images/copies`,
+    { body: { images } },
+  )
 }
 
 /** A video as the server found it from a link: what a video element is made of. */
@@ -593,6 +779,54 @@ export function deleteBoardForGood(id: string) {
   return request<void>('DELETE', `/api/boards/trash/${id}`)
 }
 
+/** Where the board can be downloaded as a file that can be imported again. */
+export function boardFileAddress(boardId: string) {
+  return `/api/boards/${boardId}/export`
+}
+
+/** A new board from a file exported from Boardcraft, and how many of its elements were left out. */
+export function importBoard(file: File) {
+  return request<{ board: Board; skipped: number }>(
+    'POST',
+    '/api/boards/import',
+    { raw: new Blob([file], { type: 'application/zip' }) },
+  )
+}
+
+/** Which buttons a person keeps in the toolbar of boards; null for the default bar. */
+export async function fetchToolbarLayout() {
+  return (
+    (await request<{ order: string[]; hidden: string[] } | undefined>(
+      'GET',
+      '/api/account/toolbar',
+    )) ?? null
+  )
+}
+
+export function saveToolbarLayout(layout: {
+  order: string[]
+  hidden: string[]
+}) {
+  return request<{ order: string[]; hidden: string[] }>(
+    'PUT',
+    '/api/account/toolbar',
+    { body: layout },
+  )
+}
+
+export function resetToolbarLayout() {
+  return request<void>('DELETE', '/api/account/toolbar')
+}
+
+/** Sets the profile picture, already cropped to a square. */
+export function setProfilePicture(picture: Blob) {
+  return request<Account>('PUT', '/api/account/picture', { raw: picture })
+}
+
+export function removeProfilePicture() {
+  return request<Account>('DELETE', '/api/account/picture')
+}
+
 export function addMember(
   boardId: string,
   email: string,
@@ -601,6 +835,30 @@ export function addMember(
   return request<Member>('POST', `/api/boards/${boardId}/members`, {
     body: { email, role },
   })
+}
+
+/** A registered person the owner may add to a board. */
+export type MemberCandidate = {
+  id: string
+  name: string
+  email: string
+  /** Whether they are on the board already. */
+  member: boolean
+}
+
+/** The shortest search that suggests people; the server agrees. */
+export const MIN_MEMBER_SEARCH = 3
+
+export function fetchMemberCandidates(
+  boardId: string,
+  query: string,
+  signal?: AbortSignal,
+) {
+  return request<MemberCandidate[]>(
+    'GET',
+    `/api/boards/${boardId}/member-candidates?query=${encodeURIComponent(query)}`,
+    { signal },
+  )
 }
 
 export function changeMemberRole(
@@ -656,15 +914,23 @@ export function acceptInvitation(token: string) {
   )
 }
 
-export function createFolder(name: string) {
-  return request<Folder>('POST', '/api/folders', { body: { name } })
+/** Creates a folder at the top level, or inside another one. */
+export function createFolder(name: string, parentId: string | null = null) {
+  return request<Folder>('POST', '/api/folders', { body: { name, parentId } })
+}
+
+/** Moves a folder, with all that is in it, into another folder or to the top level for null. */
+export function moveFolder(id: string, parentId: string | null) {
+  return request<Folder>('PUT', `/api/folders/${id}/parent`, {
+    body: { parentId },
+  })
 }
 
 export function renameFolder(id: string, name: string) {
   return request<Folder>('PATCH', `/api/folders/${id}`, { body: { name } })
 }
 
-/** Deletes a folder. The boards in it return to the top level. */
+/** Deletes a folder. The boards and folders in it move one level up. */
 export function deleteFolder(id: string) {
   return request<void>('DELETE', `/api/folders/${id}`)
 }

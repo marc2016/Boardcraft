@@ -17,8 +17,11 @@ import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
 import type { InboxDuration } from './inbox'
+import { COMMENT_REFUSALS, type BoardComment } from './comments'
+import { mergeTexts } from './textMerge'
 import {
   isReaction,
+  newId,
   type Background,
   type BoardElement,
   type Parked,
@@ -31,6 +34,7 @@ import type {
   ChangeListener,
   OwnParking,
   Person,
+  SharedView,
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
 import type { TodoOp } from './todo'
@@ -91,6 +95,8 @@ type ServerMessage =
       people: Person[]
       /** Missing from a server before reactions. */
       reactions?: WireReaction[]
+      /** Missing from a server before comments. */
+      comments?: BoardComment[]
       /** Missing from a server before parking lots. */
       parkings?: WireLot[]
       /** The server's time and the board's timer; missing from a server before timers. */
@@ -128,6 +134,13 @@ type ServerMessage =
       timer: BoardTimer | null
     }
   | { type: 'reactions'; by: string; seq?: number; reactions: WireReaction[] }
+  | {
+      type: 'comments'
+      by: string
+      seq?: number
+      elements: string[]
+      comments: BoardComment[]
+    }
   | { type: 'parking'; by: string; seq?: number; lots: WireLot[] }
   | { type: 'parkings'; parkings: WireLot[] }
   | { type: 'elements'; by: string; seq?: number; elements: WireElement[] }
@@ -135,6 +148,8 @@ type ServerMessage =
   | ({ type: 'joined' } & Person)
   | { type: 'left'; id: string }
   | { type: 'cursor'; id: string; x: number; y: number }
+  | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
+  | { type: 'followed'; by: string; on: boolean }
   | { type: 'selection'; id: string; ids: string[] }
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
@@ -200,6 +215,12 @@ export function boardSocketUrl(boardId: string): string {
   return `${scheme}://${window.location.host}/ws/boards/${boardId}`
 }
 
+/** The text of an element's data, for the elements that have one. */
+function textOf(data: unknown): string | undefined {
+  const text = (data as { text?: unknown } | undefined)?.text
+  return typeof text === 'string' ? text : undefined
+}
+
 function fromWire(wire: WireElement): BoardElement {
   return {
     id: wire.id,
@@ -225,6 +246,12 @@ export class BoardSync implements ChangeListener {
   private pendingPark: (OwnParking & { count: number }) | null = null
   /** Text typed into entries of lists and not sent yet, by list and entry. */
   private typed = new Map<string, { element: string; op: TodoOp }>()
+  /**
+   * The text of each element with text as the server last had it: what one's
+   * own typing started from, so that text somebody else typed meanwhile can be
+   * merged into it instead of being overwritten.
+   */
+  private serverTexts = new Map<string, string>()
   private typedTimer: ReturnType<typeof setTimeout> | undefined
   /** Elements changed here and not sent yet; the value says whether to restore. */
   private dirty = new Map<string, boolean>()
@@ -239,6 +266,9 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  private viewTimer: ReturnType<typeof setTimeout> | undefined
+  private view: SharedView | null = null
+  private viewSentAt = 0
   private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
@@ -246,6 +276,8 @@ export class BoardSync implements ChangeListener {
   private videoCommands = new Set<number>()
   /** The seqs of inbox commands on their way, to tell their refusal from that of a change. */
   private inboxCommands = new Set<number>()
+  /** Comments written or deleted whose answer has not come yet. */
+  private commentCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
   private pingsSent: number[] = []
 
@@ -273,6 +305,7 @@ export class BoardSync implements ChangeListener {
     clearTimeout(this.typedTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.cursorTimer)
+    clearTimeout(this.viewTimer)
     clearInterval(this.pingTimer)
     if (this.store.listener === this) {
       this.store.listener = null
@@ -370,6 +403,31 @@ export class BoardSync implements ChangeListener {
     const seq = ++this.seq
     this.inboxCommands.add(seq)
     this.socket.send(JSON.stringify({ type: 'inbox', seq, element, open }))
+  }
+
+  /** Writes a comment on an element. @return whether it went out */
+  comment(element: string, text: string): boolean {
+    return this.sendComment({ type: 'comment', element, id: newId(), text })
+  }
+
+  /** Deletes a comment. @return whether it went out */
+  uncomment(id: string): boolean {
+    return this.sendComment({ type: 'uncomment', id })
+  }
+
+  private sendComment(command: object): boolean {
+    if (!this.ready || this.socket === null) {
+      this.store.announce(
+        'Comments can be written and deleted when the board is connected.',
+      )
+      return false
+    }
+    // What waits for its turn goes first, so that a comment never overtakes its element.
+    this.flush()
+    const seq = ++this.seq
+    this.commentCommands.add(seq)
+    this.socket.send(JSON.stringify({ ...command, seq }))
+    return true
   }
 
   reacted(element: string, emoji: Reaction, on: boolean) {
@@ -524,6 +582,31 @@ export class BoardSync implements ChangeListener {
     } else {
       this.cursorTimer ??= setTimeout(() => this.sendCursor(), wait)
     }
+  }
+
+  /** What the person sees. Sent at most 20 times a second, the last one always. */
+  viewChanged(view: SharedView) {
+    this.view = view
+    const wait = this.viewSentAt + SEND_EVERY - Date.now()
+    if (wait <= 0) {
+      this.sendView()
+    } else {
+      this.viewTimer ??= setTimeout(() => this.sendView(), wait)
+    }
+  }
+
+  private sendView() {
+    clearTimeout(this.viewTimer)
+    this.viewTimer = undefined
+    if (this.view !== null) {
+      this.viewSentAt = Date.now()
+      this.sendNow({ type: 'view', ...this.view })
+      this.view = null
+    }
+  }
+
+  follows(id: string, on: boolean) {
+    this.sendNow({ type: 'follow', id, on })
   }
 
   private sendCursor() {
@@ -694,6 +777,7 @@ export class BoardSync implements ChangeListener {
     this.ready = false
     this.timerCommands.clear()
     this.inboxCommands.clear()
+    this.commentCommands.clear()
     this.pingsSent = []
     this.socket = null
     clearInterval(this.pingTimer)
@@ -750,7 +834,34 @@ export class BoardSync implements ChangeListener {
         store.setRole(message.role)
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(message.you, message.people)
+        // Text typed here while the line was down is merged with what others typed meanwhile.
+        const merged = new Map<string, string>()
+        for (const wire of message.elements) {
+          const text = textOf(wire.data)
+          const local = textOf(store.get(wire.id)?.data)
+          const base = this.serverTexts.get(wire.id)
+          if (
+            keep.has(wire.id) &&
+            text !== undefined &&
+            local !== undefined &&
+            base !== undefined &&
+            text !== base
+          ) {
+            merged.set(wire.id, mergeTexts(base, local, text))
+          }
+        }
+        this.serverTexts = new Map(
+          message.elements.flatMap((wire) => {
+            const text = textOf(wire.data)
+            return text === undefined ? [] : [[wire.id, text] as const]
+          }),
+        )
         store.reset(message.elements.map(fromWire), keep, deletedHere)
+        for (const [id, text] of merged) {
+          store.mergeText(id, text)
+          this.changed(id, false)
+        }
+        store.resetComments(message.comments ?? [])
         store.resetReactions(
           (message.reactions ?? []).flatMap((reaction) =>
             isReaction(reaction.emoji)
@@ -820,6 +931,30 @@ export class BoardSync implements ChangeListener {
         store.receive(() => {
           for (const element of message.elements) {
             const mine = this.isMine(element.id)
+            const text = element.deleted ? undefined : textOf(element.data)
+            const base = this.serverTexts.get(element.id)
+            if (text !== undefined) {
+              this.serverTexts.set(element.id, text)
+            }
+            // Somebody else typed into a text that is being typed here too: both are kept.
+            if (
+              mine &&
+              !own &&
+              text !== undefined &&
+              base !== undefined &&
+              text !== base
+            ) {
+              const local = textOf(store.get(element.id)?.data)
+              store.applyRemote(fromWire(element), mine)
+              if (local !== undefined) {
+                const merged = mergeTexts(base, local, text)
+                if (merged !== local) {
+                  store.mergeText(element.id, merged)
+                }
+                this.changed(element.id, false)
+              }
+              continue
+            }
             if (!element.deleted) {
               // The server's answer to one's own change of a list is how the list is,
               // with what others did meanwhile: taken even when its version is known.
@@ -846,6 +981,12 @@ export class BoardSync implements ChangeListener {
             )
           }
         })
+        break
+      case 'comments':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.commentCommands.delete(message.seq)
+        }
+        store.applyComments(message.elements, message.comments)
         break
       case 'reactions': {
         if (message.by === store.me?.id && message.seq !== undefined) {
@@ -915,6 +1056,15 @@ export class BoardSync implements ChangeListener {
         }
         if (
           message.seq !== undefined &&
+          this.commentCommands.delete(message.seq)
+        ) {
+          store.announce(
+            COMMENT_REFUSALS[message.code] ?? 'The comment could not be saved.',
+          )
+          break
+        }
+        if (
+          message.seq !== undefined &&
           this.inboxCommands.delete(message.seq)
         ) {
           store.announce('The inbox could not be opened or closed.')
@@ -937,6 +1087,7 @@ export class BoardSync implements ChangeListener {
           id: message.id,
           accountId: message.accountId,
           name: message.name,
+          picture: message.picture ?? null,
           color: message.color,
         })
         break
@@ -952,6 +1103,17 @@ export class BoardSync implements ChangeListener {
         break
       case 'selection':
         store.remoteSelected(message.id, message.ids)
+        break
+      case 'view':
+        store.viewOf(message.id, {
+          x: message.x,
+          y: message.y,
+          w: message.w,
+          h: message.h,
+        })
+        break
+      case 'followed':
+        store.followedBy(message.by, message.on)
         break
       case 'board':
         store.setBoard(message.name, message.background)

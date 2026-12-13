@@ -113,6 +113,57 @@ describe('overview of boards', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('imports a board from a file and says what was left out', async () => {
+    const overview = serve({ boards: [], folders: [] })
+    server.on('POST', '/api/boards/import', () => {
+      const created = board({ name: 'Imported plan' })
+      overview.boards = [created]
+      return { board: created, skipped: 2 }
+    })
+    await renderAppAt('/')
+    await screen.findByRole('button', { name: 'Import board' })
+
+    const input = document.querySelector<HTMLInputElement>(
+      '[data-slot="board-file-input"]',
+    )!
+    await userEvent.upload(
+      input,
+      new File(['zip'], 'plan.boardcraft', { type: '' }),
+    )
+
+    expect(
+      await screen.findByText(/“Imported plan” was imported\. 2 elements were/),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: 'Open the board' }),
+    ).toHaveAttribute('href', `/b/${board().id}`)
+    expect(server.requests('POST', '/api/boards/import')).toHaveLength(1)
+  })
+
+  it('shows why a file cannot be imported', async () => {
+    serve({ boards: [], folders: [] })
+    server.on('POST', '/api/boards/import', () =>
+      refusal(
+        400,
+        'invalid_board_file',
+        'The file is not a Boardcraft board file.',
+      ),
+    )
+    await renderAppAt('/')
+    await screen.findByRole('button', { name: 'Import board' })
+
+    await userEvent.upload(
+      document.querySelector<HTMLInputElement>(
+        '[data-slot="board-file-input"]',
+      )!,
+      new File(['nope'], 'plan.boardcraft'),
+    )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The file is not a Boardcraft board file.',
+    )
+  })
+
   it('creates a board and shows it', async () => {
     const overview = serve({ boards: [], folders: [] })
     server.on('POST', '/api/boards', (call: Call) => {
@@ -208,9 +259,10 @@ describe('folders', () => {
         { name: 'All boards' },
       ),
     ).toHaveAttribute('aria-current', 'page')
+    // Folders go inside folders, too.
     expect(
-      screen.queryByRole('button', { name: 'New folder' }),
-    ).not.toBeInTheDocument()
+      screen.getByRole('button', { name: 'New folder' }),
+    ).toBeInTheDocument()
   })
 
   it('creates a board inside the open folder', async () => {
@@ -279,7 +331,9 @@ describe('folders', () => {
     const dialog = screen.getByRole('dialog', {
       name: 'Delete folder “Customers”?',
     })
-    expect(dialog).toHaveTextContent('The boards in it are kept')
+    expect(dialog).toHaveTextContent(
+      'The boards and folders in it are kept and move to “All boards”.',
+    )
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Delete folder' }),
     )

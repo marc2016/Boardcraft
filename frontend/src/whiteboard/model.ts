@@ -157,6 +157,14 @@ export const TEXT_SIZES: Record<TextSize, number> = { s: 16, m: 24, l: 36 }
  */
 export interface Lockable {
   locked?: true
+  /** The group the element belongs to: the id its members share. Missing on ungrouped elements; see `groups.ts`. */
+  group?: string
+  /**
+   * The angle the element is turned by around the centre of its box, in
+   * degrees clockwise, from 0 up to 360. Only notes, shapes, free text, icons,
+   * emoji and images are turned; missing on upright elements. See `rotation.ts`.
+   */
+  rotation?: number
 }
 
 export interface NoteData extends Lockable {
@@ -168,6 +176,8 @@ export interface NoteData extends Lockable {
   text: string
   /** The name of the guest who sent the note from a note inbox, if they gave one. */
   guest?: string
+  /** Set on notes of a stack: the notes that share it and their `group` lie on one pile; see `stacks.ts`. */
+  stacked?: true
 }
 
 export interface ShapeData extends Lockable {
@@ -221,6 +231,12 @@ export interface PenData extends Lockable {
   width: number
   /** Drawn see-through, as with a highlighter. Strokes from before it existed have no flag. */
   highlight?: boolean
+  /**
+   * How hard a stylus pressed at each point, from 0 to 1, one for each point. The
+   * stroke is then wider where it was pressed harder. Strokes of a mouse or a finger,
+   * highlighter strokes and strokes from before it existed have none.
+   */
+  pressures?: number[]
   /**
    * The sticky note the stroke was drawn on: it moves, is duplicated and is
    * deleted with the note, and is drawn above it, clipped to it. The points stay
@@ -703,6 +719,8 @@ export const PEN_WIDTH_NAMES: Record<PenWidth, string> = {
   bold: 'Bold',
   highlighter: 'Highlighter',
 }
+/** The most points one stroke may have; the server refuses more. */
+export const MAX_PEN_POINTS = 5_000
 /** How much of its colour a highlighter stroke shows; the rest lets through what lies below. */
 export const HIGHLIGHT_OPACITY = 0.35
 /** No element is made smaller than this, on either side. */

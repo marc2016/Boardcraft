@@ -5,6 +5,7 @@ import { afterEach, beforeEach } from 'vitest'
 import { installFakeBoardServer } from './boardServer'
 import { installMatchMedia, resetMediaQueries } from './media'
 import { forgetCookies, installFakeServer } from './server'
+import { forgetToolbarLayout } from '@/whiteboard/useToolbarLayout'
 
 // Parts of the browser that Radix's menus rely on and jsdom does not have.
 class ResizeObserverStub {
@@ -31,6 +32,7 @@ afterEach(() => {
   cleanup()
   resetMediaQueries()
   localStorage.clear()
+  forgetToolbarLayout()
   forgetCookies()
   delete document.documentElement.dataset.glass
 })

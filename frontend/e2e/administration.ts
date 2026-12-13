@@ -16,6 +16,7 @@ export interface Row {
   ownedBoards: number
   createdAt: string
   lastSignInAt: string | null
+  sessions: number
 }
 
 function row(
@@ -36,6 +37,7 @@ function row(
     ownedBoards: 0,
     createdAt: '2026-10-01T08:00:00Z',
     lastSignInAt: '2026-12-10T17:45:00Z',
+    sessions: 0,
     ...changes,
   }
 }
@@ -48,14 +50,62 @@ function row(
 export async function mockAdministration(page: Page) {
   let rows: Row[] = [
     row(ada, ada.email, { admin: true, passkeys: 1, ownedBoards: 4 }),
-    row(grace, 'grace@example.com', { ownedBoards: 3 }),
+    row(grace, 'grace@example.com', { ownedBoards: 3, sessions: 2 }),
     row({ id: 'a-linus', name: 'Linus Torvalds' }, 'linus@example.com', {
       lastSignInAt: null,
+      passkeys: 2,
+      oidcConnected: true,
+      emailConfirmed: false,
     }),
   ]
   const changes: string[] = []
+  const passkeys = new Map([
+    [
+      'a-linus',
+      [
+        {
+          id: 'pk-phone',
+          name: 'Phone',
+          createdAt: '2026-11-01T08:00:00Z',
+          lastUsedAt: null,
+        },
+        {
+          id: 'pk-laptop',
+          name: 'Laptop',
+          createdAt: '2026-11-02T08:00:00Z',
+          lastUsedAt: null,
+        },
+      ],
+    ],
+  ])
 
   let settings = { registrationOpen: true, noteSize: 144 }
+  await page.route(/\/api\/admin\/log(\?.*)?$/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 2,
+          at: '2026-12-12T20:00:00Z',
+          actorId: 'admin',
+          actorName: 'Ada Lovelace (ada@example.com)',
+          action: 'deleted',
+          targetId: 'grace',
+          targetName: 'Grace Hopper (grace@example.com)',
+          details: { boards: 2, choice: 'transfer' },
+        },
+        {
+          id: 1,
+          at: '2026-12-12T19:00:00Z',
+          actorId: 'admin',
+          actorName: 'Ada Lovelace (ada@example.com)',
+          action: 'settings',
+          targetId: null,
+          targetName: null,
+          details: { registrationOpen: false },
+        },
+      ],
+    }),
+  )
   await page.route('**/api/admin/settings', (route) => {
     const request = route.request()
     if (request.method() === 'PUT') {
@@ -72,14 +122,50 @@ export async function mockAdministration(page: Page) {
     if (id === undefined) {
       return route.fulfill({ json: rows })
     }
+    const part = url.pathname.split('/').slice(5)
+    if (part[0] === 'passkeys' && method === 'GET') {
+      return route.fulfill({ json: passkeys.get(id) ?? [] })
+    }
     changes.push(
       `${method} ${url.pathname.split('/').slice(4).join('/')}${url.search}`,
     )
+    const owner = rows.find((entry) => entry.id === id)!
+    if (part[0] === 'passkeys') {
+      passkeys.set(
+        id,
+        (passkeys.get(id) ?? []).filter((passkey) => passkey.id !== part[1]),
+      )
+      owner.passkeys = passkeys.get(id)!.length
+      return route.fulfill({ json: owner })
+    }
+    if (part[0] === 'oidc') {
+      owner.oidcConnected = false
+      return route.fulfill({ json: owner })
+    }
+    if (method === 'PATCH') {
+      const edit = request.postDataJSON() as {
+        name?: string
+        email?: string
+        emailConfirmed?: boolean
+      }
+      owner.name = edit.name ?? owner.name
+      if (edit.email !== undefined) {
+        owner.email = edit.email
+        owner.emailConfirmed = false
+      }
+      owner.emailConfirmed =
+        edit.emailConfirmed === true || owner.emailConfirmed
+      return route.fulfill({ json: owner })
+    }
     if (method === 'DELETE') {
       rows = rows.filter((entry) => entry.id !== id)
       return route.fulfill({ status: 204 })
     }
     const found = rows.find((entry) => entry.id === id)!
+    if (url.pathname.endsWith('/sign-out')) {
+      found.sessions = 0
+      return route.fulfill({ json: found })
+    }
     Object.assign(found, request.postDataJSON() as Partial<Row>)
     return route.fulfill({ json: found })
   })

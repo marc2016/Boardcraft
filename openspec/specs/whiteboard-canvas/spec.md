@@ -1641,3 +1641,62 @@ The server SHALL store the label of a line and SHALL refuse a label longer than 
 
 - **WHEN** a connection sends a line with a label of 201 characters
 - **THEN** the server answers with a refusal and stores nothing
+
+### Requirement: Pressures of a stroke
+The server SHALL accept a stroke with a pressure for each of its points, each a number from 0 to 1, keep it and send it to everybody. It SHALL refuse a stroke whose pressures are not one number from 0 to 1 per point. A stroke without pressures SHALL stay valid.
+
+#### Scenario: Stroke with pressures
+- **WHEN** a client sends a stroke with three points and three pressures from 0 to 1
+- **THEN** the server keeps the stroke with its pressures
+
+#### Scenario: Wrong number of pressures
+- **WHEN** a client sends a stroke with three points and two pressures
+- **THEN** the server refuses the stroke and other elements are not disturbed
+
+### Requirement: Connecting selected elements with arrows
+When two or more selected elements are elements arrows dock to, the context menu of the selection SHALL offer "Connect with arrows". It SHALL draw an arrow from each of these elements to the next one in the order in which they were selected, each end docked at the side that faces the other element, in the line choices for the next line, as one step, and SHALL select the new arrows.
+
+#### Scenario: Two notes with the keyboard
+- **WHEN** an editor selects a note on the left and then a note on the right with Tab and Space, opens the menu with Shift+F10 and chooses "Connect with arrows"
+- **THEN** an arrow runs from the right side of the left note to the left side of the right note, docked at both, and one undo removes it
+
+#### Scenario: A chain
+- **WHEN** an editor selects three shapes one after the other and chooses "Connect with arrows"
+- **THEN** two arrows connect the first to the second and the second to the third
+
+#### Scenario: Nothing to connect
+- **WHEN** the selection holds fewer than two elements that arrows dock to
+- **THEN** the menu does not offer "Connect with arrows"
+
+### Requirement: Connected copy with the keyboard
+With exactly one unlocked element selected that arrows dock to, Alt+Shift together with an arrow key SHALL do what a click on the docking marker of that side does. Viewers SHALL get nothing for these keys.
+
+#### Scenario: Copy to the right
+- **WHEN** an editor selects a yellow note and presses Alt+Shift+Right
+- **THEN** an empty yellow note appears to its right, connected by an arrow, selected and ready for typing
+
+### Requirement: Copy, cut and paste
+While the board has the focus and no text is being edited, Ctrl+C (⌘C on Apple) SHALL put the selected elements, with the ink on selected notes and the branches of selected topics, on the clipboard, together with their texts as plain text. Ctrl+X (⌘X) SHALL do the same and then delete them as Delete does. Ctrl+V (⌘V) SHALL paste copied elements as new, unlocked elements, centred where the pointer is when it is in view and else in the middle of the window, as one step, and select them.
+
+#### Scenario: Copy and paste on the same board
+- **WHEN** an editor selects two notes, presses Ctrl+C, points elsewhere and presses Ctrl+V
+- **THEN** two new notes with the same texts lie centred at the pointer and are selected, and the originals are unchanged
+
+#### Scenario: Cut
+- **WHEN** an editor selects a note and presses Ctrl+X
+- **THEN** the note is gone, and Ctrl+V brings it back as a new note
+
+#### Scenario: Text for other apps
+- **WHEN** an editor copies two notes "One" and "Two" and pastes into a text editor
+- **THEN** the text editor gets "One" and "Two" on two lines
+
+### Requirement: Pasting on another board
+Elements copied on one board SHALL be pasted on another board in the same way, also from another tab. Arrows between copied elements SHALL stay docked to the copies; arrows docked to elements that were not copied SHALL keep their place and come loose. Topics whose parent was not copied SHALL start a mind map of their own.
+
+#### Scenario: Notes and their arrow
+- **WHEN** an editor copies two notes and the arrow between them on one board and pastes them on another
+- **THEN** the other board shows two notes with the arrow docked to both
+
+#### Scenario: An arrow to something left behind
+- **WHEN** the copied arrow was docked to a note that was not copied
+- **THEN** the pasted arrow ends where it ended before, without being docked there

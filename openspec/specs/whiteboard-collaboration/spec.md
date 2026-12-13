@@ -53,7 +53,7 @@ A change that the server accepted SHALL be sent to every connection of that boar
 - **THEN** both end with "👍 2"; neither reaction is lost
 
 #### Scenario: Same element, same moment
-- **WHEN** two people change the same element at the same moment
+- **WHEN** two people change the same element at the same moment, other than its text
 - **THEN** both end with the state of the change that reached the server last
 
 #### Scenario: Own gesture is not disturbed
@@ -236,3 +236,45 @@ A start, pause or jump of a video played for everybody that the server accepted 
 #### Scenario: Command while disconnected
 - **WHEN** an editor presses play on a video played for everybody while the board is reconnecting
 - **THEN** the command is not sent later, and the editor is told that videos can be controlled again once the board is connected
+
+### Requirement: Following another person's view
+A person on a board SHALL be able to follow the view of another person on it from the people island. While following, the own view SHALL show the same middle as the other's view, zoomed so that all the other person sees fits, and SHALL move with it. Following SHALL end when the person moves or zooms the view, stops it, or the other person leaves. The view SHALL be passed on live and never stored.
+
+#### Scenario: Following
+- **WHEN** Ada presses "Follow Grace Hopper" and Grace pans to a far corner of the board
+- **THEN** Ada's view moves there too, and Ada sees a frame in Grace's colour with "Following Grace Hopper" and "Stop"
+
+#### Scenario: Grace has not moved yet
+- **WHEN** Ada starts following Grace, who has not moved her view since Ada joined
+- **THEN** Ada's view moves at once to what Grace sees
+
+#### Scenario: Moving ends it
+- **WHEN** Ada, while following, drags the board or zooms
+- **THEN** following ends and the view stays where Ada put it
+
+#### Scenario: The other leaves
+- **WHEN** Grace closes the board while Ada follows her
+- **THEN** following ends
+
+#### Scenario: The followed person is told
+- **WHEN** Ada starts following Grace
+- **THEN** a screen reader on Grace's side says "Ada Lovelace follows your view"
+
+### Requirement: Text typed at the same moment is merged
+When two people change the text of the same element at the same moment, the web app SHALL merge both changes against the text the server had before, and everybody SHALL end with the same merged text. Changes in different places SHALL both be kept; where they overlap, what both typed SHALL be kept. The caret of a person who is typing SHALL keep its place in the text when the other person's text arrives. Other properties of an element SHALL still take the change that reached the server last.
+
+#### Scenario: Typing in different places
+- **WHEN** a note reads "Plan the trip", one person types "long " before "trip" and another types "!" at the end at the same moment
+- **THEN** both end with "Plan the long trip!"
+
+#### Scenario: Typing on while the other types
+- **WHEN** two people keep typing into the same note, one at the start and one at the end
+- **THEN** no typed character is lost and both see the same text
+
+#### Scenario: Caret stays
+- **WHEN** a person types in the middle of a note and the other person's text arrives before the caret
+- **THEN** the caret moves along with the text and the next typed character lands where the person was typing
+
+#### Scenario: Moving at the same moment
+- **WHEN** two people move the same element at the same moment
+- **THEN** both end with the position of the change that reached the server last

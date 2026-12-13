@@ -6,17 +6,6 @@ Defines how Boardcraft looks and what a user can choose about it: the colour sch
 
 ## Requirements
 
-### Requirement: Light colour scheme
-The web app SHALL present one light colour scheme. It SHALL NOT switch to a dark scheme on its own, whatever colour scheme the operating system or browser prefers. It SHALL declare that it supports only the light scheme, so that a browser that darkens pages by force leaves it light.
-
-#### Scenario: System prefers dark
-- **WHEN** a user whose operating system prefers a dark colour scheme opens the web app
-- **THEN** the web app is shown in its light colour scheme
-
-#### Scenario: Browser darkens pages by force
-- **WHEN** a user whose browser darkens web pages by force opens a board and selects a sticky note
-- **THEN** the board, its floating bars and the selection bar stay in the light colour scheme, before, while and after the note is selected
-
 ### Requirement: Drafting-board backdrop
 Every page of the web app SHALL show a drafting-board backdrop behind its content: a fine line grid with stronger major lines on a light ground. The board screen is the exception: it shows the background of the board, which is the same grid moving and zooming with the board, or a plain white surface.
 
@@ -143,3 +132,39 @@ The web app SHALL load its typeface, icons, logo and every other asset of its ap
 #### Scenario: No third-party requests
 - **WHEN** a user opens the web app and visits each of its pages
 - **THEN** the browser makes no request to any origin other than the application's own
+
+### Requirement: Choice of colour scheme
+The web app SHALL offer a colour scheme setting with three choices: Light, Dark and Match the system. Light SHALL be the default. Match the system SHALL follow the scheme the operating system or browser prefers, and change with it while the page is open.
+
+#### Scenario: Default is light
+- **WHEN** a user whose operating system prefers a dark colour scheme opens the web app without having chosen a scheme
+- **THEN** the web app is shown in its light colour scheme
+
+#### Scenario: Choosing dark
+- **WHEN** a user chooses Dark in the settings
+- **THEN** the web app is shown in its dark colour scheme at once, without a reload
+
+#### Scenario: Following the system
+- **WHEN** a user has chosen Match the system and the system switches from dark to light
+- **THEN** the web app switches to its light colour scheme
+
+### Requirement: Colour scheme kept per device
+The chosen colour scheme SHALL be kept in the browser it was made in, applied before the page is first shown, and SHALL NOT be sent to the server.
+
+#### Scenario: Choice survives a reload
+- **WHEN** a user who chose Dark reloads the page
+- **THEN** the page is dark from the first moment it is shown
+
+### Requirement: Boards stay light paper
+In either scheme the board, board thumbnails and template previews SHALL keep their light paper colours. The floating bars around a board SHALL follow the chosen scheme.
+
+#### Scenario: Board in the dark scheme
+- **WHEN** a user with the dark scheme opens a board
+- **THEN** the board background is light and the toolbar and other islands are dark
+
+### Requirement: Forced darkening is declined
+The web app SHALL declare only the scheme it shows, so that a browser that darkens pages by force leaves it as it is.
+
+#### Scenario: Browser darkens pages by force
+- **WHEN** a user whose browser darkens web pages by force opens a board in the light scheme and selects a sticky note
+- **THEN** the board, its floating bars and the selection bar stay in the light colour scheme

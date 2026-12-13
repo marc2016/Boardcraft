@@ -1,6 +1,7 @@
 package app.boardcraft.api;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -9,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,12 +23,17 @@ import org.springframework.web.bind.annotation.RestController;
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.AccountSessions;
 import app.boardcraft.accounts.AccountService.ResetLink;
+import app.boardcraft.accounts.AdminLog;
+import app.boardcraft.accounts.AdminLog.Action;
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
 import app.boardcraft.security.AccountPrincipal;
+import app.boardcraft.security.Passkeys;
 import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.BoardHistory;
 
 /** For administrators only; the security configuration enforces that for everything under this path. */
 @RestController
@@ -35,7 +42,7 @@ class AdminController {
 
     record AccountRow(String id, String email, String name, boolean admin, boolean disabled, boolean hasPassword,
             int passkeys, boolean oidcConnected, boolean emailConfirmed, int ownedBoards, Instant createdAt,
-            Instant lastSignInAt) {
+            Instant lastSignInAt, int sessions) {
     }
 
     record DisabledRequest(boolean disabled) {
@@ -44,8 +51,12 @@ class AdminController {
     record AdminRequest(boolean admin) {
     }
 
+    /** A change of another account; a field left out stays as it is. */
+    record EditRequest(String name, String email, Boolean emailConfirmed) {
+    }
+
     /** The settings of the instance; a field left out of a change stays as it is. */
-    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled) {
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory) {
     }
 
     private final AccountRepository accounts;
@@ -56,9 +67,22 @@ class AdminController {
 
     private final AccountRemoval removal;
 
-    AdminController(AccountRepository accounts, AccountService accountService, InstanceSettings instanceSettings,
-            AccountRemoval removal) {
+    private final AdminLog log;
+
+    private final BoardHistory history;
+
+    private final AccountSessions sessions;
+
+    private final Passkeys passkeys;
+
+    AdminController(Passkeys passkeys, AccountRepository accounts, AccountService accountService,
+            InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
+            BoardHistory history) {
+        this.passkeys = passkeys;
+        this.history = history;
+        this.sessions = sessions;
         this.removal = removal;
+        this.log = log;
         this.accounts = accounts;
         this.accountService = accountService;
         this.instanceSettings = instanceSettings;
@@ -67,29 +91,92 @@ class AdminController {
     @GetMapping("/accounts")
     List<AccountRow> accounts() {
         Map<UUID, Integer> owned = this.removal.ownedBoardCounts();
-        return this.accounts.findAll().stream().map((account) -> row(account, owned)).toList();
+        Map<UUID, Integer> sessions = this.sessions.counts();
+        return this.accounts.findAll().stream().map((account) -> row(account, owned, sessions)).toList();
     }
 
     @PostMapping("/accounts/{id}/password-reset-link")
-    ResetLink passwordResetLink(@PathVariable String id) {
-        try {
-            return this.accountService.createPasswordResetLink(UUID.fromString(id));
-        }
-        catch (IllegalArgumentException ex) {
-            throw ApiException.notFound();
-        }
+    ResetLink passwordResetLink(@PathVariable String id, @AuthenticationPrincipal AccountPrincipal principal) {
+        UUID accountId = id(id);
+        ResetLink link = this.accountService.createPasswordResetLink(accountId);
+        this.log.record(principal.id(), Action.RESET_LINK, this.accountService.require(accountId), Map.of());
+        return link;
     }
 
     @PutMapping("/accounts/{id}/disabled")
     AccountRow disabled(@PathVariable String id, @RequestBody DisabledRequest body,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        return row(this.accountService.setDisabled(principal.id(), id(id), body.disabled()));
+        Account account = this.accountService.setDisabled(principal.id(), id(id), body.disabled());
+        this.log.record(principal.id(), body.disabled() ? Action.DISABLED : Action.ENABLED, account, Map.of());
+        return row(account);
     }
 
     @PutMapping("/accounts/{id}/admin")
     AccountRow admin(@PathVariable String id, @RequestBody AdminRequest body,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        return row(this.accountService.setAdmin(principal.id(), id(id), body.admin()));
+        Account account = this.accountService.setAdmin(principal.id(), id(id), body.admin());
+        this.log.record(principal.id(), body.admin() ? Action.MADE_ADMIN : Action.REMOVED_ADMIN, account, Map.of());
+        return row(account);
+    }
+
+    /** Changes the name, the address or the confirmation of another account. */
+    @PatchMapping("/accounts/{id}")
+    AccountRow edit(@PathVariable String id, @RequestBody EditRequest body,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        UUID accountId = id(id);
+        Map<String, Object> changed = this.accountService.edit(principal.id(), accountId, body.name(), body.email(),
+                Boolean.TRUE.equals(body.emailConfirmed()));
+        Account account = this.accountService.require(accountId);
+        if (!changed.isEmpty()) {
+            this.log.record(principal.id(), Action.EDITED, account, changed);
+        }
+        return row(account);
+    }
+
+    /** The passkeys of another account. */
+    @GetMapping("/accounts/{id}/passkeys")
+    List<AccountController.PasskeyView> passkeys(@PathVariable String id,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        Account account = this.accountService.other(principal.id(), id(id));
+        return this.passkeys.of(account.id()).stream().map(AccountController.PasskeyView::of).toList();
+    }
+
+    /** Removes a passkey of another account, unless it is its last way to sign in. */
+    @DeleteMapping("/accounts/{id}/passkeys/{passkey}")
+    AccountRow removePasskey(@PathVariable String id, @PathVariable String passkey,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        Account account = this.accountService.other(principal.id(), id(id));
+        String name = this.passkeys.of(account.id())
+            .stream()
+            .filter((record) -> record.getCredentialId().toBase64UrlString().equals(passkey))
+            .map((record) -> record.getLabel())
+            .findFirst()
+            .orElseThrow(ApiException::notFound);
+        if (!this.passkeys.remove(account.id(), passkey, AccountService.NO_WAY_LEFT)) {
+            throw ApiException.notFound();
+        }
+        this.log.record(principal.id(), Action.PASSKEY_REMOVED, account, Map.of("passkey", name));
+        return row(this.accountService.require(account.id()));
+    }
+
+    /** Disconnects the OIDC identity of another account, unless it is its last way to sign in. */
+    @DeleteMapping("/accounts/{id}/oidc")
+    AccountRow disconnectOidc(@PathVariable String id, @AuthenticationPrincipal AccountPrincipal principal) {
+        Account before = this.accountService.other(principal.id(), id(id));
+        Account account = this.accountService.disconnectOidcOf(principal.id(), before.id());
+        if (before.oidcConnected()) {
+            this.log.record(principal.id(), Action.OIDC_DISCONNECTED, account, Map.of());
+        }
+        return row(account);
+    }
+
+    /** Ends every session of another account, so that it has to sign in again everywhere. */
+    @PostMapping("/accounts/{id}/sign-out")
+    AccountRow signOut(@PathVariable String id, @AuthenticationPrincipal AccountPrincipal principal) {
+        Account account = this.accountService.other(principal.id(), id(id));
+        this.sessions.endAll(account.id());
+        this.log.record(principal.id(), Action.SIGNED_OUT, account, Map.of());
+        return row(account);
     }
 
     /** Deletes an account; {@code boards} says what happens to the boards it owns. */
@@ -97,44 +184,69 @@ class AdminController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable String id, @RequestParam(required = false) String boards,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        this.removal.delete(principal.id(), id(id), OwnedBoards.of(boards));
+        UUID accountId = id(id);
+        OwnedBoards choice = OwnedBoards.of(boards);
+        Account account = this.accountService.other(principal.id(), accountId);
+        int owned = this.removal.ownedBoardCounts().getOrDefault(accountId, 0);
+        this.removal.delete(principal.id(), accountId, choice);
+        this.log.record(principal.id(), Action.DELETED, account,
+                owned == 0 ? Map.of() : Map.of("boards", owned, "choice", boards));
+    }
+
+    /** The log of what administrators did, newest first, a page at a time. */
+    @GetMapping("/log")
+    List<AdminLog.Entry> log(@RequestParam(required = false) Long before,
+            @RequestParam(defaultValue = "50") int limit) {
+        return this.log.page(before, limit);
     }
 
     @GetMapping("/settings")
     Settings settings() {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
-                this.instanceSettings.videosEnabled());
+                this.instanceSettings.videosEnabled(), this.history.onForInstance());
     }
 
     @PutMapping("/settings")
-    Settings updateSettings(@RequestBody Settings settings) {
+    Settings updateSettings(@RequestBody Settings settings, @AuthenticationPrincipal AccountPrincipal principal) {
         if (settings.noteSize() != null && !InstanceSettings.validNoteSize(settings.noteSize())) {
             throw ApiException.badRequest("invalid_note_size",
                     "The size of new sticky notes must be a multiple of %d from %d to %d."
                         .formatted(InstanceSettings.NOTE_SIZE_STEP, InstanceSettings.MIN_NOTE_SIZE,
                                 InstanceSettings.MAX_NOTE_SIZE));
         }
-        if (settings.registrationOpen() != null) {
+        Map<String, Object> changed = new LinkedHashMap<>();
+        if (settings.registrationOpen() != null
+                && settings.registrationOpen() != this.instanceSettings.registrationOpen()) {
             this.instanceSettings.setRegistrationOpen(settings.registrationOpen());
+            changed.put("registrationOpen", settings.registrationOpen());
         }
-        if (settings.videosEnabled() != null) {
+        if (settings.videosEnabled() != null && settings.videosEnabled() != this.instanceSettings.videosEnabled()) {
             this.instanceSettings.setVideosEnabled(settings.videosEnabled());
+            changed.put("videosEnabled", settings.videosEnabled());
         }
-        if (settings.noteSize() != null) {
+        if (settings.boardHistory() != null && settings.boardHistory() != this.history.onForInstance()) {
+            this.history.setOnForInstance(settings.boardHistory());
+            changed.put("boardHistory", settings.boardHistory());
+        }
+        if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
             this.instanceSettings.setNoteSize(settings.noteSize());
+            changed.put("noteSize", settings.noteSize());
+        }
+        if (!changed.isEmpty()) {
+            this.log.record(principal.id(), Action.SETTINGS, null, changed);
         }
         return settings();
     }
 
     private AccountRow row(Account account) {
-        return row(account, this.removal.ownedBoardCounts());
+        return row(account, this.removal.ownedBoardCounts(), this.sessions.counts());
     }
 
-    private AccountRow row(Account account, Map<UUID, Integer> owned) {
+    private AccountRow row(Account account, Map<UUID, Integer> owned, Map<UUID, Integer> sessions) {
         return new AccountRow(account.id().toString(), account.email(), account.displayName(), account.admin(),
                 account.disabled(), account.hasPassword(), this.accountService.passkeyCount(account.id()),
                 account.oidcConnected(), account.emailConfirmed(), owned.getOrDefault(account.id(), 0),
-                account.createdAt(), account.lastSignInAt());
+                account.createdAt(), account.lastSignInAt(), sessions.getOrDefault(account.id(), 0));
     }
 
     private static UUID id(String id) {

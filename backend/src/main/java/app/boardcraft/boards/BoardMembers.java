@@ -2,6 +2,7 @@ package app.boardcraft.boards;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,7 +23,8 @@ import static app.boardcraft.boards.Sql.timestamp;
 @Service
 public class BoardMembers {
 
-    public record Member(UUID id, String name, String email, Role role) {
+    /** A member; {@code picture} is the address of their profile picture or null. */
+    public record Member(UUID id, String name, String email, Role role, String picture) {
     }
 
     private final JdbcClient jdbc;
@@ -47,14 +49,59 @@ public class BoardMembers {
     /** The members of a board the caller may see: the owner first, then by name. */
     public List<Member> of(UUID boardId) {
         return this.jdbc.sql("""
-                SELECT a.id, a.display_name, a.email, m.role
+                SELECT a.id, a.display_name, a.email, m.role, a.picture_updated_at
                 FROM board_members m JOIN accounts a ON a.id = m.account_id
                 WHERE m.board_id = ?
                 ORDER BY (m.role = 'owner') DESC, lower(a.display_name), a.id
                 """)
             .param(boardId)
-            .query((rs, row) -> new Member(rs.getObject("id", UUID.class), rs.getString("display_name"),
-                    rs.getString("email"), Role.of(rs.getString("role"))))
+            .query((rs, row) -> {
+                UUID id = rs.getObject("id", UUID.class);
+                java.sql.Timestamp picture = rs.getTimestamp("picture_updated_at");
+                return new Member(id, rs.getString("display_name"), rs.getString("email"),
+                        Role.of(rs.getString("role")),
+                        Account.pictureOf(id, picture == null ? null : picture.toInstant()));
+            })
+            .list();
+    }
+
+    /** A registered person the owner may add, and whether they are on the board already. */
+    public record Candidate(UUID id, String name, String email, boolean member) {
+    }
+
+    /** The shortest search that suggests people: shorter ones would list half the instance. */
+    public static final int MIN_SEARCH = 3;
+
+    /** How many people a search suggests at most. */
+    public static final int MAX_CANDIDATES = 8;
+
+    /**
+     * Registered people whose name or email address contains {@code query}, for the
+     * owner of the board: enabled accounts only, the owner left out, best matches
+     * first (an address or name that starts with the query before one that only
+     * contains it).
+     */
+    public List<Candidate> candidates(UUID boardId, UUID ownerId, String query) {
+        this.access.require(boardId, ownerId, Role.OWNER);
+        String needle = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
+        if (needle.length() < MIN_SEARCH) {
+            return List.of();
+        }
+        String pattern = "%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        String start = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return this.jdbc.sql("""
+                SELECT a.id, a.display_name, a.email, m.account_id IS NOT NULL AS member
+                FROM accounts a
+                LEFT JOIN board_members m ON m.board_id = ? AND m.account_id = a.id
+                WHERE a.disabled_at IS NULL AND a.id <> ?
+                  AND (lower(a.email) LIKE ? OR lower(a.display_name) LIKE ?)
+                ORDER BY (lower(a.email) LIKE ? OR lower(a.display_name) LIKE ?) DESC,
+                         lower(a.display_name), a.email
+                LIMIT ?
+                """)
+            .params(boardId, ownerId, pattern, pattern, start, start, MAX_CANDIDATES)
+            .query((rs, row) -> new Candidate(rs.getObject("id", UUID.class), rs.getString("display_name"),
+                    rs.getString("email"), rs.getBoolean("member")))
             .list();
     }
 
@@ -72,7 +119,8 @@ public class BoardMembers {
         catch (DuplicateKeyException ex) {
             throw ApiException.conflict("already_member", "This person is already a member of the board.");
         }
-        return new Member(account.id(), account.displayName(), account.email(), role);
+        this.events.publishEvent(new MemberMails.MemberAdded(boardId, account.id(), ownerId, role));
+        return new Member(account.id(), account.displayName(), account.email(), role, account.picture());
     }
 
     @Transactional
@@ -84,7 +132,7 @@ public class BoardMembers {
         }
         setRole(boardId, memberId, role);
         this.events.publishEvent(new BoardChanged(boardId));
-        return new Member(member.id(), member.name(), member.email(), role);
+        return new Member(member.id(), member.name(), member.email(), role, member.picture());
     }
 
     /**

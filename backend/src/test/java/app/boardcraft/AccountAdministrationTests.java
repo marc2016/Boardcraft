@@ -42,6 +42,36 @@ class AccountAdministrationTests extends IntegrationTest {
     }
 
     @Test
+    void anAdministratorSignsSomebodyOutEverywhereAndSeesTheirSessions() {
+        Browser admin = signedIn("admin@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser gracesPhone = browser();
+        assertThat(signIn(gracesPhone, "grace@example.com", PASSWORD).status()).isEqualTo(200);
+        String path = "/api/admin/accounts/" + idOf("grace@example.com");
+        assertThat(admin.get("/api/admin/accounts").<List<Integer>>read("$[?(@.email == 'grace@example.com')].sessions"))
+            .containsExactly(2);
+
+        Browser.Response answer = admin.post(path + "/sign-out", null);
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.<Integer>read("$.sessions")).isZero();
+        assertThat(signedInEmail(grace)).isNull();
+        assertThat(signedInEmail(gracesPhone)).isNull();
+        assertThat(signedInEmail(admin)).isEqualTo("admin@example.com");
+        assertThat(admin.get("/api/admin/log").<String>read("$[0].action")).isEqualTo("signed_out");
+        // The account itself still works.
+        assertThat(signIn(browser(), "grace@example.com", PASSWORD).status()).isEqualTo(200);
+
+        // Not the own account, and not for somebody who is no administrator.
+        assertThat(admin.post("/api/admin/accounts/" + idOf("admin@example.com") + "/sign-out", null).code())
+            .isEqualTo("own_account");
+        Browser again = browser();
+        signIn(again, "grace@example.com", PASSWORD);
+        assertThat(again.post("/api/admin/accounts/" + idOf("admin@example.com") + "/sign-out", null).status())
+            .isEqualTo(403);
+    }
+
+    @Test
     void aSessionOpenedWhileDisabledDoesNotCount() {
         Browser admin = signedIn("admin@example.com");
         Browser grace = signedIn("grace@example.com");
@@ -255,5 +285,71 @@ class AccountAdministrationTests extends IntegrationTest {
             .containsExactly("admin@example.com");
         assertThat(JsonPath.<List<String>>read(admin.socket(board).next("init"), "$.elements[*].id"))
             .containsExactly(note);
+    }
+
+    @Test
+    void anAdministratorEditsAnotherAccount() {
+        Browser admin = signedIn("admin@example.com");
+        signedIn("grace@example.com");
+        signedIn("bob@example.com");
+        String grace = idOf("grace@example.com");
+
+        Browser.Response edited = admin.patch("/api/admin/accounts/" + grace,
+                Map.of("name", "Grace B. Hopper", "email", "grace.hopper@example.com", "emailConfirmed", true));
+        assertThat(edited.status()).isEqualTo(200);
+        assertThat(edited.<String>read("$.name")).isEqualTo("Grace B. Hopper");
+        assertThat(edited.<String>read("$.email")).isEqualTo("grace.hopper@example.com");
+        assertThat(edited.<Boolean>read("$.emailConfirmed")).isTrue();
+        // The person signs in with the new address.
+        assertThat(signIn(browser(), "grace.hopper@example.com", PASSWORD).status()).isEqualTo(200);
+
+        // An address of somebody else, a bad name and the own account are refused.
+        assertThat(admin.patch("/api/admin/accounts/" + grace, Map.of("email", "bob@example.com")).status())
+            .isEqualTo(409);
+        assertThat(admin.patch("/api/admin/accounts/" + grace, Map.of("name", " ")).status()).isEqualTo(400);
+        assertThat(admin.patch("/api/admin/accounts/" + idOf("admin@example.com"), Map.of("name", "Me")).code())
+            .isEqualTo("own_account");
+        // Nothing changed is not logged.
+        admin.patch("/api/admin/accounts/" + grace, Map.of("name", "Grace B. Hopper"));
+
+        Browser.Response log = admin.get("/api/admin/log");
+        assertThat(log.<List<String>>read("$[*].action")).containsExactly("edited");
+        assertThat(log.<String>read("$[0].details.email")).isEqualTo("grace.hopper@example.com");
+        assertThat(log.<Boolean>read("$[0].details.emailConfirmed")).isTrue();
+    }
+
+    @Test
+    void anAdministratorRemovesPasskeysAndTheOidcLinkButNotTheLastWayToSignIn() {
+        Browser admin = signedIn("admin@example.com");
+        signedIn("grace@example.com");
+        String grace = idOf("grace@example.com");
+        passkey(grace, new byte[] { 1, 2, 3 }, "Phone");
+        passkey(grace, new byte[] { 4, 5, 6 }, "Laptop");
+        this.jdbc.sql("UPDATE accounts SET password_hash = NULL, oidc_subject = 'sub-grace' WHERE id = ?::uuid")
+            .param(grace)
+            .update();
+
+        Browser.Response passkeys = admin.get("/api/admin/accounts/" + grace + "/passkeys");
+        assertThat(passkeys.<List<String>>read("$[*].name")).containsExactlyInAnyOrder("Phone", "Laptop");
+        String phone = JsonPath.<List<String>>read(passkeys.body(), "$[?(@.name == 'Phone')].id").get(0);
+
+        assertThat(admin.delete("/api/admin/accounts/" + grace + "/passkeys/" + phone).status()).isEqualTo(200);
+        assertThat(admin.delete("/api/admin/accounts/" + grace + "/oidc").<Boolean>read("$.oidcConnected")).isFalse();
+        String laptop = admin.get("/api/admin/accounts/" + grace + "/passkeys").<List<String>>read("$[*].id").get(0);
+        // The last passkey is the last way to sign in.
+        Browser.Response refused = admin.delete("/api/admin/accounts/" + grace + "/passkeys/" + laptop);
+        assertThat(refused.code()).isEqualTo("last_sign_in_method");
+        assertThat(admin.get("/api/admin/accounts/" + grace + "/passkeys").<List<String>>read("$[*].name"))
+            .containsExactly("Laptop");
+        assertThat(admin.get("/api/admin/log").<List<String>>read("$[*].action")).containsExactly(
+                "oidc_disconnected", "passkey_removed");
+    }
+
+    private void passkey(String accountId, byte[] id, String label) {
+        this.jdbc.sql("""
+                INSERT INTO passkeys (credential_id, account_id, label, public_key, signature_count, uv_initialized,
+                    backup_eligible, backup_state, transports, created_at)
+                VALUES (?, ?::uuid, ?, ?, 0, true, false, false, '', now())
+                """).params(id, accountId, label, new byte[] { 0 }).update();
     }
 }

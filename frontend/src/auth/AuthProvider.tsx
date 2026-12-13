@@ -28,6 +28,8 @@ type State =
       session: Session
       offerPasskey: boolean
       leftDeliberately: boolean
+      /** Set after the own account was deleted: the sign-in page says so. */
+      accountDeleted?: boolean
     }
 
 /**
@@ -60,7 +62,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setAccount = useCallback(
     (
       account: Account | null,
-      flags: { offerPasskey?: boolean; leftDeliberately?: boolean } = {},
+      flags: {
+        offerPasskey?: boolean
+        leftDeliberately?: boolean
+        accountDeleted?: boolean
+      } = {},
     ) => {
       setState((current) =>
         current.status === 'ready'
@@ -69,6 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               session: { ...current.session, account },
               offerPasskey: flags.offerPasskey ?? false,
               leftDeliberately: flags.leftDeliberately ?? false,
+              accountDeleted: flags.accountDeleted ?? false,
             }
           : current,
       )
@@ -105,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ...state.session,
       offerPasskey: state.offerPasskey,
       leftDeliberately: state.leftDeliberately,
+      accountDeleted: state.accountDeleted ?? false,
       refresh,
       signedIn: (account, options) =>
         setAccount(account, { offerPasskey: options?.offerPasskey }),
@@ -120,6 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ? { ...current, offerPasskey: false }
             : current,
         ),
+      accountGone: () =>
+        setAccount(null, { leftDeliberately: true, accountDeleted: true }),
       signOut: async () => {
         await requestSignOut()
         setAccount(null, { leftDeliberately: true })

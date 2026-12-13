@@ -81,6 +81,21 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheStylusPressuresOfAStroke() {
+        assertThat(check("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4,'pressures':[0,0.5,1]}").data()
+            .get("pressures")
+            .toString()).isEqualTo("[0.0,0.5,1.0]");
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4}").data().has("pressures")).isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':null}").data()
+            .has("pressures")).isFalse();
+        refused("pen", "{'points':[0,0,5,5,10,0],'color':'red','width':4,'pressures':[0.5,0.5]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,1.5]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,-0.1]}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.5,'hard']}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':0.5}");
+    }
+
+    @Test
     void aLineWithoutAFormIsStraight() {
         Incoming line = check("line",
                 "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true}");
@@ -540,6 +555,62 @@ class ElementCheckTests {
                     .as(element[0] + " " + other).isFalse();
             }
         }
+    }
+
+    @Test
+    void keepsAGroupOnEveryTypeAndOnlyWhenItIsAnId() {
+        String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        String[][] elements = {
+            {"note", "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''"},
+            {"pen", "{'points':[0,0,5,5],'color':'red','width':4"},
+            {"line", "{'from':{'x':0,'y':0},'to':{'x':5,'y':5},'color':'ink','width':2,'startHead':false,'endHead':true"},
+            {"todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[]"},
+        };
+        for (String[] element : elements) {
+            assertThat(check(element[0], element[1] + ",'group':'" + group + "'}").data().get("group").stringValue())
+                .as(element[0]).isEqualTo(group);
+            assertThat(check(element[0], element[1] + "}").data().has("group")).as(element[0]).isFalse();
+            for (String other : new String[] { "'nope'", "1", "true", "null" }) {
+                assertThat(check(element[0], element[1] + ",'group':" + other + "}").data().has("group"))
+                    .as(element[0] + " " + other).isFalse();
+            }
+        }
+    }
+
+    @Test
+    void keepsTheStackFlagOnGroupedNotesOnly() {
+        String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':true}").data().get("stacked").booleanValue())
+            .isTrue();
+        assertThat(check("note", note + ",'stacked':true}").data().has("stacked")).isFalse();
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':false}").data().has("stacked")).isFalse();
+        assertThat(check("note", note + ",'group':'" + group + "','stacked':'yes'}").data().has("stacked")).isFalse();
+        assertThat(check("shape",
+                "{'x':0,'y':0,'w':10,'h':10,'shape':'diamond','color':'blue','fill':true,'text':'','group':'" + group
+                        + "','stacked':true}")
+            .data()
+            .has("stacked")).isFalse();
+    }
+
+    @Test
+    void keepsTheAngleOfRotatableTypesWithinOneTurn() {
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        assertThat(check("note", note + ",'rotation':30}").data().get("rotation").doubleValue()).isEqualTo(30);
+        assertThat(check("note", note + ",'rotation':370}").data().get("rotation").doubleValue()).isEqualTo(10);
+        assertThat(check("note", note + ",'rotation':-90}").data().get("rotation").doubleValue()).isEqualTo(270);
+        assertThat(check("note", note + ",'rotation':12.5}").data().get("rotation").doubleValue()).isEqualTo(12.5);
+        for (String other : new String[] { "0", "360", "'30'", "null", "true" }) {
+            assertThat(check("note", note + ",'rotation':" + other + "}").data().has("rotation")).as(other)
+                .isFalse();
+        }
+        assertThat(check("icon", "{'x':0,'y':0,'w':48,'h':48,'icon':'server','color':'blue','rotation':45}").data()
+            .get("rotation")
+            .doubleValue()).isEqualTo(45);
+        assertThat(check("todo", "{'x':0,'y':0,'w':240,'color':'yellow','entries':[],'rotation':45}").data()
+            .has("rotation")).isFalse();
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4,'rotation':45}").data().has("rotation"))
+            .isFalse();
     }
 
     private static Incoming check(String type, String data) {

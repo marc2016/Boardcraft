@@ -15,7 +15,7 @@ const alertVariants = cva(
     variants: {
       variant: {
         info: 'border-border bg-muted/60 [&>svg]:text-muted-foreground',
-        success: 'border-green-700/25 bg-green-700/8 [&>svg]:text-green-700',
+        success: 'border-success/25 bg-success/8 [&>svg]:text-success',
         destructive:
           'border-destructive/30 bg-destructive/8 [&>svg]:text-destructive',
       },

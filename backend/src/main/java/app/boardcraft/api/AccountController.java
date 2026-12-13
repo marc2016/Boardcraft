@@ -6,6 +6,7 @@ import java.util.List;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.webauthn.api.CredentialRecord;
@@ -14,13 +15,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
+import app.boardcraft.accounts.AccountPictures;
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.Toolbars;
+import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.OidcSignIn;
 import app.boardcraft.security.Passkeys;
@@ -57,16 +62,85 @@ class AccountController {
     record Location(String location) {
     }
 
+    record DeleteRequest(String email) {
+    }
+
     private final AccountService accounts;
 
     private final Passkeys passkeys;
 
     private final OidcSignIn oidc;
 
-    AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc) {
+    private final AccountRemoval removal;
+
+    private final Toolbars toolbars;
+
+    private final AccountPictures pictures;
+
+    AccountController(AccountService accounts, Passkeys passkeys, OidcSignIn oidc, AccountRemoval removal,
+            Toolbars toolbars, AccountPictures pictures) {
+        this.pictures = pictures;
         this.accounts = accounts;
         this.passkeys = passkeys;
         this.oidc = oidc;
+        this.removal = removal;
+        this.toolbars = toolbars;
+    }
+
+    // ---- The profile picture -------------------------------------------------------
+
+    /** Sets the picture, already cropped to a square by the web app. */
+    @PutMapping("/picture")
+    AccountView setPicture(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request)
+            throws java.io.IOException {
+        byte[] bytes = request.getInputStream().readNBytes(AccountPictures.MAX_SIZE + 1);
+        return AccountView.of(this.pictures.save(principal.id(), bytes));
+    }
+
+    @DeleteMapping("/picture")
+    AccountView removePicture(@AuthenticationPrincipal AccountPrincipal principal) {
+        return AccountView.of(this.pictures.remove(principal.id()));
+    }
+
+    // ---- The toolbar of boards ----------------------------------------------------
+
+    /** The person's toolbar, or 204 for the default one. */
+    @GetMapping("/toolbar")
+    ResponseEntity<Toolbars.Layout> toolbar(@AuthenticationPrincipal AccountPrincipal principal) {
+        return this.toolbars.of(principal.id())
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/toolbar")
+    Toolbars.Layout saveToolbar(@AuthenticationPrincipal AccountPrincipal principal,
+            @RequestBody Toolbars.Layout layout) {
+        return this.toolbars.save(principal.id(), layout);
+    }
+
+    @DeleteMapping("/toolbar")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetToolbar(@AuthenticationPrincipal AccountPrincipal principal) {
+        this.toolbars.reset(principal.id());
+    }
+
+    // ---- Deleting the own account -------------------------------------------------
+
+    /** What deleting the own account would do to the boards it owns. */
+    @GetMapping("/deletion")
+    AccountRemoval.OwnDeletion deletion(@AuthenticationPrincipal AccountPrincipal principal) {
+        return this.removal.ownDeletion(principal.id());
+    }
+
+    @PostMapping("/delete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void delete(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody DeleteRequest body,
+            HttpServletRequest request) {
+        this.removal.deleteOwn(principal.id(), body.email());
+        var session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
     }
 
     @PatchMapping

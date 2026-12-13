@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import {
+  boardFileAddress,
   ApiError,
   changeBoardBackground,
   fetchBoard,
@@ -24,10 +25,24 @@ import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
 import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
+import { FollowFrame } from './FollowFrame'
 import { HistoryIsland } from './HistoryIsland'
+import {
+  ELEMENTS_TYPE,
+  copiedSelection,
+  cutSelection,
+  pasteElements,
+  plainTextOf,
+  readCopied,
+} from './clipboard'
+import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { CommentsPanel } from './CommentsPanel'
+import { PdfDialog } from './PdfDialog'
+import { printBoard } from './pdf'
+import { TimeMachine } from './TimeMachine'
 import { TimerDialog } from './TimerDialog'
 import { TimerIsland } from './TimerIsland'
 import type { Background } from './model'
@@ -44,6 +59,24 @@ import { VideoDialog } from './VideoDialog'
 import { pastedVideoLink, placeVideo } from './videos'
 
 /** Whether something takes typed text, where pasting belongs to it. */
+/** Where pasted elements go: where the pointer was last, if that is in view, else the middle of the window. */
+function pasteTarget(store: BoardStore) {
+  const pointer = store.lastPointer
+  if (pointer !== null) {
+    const corner = store.toBoard({ x: 0, y: 0 })
+    const far = store.toBoard({ x: window.innerWidth, y: window.innerHeight })
+    if (
+      pointer.x >= corner.x &&
+      pointer.x <= far.x &&
+      pointer.y >= corner.y &&
+      pointer.y <= far.y
+    ) {
+      return pointer
+    }
+  }
+  return viewCenter(store)
+}
+
 function typing(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -125,22 +158,47 @@ export function BoardScreen({
     })
   }, [open])
 
+  const [timeMachine, setTimeMachine] = useState(false)
+  const [history, setHistory] = useState(
+    board.history !== false && board.historyAvailable !== false,
+  )
+
   return (
     <BoardContext value={open}>
-      <Screen onGone={onGone} />
+      {timeMachine ? (
+        <TimeMachine onClose={() => setTimeMachine(false)} />
+      ) : (
+        <Screen
+          onGone={onGone}
+          history={history}
+          onHistory={() => setTimeMachine(true)}
+          onHistoryChanged={setHistory}
+        />
+      )}
     </BoardContext>
   )
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer' | 'video'
+  kind: 'rename' | 'settings' | 'timer' | 'video' | 'export-pdf'
   opener: HTMLElement | null
 }
 
 /** Rows of islands from the top of the window, below the corner islands. */
 const ROWS = ['top-[4.25rem]', 'top-[7.75rem]', 'top-[11.25rem]']
 
-function Screen({ onGone }: { onGone: () => void }) {
+function Screen({
+  onGone,
+  history,
+  onHistory,
+  onHistoryChanged,
+}: {
+  onGone: () => void
+  /** Whether the time machine can be opened. */
+  history: boolean
+  onHistory: () => void
+  onHistoryChanged: (on: boolean) => void
+}) {
   const { store, boardId, sync } = useBoard()
   const navigate = useNavigate()
   const cramped = useMediaQuery(CRAMPED_VIEWPORT)
@@ -263,15 +321,21 @@ function Screen({ onGone }: { onGone: () => void }) {
   // An image in the clipboard goes onto the board, unless a text is being typed; so does a link to a video.
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      if (
-        !(canPlaceImages || canPlaceVideos) ||
-        store.editing !== null ||
-        typing(event.target)
-      ) {
+      if (store.editing !== null || typing(event.target)) {
         return
       }
       const data = event.clipboardData
       if (data === null) {
+        return
+      }
+      // Elements copied on a board, this one or another.
+      const copied = readCopied(data.getData(ELEMENTS_TYPE))
+      if (copied !== null) {
+        event.preventDefault()
+        void pasteElements(store, boardId, copied, pasteTarget(store))
+        return
+      }
+      if (!(canPlaceImages || canPlaceVideos)) {
         return
       }
       const link = canPlaceVideos ? pastedVideoLink(data) : null
@@ -303,6 +367,45 @@ function Screen({ onGone }: { onGone: () => void }) {
     return () => document.removeEventListener('paste', onPaste)
   })
 
+  // Copy and cut put the selected elements on the clipboard, for this board or another.
+  useEffect(() => {
+    function onCopy(event: ClipboardEvent, cut: boolean) {
+      if (
+        store.editing !== null ||
+        typing(event.target) ||
+        event.clipboardData === null ||
+        // Text marked on the page is copied as text.
+        (window.getSelection()?.toString() ?? '') !== ''
+      ) {
+        return
+      }
+      const copied = copiedSelection(store, boardId)
+      if (copied === null) {
+        return
+      }
+      event.preventDefault()
+      event.clipboardData.setData(ELEMENTS_TYPE, JSON.stringify(copied))
+      event.clipboardData.setData('text/plain', plainTextOf(copied.elements))
+      if (cut && store.canEdit) {
+        cutSelection(store)
+      } else {
+        store.announce(
+          copied.elements.length === 1
+            ? 'Copied 1 element.'
+            : `Copied ${copied.elements.length} elements.`,
+        )
+      }
+    }
+    const onCopyEvent = (event: ClipboardEvent) => onCopy(event, false)
+    const onCutEvent = (event: ClipboardEvent) => onCopy(event, true)
+    document.addEventListener('copy', onCopyEvent)
+    document.addEventListener('cut', onCutEvent)
+    return () => {
+      document.removeEventListener('copy', onCopyEvent)
+      document.removeEventListener('cut', onCutEvent)
+    }
+  }, [store, boardId])
+
   function onDragOver(event: DragEvent) {
     if (canPlaceImages && event.dataTransfer.types.includes('Files')) {
       event.preventDefault()
@@ -330,7 +433,15 @@ function Screen({ onGone }: { onGone: () => void }) {
   }
 
   function command(kind: BoardCommand, opener: HTMLElement | null) {
-    if (kind === 'export') {
+    if (kind === 'export-file') {
+      // The server sends the file as a download; the board stays open.
+      const link = document.createElement('a')
+      link.href = boardFileAddress(boardId)
+      link.download = ''
+      link.click()
+    } else if (kind === 'history') {
+      onHistory()
+    } else if (kind === 'export') {
       exportBoard(store).catch((error: unknown) =>
         setFailure(
           error instanceof ApiError
@@ -396,6 +507,7 @@ function Screen({ onGone }: { onGone: () => void }) {
         </p>
       )}
       <BoardIsland
+        history={history}
         onCommand={command}
         onBackground={(background) => void setBackground(background)}
       />
@@ -403,7 +515,12 @@ function Screen({ onGone }: { onGone: () => void }) {
         onShare={(opener) => setDialog({ kind: 'settings', opener })}
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
+      <FollowFrame />
+      {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
+      <CommentsPanel
+        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+      />
       <Toolbar
         edge={edge}
         fixed={cramped}
@@ -462,6 +579,15 @@ function Screen({ onGone }: { onGone: () => void }) {
           onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
         />
       )}
+      {dialog?.kind === 'export-pdf' && (
+        <PdfDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onPrint={(paper, orientation) =>
+            printBoard(store, paper, orientation)
+          }
+        />
+      )}
       {dialog?.kind === 'video' && (
         <VideoDialog
           opener={dialog.opener}
@@ -474,8 +600,17 @@ function Screen({ onGone }: { onGone: () => void }) {
           boardId={boardId}
           opener={dialog.opener}
           onClose={() => setDialog(null)}
-          // The name and the roles reach the board through its live connection.
-          onChanged={() => undefined}
+          // The name and the roles reach the board through its live connection; the history switch does not.
+          onChanged={() =>
+            void fetchBoard(boardId)
+              .then((details) =>
+                onHistoryChanged(
+                  details.history !== false &&
+                    details.historyAvailable !== false,
+                ),
+              )
+              .catch(() => undefined)
+          }
           onGone={() => void navigate('/', { replace: true })}
         />
       )}

@@ -17,7 +17,7 @@ import {
   withoutSnapping,
 } from './board'
 import { emoji } from './boardServer'
-import { expect, settled, test } from './fixtures'
+import { ada, expect, settled, test } from './fixtures'
 import { coloursOfPng } from './pixels'
 
 const picker = (page: Page) =>
@@ -138,6 +138,67 @@ test.describe('emoji on the board', () => {
         ([r, g, b]) => r > 200 && g > 30 && g < 70 && b > 50 && b < 90,
       ),
     ).toBe(true)
+  })
+})
+
+test.describe('typing a colon on the board', () => {
+  test('opens the emoji search, and Enter places the first match at the pointer', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page)
+    const at = { x: middle(page).x + 200, y: middle(page).y - 100 }
+    await page.mouse.move(at.x, at.y)
+
+    await page.keyboard.type(':tad')
+    await expect(search(page)).toBeFocused()
+    await expect(search(page)).toHaveValue(':tad')
+    await expect(option(page, 'Party popper')).toBeVisible()
+    await page.keyboard.type('a')
+    await page.keyboard.press('Enter')
+
+    await expect(elements(page, 'emoji')).toHaveCount(1)
+    await expect(elements(page, 'emoji')).toHaveAttribute('data-emoji', '🎉')
+    await expect(picker(page)).toHaveCount(0)
+    await expect(tool(page, 'Select')).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('[data-board-canvas]')).toBeFocused()
+    await expect
+      .poll(() => boardServer.elements('b-sprint').map((e) => e.data))
+      .toEqual([{ x: 168, y: -132, w: 64, h: 64, emoji: '🎉' }])
+  })
+
+  test('without a pointer the emoji goes to the middle of the window', async ({
+    page,
+    boardServer,
+  }) => {
+    await withoutSnapping(page)
+    await openBoard(page)
+    await page.locator('[data-board-canvas]').focus()
+    await page.keyboard.type(':rocket')
+    await expect(option(page, 'Rocket')).toBeVisible()
+    await page.keyboard.press('Enter')
+    await expect
+      .poll(() => boardServer.elements('b-sprint').map((e) => e.data))
+      .toEqual([{ x: -32, y: -32, w: 64, h: 64, emoji: '🚀' }])
+  })
+
+  test('Escape gives up, and a viewer gets no picker', async ({
+    page,
+    boardServer,
+  }) => {
+    await openBoard(page)
+    await page.keyboard.type(':tad')
+    await expect(search(page)).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(picker(page)).toHaveCount(0)
+    await expect(elements(page, 'emoji')).toHaveCount(0)
+
+    boardServer.setRole('b-sprint', ada.id, 'viewer')
+    await expect(tool(page, 'Sticky note')).toHaveCount(0)
+    await page.locator('[data-board-canvas]').focus()
+    await page.keyboard.type(':')
+    await expect(picker(page)).toHaveCount(0)
   })
 })
 

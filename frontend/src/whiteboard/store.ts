@@ -17,8 +17,10 @@ import { endSound, readTimerSound, storeTimerSound } from '@/timer/endSound'
 import { ServerClock } from '@/timer/serverClock'
 import type { ElementTimer } from '@/timer/elementTimer'
 
+import { readMinimap, storeMinimap } from './minimap'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
+import type { BoardComment } from './comments'
 import {
   DEFAULT_NOTE_SIZE,
   inOrder,
@@ -54,6 +56,7 @@ import {
 } from './emojiChoice'
 import { readNoteStyle, storeNoteStyle, type Size } from './noteStyle'
 import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
+import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import {
@@ -70,6 +73,7 @@ export type Tool =
   | 'shape'
   | 'text'
   | 'pen'
+  | 'eraser'
   | 'arrow'
   | 'icon'
   | 'timer'
@@ -94,6 +98,8 @@ export interface Person {
   id: string
   accountId: string
   name: string
+  /** The address of their profile picture, or null without one. */
+  picture?: string | null
   /** An index into the colours of people. */
   color: number
 }
@@ -199,7 +205,21 @@ export interface ChangeListener {
   /** A step is complete: what is waiting should go out now. */
   committed(): void
   selected(ids: readonly string[]): void
+  /** The part of the board the person sees changed. */
+  viewChanged?(view: SharedView): void
+  /** The person started or stopped following someone's view. */
+  follows?(id: string, on: boolean): void
 }
+
+/** The part of the board a person sees: its middle and its size, in board units. */
+export interface SharedView {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+const NO_COMMENTS: readonly BoardComment[] = []
 
 export class BoardStore {
   private elements = new Map<string, BoardElement>()
@@ -219,6 +239,10 @@ export class BoardStore {
   private received: ElementChange[] | null = null
   private undoStack: HistoryEntry[] = []
   private redoStack: HistoryEntry[] = []
+  /** Per element, its comments in the order they were written. Elements without any are missing. */
+  private comments = new Map<string, readonly BoardComment[]>()
+  /** The element whose comments are shown, if any. */
+  commentsOf: string | null = null
   /** Per note and emoji, the people who gave it, the first first. */
   private reactions = new Map<string, Map<Reaction, readonly Reactor[]>>()
   /** Per parking lot, the people parked in it, the first first. Lots without anybody are missing. */
@@ -246,6 +270,8 @@ export class BoardStore {
   lineStyle: LineStyle = readLineStyle()
   /** The colour and width of the next stroke, as the person chose them last on this device. */
   penStyle: PenStyle = readPenStyle()
+  /** Whether a stylus was used on this device, and whether then only it draws. */
+  stylus: StylusSetting = readStylus()
   /** The icon the next click places, chosen in the picker; null before a choice. */
   iconName: string | null = null
   /** The colour of the next icon and the icons used last, as the device remembers them. */
@@ -257,8 +283,18 @@ export class BoardStore {
   emojiChosen: { emoji: string; base: string } | null = null
   /** What the picker shows next to the icons: its tab, the skin tone and the emoji used last. */
   emojiChoice: EmojiChoice = readEmojiChoice()
+  /**
+   * The search the picker opens with when `:` was typed on the board; while it
+   * is set, choosing an emoji places it at once. Null otherwise.
+   */
+  glyphSearch: { query: string; id: number } | null = null
+  private glyphSearches = 0
+  /** Where the pointer was last on the board, in board units; null before it was there. */
+  lastPointer: Point | null = null
   /** Whether what is dragged snaps to the grid and to other elements, as the person chose on this device. */
   snapToGrid = readSnapping(SNAP_GRID_KEY)
+  /** Whether the minimap is shown, as chosen on this device. */
+  minimap = readMinimap()
   snapToElements = readSnapping(SNAP_ELEMENTS_KEY)
   /** The element whose text is being typed. */
   editing: string | null = null
@@ -287,9 +323,17 @@ export class BoardStore {
   me: Person | null = null
   people: readonly Person[] = []
   cursors: ReadonlyMap<string, Cursor> = new Map()
+  /** What the others see, by connection, as far as they told. */
+  views: ReadonlyMap<string, SharedView> = new Map()
+  /** The connection whose view this person follows, or null. */
+  following: string | null = null
+  /** The connections that follow this person's view. */
+  followers: ReadonlySet<string> = new Set()
   remoteSelections: ReadonlyMap<string, readonly string[]> = new Map()
   /** Whether the first answer of the server has arrived. */
   loaded = false
+  /** A board that is only looked at, as in the time machine: nobody selects anything on it. */
+  frozen = false
   /** The board's countdown, as the server sent it last, or null. */
   timer: BoardTimer | null = null
   /** The server's clock, which every countdown is counted against. */
@@ -593,6 +637,51 @@ export class BoardStore {
   }
 
   /**
+   * Makes the board what `state` holds, as one step that undo takes back:
+   * elements not in it are removed, the others are written where they differ
+   * and brought back where they are deleted. Locked elements stay as they are.
+   * @return how many elements changed
+   */
+  restoreTo(state: readonly BoardElement[]): number {
+    if (!this.canEdit || this.step !== null) {
+      return 0
+    }
+    const wanted = new Map(state.map((element) => [element.id, element]))
+    let changed = 0
+    this.begin()
+    for (const current of this.everything()) {
+      if (!wanted.has(current.id) && !isLocked(current)) {
+        this.remove(current.id)
+        changed++
+      }
+    }
+    for (const element of state) {
+      const current = this.elements.get(element.id)
+      if (
+        current !== undefined &&
+        (isLocked(current) || sameContent(current, element))
+      ) {
+        continue
+      }
+      this.touch(element.id)
+      const next = {
+        ...element,
+        version: current?.version ?? 0,
+      } as BoardElement
+      this.elements.set(element.id, next)
+      this.changedHere(element.id, true, current === undefined)
+      this.report(
+        [{ id: element.id, before: current ?? null, after: next }],
+        'gesture',
+      )
+      changed++
+    }
+    this.ordered = null
+    this.commit()
+    return changed
+  }
+
+  /**
    * Removes elements the way a person does: lines that were attached to them
    * stay and get free ends where they are drawn.
    */
@@ -883,6 +972,23 @@ export class BoardStore {
   }
 
   /**
+   * Puts text that was merged with what somebody else typed into an element
+   * that is being changed here. It is no step of the history; the change goes
+   * out like the person's own typing.
+   */
+  mergeText(id: string, text: string) {
+    const current = this.elements.get(id)
+    if (current === undefined || !('text' in current.data)) {
+      return
+    }
+    const next = { ...current, data: { ...current.data, text } } as BoardElement
+    this.elements.set(id, next)
+    this.ordered = null
+    this.report([{ id, before: current, after: next }], 'remote')
+    this.notify()
+  }
+
+  /**
    * An element as another person has it during a gesture, not stored yet. It
    * is shown like a stored change, keeping the version that is known, unless
    * the person has a change of their own to it under way (`mine`).
@@ -925,7 +1031,8 @@ export class BoardStore {
   /** Somebody deleted the element. That counts whatever the person is doing with it. */
   applyRemoteDeletion(id: string) {
     this.forgetMoved(id)
-    if (this.step?.has(id)) {
+    // An element the open step removed itself stays a removal of the step, which undo takes back.
+    if (this.step?.has(id) && this.elements.has(id)) {
       this.goneInStep.add(id)
     }
     const wasEditing = this.editing === id
@@ -990,6 +1097,17 @@ export class BoardStore {
   // ---- Everything that is not an element ------------------------------------------------
 
   select(ids: readonly string[]) {
+    if (this.frozen) {
+      return
+    }
+    this.mark(ids)
+  }
+
+  /**
+   * Selects the elements whatever the person may do: for the time machine,
+   * which shows the elements of a step this way on a board nobody selects on.
+   */
+  mark(ids: readonly string[]) {
     const next = ids.filter((id) => this.elements.has(id))
     if (
       next.length === this.selection.length &&
@@ -1211,7 +1329,36 @@ export class BoardStore {
       return
     }
     this.tool = tool
+    this.glyphSearch = null
     this.notify()
+  }
+
+  /** Adds what was typed on the board to the search opened with a colon. */
+  typeIntoEmojiSearch(text: string) {
+    if (this.glyphSearch === null) {
+      return
+    }
+    this.glyphSearch = {
+      ...this.glyphSearch,
+      query: this.glyphSearch.query + text,
+    }
+    this.notify()
+  }
+
+  /** Remembers where the pointer is on the board; nothing is drawn from it. */
+  pointerOnBoard(point: Point) {
+    this.lastPointer = point
+  }
+
+  /** Opens the picker on its emoji tab with `query` in the search; a choice is then placed at once. */
+  searchEmojiFor(query: string) {
+    if (!this.canEdit) {
+      return
+    }
+    this.setTool('icon')
+    this.glyphSearches++
+    this.glyphSearch = { query, id: this.glyphSearches }
+    this.storeEmoji({ tab: 'emoji' })
   }
 
   setNoteColor(color: NoteColor) {
@@ -1256,6 +1403,19 @@ export class BoardStore {
 
   setShapeKind(kind: ShapeKind) {
     this.shapeKind = kind
+    this.notify()
+  }
+
+  setStylus(change: Partial<StylusSetting>) {
+    const next = { ...this.stylus, ...change }
+    if (
+      next.seen === this.stylus.seen &&
+      next.onlyStylus === this.stylus.onlyStylus
+    ) {
+      return
+    }
+    this.stylus = next
+    storeStylus(next)
     this.notify()
   }
 
@@ -1316,6 +1476,12 @@ export class BoardStore {
   setLineStyle(change: Partial<LineStyle>) {
     this.lineStyle = { ...this.lineStyle, ...change }
     storeLineStyle(this.lineStyle)
+    this.notify()
+  }
+
+  setMinimap(on: boolean) {
+    this.minimap = on
+    storeMinimap(on)
     this.notify()
   }
 
@@ -1477,12 +1643,104 @@ export class BoardStore {
     }
   }
 
-  setView(view: View) {
+  setView(view: View, { followed = false }: { followed?: boolean } = {}) {
+    // Moving the view oneself ends following someone else's.
+    if (!followed && this.following !== null) {
+      this.stopFollowing()
+    }
     this.view = {
       ...view,
       zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, view.zoom)),
     }
+    this.listener?.viewChanged?.(this.sharedView())
     this.notify()
+  }
+
+  /** The part of the board this person sees, as the others are told. */
+  sharedView(): SharedView {
+    const w = window.innerWidth / this.view.zoom
+    const h = window.innerHeight / this.view.zoom
+    const corner = this.toBoard({ x: 0, y: 0 })
+    return { x: corner.x + w / 2, y: corner.y + h / 2, w, h }
+  }
+
+  /** Starts following the view of the person on connection `id`. */
+  follow(id: string) {
+    if (id === this.me?.id || !this.people.some((person) => person.id === id)) {
+      return
+    }
+    if (this.following !== null && this.following !== id) {
+      this.listener?.follows?.(this.following, false)
+    }
+    this.following = id
+    this.listener?.follows?.(id, true)
+    const known = this.views.get(id)
+    if (known !== undefined) {
+      this.showView(known)
+    }
+    this.notify()
+  }
+
+  stopFollowing() {
+    if (this.following === null) {
+      return
+    }
+    const id = this.following
+    this.following = null
+    this.listener?.follows?.(id, false)
+    const name = this.people.find((person) => person.id === id)?.name
+    if (name !== undefined) {
+      this.announce(`Stopped following ${name}.`)
+    }
+    this.notify()
+  }
+
+  /** Someone told what they see. */
+  viewOf(id: string, view: SharedView) {
+    const views = new Map(this.views)
+    views.set(id, view)
+    this.views = views
+    if (this.following === id) {
+      this.showView(view)
+    }
+  }
+
+  /** Someone started or stopped following this person. */
+  followedBy(id: string, on: boolean) {
+    const followers = new Set(this.followers)
+    if (on) {
+      followers.add(id)
+    } else {
+      followers.delete(id)
+    }
+    this.followers = followers
+    const name = this.people.find((person) => person.id === id)?.name
+    if (on) {
+      this.listener?.viewChanged?.(this.sharedView())
+      if (name !== undefined) {
+        this.announce(`${name} follows your view.`)
+      }
+    }
+    this.notify()
+  }
+
+  /** Shows what someone else sees: the same middle, zoomed so that all of it fits. */
+  private showView(view: SharedView) {
+    const zoom = Math.min(
+      MAX_ZOOM,
+      Math.max(
+        MIN_ZOOM,
+        Math.min(window.innerWidth / view.w, window.innerHeight / view.h),
+      ),
+    )
+    this.setView(
+      {
+        zoom,
+        x: window.innerWidth / 2 - view.x * zoom,
+        y: window.innerHeight / 2 - view.y * zoom,
+      },
+      { followed: true },
+    )
   }
 
   panBy(dx: number, dy: number) {
@@ -1555,7 +1813,18 @@ export class BoardStore {
   }
 
   personLeft(id: string) {
+    if (this.following === id) {
+      this.stopFollowing()
+    }
     this.people = this.people.filter((person) => person.id !== id)
+    const views = new Map(this.views)
+    views.delete(id)
+    this.views = views
+    if (this.followers.has(id)) {
+      const followers = new Set(this.followers)
+      followers.delete(id)
+      this.followers = followers
+    }
     // What they moved and did not store goes back to how it is stored.
     const theirs = this.moved.get(id)
     this.moved.delete(id)
@@ -1662,6 +1931,48 @@ export class BoardStore {
     const original = this.copies.get(id)
     this.copies.delete(id)
     return original
+  }
+
+  /** The comments on an element, in the order they were written. */
+  commentsOn(id: string): readonly BoardComment[] {
+    return this.comments.get(id) ?? NO_COMMENTS
+  }
+
+  /** Shows the comments of an element, or closes them with null. */
+  showComments(id: string | null) {
+    if (this.commentsOf === id) {
+      return
+    }
+    this.commentsOf = id
+    this.notify()
+  }
+
+  /** All comments as the server has them, after connecting. */
+  resetComments(comments: readonly BoardComment[]) {
+    this.comments = new Map()
+    this.putComments(comments)
+    this.notify()
+  }
+
+  /** The comments on these elements, all of them, as the server has them. */
+  applyComments(
+    elements: readonly string[],
+    comments: readonly BoardComment[],
+  ) {
+    for (const element of elements) {
+      this.comments.delete(element)
+    }
+    this.putComments(comments)
+    this.notify()
+  }
+
+  private putComments(comments: readonly BoardComment[]) {
+    for (const comment of comments) {
+      this.comments.set(comment.element, [
+        ...(this.comments.get(comment.element) ?? []),
+        comment,
+      ])
+    }
   }
 
   /** All reactions as the server has them, after connecting. */
@@ -1883,4 +2194,13 @@ export class BoardStore {
     this.revision++
     this.listeners.forEach((listener) => listener())
   }
+}
+
+/** Whether two elements look the same: type, place in the order and data. */
+function sameContent(a: BoardElement, b: BoardElement): boolean {
+  return (
+    a.type === b.type &&
+    a.z === b.z &&
+    JSON.stringify(a.data) === JSON.stringify(b.data)
+  )
 }

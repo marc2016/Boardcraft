@@ -10,11 +10,18 @@ import {
 import { AppearanceContext } from './AppearanceContext'
 import {
   applyGlass,
+  applyScheme,
   effectiveGlass,
+  effectiveScheme,
   readGlassChoice,
+  readSchemeChoice,
   storeGlassChoice,
+  storeSchemeChoice,
+  systemPrefersDark,
   systemReducesTransparency,
+  watchSystemScheme,
   watchSystemTransparency,
+  type SchemeChoice,
 } from './appearance'
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
@@ -23,8 +30,21 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     systemReducesTransparency,
   )
   const glass = effectiveGlass(choice, systemOverride)
+  const [scheme, setSchemeChoice] = useState(readSchemeChoice)
+  const [systemDark, setSystemDark] = useState(systemPrefersDark)
+  const shownScheme = effectiveScheme(scheme, systemDark)
 
   useEffect(() => watchSystemTransparency(setSystemOverride), [])
+  useEffect(() => watchSystemScheme(setSystemDark), [])
+
+  useLayoutEffect(() => {
+    applyScheme(shownScheme)
+  }, [shownScheme])
+
+  const setScheme = useCallback((next: SchemeChoice) => {
+    storeSchemeChoice(next)
+    setSchemeChoice(next)
+  }, [])
 
   // Before the browser paints, so a switch never shows a mixed frame.
   useLayoutEffect(() => {
@@ -37,8 +57,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const appearance = useMemo(
-    () => ({ glass, systemOverride, setGlass }),
-    [glass, systemOverride, setGlass],
+    () => ({ glass, systemOverride, setGlass, scheme, shownScheme, setScheme }),
+    [glass, systemOverride, setGlass, scheme, shownScheme, setScheme],
   )
 
   return <AppearanceContext value={appearance}>{children}</AppearanceContext>

@@ -61,7 +61,7 @@ function dataUrl(type: string, bytes: ArrayBuffer): string {
 }
 
 /** The style rules that carry the app's typeface inside a picture. Without them the picture falls back on the system's. */
-function embeddedTypeface(): Promise<string> {
+export function embeddedTypeface(): Promise<string> {
   typeface ??= Promise.all(
     TYPEFACES.map(async ({ url, range }) => {
       const response = await fetch(url)
@@ -192,7 +192,7 @@ async function png(svg: string, width: number, height: number): Promise<Blob> {
   )
 }
 
-function everything(store: BoardStore): Box | null {
+export function everything(store: BoardStore): Box | null {
   return union(store.all().map((element) => boundsOf(element, store.scene)))
 }
 

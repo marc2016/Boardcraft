@@ -276,6 +276,16 @@ describe('undo and redo', () => {
     expect(sent).toEqual([])
   })
 
+  it('bring back what the step removed itself, even after the server passed the removal on', () => {
+    add(note('a'))
+    store.begin()
+    store.remove('a')
+    store.applyRemoteDeletion('a')
+    store.commit()
+    store.undo()
+    expect(store.get('a')).toBeDefined()
+  })
+
   it('keep the version the server knows', () => {
     add({ ...note('a'), version: 0 })
     store.acknowledge('a', 1)
@@ -1671,5 +1681,96 @@ describe('to-do lists', () => {
     store.setRole('viewer')
     store.changeTodo('t', { op: 'done', entry: 'e1', done: true })
     expect(entries()).toEqual(['Book room'])
+  })
+})
+
+describe('the emoji search opened with a colon', () => {
+  it('chooses the emoji tab, keeps what is typed, and ends with another tool', () => {
+    store.setPickerTab('icon')
+    store.searchEmojiFor(':')
+    expect(store.tool).toBe('icon')
+    expect(store.emojiChoice.tab).toBe('emoji')
+    store.typeIntoEmojiSearch('ta')
+    expect(store.glyphSearch?.query).toBe(':ta')
+    const first = store.glyphSearch?.id
+    store.searchEmojiFor(':')
+    expect(store.glyphSearch?.id).not.toBe(first)
+    store.setTool('select')
+    expect(store.glyphSearch).toBeNull()
+    store.typeIntoEmojiSearch('x')
+    expect(store.glyphSearch).toBeNull()
+  })
+
+  it('does nothing for a viewer', () => {
+    store.setRole('viewer')
+    store.searchEmojiFor(':')
+    expect(store.tool).toBe('select')
+    expect(store.glyphSearch).toBeNull()
+  })
+})
+
+describe('following a view', () => {
+  it('shows the followed view and ends when the person moves the view or the other leaves', () => {
+    store.personJoined({ id: 'g', accountId: 'grace', name: 'Grace', color: 1 })
+    store.viewOf('g', {
+      x: 100,
+      y: 50,
+      w: window.innerWidth,
+      h: window.innerHeight,
+    })
+    store.follow('g')
+    expect(store.following).toBe('g')
+    expect(store.view.zoom).toBe(1)
+    expect(
+      store.toBoard({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+    ).toEqual({ x: 100, y: 50 })
+
+    store.viewOf('g', {
+      x: 300,
+      y: 50,
+      w: window.innerWidth / 2,
+      h: window.innerHeight / 2,
+    })
+    expect(store.view.zoom).toBe(2)
+
+    store.panBy(10, 0)
+    expect(store.following).toBeNull()
+
+    store.follow('g')
+    store.personLeft('g')
+    expect(store.following).toBeNull()
+  })
+})
+
+describe('restoring an earlier state', () => {
+  it('writes, removes and brings back as one step that undo takes back', () => {
+    add(note('a', { text: 'now' }), note('b'))
+    sent = []
+
+    const changed = store.restoreTo([note('a', { text: 'then' }), note('c')])
+
+    expect(changed).toBe(3)
+    expect(store.all().map((element) => element.id)).toEqual(['a', 'c'])
+    expect(store.get('a')).toMatchObject({ data: { text: 'then' } })
+    expect(sent).toEqual(
+      expect.arrayContaining([
+        { id: 'b', restore: false },
+        { id: 'a', restore: true },
+        { id: 'c', restore: true },
+      ]),
+    )
+    store.undo()
+    expect(store.all().map((element) => element.id)).toEqual(['a', 'b'])
+    expect(store.get('a')).toMatchObject({ data: { text: 'now' } })
+  })
+
+  it('leaves alone what is already as it was, and viewers cannot', () => {
+    add(note('a'))
+    sent = []
+    expect(store.restoreTo([note('a')])).toBe(0)
+    expect(sent).toEqual([])
+    store.setRole('viewer')
+    expect(store.restoreTo([])).toBe(0)
+    expect(store.get('a')).toBeDefined()
   })
 })

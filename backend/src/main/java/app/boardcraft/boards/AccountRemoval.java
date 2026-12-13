@@ -106,6 +106,76 @@ public class AccountRemoval {
         memberOf.forEach((boardId) -> this.events.publishEvent(new BoardChanged(boardId)));
     }
 
+    /** What deleting the own account would do to the boards it owns. */
+    public record OwnDeletion(int handedOver, int deleted, boolean lastAdministrator) {
+    }
+
+    /** Says what {@link #deleteOwn} would do, without doing it. */
+    public OwnDeletion ownDeletion(UUID accountId) {
+        int handedOver = 0;
+        int deleted = 0;
+        for (UUID boardId : boardsOf(accountId, true)) {
+            if (heirOf(boardId, accountId) != null) {
+                handedOver++;
+            }
+            else {
+                deleted++;
+            }
+        }
+        return new OwnDeletion(handedOver, deleted, this.accounts.isLastAdmin(accountId));
+    }
+
+    /**
+     * Deletes the own account after the person typed its email address. Owned boards
+     * with other members go to the member {@link #heirOf} names; the others, and
+     * those in the trash, are deleted for good.
+     */
+    @Transactional
+    public void deleteOwn(UUID accountId, String confirmation) {
+        String email = this.accounts.require(accountId).email();
+        if (confirmation == null || !confirmation.trim().equalsIgnoreCase(email)) {
+            throw ApiException.badRequest("confirmation_mismatch",
+                    "Type the email address of your account to confirm.");
+        }
+        if (this.accounts.isLastAdmin(accountId)) {
+            throw ApiException.conflict("last_administrator",
+                    "You are the last administrator. Make someone else an administrator first.");
+        }
+        List<UUID> memberOf = boardsOf(accountId, false);
+        for (UUID boardId : boardsOf(accountId, true)) {
+            UUID heir = heirOf(boardId, accountId);
+            if (heir == null) {
+                this.jdbc.sql("DELETE FROM boards WHERE id = ?").param(boardId).update();
+            }
+            else {
+                // The old owner goes first: a board has one owner at any moment.
+                this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
+                    .params(boardId, accountId)
+                    .update();
+                this.members.setRole(boardId, heir, Role.OWNER);
+            }
+        }
+        this.accounts.deleteOwn(accountId);
+        memberOf.forEach((boardId) -> this.events.publishEvent(new BoardChanged(boardId)));
+    }
+
+    /**
+     * The member who takes over a board of a person who deletes the own account:
+     * editors before viewers, the one added first. Null for a board in the trash
+     * or without other members.
+     */
+    private UUID heirOf(UUID boardId, UUID ownerId) {
+        return this.jdbc.sql("""
+                SELECT m.account_id FROM board_members m JOIN boards b ON b.id = m.board_id
+                WHERE m.board_id = ? AND m.account_id <> ? AND b.deleted_at IS NULL
+                ORDER BY m.role = 'editor' DESC, m.added_at, m.account_id
+                LIMIT 1""")
+            .params(boardId, ownerId)
+            .query(UUID.class)
+            .optional()
+            .orElse(null);
+    }
+
     private List<UUID> boardsOf(UUID accountId, boolean ownedOnly) {
         return this.jdbc
             .sql("SELECT board_id FROM board_members WHERE account_id = ?" + (ownedOnly ? " AND role = 'owner'" : ""))
