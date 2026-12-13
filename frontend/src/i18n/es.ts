@@ -1542,4 +1542,86 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Mostrar todo',
   },
+  miroImport: {
+    button: 'Importar desde Miro',
+    title: 'Importar un tablero desde Miro',
+    intro:
+      'Pega el enlace de un tablero de Miro. Boardcraft crea con él un tablero nuevo tuyo; el tablero de Miro queda como está.',
+    link: 'Enlace del tablero de Miro',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Acceso a Miro',
+    connect: 'Conectar Miro',
+    connectHint:
+      'Miro te pide que permitas a Boardcraft leer tus tableros. El acceso solo se usa para esta importación.',
+    connected: 'Miro está conectado.',
+    connectFailed:
+      'No se pudo conectar Miro. Inténtalo de nuevo o usa un token.',
+    connectUnavailable:
+      'La conexión con Miro no está configurada en esta instancia. Usa un token.',
+    orToken: 'Usar un token de Miro en su lugar',
+    token: 'Token de acceso de Miro',
+    tokenHint:
+      'En Miro, abre los ajustes de tu perfil y luego «Your apps». Crea una app con el permiso boards:read, instálala en tu equipo y copia su token de acceso. Solo se usa para esta importación y no se guarda.',
+    start: 'Importar',
+    reading: (done, total) =>
+      total > 0
+        ? `Leyendo el tablero… ${done} de ${total} elementos`
+        : 'Leyendo el tablero…',
+    pictures: (done, total) => `Copiando imágenes… ${done} de ${total}`,
+    saving: 'Creando el tablero…',
+    background:
+      'Puedes cerrar esta ventana. El tablero nuevo aparecerá en tu resumen cuando esté listo.',
+    done: (name, count) =>
+      plural('es', count, {
+        one: `«${name}» se importó con # elemento.`,
+        other: `«${name}» se importó con # elementos.`,
+      }),
+    skipped: 'Omitidos:',
+    kinds: {
+      document: 'documentos',
+      embed: 'contenido incrustado',
+      image: 'imágenes que no se pudieron copiar',
+      connector: 'flechas sin sus dos extremos',
+      preview: 'vistas previas de enlaces',
+      mindmap_node: 'temas de mapas mentales',
+      doc_format: 'docs',
+      data_table_format: 'tablas',
+      invalid: 'elementos que no cumplían las reglas',
+      other: 'otros elementos',
+    },
+    frames: 'Los marcos se convirtieron en rectángulos con su título encima.',
+    open: 'Abrir el tablero',
+    again: 'Importar otro tablero',
+    errors: {
+      miro_link_invalid: 'Esto no es el enlace de un tablero de Miro.',
+      miro_not_connected: 'Conecta Miro o pega un token de Miro primero.',
+      miro_access_denied:
+        'Miro no aceptó el acceso. Revisa el token o vuelve a conectar Miro.',
+      miro_board_not_found:
+        'Miro no permitió el acceso a este tablero. Revisa el enlace y si puedes abrir el tablero en Miro.',
+      miro_unavailable: 'No se puede acceder a Miro. Inténtalo más tarde.',
+      miro_board_too_large:
+        'El tablero de Miro tiene más de 5000 elementos, más de los que cabe en un tablero aquí.',
+      miro_import_running:
+        'Ya hay una importación desde Miro en curso. Espera a que termine.',
+      miro_import_disabled:
+        'La importación desde Miro está desactivada en esta instancia.',
+      miro_import_failed:
+        'La importación no funcionó. No se creó nada. Inténtalo de nuevo.',
+      images_unavailable:
+        'Esta instancia no tiene almacenamiento para imágenes.',
+    },
+    admin: {
+      title: 'Importar desde Miro',
+      description:
+        'Cualquiera puede convertir sus tableros de Miro en tableros de Boardcraft.',
+      allow: 'Permitir importar desde Miro',
+      hint: 'Se pega un token de Miro, o se conecta Miro con un clic cuando hay una app de Miro configurada.',
+      oauthOn: 'Hay una app de Miro configurada: se puede conectar Miro.',
+      oauthOff:
+        'No hay ninguna app de Miro configurada. Define BOARDCRAFT_MIRO_CLIENT_ID y BOARDCRAFT_MIRO_CLIENT_SECRET para poder conectar Miro.',
+    },
+    log: (on) =>
+      on ? 'Importación de Miro activada' : 'Importación de Miro desactivada',
+  },
 }

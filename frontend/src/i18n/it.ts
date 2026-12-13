@@ -1550,4 +1550,85 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Mostra tutto',
   },
+  miroImport: {
+    button: 'Importa da Miro',
+    title: 'Importa una lavagna da Miro',
+    intro:
+      'Incolla il link di una lavagna Miro. Boardcraft ne crea una nuova lavagna tua; la lavagna Miro resta com’è.',
+    link: 'Link della lavagna Miro',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Accesso a Miro',
+    connect: 'Collega Miro',
+    connectHint:
+      'Miro ti chiede di permettere a Boardcraft di leggere le tue lavagne. L’accesso serve solo per questa importazione.',
+    connected: 'Miro è collegato.',
+    connectFailed:
+      'Il collegamento con Miro non è riuscito. Riprova o usa un token.',
+    connectUnavailable:
+      'Il collegamento con Miro non è configurato su questa istanza. Usa un token.',
+    orToken: 'Usa invece un token di Miro',
+    token: 'Token di accesso di Miro',
+    tokenHint:
+      'In Miro apri le impostazioni del profilo e poi «Your apps». Crea un’app con il permesso boards:read, installala nel tuo team e copia il suo token di accesso. Serve solo per questa importazione e non viene salvato.',
+    start: 'Importa',
+    reading: (done, total) =>
+      total > 0
+        ? `Lettura della lavagna… ${done} di ${total} elementi`
+        : 'Lettura della lavagna…',
+    pictures: (done, total) => `Copia delle immagini… ${done} di ${total}`,
+    saving: 'Creazione della lavagna…',
+    background:
+      'Puoi chiudere questa finestra. La nuova lavagna comparirà nella tua panoramica quando sarà pronta.',
+    done: (name, count) =>
+      plural('it', count, {
+        one: `«${name}» è stata importata con # elemento.`,
+        other: `«${name}» è stata importata con # elementi.`,
+      }),
+    skipped: 'Tralasciati:',
+    kinds: {
+      document: 'documenti',
+      embed: 'contenuti incorporati',
+      image: 'immagini che non è stato possibile copiare',
+      connector: 'frecce senza entrambe le estremità',
+      preview: 'anteprime di link',
+      mindmap_node: 'argomenti di mappe mentali',
+      doc_format: 'doc',
+      data_table_format: 'tabelle',
+      invalid: 'elementi che non rispettavano le regole',
+      other: 'altri elementi',
+    },
+    frames: 'I frame sono diventati rettangoli con il loro titolo sopra.',
+    open: 'Apri la lavagna',
+    again: 'Importa un’altra lavagna',
+    errors: {
+      miro_link_invalid: 'Questo non è il link di una lavagna Miro.',
+      miro_not_connected: 'Prima collega Miro o incolla un token di Miro.',
+      miro_access_denied:
+        'Miro non ha accettato l’accesso. Controlla il token o collega di nuovo Miro.',
+      miro_board_not_found:
+        'Miro non ha permesso l’accesso a questa lavagna. Controlla il link e se puoi aprire la lavagna in Miro.',
+      miro_unavailable: 'Miro non è raggiungibile. Riprova più tardi.',
+      miro_board_too_large:
+        'La lavagna Miro ha più di 5.000 elementi, più di quanti ne possa contenere una lavagna qui.',
+      miro_import_running:
+        'È già in corso un’importazione da Miro. Aspetta che finisca.',
+      miro_import_disabled:
+        'L’importazione da Miro è disattivata su questa istanza.',
+      miro_import_failed:
+        'L’importazione non è riuscita. Non è stato creato nulla. Riprova.',
+      images_unavailable: 'Questa istanza non ha spazio per le immagini.',
+    },
+    admin: {
+      title: 'Importazione da Miro',
+      description:
+        'Chiunque può trasformare le proprie lavagne Miro in lavagne di Boardcraft.',
+      allow: 'Consenti l’importazione da Miro',
+      hint: 'Si incolla un token di Miro, oppure si collega Miro con un clic quando è configurata un’app Miro.',
+      oauthOn: 'È configurata un’app Miro: si può collegare Miro.',
+      oauthOff:
+        'Non è configurata nessuna app Miro. Imposta BOARDCRAFT_MIRO_CLIENT_ID e BOARDCRAFT_MIRO_CLIENT_SECRET per poter collegare Miro.',
+    },
+    log: (on) =>
+      on ? 'Importazione da Miro attiva' : 'Importazione da Miro disattivata',
+  },
 }

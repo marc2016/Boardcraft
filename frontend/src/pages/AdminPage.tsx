@@ -80,6 +80,7 @@ export default function AdminPage() {
       <VideosSection />
       <BoardHistorySection />
       <AssistantsSwitchSection />
+      <MiroImportSwitchSection />
       <AccountsSection />
       <AdminLogSection />
     </div>
@@ -406,6 +407,68 @@ function AssistantsSwitchSection() {
             aria-describedby="mcp-enabled-description"
           />
         </div>
+      </div>
+    </SettingsSection>
+  )
+}
+
+function MiroImportSwitchSection() {
+  const m = useT().miroImport.admin
+  const { pending, error, setError, run } = useAction()
+  const [on, setOn] = useState(true)
+  const [connect, setConnect] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => {
+        setOn(settings.miroImport !== false)
+        setConnect(settings.miroConnect === true)
+      })
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(miroImport: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ miroImport })
+      setOn(settings.miroImport !== false)
+    })
+  }
+
+  return (
+    <SettingsSection title={m.title} description={m.description}>
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="miro-import" className="text-sm font-medium">
+              {m.allow}
+            </label>
+            <p
+              id="miro-import-description"
+              className="text-sm text-muted-foreground"
+            >
+              {m.hint}
+            </p>
+          </div>
+          <Switch
+            id="miro-import"
+            checked={on}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="miro-import-description"
+          />
+        </div>
+        {connect !== null && (
+          <p className="text-sm text-muted-foreground">
+            {connect ? m.oauthOn : m.oauthOff}
+          </p>
+        )}
       </div>
     </SettingsSection>
   )

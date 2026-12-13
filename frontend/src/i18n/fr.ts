@@ -1542,4 +1542,84 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Tout afficher',
   },
+  miroImport: {
+    button: 'Importer depuis Miro',
+    title: 'Importer un tableau depuis Miro',
+    intro:
+      'Colle le lien d’un tableau Miro. Boardcraft en fait un nouveau tableau à toi ; le tableau Miro reste tel quel.',
+    link: 'Lien du tableau Miro',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Accès à Miro',
+    connect: 'Connecter Miro',
+    connectHint:
+      'Miro te demande d’autoriser Boardcraft à lire tes tableaux. L’accès ne sert qu’à cet import.',
+    connected: 'Miro est connecté.',
+    connectFailed:
+      'La connexion à Miro n’a pas fonctionné. Réessaie ou utilise un jeton.',
+    connectUnavailable:
+      'La connexion à Miro n’est pas configurée sur cette instance. Utilise un jeton.',
+    orToken: 'Utiliser plutôt un jeton Miro',
+    token: 'Jeton d’accès Miro',
+    tokenHint:
+      'Dans Miro, ouvre les paramètres de ton profil, puis « Your apps ». Crée une application avec l’autorisation boards:read, installe-la dans ton équipe et copie son jeton d’accès. Il ne sert qu’à cet import et n’est pas enregistré.',
+    start: 'Importer',
+    reading: (done, total) =>
+      total > 0
+        ? `Lecture du tableau… ${done} sur ${total} éléments`
+        : 'Lecture du tableau…',
+    pictures: (done, total) => `Copie des images… ${done} sur ${total}`,
+    saving: 'Création du tableau…',
+    background:
+      'Tu peux fermer cette fenêtre. Le nouveau tableau apparaîtra dans ta vue d’ensemble quand il sera prêt.',
+    done: (name, count) =>
+      plural('fr', count, {
+        one: `« ${name} » a été importé avec # élément.`,
+        other: `« ${name} » a été importé avec # éléments.`,
+      }),
+    skipped: 'Laissés de côté :',
+    kinds: {
+      document: 'documents',
+      embed: 'contenus intégrés',
+      image: 'images qui n’ont pas pu être copiées',
+      connector: 'flèches sans leurs deux extrémités',
+      preview: 'aperçus de liens',
+      mindmap_node: 'sujets de carte mentale',
+      doc_format: 'docs',
+      data_table_format: 'tableaux de données',
+      invalid: 'éléments qui ne respectaient pas les règles',
+      other: 'autres éléments',
+    },
+    frames: 'Les cadres sont devenus des rectangles avec leur titre au-dessus.',
+    open: 'Ouvrir le tableau',
+    again: 'Importer un autre tableau',
+    errors: {
+      miro_link_invalid: 'Ce n’est pas le lien d’un tableau Miro.',
+      miro_not_connected: 'Connecte d’abord Miro ou colle un jeton Miro.',
+      miro_access_denied:
+        'Miro n’a pas accepté l’accès. Vérifie le jeton ou connecte Miro à nouveau.',
+      miro_board_not_found:
+        'Miro n’a pas autorisé l’accès à ce tableau. Vérifie le lien et que tu peux ouvrir le tableau dans Miro.',
+      miro_unavailable: 'Miro est injoignable. Réessaie plus tard.',
+      miro_board_too_large:
+        'Le tableau Miro contient plus de 5 000 éléments, plus qu’un tableau ici ne peut en contenir.',
+      miro_import_running:
+        'Un import depuis Miro est déjà en cours. Attends qu’il soit terminé.',
+      miro_import_disabled:
+        'L’import depuis Miro est désactivé sur cette instance.',
+      miro_import_failed:
+        'L’import n’a pas fonctionné. Rien n’a été créé. Réessaie.',
+      images_unavailable: 'Cette instance n’a pas d’espace pour les images.',
+    },
+    admin: {
+      title: 'Import depuis Miro',
+      description:
+        'Chacun peut transformer ses tableaux Miro en tableaux Boardcraft.',
+      allow: 'Autoriser l’import depuis Miro',
+      hint: 'On colle un jeton Miro, ou on connecte Miro en un clic quand une application Miro est configurée.',
+      oauthOn: 'Une application Miro est configurée : on peut connecter Miro.',
+      oauthOff:
+        'Aucune application Miro n’est configurée. Définis BOARDCRAFT_MIRO_CLIENT_ID et BOARDCRAFT_MIRO_CLIENT_SECRET pour permettre de connecter Miro.',
+    },
+    log: (on) => (on ? 'Import Miro activé' : 'Import Miro désactivé'),
+  },
 }

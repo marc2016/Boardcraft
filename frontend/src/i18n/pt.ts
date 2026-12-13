@@ -1529,4 +1529,85 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Mostrar tudo',
   },
+  miroImport: {
+    button: 'Importar do Miro',
+    title: 'Importar um quadro do Miro',
+    intro:
+      'Cola o link de um quadro do Miro. O Boardcraft faz dele um quadro novo teu; o quadro do Miro fica como está.',
+    link: 'Link do quadro do Miro',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Acesso ao Miro',
+    connect: 'Ligar o Miro',
+    connectHint:
+      'O Miro pede-te que permitas ao Boardcraft ler os teus quadros. O acesso só é usado nesta importação.',
+    connected: 'O Miro está ligado.',
+    connectFailed:
+      'Não foi possível ligar o Miro. Tenta outra vez ou usa um token.',
+    connectUnavailable:
+      'A ligação ao Miro não está configurada nesta instância. Usa um token.',
+    orToken: 'Usar antes um token do Miro',
+    token: 'Token de acesso do Miro',
+    tokenHint:
+      'No Miro, abre as definições do teu perfil e depois «Your apps». Cria uma app com a permissão boards:read, instala-a na tua equipa e copia o token de acesso. Só é usado nesta importação e não é guardado.',
+    start: 'Importar',
+    reading: (done, total) =>
+      total > 0
+        ? `A ler o quadro… ${done} de ${total} elementos`
+        : 'A ler o quadro…',
+    pictures: (done, total) => `A copiar imagens… ${done} de ${total}`,
+    saving: 'A criar o quadro…',
+    background:
+      'Podes fechar esta janela. O quadro novo aparece na tua vista geral quando estiver pronto.',
+    done: (name, count) =>
+      plural('pt', count, {
+        one: `«${name}» foi importado com # elemento.`,
+        other: `«${name}» foi importado com # elementos.`,
+      }),
+    skipped: 'Deixados de fora:',
+    kinds: {
+      document: 'documentos',
+      embed: 'conteúdo incorporado',
+      image: 'imagens que não foi possível copiar',
+      connector: 'setas sem as duas pontas',
+      preview: 'pré-visualizações de links',
+      mindmap_node: 'tópicos de mapas mentais',
+      doc_format: 'docs',
+      data_table_format: 'tabelas',
+      invalid: 'elementos que não cumpriam as regras',
+      other: 'outros elementos',
+    },
+    frames: 'As molduras passaram a retângulos com o título por cima.',
+    open: 'Abrir o quadro',
+    again: 'Importar outro quadro',
+    errors: {
+      miro_link_invalid: 'Isto não é o link de um quadro do Miro.',
+      miro_not_connected: 'Liga primeiro o Miro ou cola um token do Miro.',
+      miro_access_denied:
+        'O Miro não aceitou o acesso. Verifica o token ou liga o Miro outra vez.',
+      miro_board_not_found:
+        'O Miro não permitiu o acesso a este quadro. Verifica o link e se consegues abrir o quadro no Miro.',
+      miro_unavailable: 'Não foi possível contactar o Miro. Tenta mais tarde.',
+      miro_board_too_large:
+        'O quadro do Miro tem mais de 5000 elementos, mais do que cabe num quadro aqui.',
+      miro_import_running:
+        'Já está a decorrer uma importação do Miro. Espera que termine.',
+      miro_import_disabled:
+        'A importação do Miro está desativada nesta instância.',
+      miro_import_failed:
+        'A importação não funcionou. Nada foi criado. Tenta outra vez.',
+      images_unavailable: 'Esta instância não tem espaço para imagens.',
+    },
+    admin: {
+      title: 'Importação do Miro',
+      description:
+        'Qualquer pessoa pode transformar os seus quadros do Miro em quadros do Boardcraft.',
+      allow: 'Permitir importar do Miro',
+      hint: 'Cola-se um token do Miro, ou liga-se o Miro com um clique quando há uma app do Miro configurada.',
+      oauthOn: 'Há uma app do Miro configurada: é possível ligar o Miro.',
+      oauthOff:
+        'Não há nenhuma app do Miro configurada. Define BOARDCRAFT_MIRO_CLIENT_ID e BOARDCRAFT_MIRO_CLIENT_SECRET para ser possível ligar o Miro.',
+    },
+    log: (on) =>
+      on ? 'Importação do Miro ativada' : 'Importação do Miro desativada',
+  },
 }

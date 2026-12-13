@@ -1532,6 +1532,86 @@ export const en = {
   boardView: {
     showEverything: 'Show everything',
   },
+  miroImport: {
+    button: 'Import from Miro',
+    title: 'Import a board from Miro',
+    intro:
+      'Paste the link of a Miro board. Boardcraft makes a new board of yours from it; the Miro board stays as it is.',
+    link: 'Link of the Miro board',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Access to Miro',
+    connect: 'Connect Miro',
+    connectHint:
+      'Miro asks you to let Boardcraft read your boards. The access is used for this import only.',
+    connected: 'Miro is connected.',
+    connectFailed: 'Connecting Miro did not work. Try again, or use a token.',
+    connectUnavailable:
+      'Connecting Miro is not set up on this instance. Use a token.',
+    orToken: 'Use a Miro token instead',
+    token: 'Miro access token',
+    tokenHint:
+      'In Miro, open your profile settings, then “Your apps”. Create an app with the permission boards:read, install it to your team and copy its access token. It is used for this import only and is not stored.',
+    start: 'Import',
+    reading: (done: number, total: number): string =>
+      total > 0
+        ? `Reading the board… ${done} of ${total} items`
+        : 'Reading the board…',
+    pictures: (done: number, total: number) =>
+      `Copying pictures… ${done} of ${total}`,
+    saving: 'Creating the board…',
+    background:
+      'You can close this window. The new board appears in your overview when it is ready.',
+    done: (name: string, count: number) =>
+      plural('en', count, {
+        one: `“${name}” was imported with # element.`,
+        other: `“${name}” was imported with # elements.`,
+      }),
+    skipped: 'Left out:',
+    kinds: {
+      document: 'documents',
+      embed: 'embedded content',
+      image: 'pictures that could not be copied',
+      connector: 'arrows without both ends',
+      preview: 'link previews',
+      mindmap_node: 'mind map topics',
+      doc_format: 'docs',
+      data_table_format: 'tables',
+      invalid: 'elements that broke the rules',
+      other: 'other items',
+    } as Record<string, string>,
+    frames: 'Frames became rectangles with their title above them.',
+    open: 'Open the board',
+    again: 'Import another board',
+    errors: {
+      miro_link_invalid: 'This is not the link of a Miro board.',
+      miro_not_connected: 'Connect Miro or paste a Miro token first.',
+      miro_access_denied:
+        'Miro did not accept the access. Check the token, or connect Miro again.',
+      miro_board_not_found:
+        'Miro did not allow access to this board. Check the link and whether you can open the board in Miro.',
+      miro_unavailable: 'Miro could not be reached. Try again later.',
+      miro_board_too_large:
+        'The Miro board holds more than 5,000 elements, more than a board here can hold.',
+      miro_import_running:
+        'An import from Miro is already running. Wait until it is done.',
+      miro_import_disabled:
+        'The import from Miro is switched off on this instance.',
+      miro_import_failed:
+        'The import did not work. Nothing was created. Try again.',
+      images_unavailable: 'This instance has no storage for images.',
+    } as Record<string, string>,
+    admin: {
+      title: 'Import from Miro',
+      description:
+        'People can turn their Miro boards into boards of Boardcraft.',
+      allow: 'Allow importing from Miro',
+      hint: 'People paste a Miro token, or connect Miro with one click when a Miro app is set up.',
+      oauthOn: 'A Miro app is set up: people can connect Miro.',
+      oauthOff:
+        'No Miro app is set up. Set BOARDCRAFT_MIRO_CLIENT_ID and BOARDCRAFT_MIRO_CLIENT_SECRET to let people connect Miro.',
+    },
+    log: (on: boolean): string => (on ? 'Miro import on' : 'Miro import off'),
+  },
 }
 
 export type Messages = typeof en

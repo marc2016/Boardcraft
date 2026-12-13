@@ -34,6 +34,8 @@ export interface Session {
   images: boolean
   /** Whether videos of YouTube and Vimeo may be put on boards and played; missing from older servers. */
   videos?: boolean
+  /** Whether boards can be imported from Miro; missing from older servers, which cannot. */
+  miroImport?: boolean
 }
 
 export interface Passkey {
@@ -661,6 +663,10 @@ export interface InstanceSettings {
   boardHistory?: boolean
   /** Whether AI assistants may reach boards through the MCP server; missing from a server before it. */
   mcpEnabled?: boolean
+  /** Whether people may import boards from Miro; missing from a server before it. */
+  miroImport?: boolean
+  /** Whether a Miro app is configured, so that people can connect Miro; never changed here. */
+  miroConnect?: boolean
 }
 
 export function fetchInstanceSettings(signal?: AbortSignal) {
@@ -1031,6 +1037,45 @@ export function importBoard(file: File) {
     '/api/boards/import',
     { raw: new Blob([file], { type: 'application/zip' }) },
   )
+}
+
+/** Whether the import from Miro is on, whether Miro can be connected, and whether the person is connected. */
+export interface MiroStatus {
+  enabled: boolean
+  oauth: boolean
+  connected: boolean
+}
+
+export function fetchMiroStatus(signal?: AbortSignal) {
+  return request<MiroStatus>('GET', '/api/miro', { signal })
+}
+
+/** Where the browser goes to connect Miro; it comes back to the overview with `?miro=connected`. */
+export const MIRO_CONNECT = '/api/miro/connect'
+
+/** An import from Miro as it runs and ends. `skipped` counts the Miro items left out, by their Miro type. */
+export interface MiroImport {
+  id: string
+  state: 'RUNNING' | 'DONE' | 'FAILED'
+  phase: 'READING' | 'PICTURES' | 'SAVING'
+  done: number
+  total: number
+  board: string | null
+  name: string | null
+  imported: number
+  skipped: Record<string, number>
+  error: string | null
+}
+
+/** Starts importing a Miro board, with a token or, without one, the access of a connected Miro. */
+export function startMiroImport(link: string, token?: string) {
+  return request<MiroImport>('POST', '/api/miro/imports', {
+    body: token ? { link, token } : { link },
+  })
+}
+
+export function fetchMiroImport(id: string, signal?: AbortSignal) {
+  return request<MiroImport>('GET', `/api/miro/imports/${id}`, { signal })
 }
 
 /** Which buttons a person keeps in the toolbar of boards; null for the default bar. */

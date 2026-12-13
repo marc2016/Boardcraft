@@ -15,6 +15,8 @@ export type Auth = {
   images: boolean
   /** Whether videos of YouTube and Vimeo can be put on boards and played. */
   videos?: boolean
+  /** Whether boards can be imported from Miro. */
+  miroImport?: boolean
   /** Set right after registering: the next page offers to set up a passkey. */
   offerPasskey: boolean
   /** Set after "Sign out": the sign-in page does not lead back to the page left. */
