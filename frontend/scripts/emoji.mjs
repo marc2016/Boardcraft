@@ -3,7 +3,10 @@
  * `emojibase-data` (MIT) into the files the board uses:
  *
  * - `public/assets/emoji/twemoji-<version>/index.json`: what the emoji picker
- *   searches;
+ *   searches, in English;
+ * - `public/assets/emoji/twemoji-<version>/names.json`: the names, keywords
+ *   and group names in the other languages of the app, in the order of
+ *   `index.json`;
  * - `public/assets/emoji/twemoji-<version>/<key>.svg`: every emoji the set
  *   draws, toned variants included, named by `emojiKey`;
  * - `public/assets/emoji/twemoji-<version>/LICENSE`: the licence and credit;
@@ -30,7 +33,9 @@ import {
   bodyOf,
   emojiIndex,
   emojiKey,
+  emojiNames,
   mergedEmoji,
+  NAME_LANGUAGES,
   svgFile,
 } from './emojiIndex.mjs'
 
@@ -49,7 +54,7 @@ const shortcodes = [
   read('emojibase-data', 'en', 'shortcodes', 'cldr.json'),
 ]
 
-const { index, drawable } = emojiIndex(
+const { index, drawable, groupOrders } = emojiIndex(
   data,
   messages,
   shortcodes,
@@ -61,7 +66,8 @@ const root = join(frontend, 'public', 'assets', 'emoji')
 const target = join(root, `twemoji-${version}`)
 const stamp = join(target, 'index.json')
 
-if (!existsSync(stamp)) {
+// names.json came later than the rest; a folder without it is written anew.
+if (!existsSync(stamp) || !existsSync(join(target, 'names.json'))) {
   rmSync(root, { recursive: true, force: true })
   mkdirSync(target, { recursive: true })
   for (const emoji of drawable) {
@@ -83,6 +89,18 @@ Emoji names, keywords and shortcodes: emojibase-data, MIT licence,
 https://github.com/milesj/emojibase
 `,
   )
+  const names = Object.fromEntries(
+    NAME_LANGUAGES.map((language) => [
+      language,
+      emojiNames(
+        index,
+        groupOrders,
+        read('emojibase-data', language, 'data.json'),
+        read('emojibase-data', language, 'messages.json'),
+      ),
+    ]),
+  )
+  writeFileSync(join(target, 'names.json'), JSON.stringify(names))
   writeFileSync(stamp, JSON.stringify(index))
   console.log(
     `emoji: wrote ${drawable.length} emoji (${index.emoji.length} offered) of Twemoji ${version}`,

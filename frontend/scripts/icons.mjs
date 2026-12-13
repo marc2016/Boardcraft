@@ -46,8 +46,13 @@ if (!existsSync(stamp)) {
   mkdirSync(target, { recursive: true })
   cpSync(join(source, 'svg'), target, { recursive: true })
   cpSync(join(source, 'LICENSE'), join(target, 'LICENSE'))
-  writeFileSync(stamp, JSON.stringify(iconIndex(meta)))
   console.log(`icons: wrote ${meta.length} icons of @mdi/svg ${version}`)
+}
+// The index is written every time, so that new words of iconWords.mjs arrive
+// without a new version of the set.
+const index = JSON.stringify(iconIndex(meta))
+if (!existsSync(stamp) || readFileSync(stamp, 'utf8') !== index) {
+  writeFileSync(stamp, index)
 }
 
 const namesFile = join(
