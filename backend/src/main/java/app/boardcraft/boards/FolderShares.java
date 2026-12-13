@@ -41,7 +41,7 @@ public class FolderShares {
     }
 
     /** A folder of somebody else that the person sees because it, or a folder around it, is shared with them. */
-    public record SharedFolder(UUID id, String name, UUID parentId, Person owner) {
+    public record SharedFolder(UUID id, String name, UUID parentId, Person owner, Role role) {
     }
 
     private final JdbcClient jdbc;
@@ -226,27 +226,31 @@ public class FolderShares {
      * folder inside it. A folder whose parent they do not see lies at their top level.
      */
     public List<SharedFolder> sharedWith(UUID accountId) {
+        // The role a folder is seen in is the best one given on it or on a folder around it.
         List<SharedFolder> found = this.jdbc.sql("""
-                WITH RECURSIVE seen (id, depth) AS (
-                    SELECT fm.folder_id, 1 FROM folder_members fm WHERE fm.account_id = ?
+                WITH RECURSIVE seen (id, role, depth) AS (
+                    SELECT fm.folder_id, fm.role, 1 FROM folder_members fm WHERE fm.account_id = ?
                     UNION ALL
-                    SELECT c.id, s.depth + 1 FROM folders c JOIN seen s ON c.parent_id = s.id
+                    SELECT c.id, s.role, s.depth + 1 FROM folders c JOIN seen s ON c.parent_id = s.id
                     WHERE s.depth < 100
                 )
-                SELECT DISTINCT f.id, f.name, f.parent_id, a.id AS owner_id, a.display_name AS owner_name
+                SELECT f.id, f.name, f.parent_id, a.id AS owner_id, a.display_name AS owner_name,
+                       CASE WHEN bool_or(s.role = 'editor') THEN 'editor' ELSE 'viewer' END AS role
                 FROM seen s JOIN folders f ON f.id = s.id JOIN accounts a ON a.id = f.account_id
                 WHERE f.account_id <> ?
+                GROUP BY f.id, f.name, f.parent_id, a.id, a.display_name
                 """)
             .params(accountId, accountId)
             .query((rs, row) -> new SharedFolder(rs.getObject("id", UUID.class), rs.getString("name"),
                     rs.getObject("parent_id", UUID.class),
-                    new Person(rs.getObject("owner_id", UUID.class), rs.getString("owner_name"))))
+                    new Person(rs.getObject("owner_id", UUID.class), rs.getString("owner_name")),
+                    Role.of(rs.getString("role"))))
             .list();
         Set<UUID> ids = new HashSet<>();
         found.forEach((folder) -> ids.add(folder.id()));
         return found.stream()
             .map((folder) -> folder.parentId() == null || ids.contains(folder.parentId()) ? folder
-                    : new SharedFolder(folder.id(), folder.name(), null, folder.owner()))
+                    : new SharedFolder(folder.id(), folder.name(), null, folder.owner(), folder.role()))
             .sorted((a, b) -> {
                 int byName = a.name().toLowerCase(Locale.ROOT).compareTo(b.name().toLowerCase(Locale.ROOT));
                 return byName != 0 ? byName : a.id().compareTo(b.id());
@@ -407,6 +411,36 @@ public class FolderShares {
             }
             throw ApiException.notFound();
         }
+    }
+
+    /**
+     * The owner of the folder, when the person may organise what lies in it: they
+     * own it, or it or a folder around it is shared with them as an editor. Viewers
+     * are refused, and people who do not see the folder learn nothing about it.
+     */
+    public UUID organiser(UUID folderId, UUID accountId) {
+        UUID owner = ownerOf(folderId);
+        if (owner.equals(accountId)) {
+            return owner;
+        }
+        Role role = this.jdbc.sql("""
+                WITH RECURSIVE up (id, parent_id, depth) AS (
+                    SELECT id, parent_id, 1 FROM folders WHERE id = ?
+                    UNION ALL
+                    SELECT f.id, f.parent_id, up.depth + 1 FROM folders f JOIN up ON f.id = up.parent_id
+                    WHERE up.depth < 100
+                )
+                SELECT fm.role FROM up JOIN folder_members fm ON fm.folder_id = up.id AND fm.account_id = ?
+                ORDER BY fm.role
+                LIMIT 1
+                """).params(folderId, accountId).query(String.class).optional().map(Role::of).orElse(null);
+        if (role == null) {
+            throw ApiException.notFound();
+        }
+        if (role != Role.EDITOR) {
+            throw ApiException.forbidden("forbidden", "Only editors of the folder can do this.");
+        }
+        return owner;
     }
 
     /** Whether the folder, or a folder it lies in, is shared with the person. */

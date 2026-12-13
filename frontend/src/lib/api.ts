@@ -724,6 +724,8 @@ export interface Folder {
   owner?: Person | null
   /** How many people an own folder is shared with; missing from an older server. */
   sharedWith?: number
+  /** How a folder somebody else shared is shared with the person; null or missing for their own folders. */
+  role?: AssignableRole | null
 }
 
 /** Everything the overview shows, in one answer. */

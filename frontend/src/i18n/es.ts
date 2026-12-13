@@ -840,6 +840,8 @@ export const messages: Messages = {
         'Las carpetas son tu propio orden. Los demás miembros no ven dónde guardas un tablero.',
       folder: 'Carpeta',
       noFolder: 'Sin carpeta',
+      shared:
+        'Se mueve para todas las personas con quienes se comparte la carpeta.',
       noFolders:
         'Aún no tienes carpetas. Crea una con «Nueva carpeta» en la vista general.',
       submit: 'Mover',

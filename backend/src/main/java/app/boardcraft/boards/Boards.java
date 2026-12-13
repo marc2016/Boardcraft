@@ -46,15 +46,24 @@ public class Boards {
         this.shares = shares;
     }
 
+    /**
+     * Creates a board at the top level or in a folder. In a folder shared with the
+     * person as an editor, the board belongs to the owner of the folder, like
+     * everything in it, and the person reaches it through the folder.
+     */
     @Transactional
     public Board create(UUID accountId, String name, String folderId) {
         String cleanName = Sql.name(name);
-        UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
-        Board board = insert(accountId, cleanName, folder);
-        if (folder != null) {
-            this.shares.sync(accountId);
+        UUID folder = folderId != null ? Sql.id(folderId) : null;
+        UUID owner = folder != null ? this.shares.organiser(folder, accountId) : accountId;
+        Board board = insert(owner, cleanName, folder);
+        if (!owner.equals(accountId)) {
+            this.jdbc.sql("UPDATE boards SET last_edited_by = ? WHERE id = ?").params(accountId, board.id()).update();
         }
-        return board;
+        if (folder != null) {
+            this.shares.sync(owner);
+        }
+        return this.access.require(board.id(), accountId, Role.VIEWER);
     }
 
     /**
@@ -125,12 +134,16 @@ public class Boards {
             .update();
     }
 
-    /** Files the board in one of the person's folders, or at the top level for null. */
+    /**
+     * Files the board in one of the person's folders, or at the top level for null.
+     * A board that comes with a folder shared with the person as an editor moves for
+     * everybody, to another folder of the same owner the person may organise.
+     */
     @Transactional
     public Board file(UUID boardId, UUID accountId, String folderId) {
         Board board = this.access.require(boardId, accountId, Role.VIEWER);
         if (board.viaFolder() != null) {
-            throw BoardMembers.managedByFolder();
+            return fileForOwner(board, accountId, folderId);
         }
         UUID folder = folderId != null ? ownFolder(accountId, Sql.id(folderId)) : null;
         this.jdbc.sql("UPDATE board_members SET folder_id = ? WHERE board_id = ? AND account_id = ?")
@@ -140,6 +153,24 @@ public class Boards {
             this.shares.sync(accountId);
         }
         return this.access.require(boardId, accountId, Role.VIEWER);
+    }
+
+    private Board fileForOwner(Board board, UUID accountId, String folderId) {
+        UUID owner = this.jdbc.sql("SELECT account_id FROM board_members WHERE board_id = ? AND role = 'owner'")
+            .param(board.id())
+            .query(UUID.class)
+            .single();
+        UUID folder = folderId != null ? Sql.id(folderId) : null;
+        if (board.role() != Role.EDITOR || board.folderId() == null || folder == null
+                || !owner.equals(this.shares.organiser(board.folderId(), accountId))
+                || !owner.equals(this.shares.organiser(folder, accountId))) {
+            throw BoardMembers.managedByFolder();
+        }
+        this.jdbc.sql("UPDATE board_members SET folder_id = ? WHERE board_id = ? AND account_id = ?")
+            .params(folder, board.id(), owner)
+            .update();
+        this.shares.sync(owner);
+        return this.access.require(board.id(), accountId, Role.VIEWER);
     }
 
     /** Notes that the person has the board in front of them. */

@@ -28,7 +28,7 @@ import { useT } from '@/i18n/LanguageContext'
 import { useAction } from '@/lib/useAction'
 import { cn } from '@/lib/utils'
 import { useBoardDrop } from '@/boards/boardDrag'
-import { foldersIn, pathTo, withInside } from '@/boards/folders'
+import { foldersIn, organises, pathTo, withInside } from '@/boards/folders'
 import {
   createBoard,
   createFolder,
@@ -68,6 +68,13 @@ type Request = { opener: HTMLElement | null } & (
       folder: Folder
     }
 )
+
+/** The folders of an owner that the person organises as an editor. */
+function sharedBy(folders: Folder[], ownerId: string): Folder[] {
+  return folders.filter(
+    (folder) => folder.owner?.id === ownerId && folder.role === 'editor',
+  )
+}
 
 /** The boards a view shows, before the search narrows them. */
 function boardsOf(view: View, overview: Overview, folderId?: string): Board[] {
@@ -157,7 +164,8 @@ export default function OverviewPage({ view }: { view: View }) {
       : []
   // Only the person's own folders take new boards and folders, and boards moved there.
   const ownFolders = allFolders.filter((entry) => !entry.owner)
-  const foreign = Boolean(folder?.owner)
+  // A folder shared with the person as an editor takes new boards and folders too.
+  const fills = view === 'all' || (view === 'folder' && organises(folder))
   const above = folder ? pathTo(allFolders, folder.id).slice(0, -1) : []
   const title =
     view === 'folder' ? (folder?.name ?? '') : t.overview.titles[view]
@@ -242,7 +250,7 @@ export default function OverviewPage({ view }: { view: View }) {
             />
           </>
         )}
-        {(view === 'all' || (view === 'folder' && !foreign)) && (
+        {fills && (
           <Button
             variant="outline"
             onClick={(event) =>
@@ -253,7 +261,7 @@ export default function OverviewPage({ view }: { view: View }) {
             {t.overview.newFolder}
           </Button>
         )}
-        {(view === 'all' || (view === 'folder' && !foreign)) && (
+        {fills && (
           <Button
             onClick={(event) =>
               setRequest({ kind: 'new-board', opener: event.currentTarget })
@@ -456,7 +464,12 @@ export default function OverviewPage({ view }: { view: View }) {
         <MoveDialog
           name={request.board.name}
           current={request.board.folderId}
-          folders={ownFolders}
+          folders={
+            request.board.viaFolder
+              ? sharedBy(allFolders, request.board.owner.id)
+              : ownFolders
+          }
+          topLevel={!request.board.viaFolder}
           opener={request.opener}
           onClose={close}
           onSubmit={async (target) => {
@@ -522,7 +535,12 @@ export default function OverviewPage({ view }: { view: View }) {
         <MoveDialog
           name={request.folder.name}
           current={request.folder.parentId}
-          folders={ownFolders}
+          folders={
+            request.folder.owner
+              ? sharedBy(allFolders, request.folder.owner.id)
+              : ownFolders
+          }
+          topLevel={!request.folder.owner}
           excluded={withInside(allFolders, request.folder.id)}
           opener={request.opener}
           onClose={close}

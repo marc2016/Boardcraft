@@ -835,6 +835,7 @@ export const messages: Messages = {
         'Ordner sind deine eigene Ordnung. Andere Mitglieder sehen nicht, wo du ein Board ablegst.',
       folder: 'Ordner',
       noFolder: 'Kein Ordner',
+      shared: 'Es wird für alle verschoben, mit denen der Ordner geteilt ist.',
       noFolders:
         'Du hast noch keine Ordner. Leg einen mit „Neuer Ordner“ in der Übersicht an.',
       submit: 'Verschieben',

@@ -49,7 +49,8 @@ export function BoardMenu({
   const trigger = useRef<HTMLButtonElement>(null)
   const choose = (action: BoardAction) => () =>
     onAction(action, trigger.current)
-  // A board that comes with a shared folder lies where the folder's owner put it, and goes with the folder.
+  // A board that comes with a shared folder lies where the folder's owner put it, and goes with the
+  // folder; an editor of the folder moves it between the owner's folders.
   const throughFolder = Boolean(board.viaFolder)
 
   return (
@@ -78,7 +79,7 @@ export function BoardMenu({
             {t.boards.menu.duplicate}
           </DropdownMenuItem>
         )}
-        {!throughFolder && (
+        {(!throughFolder || board.role === 'editor') && (
           <DropdownMenuItem onSelect={choose('move')}>
             <Icon path={mdiFolderMoveOutline} />
             {t.boards.menu.move}

@@ -49,3 +49,13 @@ export function pathName(folders: readonly Folder[], id: string): string {
     .map((folder) => folder.name)
     .join(' / ')
 }
+
+/**
+ * Whether the person may put boards and folders into the folder, or at the top
+ * level for null: their own folders, and folders shared with them as an editor.
+ */
+export function organises(
+  folder: Pick<Folder, 'owner' | 'role'> | null | undefined,
+): boolean {
+  return !folder?.owner || folder.role === 'editor'
+}

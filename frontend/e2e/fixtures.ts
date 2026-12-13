@@ -107,17 +107,32 @@ async function mockBoards(
     parentId: string | null
     owner?: { id: string; name: string } | null
     sharedWith?: number
+    role?: string
   }[] = withBoards ? [{ id: 'f-clients', name: 'Clients', parentId: null }] : []
-  if (which === 'shared-folder') {
-    // Grace shared her folder "Workshops" with Ada, who is a viewer of its board through it.
+  if (which === 'shared-folder' || which === 'editable-shared-folder') {
+    // Grace shared her folder "Workshops" with Ada, who is a viewer (or an editor) of its board through it.
+    const role = which === 'shared-folder' ? 'viewer' : 'editor'
     folders = [
       ...folders,
-      { id: 'f-workshops', name: 'Workshops', parentId: null, owner: grace },
+      {
+        id: 'f-workshops',
+        name: 'Workshops',
+        parentId: null,
+        owner: grace,
+        role,
+      },
+      {
+        id: 'f-day-one',
+        name: 'Day one',
+        parentId: 'f-workshops',
+        owner: grace,
+        role,
+      },
     ]
     boards = [
       ...boards,
       board('b-kickoff', 'Kickoff', {
-        role: 'viewer',
+        role,
         owner: grace,
         folderId: 'f-workshops',
         viaFolder: 'f-workshops',
@@ -383,9 +398,10 @@ type Options = {
   account: 'user' | 'administrator' | 'none'
   /**
    * Whether the signed-in person has boards and a folder, or nothing yet; with
-   * "shared-folder" also a folder Grace shared with them, holding one board.
+   * "shared-folder" also a folder Grace shared with them as a viewer, holding one
+   * board and the folder "Day one"; "editable-shared-folder" the same as an editor.
    */
-  boards: 'some' | 'none' | 'shared-folder'
+  boards: 'some' | 'none' | 'shared-folder' | 'editable-shared-folder'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
   /** The colour scheme stored on the device, or null for the default (light). */

@@ -28,6 +28,7 @@ export function MoveDialog({
   current,
   folders,
   excluded,
+  topLevel = true,
   onSubmit,
   onClose,
   opener,
@@ -38,6 +39,8 @@ export function MoveDialog({
   current: string | null
   folders: Folder[]
   excluded?: ReadonlySet<string>
+  /** Whether the top level is a choice; not for what lies in a folder somebody else shared. */
+  topLevel?: boolean
   /** Files the board; the dialog closes when it has succeeded. */
   onSubmit: (folderId: string | null) => Promise<void>
   onClose: () => void
@@ -59,13 +62,17 @@ export function MoveDialog({
     .filter((folder) => !excluded?.has(folder.id))
     .map((folder) => ({ id: folder.id, name: pathName(folders, folder.id) }))
     .sort((a, b) => a.name.localeCompare(b.name))
-  const options = [{ id: TOP_LEVEL, name: t.boards.move.noFolder }, ...targets]
+  const options = topLevel
+    ? [{ id: TOP_LEVEL, name: t.boards.move.noFolder }, ...targets]
+    : targets
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
         <DialogTitle>{t.boards.move.title(name)}</DialogTitle>
-        <DialogDescription>{t.boards.move.description}</DialogDescription>
+        <DialogDescription>
+          {topLevel ? t.boards.move.description : t.boards.move.shared}
+        </DialogDescription>
         <form onSubmit={submit} className="grid gap-4">
           {error && <Alert variant="destructive">{error}</Alert>}
           <fieldset className="grid max-h-64 gap-1 overflow-y-auto">

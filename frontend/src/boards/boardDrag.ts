@@ -6,9 +6,18 @@
 
 import { useState, type DragEvent } from 'react'
 
-import { fileBoard, type Board } from '@/lib/api'
+import { fileBoard, type Board, type Folder } from '@/lib/api'
+
+import { organises } from './folders'
 
 export const BOARD_DRAG_TYPE = 'application/x-boardcraft-board'
+
+/**
+ * Marks a dragged board that comes with a folder somebody shared, by the owner
+ * of the folder: it can only go to other folders of that owner. A type, because
+ * the data itself cannot be read while dragging.
+ */
+const OWNER_DRAG_TYPE = 'application/x-boardcraft-owner-'
 
 /** Sent on the window after a board was filed by dragging: the overview reloads. */
 export const BOARDS_CHANGED = 'boardcraft:boards-changed'
@@ -40,9 +49,13 @@ export function readDraggedBoard(text: string): DraggedBoard | null {
   return null
 }
 
-/** What makes a board's tile draggable onto folders. A board that comes with a shared folder stays where it is. */
+/**
+ * What makes a board's tile draggable onto folders. A board that comes with a
+ * shared folder moves only for an editor of the folder, and only between the
+ * folders of its owner.
+ */
 export function boardDragProps(board: Board) {
-  if (board.viaFolder) {
+  if (board.viaFolder && board.role !== 'editor') {
     return {}
   }
   return {
@@ -54,6 +67,12 @@ export function boardDragProps(board: Board) {
         folderId: board.folderId,
       }
       event.dataTransfer.setData(BOARD_DRAG_TYPE, JSON.stringify(dragged))
+      if (board.viaFolder) {
+        event.dataTransfer.setData(
+          `${OWNER_DRAG_TYPE}${board.owner.id.toLowerCase()}`,
+          board.owner.id,
+        )
+      }
       event.dataTransfer.effectAllowed = 'linkMove'
     },
   }
@@ -72,8 +91,16 @@ function announce(text: string) {
   region.textContent = text
 }
 
-function carriesBoard(event: DragEvent) {
-  return event.dataTransfer.types.includes(BOARD_DRAG_TYPE)
+/** Whether the drag holds a board that may go to the target. */
+function carriesBoard(event: DragEvent, target: Pick<Folder, 'owner'> | null) {
+  const types = event.dataTransfer.types
+  if (!types.includes(BOARD_DRAG_TYPE)) {
+    return false
+  }
+  const owner = types.find((type) => type.startsWith(OWNER_DRAG_TYPE))
+  return target?.owner
+    ? owner === `${OWNER_DRAG_TYPE}${target.owner.id.toLowerCase()}`
+    : owner === undefined
 }
 
 /**
@@ -81,16 +108,16 @@ function carriesBoard(event: DragEvent) {
  * level (null). `over` is true while a board is held over it.
  */
 export function useBoardDrop(
-  target: { id: string; name: string; owner?: unknown } | null,
+  target: Pick<Folder, 'id' | 'name' | 'owner' | 'role'> | null,
 ) {
   const [over, setOver] = useState(false)
-  // A folder somebody else shared takes no boards: only its owner files into it.
-  if (target?.owner) {
+  // A folder somebody else shared takes boards from its editors only, and only boards of its owner.
+  if (!organises(target)) {
     return { over: false, props: {} }
   }
   const props = {
     onDragOver(event: DragEvent) {
-      if (!carriesBoard(event)) {
+      if (!carriesBoard(event, target)) {
         return
       }
       event.preventDefault()

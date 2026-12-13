@@ -865,6 +865,8 @@ export const messages: Messages = {
         'Foldery to twój własny porządek. Inni członkowie nie widzą, gdzie odkładasz tablicę.',
       folder: 'Folder',
       noFolder: 'Bez folderu',
+      shared:
+        'Zostanie przeniesione dla wszystkich, którym udostępniono folder.',
       noFolders:
         'Nie masz jeszcze folderów. Utwórz folder przez „Nowy folder” w przeglądzie.',
       submit: 'Przenieś',

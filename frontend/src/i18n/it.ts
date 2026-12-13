@@ -837,6 +837,8 @@ export const messages: Messages = {
         'Le cartelle sono il tuo ordine personale. Gli altri membri non vedono dove metti una lavagna.',
       folder: 'Cartella',
       noFolder: 'Nessuna cartella',
+      shared:
+        'Viene spostato per tutte le persone con cui la cartella è condivisa.',
       noFolders:
         'Non hai ancora cartelle. Creane una con «Nuova cartella» nella panoramica.',
       submit: 'Sposta',

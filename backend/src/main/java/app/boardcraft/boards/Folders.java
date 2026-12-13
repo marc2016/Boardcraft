@@ -2,6 +2,7 @@ package app.boardcraft.boards;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -50,24 +51,32 @@ public class Folders {
             .list();
     }
 
-    /** Creates a folder at the top level, or inside one of the person's folders. */
+    /**
+     * Creates a folder at the top level, or inside one of the person's folders or a
+     * folder shared with them as an editor. A folder made in a shared folder belongs
+     * to the owner of the shared folder, like everything in it.
+     */
     @Transactional
     public Folder create(UUID accountId, String name, String parentId) {
         UUID parent = parentId != null ? Sql.id(parentId) : null;
-        if (parent != null && depth(accountId, parent) >= MAX_DEPTH) {
+        UUID owner = parent != null ? this.shares.organiser(parent, accountId) : accountId;
+        if (parent != null && depth(owner, parent) >= MAX_DEPTH) {
             throw tooDeep();
         }
         Folder folder = new Folder(UUID.randomUUID(), Sql.name(name), parent);
         this.jdbc.sql("INSERT INTO folders (id, account_id, name, created_at, parent_id) VALUES (?, ?, ?, ?, ?)")
-            .params(folder.id(), accountId, folder.name(), timestamp(this.clock.instant()), parent)
+            .params(folder.id(), owner, folder.name(), timestamp(this.clock.instant()), parent)
             .update();
         return folder;
     }
 
+    /** Renames one of the person's folders, or a folder inside a folder shared with them as an editor. */
+    @Transactional
     public Folder rename(UUID folderId, UUID accountId, String name) {
         String clean = Sql.name(name);
+        UUID owner = organiser(folderId, accountId);
         List<UUID> parents = this.jdbc.sql("UPDATE folders SET name = ? WHERE id = ? AND account_id = ? RETURNING parent_id")
-            .params(clean, folderId, accountId)
+            .params(clean, folderId, owner)
             .query((rs, row) -> rs.getObject(1, UUID.class))
             .list();
         if (parents.isEmpty()) {
@@ -79,24 +88,32 @@ public class Folders {
     /**
      * Moves a folder, with all that is in it, to the top level or into another
      * of the person's folders. A folder cannot go into itself or into a folder
-     * inside it.
+     * inside it. An editor of a shared folder moves the folders inside it, to
+     * folders of the same owner they may organise too.
      */
     @Transactional
     public Folder move(UUID folderId, UUID accountId, String parentId) {
-        Folder folder = own(accountId, folderId);
+        UUID owner = organiser(folderId, accountId);
+        Folder folder = own(owner, folderId);
         UUID parent = parentId != null ? Sql.id(parentId) : null;
+        if (!owner.equals(accountId)) {
+            // Out of the shared folders would be into the owner's own top level.
+            if (parent == null || !owner.equals(this.shares.organiser(parent, accountId))) {
+                throw ApiException.forbidden("forbidden", "Only the owner of the folder can do this.");
+            }
+        }
         if (parent != null) {
-            if (ancestors(accountId, parent).contains(folderId)) {
+            if (ancestors(owner, parent).contains(folderId)) {
                 throw ApiException.badRequest("folder_into_itself", "A folder cannot go into itself.");
             }
-            if (depth(accountId, parent) + height(folderId) > MAX_DEPTH) {
+            if (depth(owner, parent) + height(folderId) > MAX_DEPTH) {
                 throw tooDeep();
             }
         }
         this.jdbc.sql("UPDATE folders SET parent_id = ? WHERE id = ? AND account_id = ?")
-            .params(parent, folderId, accountId)
+            .params(parent, folderId, owner)
             .update();
-        this.shares.sync(accountId);
+        this.shares.sync(owner);
         return new Folder(folderId, folder.name(), parent);
     }
 
@@ -115,6 +132,35 @@ public class Folders {
         this.jdbc.sql("DELETE FROM folders WHERE id = ? AND account_id = ?").params(folderId, accountId).update();
         this.shares.sync(accountId);
         through.forEach((boardId) -> this.events.publishEvent(new BoardChanged(boardId)));
+    }
+
+    /**
+     * The owner of the folder, when the person may rename or move it: it is theirs,
+     * or it lies inside a folder shared with them as an editor. A shared folder
+     * itself stays its owner's to rename and move.
+     */
+    private UUID organiser(UUID folderId, UUID accountId) {
+        UUID parent = this.jdbc.sql("SELECT parent_id FROM folders WHERE id = ? AND account_id <> ?")
+            .params(folderId, accountId)
+            .query((rs, row) -> Optional.ofNullable(rs.getObject("parent_id", UUID.class)))
+            .optional()
+            .map((found) -> found.orElse(folderId))
+            .orElse(null);
+        if (parent == null) {
+            return accountId;
+        }
+        if (!parent.equals(folderId) && !this.jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM folder_members WHERE folder_id = ? AND account_id = ?)
+                """).params(folderId, accountId).query(Boolean.class).single()) {
+            try {
+                return this.shares.organiser(parent, accountId);
+            }
+            catch (ApiException ignored) {
+                // Fall through to the answer for the folder itself.
+            }
+        }
+        this.shares.requireOwn(folderId, accountId);
+        return accountId;
     }
 
     private Folder own(UUID accountId, UUID folderId) {

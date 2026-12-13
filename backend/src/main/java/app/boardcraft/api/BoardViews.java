@@ -49,7 +49,8 @@ final class BoardViews {
      * {@code owner} is null for the person's own folders and names the owner of a folder shared with them.
      * {@code sharedWith} counts the people an own folder is shared with.
      */
-    record FolderView(String id, String name, String parentId, PersonView owner, int sharedWith) {
+    /** Role is how a folder somebody shared with the person is shared: editor or viewer; null for own folders. */
+    record FolderView(String id, String name, String parentId, PersonView owner, int sharedWith, String role) {
 
         static FolderView of(Folder folder) {
             return of(folder, 0);
@@ -57,12 +58,13 @@ final class BoardViews {
 
         static FolderView of(Folder folder, int sharedWith) {
             return new FolderView(folder.id().toString(), folder.name(),
-                    folder.parentId() != null ? folder.parentId().toString() : null, null, sharedWith);
+                    folder.parentId() != null ? folder.parentId().toString() : null, null, sharedWith, null);
         }
 
         static FolderView of(SharedFolder folder) {
             return new FolderView(folder.id().toString(), folder.name(),
-                    folder.parentId() != null ? folder.parentId().toString() : null, PersonView.of(folder.owner()), 0);
+                    folder.parentId() != null ? folder.parentId().toString() : null, PersonView.of(folder.owner()), 0,
+                    folder.role().key());
         }
     }
 

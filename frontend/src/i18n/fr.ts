@@ -840,6 +840,8 @@ export const messages: Messages = {
         'Les dossiers sont ton propre rangement. Les autres membres ne voient pas où tu ranges un tableau.',
       folder: 'Dossier',
       noFolder: 'Aucun dossier',
+      shared:
+        'Il est déplacé pour toutes les personnes avec qui le dossier est partagé.',
       noFolders:
         'Tu n’as pas encore de dossier. Crées-en un avec « Nouveau dossier » dans la vue d’ensemble.',
       submit: 'Déplacer',

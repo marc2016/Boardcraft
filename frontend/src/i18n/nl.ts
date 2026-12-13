@@ -826,6 +826,7 @@ export const messages: Messages = {
         'Mappen zijn je eigen ordening. Andere leden zien niet waar je een bord opbergt.',
       folder: 'Map',
       noFolder: 'Geen map',
+      shared: 'Het wordt verplaatst voor iedereen met wie de map gedeeld is.',
       noFolders:
         'Je hebt nog geen mappen. Maak er een met ‘Nieuwe map’ in het overzicht.',
       submit: 'Verplaatsen',
