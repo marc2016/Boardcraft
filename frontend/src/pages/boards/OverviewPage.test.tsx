@@ -160,8 +160,29 @@ describe('overview of boards', () => {
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The file is not a Boardcraft board file.',
+      'The file is not a valid Boardcraft board file.',
     )
+  })
+
+  it('explains that a Miro backup file cannot be imported', async () => {
+    serve({ boards: [], folders: [] })
+    await renderAppAt('/')
+    await screen.findByRole('button', { name: 'Import board' })
+
+    // The file picker can be told to show every file.
+    await userEvent
+      .setup({ applyAccept: false })
+      .upload(
+        document.querySelector<HTMLInputElement>(
+          '[data-slot="board-file-input"]',
+        )!,
+        new File(['encrypted'], 'Retro.RTB'),
+      )
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Miro encrypts its backup files (.rtb)',
+    )
+    expect(server.requests('POST', '/api/boards/import')).toHaveLength(0)
   })
 
   it('creates a board and shows it', async () => {

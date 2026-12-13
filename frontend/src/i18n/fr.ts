@@ -198,6 +198,14 @@ export const messages: Messages = {
       video_not_stored:
         'La vidéo n’a pas pu être enregistrée. Réessaie plus tard.',
       video_not_received: 'La vidéo n’est pas arrivée en entier. Réessaie.',
+      invalid_board_file:
+        'Ce fichier n’est pas un fichier de tableau Boardcraft valide.',
+      board_file_too_large: 'Le fichier est trop volumineux pour être importé.',
+      board_file_too_new:
+        'Le fichier provient d’une version plus récente de Boardcraft. Mets à jour cette instance pour l’importer.',
+      board_file_not_read: 'Le fichier n’a pas pu être lu. Réessaie plus tard.',
+      miro_backup_file:
+        'Miro chiffre ses fichiers de sauvegarde (.rtb), ils ne peuvent donc pas être importés. Importe plutôt le tableau par son lien avec « Importer depuis Miro ».',
       board_file_video_too_large:
         'Une vidéo du fichier dépasse la taille autorisée par cette instance.',
       invalid_video_limit:
@@ -1631,6 +1639,37 @@ export const messages: Messages = {
     jump: 'Y aller',
     dismiss: 'Ignorer',
     you: 'Toi',
+  },
+  chat: {
+    button: 'Chat',
+    close: 'Fermer le chat',
+    title: 'Chat',
+    none: 'Pas encore de messages. Dis bonjour !',
+    you: 'Toi',
+    write: 'Écrire un message',
+    placeholder: 'Écris un message…',
+    send: 'Envoyer',
+    hint: 'Entrée envoie, Maj+Entrée crée une nouvelle ligne.',
+    delete: 'Supprimer le message',
+    deleteBy: (name) => `Supprimer le message de ${name}`,
+    newMessages: 'Nouveaux messages',
+    older: 'Chargement des messages plus anciens…',
+    log: 'Messages du chat',
+    unread: (count) =>
+      plural('fr', count, {
+        one: 'Chat, # nouveau message',
+        other: 'Chat, # nouveaux messages',
+      }),
+    arrived: (name) => `Nouveau message de ${name} dans le chat`,
+    offline:
+      'Le chat fonctionnera à nouveau dès que la connexion sera rétablie.',
+    failed: "Le message n'a pas pu être envoyé.",
+    refusals: {
+      chat_too_fast: 'Tu écris vite. Attends un instant, puis renvoie.',
+      forbidden:
+        'Seuls son auteur et le propriétaire du tableau peuvent supprimer un message.',
+      invalid_chat: 'Un message contient de 1 à 1000 caractères.',
+    },
   },
   live: {
     button: 'Envoyer une réaction',

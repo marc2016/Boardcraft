@@ -192,6 +192,15 @@ export const messages: Messages = {
       video_uploads_off: 'Ta instancja nie przyjmuje plików wideo.',
       video_not_stored: 'Nie udało się zapisać filmu. Spróbuj później.',
       video_not_received: 'Film nie dotarł w całości. Spróbuj ponownie.',
+      invalid_board_file:
+        'Ten plik nie jest prawidłowym plikiem tablicy Boardcraft.',
+      board_file_too_large: 'Plik jest za duży, aby go zaimportować.',
+      board_file_too_new:
+        'Plik pochodzi z nowszej wersji Boardcraft. Zaktualizuj tę instancję, aby go zaimportować.',
+      board_file_not_read:
+        'Nie udało się odczytać pliku. Spróbuj ponownie później.',
+      miro_backup_file:
+        'Miro szyfruje swoje pliki kopii zapasowych (.rtb), więc nie da się ich zaimportować. Zamiast tego zaimportuj tablicę przez jej link opcją „Importuj z Miro”.',
       board_file_video_too_large:
         'Film w pliku jest większy, niż pozwala ta instancja.',
       invalid_video_limit: 'Największy plik wideo musi mieć od 0 do 2000 MB.',
@@ -1697,6 +1706,37 @@ export const messages: Messages = {
     jump: 'Przejdź tam',
     dismiss: 'Zamknij',
     you: 'Ty',
+  },
+  chat: {
+    button: 'Czat',
+    close: 'Zamknij czat',
+    title: 'Czat',
+    none: 'Brak wiadomości. Przywitaj się!',
+    you: 'Ty',
+    write: 'Napisz wiadomość',
+    placeholder: 'Napisz wiadomość…',
+    send: 'Wyślij',
+    hint: 'Enter wysyła, Shift+Enter tworzy nową linię.',
+    delete: 'Usuń wiadomość',
+    deleteBy: (name) => `Usuń wiadomość od ${name}`,
+    newMessages: 'Nowe wiadomości',
+    older: 'Wczytywanie starszych wiadomości…',
+    log: 'Wiadomości czatu',
+    unread: (count) =>
+      plural('pl', count, {
+        one: 'Czat, # nowa wiadomość',
+        few: 'Czat, # nowe wiadomości',
+        many: 'Czat, # nowych wiadomości',
+        other: 'Czat, # nowej wiadomości',
+      }),
+    arrived: (name) => `Nowa wiadomość na czacie od ${name}`,
+    offline: 'Czat zadziała znowu, gdy wróci połączenie.',
+    failed: 'Nie udało się wysłać wiadomości.',
+    refusals: {
+      chat_too_fast: 'Piszesz szybko. Poczekaj chwilę i wyślij ponownie.',
+      forbidden: 'Wiadomość może usunąć tylko jej autor i właściciel tablicy.',
+      invalid_chat: 'Wiadomość ma od 1 do 1000 znaków.',
+    },
   },
   live: {
     button: 'Wyślij reakcję',

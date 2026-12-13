@@ -63,6 +63,15 @@ interface Room {
     text: string
     at: number
   }[]
+  /** The chat of the board, oldest first. */
+  chat: {
+    id: string
+    writer: string
+    name: string
+    guest: boolean
+    text: string
+    at: number
+  }[]
   /** The open note inboxes: their link and when they close. */
   inboxes: Map<string, { url: string; closesAt: number }>
   /** How many elements were stored and how many moves were passed on. */
@@ -113,6 +122,7 @@ export class BoardServer {
         videos: new Map(),
         parkings: new Map(),
         comments: [],
+        chat: [],
         inboxes: new Map(),
         stored: 0,
         moves: 0,
@@ -136,6 +146,27 @@ export class BoardServer {
   }
 
   /** What is on a board, without what was deleted. */
+  /** The chat of a board, oldest first. */
+  chat(boardId: string) {
+    return this.room(boardId).chat
+  }
+
+  /** Someone else wrote in the chat of a board, as if it were long ago. */
+  hasChat(
+    boardId: string,
+    ...messages: {
+      id: string
+      writer: string
+      name: string
+      text: string
+      at: number
+    }[]
+  ) {
+    this.room(boardId).chat.push(
+      ...messages.map((message) => ({ ...message, guest: false })),
+    )
+  }
+
   /** The comments on a board, in the order they were written. */
   comments(boardId: string) {
     return this.room(boardId).comments
@@ -592,6 +623,69 @@ export class BoardServer {
         break
       case 'selection':
         broadcast(room, { type: 'selection', id: by, ids: message.ids }, from)
+        break
+      case 'chat': {
+        const text = String(message.text ?? '').trim()
+        if (text === '' || text.length > 1000) {
+          send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'invalid_chat',
+          })
+          return
+        }
+        const stored = {
+          id: message.id as string,
+          writer: from.person.accountId,
+          name: from.person.name,
+          guest: false,
+          text,
+          at: Date.now(),
+        }
+        room.chat.push(stored)
+        broadcast(room, { type: 'chat', by, messages: [stored] }, from)
+        send(from, { type: 'chat', by, seq: message.seq, messages: [stored] })
+        break
+      }
+      case 'unchat': {
+        const stored = room.chat.find((other) => other.id === message.id)
+        if (
+          stored !== undefined &&
+          stored.writer !== from.person.accountId &&
+          from.role !== 'owner'
+        ) {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        room.chat = room.chat.filter((other) => other !== stored)
+        broadcast(room, { type: 'unchatted', by, id: message.id }, from)
+        send(from, { type: 'unchatted', by, seq: message.seq, id: message.id })
+        break
+      }
+      case 'chat_more': {
+        const before = (message.before as string | null | undefined) ?? null
+        const end =
+          before === null
+            ? room.chat.length
+            : room.chat.findIndex((other) => other.id === before)
+        const start = Math.max(0, end - 50)
+        send(from, {
+          type: 'chat_page',
+          before,
+          more: start > 0,
+          messages: room.chat.slice(start, end),
+        })
+        break
+      }
+      case 'chat_unread':
+        send(from, {
+          type: 'chat_unread',
+          count: room.chat.filter(
+            (other) =>
+              other.at > (message.after as number) &&
+              other.writer !== from.person.accountId,
+          ).length,
+        })
         break
       case 'live':
         // Passed on to the others, never stored; viewers may send too.

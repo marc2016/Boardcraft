@@ -197,6 +197,15 @@ export const messages: Messages = {
         'Das Video konnte nicht gespeichert werden. Versuch es später noch einmal.',
       video_not_received:
         'Das Video ist nicht vollständig angekommen. Versuch es noch einmal.',
+      invalid_board_file:
+        'Die Datei ist keine gültige Board-Datei von Boardcraft.',
+      board_file_too_large: 'Die Datei ist zu groß zum Importieren.',
+      board_file_too_new:
+        'Die Datei stammt aus einer neueren Version von Boardcraft. Aktualisiere diese Instanz, um sie zu importieren.',
+      board_file_not_read:
+        'Die Datei konnte nicht gelesen werden. Versuch es später noch einmal.',
+      miro_backup_file:
+        'Miro verschlüsselt seine Sicherungsdateien (.rtb), deshalb lassen sie sich nicht importieren. Importiere das Board stattdessen über seinen Link mit „Aus Miro importieren“.',
       board_file_video_too_large:
         'Ein Video in der Datei ist größer, als diese Instanz erlaubt.',
       invalid_video_limit:
@@ -1631,6 +1640,37 @@ export const messages: Messages = {
     jump: 'Hinspringen',
     dismiss: 'Abbrechen',
     you: 'Du',
+  },
+  chat: {
+    button: 'Chat',
+    close: 'Chat schließen',
+    title: 'Chat',
+    none: 'Noch keine Nachrichten. Sag Hallo!',
+    you: 'Du',
+    write: 'Nachricht schreiben',
+    placeholder: 'Nachricht schreiben…',
+    send: 'Senden',
+    hint: 'Enter sendet, Umschalt+Enter macht eine neue Zeile.',
+    delete: 'Nachricht löschen',
+    deleteBy: (name) => `Nachricht von ${name} löschen`,
+    newMessages: 'Neue Nachrichten',
+    older: 'Ältere Nachrichten werden geladen…',
+    log: 'Chat-Nachrichten',
+    unread: (count) =>
+      plural('de', count, {
+        one: 'Chat, # neue Nachricht',
+        other: 'Chat, # neue Nachrichten',
+      }),
+    arrived: (name) => `Neue Chat-Nachricht von ${name}`,
+    offline: 'Der Chat geht wieder, sobald die Verbindung zurück ist.',
+    failed: 'Die Nachricht konnte nicht gesendet werden.',
+    refusals: {
+      chat_too_fast:
+        'Du schreibst schnell. Warte einen Moment und sende dann noch mal.',
+      forbidden:
+        'Nur wer sie geschrieben hat und der Eigentümer des Boards können eine Nachricht löschen.',
+      invalid_chat: 'Eine Nachricht hat 1 bis 1000 Zeichen.',
+    },
   },
   live: {
     button: 'Reaktion senden',

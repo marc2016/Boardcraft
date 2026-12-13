@@ -190,6 +190,13 @@ export const en = {
       video_uploads_off: 'This instance takes no video files.',
       video_not_stored: 'The video could not be stored. Try again later.',
       video_not_received: 'The video did not arrive completely. Try again.',
+      invalid_board_file: 'The file is not a valid Boardcraft board file.',
+      board_file_too_large: 'The file is too large to import.',
+      board_file_too_new:
+        'The file comes from a newer version of Boardcraft. Update this instance to import it.',
+      board_file_not_read: 'The file could not be read. Try again later.',
+      miro_backup_file:
+        'Miro encrypts its backup files (.rtb), so they cannot be imported. Import the board by its link with “Import from Miro” instead.',
       board_file_video_too_large:
         'A video in the file is larger than this instance allows.',
       invalid_video_limit: 'The largest video file must be from 0 to 2000 MB.',
@@ -1613,6 +1620,36 @@ export const en = {
     jump: 'Jump there',
     dismiss: 'Dismiss',
     you: 'You',
+  },
+  chat: {
+    button: 'Chat',
+    close: 'Close chat',
+    title: 'Chat',
+    none: 'No messages yet. Say hello!',
+    you: 'You',
+    write: 'Write a message',
+    placeholder: 'Write a message…',
+    send: 'Send',
+    hint: 'Enter sends, Shift+Enter makes a new line.',
+    delete: 'Delete message',
+    deleteBy: (name: string) => `Delete message by ${name}`,
+    newMessages: 'New messages',
+    older: 'Loading older messages…',
+    log: 'Chat messages',
+    unread: (count: number): string =>
+      plural('en', count, {
+        one: 'Chat, # new message',
+        other: 'Chat, # new messages',
+      }),
+    arrived: (name: string) => `New chat message from ${name}`,
+    offline: 'The chat works again once the connection is back.',
+    failed: 'The message could not be sent.',
+    refusals: {
+      chat_too_fast: 'You are writing fast. Wait a moment, then send again.',
+      forbidden:
+        'Only its writer and the owner of the board can delete a message.',
+      invalid_chat: 'A message holds 1 to 1000 characters.',
+    } as Record<string, string>,
   },
   live: {
     button: 'Send a reaction',

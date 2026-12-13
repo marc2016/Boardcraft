@@ -19,6 +19,12 @@ import type { Role } from '@/lib/api'
 import type { Point } from './geometry'
 import type { InboxDuration } from './inbox'
 import { COMMENT_REFUSALS, type BoardComment } from './comments'
+import {
+  CHAT_REFUSALS,
+  readMark,
+  storeReadMark,
+  type ChatMessage,
+} from './chat'
 import { mergeTexts } from './textMerge'
 import {
   isReaction,
@@ -57,6 +63,8 @@ export interface SyncOptions {
    * there for the person. A browser does not say why a WebSocket was refused.
    */
   probe?: () => Promise<'ok' | 'gone' | 'signed-out'>
+  /** The board, to remember on this device until when its chat was read. */
+  chatBoard?: string
 }
 
 interface WireElement {
@@ -167,6 +175,16 @@ type ServerMessage =
   | { type: 'followed'; by: string; on: boolean }
   | { type: 'live'; by: string; emoji: string }
   | { type: 'highlight'; by: string; ids: string[] }
+  | { type: 'chat'; by: string; seq?: number; messages: ChatMessage[] }
+  | { type: 'unchatted'; by: string; seq?: number; id: string }
+  | {
+      type: 'chat_page'
+      seq?: number
+      before: string | null
+      more: boolean
+      messages: ChatMessage[]
+    }
+  | { type: 'chat_unread'; seq?: number; count: number }
   | { type: 'selection'; id: string; ids: string[] }
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
@@ -301,6 +319,7 @@ export class BoardSync implements ChangeListener {
   private inboxCommands = new Set<number>()
   /** Comments written or deleted whose answer has not come yet. */
   private commentCommands = new Set<number>()
+  private chatCommands = new Set<number>()
   /** When the pings that wait for their pong went out, by this browser's clock. */
   private pingsSent: number[] = []
 
@@ -428,6 +447,83 @@ export class BoardSync implements ChangeListener {
   /** Deletes a comment. @return whether it went out */
   uncomment(id: string): boolean {
     return this.sendComment({ type: 'uncomment', id })
+  }
+
+  /** Writes a message in the chat. @return whether it went out */
+  chat(text: string): boolean {
+    return this.sendChat({ type: 'chat', id: newId(), text })
+  }
+
+  /** Deletes a message of the chat. @return whether it went out */
+  unchat(id: string): boolean {
+    return this.sendChat({ type: 'unchat', id })
+  }
+
+  /** Loads the messages before the oldest that is loaded. */
+  chatMore() {
+    const oldest = this.store.chatMessages[0]
+    if (
+      this.store.chatLoading ||
+      !this.store.chatMore ||
+      oldest === undefined
+    ) {
+      return
+    }
+    this.askChatPage(oldest.id)
+  }
+
+  chatOpened() {
+    if (!this.store.chatLoaded) {
+      this.askChatPage(null)
+    }
+    this.markChatRead()
+  }
+
+  /**
+   * After connecting: how many messages came since the chat was last read on this
+   * device, and the newest again where they were loaded before.
+   */
+  private greetChat(now: number | undefined) {
+    const board = this.options.chatBoard
+    if (board !== undefined) {
+      const mark = readMark(board)
+      if (mark === null) {
+        // A first visit starts with nothing unread.
+        storeReadMark(board, now ?? Date.now())
+      } else if (!this.store.chatOpen) {
+        this.socket?.send(JSON.stringify({ type: 'chat_unread', after: mark }))
+      }
+    }
+    if (this.store.chatLoaded || this.store.chatOpen) {
+      this.askChatPage(null)
+    }
+  }
+
+  private askChatPage(before: string | null) {
+    if (!this.ready || this.socket === null) {
+      return
+    }
+    this.store.loadingChat()
+    this.socket.send(JSON.stringify({ type: 'chat_more', before }))
+  }
+
+  /** While the chat is open, what is loaded counts as read on this device. */
+  private markChatRead() {
+    const newest = this.store.chatMessages.at(-1)
+    if (this.store.chatOpen && newest !== undefined && this.options.chatBoard) {
+      storeReadMark(this.options.chatBoard, newest.at)
+    }
+  }
+
+  private sendChat(command: object): boolean {
+    if (!this.ready || this.socket === null) {
+      this.store.announce(currentMessages().chat.offline)
+      return false
+    }
+    const seq = ++this.seq
+    this.chatCommands.add(seq)
+    this.socket.send(JSON.stringify({ ...command, seq }))
+    return true
   }
 
   private sendComment(command: object): boolean {
@@ -799,6 +895,7 @@ export class BoardSync implements ChangeListener {
     this.timerCommands.clear()
     this.inboxCommands.clear()
     this.commentCommands.clear()
+    this.chatCommands.clear()
     this.pingsSent = []
     this.socket = null
     clearInterval(this.pingTimer)
@@ -937,6 +1034,7 @@ export class BoardSync implements ChangeListener {
         store.setStatus('connected')
         this.ready = true
         this.attempts = 0
+        this.greetChat(message.now)
         for (const entry of [...this.outbox]) {
           this.socket?.send(entry.message)
         }
@@ -1085,6 +1183,15 @@ export class BoardSync implements ChangeListener {
         }
         if (
           message.seq !== undefined &&
+          this.chatCommands.delete(message.seq)
+        ) {
+          store.announce(
+            CHAT_REFUSALS[message.code] ?? currentMessages().chat.failed,
+          )
+          break
+        }
+        if (
+          message.seq !== undefined &&
           this.commentCommands.delete(message.seq)
         ) {
           store.announce(
@@ -1154,6 +1261,26 @@ export class BoardSync implements ChangeListener {
         break
       case 'highlight':
         store.highlightArrived(message.by, message.ids)
+        break
+      case 'chat':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.chatCommands.delete(message.seq)
+        }
+        store.applyChat(message.messages)
+        this.markChatRead()
+        break
+      case 'unchatted':
+        if (message.seq !== undefined && message.by === store.me?.id) {
+          this.chatCommands.delete(message.seq)
+        }
+        store.removeChat(message.id)
+        break
+      case 'chat_page':
+        store.applyChatPage(message.before, message.messages, message.more)
+        this.markChatRead()
+        break
+      case 'chat_unread':
+        store.setChatUnread(message.count)
         break
       case 'board':
         store.setBoard(message.name, message.background)

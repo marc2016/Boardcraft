@@ -196,6 +196,15 @@ export const messages: Messages = {
       video_not_stored:
         'Non è stato possibile salvare il video. Riprova più tardi.',
       video_not_received: 'Il video non è arrivato completo. Riprova.',
+      invalid_board_file:
+        'Il file non è un file di lavagna di Boardcraft valido.',
+      board_file_too_large: 'Il file è troppo grande per essere importato.',
+      board_file_too_new:
+        'Il file proviene da una versione più recente di Boardcraft. Aggiorna questa istanza per importarlo.',
+      board_file_not_read:
+        'Non è stato possibile leggere il file. Riprova più tardi.',
+      miro_backup_file:
+        'Miro cifra i suoi file di backup (.rtb), quindi non si possono importare. Importa invece la lavagna tramite il suo link con «Importa da Miro».',
       board_file_video_too_large:
         'Un video nel file è più grande di quanto consenta questa istanza.',
       invalid_video_limit:
@@ -1641,6 +1650,36 @@ export const messages: Messages = {
     jump: 'Vai lì',
     dismiss: 'Ignora',
     you: 'Tu',
+  },
+  chat: {
+    button: 'Chat',
+    close: 'Chiudi la chat',
+    title: 'Chat',
+    none: 'Ancora nessun messaggio. Saluta!',
+    you: 'Tu',
+    write: 'Scrivi un messaggio',
+    placeholder: 'Scrivi un messaggio…',
+    send: 'Invia',
+    hint: 'Invio invia, Maiusc+Invio va a capo.',
+    delete: 'Elimina messaggio',
+    deleteBy: (name) => `Elimina il messaggio di ${name}`,
+    newMessages: 'Nuovi messaggi',
+    older: 'Caricamento dei messaggi precedenti…',
+    log: 'Messaggi della chat',
+    unread: (count) =>
+      plural('it', count, {
+        one: 'Chat, # nuovo messaggio',
+        other: 'Chat, # nuovi messaggi',
+      }),
+    arrived: (name) => `Nuovo messaggio di ${name} nella chat`,
+    offline: 'La chat funzionerà di nuovo appena torna la connessione.',
+    failed: 'Non è stato possibile inviare il messaggio.',
+    refusals: {
+      chat_too_fast: 'Scrivi veloce. Aspetta un momento, poi invia di nuovo.',
+      forbidden:
+        'Solo chi l’ha scritto e il proprietario della lavagna possono eliminare un messaggio.',
+      invalid_chat: 'Un messaggio ha da 1 a 1000 caratteri.',
+    },
   },
   live: {
     button: 'Invia una reazione',

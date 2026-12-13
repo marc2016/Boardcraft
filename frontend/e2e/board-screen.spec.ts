@@ -1574,7 +1574,7 @@ test.describe('board screen with the keyboard', () => {
     await openBoard(page)
 
     const reached: string[] = []
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 24; i++) {
       await page.keyboard.press('Tab')
       const name = await page.evaluate(
         () =>

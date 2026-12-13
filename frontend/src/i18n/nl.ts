@@ -195,6 +195,15 @@ export const messages: Messages = {
         'De video kon niet worden opgeslagen. Probeer het later opnieuw.',
       video_not_received:
         'De video is niet volledig aangekomen. Probeer het opnieuw.',
+      invalid_board_file:
+        'Het bestand is geen geldig bordbestand van Boardcraft.',
+      board_file_too_large: 'Het bestand is te groot om te importeren.',
+      board_file_too_new:
+        'Het bestand komt uit een nieuwere versie van Boardcraft. Werk deze instantie bij om het te importeren.',
+      board_file_not_read:
+        'Het bestand kon niet worden gelezen. Probeer het later opnieuw.',
+      miro_backup_file:
+        'Miro versleutelt zijn back-upbestanden (.rtb), daarom kunnen ze niet worden geïmporteerd. Importeer het bord in plaats daarvan via de link met ‘Importeren uit Miro’.',
       board_file_video_too_large:
         'Een video in het bestand is groter dan deze instantie toestaat.',
       invalid_video_limit:
@@ -1625,6 +1634,37 @@ export const messages: Messages = {
     jump: 'Ernaartoe',
     dismiss: 'Sluiten',
     you: 'Jij',
+  },
+  chat: {
+    button: 'Chat',
+    close: 'Chat sluiten',
+    title: 'Chat',
+    none: 'Nog geen berichten. Zeg hallo!',
+    you: 'Jij',
+    write: 'Bericht schrijven',
+    placeholder: 'Schrijf een bericht…',
+    send: 'Versturen',
+    hint: 'Enter verstuurt, Shift+Enter maakt een nieuwe regel.',
+    delete: 'Bericht verwijderen',
+    deleteBy: (name) => `Bericht van ${name} verwijderen`,
+    newMessages: 'Nieuwe berichten',
+    older: 'Oudere berichten laden…',
+    log: 'Chatberichten',
+    unread: (count) =>
+      plural('nl', count, {
+        one: 'Chat, # nieuw bericht',
+        other: 'Chat, # nieuwe berichten',
+      }),
+    arrived: (name) => `Nieuw chatbericht van ${name}`,
+    offline: 'De chat werkt weer zodra de verbinding terug is.',
+    failed: 'Het bericht kon niet worden verstuurd.',
+    refusals: {
+      chat_too_fast:
+        'Je schrijft snel. Wacht even en verstuur het dan opnieuw.',
+      forbidden:
+        'Alleen de schrijver en de eigenaar van het bord kunnen een bericht verwijderen.',
+      invalid_chat: 'Een bericht heeft 1 tot 1000 tekens.',
+    },
   },
   live: {
     button: 'Reactie sturen',

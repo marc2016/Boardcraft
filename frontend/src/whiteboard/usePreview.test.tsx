@@ -90,4 +90,57 @@ describe('the preview picture of a board', () => {
     expect(heard).not.toHaveBeenCalled()
     stop()
   })
+
+  describe('of a board that has none yet', () => {
+    const loaded = (
+      role: 'editor' | 'viewer',
+      ...elements: ReturnType<typeof note>[]
+    ) => {
+      const store = new BoardStore()
+      store.setRole(role)
+      return { store, load: () => store.reset(elements, new Set(), new Set()) }
+    }
+
+    it('is made once the board has loaded, without a change', async () => {
+      const { store, load } = loaded('editor', note('n1'))
+      renderHook(() => useBoardPreview(store, 'b-sprint', true, true))
+      act(load)
+
+      await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DELAY))
+
+      expect(uploads()).toHaveLength(1)
+    })
+
+    it('is made when the board is left before that', async () => {
+      const { store, load } = loaded('editor', note('n1'))
+      const { unmount } = renderHook(() =>
+        useBoardPreview(store, 'b-sprint', true, true),
+      )
+      act(load)
+
+      unmount()
+      await act(() => vi.advanceTimersByTimeAsync(0))
+
+      expect(uploads()).toHaveLength(1)
+    })
+
+    it('is not made for an empty board, for a viewer, or when the board has one', async () => {
+      for (const [role, missing, elements] of [
+        ['editor', true, []],
+        ['viewer', true, [note('n1')]],
+        ['editor', false, [note('n1')]],
+      ] as const) {
+        const { store, load } = loaded(role, ...elements)
+        const { unmount } = renderHook(() =>
+          useBoardPreview(store, 'b-sprint', true, missing),
+        )
+        act(load)
+        await act(() => vi.advanceTimersByTimeAsync(PREVIEW_DELAY))
+        unmount()
+        await act(() => vi.advanceTimersByTimeAsync(0))
+      }
+
+      expect(uploads()).toHaveLength(0)
+    })
+  })
 })
