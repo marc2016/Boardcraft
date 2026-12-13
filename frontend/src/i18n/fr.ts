@@ -198,6 +198,14 @@ export const messages: Messages = {
       video_not_stored:
         'La vidéo n’a pas pu être enregistrée. Réessaie plus tard.',
       video_not_received: 'La vidéo n’est pas arrivée en entier. Réessaie.',
+      invalid_board_file:
+        'Ce fichier n’est pas un fichier de tableau Boardcraft valide.',
+      board_file_too_large: 'Le fichier est trop volumineux pour être importé.',
+      board_file_too_new:
+        'Le fichier provient d’une version plus récente de Boardcraft. Mets à jour cette instance pour l’importer.',
+      board_file_not_read: 'Le fichier n’a pas pu être lu. Réessaie plus tard.',
+      miro_backup_file:
+        'Miro chiffre ses fichiers de sauvegarde (.rtb), ils ne peuvent donc pas être importés. Importe plutôt le tableau par son lien avec « Importer depuis Miro ».',
       board_file_video_too_large:
         'Une vidéo du fichier dépasse la taille autorisée par cette instance.',
       invalid_video_limit:

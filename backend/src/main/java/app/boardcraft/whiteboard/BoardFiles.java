@@ -206,6 +206,7 @@ public class BoardFiles {
         Map<UUID, ZipEntry> videos = new HashMap<>();
         long total = 0;
         long videoLimit = this.videoFiles.limit();
+        boolean miroBackup = false;
         var all = zip.entries();
         int count = 0;
         while (all.hasMoreElements()) {
@@ -216,6 +217,10 @@ public class BoardFiles {
             }
             if (entry.isDirectory()) {
                 continue;
+            }
+            if (name.equals("canvas.json") || name.endsWith("/canvas.json")) {
+                // The board of a Miro backup (.rtb), which Miro encrypts.
+                miroBackup = true;
             }
             if (name.matches("videos/[0-9a-f-]{36}")) {
                 // Read later, straight into a temporary file; the size is checked again while copying.
@@ -244,6 +249,11 @@ public class BoardFiles {
             }
         }
         byte[] boardJson = entries.get("board.json");
+        if (boardJson == null && miroBackup) {
+            throw ApiException.badRequest("miro_backup_file",
+                    "Miro encrypts its backup files (.rtb), so they cannot be imported. "
+                            + "Import the board by its link instead.");
+        }
         if (boardJson == null) {
             throw broken();
         }

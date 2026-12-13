@@ -198,6 +198,15 @@ export const messages: Messages = {
       video_uploads_off: 'Esta instancia no acepta archivos de vídeo.',
       video_not_stored: 'No se pudo guardar el vídeo. Inténtalo más tarde.',
       video_not_received: 'El vídeo no llegó completo. Inténtalo de nuevo.',
+      invalid_board_file:
+        'El archivo no es un archivo de tablero de Boardcraft válido.',
+      board_file_too_large: 'El archivo es demasiado grande para importarlo.',
+      board_file_too_new:
+        'El archivo viene de una versión más reciente de Boardcraft. Actualiza esta instancia para importarlo.',
+      board_file_not_read:
+        'No se pudo leer el archivo. Inténtalo de nuevo más tarde.',
+      miro_backup_file:
+        'Miro cifra sus archivos de copia de seguridad (.rtb), así que no se pueden importar. Importa el tablero con su enlace mediante «Importar desde Miro».',
       board_file_video_too_large:
         'Un vídeo del archivo es más grande de lo que permite esta instancia.',
       invalid_video_limit:

@@ -192,6 +192,15 @@ export const messages: Messages = {
       video_uploads_off: 'Ta instancja nie przyjmuje plików wideo.',
       video_not_stored: 'Nie udało się zapisać filmu. Spróbuj później.',
       video_not_received: 'Film nie dotarł w całości. Spróbuj ponownie.',
+      invalid_board_file:
+        'Ten plik nie jest prawidłowym plikiem tablicy Boardcraft.',
+      board_file_too_large: 'Plik jest za duży, aby go zaimportować.',
+      board_file_too_new:
+        'Plik pochodzi z nowszej wersji Boardcraft. Zaktualizuj tę instancję, aby go zaimportować.',
+      board_file_not_read:
+        'Nie udało się odczytać pliku. Spróbuj ponownie później.',
+      miro_backup_file:
+        'Miro szyfruje swoje pliki kopii zapasowych (.rtb), więc nie da się ich zaimportować. Zamiast tego zaimportuj tablicę przez jej link opcją „Importuj z Miro”.',
       board_file_video_too_large:
         'Film w pliku jest większy, niż pozwala ta instancja.',
       invalid_video_limit: 'Największy plik wideo musi mieć od 0 do 2000 MB.',
