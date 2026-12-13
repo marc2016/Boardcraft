@@ -84,6 +84,30 @@ class OwnAccountDeletionTests extends IntegrationTest {
     }
 
     @Test
+    void coOwnedBoardsStayWithTheOtherOwners() {
+        signedIn("admin@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String together = createBoard(grace, "Together");
+        String trashed = createBoard(grace, "Trashed together");
+        for (String board : List.of(together, trashed)) {
+            grace.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "viewer"));
+            grace.put("/api/boards/" + board + "/owner", Map.of("accountId", idOf("bob@example.com")));
+        }
+        grace.delete("/api/boards/" + trashed);
+
+        Browser.Response preview = grace.get("/api/account/deletion");
+        assertThat(preview.<Integer>read("$.handedOver")).isEqualTo(2);
+        assertThat(preview.<Integer>read("$.deleted")).isZero();
+
+        assertThat(grace.post("/api/account/delete", Map.of("email", "grace@example.com")).status()).isEqualTo(204);
+
+        assertThat(bob.get("/api/boards/" + together).<List<String>>read("$.members[*].role"))
+            .containsExactly("owner");
+        assertThat(bob.get("/api/boards/trash").<List<String>>read("$[*].id")).containsExactly(trashed);
+    }
+
+    @Test
     void theLastAdministratorCannotLeave() {
         Browser admin = signedIn("admin@example.com");
         signedIn("grace@example.com");

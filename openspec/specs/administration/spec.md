@@ -89,7 +89,7 @@ An administrator SHALL be able to make another account an administrator and to t
 - **THEN** that account's requests to the administration API are refused with status 403
 
 ### Requirement: Deleting an account
-An administrator SHALL be able to delete another account. The account, its ways to sign in, its sessions, its folders and its memberships SHALL be removed. When the account owns boards, the administrator SHALL choose whether to become the owner of these boards or to delete them for good; without that choice nothing SHALL be deleted. What the person drew on other people's boards SHALL stay.
+An administrator SHALL be able to delete another account. The account, its ways to sign in, its sessions, its folders and its memberships SHALL be removed. When the account owns boards alone, the administrator SHALL choose whether to become the owner of these boards or to delete them for good; without that choice nothing SHALL be deleted. What the person drew on other people's boards SHALL stay.
 
 #### Scenario: Account without boards
 - **WHEN** an administrator deletes an account that owns no board
@@ -394,3 +394,10 @@ An administrator SHALL be able to set the largest video file that editors may up
 #### Scenario: Videos switched off
 - **WHEN** an administrator switches videos off
 - **THEN** neither links nor uploads are offered, whatever the largest video file is
+
+### Requirement: Co-owned boards of a deleted account
+When an administrator deletes an account, each board the account owns together with another owner SHALL stay with the other owners, whichever choice was made for the boards the account owns alone. Such boards SHALL NOT count as boards the account owns alone.
+
+#### Scenario: Co-owned board
+- **WHEN** an administrator deletes an account that owns a board together with another owner, and chooses to delete its boards
+- **THEN** that board still exists, and the other owner is its only owner

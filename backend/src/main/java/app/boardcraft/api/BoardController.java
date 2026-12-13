@@ -277,14 +277,14 @@ class BoardController {
         this.members.remove(id, principal.id(), memberId);
     }
 
-    /** Makes another member the owner. The answer is the board as the caller, now an editor, sees it. */
+    /** Makes another member an owner as well; the caller stays owner. The answer is the board as the caller sees it. */
     @PutMapping("/{id}/owner")
-    BoardDetails transfer(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+    BoardDetails makeOwner(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
             @RequestBody OwnerRequest body) {
         if (body.accountId() == null) {
-            throw ApiException.badRequest("invalid_account", "Say which member becomes the owner.");
+            throw ApiException.badRequest("invalid_account", "Say which member becomes an owner.");
         }
-        this.members.transfer(id, principal.id(), body.accountId());
+        this.members.makeOwner(id, principal.id(), body.accountId());
         return details(principal, id);
     }
 
