@@ -411,6 +411,12 @@ export function SelectionBar() {
         />
       )}
       <IconButton
+        icon={mdiBullseyeArrow}
+        name={t.highlight.menu}
+        shortcut="Shift+P"
+        onClick={() => store.highlight(store.selection)}
+      />
+      <IconButton
         icon={locked ? mdiLockOpenVariant : mdiLock}
         name={locked ? t.board.menu.unlock : t.board.menu.lock}
         onClick={() => lockSelection(store, !locked)}
