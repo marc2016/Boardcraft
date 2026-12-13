@@ -1,5 +1,7 @@
 package app.boardcraft.accounts;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
@@ -29,6 +31,24 @@ public class AccountSessions {
             .params(sessionId, accountId.toString())
             .query(Boolean.class)
             .single();
+    }
+
+    /** How many sessions that have not expired each account has; accounts without any are missing. */
+    public Map<UUID, Integer> counts() {
+        Map<UUID, Integer> counts = new HashMap<>();
+        this.jdbc.sql("""
+                SELECT principal_name, count(*) FROM spring_session
+                WHERE principal_name IS NOT NULL AND expiry_time > ?
+                GROUP BY principal_name
+                """).param(System.currentTimeMillis()).query((rs) -> {
+            try {
+                counts.put(UUID.fromString(rs.getString(1)), rs.getInt(2));
+            }
+            catch (IllegalArgumentException ex) {
+                // A principal that is no account id: not counted.
+            }
+        });
+        return counts;
     }
 
     public void endAll(UUID accountId) {

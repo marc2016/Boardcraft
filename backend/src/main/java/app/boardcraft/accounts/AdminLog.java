@@ -24,7 +24,7 @@ public class AdminLog {
     public enum Action {
 
         DISABLED("disabled"), ENABLED("enabled"), MADE_ADMIN("made_admin"), REMOVED_ADMIN("removed_admin"),
-        RESET_LINK("reset_link"), DELETED("deleted"), SETTINGS("settings");
+        RESET_LINK("reset_link"), DELETED("deleted"), SETTINGS("settings"), SIGNED_OUT("signed_out");
 
         private final String key;
 
