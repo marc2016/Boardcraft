@@ -202,9 +202,9 @@ const shots = [
     file: `${website}video-mind-map.webm`,
     viewport: video,
     path: '/b/b-offer',
-    record: async (page) => {
-      await page.keyboard.press('m')
-      await page.mouse.click(480, 330)
+    record: async (page, live, hand) => {
+      await hand.clickOn(page.getByRole('button', { name: 'Mind map' }))
+      await hand.click(480, 330)
       await page.keyboard.type('Launch 2027', { delay: 70 })
       await page.keyboard.press('Tab')
       await page.keyboard.type('Product', { delay: 70 })
@@ -213,7 +213,7 @@ const shots = [
       await page.keyboard.press('Enter')
       await page.keyboard.type('Templates', { delay: 70 })
       await page.keyboard.press('Escape')
-      await page.getByText('Launch 2027', { exact: true }).click()
+      await hand.clickOn(page.getByText('Launch 2027', { exact: true }))
       await page.keyboard.press('Tab')
       await page.keyboard.type('Marketing', { delay: 70 })
       await page.keyboard.press('Enter')
@@ -221,7 +221,7 @@ const shots = [
       await page.keyboard.press('Enter')
       await page.keyboard.type('Budget', { delay: 70 })
       await page.keyboard.press('Escape')
-      await page.mouse.click(60, 560)
+      await hand.click(140, 520)
       await page.waitForTimeout(1500)
     },
   },
@@ -230,28 +230,20 @@ const shots = [
     viewport: video,
     path: '/b/b-retro',
     people: true,
-    record: async (page, live) => {
+    pointer: { x: 840, y: 470 },
+    record: async (page, live, hand) => {
       // Grace walks over to the empty column and writes a note; Alan likes it.
-      const path = [
-        [700, 120],
-        [600, 180],
-        [520, 260],
-        [470, 330],
-        [440, 380],
-      ]
-      for (const [x, y] of path) {
-        for (let step = 0; step < 8; step++) {
-          live.cursorOf('c2', x, y, step / 8)
-          await page.waitForTimeout(40)
-        }
-      }
-      live.add('c2', {
-        id: 'e-live',
-        type: 'note',
-        z: 100,
-        version: 1,
-        data: { x: 460, y: 392, w: 176, h: 176, color: 'blue', text: '' },
-      })
+      await live.glide('c2', 470, 330, 1100)
+      await live.glide('c2', 440, 380, 400)
+      const note = (text) =>
+        live.add('c2', {
+          id: 'e-live',
+          type: 'note',
+          z: 100,
+          version: 1,
+          data: { x: 460, y: 392, w: 176, h: 176, color: 'blue', text },
+        })
+      note('')
       for (const text of [
         'R',
         'Re',
@@ -264,29 +256,21 @@ const shots = [
         'Release on time',
       ]) {
         await page.waitForTimeout(140)
-        live.add('c2', {
-          id: 'e-live',
-          type: 'note',
-          z: 100,
-          version: 1,
-          data: { x: 460, y: 392, w: 176, h: 176, color: 'blue', text },
-        })
+        note(text)
       }
-      await page.waitForTimeout(500)
-      for (let step = 0; step < 16; step++) {
-        live.cursorOf('c3', 520 + step * 2, 470 + step, 1)
-        await page.waitForTimeout(40)
-      }
+      await live.glide('c2', 640, 300, 700)
+      await live.glide('c3', 540, 490, 900)
       live.react('e-live', 'heart', [{ accountId: 'a3', name: 'Alan Turing' }])
       await page.waitForTimeout(900)
       // Live reactions rise on every screen; Ada answers with applause.
       live.say({ type: 'live', by: 'c2', emoji: '🎉' })
       await page.waitForTimeout(300)
       live.say({ type: 'live', by: 'c3', emoji: '👍' })
-      await page.getByRole('button', { name: 'Send a reaction' }).click()
-      await page.getByRole('button', { name: 'Applause' }).click()
+      await hand.clickOn(page.getByRole('button', { name: 'Send a reaction' }))
+      const applause = page.getByRole('button', { name: 'Applause' })
+      await hand.clickOn(applause)
       await page.waitForTimeout(250)
-      await page.getByRole('button', { name: 'Applause' }).click()
+      await hand.clickOn(applause)
       await page.waitForTimeout(2500)
     },
   },
@@ -295,16 +279,13 @@ const shots = [
     viewport: video,
     path: '/b/b-offer',
     scene: padScene,
-    record: async (page) => {
+    record: async (page, live, hand) => {
       const pad = await page
         .locator(`[data-element="${padScene.marks.pad}"]`)
         .boundingBox()
       const sheet = { x: pad.x + pad.width / 2, y: pad.y + pad.height / 2 }
       const tear = async (to, text) => {
-        await page.mouse.move(sheet.x, sheet.y)
-        await page.mouse.down()
-        await page.mouse.move(to.x, to.y, { steps: 20 })
-        await page.mouse.up()
+        await hand.drag(sheet, to)
         await page.keyboard.type(text, { delay: 60 })
         await page.keyboard.press('Escape')
         await page.waitForTimeout(300)
@@ -313,7 +294,7 @@ const shots = [
       await tear({ x: sheet.x + 470, y: sheet.y - 60 }, 'Order pizza')
       // Torn onto a note, the new note goes onto its stack.
       await tear({ x: sheet.x + 470, y: sheet.y - 60 }, 'Vegan pizza too')
-      await page.mouse.click(60, 560)
+      await hand.click(140, 520)
       await page.waitForTimeout(1500)
     },
   },
@@ -322,19 +303,146 @@ const shots = [
     viewport: video,
     path: '/b/b-sprint',
     history: true,
-    record: async (page) => {
-      await page.getByRole('button', { name: /, board menu$/ }).click()
-      await page.getByRole('menuitem', { name: 'History' }).click()
+    record: async (page, live, hand) => {
+      await hand.clickOn(page.getByRole('button', { name: /, board menu$/ }))
+      await hand.clickOn(page.getByRole('menuitem', { name: 'History' }))
       const machine = page.getByRole('group', { name: 'Time machine' })
       await machine.waitFor()
       await machine.getByRole('slider', { name: 'Step' }).focus()
       await page.keyboard.press('Home')
       await page.waitForTimeout(600)
-      await machine.getByRole('button', { name: 'Play' }).click()
+      await hand.clickOn(machine.getByRole('button', { name: 'Play' }))
       await page
         .getByTestId('history-step')
         .getByText(`Step ${timeLapse.steps.length} of`)
         .waitFor({ timeout: 30000 })
+      await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-chat.webm`,
+    viewport: video,
+    path: '/b/b-retro',
+    people: true,
+    pointer: { x: 700, y: 420 },
+    record: async (page, live, hand) => {
+      // Grace writes while the chat is closed: the button counts the new message.
+      await page.waitForTimeout(500)
+      live.chat(grace, 'Shall we vote on the actions now?')
+      await page.waitForTimeout(1200)
+      await hand.clickOn(page.getByRole('button', { name: /^Chat, 1 new/ }))
+      const field = page.getByPlaceholder('Write a message…')
+      await field.waitFor()
+      await page.waitForTimeout(500)
+      await hand.clickOn(field)
+      await page.keyboard.type('Yes, three dots each', { delay: 60 })
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(900)
+      live.chat(alan, 'Starting a timer for five minutes ⏱️')
+      await page.waitForTimeout(900)
+      live.chat(sam, 'Can guests vote too?')
+      await page.waitForTimeout(800)
+      await page.keyboard.type('Of course, Sam 🙂', { delay: 60 })
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(2000)
+    },
+  },
+  {
+    file: `${website}video-table.webm`,
+    viewport: video,
+    path: '/b/b-offer',
+    scene: tableScene,
+    pointer: { x: 700, y: 520 },
+    record: async (page, live, hand) => {
+      const move = async (text, column, x) => {
+        const note = await centreOfNote(page, text)
+        const target = await hand.centreOf(
+          page.getByText(column, { exact: true }),
+        )
+        await hand.drag(
+          note,
+          { x: target.x + x, y: note.y + 30 },
+          {
+            x: target.x + x,
+            y: note.y,
+            ms: 300,
+          },
+        )
+        await page.waitForTimeout(600)
+      }
+      await move('Invite the press', 'Done', 40)
+      await move('Write the agenda', 'Doing', 140)
+      await move('Order name tags', 'Doing', 40)
+      await hand.click(880, 560)
+      await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-draw.webm`,
+    viewport: video,
+    path: '/b/b-offer',
+    scene: { elements: [] },
+    pointer: { x: 700, y: 420 },
+    record: async (page, live, hand) => {
+      const tool = (name) =>
+        hand.clickOn(page.getByRole('button', { name, exact: true }))
+      await tool('Shape')
+      await hand.drag({ x: 180, y: 220 }, { x: 340, y: 320 })
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('Idea', { delay: 70 })
+      await page.keyboard.press('Escape')
+      await tool('Shape')
+      await hand.drag({ x: 560, y: 220 }, { x: 720, y: 320 })
+      await page.keyboard.press('Enter')
+      await page.keyboard.type('Prototype', { delay: 70 })
+      await page.keyboard.press('Escape')
+      await tool('Arrow')
+      await hand.drag({ x: 300, y: 270 }, { x: 610, y: 270 })
+      await page.keyboard.press('Escape')
+      await tool('Pen')
+      const loop = []
+      for (let step = 0; step <= 40; step++) {
+        const angle = -Math.PI / 2 + (step / 40) * Math.PI * 2.15
+        loop.push({
+          x: 640 + Math.cos(angle) * 120,
+          y: 270 + Math.sin(angle) * 85,
+          ms: 30,
+        })
+      }
+      await hand.drag(loop[0], ...loop.slice(1))
+      await tool('Select')
+      // Arrows stay connected when a shape moves.
+      await hand.drag({ x: 230, y: 300 }, { x: 260, y: 450, ms: 900 })
+      await hand.click(880, 540)
+      await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-emoji-search.webm`,
+    viewport: video,
+    path: '/b/b-offer',
+    scene: { elements: [] },
+    language: 'de',
+    pointer: { x: 700, y: 420 },
+    record: async (page, live, hand) => {
+      // German words find emoji: Herz the hearts, Rakete the rocket.
+      const search = page.getByRole('combobox').first()
+      const place = async (word, x, y) => {
+        await hand.clickOn(
+          page.getByRole('button', { name: 'Emoji und Symbole', exact: true }),
+        )
+        await hand.clickOn(search)
+        await page.keyboard.press('ControlOrMeta+a')
+        await page.keyboard.type(word, { delay: 120 })
+        await page.waitForTimeout(700)
+        await hand.clickOn(
+          page.getByRole('listbox').getByRole('option').first(),
+        )
+        await hand.click(x, y)
+        await page.waitForTimeout(500)
+      }
+      await place('herz', 700, 230)
+      await place('rakete', 820, 420)
       await page.waitForTimeout(1500)
     },
   },
@@ -444,6 +552,8 @@ const alan = {
   id: '0b6f8a0e-0000-4000-8000-000000000003',
   name: 'Alan Turing',
 }
+const sam = { id: 'guest-sam', name: 'Sam', guest: true }
+
 const detailsOf = (found) => ({
   ...found,
   lastOpenedAt: '2026-12-11T08:30:00Z',
@@ -587,16 +697,32 @@ async function mock(page, shot = {}, live = {}) {
     const say = (message) => socket.send(JSON.stringify(message))
     // What a video makes the others do on the board.
     const at = new Map()
-    live.cursorOf = (id, x, y, part) => {
+    // Another person's pointer glides there, eased, a frame at a time.
+    live.glide = async (id, x, y, ms) => {
       const from = at.get(id) ?? { x, y }
-      const point = {
-        x: from.x + (x - from.x) * part,
-        y: from.y + (y - from.y) * part,
+      for (const point of glidePath(from, { x, y }, ms)) {
+        say({ type: 'cursor', id, ...point })
+        await new Promise((done) => setTimeout(done, FRAME))
       }
-      if (part >= 1) at.set(id, point)
-      say({ type: 'cursor', id, ...point })
+      at.set(id, { x, y })
     }
     live.say = say
+    // The chat of the board: what is written there, and by whom.
+    const chat = []
+    const written = (by, text) => {
+      const message = {
+        id: `m-${chat.length + 1}`,
+        writer: by.id,
+        name: by.name,
+        guest: by.guest === true,
+        text,
+        at: Date.now(),
+      }
+      chat.push(message)
+      return message
+    }
+    live.chat = (by, text) =>
+      say({ type: 'chat', by: by.id, messages: [written(by, text)] })
     live.add = (by, added) => say({ type: 'elements', by, elements: [added] })
     live.react = (element, emoji, people) =>
       say({
@@ -638,11 +764,113 @@ async function mock(page, shot = {}, live = {}) {
             version: 2,
           })),
         })
+      } else if (message.type === 'chat') {
+        say({
+          type: 'chat',
+          by: 'c1',
+          seq: message.seq,
+          messages: [written(account, message.text)],
+        })
+      } else if (message.type === 'chat_more') {
+        say({
+          type: 'chat_page',
+          seq: message.seq,
+          before: message.before,
+          more: false,
+          messages: message.before === null ? chat : [],
+        })
       } else if (message.type === 'ping') {
         say({ type: 'pong' })
       }
     })
   })
+}
+
+/** The middle of the sticky note with this text, on the screen. */
+async function centreOfNote(page, text) {
+  const boxes = await page
+    .locator('[data-element]')
+    // A wrapped note shows its words on lines of their own.
+    .filter({ hasText: new RegExp(text.split(' ').join('\\s*')) })
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getBoundingClientRect().toJSON()),
+    )
+  const box = boxes.sort((a, b) => a.width * a.height - b.width * b.height)[0]
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** How long a step of a gliding pointer is, in ms: one frame of the video. */
+const FRAME = 16
+
+/** Ease in and out, so that a pointer starts and stops softly. */
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2)
+
+/**
+ * The points a pointer passes from one place to another, one per frame. Without a
+ * time given it takes longer the further it goes, as a hand would.
+ */
+function glidePath(from, to, ms) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y)
+  const duration = ms ?? Math.min(900, 220 + distance * 0.8)
+  const steps = Math.max(1, Math.round(duration / FRAME))
+  return Array.from({ length: steps }, (_, index) => {
+    const part = ease((index + 1) / steps)
+    return {
+      x: from.x + (to.x - from.x) * part,
+      y: from.y + (to.y - from.y) * part,
+    }
+  })
+}
+
+/**
+ * The mouse of a video. Playwright's own moves jump: a click goes straight to
+ * its spot and `steps` are sent all within one frame. This one remembers where
+ * the pointer is and glides from there, a frame at a time, before every click
+ * and while dragging, so the drawn pointer never teleports.
+ */
+function handOf(page, start) {
+  let at = start
+  const glide = async (x, y, ms) => {
+    for (const point of glidePath(at, { x, y }, ms)) {
+      await page.mouse.move(point.x, point.y)
+      await page.waitForTimeout(FRAME)
+    }
+    at = { x, y }
+  }
+  const centreOf = async (locator) => {
+    await locator.waitFor()
+    const box = await locator.boundingBox()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const hand = {
+    /** Puts the pointer there before the video starts. */
+    place: async () => page.mouse.move(at.x, at.y),
+    glide,
+    click: async (x, y) => {
+      await glide(x, y)
+      await page.waitForTimeout(120)
+      await page.mouse.down()
+      await page.waitForTimeout(60)
+      await page.mouse.up()
+    },
+    clickOn: async (locator) => {
+      const { x, y } = await centreOf(locator)
+      await hand.click(x, y)
+    },
+    centreOf,
+    /** Presses at `from`, moves along the points through `to`, and lets go. */
+    drag: async (from, ...to) => {
+      await glide(from.x, from.y)
+      await page.waitForTimeout(100)
+      await page.mouse.down()
+      for (const point of to) {
+        await glide(point.x, point.y, point.ms)
+      }
+      await page.waitForTimeout(100)
+      await page.mouse.up()
+    },
+  }
+  return hand
 }
 
 /**
@@ -826,7 +1054,9 @@ try {
     if (shot.act) {
       await shot.act(page)
     }
+    const hand = handOf(page, shot.pointer ?? { x: 620, y: 470 })
     if (shot.record) {
+      await hand.place()
       await rm(shot.file, { force: true })
       await page.screencast.start({
         path: shot.file,
@@ -834,7 +1064,7 @@ try {
         quality: 90,
       })
       await page.waitForTimeout(400)
-      await shot.record(page, live)
+      await shot.record(page, live, hand)
       await page.screencast.stop()
     } else {
       await page.screenshot({ path: shot.file })
