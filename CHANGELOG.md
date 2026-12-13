@@ -72,8 +72,6 @@ Boardcraft in eight languages.
   the server, so that accounts with thousands of boards open quickly. Folder tiles
   count their boards on the server. `GET /api/boards?view=…` answers a page,
   `GET /api/folders` the folders; `GET /api/boards` without `view` is unchanged.
-- Import boards from Miro, with the colours and sizes of their items and a preview
-  picture; Miro backup files are refused with a clear message.
 - A dark colour scheme, and the pages beside the board lie on one pane.
 - A profile picture, cropped when it is chosen, and deleting one's own account.
 
