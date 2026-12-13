@@ -13,6 +13,7 @@
  * wins there. A deletion always counts.
  */
 
+import { currentMessages, translated } from '@/i18n'
 import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
@@ -216,10 +217,9 @@ export interface VideoCommand {
   at: number
 }
 
-const TIMER_REFUSALS: Record<string, string> = {
-  timer_exists: 'A timer is already running.',
-  forbidden: 'Only editors can control the timer.',
-}
+const TIMER_REFUSALS: Record<string, string> = translated(
+  (texts) => texts.board.announce.timerRefusals,
+)
 
 /** Closing codes with which the server says why. */
 const GONE = 4404
@@ -361,9 +361,7 @@ export class BoardSync implements ChangeListener {
    */
   timer(command: TimerCommand) {
     if (!this.ready || this.socket === null) {
-      this.store.setTimerNotice(
-        'The timer can be controlled again when the board is connected.',
-      )
+      this.store.setTimerNotice(currentMessages().board.announce.timerOffline)
       return
     }
     const seq = ++this.seq
@@ -377,9 +375,7 @@ export class BoardSync implements ChangeListener {
    */
   elementTimer(command: ElementTimerCommand) {
     if (!this.ready || this.socket === null) {
-      this.store.setTimerNotice(
-        'Timers can be controlled again when the board is connected.',
-      )
+      this.store.setTimerNotice(currentMessages().board.announce.timersOffline)
       return
     }
     const seq = ++this.seq
@@ -393,9 +389,7 @@ export class BoardSync implements ChangeListener {
    */
   video(command: VideoCommand) {
     if (!this.ready || this.socket === null) {
-      this.store.setTimerNotice(
-        'Videos can be controlled again when the board is connected.',
-      )
+      this.store.setTimerNotice(currentMessages().board.announce.videosOffline)
       return
     }
     const seq = ++this.seq
@@ -417,9 +411,7 @@ export class BoardSync implements ChangeListener {
    */
   inbox(element: string, open: InboxDuration | false) {
     if (!this.ready || this.socket === null) {
-      this.store.announce(
-        'The inbox can be opened again when the board is connected.',
-      )
+      this.store.announce(currentMessages().board.announce.inboxOffline)
       return
     }
     const seq = ++this.seq
@@ -439,9 +431,7 @@ export class BoardSync implements ChangeListener {
 
   private sendComment(command: object): boolean {
     if (!this.ready || this.socket === null) {
-      this.store.announce(
-        'Comments can be written and deleted when the board is connected.',
-      )
+      this.store.announce(currentMessages().board.announce.commentsOffline)
       return false
     }
     // What waits for its turn goes first, so that a comment never overtakes its element.
@@ -1075,7 +1065,8 @@ export class BoardSync implements ChangeListener {
         ) {
           // Not a change of the board: what is current comes with the next message.
           store.setTimerNotice(
-            TIMER_REFUSALS[message.code] ?? 'The timer could not be changed.',
+            TIMER_REFUSALS[message.code] ??
+              currentMessages().board.announce.timerFailed,
           )
           break
         }
@@ -1084,7 +1075,7 @@ export class BoardSync implements ChangeListener {
           this.videoCommands.delete(message.seq)
         ) {
           // Not a change of the board either: the video stays as the server last said.
-          store.setTimerNotice('The video could not be controlled.')
+          store.setTimerNotice(currentMessages().board.announce.videoFailed)
           break
         }
         if (
@@ -1092,7 +1083,8 @@ export class BoardSync implements ChangeListener {
           this.commentCommands.delete(message.seq)
         ) {
           store.announce(
-            COMMENT_REFUSALS[message.code] ?? 'The comment could not be saved.',
+            COMMENT_REFUSALS[message.code] ??
+              currentMessages().board.announce.commentFailed,
           )
           break
         }
@@ -1100,7 +1092,7 @@ export class BoardSync implements ChangeListener {
           message.seq !== undefined &&
           this.inboxCommands.delete(message.seq)
         ) {
-          store.announce('The inbox could not be opened or closed.')
+          store.announce(currentMessages().board.announce.inboxFailed)
           break
         }
         // The server did not take a change. Forget it and take the board as the server has it.

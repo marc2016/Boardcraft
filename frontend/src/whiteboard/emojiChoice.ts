@@ -1,3 +1,5 @@
+import { translated } from '@/i18n'
+
 /**
  * What the picker of emoji and icons remembers on the device besides the
  * icons: the tab shown last, the skin tone of the next emoji, and the emoji
@@ -9,14 +11,9 @@ export type SkinTone = 0 | 1 | 2 | 3 | 4 | 5
 
 export const SKIN_TONES: readonly SkinTone[] = [0, 1, 2, 3, 4, 5]
 
-export const SKIN_TONE_NAMES: Record<SkinTone, string> = {
-  0: 'No skin tone',
-  1: 'Light skin tone',
-  2: 'Medium-light skin tone',
-  3: 'Medium skin tone',
-  4: 'Medium-dark skin tone',
-  5: 'Dark skin tone',
-}
+export const SKIN_TONE_NAMES: Record<SkinTone, string> = translated(
+  (texts) => texts.board.picker.skinTones,
+)
 
 /** The tab of the picker. */
 export type PickerTab = 'emoji' | 'icon'

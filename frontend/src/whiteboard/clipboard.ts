@@ -4,6 +4,7 @@
  * their own; other apps get their texts as plain text.
  */
 
+import { currentMessages } from '@/i18n'
 import { copyBoardImages } from '@/lib/api'
 
 import { deleteSelection } from './actions'
@@ -199,11 +200,7 @@ function place(store: BoardStore, copies: readonly BoardElement[]) {
     )
   })
   store.select(copies.map((copy) => copy.id))
-  store.announce(
-    copies.length === 1
-      ? 'Pasted 1 element.'
-      : `Pasted ${copies.length} elements.`,
-  )
+  store.announce(currentMessages().board.announce.pasted(copies.length))
 }
 
 /**
@@ -245,14 +242,12 @@ export async function pasteElements(
     images,
   )
   if (copies.length === 0) {
-    store.announce('The images could not be pasted onto this board.')
+    store.announce(currentMessages().board.announce.imagesNotPasted)
     return
   }
   place(store, copies)
   if (copies.length < copied.elements.length) {
-    store.announce(
-      'Pasted without the images, which could not be copied onto this board.',
-    )
+    store.announce(currentMessages().board.announce.pastedWithoutImages)
   }
 }
 

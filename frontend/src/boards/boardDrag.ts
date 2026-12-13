@@ -4,6 +4,7 @@
  * apps the tile is still a link.
  */
 
+import { currentMessages } from '@/i18n'
 import { useState, type DragEvent } from 'react'
 
 import { fileBoard, type Board, type Folder } from '@/lib/api'
@@ -152,7 +153,7 @@ export function useBoardDrop(
       void fileBoard(board.id, folderId).then(
         () => {
           announce(
-            `Moved “${board.name}” to ${target === null ? 'All boards' : `“${target.name}”`}.`,
+            currentMessages().boards.moved(board.name, target?.name ?? null),
           )
           window.dispatchEvent(new Event(BOARDS_CHANGED))
         },

@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { mdiCarArrowLeft, mdiCarArrowRight } from '@mdi/js'
 import { useEffect, useRef, useState } from 'react'
 
@@ -65,6 +66,7 @@ export function ParkingLots() {
 }
 
 function Lot({ lot }: { lot: ParkingElement }) {
+  const t = useT()
   const { store } = useBoard()
   const people = parkedView(store, lot.id)
   const capacity = parkedCapacity(lot)
@@ -89,7 +91,9 @@ function Lot({ lot }: { lot: ParkingElement }) {
         </span>
       </div>
       <ul
-        aria-label={`Parked in ${lot.data.label || 'parking lot'}`}
+        aria-label={t.board.parking.parkedIn(
+          lot.data.label || t.board.parking.lot,
+        )}
         className="flex min-h-0 flex-1 flex-wrap content-start gap-1.5 overflow-hidden"
         style={{ padding: BAY_PADDING }}
       >
@@ -98,7 +102,7 @@ function Lot({ lot }: { lot: ParkingElement }) {
             data-slot="parking-empty"
             className="flex h-full w-full items-center justify-center text-xs text-gray-500 select-none"
           >
-            Nobody parked yet
+            {t.board.parking.nobody}
           </li>
         )}
         {shown.map((person) => (
@@ -124,7 +128,7 @@ function Lot({ lot }: { lot: ParkingElement }) {
           onClick={() => toggleParking(store, lot.id)}
         >
           <Icon path={parked ? mdiCarArrowLeft : mdiCarArrowRight} />
-          {parked ? 'Unpark me' : 'Park me'}
+          {parked ? t.board.parking.unparkMe : t.board.parking.parkMe}
         </Button>
       )}
     </div>
@@ -139,12 +143,13 @@ const shield = {
 }
 
 function ParkedCursor({ lot, person }: { lot: string; person: ParkedView }) {
+  const t = useT()
   const { store } = useBoard()
   const color =
     person.present !== undefined
       ? PERSON_COLORS[person.present.color % PERSON_COLORS.length]
       : AWAY_COLOR
-  const name = person.mine ? 'You' : person.name
+  const name = person.mine ? t.board.you : person.name
   const body = (
     <>
       <svg
@@ -176,8 +181,8 @@ function ParkedCursor({ lot, person }: { lot: string; person: ParkedView }) {
         type="button"
         data-slot="parked"
         data-person={person.name}
-        aria-label="You, parked: unpark"
-        title="Unpark me"
+        aria-label={t.board.parking.youUnpark}
+        title={t.board.parking.unparkMe}
         className={cn(
           className,
           'pointer-events-auto ring-[1.5px] outline-none ring-inset hover:bg-gray-50 focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -200,18 +205,21 @@ function ParkedCursor({ lot, person }: { lot: string; person: ParkedView }) {
       style={style}
     >
       {body}
-      {person.present === undefined && <span className="sr-only">(away)</span>}
+      {person.present === undefined && (
+        <span className="sr-only">{t.board.parking.away}</span>
+      )}
     </span>
   )
 }
 
 /** "+K" for the people who do not fit; their names show on hover, focus, a click or a long press. */
 function More({ people }: { people: readonly ParkedView[] }) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   const names = people
-    .map((person) => (person.mine ? 'You' : person.name))
+    .map((person) => (person.mine ? t.board.you : person.name))
     .join(', ')
   return (
     <span className="relative">

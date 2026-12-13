@@ -3,6 +3,8 @@
  * elements are read and what each of them is called.
  */
 
+import { currentMessages } from '@/i18n'
+
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
 import { countBelow, isFolded, type Forest } from './mindmap'
@@ -68,7 +70,9 @@ export function describeElement(
   forest?: Forest,
 ): string {
   const described = describeUnlocked(element, scene, inked, forest)
-  return isLocked(element) ? `${described}, locked` : described
+  return isLocked(element)
+    ? currentMessages().board.reading.locked(described)
+    : described
 }
 
 function describeUnlocked(
@@ -85,7 +89,9 @@ function describeUnlocked(
   }
   if (element.type === 'note' && inked.has(element.id)) {
     return withText(
-      `${COLOR_NAMES[element.data.color]} sticky note with drawing`,
+      currentMessages().board.reading.noteWithDrawing(
+        COLOR_NAMES[element.data.color],
+      ),
       element.data.text,
       Infinity,
     )
@@ -94,73 +100,85 @@ function describeUnlocked(
 }
 
 function name(element: BoardElement, longest: number): string {
+  const words = currentMessages().board.reading
   switch (element.type) {
     case 'note':
       return withText(
-        `${COLOR_NAMES[element.data.color]} sticky note`,
+        words.note(COLOR_NAMES[element.data.color]),
         element.data.text,
         longest,
       )
     case 'shape':
       return withText(
-        `${COLOR_NAMES[element.data.color]} ${SHAPE_NAMES[element.data.shape].toLowerCase()}`,
+        words.shape(
+          COLOR_NAMES[element.data.color],
+          SHAPE_NAMES[element.data.shape],
+        ),
         element.data.text,
         longest,
       )
     case 'text':
-      return withText('Text', element.data.text, longest)
+      return withText(words.text, element.data.text, longest)
     case 'pen':
-      return `${COLOR_NAMES[element.data.color]} drawing`
+      return words.drawing(COLOR_NAMES[element.data.color])
     case 'line':
       return withText(
-        element.data.startHead || element.data.endHead ? 'Arrow' : 'Line',
+        element.data.startHead || element.data.endHead
+          ? words.arrow
+          : words.line,
         element.data.label ?? '',
         longest,
       )
     case 'icon':
-      return `${COLOR_NAMES[element.data.color]} icon “${iconLabel(element.data.icon)}”`
+      return words.icon(
+        COLOR_NAMES[element.data.color],
+        iconLabel(element.data.icon),
+      )
     case 'emoji':
-      return `Emoji ${element.data.emoji}`
+      return words.emoji(element.data.emoji)
     case 'image':
-      return withText('Image', element.data.name, longest)
+      return withText(words.image, element.data.name, longest)
     case 'video':
       return withText(
-        `${VIDEO_PROVIDER_NAMES[element.data.provider]} video`,
+        words.video(VIDEO_PROVIDER_NAMES[element.data.provider]),
         element.data.title,
         longest,
       )
     case 'timer':
       return withText(
-        `${COLOR_NAMES[element.data.color]} ${TIMER_MODE_NAMES[element.data.mode].toLowerCase()}`,
+        words.timer(
+          COLOR_NAMES[element.data.color],
+          TIMER_MODE_NAMES[element.data.mode],
+        ),
         element.data.label,
         longest,
       )
     case 'topic':
       return withText(
-        element.data.parent === undefined ? 'Mind map centre' : 'Topic',
+        element.data.parent === undefined ? words.centre : words.topic,
         element.data.text,
         longest,
       )
     case 'parking':
       return withText(
-        `${COLOR_NAMES[element.data.color]} parking lot`,
+        words.parking(COLOR_NAMES[element.data.color]),
         element.data.label,
         longest,
       )
     case 'inbox':
       return withText(
-        `${COLOR_NAMES[element.data.color]} note inbox`,
+        words.inbox(COLOR_NAMES[element.data.color]),
         element.data.label,
         longest,
       )
     case 'pad':
-      return `${COLOR_NAMES[element.data.color]} note pad`
+      return words.pad(COLOR_NAMES[element.data.color])
     case 'table':
       return tableName(element)
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(
-        `${COLOR_NAMES[element.data.color]} to-do list${progress === '' ? '' : `, ${progress} done`}`,
+        words.todo(COLOR_NAMES[element.data.color], progress),
         element.data.title,
         longest,
       )
@@ -170,30 +188,25 @@ function name(element: BoardElement, longest: number): string {
 
 /** A topic with its place in its map: its level, its children and whether it is folded. */
 export function describeTopic(id: string, forest: Forest): string {
+  const words = currentMessages().board.reading
   const node = forest.get(id)
   if (node === undefined) {
-    return 'Topic'
+    return words.topic
   }
   const children = node.children.length
   const parts = [
     withText(
-      node.depth === 0 ? 'Mind map centre' : 'Topic',
+      node.depth === 0 ? words.centre : words.topic,
       node.topic.data.text,
       Infinity,
     ),
   ]
   if (node.depth > 0) {
-    parts.push(`level ${node.depth}`)
+    parts.push(words.level(node.depth))
   }
-  parts.push(
-    children === 0
-      ? 'no children'
-      : children === 1
-        ? '1 child'
-        : `${children} children`,
-  )
+  parts.push(words.children(children))
   if (isFolded(node)) {
-    parts.push(`folded, ${countBelow(forest, id)} hidden`)
+    parts.push(words.folded(countBelow(forest, id)))
   }
   return parts.join(', ')
 }
@@ -210,7 +223,7 @@ function withText(kind: string, text: string, longest: number): string {
   }
   const quoted =
     words.length > longest ? `${words.slice(0, longest - 1).trimEnd()}…` : words
-  return `${kind} “${quoted}”`
+  return currentMessages().board.reading.quoted(kind, quoted)
 }
 
 function describeLine(line: LineElement, scene: Scene): string {
@@ -224,11 +237,9 @@ function describeLine(line: LineElement, scene: Scene): string {
   const [start, end] =
     startHead && !endHead ? [at(to), at(from)] : [at(from), at(to)]
   if (startHead && endHead && start !== null && end !== null) {
-    return `${kind} between ${start} and ${end}`
+    return currentMessages().board.reading.between(kind, start, end)
   }
-  return [kind, start && `from ${start}`, end && `to ${end}`]
-    .filter(Boolean)
-    .join(' ')
+  return currentMessages().board.reading.fromTo(kind, start, end)
 }
 
 /** What is said when the selection changes. */
@@ -239,10 +250,12 @@ export function describeSelection(
   forest?: Forest,
 ): string {
   if (selected.length === 0) {
-    return 'Nothing selected'
+    return currentMessages().board.reading.nothingSelected
   }
   if (selected.length === 1) {
-    return `${describeElement(selected[0], scene, inked, forest)}, selected`
+    return currentMessages().board.reading.oneSelected(
+      describeElement(selected[0], scene, inked, forest),
+    )
   }
-  return `${selected.length} elements selected`
+  return currentMessages().board.reading.manySelected(selected.length)
 }

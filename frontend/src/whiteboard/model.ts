@@ -4,6 +4,8 @@
  * with what the server sent can rely on identity.
  */
 
+import { currentMessages, translated } from '../i18n'
+
 import { contrast, overWhite, rgbOf, standingOut, type Rgb } from './contrast'
 
 export const NOTE_COLORS = {
@@ -92,23 +94,8 @@ export type FillOpacity = (typeof FILL_OPACITIES)[number]
 /** The opacity of shapes stored before shapes had one: at it, the backgrounds look like the pale tints they had. */
 export const DEFAULT_FILL_OPACITY: FillOpacity = 20
 
-export const COLOR_NAMES: Record<NoteColor | InkColor | ShapeColor, string> = {
-  yellow: 'Yellow',
-  orange: 'Orange',
-  pink: 'Pink',
-  purple: 'Purple',
-  blue: 'Blue',
-  green: 'Green',
-  ink: 'Black',
-  grey: 'Grey',
-  red: 'Red',
-  white: 'White',
-  brown: 'Brown',
-  lime: 'Lime',
-  teal: 'Teal',
-  cyan: 'Cyan',
-  magenta: 'Magenta',
-}
+export const COLOR_NAMES: Record<NoteColor | InkColor | ShapeColor, string> =
+  translated((texts) => texts.board.colors)
 
 /** The colours of the people on a board. White text on each of them is readable. */
 export const PERSON_COLORS = [
@@ -128,11 +115,9 @@ export const TEXT_COLOR = '#111827'
 export const LIGHT_TEXT_COLOR = '#ffffff'
 
 export type ShapeKind = 'rectangle' | 'ellipse' | 'diamond'
-export const SHAPE_NAMES: Record<ShapeKind, string> = {
-  rectangle: 'Rectangle',
-  ellipse: 'Ellipse',
-  diamond: 'Diamond',
-}
+export const SHAPE_NAMES: Record<ShapeKind, string> = translated(
+  (texts) => texts.board.shapes,
+)
 
 export type TextSize = 's' | 'm' | 'l'
 export const TEXT_SIZES: Record<TextSize, number> = { s: 16, m: 24, l: 36 }
@@ -292,10 +277,9 @@ export interface VideoData extends Lockable {
 
 /** Whether a timer counts down from its set time or up from nothing. */
 export type TimerMode = 'countdown' | 'stopwatch'
-export const TIMER_MODE_NAMES: Record<TimerMode, string> = {
-  countdown: 'Countdown',
-  stopwatch: 'Stopwatch',
-}
+export const TIMER_MODE_NAMES: Record<TimerMode, string> = translated(
+  (texts) => texts.board.timerModes,
+)
 
 /**
  * A timer: a box with a label and a clock. Whether and how it runs is not part
@@ -458,11 +442,9 @@ export interface LineEnd {
 /** A straight line, one that runs only horizontally and vertically, or a smooth curve. */
 export type LineRoute = 'straight' | 'elbow' | 'curved'
 export const LINE_ROUTES: readonly LineRoute[] = ['straight', 'elbow', 'curved']
-export const ROUTE_NAMES: Record<LineRoute, string> = {
-  straight: 'Straight',
-  elbow: 'Elbow',
-  curved: 'Curved',
-}
+export const ROUTE_NAMES: Record<LineRoute, string> = translated(
+  (texts) => texts.board.routes,
+)
 
 /** What can sit at an end of a line. Arrow is the filled triangle lines always had. */
 export type HeadKind =
@@ -475,22 +457,15 @@ export const HEAD_KINDS: readonly HeadKind[] = [
   'bar',
   'crowfoot',
 ]
-export const HEAD_NAMES: Record<HeadKind, string> = {
-  arrow: 'Arrow',
-  open: 'Open arrow',
-  circle: 'Circle',
-  diamond: 'Diamond',
-  bar: 'Bar',
-  crowfoot: "Crow's foot",
-}
+export const HEAD_NAMES: Record<HeadKind, string> = translated(
+  (texts) => texts.board.heads,
+)
 
 export type LineDash = 'solid' | 'dashed' | 'dotted'
 export const LINE_DASHES: readonly LineDash[] = ['solid', 'dashed', 'dotted']
-export const DASH_NAMES: Record<LineDash, string> = {
-  solid: 'Solid',
-  dashed: 'Dashed',
-  dotted: 'Dotted',
-}
+export const DASH_NAMES: Record<LineDash, string> = translated(
+  (texts) => texts.board.dashes,
+)
 
 /** The widths a line can be given. Medium is the width lines always had. */
 export type LineWidth = 'thin' | 'medium' | 'thick'
@@ -499,11 +474,9 @@ export const LINE_WIDTHS: Record<LineWidth, number> = {
   medium: 3,
   thick: 6,
 }
-export const LINE_WIDTH_NAMES: Record<LineWidth, string> = {
-  thin: 'Thin',
-  medium: 'Medium',
-  thick: 'Thick',
-}
+export const LINE_WIDTH_NAMES: Record<LineWidth, string> = translated(
+  (texts) => texts.board.lineWidths,
+)
 
 export interface LineData extends Lockable {
   from: LineEnd
@@ -753,12 +726,9 @@ export const PEN_WIDTHS: Record<PenWidth, number> = {
   bold: 6,
   highlighter: 16,
 }
-export const PEN_WIDTH_NAMES: Record<PenWidth, string> = {
-  fine: 'Fine',
-  medium: 'Medium',
-  bold: 'Bold',
-  highlighter: 'Highlighter',
-}
+export const PEN_WIDTH_NAMES: Record<PenWidth, string> = translated(
+  (texts) => texts.board.penWidths,
+)
 /** The most points one stroke may have; the server refuses more. */
 export const MAX_PEN_POINTS = 5_000
 /** How much of its colour a highlighter stroke shows; the rest lets through what lies below. */
@@ -799,12 +769,18 @@ export const PARKING_SIZE = { w: 320, h: 200 }
 export const PARKING_MIN = { w: 160, h: 96 }
 /** The longest label of a parking lot. */
 export const PARKING_LABEL_MAX = 80
-export const PARKING_LABEL = 'Done'
+/** The label of a new parking lot, in the language shown. */
+export function parkingLabel(): string {
+  return currentMessages().board.parkingLabel
+}
 export const PARKING_COLOR: ShapeColor = 'green'
 
 /** The longest label of a note inbox. */
 export const INBOX_LABEL_MAX = 80
-export const INBOX_LABEL = 'Add your notes'
+/** The label of a new note inbox, in the language shown. */
+export function inboxLabel(): string {
+  return currentMessages().board.inboxLabel
+}
 export const INBOX_COLOR: ShapeColor = 'blue'
 /** The colour of a new table. */
 export const TABLE_COLOR: ShapeColor = 'blue'
@@ -877,14 +853,9 @@ export const REACTION_EMOJI: Record<QuickReaction, string> = {
   thinking: '🤔',
 }
 
-export const REACTION_NAMES: Record<QuickReaction, string> = {
-  'thumbs-up': 'Thumbs up',
-  'thumbs-down': 'Thumbs down',
-  heart: 'Heart',
-  party: 'Party',
-  laugh: 'Laugh',
-  thinking: 'Thinking',
-}
+export const REACTION_NAMES: Record<QuickReaction, string> = translated(
+  (texts) => texts.board.reactions,
+)
 
 export function isQuickReaction(value: string): value is QuickReaction {
   return (REACTIONS as readonly string[]).includes(value)

@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import {
   mdiChevronDown,
   mdiCogOutline,
@@ -50,6 +51,7 @@ export function BoardIsland({
   onCommand: (command: BoardCommand, opener: HTMLElement | null) => void
   onBackground: (background: Background) => void
 }) {
+  const t = useT()
   const { store } = useBoard()
 
   return (
@@ -67,8 +69,8 @@ export function BoardIsland({
       ) : (
         <Link
           to="/"
-          aria-label="All boards"
-          title="All boards"
+          aria-label={t.nav.allBoards}
+          title={t.nav.allBoards}
           className="pressable flex size-9 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-ring"
         >
           <LogoMark className="size-7" />
@@ -83,7 +85,7 @@ export function BoardIsland({
               className="pressable flex h-9 min-w-0 items-center gap-1 rounded-md pr-1.5 pl-2 text-sm font-semibold outline-none [--press-lift:-1px] hover:bg-accent focus-ring"
             >
               <span className="truncate">{store.name}</span>
-              <span className="sr-only">, board menu</span>
+              <span className="sr-only">{t.board.island.boardMenu}</span>
               <Icon path={mdiChevronDown} className="text-muted-foreground" />
             </button>
           </DropdownMenuTrigger>
@@ -99,19 +101,21 @@ export function BoardIsland({
                   }
                 >
                   <Icon path={mdiPencilOutline} />
-                  Rename
+                  {t.boards.menu.rename}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>Background</DropdownMenuLabel>
+                <DropdownMenuLabel>
+                  {t.board.island.background}
+                </DropdownMenuLabel>
                 <DropdownMenuRadioGroup
                   value={store.background}
                   onValueChange={(value) => onBackground(value as Background)}
                 >
                   <DropdownMenuRadioItem value="grid">
-                    Grid
+                    {t.board.island.grid}
                   </DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="plain">
-                    Plain
+                    {t.board.island.plain}
                   </DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
@@ -126,7 +130,7 @@ export function BoardIsland({
                     }
                   >
                     <Icon path={mdiTimerOutline} />
-                    Timer
+                    {t.board.island.timer}
                   </DropdownMenuItem>
                 )}
               </>
@@ -134,7 +138,7 @@ export function BoardIsland({
             {store.size > 0 && (
               <DropdownMenuItem onSelect={() => onCommand('export', null)}>
                 <Icon path={mdiImageOutline} />
-                Export as image
+                {t.board.island.exportImage}
               </DropdownMenuItem>
             )}
             {store.size > 0 && (
@@ -147,17 +151,17 @@ export function BoardIsland({
                 }
               >
                 <Icon path={mdiFilePdfBox} />
-                Export as PDF…
+                {t.board.island.exportPdf}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={() => onCommand('export-file', null)}>
               <Icon path={mdiFileDownloadOutline} />
-              Export as Boardcraft file
+              {t.board.island.exportFile}
             </DropdownMenuItem>
             {history && (
               <DropdownMenuItem onSelect={() => onCommand('history', null)}>
                 <Icon path={mdiHistory} />
-                History
+                {t.boards.settings.history.title}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem
@@ -169,7 +173,7 @@ export function BoardIsland({
               }
             >
               <Icon path={mdiCogOutline} />
-              Board settings
+              {t.boards.settings.title}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -181,24 +185,25 @@ export function BoardIsland({
 
 /** The switches for snapping to the grid and to other elements, which the device remembers. */
 function SnappingMenu() {
+  const t = useT()
   const { store } = useBoard()
   const on = store.snapToGrid || store.snapToElements
   const noGrid = store.background !== 'grid'
   // The icon shows on or off; this tells it to those who do not see it.
   const state = store.snapToGrid
     ? store.snapToElements
-      ? 'Snaps to the grid and to elements'
-      : 'Snaps to the grid only'
+      ? t.board.island.snapsBoth
+      : t.board.island.snapsGrid
     : store.snapToElements
-      ? 'Snaps to elements only'
-      : 'Off'
+      ? t.board.island.snapsElements
+      : t.board.island.snapsOff
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <IconButton
           icon={on ? mdiMagnetOn : mdiMagnet}
-          name="Snapping"
+          name={t.board.island.snapping}
           data-snapping={on ? 'on' : 'off'}
           aria-describedby="snapping-state"
           className="shrink-0"
@@ -215,14 +220,14 @@ function SnappingMenu() {
           // Keeps the menu open, so that both switches can be set in one go.
           onSelect={(event) => event.preventDefault()}
         >
-          Snap to grid
+          {t.board.island.snapGrid}
         </DropdownMenuCheckboxItem>
         {noGrid && (
           <p
             id="snap-grid-hint"
             className="-mt-1 pr-2.5 pb-2 pl-9 text-xs text-muted-foreground"
           >
-            This board shows no grid.
+            {t.board.island.noGrid}
           </p>
         )}
         <DropdownMenuCheckboxItem
@@ -230,7 +235,7 @@ function SnappingMenu() {
           onCheckedChange={(checked) => store.setSnapToElements(checked)}
           onSelect={(event) => event.preventDefault()}
         >
-          Snap to elements
+          {t.board.island.snapElements}
         </DropdownMenuCheckboxItem>
       </DropdownMenuContent>
     </DropdownMenu>

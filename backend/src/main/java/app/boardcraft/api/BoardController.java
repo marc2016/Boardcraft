@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.api.BoardViews.BoardDetails;
+import app.boardcraft.api.BoardViews.BoardPage;
 import app.boardcraft.api.BoardViews.BoardView;
 import app.boardcraft.api.BoardViews.FolderView;
 import app.boardcraft.api.BoardViews.InviteLinkView;
@@ -114,6 +115,22 @@ class BoardController {
             .forEach((folder) -> folders.add(FolderView.of(folder, sharedWith.getOrDefault(folder.id(), 0))));
         this.shares.sharedWith(principal.id()).forEach((folder) -> folders.add(FolderView.of(folder)));
         return new Overview(this.access.overview(principal.id()).stream().map(BoardView::of).toList(), folders);
+    }
+
+    /**
+     * One page of the boards a view of the overview shows (all, folder, recent or shared),
+     * searched in the name.
+     */
+    @GetMapping(params = "view")
+    BoardPage page(@AuthenticationPrincipal AccountPrincipal principal, @RequestParam String view,
+            @RequestParam(required = false) UUID folder, @RequestParam(required = false) String query,
+            @RequestParam(defaultValue = "0") int offset, @RequestParam(defaultValue = "48") int limit) {
+        BoardAccess.View chosen = BoardAccess.View.of(view);
+        if (chosen == null || (chosen == BoardAccess.View.FOLDER) != (folder != null)) {
+            throw ApiException.badRequest("invalid_view", "Unknown view, or a folder without the folder view.");
+        }
+        BoardAccess.Page page = this.access.page(principal.id(), chosen, folder, query, offset, limit);
+        return new BoardPage(page.boards().stream().map(BoardView::of).toList(), page.total());
     }
 
     @PostMapping

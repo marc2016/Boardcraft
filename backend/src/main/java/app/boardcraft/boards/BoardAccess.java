@@ -2,7 +2,11 @@ package app.boardcraft.boards;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,6 +44,8 @@ public class BoardAccess {
             LEFT JOIN accounts opener ON opener.id = b.last_opened_by
             """;
 
+    private static final String NAMED_SELECT = SELECT.replace("m.account_id = ?", "m.account_id = :me");
+
     private final JdbcClient jdbc;
 
     BoardAccess(JdbcClient jdbc) {
@@ -73,6 +79,110 @@ public class BoardAccess {
             .param(accountId)
             .query(BoardAccess::map)
             .list();
+    }
+
+    /** The most boards one page holds. */
+    public static final int MAX_LIMIT = 200;
+
+    /** How many boards "Recent" shows at most. */
+    public static final int RECENT_LIMIT = 12;
+
+    /** The views of the overview, each a fixed condition on the membership; the names are the web app's. */
+    public enum View {
+
+        ALL("m.folder_id IS NULL"), FOLDER("m.folder_id = :folder"), RECENT("m.last_opened_at IS NOT NULL"),
+        SHARED("m.role <> 'owner'");
+
+        private final String condition;
+
+        View(String condition) {
+            this.condition = condition;
+        }
+
+        /** Null for a name that is no view. */
+        public static View of(String name) {
+            for (View view : values()) {
+                if (view.name().toLowerCase(Locale.ROOT).equals(name)) {
+                    return view;
+                }
+            }
+            return null;
+        }
+
+    }
+
+    /** One page of boards and how many the view shows in all. */
+    public record Page(List<Board> boards, int total) {
+    }
+
+    /**
+     * One page of the boards a view of the overview shows, searched in the name (case
+     * ignored). "All boards" looks into every folder while searching; "Recent" holds at
+     * most {@link #RECENT_LIMIT} boards, the one the person opened last first; the others
+     * go by last work.
+     */
+    public Page page(UUID accountId, View view, UUID folderId, String query, int offset, int limit) {
+        List<String> where = new ArrayList<>();
+        where.add("b.deleted_at IS NULL");
+        String needle = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        if (view != View.ALL || needle.isEmpty()) {
+            where.add(view.condition);
+        }
+        if (!needle.isEmpty()) {
+            where.add("strpos(lower(b.name), :needle) > 0");
+        }
+        String condition = String.join(" AND ", where);
+        int total = this.jdbc
+            .sql("SELECT count(*) FROM boards b JOIN board_members m ON m.board_id = b.id AND m.account_id = :me"
+                    + " WHERE " + condition)
+            .param("me", accountId)
+            .param("folder", folderId)
+            .param("needle", needle)
+            .query(Integer.class)
+            .single();
+        int start = Math.max(0, offset);
+        int size = Math.clamp(limit, 1, MAX_LIMIT);
+        if (view == View.RECENT) {
+            total = Math.min(total, RECENT_LIMIT);
+            size = Math.max(0, Math.min(size, RECENT_LIMIT - start));
+        }
+        if (size == 0) {
+            return new Page(List.of(), total);
+        }
+        String order = view == View.RECENT ? "m.last_opened_at DESC, b.id" : "b.last_edited_at DESC, b.id";
+        List<Board> boards = this.jdbc
+            .sql(NAMED_SELECT + "WHERE " + condition + " ORDER BY " + order + " LIMIT :limit OFFSET :offset")
+            .param("me", accountId)
+            .param("folder", folderId)
+            .param("needle", needle)
+            .param("limit", size)
+            .param("offset", start)
+            .query(BoardAccess::map)
+            .list();
+        return new Page(boards, total);
+    }
+
+    /** How many boards (not in the trash) the person filed in each folder. */
+    public Map<UUID, Integer> folderCounts(UUID accountId) {
+        Map<UUID, Integer> counts = new HashMap<>();
+        this.jdbc.sql("""
+                SELECT m.folder_id, count(*) AS boards FROM board_members m JOIN boards b ON b.id = m.board_id
+                WHERE m.account_id = ? AND m.folder_id IS NOT NULL AND b.deleted_at IS NULL GROUP BY m.folder_id""")
+            .param(accountId)
+            .query((rs) -> {
+                counts.put(rs.getObject("folder_id", UUID.class), rs.getInt("boards"));
+            });
+        return counts;
+    }
+
+    /** How many boards (not in the trash) the person is a member of. */
+    public int count(UUID accountId) {
+        return this.jdbc.sql("""
+                SELECT count(*) FROM board_members m JOIN boards b ON b.id = m.board_id
+                WHERE m.account_id = ? AND b.deleted_at IS NULL""")
+            .param(accountId)
+            .query(Integer.class)
+            .single();
     }
 
     /** The boards the person deleted, the one deleted last first. */

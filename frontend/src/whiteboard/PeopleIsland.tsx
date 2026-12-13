@@ -1,9 +1,9 @@
+import { useT } from '@/i18n/LanguageContext'
 import { mdiAccountMultipleOutline, mdiCloudOffOutline } from '@mdi/js'
 
 import { AvatarPicture } from '@/components/AvatarPicture'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
-import { useT } from '@/i18n/LanguageContext'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 
@@ -48,7 +48,8 @@ export function PeopleIsland({
   /** Left out for a guest, who cannot share the board. */
   onShare?: (opener: HTMLElement) => void
 }) {
-  const guestTag = useT().guests.tag
+  const t = useT()
+  const guestTag = t.guests.tag
   const { store } = useBoard()
   const narrow = useMediaQuery(NARROW_VIEWPORT)
   const people = present(store.people, store.me)
@@ -62,21 +63,23 @@ export function PeopleIsland({
       <span
         role="status"
         data-slot="connection-status"
-        title={reconnecting && narrow ? 'Reconnecting…' : undefined}
+        title={reconnecting && narrow ? t.board.people.reconnecting : undefined}
         className="flex items-center text-sm font-medium text-muted-foreground empty:hidden"
       >
         {/* Where there is no room for the words, a sign says it. */}
         {reconnecting && narrow && <Icon path={mdiCloudOffOutline} />}
         {reconnecting && (
-          <span className={cn(narrow && 'sr-only')}>Reconnecting…</span>
+          <span className={cn(narrow && 'sr-only')}>
+            {t.board.people.reconnecting}
+          </span>
         )}
       </span>
-      <ul aria-label="People on this board" className="flex -space-x-0.5">
+      <ul aria-label={t.board.people.list} className="flex -space-x-0.5">
         {shown.map((person) => {
           const mine = person.accountId === store.me?.accountId
           const followed = store.following === person.id
           const label =
-            (mine ? `${person.name} (you)` : person.name) +
+            (mine ? t.board.people.you(person.name) : person.name) +
             (person.guest === true ? ` (${guestTag})` : '')
           return (
             <li
@@ -106,12 +109,12 @@ export function PeopleIsland({
               {!mine && (
                 <button
                   type="button"
-                  aria-label={`Follow ${person.name}`}
+                  aria-label={t.board.people.follow(person.name)}
                   aria-pressed={followed}
                   title={
                     followed
-                      ? `Stop following ${person.name}`
-                      : `Follow ${person.name}`
+                      ? t.board.people.stopFollowing(person.name)
+                      : t.board.people.follow(person.name)
                   }
                   className="pressable absolute inset-0 rounded-full outline-none focus-ring"
                   onClick={() =>
@@ -134,11 +137,11 @@ export function PeopleIsland({
         <Button
           size="sm"
           className="h-9"
-          aria-label="Share"
+          aria-label={t.board.people.share}
           onClick={(event) => onShare(event.currentTarget)}
         >
           <Icon path={mdiAccountMultipleOutline} />
-          {!narrow && 'Share'}
+          {!narrow && t.board.people.share}
         </Button>
       )}
     </Island>

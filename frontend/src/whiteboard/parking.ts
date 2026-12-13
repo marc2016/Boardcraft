@@ -8,7 +8,7 @@ import { type Box } from './geometry'
 import {
   ICON_COLORS,
   PARKING_COLOR,
-  PARKING_LABEL,
+  parkingLabel,
   PARKING_SIZE,
   newId,
   type Parked,
@@ -78,7 +78,7 @@ export function newParking(
     data: {
       ...corner,
       ...PARKING_SIZE,
-      label: PARKING_LABEL,
+      label: parkingLabel(),
       color: PARKING_COLOR,
     },
   }

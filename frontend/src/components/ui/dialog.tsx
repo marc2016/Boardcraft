@@ -1,3 +1,4 @@
+import { currentMessages } from '@/i18n'
 import * as React from 'react'
 import { mdiClose } from '@mdi/js'
 import { Dialog as DialogPrimitive } from 'radix-ui'
@@ -30,7 +31,7 @@ function DialogContent({
       >
         {children}
         <DialogPrimitive.Close
-          aria-label="Close"
+          aria-label={currentMessages().common.close}
           className="pressable absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-ring"
         >
           <Icon path={mdiClose} className="size-5" />

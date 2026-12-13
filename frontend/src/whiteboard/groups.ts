@@ -6,6 +6,8 @@
  * gives all of them one new id.
  */
 
+import { currentMessages } from '@/i18n'
+
 import { isLocked, newId, type BoardElement } from './model'
 import type { BoardStore } from './store'
 
@@ -172,7 +174,7 @@ export function groupSelection(store: BoardStore) {
     elements.forEach((element) => store.set(withGroup(element, group))),
   )
   store.select(withGroups(store, store.selection))
-  store.announce(`Grouped ${elements.length} elements`)
+  store.announce(currentMessages().board.announce.grouped(elements.length))
 }
 
 /** Takes the selected elements out of their groups, as one step. They stay selected. */
@@ -191,7 +193,7 @@ export function ungroupSelection(store: BoardStore) {
   store.run(() =>
     elements.forEach((element) => store.set(withGroup(element, undefined))),
   )
-  store.announce('Ungrouped')
+  store.announce(currentMessages().board.announce.ungrouped)
 }
 
 /** The copies with new groups: one new id for each group of the originals. */

@@ -1,3 +1,5 @@
+import type { Messages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 
@@ -35,6 +37,7 @@ type State =
  * lands in the inbox on the board. Nothing else of the board is shown.
  */
 export default function GuestInboxPage() {
+  const t = useT()
   const { token = '' } = useParams()
   const [state, setState] = useState<State>({ status: 'loading' })
 
@@ -58,22 +61,18 @@ export default function GuestInboxPage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 bg-gray-50 px-5 py-6 text-gray-900">
       {state.status === 'loading' && (
-        <p className="m-auto text-sm text-gray-500">Loading…</p>
+        <p className="m-auto text-sm text-gray-500">{t.common.loading}</p>
       )}
       {state.status === 'closed' && (
         <div className="m-auto text-center">
-          <h1 className="text-xl font-semibold">This inbox is closed</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Ask the people at the board to open it again and scan the new code.
-          </p>
+          <h1 className="text-xl font-semibold">{t.guest.closed}</h1>
+          <p className="mt-2 text-sm text-gray-600">{t.guest.closedHint}</p>
         </div>
       )}
       {state.status === 'failed' && (
         <div className="m-auto text-center" role="alert">
-          <h1 className="text-xl font-semibold">No connection</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Check the connection of your phone and load the page again.
-          </p>
+          <h1 className="text-xl font-semibold">{t.guest.offline}</h1>
+          <p className="mt-2 text-sm text-gray-600">{t.guest.offlineHint}</p>
         </div>
       )}
       {state.status === 'ready' && (
@@ -96,6 +95,7 @@ function Stack({
   inbox: GuestInbox
   onClosed: () => void
 }) {
+  const t = useT()
   const [name, setName] = useState<string | null>(() => readName())
   const [color, setColor] = useState<NoteColor>('yellow')
   const [text, setText] = useState('')
@@ -125,7 +125,7 @@ function Stack({
       field.current?.focus()
     } catch (failure) {
       // The text stays on the note, so that nothing written is lost.
-      setProblem(problemOf(failure))
+      setProblem(problemOf(t, failure))
       setClosed(failure instanceof ApiError && failure.code === 'closed')
     } finally {
       setSending(false)
@@ -150,13 +150,13 @@ function Stack({
     <>
       <Heading inbox={inbox} />
       <p className="text-sm text-gray-600">
-        {name === '' ? 'Sending without a name. ' : `Sending as ${name}. `}
+        {t.guest.sendingAs(name)}{' '}
         <button
           type="button"
           className="font-medium text-gray-900 underline underline-offset-2"
           onClick={() => setName(null)}
         >
-          Change
+          {t.guest.change}
         </button>
       </p>
       <form
@@ -185,14 +185,14 @@ function Stack({
             style={{ background: NOTE_COLORS[color] }}
           >
             <label htmlFor="guest-note-text" className="sr-only">
-              Your note
+              {t.guest.note}
             </label>
             <textarea
               ref={field}
               id="guest-note-text"
               value={text}
               maxLength={GUEST_NOTE_MAX}
-              placeholder="Write a note…"
+              placeholder={t.guest.placeholder}
               className="min-h-0 flex-1 resize-none border-0 bg-transparent text-center text-lg leading-snug text-gray-900 outline-none placeholder:text-gray-600/70"
               onChange={(event) => setText(event.target.value)}
             />
@@ -205,7 +205,7 @@ function Stack({
           </div>
         </div>
         <fieldset className="flex justify-center gap-3">
-          <legend className="sr-only">Colour</legend>
+          <legend className="sr-only">{t.board.bar.colour}</legend>
           {(Object.keys(NOTE_COLORS) as NoteColor[]).map((option) => (
             <button
               key={option}
@@ -235,19 +235,19 @@ function Stack({
           size="lg"
           disabled={text.trim() === '' || sending}
         >
-          {sending ? 'Sending…' : 'Send'}
+          {sending ? t.guest.sending : t.guest.send}
         </Button>
         <p
           aria-live="polite"
           data-slot="guest-sent"
           className="text-center text-sm text-gray-600"
         >
-          {sent === 0 ? '' : sent === 1 ? '1 note sent' : `${sent} notes sent`}
+          {t.guest.sent(sent)}
         </p>
       </form>
       {closed && (
         <Button variant="outline" onClick={onClosed}>
-          Done
+          {t.guest.done}
         </Button>
       )}
     </>
@@ -255,17 +255,19 @@ function Stack({
 }
 
 function Heading({ inbox }: { inbox: GuestInbox }) {
+  const t = useT()
   return (
     <header>
       <p className="text-sm font-medium text-gray-500">{inbox.board}</p>
       <h1 className="text-2xl font-semibold">
-        {inbox.label || 'Add your notes'}
+        {inbox.label || t.board.inboxLabel}
       </h1>
     </header>
   )
 }
 
 function NameForm({ onDone }: { onDone: (name: string) => void }) {
+  const t = useT()
   const [value, setValue] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   return (
     <form
@@ -276,7 +278,7 @@ function NameForm({ onDone }: { onDone: (name: string) => void }) {
       }}
     >
       <label htmlFor="guest-name" className="text-sm font-medium">
-        Your name, shown on your notes (optional)
+        {t.guest.name}
       </label>
       <Input
         id="guest-name"
@@ -289,10 +291,10 @@ function NameForm({ onDone }: { onDone: (name: string) => void }) {
       />
       <div className="flex gap-2">
         <Button type="submit" className="flex-1">
-          Continue
+          {t.guest.continue}
         </Button>
         <Button type="button" variant="outline" onClick={() => onDone('')}>
-          Skip
+          {t.guest.skip}
         </Button>
       </div>
     </form>
@@ -329,23 +331,24 @@ function flyAway(note: HTMLElement | null) {
   flight.oncancel = () => copy.remove()
 }
 
-function problemOf(failure: unknown): string {
+function problemOf(t: Messages, failure: unknown): string {
+  const problems = t.guest.problems
   if (!(failure instanceof ApiError)) {
-    return 'The note could not be sent. Try again.'
+    return problems.failed
   }
   switch (failure.code) {
     case 'closed':
-      return 'This inbox is closed. Your note was not sent.'
+      return problems.closed
     case 'too_fast':
-      return `Not so fast: wait ${failure.retryAfterSeconds ?? 10} seconds and send again.`
+      return problems.tooFast(failure.retryAfterSeconds ?? 10)
     case 'inbox_full':
-      return 'This inbox takes no more notes.'
+      return problems.inboxFull
     case 'board_full':
-      return 'The board is full and takes no more notes.'
+      return problems.boardFull
     case 'unreachable':
-      return 'No connection. Your note is still here; send it again.'
+      return problems.unreachable
     default:
-      return 'The note could not be sent. Try again.'
+      return problems.failed
   }
 }
 

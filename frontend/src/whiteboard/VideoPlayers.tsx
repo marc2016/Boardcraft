@@ -1,3 +1,5 @@
+import { useT } from '@/i18n/LanguageContext'
+import { currentMessages } from '@/i18n'
 import {
   mdiClose,
   mdiPause,
@@ -57,10 +59,11 @@ export function VideoPlayers() {
 function videoName(video: VideoElement): string {
   const title = video.data.title.trim()
   const provider = VIDEO_PROVIDER_NAMES[video.data.provider]
-  return title === '' ? `${provider} video` : `${title} (${provider})`
+  return currentMessages().board.video.name(title, provider)
 }
 
 function VideoSlot({ video }: { video: VideoElement }) {
+  const t = useT()
   const { store, sync } = useBoard()
   const { zoom } = store.view
   const { x, y, w, h, together } = video.data
@@ -106,8 +109,10 @@ function VideoSlot({ video }: { video: VideoElement }) {
       <button
         type="button"
         data-play-of={video.id}
-        aria-label={together ? `Play ${name} for everybody` : `Play ${name}`}
-        title={together ? 'Play for everybody' : 'Play'}
+        aria-label={
+          together ? t.board.video.playTogether(name) : t.board.video.play(name)
+        }
+        title={together ? t.board.bar.playTogether : t.board.history.play}
         className="pointer-events-auto absolute rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         style={{
           left: at.x + width / 2 - radius,
@@ -161,6 +166,7 @@ function Player({
   /** Where it is for everybody; null for a video played alone. */
   playback: Playback | null
 }) {
+  const t = useT()
   const { store, sync } = useBoard()
   const iframe = useRef<HTMLIFrameElement>(null)
   const player = useRef<EmbeddedPlayer | null>(null)
@@ -275,7 +281,11 @@ function Player({
             height: frame.h,
           }}
         >
-          <Control name={`Close ${name}`} onClick={close} small={frame.h < 26}>
+          <Control
+            name={t.board.video.close(name)}
+            onClick={close}
+            small={frame.h < 26}
+          >
             <Icon path={mdiClose} className="size-4" />
           </Control>
         </div>
@@ -328,6 +338,7 @@ function TogetherControls({
   /** Sends a command; without `at`, at where this player is. */
   onCommand: (action: 'play' | 'pause' | 'seek', at?: number) => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const [dragged, setDragged] = useState<number | null>(null)
   const name = videoName(video)
@@ -343,7 +354,7 @@ function TogetherControls({
   return (
     <div
       role="group"
-      aria-label={`${name}, played for everybody`}
+      aria-label={t.board.video.together(name)}
       data-controls-of={video.id}
       data-state={playback.state}
       className="absolute flex items-center gap-1.5 bg-gradient-to-t from-black/70 to-transparent px-2"
@@ -356,7 +367,11 @@ function TogetherControls({
     >
       {store.canEdit && (
         <Control
-          name={`${playback.state === 'playing' ? 'Pause' : 'Play'} ${name} for everybody`}
+          name={
+            playback.state === 'playing'
+              ? t.board.video.pauseTogether(name)
+              : t.board.video.playTogether(name)
+          }
           onClick={() =>
             onCommand(playback.state === 'playing' ? 'pause' : 'play')
           }
@@ -377,7 +392,7 @@ function TogetherControls({
       {store.canEdit && duration !== null ? (
         <input
           type="range"
-          aria-label={`Position in ${name}`}
+          aria-label={t.board.video.position(name)}
           min={0}
           max={Math.floor(duration)}
           step={1}
@@ -396,13 +411,13 @@ function TogetherControls({
         <span className="flex-1" />
       )}
       {blocked && muted ? (
-        <Control name="Turn sound on" onClick={onSound} wide>
+        <Control name={t.board.video.soundOn} onClick={onSound} wide>
           <Icon path={mdiVolumeHigh} className="size-4" />
-          <span>Turn sound on</span>
+          <span>{t.board.video.soundOn}</span>
         </Control>
       ) : (
         <Control
-          name={muted ? `Turn sound of ${name} on` : `Mute ${name}`}
+          name={muted ? t.board.video.unmute(name) : t.board.video.mute(name)}
           pressed={muted}
           onClick={() => onMute(!muted)}
         >
