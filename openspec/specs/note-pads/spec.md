@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change tear-notes-off-a-pad. Update Purpose after archive.
+Note pads on a board, from which editors tear off ordinary sticky notes of the pad's colour and size, like a real Post-it pad.
 
 ## Requirements
 
