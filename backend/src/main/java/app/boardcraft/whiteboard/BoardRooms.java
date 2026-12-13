@@ -67,7 +67,7 @@ import app.boardcraft.whiteboard.ElementTimers.ElementTimer;
 public class BoardRooms {
 
     /** The most elements a board holds. */
-    static final int MAX_ELEMENTS = 5_000;
+    public static final int MAX_ELEMENTS = 5_000;
 
     /** The most elements or ids in one message. */
     static final int MAX_BATCH = 1_000;

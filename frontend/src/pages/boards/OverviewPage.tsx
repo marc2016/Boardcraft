@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   mdiChevronRight,
   mdiFolderPlusOutline,
@@ -6,15 +6,17 @@ import {
   mdiPlus,
   mdiTrayArrowUp,
 } from '@mdi/js'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 
-import { useAccount } from '@/auth/AuthContext'
+import { useAccount, useAuth } from '@/auth/AuthContext'
 import type { BoardAction } from '@/boards/BoardMenu'
 import { useBoards } from '@/boards/BoardsContext'
 import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
 import { BoardTile } from '@/boards/BoardTile'
 import { ConfirmDialog } from '@/boards/ConfirmDialog'
 import { FolderTile, type FolderAction } from '@/boards/FolderTile'
+import { MiroImportDialog } from '@/boards/MiroImportDialog'
+import { useMiroImport, type MiroOutcome } from '@/boards/miroImport'
 import { MoveDialog } from '@/boards/MoveDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import { ShareFolderDialog } from '@/boards/ShareFolderDialog'
@@ -57,6 +59,7 @@ const RECENT_LIMIT = 12
 /** A dialog the page shows, and the control that gets the focus back when it closes. */
 type Request = { opener: HTMLElement | null } & (
   | { kind: 'new-board' | 'new-folder' }
+  | { kind: 'miro'; outcome?: MiroOutcome }
   | { kind: BoardAction; board: Board }
   | {
       kind:
@@ -104,7 +107,18 @@ export default function OverviewPage({ view }: { view: View }) {
   const { folderId } = useParams()
   const account = useAccount()
   const [query, setQuery] = useState('')
-  const [request, setRequest] = useState<Request | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // Back from connecting Miro, the import dialog opens again and says how it went.
+  const [request, setRequest] = useState<Request | null>(() => {
+    const outcome = searchParams.get('miro')
+    return outcome === 'connected' ||
+      outcome === 'failed' ||
+      outcome === 'unavailable'
+      ? { kind: 'miro', outcome, opener: null }
+      : null
+  })
+  const { miroImport } = useAuth()
+  const miro = useMiroImport(() => void reload())
   const duplicating = useAction()
   const importing = useAction()
   // A board imported with elements left out, until the person has read why.
@@ -115,6 +129,18 @@ export default function OverviewPage({ view }: { view: View }) {
   const importInput = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
   const backToTop = useBoardDrop(null)
+
+  useEffect(() => {
+    if (searchParams.has('miro')) {
+      setSearchParams(
+        (params) => {
+          params.delete('miro')
+          return params
+        },
+        { replace: true },
+      )
+    }
+  }, [searchParams, setSearchParams])
 
   function importFile(file: File) {
     void importing.run(async () => {
@@ -234,6 +260,17 @@ export default function OverviewPage({ view }: { view: View }) {
               <Icon path={mdiTrayArrowUp} />
               {t.overview.importBoard}
             </Button>
+            {miroImport === true && (
+              <Button
+                variant="outline"
+                onClick={(event) =>
+                  setRequest({ kind: 'miro', opener: event.currentTarget })
+                }
+              >
+                <Icon path={mdiTrayArrowUp} />
+                {t.miroImport.button}
+              </Button>
+            )}
             <input
               ref={importInput}
               type="file"
@@ -383,6 +420,14 @@ export default function OverviewPage({ view }: { view: View }) {
           </p>
         )}
 
+      {request?.kind === 'miro' && (
+        <MiroImportDialog
+          importer={miro}
+          outcome={request.outcome}
+          opener={request.opener}
+          onClose={() => setRequest(null)}
+        />
+      )}
       {request?.kind === 'new-board' && (
         <NameDialog
           title={t.overview.newBoard}

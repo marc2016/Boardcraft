@@ -18,7 +18,7 @@ People who move to Boardcraft have their workshops and plans on Miro boards and 
   - text → free text, size to small, medium or large
   - connectors → arrows, docked to the same elements, with route, heads, dashes, width and caption
   - images → images, copied into Boardcraft (not linked to Miro)
-  - frames → a white rectangle with the frame's title, under the elements in it
+  - frames → a rectangle without fill under the elements in it, with the frame's title above it
   - cards and app cards → sticky notes with the title (and the description below it)
   - YouTube and Vimeo embeds → videos, when videos are switched on
   - rotation of notes, shapes, text and images is kept; Miro groups become Boardcraft groups
@@ -39,7 +39,7 @@ People who move to Boardcraft have their workshops and plans on Miro boards and 
 
 ## Impact
 
-- Backend: new package `app.boardcraft.miro` (Miro API client, OAuth flow, item mapping, import job), endpoints under `/api/miro/…`, a flag in `InstanceSettings`, configuration `boardcraft.miro.client-id` / `client-secret`. No database migration: the flag lives in `instance_settings`, and no Miro access is stored.
+- Backend: new package `app.boardcraft.miro` (Miro API client, OAuth flow, item mapping, import job), endpoints under `/api/miro/…`, a flag in `InstanceSettings`, configuration `boardcraft.miro.client-id` / `client-secret`, and `BoardFiles.importBoard` shared with the file import. No database migration: the flag lives in `instance_settings`, and no Miro access is stored.
 - Frontend: "Import from Miro" dialog in the board overview, switch in the administration, texts in all eight languages.
 - Deployment: `BOARDCRAFT_MIRO_CLIENT_ID` and `BOARDCRAFT_MIRO_CLIENT_SECRET` in `deploy/compose.yaml` and `.env.example`, documented in the README.
 - Outbound requests go only to `api.miro.com`, `miro.com` and the image addresses Miro's API hands out.

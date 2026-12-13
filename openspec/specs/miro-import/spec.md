@@ -1,4 +1,10 @@
-## ADDED Requirements
+# miro-import Specification
+
+## Purpose
+
+TBD - created by archiving change import-boards-from-miro. Update Purpose after archive.
+
+## Requirements
 
 ### Requirement: Importing a Miro board
 
@@ -49,7 +55,7 @@ The dialog SHALL always offer to paste a Miro access token instead, with a short
 
 ### Requirement: How Miro items become elements
 
-The import SHALL turn sticky notes into sticky notes, shapes into shapes, text into free text, connectors into arrows docked to the same elements, images into copied images, frames into white rectangles with their title, cards into sticky notes with their title, and YouTube or Vimeo embeds into videos while videos are on. Colours, sizes, forms and arrow styles SHALL map to the nearest that Boardcraft offers.
+The import SHALL turn sticky notes into sticky notes, shapes into shapes, text into free text, connectors into arrows docked to the same elements, images into copied images, frames into rectangles with their title above them, cards into sticky notes with their title, and YouTube or Vimeo embeds into videos while videos are on. Colours, sizes, forms and arrow styles SHALL map to the nearest that Boardcraft offers.
 
 #### Scenario: Sticky note
 

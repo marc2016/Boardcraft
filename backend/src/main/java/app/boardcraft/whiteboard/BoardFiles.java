@@ -166,6 +166,16 @@ public class BoardFiles {
             throw ApiException.badRequest("board_file_too_new",
                     "The file comes from a newer version of Boardcraft. Update this instance to import it.");
         }
+        return importBoard(accountId, json, entries, false);
+    }
+
+    /**
+     * A new board of the person from a board in the format of {@code board.json}
+     * and the files it names, as made by the import from Miro. There an element
+     * that breaks the rules is left out and counted, where a file is refused.
+     */
+    @Transactional
+    public Imported importBoard(UUID accountId, JsonNode json, Map<String, byte[]> entries, boolean lenient) {
         JsonNode list = json.get("elements");
         if (list == null || !list.isArray()) {
             throw broken();
@@ -187,6 +197,10 @@ public class BoardFiles {
                 checked = ElementCheck.check(element);
             }
             catch (Refused ex) {
+                if (lenient) {
+                    skipped++;
+                    continue;
+                }
                 throw ApiException.badRequest("invalid_board_file",
                         "The file holds an element that is not valid. Nothing was imported.");
             }
@@ -234,7 +248,18 @@ public class BoardFiles {
             }
             UUID copy = newImages.get(image);
             if (copy == null) {
-                Uploaded uploaded = this.images.upload(board.id(), accountId, bytes);
+                Uploaded uploaded;
+                try {
+                    uploaded = this.images.upload(board.id(), accountId, bytes);
+                }
+                catch (ApiException ex) {
+                    if (!lenient) {
+                        throw ex;
+                    }
+                    // A picture this instance does not take, such as an unknown format.
+                    skipped++;
+                    continue;
+                }
                 copy = uploaded.id();
                 newImages.put(image, copy);
             }

@@ -950,4 +950,84 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Pokaż wszystko',
   },
+  miroImport: {
+    button: 'Importuj z Miro',
+    title: 'Importuj tablicę z Miro',
+    intro:
+      'Wklej link do tablicy Miro. Boardcraft zrobi z niej nową tablicę dla ciebie; tablica w Miro zostanie bez zmian.',
+    link: 'Link do tablicy Miro',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Dostęp do Miro',
+    connect: 'Połącz z Miro',
+    connectHint:
+      'Miro zapyta cię, czy Boardcraft może czytać twoje tablice. Dostęp służy tylko do tego importu.',
+    connected: 'Miro jest połączone.',
+    connectFailed:
+      'Połączenie z Miro się nie udało. Spróbuj ponownie albo użyj tokenu.',
+    connectUnavailable:
+      'Połączenie z Miro nie jest skonfigurowane w tej instancji. Użyj tokenu.',
+    orToken: 'Użyj zamiast tego tokenu Miro',
+    token: 'Token dostępu Miro',
+    tokenHint:
+      'W Miro otwórz ustawienia profilu, a potem „Your apps”. Utwórz aplikację z uprawnieniem boards:read, zainstaluj ją w swoim zespole i skopiuj jej token dostępu. Służy tylko do tego importu i nie jest zapisywany.',
+    start: 'Importuj',
+    reading: (done, total) =>
+      total > 0
+        ? `Czytanie tablicy… ${done} z ${total} elementów`
+        : 'Czytanie tablicy…',
+    pictures: (done, total) => `Kopiowanie obrazów… ${done} z ${total}`,
+    saving: 'Tworzenie tablicy…',
+    background:
+      'Możesz zamknąć to okno. Nowa tablica pojawi się w twoim przeglądzie, gdy będzie gotowa.',
+    done: (name, count) =>
+      plural('pl', count, {
+        one: `„${name}” zaimportowano z # elementem.`,
+        few: `„${name}” zaimportowano z # elementami.`,
+        many: `„${name}” zaimportowano z # elementami.`,
+        other: `„${name}” zaimportowano z # elementu.`,
+      }),
+    skipped: 'Pominięte:',
+    kinds: {
+      document: 'dokumenty',
+      embed: 'osadzone treści',
+      image: 'obrazy, których nie udało się skopiować',
+      connector: 'strzałki bez obu końców',
+      preview: 'podglądy linków',
+      mindmap_node: 'tematy map myśli',
+      doc_format: 'dokumenty Docs',
+      data_table_format: 'tabele',
+      invalid: 'elementy niezgodne z zasadami',
+      other: 'inne elementy',
+    },
+    frames: 'Ramki stały się prostokątami z tytułem nad nimi.',
+    open: 'Otwórz tablicę',
+    again: 'Importuj kolejną tablicę',
+    errors: {
+      miro_link_invalid: 'To nie jest link do tablicy Miro.',
+      miro_not_connected: 'Najpierw połącz Miro albo wklej token Miro.',
+      miro_access_denied:
+        'Miro nie przyjęło dostępu. Sprawdź token albo połącz Miro ponownie.',
+      miro_board_not_found:
+        'Miro nie pozwoliło na dostęp do tej tablicy. Sprawdź link i czy możesz otworzyć tablicę w Miro.',
+      miro_unavailable: 'Nie można połączyć się z Miro. Spróbuj później.',
+      miro_board_too_large:
+        'Tablica Miro ma ponad 5000 elementów, więcej niż zmieści tablica tutaj.',
+      miro_import_running: 'Import z Miro już trwa. Poczekaj, aż się skończy.',
+      miro_import_disabled: 'Import z Miro jest wyłączony w tej instancji.',
+      miro_import_failed:
+        'Import się nie udał. Nic nie zostało utworzone. Spróbuj ponownie.',
+      images_unavailable: 'Ta instancja nie ma miejsca na obrazy.',
+    },
+    admin: {
+      title: 'Import z Miro',
+      description:
+        'Każdy może zamienić swoje tablice Miro w tablice Boardcraft.',
+      allow: 'Zezwalaj na import z Miro',
+      hint: 'Wkleja się token Miro albo łączy Miro jednym kliknięciem, gdy skonfigurowano aplikację Miro.',
+      oauthOn: 'Aplikacja Miro jest skonfigurowana: można połączyć Miro.',
+      oauthOff:
+        'Nie skonfigurowano aplikacji Miro. Ustaw BOARDCRAFT_MIRO_CLIENT_ID i BOARDCRAFT_MIRO_CLIENT_SECRET, aby można było połączyć Miro.',
+    },
+    log: (on) => (on ? 'Import z Miro włączony' : 'Import z Miro wyłączony'),
+  },
 }

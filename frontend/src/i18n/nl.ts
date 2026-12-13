@@ -901,4 +901,85 @@ export const messages: Messages = {
   boardView: {
     showEverything: 'Alles tonen',
   },
+  miroImport: {
+    button: 'Importeren uit Miro',
+    title: 'Een bord uit Miro importeren',
+    intro:
+      'Plak de link van een Miro-bord. Boardcraft maakt er een nieuw bord van jou van; het Miro-bord blijft zoals het is.',
+    link: 'Link van het Miro-bord',
+    linkPlaceholder: 'https://miro.com/app/board/…',
+    access: 'Toegang tot Miro',
+    connect: 'Miro koppelen',
+    connectHint:
+      'Miro vraagt je of Boardcraft je borden mag lezen. De toegang wordt alleen voor deze import gebruikt.',
+    connected: 'Miro is gekoppeld.',
+    connectFailed:
+      'Miro koppelen is niet gelukt. Probeer het opnieuw of gebruik een token.',
+    connectUnavailable:
+      'Miro koppelen is op deze instantie niet ingesteld. Gebruik een token.',
+    orToken: 'In plaats daarvan een Miro-token gebruiken',
+    token: 'Miro-toegangstoken',
+    tokenHint:
+      'Open in Miro je profielinstellingen en dan „Your apps”. Maak een app met de rechten boards:read, installeer die in je team en kopieer het toegangstoken. Het wordt alleen voor deze import gebruikt en niet bewaard.',
+    start: 'Importeren',
+    reading: (done, total) =>
+      total > 0
+        ? `Bord wordt gelezen… ${done} van ${total} items`
+        : 'Bord wordt gelezen…',
+    pictures: (done, total) =>
+      `Afbeeldingen worden gekopieerd… ${done} van ${total}`,
+    saving: 'Bord wordt gemaakt…',
+    background:
+      'Je kunt dit venster sluiten. Het nieuwe bord verschijnt in je overzicht zodra het klaar is.',
+    done: (name, count) =>
+      plural('nl', count, {
+        one: `„${name}” is geïmporteerd met # element.`,
+        other: `„${name}” is geïmporteerd met # elementen.`,
+      }),
+    skipped: 'Weggelaten:',
+    kinds: {
+      document: 'documenten',
+      embed: 'ingesloten inhoud',
+      image: 'afbeeldingen die niet gekopieerd konden worden',
+      connector: 'pijlen zonder beide uiteinden',
+      preview: 'linkvoorbeelden',
+      mindmap_node: 'mindmaponderwerpen',
+      doc_format: 'docs',
+      data_table_format: 'tabellen',
+      invalid: 'elementen die de regels braken',
+      other: 'andere items',
+    },
+    frames: 'Frames zijn rechthoeken geworden met hun titel erboven.',
+    open: 'Bord openen',
+    again: 'Nog een bord importeren',
+    errors: {
+      miro_link_invalid: 'Dit is geen link van een Miro-bord.',
+      miro_not_connected: 'Koppel eerst Miro of plak een Miro-token.',
+      miro_access_denied:
+        'Miro heeft de toegang niet geaccepteerd. Controleer het token of koppel Miro opnieuw.',
+      miro_board_not_found:
+        'Miro gaf geen toegang tot dit bord. Controleer de link en of je het bord in Miro kunt openen.',
+      miro_unavailable: 'Miro is niet bereikbaar. Probeer het later opnieuw.',
+      miro_board_too_large:
+        'Het Miro-bord heeft meer dan 5.000 elementen, meer dan een bord hier kan bevatten.',
+      miro_import_running:
+        'Er loopt al een import uit Miro. Wacht tot die klaar is.',
+      miro_import_disabled:
+        'Importeren uit Miro is op deze instantie uitgeschakeld.',
+      miro_import_failed:
+        'De import is niet gelukt. Er is niets gemaakt. Probeer het opnieuw.',
+      images_unavailable: 'Deze instantie heeft geen opslag voor afbeeldingen.',
+    },
+    admin: {
+      title: 'Importeren uit Miro',
+      description:
+        'Iedereen kan zijn Miro-borden omzetten in borden van Boardcraft.',
+      allow: 'Importeren uit Miro toestaan',
+      hint: 'Je plakt een Miro-token, of koppelt Miro met één klik als er een Miro-app is ingesteld.',
+      oauthOn: 'Er is een Miro-app ingesteld: Miro kan gekoppeld worden.',
+      oauthOff:
+        'Er is geen Miro-app ingesteld. Stel BOARDCRAFT_MIRO_CLIENT_ID en BOARDCRAFT_MIRO_CLIENT_SECRET in om Miro te kunnen koppelen.',
+    },
+    log: (on) => (on ? 'Miro-import aan' : 'Miro-import uit'),
+  },
 }

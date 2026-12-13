@@ -23,7 +23,7 @@ class SessionController {
     }
 
     record SessionView(AccountView account, boolean registrationOpen, OidcView oidc, boolean emailDelivery,
-            boolean images, boolean videos) {
+            boolean images, boolean videos, boolean miroImport) {
     }
 
     private final AccountService accounts;
@@ -52,6 +52,6 @@ class SessionController {
         AccountView account = principal != null ? AccountView.of(this.accounts.require(principal.id())) : null;
         return new SessionView(account, this.accounts.registrationOpen(), this.oidc.name().map(OidcView::new).orElse(null),
                 this.mailer.enabled(), this.images.available(),
-                this.instanceSettings.videosEnabled());
+                this.instanceSettings.videosEnabled(), this.instanceSettings.miroImport());
     }
 }
