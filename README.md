@@ -847,7 +847,10 @@ Every push to `main` that changes `website/` publishes it to GitHub Pages at
 <https://marc2016.github.io/Boardcraft/>. This needs the repository setting
 `Settings → Pages → Source` to be `GitHub Actions`.
 
-The pictures on it are screenshots of the real app.
+The pictures and the short videos on it are taken from the real app by
+`npm run screenshots` in `frontend/`, like the pictures in this README. To retake only
+some of them, name a part of their file names, such as
+`npm run screenshots -- video-mind-map app-inbox`.
 
 ## Screenshots
 
