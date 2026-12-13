@@ -1492,7 +1492,12 @@ test.describe('picture of the board', () => {
 
   test('the tile in the overview shows the board after it was changed', async ({
     page,
+    browserName,
   }) => {
+    test.skip(
+      browserName === 'webkit',
+      "Playwright's WebKit does not show a request body sent as a Blob",
+    )
     await page.goto('/')
     await expect(boardTile(page, 'Sprint planning').locator('img')).toHaveCount(
       0,

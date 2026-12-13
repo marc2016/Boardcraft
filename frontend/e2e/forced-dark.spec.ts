@@ -11,6 +11,11 @@ import { distinctColours } from './pixels'
  * happens while painting, so only the pixels show it, not computed styles.
  * Launch options need a worker of their own: hence a file of its own.
  */
+test.skip(
+  ({ browserName }) => browserName !== 'chromium',
+  'Forced darkening is a setting of Chromium',
+)
+
 test.use({
   colorScheme: 'dark',
   launchOptions: { args: ['--blink-settings=forceDarkModeEnabled=true'] },

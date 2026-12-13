@@ -232,7 +232,12 @@ test.describe('deleting the own account', () => {
 test.describe('profile picture', () => {
   test('a chosen picture is cropped to a square, saved and shown instead of the initials', async ({
     page,
+    browserName,
   }) => {
+    test.skip(
+      browserName === 'webkit',
+      "Playwright's WebKit does not show a request body sent as a Blob",
+    )
     let saved: Buffer | null = null
     await page.route('**/api/account/picture', async (route) => {
       saved = route.request().postDataBuffer()
