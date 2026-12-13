@@ -1415,6 +1415,61 @@ test.describe('drawing on the board', () => {
     await expect(textField(page)).toBeFocused()
     expect(await selectionBegun('[aria-label="Text"]')).toBe(true)
   })
+
+  test('picking several elements selects no text of the page, outside the board neither (#279)', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      'b-sprint',
+      note('n1', { text: 'Hello world' }),
+      note('n2', { x: 240, text: 'Other note' }),
+    )
+    await openBoard(page)
+    const selected = () =>
+      page.evaluate(() => window.getSelection()?.toString() ?? '')
+    // What Safari does with Shift held: the text of the whole page is selected.
+    const selectPage = () =>
+      page.evaluate(() =>
+        window.getSelection()!.selectAllChildren(document.body),
+      )
+    // Whether the browser may do what a press does by default, such as extending a selection.
+    await page.evaluate(() => {
+      window.addEventListener('pointerdown', (event) => {
+        document.body.dataset.pressDefault = String(!event.defaultPrevented)
+      })
+    })
+    const pressDefault = () =>
+      page.evaluate(() => document.body.dataset.pressDefault)
+
+    await clickAt(page, await centreOf(element(page, 'n1')))
+    expect(await pressDefault()).toBe('true')
+    const other = await centreOf(element(page, 'n2'))
+    await page.keyboard.down('Shift')
+    await page.mouse.move(other.x, other.y)
+    await page.mouse.down()
+    expect(await pressDefault()).toBe('false')
+    await selectPage()
+    await expect.poll(selected).toBe('')
+    await page.mouse.move(other.x + 200, other.y + 100, { steps: 4 })
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    expect(await selected()).toBe('')
+
+    // A frame drawn from the empty board over the islands selects no text on its way either.
+    await page.mouse.move(20, 450)
+    await page.mouse.down()
+    await selectPage()
+    await expect.poll(selected).toBe('')
+    await page.mouse.move(700, 880, { steps: 6 })
+    await page.mouse.up()
+    expect(await selected()).toBe('')
+
+    // Once the press is over, the page keeps a selection made on purpose.
+    await selectPage()
+    await page.waitForTimeout(100)
+    expect(await selected()).not.toBe('')
+  })
 })
 
 test.describe('snapping and the menu of the selection', () => {
