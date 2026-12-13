@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Versión',
   },
   common: {
+    save: 'Guardar',
+    saved: 'Guardado',
+    yes: 'Sí',
+    no: 'No',
     cancel: 'Cancelar',
     close: 'Cerrar',
     remove: 'Quitar',
@@ -418,6 +422,244 @@ export const messages: Messages = {
       noBoards: 'No tienes tableros propios.',
       typeToConfirm: (email) => `Escribe ${email} para confirmar`,
       confirm: 'Eliminar mi cuenta',
+    },
+  },
+  templates: {
+    intro:
+      'Tableros que las personas de esta instancia comparten para empezar.',
+    order: 'Orden',
+    orders: { best: 'Mejor valoradas', newest: 'Más recientes' },
+    search: 'Buscar plantillas',
+    loading: 'Cargando plantillas…',
+    none: 'Aún no hay plantillas',
+    noneExplained:
+      'Convierte un tablero tuyo en plantilla con «Publicar como plantilla» en su menú. Así cualquiera en esta instancia puede empezar un tablero con ella.',
+    noMatch: (query) => `Ninguna plantilla coincide con «${query}».`,
+    startTitle: 'Empezar un tablero con esta plantilla',
+    createBoard: 'Crear tablero',
+    editTitle: 'Editar plantilla',
+    removeTitle: (name) => `¿Quitar «${name}»?`,
+    removeConfirm: 'Quitar plantilla',
+    removeExplained:
+      'La plantilla desaparece para todos, junto con sus valoraciones. Los tableros empezados con ella se quedan como están.',
+    by: (author) => `De ${author}`,
+    authorUnknown: 'Autor desconocido',
+    use: 'Usar plantilla',
+    yourRating: (name) => `Tu valoración de ${name}`,
+    stars: (count) =>
+      plural('es', count, { one: '1 estrella', other: '# estrellas' }),
+    removeRating: 'Quitar valoración',
+    descriptionOptional: 'Descripción (opcional)',
+    show: (name) => `Ver ${name}`,
+    yours: 'Tu plantilla',
+    menu: (name) => `Menú de ${name}`,
+    editDetails: 'Editar detalles',
+    noRatings: 'Aún sin valoraciones',
+    ratings: (count) =>
+      plural('es', count, { one: '# valoración', other: '# valoraciones' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registro',
+      description: 'Quién puede crear una cuenta en esta instancia.',
+      open: 'Registro abierto',
+      hint: 'Cualquiera que llegue a esta instancia puede registrarse. Mientras está desactivado, las cuentas nuevas solo surgen del primer inicio de sesión en un proveedor de inicio de sesión configurado.',
+    },
+    notes: {
+      title: 'Notas adhesivas',
+      description:
+        'El tamaño de las notas adhesivas nuevas en todos los tableros de esta instancia.',
+      size: 'Tamaño de las notas adhesivas nuevas',
+      hint: (min, max, step) =>
+        `El lado de una nota nueva en unidades del tablero, de ${min} a ${max} en pasos de ${step}, la cuadrícula del tablero. Se aplica a las notas nuevas la próxima vez que se abre un tablero; las notas que ya están mantienen su tamaño. Quien haya cambiado el tamaño de una nota obtiene ese tamaño para las notas nuevas en su dispositivo.`,
+    },
+    videos: {
+      title: 'Vídeos',
+      description: 'Vídeos de YouTube y Vimeo en los tableros.',
+      allow: 'Permitir vídeos',
+      hint: 'Los editores pueden poner vídeos de YouTube y Vimeo en los tableros. No se carga nada de allí hasta que alguien reproduce un vídeo. Mientras está desactivado, los vídeos solo muestran su imagen de vista previa.',
+    },
+    history: {
+      title: 'Historial de tableros',
+      description: 'La máquina del tiempo de cada tablero.',
+      keep: 'Guardar el historial de tableros',
+      hint: 'Los tableros guardan cada cambio durante 90 días, para que los miembros puedan reproducirlos y restaurar un estado anterior. Desactivarlo detiene la grabación y oculta el historial; no se borra nada.',
+    },
+    assistants: {
+      title: 'Asistentes (MCP)',
+      description:
+        'Asistentes de IA como Claude, que trabajan en los tableros para las personas que los conectan.',
+      allow: 'Permitir asistentes',
+      hint: 'Cada persona puede conectar un asistente a su cuenta, que entonces lee y edita sus tableros con sus permisos. Desactivarlo detiene todos los asistentes a la vez; las conexiones y los tokens se conservan.',
+    },
+    accounts: {
+      title: 'Cuentas',
+      description: 'Todas las personas con una cuenta en esta instancia.',
+      find: 'Buscar cuentas',
+      search: 'Buscar',
+      searchPlaceholder: 'Nombre o correo electrónico',
+      show: 'Mostrar',
+      sortBy: 'Ordenar por',
+      count: (count) =>
+        plural('es', count, { one: '1 cuenta', other: '# cuentas' }),
+      countOf: (shown, all) => `${shown} de ${all} cuentas`,
+      administrator: 'Administrador',
+      disabled: 'Desactivada',
+      none: 'Ninguno',
+      never: 'Nunca',
+      signIn: 'Inicio de sesión',
+      emailConfirmed: 'Correo confirmado',
+      boards: 'Tableros',
+      created: 'Creada',
+      lastSignIn: 'Último inicio de sesión',
+      sessions: 'Sesiones',
+      actions: 'Acciones',
+      moreActions: (name) => `Más acciones para ${name}`,
+      removeAdmin: 'Quitar el rol de administrador',
+      makeAdmin: 'Hacer administrador',
+      enable: 'Activar cuenta',
+      disable: 'Desactivar cuenta',
+      signOut: 'Cerrar sesión en todas partes',
+      edit: 'Editar cuenta…',
+      passkeys: (count) =>
+        plural('es', count, {
+          one: '1 llave de acceso',
+          other: '# llaves de acceso',
+        }),
+      provider: 'Proveedor de inicio de sesión',
+    },
+    filters: {
+      all: 'Todas las cuentas',
+      admins: 'Administradores',
+      disabled: 'Desactivadas',
+      unconfirmed: 'Correo sin confirmar',
+      'never-signed-in': 'Nunca han iniciado sesión',
+      'signed-in-now': 'Con sesión iniciada ahora',
+      password: 'Inicio de sesión con contraseña',
+      passkey: 'Inicio de sesión con llave de acceso',
+      oidc: 'Inicio de sesión único',
+    },
+    orders: {
+      name: 'Nombre',
+      'last-sign-in': 'Último inicio de sesión, recientes primero',
+      created: 'Creación, recientes primero',
+      boards: 'Tableros, más primero',
+    },
+    delete: {
+      title: (name) => `¿Eliminar la cuenta de ${name}?`,
+      explained: (name, email) =>
+        `${name} (${email}) ya no podrá iniciar sesión y se quitará de todos los tableros. No se puede deshacer.`,
+      owns: (count) =>
+        plural('es', count, {
+          one: 'Esta cuenta es propietaria de 1 tablero. ¿Qué pasa con él?',
+          other:
+            'Esta cuenta es propietaria de # tableros. ¿Qué pasa con ellos?',
+        }),
+      takeOver: 'Quedarme con los tableros',
+      takeOverHint:
+        'Pasas a ser su propietario. Los demás miembros siguen trabajando en ellos.',
+      deleteBoards: 'Eliminar los tableros',
+      deleteBoardsHint: 'Se eliminan para siempre, para todos sus miembros.',
+    },
+    reset: {
+      title: 'Enlace para restablecer la contraseña',
+      titleFor: (name) => `Enlace para restablecer la contraseña de ${name}`,
+      button: 'Enlace de restablecimiento',
+      explained:
+        'Quien abra el enlace puede poner una contraseña nueva a esta cuenta. Funciona una vez y durante 24 horas. La contraseña actual sigue siendo válida hasta entonces.',
+      generate: 'Generar enlace',
+      passOn: (name, until) =>
+        `Pasa este enlace a ${name}. Es válido hasta ${until} y no se vuelve a mostrar.`,
+    },
+    edit: {
+      title: (name) => `Editar la cuenta de ${name}`,
+      description:
+        'Los cambios se aplican al momento. La persona no recibe ningún correo.',
+      confirmed: 'Correo electrónico confirmado',
+      confirmedHint:
+        'Actívalo solo si sabes que la dirección pertenece a la persona.',
+      ways: 'Formas de iniciar sesión',
+      hasPassword: 'Tiene contraseña.',
+      hasNoPassword: 'No tiene contraseña.',
+      lastWay:
+        'La última forma de iniciar sesión no se puede quitar; envía antes un enlace para restablecer la contraseña.',
+      loadingPasskeys: 'Cargando llaves de acceso…',
+      noPasskeys: 'No hay llaves de acceso.',
+      removePasskey: (name) => `Quitar la llave de acceso ${name}`,
+      oidc: 'Inicia sesión con inicio de sesión único.',
+    },
+    log: {
+      title: 'Registro de actividad',
+      description:
+        'Lo que los administradores hicieron en esta instancia, lo más reciente primero.',
+      empty: 'Nada todavía.',
+      entries: 'Entradas del registro',
+      refresh: 'Actualizar',
+      older: 'Mostrar anteriores',
+      anAccount: 'una cuenta',
+      disabled: (target) => `desactivó ${target}`,
+      enabled: (target) => `activó ${target}`,
+      madeAdmin: (target) => `hizo administrador a ${target}`,
+      removedAdmin: (target) => `quitó el rol de administrador a ${target}`,
+      signedOut: (target) => `cerró la sesión de ${target} en todas partes`,
+      renamed: (target, name) => `cambió el nombre de ${target} a ${name}`,
+      changedEmail: (target, email) =>
+        `cambió el correo de ${target} a ${email}`,
+      confirmedEmail: (target) => `confirmó el correo de ${target}`,
+      edited: (target) => `editó ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `quitó la llave de acceso «${passkey}» de ${target}`,
+      aPasskeyRemoved: (target) => `quitó una llave de acceso de ${target}`,
+      oidcDisconnected: (target) =>
+        `desconectó el inicio de sesión único de ${target}`,
+      resetLink: (target) =>
+        `creó un enlace para restablecer la contraseña de ${target}`,
+      deleted: (target) => `eliminó ${target}`,
+      deletedTookOver: (target, boards) =>
+        `eliminó ${target} y se quedó con ${plural('es', boards, { one: '1 tablero', other: '# tableros' })}`,
+      deletedWithBoards: (target, boards) =>
+        `eliminó ${target} y ${plural('es', boards, { one: '1 tablero', other: '# tableros' })}`,
+      registration: (open) =>
+        open ? 'abrió el registro' : 'cerró el registro',
+      videos: (on) => (on ? 'permitió los vídeos' : 'desactivó los vídeos'),
+      history: (on) =>
+        on
+          ? 'activó el historial de tableros'
+          : 'desactivó el historial de tableros',
+      assistants: (on) =>
+        on ? 'activó los asistentes' : 'desactivó los asistentes',
+      noteSize: (size) =>
+        `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
+      changed: (key) => `cambió ${key}`,
+    },
+  },
+  trash: {
+    intro:
+      'Los tableros que eliminaste se quedan aquí 30 días y después se eliminan para siempre.',
+    empty: 'La papelera está vacía.',
+    list: 'Tableros eliminados',
+    dates: (deleted, purge) =>
+      `Eliminado ${deleted} · se eliminará para siempre el ${purge}`,
+    restoreNamed: (name) => `Restaurar ${name}`,
+    restore: 'Restaurar',
+    deleteNamed: (name) => `Eliminar ${name} para siempre`,
+    delete: 'Eliminar para siempre',
+    deleteTitle: (name) => `¿Eliminar «${name}» para siempre?`,
+    deleteExplained:
+      'El tablero y todo lo que contiene desaparecen para todos sus miembros. No se puede deshacer.',
+  },
+  boards: {
+    edited: (date) => `Editado ${date}`,
+    name: 'Nombre',
+    move: {
+      title: (name) => `Mover «${name}»`,
+      description:
+        'Las carpetas son tu propio orden. Los demás miembros no ven dónde guardas un tablero.',
+      folder: 'Carpeta',
+      noFolder: 'Sin carpeta',
+      noFolders:
+        'Aún no tienes carpetas. Crea una con «Nueva carpeta» en la vista general.',
+      submit: 'Mover',
     },
   },
 }

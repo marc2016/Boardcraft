@@ -15,23 +15,24 @@ export type AccountFilter =
 /** In which order the list shows them. */
 export type AccountOrder = 'name' | 'last-sign-in' | 'created' | 'boards'
 
-export const ACCOUNT_FILTERS: { value: AccountFilter; name: string }[] = [
-  { value: 'all', name: 'All accounts' },
-  { value: 'admins', name: 'Administrators' },
-  { value: 'disabled', name: 'Disabled' },
-  { value: 'unconfirmed', name: 'Email not confirmed' },
-  { value: 'never-signed-in', name: 'Never signed in' },
-  { value: 'signed-in-now', name: 'Signed in now' },
-  { value: 'password', name: 'Sign in with a password' },
-  { value: 'passkey', name: 'Sign in with a passkey' },
-  { value: 'oidc', name: 'Sign in through single sign-on' },
+/** The filters in the order the list offers them; their names are in the texts. */
+export const ACCOUNT_FILTERS: AccountFilter[] = [
+  'all',
+  'admins',
+  'disabled',
+  'unconfirmed',
+  'never-signed-in',
+  'signed-in-now',
+  'password',
+  'passkey',
+  'oidc',
 ]
 
-export const ACCOUNT_ORDERS: { value: AccountOrder; name: string }[] = [
-  { value: 'name', name: 'Name' },
-  { value: 'last-sign-in', name: 'Last sign-in, newest first' },
-  { value: 'created', name: 'Created, newest first' },
-  { value: 'boards', name: 'Boards, most first' },
+export const ACCOUNT_ORDERS: AccountOrder[] = [
+  'name',
+  'last-sign-in',
+  'created',
+  'boards',
 ]
 
 function matches(row: AccountRow, filter: AccountFilter): boolean {

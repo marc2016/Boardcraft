@@ -5,79 +5,83 @@ import { Button } from '@/components/ui/button'
 import { fetchAdminLog, type AdminLogEntry } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
+import type { Messages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 
 import { SettingsSection } from './settings/SettingsSection'
 
 const PAGE = 50
 
-const SETTING_NAMES: Record<string, (value: unknown) => string> = {
-  registrationOpen: (value) =>
-    value === true ? 'opened registration' : 'closed registration',
-  videosEnabled: (value) =>
-    value === true ? 'allowed videos' : 'switched videos off',
-  boardHistory: (value) =>
-    value === true ? 'switched board history on' : 'switched board history off',
-  mcpEnabled: (value) =>
-    value === true ? 'switched assistants on' : 'switched assistants off',
-  noteSize: (value) => `set the size of new sticky notes to ${String(value)}`,
-}
-
 /** What an entry says, after the name of the administrator. */
-function describeAction(entry: AdminLogEntry): string {
-  const target = entry.targetName ?? 'an account'
+function describeAction(t: Messages, entry: AdminLogEntry): string {
+  const log = t.admin.log
+  const target = entry.targetName ?? log.anAccount
   switch (entry.action) {
     case 'disabled':
-      return `disabled ${target}`
+      return log.disabled(target)
     case 'enabled':
-      return `enabled ${target}`
+      return log.enabled(target)
     case 'made_admin':
-      return `made ${target} an administrator`
+      return log.madeAdmin(target)
     case 'removed_admin':
-      return `took the administrator role from ${target}`
+      return log.removedAdmin(target)
     case 'signed_out':
-      return `signed ${target} out everywhere`
+      return log.signedOut(target)
     case 'edited': {
       const parts: string[] = []
       if (typeof entry.details.name === 'string') {
-        parts.push(`renamed ${target} to ${entry.details.name}`)
+        parts.push(log.renamed(target, entry.details.name))
       }
       if (typeof entry.details.email === 'string') {
-        parts.push(
-          `changed the email address of ${target} to ${entry.details.email}`,
-        )
+        parts.push(log.changedEmail(target, entry.details.email))
       }
       if (entry.details.emailConfirmed === true) {
-        parts.push(`confirmed the email address of ${target}`)
+        parts.push(log.confirmedEmail(target))
       }
-      return parts.length > 0 ? parts.join(', ') : `edited ${target}`
+      return parts.length > 0 ? parts.join(', ') : log.edited(target)
     }
     case 'passkey_removed':
       return typeof entry.details.passkey === 'string'
-        ? `removed the passkey “${entry.details.passkey}” of ${target}`
-        : `removed a passkey of ${target}`
+        ? log.passkeyRemoved(target, entry.details.passkey)
+        : log.aPasskeyRemoved(target)
     case 'oidc_disconnected':
-      return `disconnected the single sign-on of ${target}`
+      return log.oidcDisconnected(target)
     case 'reset_link':
-      return `created a password reset link for ${target}`
+      return log.resetLink(target)
     case 'deleted': {
       const boards = entry.details.boards
       if (typeof boards !== 'number') {
-        return `deleted ${target}`
+        return log.deleted(target)
       }
-      const count = boards === 1 ? '1 board' : `${boards} boards`
       return entry.details.choice === 'transfer'
-        ? `deleted ${target} and took over ${count}`
-        : `deleted ${target} and ${count}`
+        ? log.deletedTookOver(target, boards)
+        : log.deletedWithBoards(target, boards)
     }
     case 'settings':
       return Object.entries(entry.details)
-        .map(([key, value]) => SETTING_NAMES[key]?.(value) ?? `changed ${key}`)
+        .map(([key, value]) => {
+          switch (key) {
+            case 'registrationOpen':
+              return log.registration(value === true)
+            case 'videosEnabled':
+              return log.videos(value === true)
+            case 'boardHistory':
+              return log.history(value === true)
+            case 'mcpEnabled':
+              return log.assistants(value === true)
+            case 'noteSize':
+              return log.noteSize(String(value))
+            default:
+              return log.changed(key)
+          }
+        })
         .join(', ')
   }
 }
 
 /** What administrators did, newest first, with older entries on request. */
 export function AdminLogSection() {
+  const t = useT()
   const [entries, setEntries] = useState<AdminLogEntry[] | null>(null)
   const [more, setMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -116,21 +120,21 @@ export function AdminLogSection() {
 
   return (
     <SettingsSection
-      title="Log"
-      description="What administrators did on this instance, newest first."
+      title={t.admin.log.title}
+      description={t.admin.log.description}
     >
       <div className="grid gap-3">
         {error && <Alert variant="destructive">{error}</Alert>}
         {entries !== null && entries.length === 0 && (
-          <p className="text-sm text-muted-foreground">Nothing yet.</p>
+          <p className="text-sm text-muted-foreground">{t.admin.log.empty}</p>
         )}
         {entries !== null && entries.length > 0 && (
-          <ol aria-label="Log entries" className="grid gap-2">
+          <ol aria-label={t.admin.log.entries} className="grid gap-2">
             {entries.map((entry) => (
               <li key={entry.id} className="grid gap-0.5 text-sm">
                 <span>
                   <span className="font-medium">{entry.actorName}</span>{' '}
-                  {describeAction(entry)}
+                  {describeAction(t, entry)}
                 </span>
                 <time
                   dateTime={entry.at}
@@ -149,7 +153,7 @@ export function AdminLogSection() {
             disabled={loading}
             onClick={() => void load()}
           >
-            Refresh
+            {t.admin.log.refresh}
           </Button>
           {more && entries !== null && (
             <Button
@@ -158,7 +162,7 @@ export function AdminLogSection() {
               disabled={loading}
               onClick={() => void load(entries[entries.length - 1].id)}
             >
-              Show older
+              {t.admin.log.older}
             </Button>
           )}
         </div>

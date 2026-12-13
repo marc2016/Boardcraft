@@ -12,6 +12,7 @@ import { focusOnClose } from '@/lib/focus'
 
 import { ratingSummary } from './rating'
 import { Stars } from './StarRating'
+import { useT } from '@/i18n/LanguageContext'
 
 /** A larger picture of a template, with what it is and a way to use it. */
 export function TemplateDialog({
@@ -25,6 +26,7 @@ export function TemplateDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -33,7 +35,9 @@ export function TemplateDialog({
       >
         <DialogTitle>{template.name}</DialogTitle>
         <DialogDescription>
-          {template.author ? `By ${template.author.name}` : 'Author unknown'}
+          {template.author
+            ? t.templates.by(template.author.name)
+            : t.templates.authorUnknown}
         </DialogDescription>
         <BoardPreview
           board={template}
@@ -45,14 +49,14 @@ export function TemplateDialog({
         )}
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <Stars value={template.average} />
-          {ratingSummary(template.average, template.ratingCount)}
+          {ratingSummary(t, template.average, template.ratingCount)}
         </p>
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
-            <Button variant="ghost">Close</Button>
+            <Button variant="ghost">{t.common.close}</Button>
           </DialogClose>
           <Button onClick={(event) => onUse(event.currentTarget)}>
-            Use template
+            {t.templates.use}
           </Button>
         </div>
       </DialogContent>

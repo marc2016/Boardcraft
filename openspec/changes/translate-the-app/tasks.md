@@ -11,8 +11,8 @@
 
 ## 2. Boards and administration (PR 2)
 
-- [ ] 2.1 Translate the boards page, folders, board tiles and menus, board settings, sharing and members dialogs
-- [ ] 2.2 Translate templates pages and dialogs, administration page and log
+- [ ] 2.1 Translate the boards page, folders, board tiles and menus, board settings, sharing and members dialogs (tiles, move and name dialogs done; overview, board menu, board settings, folder tiles and sharing after the shared folders #175 merge)
+- [x] 2.2 Translate templates pages and dialogs, administration page and log
 - [ ] 2.3 Tests in German for one dialog of each area
 
 ## 3. Board screen (PR 3)

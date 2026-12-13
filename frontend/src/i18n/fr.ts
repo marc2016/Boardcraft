@@ -33,6 +33,10 @@ export const messages: Messages = {
     version: 'Version',
   },
   common: {
+    save: 'Enregistrer',
+    saved: 'Enregistré',
+    yes: 'Oui',
+    no: 'Non',
     cancel: 'Annuler',
     close: 'Fermer',
     remove: 'Retirer',
@@ -420,6 +424,242 @@ export const messages: Messages = {
       noBoards: 'Tu ne possèdes aucun tableau.',
       typeToConfirm: (email) => `Saisis ${email} pour confirmer`,
       confirm: 'Supprimer mon compte',
+    },
+  },
+  templates: {
+    intro:
+      'Des tableaux que les personnes de cette instance partagent comme point de départ.',
+    order: 'Ordre',
+    orders: { best: 'Les mieux notés', newest: 'Les plus récents' },
+    search: 'Rechercher des modèles',
+    loading: 'Chargement des modèles…',
+    none: 'Pas encore de modèles',
+    noneExplained:
+      'Transforme un tableau qui t’appartient en modèle avec « Publier comme modèle » dans son menu. Tout le monde sur cette instance pourra alors commencer un tableau à partir de lui.',
+    noMatch: (query) => `Aucun modèle ne correspond à « ${query} ».`,
+    startTitle: 'Commencer un tableau à partir de ce modèle',
+    createBoard: 'Créer le tableau',
+    editTitle: 'Modifier le modèle',
+    removeTitle: (name) => `Retirer « ${name} » ?`,
+    removeConfirm: 'Retirer le modèle',
+    removeExplained:
+      'Le modèle disparaît pour tout le monde, avec ses notes. Les tableaux commencés à partir de lui restent tels quels.',
+    by: (author) => `Par ${author}`,
+    authorUnknown: 'Auteur inconnu',
+    use: 'Utiliser le modèle',
+    yourRating: (name) => `Ta note pour ${name}`,
+    stars: (count) =>
+      plural('fr', count, { one: '# étoile', other: '# étoiles' }),
+    removeRating: 'Retirer la note',
+    descriptionOptional: 'Description (facultative)',
+    show: (name) => `Afficher ${name}`,
+    yours: 'Ton modèle',
+    menu: (name) => `Menu de ${name}`,
+    editDetails: 'Modifier les détails',
+    noRatings: 'Pas encore de notes',
+    ratings: (count) =>
+      plural('fr', count, { one: '# note', other: '# notes' }),
+  },
+  admin: {
+    registration: {
+      title: 'Inscription',
+      description: 'Qui peut créer un compte sur cette instance.',
+      open: 'Inscription ouverte',
+      hint: 'Toute personne qui accède à cette instance peut s’inscrire. Quand elle est fermée, les nouveaux comptes viennent seulement de la première connexion via un service de connexion configuré.',
+    },
+    notes: {
+      title: 'Notes adhésives',
+      description:
+        'La taille des nouvelles notes adhésives sur tous les tableaux de cette instance.',
+      size: 'Taille des nouvelles notes adhésives',
+      hint: (min, max, step) =>
+        `Le côté d’une nouvelle note en unités du tableau, de ${min} à ${max} par pas de ${step}, la grille du tableau. Elle s’applique aux nouvelles notes à la prochaine ouverture d’un tableau ; les notes déjà présentes gardent leur taille. Une personne qui a redimensionné une note obtient plutôt cette taille pour les nouvelles notes sur son appareil.`,
+    },
+    videos: {
+      title: 'Vidéos',
+      description: 'Des vidéos de YouTube et Vimeo sur les tableaux.',
+      allow: 'Autoriser les vidéos',
+      hint: 'Les éditeurs peuvent placer des vidéos de YouTube et Vimeo sur les tableaux. Rien n’est chargé depuis ces sites avant que quelqu’un lance une vidéo. Quand c’est désactivé, les vidéos n’affichent que leur image d’aperçu.',
+    },
+    history: {
+      title: 'Historique des tableaux',
+      description: 'La machine à remonter le temps de chaque tableau.',
+      keep: 'Conserver l’historique des tableaux',
+      hint: 'Les tableaux gardent chaque modification pendant 90 jours, pour que les membres puissent les rejouer et restaurer un état antérieur. Le désactiver arrête l’enregistrement et masque l’historique ; rien n’est supprimé.',
+    },
+    assistants: {
+      title: 'Assistants (MCP)',
+      description:
+        'Des assistants IA comme Claude, qui travaillent sur les tableaux pour les personnes qui les connectent.',
+      allow: 'Autoriser les assistants',
+      hint: 'Chacun peut connecter un assistant à son compte, qui lit et modifie alors ses tableaux avec ses droits. Le désactiver arrête tous les assistants d’un coup ; les connexions et les jetons sont conservés.',
+    },
+    accounts: {
+      title: 'Comptes',
+      description: 'Toutes les personnes qui ont un compte sur cette instance.',
+      find: 'Trouver des comptes',
+      search: 'Rechercher',
+      searchPlaceholder: 'Nom ou adresse e-mail',
+      show: 'Afficher',
+      sortBy: 'Trier par',
+      count: (count) =>
+        plural('fr', count, { one: '# compte', other: '# comptes' }),
+      countOf: (shown, all) => `${shown} comptes sur ${all}`,
+      administrator: 'Administrateur',
+      disabled: 'Désactivé',
+      none: 'Aucune',
+      never: 'Jamais',
+      signIn: 'Connexion',
+      emailConfirmed: 'E-mail confirmé',
+      boards: 'Tableaux',
+      created: 'Créé',
+      lastSignIn: 'Dernière connexion',
+      sessions: 'Sessions',
+      actions: 'Actions',
+      moreActions: (name) => `Plus d’actions pour ${name}`,
+      removeAdmin: 'Retirer le rôle d’administrateur',
+      makeAdmin: 'Nommer administrateur',
+      enable: 'Activer le compte',
+      disable: 'Désactiver le compte',
+      signOut: 'Déconnecter partout',
+      edit: 'Modifier le compte…',
+      passkeys: (count) =>
+        plural('fr', count, { one: '# clé d’accès', other: '# clés d’accès' }),
+      provider: 'Service de connexion',
+    },
+    filters: {
+      all: 'Tous les comptes',
+      admins: 'Administrateurs',
+      disabled: 'Désactivés',
+      unconfirmed: 'E-mail non confirmé',
+      'never-signed-in': 'Jamais connectés',
+      'signed-in-now': 'Connectés en ce moment',
+      password: 'Connexion par mot de passe',
+      passkey: 'Connexion par clé d’accès',
+      oidc: 'Connexion par authentification unique',
+    },
+    orders: {
+      name: 'Nom',
+      'last-sign-in': 'Dernière connexion, plus récente d’abord',
+      created: 'Création, plus récente d’abord',
+      boards: 'Tableaux, le plus d’abord',
+    },
+    delete: {
+      title: (name) => `Supprimer le compte de ${name} ?`,
+      explained: (name, email) =>
+        `${name} (${email}) ne pourra plus se connecter et sera retiré de tous les tableaux. C’est irréversible.`,
+      owns: (count) =>
+        plural('fr', count, {
+          one: 'Ce compte possède # tableau. Qu’en faire ?',
+          other: 'Ce compte possède # tableaux. Qu’en faire ?',
+        }),
+      takeOver: 'Reprendre les tableaux',
+      takeOverHint:
+        'Tu en deviens propriétaire. Les autres membres continuent d’y travailler.',
+      deleteBoards: 'Supprimer les tableaux',
+      deleteBoardsHint:
+        'Ils sont supprimés définitivement, pour tous leurs membres.',
+    },
+    reset: {
+      title: 'Lien de réinitialisation du mot de passe',
+      titleFor: (name) =>
+        `Lien de réinitialisation du mot de passe pour ${name}`,
+      button: 'Lien de réinitialisation',
+      explained:
+        'Quiconque ouvre le lien peut définir un nouveau mot de passe pour ce compte. Il fonctionne une fois et pendant 24 heures. Le mot de passe actuel reste valable jusque-là.',
+      generate: 'Générer le lien',
+      passOn: (name, until) =>
+        `Transmets ce lien à ${name}. Il est valable jusqu’au ${until} et ne sera plus affiché.`,
+    },
+    edit: {
+      title: (name) => `Modifier le compte de ${name}`,
+      description:
+        'Les changements s’appliquent tout de suite. La personne n’est pas prévenue par e-mail.',
+      confirmed: 'Adresse e-mail confirmée',
+      confirmedHint:
+        'N’active ceci que si tu sais que l’adresse appartient à la personne.',
+      ways: 'Moyens de connexion',
+      hasPassword: 'A un mot de passe.',
+      hasNoPassword: 'N’a pas de mot de passe.',
+      lastWay:
+        'Le dernier moyen de connexion ne peut pas être retiré ; envoie d’abord un lien de réinitialisation du mot de passe.',
+      loadingPasskeys: 'Chargement des clés d’accès…',
+      noPasskeys: 'Aucune clé d’accès.',
+      removePasskey: (name) => `Retirer la clé d’accès ${name}`,
+      oidc: 'Se connecte par authentification unique.',
+    },
+    log: {
+      title: 'Journal',
+      description:
+        'Ce que les administrateurs ont fait sur cette instance, le plus récent d’abord.',
+      empty: 'Rien pour l’instant.',
+      entries: 'Entrées du journal',
+      refresh: 'Actualiser',
+      older: 'Afficher les plus anciennes',
+      anAccount: 'un compte',
+      disabled: (target) => `a désactivé ${target}`,
+      enabled: (target) => `a activé ${target}`,
+      madeAdmin: (target) => `a nommé ${target} administrateur`,
+      removedAdmin: (target) => `a retiré le rôle d’administrateur à ${target}`,
+      signedOut: (target) => `a déconnecté ${target} partout`,
+      renamed: (target, name) => `a renommé ${target} en ${name}`,
+      changedEmail: (target, email) =>
+        `a changé l’adresse e-mail de ${target} en ${email}`,
+      confirmedEmail: (target) => `a confirmé l’adresse e-mail de ${target}`,
+      edited: (target) => `a modifié ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `a retiré la clé d’accès « ${passkey} » de ${target}`,
+      aPasskeyRemoved: (target) => `a retiré une clé d’accès de ${target}`,
+      oidcDisconnected: (target) =>
+        `a déconnecté l’authentification unique de ${target}`,
+      resetLink: (target) =>
+        `a créé un lien de réinitialisation du mot de passe pour ${target}`,
+      deleted: (target) => `a supprimé ${target}`,
+      deletedTookOver: (target, boards) =>
+        `a supprimé ${target} et repris ${plural('fr', boards, { one: '# tableau', other: '# tableaux' })}`,
+      deletedWithBoards: (target, boards) =>
+        `a supprimé ${target} et ${plural('fr', boards, { one: '# tableau', other: '# tableaux' })}`,
+      registration: (open) =>
+        open ? 'a ouvert l’inscription' : 'a fermé l’inscription',
+      videos: (on) => (on ? 'a autorisé les vidéos' : 'a désactivé les vidéos'),
+      history: (on) =>
+        on
+          ? 'a activé l’historique des tableaux'
+          : 'a désactivé l’historique des tableaux',
+      assistants: (on) =>
+        on ? 'a activé les assistants' : 'a désactivé les assistants',
+      noteSize: (size) =>
+        `a fixé la taille des nouvelles notes adhésives à ${size}`,
+      changed: (key) => `a modifié ${key}`,
+    },
+  },
+  trash: {
+    intro:
+      'Les tableaux que tu as supprimés restent ici 30 jours, puis sont supprimés définitivement.',
+    empty: 'La corbeille est vide.',
+    list: 'Tableaux supprimés',
+    dates: (deleted, purge) =>
+      `Supprimé ${deleted} · sera supprimé définitivement le ${purge}`,
+    restoreNamed: (name) => `Restaurer ${name}`,
+    restore: 'Restaurer',
+    deleteNamed: (name) => `Supprimer ${name} définitivement`,
+    delete: 'Supprimer définitivement',
+    deleteTitle: (name) => `Supprimer « ${name} » définitivement ?`,
+    deleteExplained:
+      'Le tableau et tout ce qu’il contient disparaissent pour tous ses membres. C’est irréversible.',
+  },
+  boards: {
+    edited: (date) => `Modifié ${date}`,
+    name: 'Nom',
+    move: {
+      title: (name) => `Déplacer « ${name} »`,
+      description:
+        'Les dossiers sont ton propre rangement. Les autres membres ne voient pas où tu ranges un tableau.',
+      folder: 'Dossier',
+      noFolder: 'Aucun dossier',
+      noFolders:
+        'Tu n’as pas encore de dossier. Crées-en un avec « Nouveau dossier » dans la vue d’ensemble.',
+      submit: 'Déplacer',
     },
   },
 }
