@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change import-boards-from-miro. Update Purpose after archive.
+Importing a Miro board as a new board, through Miro's REST API with access by connecting Miro or by a token, and how Miro items become Boardcraft elements.
 
 ## Requirements
 
