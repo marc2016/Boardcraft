@@ -217,7 +217,10 @@ export function SelectionBar() {
   const texts = open.filter((element) => element.type === 'text')
   // Icons and timers take the colours of shapes, drawn as icons are.
   const icons = open.filter(
-    (element) => element.type === 'icon' || element.type === 'timer',
+    (element) =>
+      element.type === 'icon' ||
+      element.type === 'timer' ||
+      element.type === 'table',
   )
   const timer =
     open.length === 1 && selected.length === 1 && open[0].type === 'timer'

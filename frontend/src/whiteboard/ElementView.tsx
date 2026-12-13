@@ -50,6 +50,7 @@ import {
   type InboxElement,
   type ParkingElement,
   type PadElement,
+  type TableElement,
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
@@ -68,6 +69,18 @@ import {
 } from './parking'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
+import {
+  COLUMN_WIDTH,
+  columnCounts,
+  countChipWidth,
+  hasRows,
+  ROW_NAME_WIDTH,
+  TABLE_GAP,
+  TABLE_HEADER,
+  TABLE_NAME_SIZE,
+  tableLayout,
+  type TableLayout,
+} from './tableLayout'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -584,6 +597,7 @@ export const ElementView = memo(function ElementView({
   topicDepth = 0,
   topicColor = 'ink',
   stack,
+  table,
 }: {
   element: BoardElement
   /** For a note in a stack: how deep it lies (0 on top) and how many notes the stack holds. */
@@ -608,6 +622,8 @@ export const ElementView = memo(function ElementView({
   /** For a topic of a mind map: how far it lies from the centre and the colour of its branch. */
   topicDepth?: number
   topicColor?: ShapeColor
+  /** For a table: where its columns, rows and cells lie, with its notes. */
+  table?: TableLayout
 }) {
   const elementId = leaving ? undefined : element.id
   switch (element.type) {
@@ -685,6 +701,16 @@ export const ElementView = memo(function ElementView({
       return (
         <g data-element={elementId} data-type="parking">
           <ParkingBody element={element} hideText={hideText} />
+        </g>
+      )
+    case 'table':
+      return (
+        <g data-element={elementId} data-type="table">
+          <TableBody
+            element={element}
+            layout={table ?? tableLayout(element, [])}
+            hideText={hideText}
+          />
         </g>
       )
     case 'pad':
@@ -1236,6 +1262,169 @@ function PadBody({ element }: { element: PadElement }) {
       >
         <path d={mdiPlus} fill="rgb(17 24 39 / 0.2)" />
       </svg>
+    </>
+  )
+}
+
+const TABLE_RADIUS = 12
+/** The app's blue, for the cells of a white table. */
+const TABLE_PRIMARY = '#2f5bea'
+
+/** The colour of a table's cells and counts: its colour, dark enough to stand out (3:1). */
+function tableAccent(table: TableElement): string {
+  const { color } = table.data
+  return color === 'white' ? TABLE_PRIMARY : ICON_COLORS[color]
+}
+
+/**
+ * A table, in the look of a parking lot: a card tinted in its colour with a
+ * soft shadow, the names of the columns along the top with the number of
+ * notes in each, the names of the rows at the left, and each cell a pale bay
+ * with a dashed edge in the table's colour. The notes are elements of their
+ * own, drawn above it.
+ */
+function TableBody({
+  element,
+  layout,
+  hideText,
+}: {
+  element: TableElement
+  layout: TableLayout
+  hideText: boolean
+}) {
+  const { x, y, columns, rows, color } = element.data
+  const { w, h } = layout
+  const rowed = hasRows(element)
+  const clip = `table-${element.id}`
+  const accent = tableAccent(element)
+  const background = shapeBackground(color, 20)
+  const inset = TABLE_GAP / 2
+  const counts = columnCounts(layout)
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={TABLE_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={TABLE_RADIUS}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
+      />
+      {layout.cells.map((cell) => (
+        <rect
+          key={`${cell.column}/${cell.row ?? ''}`}
+          data-slot="table-cell"
+          x={cell.box.x + inset}
+          y={cell.box.y + inset}
+          width={cell.box.w - 2 * inset}
+          height={cell.box.h - 2 * inset}
+          rx={8}
+          fill="#ffffff"
+          fillOpacity={0.55}
+          stroke={accent}
+          strokeOpacity={0.45}
+          strokeWidth={1.5}
+          strokeDasharray="6 4"
+        />
+      ))}
+      {!hideText &&
+        layout.columns.map((column, index) => {
+          const count = counts.get(column.id) ?? 0
+          const label = String(count)
+          const chipW = countChipWidth(count)
+          return (
+            <g key={column.id}>
+              <TableName
+                id={`${clip}-c-${column.id}`}
+                box={{
+                  x: column.x + TABLE_GAP,
+                  y,
+                  w: COLUMN_WIDTH - 3 * TABLE_GAP - chipW,
+                  h: TABLE_HEADER,
+                }}
+                name={columns[index]?.name ?? ''}
+              />
+              <g data-slot="table-count">
+                <rect
+                  x={column.x + COLUMN_WIDTH - TABLE_GAP - chipW}
+                  y={y + TABLE_HEADER / 2 - 10}
+                  width={chipW}
+                  height={20}
+                  rx={10}
+                  fill="#ffffff"
+                  fillOpacity={0.8}
+                />
+                <text
+                  x={column.x + COLUMN_WIDTH - TABLE_GAP - chipW / 2}
+                  y={y + TABLE_HEADER / 2}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={12}
+                  fontWeight={600}
+                  fill={accent}
+                >
+                  {label}
+                </text>
+              </g>
+            </g>
+          )
+        })}
+      {!hideText &&
+        rowed &&
+        layout.rows.map((row, index) => (
+          <TableName
+            key={row.id ?? index}
+            id={`${clip}-r-${row.id}`}
+            box={{
+              x: x + TABLE_GAP,
+              y: row.y + inset,
+              w: ROW_NAME_WIDTH - 2 * TABLE_GAP,
+              h: 40,
+            }}
+            name={rows[index]?.name ?? ''}
+          />
+        ))}
+    </>
+  )
+}
+
+function TableName({
+  id,
+  box,
+  name,
+}: {
+  id: string
+  box: { x: number; y: number; w: number; h: number }
+  name: string
+}) {
+  return (
+    <>
+      <clipPath id={id}>
+        <rect x={box.x} y={box.y} width={Math.max(box.w, 0)} height={box.h} />
+      </clipPath>
+      <text
+        clipPath={`url(#${id})`}
+        x={box.x}
+        y={box.y + box.h / 2}
+        dominantBaseline="central"
+        fontFamily={FONT_FAMILY}
+        fontSize={TABLE_NAME_SIZE}
+        fontWeight={600}
+        fill={TEXT_COLOR}
+        style={{ whiteSpace: 'pre' }}
+      >
+        {name}
+      </text>
     </>
   )
 }

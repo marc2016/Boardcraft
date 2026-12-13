@@ -164,6 +164,20 @@ export interface NoteData extends Lockable {
   guest?: string
   /** Set on notes of a stack: the notes that share it and their `group` lie on one pile; see `stacks.ts`. */
   stacked?: true
+  /** The cell of a table the note is sorted into; missing on free notes. See `tables.ts`. */
+  cell?: NoteCell
+}
+
+/**
+ * Where a note lies in a table: the table, its column, and its row when the
+ * table has rows. `order` sorts the notes of a cell, lower first; equal orders
+ * fall back on the id.
+ */
+export interface NoteCell {
+  table: string
+  column: string
+  row?: string
+  order: number
 }
 
 export interface ShapeData extends Lockable {
@@ -371,6 +385,29 @@ export interface PadData extends Lockable {
   color: NoteColor
 }
 
+/** A column or a row of a table. Its id stays with it when it is renamed or others are removed. */
+export interface TablePart {
+  id: string
+  name: string
+}
+
+/**
+ * A table: columns and, if any, rows, whose cells hold sticky notes. The notes
+ * name their cell (`NoteData.cell`); the table holds only its structure. Its
+ * size follows from its columns and from the notes in its cells, written by
+ * the layout; see `tables.ts`. Without rows, each column is one cell.
+ */
+export interface TableData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  columns: TablePart[]
+  rows: TablePart[]
+  /** Tints the table and marks its cells, as the colour of a parking lot does. */
+  color: ShapeColor
+}
+
 /** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
 export interface TodoEntry {
   id: string
@@ -555,6 +592,7 @@ export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type InboxElement = Common & { type: 'inbox'; data: InboxData }
 export type PadElement = Common & { type: 'pad'; data: PadData }
+export type TableElement = Common & { type: 'table'; data: TableData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -571,6 +609,7 @@ export type BoardElement =
   | TodoElement
   | InboxElement
   | PadElement
+  | TableElement
 export type ElementType = BoardElement['type']
 
 /** Whether the element is locked against changes. */
@@ -747,7 +786,8 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'parking' ||
         type === 'inbox' ||
         type === 'timer' ||
-        type === 'topic'
+        type === 'topic' ||
+        type === 'table'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' || type === 'emoji' || type === 'video'
         ? []
@@ -766,6 +806,8 @@ export const PARKING_COLOR: ShapeColor = 'green'
 export const INBOX_LABEL_MAX = 80
 export const INBOX_LABEL = 'Add your notes'
 export const INBOX_COLOR: ShapeColor = 'blue'
+/** The colour of a new table. */
+export const TABLE_COLOR: ShapeColor = 'blue'
 /** The longest name a guest signs a note with. */
 export const GUEST_NAME_MAX = 40
 
