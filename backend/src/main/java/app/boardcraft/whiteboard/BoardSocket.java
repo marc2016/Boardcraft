@@ -2,8 +2,11 @@ package app.boardcraft.whiteboard;
 
 import java.security.Principal;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -22,6 +25,8 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
 import app.boardcraft.boards.BoardAccess;
+import app.boardcraft.boards.GuestLinks;
+import app.boardcraft.boards.GuestLinks.Visitor;
 import app.boardcraft.boards.Role;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.security.AccountAuthentication;
@@ -55,13 +60,24 @@ class BoardSocket implements WebSocketConfigurer {
 
     private static final String CONNECTION = "connection";
 
+    private static final String GUEST_PATH = "/ws/guest/";
+
+    private static final String GUEST = "guest";
+
+    private static final String GUEST_NAME = "guestName";
+
+    private static final String GUEST_ROLE = "guestRole";
+
     private final BoardRooms rooms;
 
     private final BoardAccess access;
 
     private final BoardcraftSettings settings;
 
-    BoardSocket(BoardRooms rooms, BoardAccess access, BoardcraftSettings settings) {
+    private final GuestLinks guests;
+
+    BoardSocket(BoardRooms rooms, BoardAccess access, BoardcraftSettings settings, GuestLinks guests) {
+        this.guests = guests;
         this.rooms = rooms;
         this.access = access;
         this.settings = settings;
@@ -71,6 +87,9 @@ class BoardSocket implements WebSocketConfigurer {
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         // The origin is checked by the handshake below, against the address of this instance.
         registry.addHandler(new Handler(), PATH + "*").addInterceptors(new Handshake()).setAllowedOriginPatterns("*");
+        registry.addHandler(new Handler(), GUEST_PATH + "*")
+            .addInterceptors(new GuestHandshake())
+            .setAllowedOriginPatterns("*");
     }
 
     private final class Handshake implements HandshakeInterceptor {
@@ -114,16 +133,71 @@ class BoardSocket implements WebSocketConfigurer {
         }
     }
 
+    /**
+     * The live connection of a guest (#13): {@code /ws/guest/<token>}. Nobody is
+     * signed in here; the cookie of the link names the guest.
+     */
+    private final class GuestHandshake implements HandshakeInterceptor {
+
+        @Override
+        public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
+                WebSocketHandler handler, Map<String, Object> attributes) {
+            String origin = request.getHeaders().getOrigin();
+            if (origin != null && !origin.equals(BoardSocket.this.settings.origin())) {
+                response.setStatusCode(HttpStatus.FORBIDDEN);
+                return false;
+            }
+            if (!(request instanceof ServletServerHttpRequest servlet)) {
+                response.setStatusCode(HttpStatus.NOT_FOUND);
+                return false;
+            }
+            String token = request.getURI().getPath().substring(GUEST_PATH.length());
+            Optional<Visitor> visitor = BoardSocket.this.guests.find(token)
+                .flatMap((link) -> BoardSocket.this.guests.visitor(token,
+                        cookie(servlet.getServletRequest(), link.cookie())));
+            if (visitor.isEmpty()) {
+                // A link that ended, a guest who was removed or never joined: all the same here.
+                response.setStatusCode(HttpStatus.NOT_FOUND);
+                return false;
+            }
+            attributes.put(BOARD, visitor.get().link().boardId());
+            attributes.put(GUEST, visitor.get().guestId());
+            attributes.put(GUEST_NAME, visitor.get().name());
+            attributes.put(GUEST_ROLE, visitor.get().link().role());
+            return true;
+        }
+
+        @Override
+        public void afterHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler handler,
+                Exception exception) {
+        }
+
+        private static String cookie(HttpServletRequest request, String name) {
+            Cookie[] cookies = request.getCookies();
+            if (cookies != null) {
+                for (Cookie cookie : cookies) {
+                    if (cookie.getName().equals(name)) {
+                        return cookie.getValue();
+                    }
+                }
+            }
+            return null;
+        }
+    }
+
     private final class Handler extends TextWebSocketHandler {
 
         @Override
         public void afterConnectionEstablished(WebSocketSession session) {
             session.setTextMessageSizeLimit(MAX_MESSAGE_SIZE);
             Map<String, Object> attributes = session.getAttributes();
-            Connection connection = BoardSocket.this.rooms.join(
-                    new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MILLIS, SEND_BUFFER_SIZE),
-                    (UUID) attributes.get(BOARD), (UUID) attributes.get(ACCOUNT),
-                    (String) attributes.get(HTTP_SESSION));
+            WebSocketSession decorated = new ConcurrentWebSocketSessionDecorator(session, SEND_TIME_LIMIT_MILLIS,
+                    SEND_BUFFER_SIZE);
+            Connection connection = attributes.get(GUEST) instanceof UUID guestId
+                    ? BoardSocket.this.rooms.joinGuest(decorated, (UUID) attributes.get(BOARD), guestId,
+                            (String) attributes.get(GUEST_NAME), (Role) attributes.get(GUEST_ROLE))
+                    : BoardSocket.this.rooms.join(decorated, (UUID) attributes.get(BOARD),
+                            (UUID) attributes.get(ACCOUNT), (String) attributes.get(HTTP_SESSION));
             if (connection != null) {
                 attributes.put(CONNECTION, connection);
             }

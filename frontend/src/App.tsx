@@ -11,6 +11,7 @@ import AdminAccountPage from '@/pages/AdminAccountPage'
 import AdminPage from '@/pages/AdminPage'
 import BoardPage from '@/pages/BoardPage'
 import ConnectPage from '@/pages/ConnectPage'
+import GuestBoardPage from '@/pages/GuestBoardPage'
 import GuestInboxPage from '@/pages/GuestInboxPage'
 import JoinPage from '@/pages/JoinPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -36,6 +37,8 @@ export default function App() {
           <Routes>
             {/* The page behind the QR code of a note inbox: for anybody, with or without an account. */}
             <Route path="/g/:token" element={<GuestInboxPage />} />
+            {/* The page of a guest link: the whole board, for anybody, with or without an account. */}
+            <Route path="/guest/:token" element={<GuestBoardPage />} />
             {/* Before signing in: without the shell. */}
             <Route element={<AuthLayout />}>
               <Route element={<AnonymousOnly />}>

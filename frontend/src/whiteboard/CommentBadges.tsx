@@ -14,7 +14,7 @@ import { boundsOf } from './geometry'
 export function CommentBadges() {
   const { store } = useBoard()
   const coarse = useCoarsePointer()
-  if (store.busy) {
+  if (store.busy || store.isGuest) {
     return null
   }
   const commented = store

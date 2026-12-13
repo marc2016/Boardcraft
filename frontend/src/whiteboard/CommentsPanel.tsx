@@ -33,7 +33,7 @@ export function CommentsPanel({ className }: { className?: string }) {
     }
   }, [id, element, store])
 
-  if (id === null || !canComment(element)) {
+  if (id === null || !canComment(element) || store.isGuest) {
     return null
   }
   return (

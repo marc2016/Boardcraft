@@ -191,6 +191,12 @@ export const messages: Messages = {
       video_unavailable: 'Cette vidéo n’est pas publique.',
       videos_off: 'Les vidéos sont désactivées sur cette instance.',
       invalid_language: 'Cette langue n’est pas proposée.',
+      guest_link_invalid: 'Ce lien invité n’est plus valable.',
+      too_many_joins:
+        'Trop d’invités ont rejoint depuis ici. Attends un moment et réessaie.',
+      invalid_guest_name: 'Donne un nom de 1 à 40 caractères.',
+      guest_links_off: 'Les liens invités sont désactivés sur cette instance.',
+      guest_not_joined: 'Rejoins d’abord le tableau avec un nom.',
     },
   },
   roles: {
@@ -516,6 +522,13 @@ export const messages: Messages = {
         'Des assistants IA comme Claude, qui travaillent sur les tableaux pour les personnes qui les connectent.',
       allow: 'Autoriser les assistants',
       hint: 'Chacun peut connecter un assistant à son compte, qui lit et modifie alors ses tableaux avec ses droits. Le désactiver arrête tous les assistants d’un coup ; les connexions et les jetons sont conservés.',
+    },
+    guestLinks: {
+      title: 'Liens invités',
+      description:
+        'Des personnes sans compte sur un tableau, grâce à un lien de son propriétaire.',
+      allow: 'Autoriser les liens invités',
+      hint: 'Les propriétaires peuvent laisser des personnes sans compte accéder à un tableau par un lien qui expire. Désactiver retire immédiatement tous les invités ; les liens encore valables refonctionnent quand tu réactives.',
     },
     accounts: {
       title: 'Comptes',
@@ -906,6 +919,56 @@ export const messages: Messages = {
     deleteFolder: 'Supprimer le dossier',
     deleteFolderExplained: (target) =>
       `Les tableaux et dossiers qu’il contient sont conservés et vont dans « ${target} ».`,
+  },
+  guests: {
+    linksTitle: 'Liens invités',
+    linksExplained:
+      'Qui ouvre un lien invité rejoint le tableau sans compte, sous le nom de son choix, jusqu’à la fin du lien. Les invités ne deviennent jamais membres et ne peuvent ni réagir, ni commenter, ni téléverser, ni voir qui a accès.',
+    linkFor: (role) =>
+      role === 'editor'
+        ? 'Les invités peuvent modifier'
+        : 'Les invités peuvent consulter',
+    copyLabel: (role) =>
+      role === 'editor'
+        ? 'Lien invité pour modifier'
+        : 'Lien invité pour consulter',
+    endsOn: (date) => `Valable jusqu’au ${date}`,
+    untilRevoked: 'Valable jusqu’à ce que tu le révoques',
+    lifetime: 'Durée de validité du lien',
+    lifetimes: {
+      day: '1 jour',
+      week: '7 jours',
+      month: '30 jours',
+      none: 'Jusqu’à révocation',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Créer un lien invité pour modifier'
+        : 'Créer un lien invité pour consulter',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Révoquer le lien invité pour modifier'
+        : 'Révoquer le lien invité pour consulter',
+    guestsTitle: 'Invités de ce lien',
+    noGuests: 'Personne n’a encore rejoint.',
+    lastSeen: (date) => `vu pour la dernière fois ${date}`,
+    remove: (name) => `Retirer ${name}`,
+    tag: 'Invité',
+    pageTitle: 'Rejoindre en tant qu’invité',
+    invitedTo: (board) => `Tu es invité sur « ${board} ».`,
+    canEdit: 'Tu peux consulter et modifier le tableau.',
+    canView: 'Tu peux consulter le tableau.',
+    yourName: 'Ton nom',
+    nameHint: 'Affiché aux autres sur le tableau.',
+    join: 'Rejoindre',
+    joining: 'Connexion…',
+    nameMissing: 'Saisis un nom.',
+    invalid: 'Ce lien invité n’est plus valable.',
+    invalidHint: 'Demande-en un nouveau à la personne qui te l’a envoyé.',
+    boardFull: 'Ce tableau a trop d’invités en ce moment. Réessaie plus tard.',
+    ended: 'Ton accès à ce tableau a pris fin.',
+    endedHint:
+      'Le lien a été révoqué, a expiré, ou le propriétaire t’a retiré.',
   },
   board: {
     colors: {

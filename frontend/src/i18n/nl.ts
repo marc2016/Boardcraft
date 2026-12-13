@@ -189,6 +189,12 @@ export const messages: Messages = {
       video_unavailable: 'Deze video is niet openbaar.',
       videos_off: 'Video’s zijn uitgeschakeld op deze instantie.',
       invalid_language: 'Deze taal wordt niet aangeboden.',
+      guest_link_invalid: 'Deze gastlink is niet meer geldig.',
+      too_many_joins:
+        'Er zijn vanaf hier te veel gasten binnengekomen. Wacht even en probeer het opnieuw.',
+      invalid_guest_name: 'Geef een naam van 1 tot 40 tekens.',
+      guest_links_off: 'Gastlinks staan uit op deze instantie.',
+      guest_not_joined: 'Doe eerst met een naam mee aan het bord.',
     },
   },
   roles: {
@@ -504,6 +510,13 @@ export const messages: Messages = {
         'AI-assistenten zoals Claude, die aan borden werken voor de mensen die ze koppelen.',
       allow: 'Assistenten toestaan',
       hint: 'Iedereen kan een assistent aan zijn account koppelen, die dan zijn borden leest en bewerkt met zijn rechten. Uitzetten stopt alle assistenten tegelijk; koppelingen en tokens blijven bewaard.',
+    },
+    guestLinks: {
+      title: 'Gastlinks',
+      description:
+        'Mensen zonder account op een bord, via een link van de eigenaar.',
+      allow: 'Gastlinks toestaan',
+      hint: 'Eigenaren kunnen mensen zonder account op een bord laten via een link die afloopt. Uitzetten haalt alle gasten meteen van de borden; links die nog geldig zijn werken weer als je het opnieuw aanzet.',
     },
     accounts: {
       title: 'Accounts',
@@ -891,6 +904,53 @@ export const messages: Messages = {
     deleteFolder: 'Map verwijderen',
     deleteFolderExplained: (target) =>
       `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
+  },
+  guests: {
+    linksTitle: 'Gastlinks',
+    linksExplained:
+      'Wie een gastlink opent, komt zonder account op het bord, onder een zelfgekozen naam, tot de link afloopt. Gasten worden nooit lid en kunnen niet reageren, opmerkingen plaatsen, uploaden of zien wie toegang heeft.',
+    linkFor: (role) =>
+      role === 'editor' ? 'Gasten kunnen bewerken' : 'Gasten kunnen bekijken',
+    copyLabel: (role) =>
+      role === 'editor' ? 'Gastlink om te bewerken' : 'Gastlink om te bekijken',
+    endsOn: (date) => `Geldig tot ${date}`,
+    untilRevoked: 'Geldig tot je hem intrekt',
+    lifetime: 'Hoe lang de link geldig is',
+    lifetimes: {
+      day: '1 dag',
+      week: '7 dagen',
+      month: '30 dagen',
+      none: 'Tot intrekken',
+    },
+    create: (role) =>
+      role === 'editor'
+        ? 'Gastlink om te bewerken maken'
+        : 'Gastlink om te bekijken maken',
+    revoke: (role) =>
+      role === 'editor'
+        ? 'Gastlink om te bewerken intrekken'
+        : 'Gastlink om te bekijken intrekken',
+    guestsTitle: 'Gasten van deze link',
+    noGuests: 'Nog niemand is binnengekomen.',
+    lastSeen: (date) => `laatst gezien ${date}`,
+    remove: (name) => `${name} verwijderen`,
+    tag: 'Gast',
+    pageTitle: 'Meedoen als gast',
+    invitedTo: (board) => `Je bent als gast uitgenodigd voor ‘${board}’.`,
+    canEdit: 'Je kunt het bord bekijken en wijzigen.',
+    canView: 'Je kunt het bord bekijken.',
+    yourName: 'Je naam',
+    nameHint: 'Zichtbaar voor de anderen op het bord.',
+    join: 'Meedoen',
+    joining: 'Bezig…',
+    nameMissing: 'Vul een naam in.',
+    invalid: 'Deze gastlink is niet meer geldig.',
+    invalidHint: 'Vraag degene die hem stuurde om een nieuwe.',
+    boardFull:
+      'Er zijn nu te veel gasten op dit bord. Probeer het later opnieuw.',
+    ended: 'Je toegang tot dit bord is beëindigd.',
+    endedHint:
+      'De link is ingetrokken, verlopen, of de eigenaar heeft je verwijderd.',
   },
   board: {
     colors: {

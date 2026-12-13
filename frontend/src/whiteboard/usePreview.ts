@@ -14,8 +14,16 @@ export const PREVIEW_DELAY = 5_000
  * person's last change, and when they leave the board. Nothing depends on it,
  * so a picture that cannot be made or stored is simply left out.
  */
-export function useBoardPreview(store: BoardStore, boardId: string) {
+export function useBoardPreview(
+  store: BoardStore,
+  boardId: string,
+  /** Off for guests, who cannot store a picture. */
+  on = true,
+) {
   useEffect(() => {
+    if (!on) {
+      return
+    }
     let stored = store.changes
     let seen = store.changes
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -50,5 +58,5 @@ export function useBoardPreview(store: BoardStore, boardId: string) {
       clearTimeout(timer)
       void save()
     }
-  }, [store, boardId])
+  }, [store, boardId, on])
 }

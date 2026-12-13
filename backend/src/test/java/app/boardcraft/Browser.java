@@ -134,6 +134,20 @@ final class Browser {
         return Socket.status(socketUri(boardId), cookieHeader(), origin);
     }
 
+    /** Opens the live connection of a guest link, with the cookies this browser has. */
+    Socket guestSocket(String token) {
+        return Socket.open(guestSocketUri(token), cookieHeader(), Socket.OWN_ORIGIN);
+    }
+
+    /** The status with which the live connection of a guest link is refused, or 101 if it is not. */
+    int guestSocketStatus(String token) {
+        return Socket.status(guestSocketUri(token), cookieHeader(), Socket.OWN_ORIGIN);
+    }
+
+    private URI guestSocketUri(String token) {
+        return URI.create("ws://localhost:" + this.port + "/ws/guest/" + token);
+    }
+
     private URI socketUri(String boardId) {
         return URI.create("ws://localhost:" + this.port + "/ws/boards/" + boardId);
     }
