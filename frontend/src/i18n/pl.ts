@@ -832,6 +832,19 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
   },
+  live: {
+    button: 'Wyślij reakcję',
+    row: 'Reakcje dla wszystkich na tablicy',
+    you: 'Ty',
+    names: [
+      'Kciuk w górę',
+      'Serce',
+      'Brawa',
+      'Śmiech',
+      'Zaskoczenie',
+      'Świętuj',
+    ],
+  },
   boardView: {
     showEverything: 'Pokaż wszystko',
   },

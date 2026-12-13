@@ -593,6 +593,14 @@ export class BoardServer {
       case 'selection':
         broadcast(room, { type: 'selection', id: by, ids: message.ids }, from)
         break
+      case 'live':
+        // Passed on to the others, never stored; viewers may send too.
+        if (
+          ['👍', '❤️', '👏', '😂', '😮', '🎉'].includes(message.emoji as string)
+        ) {
+          broadcast(room, { type: 'live', by, emoji: message.emoji }, from)
+        }
+        break
       case 'ping':
         send(from, { type: 'pong', now: Date.now() })
         break

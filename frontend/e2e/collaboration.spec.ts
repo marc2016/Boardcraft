@@ -604,6 +604,38 @@ test.describe('two people on one board', () => {
     await expect(canvas(page)).toHaveCount(0)
     await expect(names(other)).toHaveText(['GHGrace Hopper (you)'])
   })
+
+  test('live reactions rise for everybody and leave again', async ({
+    page,
+    other,
+  }) => {
+    await openBoard(page, BOARD)
+    await openBoard(other, BOARD)
+    await expect(names(page)).toHaveCount(2)
+
+    await page.getByRole('button', { name: 'Send a reaction' }).click()
+    await page.getByRole('button', { name: 'Applause' }).click()
+    await page.getByRole('button', { name: 'Celebrate' }).click()
+
+    const mine = page.locator('[data-live-reaction]')
+    await expect(mine).toHaveCount(2)
+    await expect(mine.first()).toContainText('You')
+    const theirs = other.locator('[data-live-reaction="👏"]')
+    await expect(theirs).toContainText('Ada Lovelace')
+    await expect(other.locator('[data-live-reaction="🎉"]')).toHaveCount(1)
+    // Side by side, not on top of each other.
+    const lanes = await other
+      .locator('[data-live-reaction]')
+      .evaluateAll((all) => all.map((one) => (one as HTMLElement).style.right))
+    expect(new Set(lanes).size).toBe(2)
+
+    // Gone after a few seconds, and nothing was put on the board.
+    await expect(theirs).toHaveCount(0, { timeout: 6000 })
+    await expect(mine).toHaveCount(0)
+    await expect(
+      history(page).getByRole('button', { name: 'Undo' }),
+    ).toBeDisabled()
+  })
 })
 
 function xy(point: { x: number; y: number }): [number, number] {

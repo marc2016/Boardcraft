@@ -26,6 +26,7 @@ import { BoardIsland, type BoardCommand } from './BoardIsland'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
 import { FollowFrame } from './FollowFrame'
+import { LiveReactions } from './LiveReactions'
 import { HistoryIsland } from './HistoryIsland'
 import {
   ELEMENTS_TYPE,
@@ -515,6 +516,7 @@ function Screen({
       />
       <HistoryIsland atTheTop={historyAtTheTop} />
       <FollowFrame />
+      <LiveReactions />
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
       <CommentsPanel
         className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
