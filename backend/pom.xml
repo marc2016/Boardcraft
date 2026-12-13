@@ -17,6 +17,7 @@
   <description>Collaborative real-time whiteboard</description>
 
   <properties>
+    <mcp.version>2.2.1</mcp.version>
     <!-- Overridden by release builds: -Drevision=1.2.3 -Dgit.commit=<sha> -->
     <revision>0.0.0-dev</revision>
     <git.commit>unknown</git.commit>
@@ -84,6 +85,17 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
+    <!-- The MCP server for AI assistants (change add-mcp-server). -->
+    <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp-core</artifactId>
+      <version>${mcp.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp-json-jackson3</artifactId>
+      <version>${mcp.version}</version>
     </dependency>
     <!-- Uploaded files in an S3-compatible object store, when one is configured. Only the S3
          client with the JDK's HTTP connection: neither Netty nor the Apache client. -->

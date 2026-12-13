@@ -343,6 +343,91 @@ export function deleteOwnAccount(email: string) {
   return request<void>('POST', '/api/account/delete', { body: { email } })
 }
 
+/** An app connected through OAuth, such as Claude. */
+export interface ConnectedApp {
+  id: string
+  name: string
+  /** Whether the name is tied to the app's domain, or only declared by the app itself. */
+  checked: boolean
+  scopes: string[]
+  createdAt: string
+  lastUsedAt: string
+}
+
+/** A personal access token, without its secret. */
+export interface AccessToken {
+  id: string
+  name: string
+  scope: string
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+}
+
+export interface Assistants {
+  enabled: boolean
+  /** The address of the MCP server. */
+  address: string
+  apps: ConnectedApp[]
+  tokens: AccessToken[]
+}
+
+export function fetchAssistants(signal?: AbortSignal) {
+  return request<Assistants>('GET', '/api/account/assistants', { signal })
+}
+
+export function createAccessToken(input: {
+  name: string
+  access: 'read' | 'write'
+  days: number | null
+}) {
+  return request<{ token: string; tokens: AccessToken[] }>(
+    'POST',
+    '/api/account/assistants/tokens',
+    { body: input },
+  )
+}
+
+export function revokeAccessToken(id: string) {
+  return request<void>(
+    'DELETE',
+    `/api/account/assistants/tokens/${encodeURIComponent(id)}`,
+  )
+}
+
+export function disconnectApp(id: string) {
+  return request<void>(
+    'DELETE',
+    `/api/account/assistants/apps/${encodeURIComponent(id)}`,
+  )
+}
+
+/** What an app asks for when it wants to connect. */
+export interface ConnectRequest {
+  id: string
+  clientName: string
+  clientChecked: boolean
+  clientId: string
+  returnsTo: string
+  scopes: string[]
+}
+
+export function fetchConnectRequest(id: string, signal?: AbortSignal) {
+  return request<ConnectRequest>(
+    'GET',
+    `/api/oauth/requests/${encodeURIComponent(id)}`,
+    { signal },
+  )
+}
+
+export function decideConnectRequest(id: string, allow: boolean) {
+  return request<{ redirect: string }>(
+    'POST',
+    `/api/oauth/requests/${encodeURIComponent(id)}`,
+    { body: { allow } },
+  )
+}
+
 export function fetchPasskeys(signal?: AbortSignal) {
   return request<Passkey[]>('GET', '/api/account/passkeys', { signal })
 }
@@ -532,6 +617,8 @@ export interface InstanceSettings {
   videosEnabled?: boolean
   /** Whether boards keep a history of their changes; missing from a server before it. */
   boardHistory?: boolean
+  /** Whether AI assistants may reach boards through the MCP server; missing from a server before it. */
+  mcpEnabled?: boolean
 }
 
 export function fetchInstanceSettings(signal?: AbortSignal) {

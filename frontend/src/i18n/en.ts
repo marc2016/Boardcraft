@@ -218,6 +218,23 @@ export const en = {
     },
     join: 'Join board',
   },
+  connect: {
+    expired: 'This request has expired',
+    expiredText: 'Start connecting again in the app that sent you here.',
+    kicker: 'Connect an assistant',
+    wants: (name: string) => `${name} wants to use your boards`,
+    checked: (host: string) => `The name is confirmed by ${host}.`,
+    unchecked: 'The app gave this name itself; Boardcraft cannot confirm it.',
+    returnsTo: 'After you agree, you return to',
+    mayAs: (name: string) => `As ${name}, it may:`,
+    read: 'See the boards you can open and everything on them',
+    write: 'Create, change, move and delete elements on boards you may edit',
+    offline: 'Stay connected until you disconnect it',
+    limits:
+      'It never gets more rights than you have on a board. You can disconnect it at any time in the settings.',
+    allow: 'Allow',
+    deny: 'Deny',
+  },
   settings: {
     language: {
       title: 'Language',
@@ -325,6 +342,53 @@ export const en = {
       description:
         'Which tools the toolbar of a board shows, and in which order. The others stay in the menu “More tools” and keep their keys. Saved with your account.',
     },
+    assistants: {
+      title: 'Assistants',
+      description:
+        'Let AI assistants such as Claude read and edit your boards, with your rights.',
+      off: 'The administrator has switched assistants off.',
+      address: 'Address of the MCP server',
+      howTo:
+        'Add this address as a custom connector in Claude, or as a remote MCP server in another assistant. You sign in here and choose what it may do. For assistants that cannot sign in, create a token below and send it as',
+      warning:
+        'Text on a board can try to steer an assistant. Connect only assistants you trust, and prefer “Read only” where that is enough.',
+      apps: 'Connected apps',
+      noApps: 'No app is connected.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · connected ${connected} · last used ${lastUsed}`,
+      disconnectNamed: (name: string) => `Disconnect ${name}`,
+      disconnect: 'Disconnect',
+      tokens: 'Access tokens',
+      noTokens: 'You have no access tokens.',
+      expires: (date: string) => `expires ${date}`,
+      expired: (date: string) => `expired ${date}`,
+      neverExpires: 'does not expire',
+      lastUsed: (date: string) => `last used ${date}`,
+      neverUsed: 'never used',
+      revokeNamed: (name: string) => `Revoke ${name}`,
+      revoke: 'Revoke',
+      readOnly: 'Read only',
+      readWrite: 'Read and edit',
+      newToken: 'New access token',
+      name: 'Name of the new token',
+      nameHint: 'Where you use it, for example “Claude Code on my laptop”.',
+      access: 'What it may do',
+      expiry: 'Expires after',
+      days30: '30 days',
+      days90: '90 days',
+      year: 'One year',
+      never: 'Never',
+      create: 'Create token',
+      createdTitle: 'Copy your new token',
+      createdText:
+        'This is the only time it is shown. Keep it like a password: whoever has it can work on your boards.',
+      done: 'Done',
+      revokeTitle: 'Revoke this token?',
+      disconnectTitle: (name: string) => `Disconnect ${name}?`,
+      endText: (name: string) =>
+        `“${name}” can no longer reach your boards, starting now.`,
+      revokeToken: 'Revoke token',
+    },
     about: {
       title: 'About',
       product: 'Product',
@@ -418,6 +482,13 @@ export const en = {
       description: 'The time machine of every board.',
       keep: 'Keep board history',
       hint: 'Boards keep every change for 90 days, so that members can play them back and restore an earlier state. Switching it off stops recording and hides the history; nothing is deleted.',
+    },
+    assistants: {
+      title: 'Assistants (MCP)',
+      description:
+        'AI assistants such as Claude, working on boards for the people who connect them.',
+      allow: 'Allow assistants',
+      hint: 'People can connect an assistant to their account, which then reads and edits their boards with their rights. Switching it off stops every assistant at once; connections and tokens are kept.',
     },
     accounts: {
       title: 'Accounts',
@@ -549,6 +620,8 @@ export const en = {
         on ? 'allowed videos' : 'switched videos off',
       history: (on: boolean): string =>
         on ? 'switched board history on' : 'switched board history off',
+      assistants: (on: boolean): string =>
+        on ? 'switched assistants on' : 'switched assistants off',
       noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
       changed: (key: string) => `changed ${key}`,
     },

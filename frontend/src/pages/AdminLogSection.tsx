@@ -67,6 +67,8 @@ function describeAction(t: Messages, entry: AdminLogEntry): string {
               return log.videos(value === true)
             case 'boardHistory':
               return log.history(value === true)
+            case 'mcpEnabled':
+              return log.assistants(value === true)
             case 'noteSize':
               return log.noteSize(String(value))
             default:

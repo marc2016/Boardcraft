@@ -70,6 +70,7 @@ export default function AdminPage() {
       <StickyNotesSection />
       <VideosSection />
       <BoardHistorySection />
+      <AssistantsSwitchSection />
       <AccountsSection />
       <AdminLogSection />
     </div>
@@ -341,6 +342,59 @@ function BoardHistorySection() {
             disabled={pending}
             onCheckedChange={change}
             aria-describedby="board-history-description"
+          />
+        </div>
+      </div>
+    </SettingsSection>
+  )
+}
+
+function AssistantsSwitchSection() {
+  const a = useT().admin.assistants
+  const { pending, error, setError, run } = useAction()
+  const [on, setOn] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => setOn(settings.mcpEnabled !== false))
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(mcpEnabled: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ mcpEnabled })
+      setOn(settings.mcpEnabled !== false)
+    })
+  }
+
+  return (
+    <SettingsSection title={a.title} description={a.description}>
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="mcp-enabled" className="text-sm font-medium">
+              {a.allow}
+            </label>
+            <p
+              id="mcp-enabled-description"
+              className="text-sm text-muted-foreground"
+            >
+              {a.hint}
+            </p>
+          </div>
+          <Switch
+            id="mcp-enabled"
+            checked={on}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="mcp-enabled-description"
           />
         </div>
       </div>

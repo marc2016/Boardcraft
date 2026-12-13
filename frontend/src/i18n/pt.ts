@@ -215,6 +215,26 @@ export const messages: Messages = {
     },
     join: 'Juntar-me ao quadro',
   },
+  connect: {
+    expired: 'Este pedido expirou',
+    expiredText:
+      'Volta a iniciar a ligação na aplicação que te enviou para aqui.',
+    kicker: 'Ligar um assistente',
+    wants: (name: string) => `${name} quer usar os teus quadros`,
+    checked: (host: string) => `O nome é confirmado por ${host}.`,
+    unchecked:
+      'A aplicação deu este nome a si própria; o Boardcraft não o pode confirmar.',
+    returnsTo: 'Se aceitares, voltas a',
+    mayAs: (name: string) => `Como ${name}, pode:`,
+    read: 'Ver os quadros que podes abrir e tudo o que contêm',
+    write:
+      'Criar, alterar, mover e eliminar elementos nos quadros que podes editar',
+    offline: 'Manter-se ligada até a desligares',
+    limits:
+      'Nunca tem mais permissões do que tu num quadro. Podes desligá-la a qualquer momento nas definições.',
+    allow: 'Permitir',
+    deny: 'Recusar',
+  },
   settings: {
     language: {
       title: 'Idioma',
@@ -321,6 +341,53 @@ export const messages: Messages = {
       description:
         'Que ferramentas a barra de ferramentas de um quadro mostra, e por que ordem. As outras ficam no menu «Mais ferramentas» e mantêm as suas teclas. Guardado com a tua conta.',
     },
+    assistants: {
+      title: 'Assistentes',
+      description:
+        'Deixa assistentes de IA como o Claude ler e editar os teus quadros, com as tuas permissões.',
+      off: 'A administração desativou os assistentes.',
+      address: 'Endereço do servidor MCP',
+      howTo:
+        'Adiciona este endereço como conector personalizado no Claude, ou como servidor MCP remoto noutro assistente. Inicias sessão aqui e escolhes o que pode fazer. Para assistentes que não conseguem iniciar sessão, cria um token abaixo e envia-o como',
+      warning:
+        'O texto num quadro pode tentar conduzir um assistente. Liga apenas assistentes em que confias e prefere «Só leitura» quando basta.',
+      apps: 'Aplicações ligadas',
+      noApps: 'Nenhuma aplicação está ligada.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · ligada a ${connected} · última utilização ${lastUsed}`,
+      disconnectNamed: (name: string) => `Desligar ${name}`,
+      disconnect: 'Desligar',
+      tokens: 'Tokens de acesso',
+      noTokens: 'Não tens tokens de acesso.',
+      expires: (date: string) => `expira a ${date}`,
+      expired: (date: string) => `expirou a ${date}`,
+      neverExpires: 'não expira',
+      lastUsed: (date: string) => `última utilização ${date}`,
+      neverUsed: 'nunca usado',
+      revokeNamed: (name: string) => `Revogar ${name}`,
+      revoke: 'Revogar',
+      readOnly: 'Só leitura',
+      readWrite: 'Leitura e edição',
+      newToken: 'Novo token de acesso',
+      name: 'Nome do novo token',
+      nameHint: 'Onde o usas, por exemplo «Claude Code no meu portátil».',
+      access: 'O que pode fazer',
+      expiry: 'Expira após',
+      days30: '30 dias',
+      days90: '90 dias',
+      year: 'Um ano',
+      never: 'Nunca',
+      create: 'Criar token',
+      createdTitle: 'Copia o teu novo token',
+      createdText:
+        'Só é mostrado esta vez. Guarda-o como uma palavra-passe: quem o tiver pode trabalhar nos teus quadros.',
+      done: 'Concluído',
+      revokeTitle: 'Revogar este token?',
+      disconnectTitle: (name: string) => `Desligar ${name}?`,
+      endText: (name: string) =>
+        `«${name}» deixa de ter acesso aos teus quadros, a partir de agora.`,
+      revokeToken: 'Revogar token',
+    },
     about: {
       title: 'Acerca de',
       product: 'Produto',
@@ -414,6 +481,13 @@ export const messages: Messages = {
       description: 'A máquina do tempo de cada quadro.',
       keep: 'Guardar o histórico dos quadros',
       hint: 'Os quadros guardam cada alteração durante 90 dias, para que os membros as possam reproduzir e restaurar um estado anterior. Desligar para a gravação e esconde o histórico; nada é apagado.',
+    },
+    assistants: {
+      title: 'Assistentes (MCP)',
+      description:
+        'Assistentes de IA como o Claude, que trabalham nos quadros para as pessoas que os ligam.',
+      allow: 'Permitir assistentes',
+      hint: 'Cada pessoa pode ligar um assistente à sua conta, que passa a ler e editar os seus quadros com as suas permissões. Desligar para todos os assistentes de uma vez; as ligações e os tokens mantêm-se.',
     },
     accounts: {
       title: 'Contas',
@@ -547,6 +621,8 @@ export const messages: Messages = {
         on
           ? 'ligou o histórico dos quadros'
           : 'desligou o histórico dos quadros',
+      assistants: (on) =>
+        on ? 'ligou os assistentes' : 'desligou os assistentes',
       noteSize: (size) =>
         `definiu o tamanho das notas adesivas novas para ${size}`,
       changed: (key) => `alterou ${key}`,
