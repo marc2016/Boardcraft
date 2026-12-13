@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import {
   fetchBoardPage,
@@ -63,8 +63,22 @@ export function useBoardPages(
   query: string,
   generation: number,
 ): BoardPages & { showMore: () => void } {
-  const [pages, setPages] = useState<BoardPages>({ status: 'loading' })
   const key = `${view}\n${folder ?? ''}\n${query}`
+  // The boards with the view, folder and search they belong to.
+  const [loaded, setLoaded] = useState<{ key: string; pages: BoardPages }>({
+    key,
+    pages: { status: 'loading' },
+  })
+  // Boards of another view or search are not shown, not even for the moment
+  // before the effect below starts loading the new ones.
+  const pages = useMemo<BoardPages>(
+    () => (loaded.key === key ? loaded.pages : { status: 'loading' }),
+    [loaded, key],
+  )
+  const setPages = useCallback(
+    (next: BoardPages) => setLoaded({ key, pages: next }),
+    [key],
+  )
   const shown = useRef<{ key: string; count: number }>({ key, count: 0 })
   // Only the answer to the request asked last counts.
   const latest = useRef(0)
@@ -75,7 +89,6 @@ export function useBoardPages(
     const count = same ? Math.max(PAGE_SIZE, shown.current.count) : PAGE_SIZE
     if (!same) {
       shown.current = { key, count: 0 }
-      setPages({ status: 'loading' })
     }
     const asked = ++latest.current
     upTo({ view, folder, query }, count, controller.signal).then(
@@ -100,7 +113,7 @@ export function useBoardPages(
     return () => controller.abort()
     // `key` stands for view, folder and query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, generation])
+  }, [key, generation, setPages])
 
   const showMore = useCallback(() => {
     if (pages.status !== 'ready' || pages.more) {
@@ -129,7 +142,7 @@ export function useBoardPages(
         }
       },
     )
-  }, [pages, view, folder, query, key])
+  }, [pages, view, folder, query, key, setPages])
 
   return { ...pages, showMore }
 }

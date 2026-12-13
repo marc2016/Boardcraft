@@ -167,8 +167,10 @@ export default function OverviewPage({ view }: { view: View }) {
   const total = pages.status === 'ready' ? pages.total : 0
   const allFolders = overview?.folders ?? []
   // A folder shows the folders inside it; "All boards" those at the top level.
+  // They show together with the boards, so that the overview does not show
+  // folders above a list that is still loading.
   const folders =
-    (view === 'all' || view === 'folder') && !searching
+    ready && (view === 'all' || view === 'folder') && !searching
       ? foldersIn(allFolders, view === 'folder' ? (folderId ?? null) : null)
       : []
   // Only the person's own folders take new boards and folders, and boards moved there.
