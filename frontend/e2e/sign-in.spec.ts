@@ -77,9 +77,15 @@ test.describe('pages before sign-in', () => {
   }) => {
     await page.goto('/sign-in')
 
+    // Playwright's WebKit on Linux has no passkeys: there the button is left out.
+    const passkeys = await page.evaluate(
+      () =>
+        typeof window.PublicKeyCredential?.parseRequestOptionsFromJSON ===
+        'function',
+    )
     await expect(
       page.getByRole('button', { name: 'Sign in with a passkey' }),
-    ).toBeVisible()
+    ).toBeVisible({ visible: passkeys })
     await page.getByRole('link', { name: 'Register' }).click()
 
     await expect(page).toHaveURL('/register')

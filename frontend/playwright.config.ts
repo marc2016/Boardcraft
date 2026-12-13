@@ -26,8 +26,28 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
       },
     },
+    // The same desktop tests in Firefox and Safari's engine, WebKit (#3).
+    ...(
+      [
+        ['firefox', 'Desktop Firefox'],
+        ['webkit', 'Desktop Safari'],
+      ] as const
+    ).map(([name, device]) => ({
+      name,
+      testIgnore: '**/*.touch.spec.ts',
+      // Headless WebKit on a busy runner now and then stops running animations
+      // for a while, so that a wait for them runs out: one more try there.
+      retries: process.env.CI ? (name === 'webkit' ? 2 : 1) : 0,
+      // One device pixel per CSS pixel, as in Chromium, so that the tests that
+      // read colours from screenshots look at the same spot.
+      use: {
+        ...devices[device],
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 1,
+      },
+    })),
     // Phones and tablets with touch, upright and turned. They run the touch
-    // specs only; Firefox and WebKit come with #3.
+    // specs only; Firefox and WebKit have no DevTools input for touch and pens.
     ...(
       [
         ['phone', 'Pixel 7'],

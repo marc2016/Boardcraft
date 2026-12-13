@@ -77,6 +77,7 @@ async function mockTemplates(page: Page, templates: Template[]) {
 test.describe('templates', () => {
   test('lists templates as tiles, best rated first, and rates one with the keyboard', async ({
     page,
+    browserName,
   }) => {
     await mockTemplates(page, [
       template({}),
@@ -109,7 +110,11 @@ test.describe('templates', () => {
     await expect(stars.getByRole('radio', { name: '3 stars' })).toBeChecked()
     await page.keyboard.press('ArrowRight')
     await expect(stars.getByRole('radio', { name: '4 stars' })).toBeChecked()
-    await expectFocusRing(stars.getByRole('radio', { name: '4 stars' }))
+    // Firefox shows no ring when an arrow key moves the focus after a click,
+    // only once the keyboard alone brought it there.
+    if (browserName !== 'firefox') {
+      await expectFocusRing(stars.getByRole('radio', { name: '4 stars' }))
+    }
     await expect(
       page.getByRole('listitem', { name: 'Team retrospective' }),
     ).toContainText('4 · 1 rating')

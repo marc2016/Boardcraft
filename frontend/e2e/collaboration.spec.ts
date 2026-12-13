@@ -168,14 +168,10 @@ test.describe('two people on one board', () => {
     await expect(page.locator('[data-ink] [data-type="pen"]')).toHaveCount(1)
 
     // Ada draws on the copy while Grace deletes it: the stroke stays, free, for both.
+    // Grace selects it first: in Firefox a pointer held down on one page also
+    // catches the pointer of another page in the same browser.
     const copy = page.locator('[data-element][data-type="note"]')
     const paper = await boxOf(copy.locator('.note-paper'))
-    await page.keyboard.press('p')
-    await page.mouse.move(paper.x + 20, paper.y + paper.height * 0.8)
-    await page.mouse.down()
-    await page.mouse.move(paper.x + 60, paper.y + paper.height * 0.8, {
-      steps: 4,
-    })
     await clickAt(
       other,
       await centreOf(
@@ -184,6 +180,12 @@ test.describe('two people on one board', () => {
           .locator('.note-paper'),
       ),
     )
+    await page.keyboard.press('p')
+    await page.mouse.move(paper.x + 20, paper.y + paper.height * 0.8)
+    await page.mouse.down()
+    await page.mouse.move(paper.x + 60, paper.y + paper.height * 0.8, {
+      steps: 4,
+    })
     await other.keyboard.press('Delete')
     await expect(copy).toHaveCount(0)
     await page.mouse.move(paper.x + 100, paper.y + paper.height * 0.8, {
@@ -304,7 +306,8 @@ test.describe('two people on one board', () => {
     await drag(other, from, { x: from.x + 400, y: from.y })
     const samples = await watching
 
-    expect(samples[0]).toBe(0)
+    // Close to 0: Firefox and WebKit leave a rounding error of the transform.
+    expect(samples[0]).toBeCloseTo(0, 3)
     // Where Grace let go, give or take the snapping to the grid.
     expect(Math.abs(samples.at(-1)! - 400)).toBeLessThanOrEqual(12)
     // Never backwards, and never in one big jump.

@@ -459,12 +459,15 @@ test.describe('sticky notes move like paper', () => {
 
     // On its way back over several frames, not in one jump.
     expect(moved).toBeGreaterThan(250)
-    expect(tops[0]).toBe(moved)
-    expect(tops.at(-1)).toBe(0)
+    // Close to: Firefox and WebKit leave a rounding error of the transform.
+    expect(tops[0]).toBeCloseTo(moved, 3)
+    expect(tops.at(-1)).toBeCloseTo(0, 3)
     expect(tops.filter((y) => y > 20 && y < moved - 20).length).toBeGreaterThan(
       2,
     )
-    expect(largestStep(tops)).toBeLessThan(150)
+    // Well under the whole way between two frames; WebKit on a busy runner
+    // skips frames, so half the way is too tight there.
+    expect(largestStep(tops)).toBeLessThan(moved * 0.6)
     // The arrow stays at the middle of the note's right side all along.
     expect(Math.max(...offsets.map(Math.abs))).toBeLessThan(1)
   })

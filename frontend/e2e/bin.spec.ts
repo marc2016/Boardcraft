@@ -13,7 +13,7 @@ import {
   type Point,
 } from './board'
 import { line, note, pen, shape } from './boardServer'
-import { expect, test } from './fixtures'
+import { expect, settled, test } from './fixtures'
 
 /** Dropping elements into the bin that is shown while they are dragged (#44). */
 
@@ -105,6 +105,9 @@ test('the bin lies at the bottom right, apart from the islands', async ({
   await openBoard(page)
   await press(page, await centreOf(element(page, 'n1')))
   await expect(bin(page)).toBeVisible()
+  // Measured where it rests, not while it rises into place.
+  await expect(bin(page)).toHaveClass(/translate-y-0/)
+  await settled(page)
 
   const box = await boxOf(bin(page))
   const { width, height } = page.viewportSize()!

@@ -105,6 +105,18 @@ for (const screen of screens) {
         storedGlass: look.stored,
         storedScheme: look.scheme,
       })
+      // Playwright's Firefox and WebKit on Linux say they support backdrop
+      // blur but draw none, so the grid shows through the thin glass, which
+      // Firefox and Safari themselves blur. The looks "without blur" check
+      // what a browser without it gets.
+      test.skip(
+        ({ browserName }) =>
+          browserName !== 'chromium' &&
+          look.stored === 'on' &&
+          look.prepare !== withoutBlur &&
+          look.prepare !== withoutBlurDark,
+        "Playwright's Firefox and WebKit draw no backdrop blur",
+      )
 
       test('overview with folders and boards', async ({ page }) => {
         await page.goto('/')

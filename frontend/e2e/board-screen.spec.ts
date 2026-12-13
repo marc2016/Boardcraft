@@ -1400,7 +1400,8 @@ test.describe('picture of the board', () => {
     await page.getByRole('menuitem', { name: 'Export as image' }).click()
     const file = await download
 
-    expect(file.suggestedFilename()).toBe('Sprint planning.png')
+    // Playwright's WebKit puts an underscore for the space.
+    expect(file.suggestedFilename()).toMatch(/^Sprint[ _]planning\.png$/)
     const bytes = await readFile(await file.path())
     expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
     expect(bytes.length).toBeGreaterThan(2_000)
@@ -1492,7 +1493,12 @@ test.describe('picture of the board', () => {
 
   test('the tile in the overview shows the board after it was changed', async ({
     page,
+    browserName,
   }) => {
+    test.skip(
+      browserName === 'webkit',
+      "Playwright's WebKit does not show a request body sent as a Blob",
+    )
     await page.goto('/')
     await expect(boardTile(page, 'Sprint planning').locator('img')).toHaveCount(
       0,
@@ -1679,6 +1685,7 @@ test.describe('board screen with the keyboard', () => {
     await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Rename board' })
+    await expect(dialog.getByRole('textbox')).toBeFocused()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Sprint 12')
     await page.keyboard.press('Enter')
@@ -1863,6 +1870,10 @@ function xy(point: { x: number; y: number }): [number, number] {
 
 test.describe('board screen on a touch screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
+  test.skip(
+    ({ browserName }) => browserName !== 'chromium',
+    'Sends touch input through a Chromium DevTools session',
+  )
 
   test('a long press on an element opens the menu of the selection without moving it', async ({
     page,

@@ -542,7 +542,15 @@ export function storedGlassChoice(page: Page) {
 // One DevTools session per page, kept open: what it emulates ends when it closes.
 const sessions = new WeakMap<Page, Promise<CDPSession>>()
 
+/**
+ * Only Chromium has DevTools sessions; a test that needs one is skipped in
+ * Firefox and WebKit (#3).
+ */
 function devtools(page: Page) {
+  test.skip(
+    page.context().browser()?.browserType().name() !== 'chromium',
+    'Needs a Chromium DevTools session',
+  )
   if (!sessions.has(page)) {
     sessions.set(page, page.context().newCDPSession(page))
   }
