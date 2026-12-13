@@ -2,7 +2,7 @@
 
 ### Requirement: Languages of the app
 
-The web app SHALL be available in English, German, French, Spanish, Italian and Dutch. All texts the web app shows or gives to screen readers SHALL be in the chosen language, including pages, the board screen, dialogs, menus, error messages and accessible names. Content people write, such as names of boards and text on notes, SHALL NOT be translated.
+The web app SHALL be available in English, German, French, Spanish, Italian, Dutch, Polish and Portuguese. All texts the web app shows or gives to screen readers SHALL be in the chosen language, including pages, the board screen, dialogs, menus, error messages and accessible names. Content people write, such as names of boards and text on notes, SHALL NOT be translated.
 
 #### Scenario: German chosen
 

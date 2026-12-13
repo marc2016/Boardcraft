@@ -4,7 +4,7 @@ About 200 components carry English text directly in JSX and in attributes such a
 
 ## Goals / Non-Goals
 
-**Goals:** English, German, French, Spanish, Italian and Dutch everywhere in the web app and in emails; a choice per account; one file per language; type-checked keys.
+**Goals:** English, German, French, Spanish, Italian, Dutch, Polish and Portuguese everywhere in the web app and in emails; a choice per account; one file per language; type-checked keys.
 
 **Non-Goals:** right-to-left languages; translating content people write; the website and documentation; translating server log lines or messages only administrators see in logs.
 
@@ -12,7 +12,7 @@ About 200 components carry English text directly in JSX and in attributes such a
 
 ### Own small module instead of a library
 
-`frontend/src/i18n/` holds `en.ts` (the source), one file per other language (`de.ts`, `fr.ts`, `es.ts`, `it.ts`, `nl.ts`), a `LanguageProvider` and a hook `useT()`. Texts are nested objects by area (`t.settings.appearance.title`). A text is a string, or, where it holds values, a function of typed arguments (`deleted: (count: number) => …`); a helper `plural(language, count, { one, other })` picks the form with `Intl.PluralRules`. Every other language file is typed as `Messages`, the type of `en.ts`, so a missing key or a different argument list fails the type check; a unit test also compares the keys of all files.
+`frontend/src/i18n/` holds `en.ts` (the source), one file per other language (`de.ts`, `fr.ts`, `es.ts`, `it.ts`, `nl.ts`, `pl.ts`, `pt.ts`), a `LanguageProvider` and a hook `useT()`. Texts are nested objects by area (`t.settings.appearance.title`). A text is a string, or, where it holds values, a function of typed arguments (`deleted: (count: number) => …`); a helper `plural(language, count, { one, other })` picks the form with `Intl.PluralRules`. Every other language file is typed as `Messages`, the type of `en.ts`, so a missing key or a different argument list fails the type check; a unit test also compares the keys of all files.
 
 Alternatives: `react-i18next` or `FormatJS` bring ICU messages, lazy loading and tooling, but cost ~30–50 kB, add a dependency and loose string keys. For a handful of languages and ~1,000 short texts, typed objects are enough and simpler to review. If a language with complex grammar comes, switching to ICU messages stays possible because every text already goes through one object. Only the chosen language's file is loaded: the others are separate chunks loaded on demand, so the bundle grows little.
 
@@ -20,7 +20,7 @@ Code outside React (`errors.ts`, `format.ts`, `templates/rating.ts`) reads the c
 
 ### How the language is chosen
 
-1. The account's choice, if signed in and set (`en`, `de`, `fr`, `es`, `it`, `nl`).
+1. The account's choice, if signed in and set (`en`, `de`, `fr`, `es`, `it`, `nl`, `pl`, `pt`).
 2. Otherwise the first of `navigator.languages` whose base language is supported.
 3. Otherwise English.
 
@@ -36,7 +36,7 @@ Email texts move into one `messages_<language>.properties` per language, read th
 
 ### Wording
 
-Every language addresses the person informally (German "du", French "tu", Spanish "tú", Italian "tu", Dutch "je"), as Marc chose for German. Each file starts with a short glossary of the terms it keeps the same throughout (German: Board, Haftnotiz, Element, Ordner, Vorlage, Mitglied, Gast, Werkzeugleiste). The translations other than German are written without a native speaker's review; people who speak them can correct the files later. Keyboard shortcuts stay the same in every language.
+Every language addresses the person informally (German "du", French "tu", Spanish "tú", Italian "tu", Dutch "je", Polish "ty", Portuguese "tu"), as Marc chose for German. Portuguese is written as in Portugal; Brazilian browsers (`pt-BR`) get it too. Each file starts with a short glossary of the terms it keeps the same throughout (German: Board, Haftnotiz, Element, Ordner, Vorlage, Mitglied, Gast, Werkzeugleiste). The translations other than German are written without a native speaker's review; people who speak them can correct the files later. Keyboard shortcuts stay the same in every language.
 
 ### Tests
 

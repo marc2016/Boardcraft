@@ -8,7 +8,7 @@ Boardcraft speaks only English. Many of the people who use it in workshops speak
 
 ## What Changes
 
-- The web app is available in English, German, French, Spanish, Italian and Dutch. Every text is translated: pages, the board screen, dialogs, menus, error messages, and the names that screen readers read.
+- The web app is available in English, German, French, Spanish, Italian, Dutch, Polish and Portuguese. Every text is translated: pages, the board screen, dialogs, menus, error messages, and the names that screen readers read.
 - A language setting on the settings page: one of the languages, each named in itself ("Deutsch", "Français"), or "Match the browser". It is stored with the account, so that it follows the person to every device.
 - Before sign-in, for guests, and while a person has not chosen, the browser's preferred languages decide; English is the fallback.
 - Dates, times and numbers are written the way the chosen language writes them, and `<html lang>` names the language of the page.
