@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterEach, beforeEach } from 'vitest'
+import { applyLanguage } from '@/i18n'
+import { en } from '@/i18n/en'
 
 import { installFakeBoardServer } from './boardServer'
 import { installMatchMedia, resetMediaQueries } from './media'
@@ -32,6 +34,8 @@ afterEach(() => {
   cleanup()
   resetMediaQueries()
   localStorage.clear()
+  // Tests read the English texts; a test that switched the language leaves none behind.
+  applyLanguage('en', en)
   forgetToolbarLayout()
   forgetCookies()
   delete document.documentElement.dataset.glass

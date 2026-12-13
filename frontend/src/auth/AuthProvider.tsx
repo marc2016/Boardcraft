@@ -16,6 +16,8 @@ import {
   type Account,
   type Session,
 } from '@/lib/api'
+import { browserLanguage, isLanguage } from '@/i18n'
+import { useLanguage } from '@/i18n/LanguageContext'
 
 import { AuthContext, type Auth } from './AuthContext'
 import { AuthFrame } from './AuthFrame'
@@ -39,6 +41,21 @@ type State =
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const { t, setLanguage } = useLanguage()
+
+  // A signed-in account's choice decides the language, else the browser; signing out keeps it.
+  const accountLanguage =
+    state.status === 'ready' && state.session.account
+      ? (state.session.account.language ?? null)
+      : undefined
+  useEffect(() => {
+    if (accountLanguage === undefined) {
+      return
+    }
+    void setLanguage(
+      isLanguage(accountLanguage) ? accountLanguage : browserLanguage(),
+    )
+  }, [accountLanguage, setLanguage])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -145,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           className="flex items-center gap-2 text-sm text-muted-foreground"
         >
           <Icon path={mdiLoading} className="animate-spin" />
-          Loading…
+          {t.common.loading}
         </p>
       </div>
     )
@@ -157,7 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         <div className="flex flex-col items-start gap-3">
           <p role="alert" className="flex items-center gap-2 text-sm">
             <Icon path={mdiAlertCircleOutline} className="text-destructive" />
-            Server not reachable
+            {t.errors.serverNotReachable}
           </p>
           <Button
             variant="outline"
@@ -167,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setAttempt((current) => current + 1)
             }}
           >
-            Try again
+            {t.common.tryAgain}
           </Button>
         </div>
       </AuthFrame>

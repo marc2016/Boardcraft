@@ -8,6 +8,7 @@ import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n/LanguageContext'
 
 import { Sidebar } from './Sidebar'
 
@@ -40,12 +41,17 @@ export default function AppShell({ children }: { children?: ReactNode }) {
 /** A bar with a button that opens the sidebar in a dialog covering the page. */
 function NarrowNavigation() {
   const [open, setOpen] = useState(false)
+  const t = useT()
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <header className="surface flex items-center gap-1 p-1.5">
         <Dialog.Trigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Open navigation">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t.shell.openNavigation}
+          >
             <Icon path={mdiMenu} className="size-5" />
           </Button>
         </Dialog.Trigger>
@@ -59,13 +65,13 @@ function NarrowNavigation() {
           aria-describedby={undefined}
           className="surface surface-raised fixed inset-y-3 left-3 z-50 flex w-64 max-w-[calc(100vw-1.5rem)] flex-col p-3 outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-left data-[state=open]:animate-in data-[state=open]:slide-in-from-left motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
         >
-          <Dialog.Title className="sr-only">Navigation</Dialog.Title>
+          <Dialog.Title className="sr-only">{t.shell.navigation}</Dialog.Title>
           <Sidebar onNavigate={() => setOpen(false)} />
           <Dialog.Close asChild>
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Close navigation"
+              aria-label={t.shell.closeNavigation}
               className="absolute top-3 right-3"
             >
               <Icon path={mdiClose} className="size-5" />

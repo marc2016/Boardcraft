@@ -1,11 +1,26 @@
-const DATE_TIME = new Intl.DateTimeFormat(undefined, {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-})
+import { currentLanguage } from '@/i18n'
 
-/** A point in time from the server, in the person's language and time zone. */
+const FORMATS = new Map<string, Intl.DateTimeFormat>()
+
+/** A format for the language shown, made once per language and options. */
+export function dateFormat(
+  options: Intl.DateTimeFormatOptions,
+): Intl.DateTimeFormat {
+  const language = currentLanguage()
+  const key = `${language} ${JSON.stringify(options)}`
+  let format = FORMATS.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(language, options)
+    FORMATS.set(key, format)
+  }
+  return format
+}
+
+/** A point in time from the server, in the language shown and the person's time zone. */
 export function formatDateTime(instant: string): string {
-  return DATE_TIME.format(new Date(instant))
+  return dateFormat({ dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(instant),
+  )
 }
 
 /** Up to two initials of a display name, for the avatar. */
@@ -18,9 +33,7 @@ export function initials(name: string): string {
   return letters.join('').toUpperCase() || '?'
 }
 
-const DATE = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-
 /** The day of a point in time from the server. */
 export function formatDate(instant: string): string {
-  return DATE.format(new Date(instant))
+  return dateFormat({ dateStyle: 'medium' }).format(new Date(instant))
 }

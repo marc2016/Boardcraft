@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 public class AccountRepository {
 
     private static final String COLUMNS = "id, email, display_name, password_hash, admin, oidc_subject, "
-            + "email_confirmed_at, created_at, last_sign_in_at, disabled_at, picture_updated_at";
+            + "email_confirmed_at, created_at, last_sign_in_at, disabled_at, picture_updated_at, language";
 
     private final JdbcClient jdbc;
 
@@ -56,23 +56,27 @@ public class AccountRepository {
      * registrations from both winning.
      */
     Account insert(UUID id, String email, String displayName, String passwordHash, String oidcSubject,
-            Instant emailConfirmedAt, Instant now) {
+            Instant emailConfirmedAt, Instant now, String language) {
         this.jdbc.sql("SELECT pg_advisory_xact_lock(4207001)").query((rs, row) -> 0).list();
         boolean first = this.jdbc.sql("SELECT NOT EXISTS (SELECT 1 FROM accounts)").query(Boolean.class).single();
         this.jdbc.sql("""
                 INSERT INTO accounts (id, email, display_name, password_hash, admin, oidc_subject,
-                                      email_confirmed_at, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                                      email_confirmed_at, created_at, language)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
             .params(id, email, displayName, passwordHash, first, oidcSubject, timestamp(emailConfirmedAt),
-                    timestamp(now))
+                    timestamp(now), language)
             .update();
         return new Account(id, email, displayName, passwordHash, first, oidcSubject, emailConfirmedAt, now, null,
-                null, null);
+                null, null, language);
     }
 
     boolean anyAccountExists() {
         return this.jdbc.sql("SELECT EXISTS (SELECT 1 FROM accounts)").query(Boolean.class).single();
+    }
+
+    void updateLanguage(UUID id, String language) {
+        this.jdbc.sql("UPDATE accounts SET language = ? WHERE id = ?").params(language, id).update();
     }
 
     void updateDisplayName(UUID id, String displayName) {
@@ -136,6 +140,6 @@ public class AccountRepository {
         return new Account(rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("display_name"),
                 rs.getString("password_hash"), rs.getBoolean("admin"), rs.getString("oidc_subject"),
                 instant(rs, "email_confirmed_at"), instant(rs, "created_at"), instant(rs, "last_sign_in_at"),
-                instant(rs, "disabled_at"), instant(rs, "picture_updated_at"));
+                instant(rs, "disabled_at"), instant(rs, "picture_updated_at"), rs.getString("language"));
     }
 }

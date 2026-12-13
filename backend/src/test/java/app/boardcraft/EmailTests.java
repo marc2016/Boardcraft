@@ -171,6 +171,16 @@ class EmailTests extends IntegrationTest {
         assertThat(signIn(browser(), "ada@example.com", PASSWORD).code()).isEqualTo("email_unconfirmed");
     }
 
+    @Test
+    void theConfirmationIsInTheLanguageTheWebAppShowedWhenRegistering() throws Exception {
+        browser().post("/api/auth/register",
+                Map.of("email", "ada@example.com", "name", "Ada", "password", PASSWORD, "language", "de"));
+
+        MimeMessage message = onlyMessageTo("ada@example.com");
+        assertThat(message.getSubject()).isEqualTo("Bestätige deine E-Mail-Adresse für Boardcraft");
+        assertThat(GreenMailUtil.getBody(message)).contains("Hallo Ada");
+    }
+
     // ---- Resetting the password -------------------------------------------------
 
     @Test
@@ -184,6 +194,16 @@ class EmailTests extends IntegrationTest {
         MimeMessage message = onlyMessageTo("ada@example.com");
         assertThat(message.getSubject()).isEqualTo("Reset your Boardcraft password");
         assertThat(linkIn(message)).startsWith(PUBLIC_ADDRESS + "/reset-password?token=");
+    }
+
+    @Test
+    void aResetLinkIsInTheChosenLanguage() throws Exception {
+        Browser ada = confirmedAccount("ada@example.com");
+        ada.put("/api/account/language", Map.of("language", "es"));
+
+        browser().post("/api/auth/password-reset/request", Map.of("email", "ada@example.com"));
+
+        assertThat(onlyMessageTo("ada@example.com").getSubject()).isEqualTo("Restablece tu contraseña de Boardcraft");
     }
 
     @Test
@@ -340,6 +360,21 @@ class EmailTests extends IntegrationTest {
         ada.post("/api/boards/" + board + "/members", Map.of("email", "grace@example.com", "role", "viewer"));
 
         assertNoMessage();
+    }
+
+    @Test
+    void peopleAddedToABoardAreToldInTheirLanguage() throws Exception {
+        Browser ada = confirmedAccount("ada@example.com");
+        Browser grace = confirmedAccount("grace@example.com");
+        grace.put("/api/account/language", Map.of("language", "de"));
+        String board = createBoard(ada, "Design review");
+
+        ada.post("/api/boards/" + board + "/members", Map.of("email", "grace@example.com", "role", "viewer"));
+
+        MimeMessage message = onlyMessageTo("grace@example.com");
+        assertThat(message.getSubject())
+            .isEqualTo("Name of ada@example.com hat dich zum Board „Design review“ hinzugefügt");
+        assertThat(GreenMailUtil.getBody(message)).contains("als Betrachter");
     }
 
     // ---- Helpers ----------------------------------------------------------------

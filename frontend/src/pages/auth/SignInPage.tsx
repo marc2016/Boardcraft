@@ -18,9 +18,11 @@ import {
 } from '@/lib/api'
 import { describeError, messageForCode } from '@/lib/errors'
 import { getPasskey, passkeyCancelled, passkeysSupported } from '@/lib/passkeys'
+import { useT } from '@/i18n/LanguageContext'
 
 export default function SignInPage() {
   const auth = useAuth()
+  const t = useT()
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [email, setEmail] = useState('')
@@ -33,7 +35,7 @@ export default function SignInPage() {
   })
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [notice, setNotice] = useState<string | null>(() =>
-    auth.accountDeleted ? 'Your account has been deleted.' : null,
+    auth.accountDeleted ? t.auth.accountDeleted : null,
   )
 
   function begin() {
@@ -86,9 +88,7 @@ export default function SignInPage() {
     begin()
     try {
       await requestEmailConfirmation(email)
-      setNotice(
-        'If this address is waiting to be confirmed, we sent a new link.',
-      )
+      setNotice(t.auth.confirmationSentAgain)
     } catch (failure) {
       fail(failure)
     } finally {
@@ -98,7 +98,7 @@ export default function SignInPage() {
 
   return (
     <div className="grid gap-5">
-      <h1 className="text-xl font-semibold tracking-tight">Sign in</h1>
+      <h1 className="text-xl font-semibold tracking-tight">{t.auth.signIn}</h1>
       {error && (
         <Alert variant="destructive">
           <p>{error}</p>
@@ -109,7 +109,7 @@ export default function SignInPage() {
               disabled={pending}
               className="mt-1 rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-ring"
             >
-              Send the link again
+              {t.auth.sendLinkAgain}
             </button>
           )}
         </Alert>
@@ -117,7 +117,7 @@ export default function SignInPage() {
       {notice && <Alert>{notice}</Alert>}
       <form onSubmit={submit} className="grid gap-4" noValidate>
         <Field
-          label="Email address"
+          label={t.auth.email}
           type="email"
           name="email"
           autoComplete="username webauthn"
@@ -127,7 +127,7 @@ export default function SignInPage() {
           onChange={(event) => setEmail(event.target.value)}
         />
         <Field
-          label="Password"
+          label={t.auth.password}
           type="password"
           name="password"
           autoComplete="current-password"
@@ -136,18 +136,18 @@ export default function SignInPage() {
           onChange={(event) => setPassword(event.target.value)}
           aside={
             <TextLink to="/forgot-password" className="text-xs">
-              Forgot password?
+              {t.auth.forgotPasswordLink}
             </TextLink>
           }
         />
         <Button type="submit" disabled={pending}>
-          Sign in
+          {t.auth.signIn}
         </Button>
       </form>
       {(passkeysSupported() || auth.oidc) && (
         <div className="grid gap-2">
           <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-            or
+            {t.auth.or}
           </p>
           {passkeysSupported() && (
             <Button
@@ -157,14 +157,14 @@ export default function SignInPage() {
               onClick={signInWithAPasskey}
             >
               <Icon path={mdiFingerprint} />
-              Sign in with a passkey
+              {t.auth.signInWithPasskey}
             </Button>
           )}
           {auth.oidc && (
             <Button asChild variant="outline">
               <a href={OIDC_START}>
                 <Icon path={mdiLogin} />
-                Sign in with {auth.oidc.name}
+                {t.auth.signInWith(auth.oidc.name)}
               </a>
             </Button>
           )}
@@ -172,9 +172,9 @@ export default function SignInPage() {
       )}
       {auth.registrationOpen && (
         <p className="text-sm text-muted-foreground">
-          No account yet?{' '}
+          {t.auth.noAccountYet}{' '}
           <TextLink to="/register" state={location.state}>
-            Register
+            {t.auth.register}
           </TextLink>
         </p>
       )}
