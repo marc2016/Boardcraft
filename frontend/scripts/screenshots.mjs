@@ -221,6 +221,16 @@ const shots = [
       await page.keyboard.press('Enter')
       await page.keyboard.type('Budget', { delay: 70 })
       await page.keyboard.press('Escape')
+      // Marks make pros and cons of the topics.
+      const mark = async (topic, name) => {
+        await hand.clickOn(page.getByText(topic, { exact: true }))
+        await hand.clickOn(page.getByRole('button', { name: 'Mark' }))
+        await hand.clickOn(page.getByLabel(name, { exact: true }))
+        await page.waitForTimeout(400)
+      }
+      await mark('Mobile app', 'Thumbs up')
+      await mark('Templates', 'Idea')
+      await mark('Budget', 'Warning')
       await hand.click(140, 520)
       await page.waitForTimeout(1500)
     },
@@ -317,6 +327,33 @@ const shots = [
         .getByText(`Step ${timeLapse.steps.length} of`)
         .waitFor({ timeout: 30000 })
       await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-highlight.webm`,
+    viewport: video,
+    path: '/b/b-kickoff',
+    people: true,
+    pointer: { x: 620, y: 420 },
+    act: async (page) => {
+      // Ada looks at a part of the board close up.
+      for (let step = 0; step < 4; step++) {
+        await page.getByRole('button', { name: 'Zoom in' }).click()
+      }
+      await page.waitForTimeout(800)
+    },
+    record: async (page, live, hand) => {
+      // Grace shows a part of the board that is out of Ada's view.
+      const far = scenes['b-kickoff'].elements
+        .filter((element) => element.type === 'note')
+        .sort((a, b) => b.data.x - a.data.x)[0]
+      await page.waitForTimeout(600)
+      live.say({ type: 'highlight', by: 'c2', ids: [far.id] })
+      const jump = page.getByRole('button', { name: 'Jump there' })
+      await jump.waitFor()
+      await page.waitForTimeout(1200)
+      await hand.clickOn(jump)
+      await page.waitForTimeout(3000)
     },
   },
   {
