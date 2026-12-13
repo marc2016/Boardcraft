@@ -23,6 +23,7 @@ import { notesOf, tablesTouched, tableWrites } from './tableLayout'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import type { BoardComment } from './comments'
+import { isMine, mergeMessages, type ChatMessage } from './chat'
 import {
   freeLane,
   isLiveEmoji,
@@ -226,6 +227,8 @@ export interface ChangeListener {
   follows?(id: string, on: boolean): void
   /** The person sent a live reaction to everybody on the board. */
   live?(emoji: LiveEmoji): void
+  /** The person opened the chat. */
+  chatOpened?(): void
 }
 
 /** The part of the board a person sees: its middle and its size, in board units. */
@@ -260,6 +263,18 @@ export class BoardStore {
   private comments = new Map<string, readonly BoardComment[]>()
   /** The element whose comments are shown, if any. */
   commentsOf: string | null = null
+  /** Whether the chat panel is open. */
+  chatOpen = false
+  /** The messages of the chat that are loaded, oldest first. */
+  chatMessages: readonly ChatMessage[] = []
+  /** Whether the newest messages were loaded since connecting. */
+  chatLoaded = false
+  /** Whether older messages than the loaded ones are there. */
+  chatMore = false
+  /** Whether a page of messages is on its way. */
+  chatLoading = false
+  /** Messages of others since the chat was last open on this device. */
+  chatUnread = 0
   /** Per note and emoji, the people who gave it, the first first. */
   private reactions = new Map<string, Map<Reaction, readonly Reactor[]>>()
   /** Per parking lot, the people parked in it, the first first. Lots without anybody are missing. */
@@ -2068,6 +2083,90 @@ export class BoardStore {
       return
     }
     this.commentsOf = id
+    // One panel at a time at the right edge.
+    if (id !== null) {
+      this.chatOpen = false
+    }
+    this.notify()
+  }
+
+  /** Opens the chat, closing the comments, or closes it. */
+  showChat(open: boolean) {
+    if (this.chatOpen === open) {
+      return
+    }
+    this.chatOpen = open
+    if (open) {
+      this.commentsOf = null
+      this.chatUnread = 0
+    }
+    this.notify()
+    if (open) {
+      this.listener?.chatOpened?.()
+    }
+  }
+
+  /** Messages written just now, by anybody. Those of others count as unread while the chat is closed. */
+  applyChat(messages: readonly ChatMessage[]) {
+    const known = new Set(this.chatMessages.map((message) => message.id))
+    const fresh = messages.filter(
+      (message) => !known.has(message.id) && !isMine(message, this.me),
+    )
+    this.chatMessages = mergeMessages(this.chatMessages, messages)
+    if (!this.chatOpen) {
+      this.chatUnread += fresh.length
+    }
+    if (fresh.length > 0) {
+      // Who wrote, not what: the panel may be closed, and the text may be long.
+      this.announce(
+        currentMessages().chat.arrived(fresh[fresh.length - 1].name),
+      )
+    } else {
+      this.notify()
+    }
+  }
+
+  /** A page of messages: the newest when before is null, else those older than that message. */
+  applyChatPage(
+    before: string | null,
+    messages: readonly ChatMessage[],
+    more: boolean,
+  ) {
+    if (before === null) {
+      // The newest page replaces what was loaded; what arrived after it stays.
+      const newest = messages.at(-1)?.at ?? -Infinity
+      this.chatMessages = mergeMessages(
+        this.chatMessages.filter((message) => message.at > newest),
+        messages,
+      )
+      this.chatMore = more
+      this.chatLoaded = true
+    } else {
+      this.chatMessages = mergeMessages(this.chatMessages, messages)
+      this.chatMore = more
+    }
+    this.chatLoading = false
+    this.notify()
+  }
+
+  /** A page of messages was asked for. */
+  loadingChat() {
+    this.chatLoading = true
+    this.notify()
+  }
+
+  /** A message was deleted. */
+  removeChat(id: string) {
+    this.chatMessages = this.chatMessages.filter((message) => message.id !== id)
+    this.notify()
+  }
+
+  /** How many messages of others came while the person was away, after connecting. */
+  setChatUnread(count: number) {
+    if (this.chatOpen) {
+      return
+    }
+    this.chatUnread = count
     this.notify()
   }
 

@@ -23,6 +23,10 @@ is made is described in the [README](README.md#releasing).
 - An eraser (key `E`) rubs out the parts of pen strokes it passes over and leaves
   the rest as strokes of their own; one drag is one step for undo. The eraser end
   of a stylus erases too, where the browser reports it.
+- Every board has a chat: the chat button next to the people opens a panel from
+  the right edge (on phones it covers the board), and everybody on the board,
+  viewers and guests too, writes to each other there. Messages are kept with the
+  board, the button counts what is new, and writers or the owner delete them.
 
 ### Around the boards
 

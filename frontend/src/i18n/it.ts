@@ -1632,6 +1632,36 @@ export const messages: Messages = {
       seconds: (n) => plural('it', n, { one: '1 secondo', other: '# secondi' }),
     },
   },
+  chat: {
+    button: 'Chat',
+    close: 'Chiudi la chat',
+    title: 'Chat',
+    none: 'Ancora nessun messaggio. Saluta!',
+    you: 'Tu',
+    write: 'Scrivi un messaggio',
+    placeholder: 'Scrivi un messaggio…',
+    send: 'Invia',
+    hint: 'Invio invia, Maiusc+Invio va a capo.',
+    delete: 'Elimina messaggio',
+    deleteBy: (name) => `Elimina il messaggio di ${name}`,
+    newMessages: 'Nuovi messaggi',
+    older: 'Caricamento dei messaggi precedenti…',
+    log: 'Messaggi della chat',
+    unread: (count) =>
+      plural('it', count, {
+        one: 'Chat, # nuovo messaggio',
+        other: 'Chat, # nuovi messaggi',
+      }),
+    arrived: (name) => `Nuovo messaggio di ${name} nella chat`,
+    offline: 'La chat funzionerà di nuovo appena torna la connessione.',
+    failed: 'Non è stato possibile inviare il messaggio.',
+    refusals: {
+      chat_too_fast: 'Scrivi veloce. Aspetta un momento, poi invia di nuovo.',
+      forbidden:
+        'Solo chi l’ha scritto e il proprietario della lavagna possono eliminare un messaggio.',
+      invalid_chat: 'Un messaggio ha da 1 a 1000 caratteri.',
+    },
+  },
   live: {
     button: 'Invia una reazione',
     row: 'Reazioni per tutti sulla lavagna',

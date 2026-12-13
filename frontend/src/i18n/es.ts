@@ -1623,6 +1623,36 @@ export const messages: Messages = {
         plural('es', n, { one: '1 segundo', other: '# segundos' }),
     },
   },
+  chat: {
+    button: 'Chat',
+    close: 'Cerrar el chat',
+    title: 'Chat',
+    none: 'Aún no hay mensajes. ¡Saluda!',
+    you: 'Tú',
+    write: 'Escribir un mensaje',
+    placeholder: 'Escribe un mensaje…',
+    send: 'Enviar',
+    hint: 'Intro envía, Mayús+Intro crea una línea nueva.',
+    delete: 'Eliminar mensaje',
+    deleteBy: (name) => `Eliminar mensaje de ${name}`,
+    newMessages: 'Mensajes nuevos',
+    older: 'Cargando mensajes anteriores…',
+    log: 'Mensajes del chat',
+    unread: (count) =>
+      plural('es', count, {
+        one: 'Chat, # mensaje nuevo',
+        other: 'Chat, # mensajes nuevos',
+      }),
+    arrived: (name) => `Nuevo mensaje de ${name} en el chat`,
+    offline: 'El chat volverá a funcionar cuando vuelva la conexión.',
+    failed: 'No se pudo enviar el mensaje.',
+    refusals: {
+      chat_too_fast: 'Escribes rápido. Espera un momento y vuelve a enviar.',
+      forbidden:
+        'Solo quien lo escribió y el propietario del tablero pueden eliminar un mensaje.',
+      invalid_chat: 'Un mensaje tiene de 1 a 1000 caracteres.',
+    },
+  },
   live: {
     button: 'Enviar una reacción',
     row: 'Reacciones para todos en el tablero',

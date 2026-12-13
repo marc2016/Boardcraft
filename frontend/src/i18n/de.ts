@@ -1622,6 +1622,37 @@ export const messages: Messages = {
         plural('de', n, { one: '1 Sekunde', other: '# Sekunden' }),
     },
   },
+  chat: {
+    button: 'Chat',
+    close: 'Chat schließen',
+    title: 'Chat',
+    none: 'Noch keine Nachrichten. Sag Hallo!',
+    you: 'Du',
+    write: 'Nachricht schreiben',
+    placeholder: 'Nachricht schreiben…',
+    send: 'Senden',
+    hint: 'Enter sendet, Umschalt+Enter macht eine neue Zeile.',
+    delete: 'Nachricht löschen',
+    deleteBy: (name) => `Nachricht von ${name} löschen`,
+    newMessages: 'Neue Nachrichten',
+    older: 'Ältere Nachrichten werden geladen…',
+    log: 'Chat-Nachrichten',
+    unread: (count) =>
+      plural('de', count, {
+        one: 'Chat, # neue Nachricht',
+        other: 'Chat, # neue Nachrichten',
+      }),
+    arrived: (name) => `Neue Chat-Nachricht von ${name}`,
+    offline: 'Der Chat geht wieder, sobald die Verbindung zurück ist.',
+    failed: 'Die Nachricht konnte nicht gesendet werden.',
+    refusals: {
+      chat_too_fast:
+        'Du schreibst schnell. Warte einen Moment und sende dann noch mal.',
+      forbidden:
+        'Nur wer sie geschrieben hat und der Eigentümer des Boards können eine Nachricht löschen.',
+      invalid_chat: 'Eine Nachricht hat 1 bis 1000 Zeichen.',
+    },
+  },
   live: {
     button: 'Reaktion senden',
     row: 'Reaktionen für alle auf dem Board',
