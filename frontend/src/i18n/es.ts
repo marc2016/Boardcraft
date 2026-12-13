@@ -678,6 +678,31 @@ export const messages: Messages = {
         registration: 'Registro',
       },
     },
+    bulk: {
+      toolbar: 'Cuentas seleccionadas',
+      select: (name: string) => `Seleccionar ${name}`,
+      selectPage: 'Seleccionar todas en esta página',
+      selected: (count: number) =>
+        plural('es', count, {
+          one: '1 seleccionada',
+          other: '# seleccionadas',
+        }),
+      disable: 'Desactivar',
+      enable: 'Activar',
+      delete: 'Eliminar…',
+      clear: 'Quitar la selección',
+      failed: (failed: number, of: number) =>
+        `No se pudieron cambiar ${failed} de ${of}:`,
+      deleteTitle: (count: number) => `¿Eliminar ${count} cuentas?`,
+      deleteExplained: (names: string) =>
+        `${names} ya no pueden iniciar sesión y se quitan de todos los tableros. No se puede deshacer.`,
+      owns: (count: number) =>
+        plural('es', count, {
+          one: 'Estas cuentas tienen 1 tablero. ¿Qué pasa con él?',
+          other: 'Estas cuentas tienen # tableros. ¿Qué pasa con ellos?',
+        }),
+      deleteButton: (count: number) => `Eliminar ${count} cuentas`,
+    },
   },
   trash: {
     intro:

@@ -676,6 +676,28 @@ export const messages: Messages = {
         registration: 'Registrazione',
       },
     },
+    bulk: {
+      toolbar: 'Account selezionati',
+      select: (name: string) => `Seleziona ${name}`,
+      selectPage: 'Seleziona tutti in questa pagina',
+      selected: (count: number) =>
+        plural('it', count, { one: '1 selezionato', other: '# selezionati' }),
+      disable: 'Disattiva',
+      enable: 'Attiva',
+      delete: 'Elimina…',
+      clear: 'Annulla selezione',
+      failed: (failed: number, of: number) =>
+        `${failed} su ${of} non sono stati modificati:`,
+      deleteTitle: (count: number) => `Eliminare ${count} account?`,
+      deleteExplained: (names: string) =>
+        `${names} non possono più accedere e vengono rimossi da tutte le lavagne. Non si può annullare.`,
+      owns: (count: number) =>
+        plural('it', count, {
+          one: 'Questi account possiedono 1 lavagna. Cosa succede?',
+          other: 'Questi account possiedono # lavagne. Cosa succede?',
+        }),
+      deleteButton: (count: number) => `Elimina ${count} account`,
+    },
   },
   trash: {
     intro:

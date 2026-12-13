@@ -671,6 +671,28 @@ export const en = {
         registration: 'Registration',
       },
     },
+    bulk: {
+      toolbar: 'Selected accounts',
+      select: (name: string) => `Select ${name}`,
+      selectPage: 'Select all on this page',
+      selected: (count: number) =>
+        plural('en', count, { one: '1 selected', other: '# selected' }),
+      disable: 'Disable',
+      enable: 'Enable',
+      delete: 'Delete…',
+      clear: 'Clear selection',
+      failed: (failed: number, of: number) =>
+        `${failed} of ${of} could not be changed:`,
+      deleteTitle: (count: number) => `Delete ${count} accounts?`,
+      deleteExplained: (names: string) =>
+        `${names} can no longer sign in and are removed from every board. This cannot be undone.`,
+      owns: (count: number) =>
+        plural('en', count, {
+          one: 'These accounts own 1 board. What happens to it?',
+          other: 'These accounts own # boards. What happens to them?',
+        }),
+      deleteButton: (count: number) => `Delete ${count} accounts`,
+    },
   },
   trash: {
     intro:

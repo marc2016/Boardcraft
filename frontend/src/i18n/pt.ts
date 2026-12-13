@@ -673,6 +673,28 @@ export const messages: Messages = {
         registration: 'Registo',
       },
     },
+    bulk: {
+      toolbar: 'Contas selecionadas',
+      select: (name: string) => `Selecionar ${name}`,
+      selectPage: 'Selecionar todas nesta página',
+      selected: (count: number) =>
+        plural('pt', count, { one: '1 selecionada', other: '# selecionadas' }),
+      disable: 'Desativar',
+      enable: 'Ativar',
+      delete: 'Eliminar…',
+      clear: 'Limpar seleção',
+      failed: (failed: number, of: number) =>
+        `Não foi possível alterar ${failed} de ${of}:`,
+      deleteTitle: (count: number) => `Eliminar ${count} contas?`,
+      deleteExplained: (names: string) =>
+        `${names} deixam de poder iniciar sessão e são removidos de todos os quadros. Isto não pode ser desfeito.`,
+      owns: (count: number) =>
+        plural('pt', count, {
+          one: 'Estas contas têm 1 quadro. O que lhe acontece?',
+          other: 'Estas contas têm # quadros. O que lhes acontece?',
+        }),
+      deleteButton: (count: number) => `Eliminar ${count} contas`,
+    },
   },
   trash: {
     intro:

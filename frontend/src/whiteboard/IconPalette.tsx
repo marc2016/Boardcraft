@@ -10,6 +10,7 @@ import {
   paletteEdge,
   type IconElement,
   type ShapeColor,
+  type TableElement,
   type TimerElement,
 } from './model'
 
@@ -90,14 +91,16 @@ export function IconColors({
   )
 }
 
-/** The palette of the selected icons and timers. It stays open after a choice. */
+/** The palette of the selected icons, timers and tables. It stays open after a choice. */
 export function IconPalette() {
   const { store } = useBoard()
   const icons = store
     .selected()
     .filter(
-      (element): element is IconElement | TimerElement =>
-        element.type === 'icon' || element.type === 'timer',
+      (element): element is IconElement | TimerElement | TableElement =>
+        element.type === 'icon' ||
+        element.type === 'timer' ||
+        element.type === 'table',
     )
   const first = icons[0]?.data.color
   const shared =

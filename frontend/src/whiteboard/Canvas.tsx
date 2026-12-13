@@ -33,6 +33,26 @@ import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
 import {
+  addColumn,
+  addRow,
+  canAddColumn,
+  canAddRow,
+  dropTarget,
+  placeTable,
+  removeColumn,
+  removeRow,
+  settleTables,
+} from './tables'
+import {
+  notesOf,
+  partAt,
+  tableControlAt,
+  tableControls,
+  tableLayout,
+  type TableControl,
+} from './tableLayout'
+import { TableControls } from './TableControls'
+import {
   dockableSelection,
   DOCK_REACH,
   markerAt,
@@ -102,6 +122,7 @@ import {
   TEXT_COLOR,
   type BoardElement,
   type PadElement,
+  type TableElement,
   type AttachableElement,
   type BoxElement,
   type LineEnd,
@@ -385,7 +406,12 @@ function selectionOf(store: BoardStore) {
     line !== null ||
     box === null ||
     !store.canEdit ||
-    selected.some((element) => element.type === 'topic' || isLocked(element))
+    selected.some(
+      (element) =>
+        element.type === 'topic' ||
+        element.type === 'table' ||
+        isLocked(element),
+    )
       ? []
       : single?.type === 'text'
         ? ['e', 'w']
@@ -617,6 +643,8 @@ export function Canvas() {
   const lastTouchUp = useRef(-Infinity)
   /** Whether the last pointer on the board was a finger: the buttons to add topics are then large enough for it. */
   const [touchUsed, setTouchUsed] = useState(false)
+  /** While notes are dragged over a cell of a table: the cell, on the board. */
+  const [cellDrop, setCellDrop] = useState<Box | null>(null)
 
   const { x, y, zoom } = store.view
   const selection = selectionOf(store)
@@ -824,10 +852,50 @@ export function Canvas() {
     )
   }
 
-  /** Acts on a control of a topic, if the pointer pressed one. */
+  /** The plus and minus buttons of the one selected table, as they are drawn now. */
+  function tableControlsNow(): TableControl[] {
+    if (store.tool !== 'select' || !store.canEdit) {
+      return []
+    }
+    const selected = store.selected()
+    const table = selected.length === 1 ? selected[0] : undefined
+    if (table?.type !== 'table' || isLocked(table)) {
+      return []
+    }
+    return tableControls(
+      table,
+      tableLayout(table, notesOf(table, store.everything())),
+      (point) => store.toScreen(point),
+      {
+        touch: touchUsed,
+        canAddColumn: canAddColumn(table),
+        canAddRow: canAddRow(table),
+      },
+    )
+  }
+
+  /** Acts on a control of a topic or a table, if the pointer pressed one. */
   function pressControl(screen: Point, finger: boolean): boolean {
     if (!store.canEdit) {
       return false
+    }
+    const tableControl = tableControlAt(
+      tableControlsNow(),
+      screen,
+      finger ? FINGER_REACH : HANDLE_REACH,
+    )
+    if (tableControl !== undefined) {
+      const { table, part } = tableControl
+      if (tableControl.kind === 'add-column') {
+        addColumn(store, table)
+      } else if (tableControl.kind === 'add-row') {
+        addRow(store, table)
+      } else if (tableControl.kind === 'remove-column') {
+        removeColumn(store, table, part!)
+      } else {
+        removeRow(store, table, part!)
+      }
+      return true
     }
     const control = controlAt(
       controlsNow(),
@@ -1554,6 +1622,7 @@ export function Canvas() {
           break
         case 'note':
         case 'pad':
+        case 'table':
         case 'text':
         case 'icon':
         case 'mindmap':
@@ -1751,6 +1820,13 @@ export function Canvas() {
           setCarrying(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
+        setCellDrop(
+          dropTarget(
+            store,
+            current.originals.flatMap((element) => store.get(element.id) ?? []),
+            point,
+          )?.cell.box ?? null,
+        )
         break
       }
       case 'resize': {
@@ -2000,6 +2076,7 @@ export function Canvas() {
     setLifted(NONE)
     setBinShown(false)
     setOverBin(false)
+    setCellDrop(null)
     setGuides([])
     clearTarget()
     const screen = at(event)
@@ -2016,10 +2093,18 @@ export function Canvas() {
             lastTap.current = null
             break
           }
+          // Notes let go over a cell are sorted into it; notes of a table let go elsewhere leave it.
+          const sorted = settleTables(
+            store,
+            current.originals.map((element) => element.id),
+            point,
+          )
           // Notes let go on a note are piled on it; notes pulled off a stack leave it.
           settleStacks(
             store,
-            current.originals.map((element) => element.id),
+            current.originals
+              .map((element) => element.id)
+              .filter((id) => !sorted.has(id)),
             point,
           )
           // A stroke moved on its own belongs to the note it now lies in, or to none.
@@ -2155,6 +2240,8 @@ export function Canvas() {
             placeInbox(store, point, snap)
           } else if (store.tool === 'pad') {
             placePad(store, point, snap)
+          } else if (store.tool === 'table') {
+            placeTable(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -2195,7 +2282,10 @@ export function Canvas() {
     const before = lastTap.current
     if (
       hit !== undefined &&
-      (isEditable(hit) || hit.type === 'timer' || hit.type === 'todo') &&
+      (isEditable(hit) ||
+        hit.type === 'timer' ||
+        hit.type === 'todo' ||
+        hit.type === 'table') &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -2203,7 +2293,9 @@ export function Canvas() {
     ) {
       lastTap.current = null
       store.select([hit.id])
-      if (hit.type === 'todo') {
+      if (hit.type === 'table') {
+        editTableName(hit, point)
+      } else if (hit.type === 'todo') {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
       } else if (hit.type === 'timer') {
         store.setTimerSettings(hit.id)
@@ -2244,9 +2336,23 @@ export function Canvas() {
     setLifted(NONE)
     setBinShown(false)
     setOverBin(false)
+    setCellDrop(null)
     setGuides([])
     clearTarget()
     store.setBusy(false)
+  }
+
+  /** Opens the name of the column or row of a table at the point, if there is one. */
+  function editTableName(table: TableElement, point: Point) {
+    const part = partAt(
+      table,
+      tableLayout(table, notesOf(table, store.everything())),
+      point,
+    )
+    store.select([table.id])
+    if (part !== undefined) {
+      store.startEditingPart(table.id, part)
+    }
   }
 
   function onDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
@@ -2260,7 +2366,9 @@ export function Canvas() {
     }
     const point = store.toBoard(at(event))
     const hit = elementUnder(point)
-    if (hit !== undefined && isEditable(hit)) {
+    if (hit?.type === 'table') {
+      editTableName(hit, point)
+    } else if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
     } else if (hit?.type === 'timer') {
@@ -2311,6 +2419,7 @@ export function Canvas() {
   const forest = store.forest()
   const linedMaps = new Set<string>()
   const controls = store.busy ? [] : controlsNow(forest)
+  const tableButtons = store.busy ? [] : tableControlsNow()
 
   // What is drawn: every element where it is on its way, and the elements still leaving.
   const shownScene: Scene = (id) => {
@@ -2319,6 +2428,7 @@ export function Canvas() {
   }
   const leavingNow = motion.leavingElements()
   const stacks = stackPlaces(store.all())
+  const everything = store.everything()
   // The ink of a note is drawn right above it, in its group; a stroke whose note is gone is free.
   const drawn: {
     element: BoardElement
@@ -2457,10 +2567,17 @@ export function Canvas() {
                     <ElementView
                       key={element.id}
                       element={element}
-                      hideText={store.editing === element.id}
+                      hideText={
+                        store.editing === element.id && element.type !== 'table'
+                      }
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
                       stack={stacks.get(element.id)}
+                      table={
+                        element.type === 'table'
+                          ? tableLayout(element, notesOf(element, everything))
+                          : undefined
+                      }
                       ink={
                         element.type === 'note' && ink.length > 0 ? (
                           <NoteInk note={element} idPrefix="ink-">
@@ -2709,6 +2826,24 @@ export function Canvas() {
               }),
             )}
             <TopicControls controls={controls} />
+            <TableControls controls={tableButtons} />
+            {cellDrop !== null &&
+              (() => {
+                const box = store.boxToScreen(cellDrop)
+                return (
+                  <rect
+                    data-slot="cell-drop"
+                    x={box.x + 2}
+                    y={box.y + 2}
+                    width={Math.max(box.w - 4, 0)}
+                    height={Math.max(box.h - 4, 0)}
+                    rx={6}
+                    className="fill-primary/10 stroke-primary"
+                    strokeWidth={2}
+                    pointerEvents="none"
+                  />
+                )
+              })()}
             {focused && keyboardFocus !== undefined && (
               <KeyboardFocusRing element={keyboardFocus} store={store} />
             )}
