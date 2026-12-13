@@ -1573,7 +1573,8 @@ export const messages: Messages = {
       twoColumns: 'Deux colonnes',
       tools: 'Outils',
       move: 'Déplacer la barre d’outils',
-      moveHint: 'Fais-la glisser vers un autre bord, ou utilise les flèches',
+      moveHint:
+        'Fais-la glisser où tu veux, double-clic pour revenir ; les flèches la posent sur un bord',
       more: 'Plus d’outils',
       customize: 'Personnaliser la barre d’outils…',
       noteColour: 'Couleur de la note adhésive',

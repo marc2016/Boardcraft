@@ -1560,7 +1560,8 @@ export const messages: Messages = {
       twoColumns: 'Duas colunas',
       tools: 'Ferramentas',
       move: 'Mover a barra de ferramentas',
-      moveHint: 'Arrasta para outra margem, ou usa as setas',
+      moveHint:
+        'Arrasta para onde quiseres, duplo clique para repor; as setas encostam-na a uma margem',
       more: 'Mais ferramentas',
       customize: 'Personalizar a barra de ferramentas…',
       noteColour: 'Cor da nota adesiva',

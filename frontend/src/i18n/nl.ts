@@ -1566,7 +1566,8 @@ export const messages: Messages = {
       twoColumns: 'Twee kolommen',
       tools: 'Gereedschap',
       move: 'Werkbalk verplaatsen',
-      moveHint: 'Sleep naar een andere rand, of gebruik de pijltjestoetsen',
+      moveHint:
+        'Sleep hem waar je wilt, dubbelklik om terug te zetten; pijltjestoetsen zetten hem aan een rand',
       more: 'Meer gereedschap',
       customize: 'Werkbalk aanpassen…',
       noteColour: 'Kleur van het plakbriefje',

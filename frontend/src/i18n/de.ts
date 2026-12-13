@@ -1571,7 +1571,8 @@ export const messages: Messages = {
       twoColumns: 'Zwei Spalten',
       tools: 'Werkzeuge',
       move: 'Werkzeugleiste verschieben',
-      moveHint: 'An einen anderen Rand ziehen, oder die Pfeiltasten benutzen',
+      moveHint:
+        'Irgendwohin ziehen, Doppelklick setzt zurück; Pfeiltasten legen sie an einen Rand',
       more: 'Weitere Werkzeuge',
       customize: 'Werkzeugleiste anpassen…',
       noteColour: 'Farbe der Haftnotiz',

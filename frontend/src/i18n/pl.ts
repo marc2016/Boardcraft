@@ -1614,7 +1614,8 @@ export const messages: Messages = {
       twoColumns: 'Dwie kolumny',
       tools: 'Narzędzia',
       move: 'Przesuń pasek narzędzi',
-      moveHint: 'Przeciągnij do innej krawędzi albo użyj strzałek',
+      moveHint:
+        'Przeciągnij w dowolne miejsce, kliknij dwukrotnie, by przywrócić; strzałki dosuwają do krawędzi',
       more: 'Więcej narzędzi',
       customize: 'Dostosuj pasek narzędzi…',
       noteColour: 'Kolor karteczki',
