@@ -172,6 +172,8 @@ export const messages: Messages = {
         'Escribe el correo electrónico de tu cuenta para confirmar.',
       last_administrator:
         'Eres el último administrador. Haz administrador a otra persona primero.',
+      last_owner:
+        'Un tablero necesita un propietario. Primero haz propietario a otra persona.',
       no_such_member: 'Esta persona ya no es miembro del tablero.',
       invalid_description: 'Una descripción tiene como máximo 500 caracteres.',
       template_exists:
@@ -816,7 +818,7 @@ export const messages: Messages = {
       makeOwnerNamed: (name) => `Hacer propietario a ${name}`,
       transferQuestion: (name) => `¿Hacer propietario a ${name}?`,
       transferExplained: (name, board) =>
-        `¿Hacer a ${name} propietario de «${board}»? ${name} podrá hacerlo todo, incluso eliminar el tablero. Tú pasas a ser editor y ya no puedes gestionar quién tiene acceso.`,
+        `¿Hacer a ${name} también propietario de «${board}»? ${name} podrá hacer todo lo que tú puedes: gestionar quién tiene acceso, quitar personas, incluido tú, y eliminar el tablero. Tú sigues siendo propietario.`,
       roleOf: (name) => `Rol de ${name}`,
       removeNamed: (name) => `Quitar a ${name}`,
       addPerson: 'Añadir una persona',

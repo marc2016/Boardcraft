@@ -222,7 +222,7 @@ function MembersSection({
   const t = useT()
   const account = useAccount()
   const { pending, error, run } = useAction()
-  // The member the owner is about to hand the board to, while being asked.
+  // The member about to be made an owner as well, while being asked.
   const [transfer, setTransfer] = useState<Member | null>(null)
   const owner = board.role === 'owner'
 
@@ -278,7 +278,7 @@ function MembersSection({
                   </Button>
                 )}
               </span>
-            ) : owner && member.role !== 'owner' ? (
+            ) : owner && member.id !== account.id ? (
               <MemberControls
                 member={member}
                 disabled={pending}
@@ -294,7 +294,11 @@ function MembersSection({
                     await onChanged()
                   })
                 }
-                onMakeOwner={() => setTransfer(member)}
+                onMakeOwner={
+                  member.role === 'owner'
+                    ? undefined
+                    : () => setTransfer(member)
+                }
               />
             ) : (
               <span className="text-sm text-muted-foreground">
@@ -327,7 +331,6 @@ function MembersSection({
               {t.common.cancel}
             </Button>
             <Button
-              variant="destructive"
               size="sm"
               disabled={pending}
               onClick={() =>
@@ -371,8 +374,12 @@ export function MemberControls({
         disabled={disabled}
         onChange={(event) => onRole(event.target.value as AssignableRole)}
       >
-        {ASSIGNABLE.map((role) => (
-          <option key={role} value={role}>
+        {/* An owner's role is shown; choosing editor or viewer takes the owner role away. */}
+        {(member.role === 'owner'
+          ? ['owner' as const, ...ASSIGNABLE]
+          : ASSIGNABLE
+        ).map((role) => (
+          <option key={role} value={role} disabled={role === 'owner'}>
             {t.roles[role]}
           </option>
         ))}
@@ -724,7 +731,7 @@ function Moment({ at, by }: { at: string; by: Person | null }) {
   )
 }
 
-/** The owner deletes the board, everybody else can leave it. Both ask first. */
+/** Owners delete the board; everybody else, and an owner while there is another, can leave it. Both ask first. */
 function LeaveOrDeleteSection({
   board,
   onGone,
@@ -737,10 +744,17 @@ function LeaveOrDeleteSection({
   const [asking, setAsking] = useState(false)
   const { pending, error, run } = useAction()
   const owner = board.role === 'owner'
+  // An owner can leave a board that has another owner.
+  const canLeave =
+    !owner ||
+    board.members.some(
+      (member) => member.role === 'owner' && member.id !== account.id,
+    )
+  const [deleting, setDeleting] = useState(false)
 
   function confirm() {
     void run(async () => {
-      if (owner) {
+      if (deleting) {
         await deleteBoard(board.id)
       } else {
         await removeMember(board.id, account.id)
@@ -755,13 +769,13 @@ function LeaveOrDeleteSection({
       {asking ? (
         <div className="grid gap-3">
           <p className="text-sm">
-            {owner
+            {deleting
               ? t.boards.settings.deleteExplained
               : t.boards.settings.leaveExplained}
           </p>
           <div className="flex gap-2">
             <Button variant="destructive" disabled={pending} onClick={confirm}>
-              {owner ? t.boards.settings.toTrash : t.boards.settings.leave}
+              {deleting ? t.boards.settings.toTrash : t.boards.settings.leave}
             </Button>
             <Button variant="ghost" onClick={() => setAsking(false)}>
               {t.common.cancel}
@@ -769,14 +783,31 @@ function LeaveOrDeleteSection({
           </div>
         </div>
       ) : (
-        <div>
-          <Button
-            variant="outline"
-            className="text-destructive hover:text-destructive"
-            onClick={() => setAsking(true)}
-          >
-            {owner ? t.boards.settings.deleteBoard : t.boards.menu.leave}
-          </Button>
+        <div className="flex flex-wrap gap-2">
+          {canLeave && (
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                setDeleting(false)
+                setAsking(true)
+              }}
+            >
+              {t.boards.menu.leave}
+            </Button>
+          )}
+          {owner && (
+            <Button
+              variant="outline"
+              className="text-destructive hover:text-destructive"
+              onClick={() => {
+                setDeleting(true)
+                setAsking(true)
+              }}
+            >
+              {t.boards.settings.deleteBoard}
+            </Button>
+          )}
         </div>
       )}
     </div>

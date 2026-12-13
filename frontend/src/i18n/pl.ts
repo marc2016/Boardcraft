@@ -169,6 +169,8 @@ export const messages: Messages = {
         'Wpisz adres e-mail swojego konta, aby potwierdzić.',
       last_administrator:
         'Jesteś ostatnim administratorem. Najpierw nadaj komuś innemu uprawnienia administratora.',
+      last_owner:
+        'Tablica potrzebuje właściciela. Najpierw ustaw kogoś innego jako właściciela.',
       no_such_member: 'Ta osoba nie jest już członkiem tablicy.',
       invalid_description: 'Opis może mieć najwyżej 500 znaków.',
       template_exists:
@@ -833,11 +835,11 @@ export const messages: Messages = {
       people: 'Osoby z dostępem',
       you: '(ty)',
       throughFolder: (role, folder) => `${role}, przez folder ${folder}`,
-      makeOwner: 'Przekaż własność',
-      makeOwnerNamed: (name) => `Przekaż własność: ${name}`,
-      transferQuestion: (name) => `Przekazać własność: ${name}?`,
+      makeOwner: 'Ustaw jako właściciela',
+      makeOwnerNamed: (name) => `Ustaw jako właściciela: ${name}`,
+      transferQuestion: (name) => `Ustawić jako właściciela: ${name}?`,
       transferExplained: (name, board) =>
-        `Przekazać tablicę „${board}” na własność: ${name}? Ta osoba będzie mogła wszystko, także usunąć tablicę. Ty zostajesz edytorem i nie możesz już zarządzać dostępem.`,
+        `Ustawić jako współwłaściciela tablicy „${board}”: ${name}? Ta osoba będzie mogła wszystko to, co ty: zarządzać dostępem, usuwać osoby, także ciebie, i usunąć tablicę. Ty nadal jesteś właścicielem.`,
       roleOf: (name) => `Rola: ${name}`,
       removeNamed: (name) => `Usuń: ${name}`,
       addPerson: 'Dodaj osobę',

@@ -26,6 +26,7 @@ import static app.boardcraft.boards.Sql.instant;
 @Repository
 public class BoardAccess {
 
+    // A board names one owner (it may have several): the person themself when they own it, else the longest owner.
     private static final String SELECT = """
             SELECT b.id, b.name, b.created_at, b.last_edited_at, b.last_opened_at, b.deleted_at, b.background,
                    (SELECT p.updated_at FROM board_previews p WHERE p.board_id = b.id) AS preview_updated_at,
@@ -38,7 +39,8 @@ public class BoardAccess {
                     WHERE t.source_board_id = b.id AND t.author_id = m.account_id AND m.role = 'owner') AS template_id
             FROM boards b
             JOIN board_members m ON m.board_id = b.id AND m.account_id = ?
-            JOIN board_members o ON o.board_id = b.id AND o.role = 'owner'
+            JOIN LATERAL (SELECT o.account_id FROM board_members o WHERE o.board_id = b.id AND o.role = 'owner'
+                          ORDER BY o.account_id = m.account_id DESC, o.added_at, o.account_id LIMIT 1) o ON true
             JOIN accounts owner ON owner.id = o.account_id
             LEFT JOIN accounts editor ON editor.id = b.last_edited_by
             LEFT JOIN accounts opener ON opener.id = b.last_opened_by

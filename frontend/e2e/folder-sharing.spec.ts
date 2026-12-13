@@ -29,7 +29,7 @@ test.describe('shared folders', () => {
     ).toHaveValue('viewer')
     // Nobody becomes the owner of a folder.
     await expect(
-      people.getByRole('button', { name: 'Make Grace Hopper the owner' }),
+      people.getByRole('button', { name: 'Make Grace Hopper an owner' }),
     ).toHaveCount(0)
     await page.keyboard.press('Escape')
 

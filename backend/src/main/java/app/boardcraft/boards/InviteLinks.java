@@ -128,7 +128,8 @@ public class InviteLinks {
                 SELECT b.id, b.name, l.role, owner.display_name AS owner_name
                 FROM board_invite_links l
                 JOIN boards b ON b.id = l.board_id AND b.deleted_at IS NULL
-                JOIN board_members o ON o.board_id = b.id AND o.role = 'owner'
+                JOIN LATERAL (SELECT o.account_id FROM board_members o WHERE o.board_id = b.id AND o.role = 'owner'
+                              ORDER BY o.added_at, o.account_id LIMIT 1) o ON true
                 JOIN accounts owner ON owner.id = o.account_id
                 WHERE l.token = ?
                 """)

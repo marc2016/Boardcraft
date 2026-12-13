@@ -156,12 +156,14 @@ public class Boards {
     }
 
     private Board fileForOwner(Board board, UUID accountId, String folderId) {
-        UUID owner = this.jdbc.sql("SELECT account_id FROM board_members WHERE board_id = ? AND role = 'owner'")
-            .param(board.id())
-            .query(UUID.class)
-            .single();
         UUID folder = folderId != null ? Sql.id(folderId) : null;
-        if (board.role() != Role.EDITOR || board.folderId() == null || folder == null
+        // The board comes through a folder of one of its owners; that owner's filing moves.
+        UUID owner = board.folderId() == null ? null : this.jdbc.sql("""
+                SELECT f.account_id FROM folders f
+                JOIN board_members m ON m.account_id = f.account_id AND m.board_id = ? AND m.role = 'owner'
+                WHERE f.id = ?
+                """).params(board.id(), board.viaFolder()).query(UUID.class).optional().orElse(null);
+        if (owner == null || board.role() != Role.EDITOR || board.folderId() == null || folder == null
                 || !owner.equals(this.shares.organiser(board.folderId(), accountId))
                 || !owner.equals(this.shares.organiser(folder, accountId))) {
             throw BoardMembers.managedByFolder();

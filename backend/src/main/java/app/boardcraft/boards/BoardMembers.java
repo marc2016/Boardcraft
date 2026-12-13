@@ -144,26 +144,35 @@ public class BoardMembers {
         return new Member(account.id(), account.displayName(), account.email(), role, account.picture());
     }
 
+    /**
+     * Changes the role of a member between editor and viewer. An owner loses the
+     * owner role this way while the board has another owner.
+     */
     @Transactional
     public Member changeRole(UUID boardId, UUID ownerId, UUID memberId, Role role) {
         this.access.require(boardId, ownerId, Role.OWNER);
         Member member = member(boardId, memberId);
-        if (member.role() == Role.OWNER) {
-            throw ownerIsFixed();
-        }
         if (member.viaFolder() != null) {
             throw managedByFolder();
         }
+        if (member.role() == Role.OWNER) {
+            requireAnotherOwner(boardId, memberId);
+        }
         setRole(boardId, memberId, role);
+        if (member.role() == Role.OWNER) {
+            // The board no longer follows the folders of the person who owned it.
+            this.shares.sync(memberId);
+        }
         this.events.publishEvent(new BoardChanged(boardId));
         return new Member(member.id(), member.name(), member.email(), role, member.picture());
     }
 
     /**
-     * Makes another member the owner. The owner so far becomes an editor.
+     * Makes another member an owner as well. The owner who does it stays owner: a
+     * board may have several.
      */
     @Transactional
-    public List<Member> transfer(UUID boardId, UUID ownerId, UUID memberId) {
+    public List<Member> makeOwner(UUID boardId, UUID ownerId, UUID memberId) {
         this.access.require(boardId, ownerId, Role.OWNER);
         Member member = of(boardId).stream()
             .filter((candidate) -> candidate.id().equals(memberId))
@@ -176,27 +185,26 @@ public class BoardMembers {
         if (this.accounts.findById(memberId).filter((account) -> !account.disabled()).isEmpty()) {
             throw ApiException.conflict("account_disabled", "A disabled account cannot own a board.");
         }
-        // In this order: a board has one owner at any moment.
-        setRole(boardId, ownerId, Role.EDITOR);
         setRole(boardId, memberId, Role.OWNER);
-        // The board no longer follows the folders of the old owner, and now follows those of the new one.
-        this.shares.sync(ownerId);
+        // The board now follows the shared folders of the new owner it is filed in.
         this.shares.sync(memberId);
         this.events.publishEvent(new BoardChanged(boardId));
         return of(boardId);
     }
 
-    /** Removes a member. The owner removes anybody but themself; everybody else only themself. */
+    /**
+     * Removes a member. An owner removes anybody; everybody else only themself. The
+     * last owner of a board can be neither removed nor leave.
+     */
     @Transactional
     public void remove(UUID boardId, UUID accountId, UUID memberId) {
-        Board board = this.access.require(boardId, accountId,
-                memberId.equals(accountId) ? Role.VIEWER : Role.OWNER);
+        this.access.require(boardId, accountId, memberId.equals(accountId) ? Role.VIEWER : Role.OWNER);
         Member member = member(boardId, memberId);
-        if (member.role() == Role.OWNER) {
-            throw ownerIsFixed();
-        }
         if (member.viaFolder() != null) {
             throw managedByFolder();
+        }
+        if (member.role() == Role.OWNER) {
+            requireAnotherOwner(boardId, memberId);
         }
         this.jdbc.sql("DELETE FROM board_members WHERE board_id = ? AND account_id = ?")
             .params(boardId, memberId)
@@ -205,9 +213,41 @@ public class BoardMembers {
         this.jdbc.sql("DELETE FROM element_parkings WHERE board_id = ? AND account_id = ?")
             .params(boardId, memberId)
             .update();
+        if (member.role() == Role.OWNER) {
+            this.shares.sync(memberId);
+        }
         // A person a folder with the board is shared with gets it through the folder again.
-        this.shares.sync(board.owner().id());
+        syncOwners(boardId);
         this.events.publishEvent(new BoardChanged(boardId));
+    }
+
+    /** The owners of a board, the one who has been owner longest first. */
+    public List<UUID> owners(UUID boardId) {
+        return this.jdbc.sql("""
+                SELECT account_id FROM board_members WHERE board_id = ? AND role = 'owner'
+                ORDER BY added_at, account_id
+                """).param(boardId).query(UUID.class).list();
+    }
+
+    /** Brings the memberships through the shared folders of every owner of the board in line. */
+    void syncOwners(UUID boardId) {
+        owners(boardId).forEach(this.shares::sync);
+    }
+
+    /**
+     * Refuses to take the owner role from the person when nobody else owns the
+     * board. Locks the owners' rows, so that two owners taking the role from each
+     * other at the same moment cannot leave the board without one.
+     */
+    private void requireAnotherOwner(UUID boardId, UUID accountId) {
+        List<UUID> owners = this.jdbc.sql("""
+                SELECT account_id FROM board_members WHERE board_id = ? AND role = 'owner'
+                ORDER BY account_id FOR UPDATE
+                """).param(boardId).query(UUID.class).list();
+        if (owners.stream().noneMatch((owner) -> !owner.equals(accountId))) {
+            throw ApiException.conflict("last_owner",
+                    "A board needs an owner. Make someone else an owner first.");
+        }
     }
 
     Optional<Role> roleOf(UUID boardId, UUID accountId) {
@@ -267,9 +307,5 @@ public class BoardMembers {
     static ApiException managedByFolder() {
         return ApiException.conflict("managed_by_folder",
                 "This membership comes from a shared folder. Change it on the folder.");
-    }
-
-    private static ApiException ownerIsFixed() {
-        return ApiException.conflict("owner_is_fixed", "The owner of a board cannot be changed or removed.");
     }
 }

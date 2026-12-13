@@ -191,7 +191,7 @@ describe('board settings graded by role', () => {
       dialog.getByRole('button', { name: 'Remove Grace Hopper' }),
     ).toBeEnabled()
     expect(
-      dialog.getByRole('button', { name: 'Make Grace Hopper the owner' }),
+      dialog.getByRole('button', { name: 'Make Grace Hopper an owner' }),
     ).toBeEnabled()
     // Nothing of that for the owner themself.
     expect(
@@ -365,15 +365,12 @@ describe('members', () => {
   })
 })
 
-describe('handing a board over', () => {
-  const HANDED_OVER = details({
-    role: 'editor',
-    owner: { id: GRACE.id, name: GRACE.name },
+describe('several owners', () => {
+  const CO_OWNED = details({
     members: [
-      { id: GRACE.id, name: GRACE.name, email: null, role: 'owner' },
-      { id: ADA.id, name: ADA.name, email: null, role: 'editor' },
+      { id: ADA.id, name: ADA.name, email: ADA.email, role: 'owner' },
+      { id: GRACE.id, name: GRACE.name, email: GRACE.email, role: 'owner' },
     ],
-    inviteLinks: null,
   })
 
   it('asks first and changes nothing when the owner backs out', async () => {
@@ -381,53 +378,96 @@ describe('handing a board over', () => {
     const dialog = await openSettingsOf('Sprint planning')
 
     await userEvent.click(
-      dialog.getByRole('button', { name: 'Make Grace Hopper the owner' }),
+      dialog.getByRole('button', { name: 'Make Grace Hopper an owner' }),
     )
 
     const question = within(
-      dialog.getByRole('group', { name: 'Make Grace Hopper the owner?' }),
+      dialog.getByRole('group', { name: 'Make Grace Hopper an owner?' }),
     )
-    expect(question.getByText(/You become an editor/)).toBeInTheDocument()
+    expect(question.getByText(/You stay an owner/)).toBeInTheDocument()
     await userEvent.click(question.getByRole('button', { name: 'Cancel' }))
 
     expect(
-      dialog.queryByRole('group', { name: 'Make Grace Hopper the owner?' }),
+      dialog.queryByRole('group', { name: 'Make Grace Hopper an owner?' }),
     ).not.toBeInTheDocument()
     expect(server.requests('PUT', '/api/boards/b-sprint/owner')).toHaveLength(0)
   })
 
-  it('makes a member the owner and then shows what an editor sees', async () => {
+  it('makes a member an owner too and stays owner', async () => {
     const current = serve(details())
     server.on('PUT', '/api/boards/b-sprint/owner', () => {
-      current.board = HANDED_OVER
-      return HANDED_OVER
+      current.board = CO_OWNED
+      return CO_OWNED
     })
     const dialog = await openSettingsOf('Sprint planning')
 
     await userEvent.click(
-      dialog.getByRole('button', { name: 'Make Grace Hopper the owner' }),
+      dialog.getByRole('button', { name: 'Make Grace Hopper an owner' }),
     )
     await userEvent.click(
       within(
-        dialog.getByRole('group', { name: 'Make Grace Hopper the owner?' }),
+        dialog.getByRole('group', { name: 'Make Grace Hopper an owner?' }),
       ).getByRole('button', { name: 'Make owner' }),
     )
 
-    await waitFor(() => expect(people(dialog)[0]).toContain('Grace Hopper'))
+    await waitFor(() =>
+      expect(
+        dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+      ).toHaveValue('owner'),
+    )
     expect(
       server.requests('PUT', '/api/boards/b-sprint/owner')[0].body,
     ).toEqual({ accountId: GRACE.id })
-    expect(people(dialog)[0]).toContain('Owner')
-    expect(people(dialog)[1]).toContain('Ada Lovelace (you)')
-    expect(dialog.queryByRole('combobox')).not.toBeInTheDocument()
-    expect(dialog.queryByLabelText('Add a person')).not.toBeInTheDocument()
-    expect(dialog.getByRole('button', { name: 'Leave board' })).toBeEnabled()
+    expect(people(dialog)[0]).toContain('Ada Lovelace (you)')
     expect(
-      dialog.queryByRole('button', { name: 'Delete board' }),
+      dialog.queryByRole('button', { name: 'Make Grace Hopper an owner' }),
     ).not.toBeInTheDocument()
+    expect(dialog.getByLabelText('Add a person')).toBeInTheDocument()
+    // With another owner, Ada can leave as well as delete.
+    expect(dialog.getByRole('button', { name: 'Leave board' })).toBeEnabled()
+    expect(dialog.getByRole('button', { name: 'Delete board' })).toBeEnabled()
   })
 
-  it('says why when the board could not be handed over', async () => {
+  it('takes the owner role away from another owner', async () => {
+    const current = serve(CO_OWNED)
+    const membership = `/api/boards/b-sprint/members/${GRACE.id}`
+    server.on('PATCH', membership, () => {
+      current.board = details()
+      return { ...details().members[1], role: 'editor' }
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.selectOptions(
+      dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+      'editor',
+    )
+
+    await waitFor(() =>
+      expect(server.requests('PATCH', membership)[0].body).toEqual({
+        role: 'editor',
+      }),
+    )
+  })
+
+  it('lets an owner leave a board with another owner', async () => {
+    serve(CO_OWNED)
+    const membership = `/api/boards/b-sprint/members/${ADA.id}`
+    server.on('DELETE', membership, () => undefined)
+    const dialog = await openSettingsOf('Sprint planning')
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Leave board' }))
+    expect(
+      dialog.getByText(/disappears from your overview/),
+    ).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Leave' }))
+
+    await waitFor(() =>
+      expect(server.requests('DELETE', membership)).toHaveLength(1),
+    )
+    expect(server.requests('DELETE', '/api/boards/b-sprint')).toHaveLength(0)
+  })
+
+  it('says why when the member could not be made an owner', async () => {
     serve(details())
     server.on('PUT', '/api/boards/b-sprint/owner', () =>
       refusal(409, 'account_disabled', 'Disabled.'),
@@ -435,11 +475,11 @@ describe('handing a board over', () => {
     const dialog = await openSettingsOf('Sprint planning')
 
     await userEvent.click(
-      dialog.getByRole('button', { name: 'Make Grace Hopper the owner' }),
+      dialog.getByRole('button', { name: 'Make Grace Hopper an owner' }),
     )
     await userEvent.click(
       within(
-        dialog.getByRole('group', { name: 'Make Grace Hopper the owner?' }),
+        dialog.getByRole('group', { name: 'Make Grace Hopper an owner?' }),
       ).getByRole('button', { name: 'Make owner' }),
     )
 

@@ -152,6 +152,8 @@ async function mockBoards(
     string,
     { id: string; role: string; url: string; createdAt: string }[]
   >()
+  // Boards Grace was made an owner of as well.
+  const coOwned = new Set<string>()
   let trash: {
     id: string
     name: string
@@ -352,9 +354,8 @@ async function mockBoards(
         return route.fulfill({ json: found })
       }
       if (part === 'owner') {
-        // Handed over to Grace: Ada stays on the board as an editor.
-        found.role = 'editor'
-        found.owner = grace
+        // Grace is made an owner as well; Ada stays owner.
+        coOwned.add(found.id)
       }
       if (part === 'invite-links') {
         if (method === 'DELETE') {
@@ -396,7 +397,11 @@ async function mockBoards(
               role: 'owner',
             },
             owner
-              ? { ...grace, email: 'grace@example.com', role: 'editor' }
+              ? {
+                  ...grace,
+                  email: 'grace@example.com',
+                  role: coOwned.has(found.id) ? 'owner' : 'editor',
+                }
               : {
                   ...adaAsPerson,
                   email: null,

@@ -433,8 +433,8 @@ test.describe('accounts in the administration', () => {
   })
 })
 
-test.describe('handing a board over', () => {
-  test('the owner makes a member the owner and becomes an editor', async ({
+test.describe('several owners', () => {
+  test('the owner makes a member an owner too and stays owner', async ({
     page,
   }) => {
     await page.goto('/')
@@ -443,23 +443,29 @@ test.describe('handing a board over', () => {
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
 
     await dialog
-      .getByRole('button', { name: 'Make Grace Hopper the owner' })
+      .getByRole('button', { name: 'Make Grace Hopper an owner' })
       .click()
     const question = dialog.getByRole('group', {
-      name: 'Make Grace Hopper the owner?',
+      name: 'Make Grace Hopper an owner?',
     })
-    await expect(question).toContainText('You become an editor')
+    await expect(question).toContainText('You stay an owner')
     await question.getByRole('button', { name: 'Make owner' }).click()
 
+    await expect(
+      dialog.getByRole('combobox', { name: 'Role of Grace Hopper' }),
+    ).toHaveValue('owner')
     const people = dialog
       .getByRole('list', { name: 'People with access' })
       .getByRole('listitem')
-    await expect(people.first()).toContainText('Grace Hopper')
-    await expect(people.first()).toContainText('Owner')
-    await expect(people.nth(1)).toContainText('Ada Lovelace (you)')
-    await expect(dialog.getByRole('combobox')).toHaveCount(0)
+    await expect(people.first()).toContainText('Ada Lovelace (you)')
+    await expect(
+      dialog.getByRole('button', { name: 'Make Grace Hopper an owner' }),
+    ).toHaveCount(0)
     await expect(
       dialog.getByRole('button', { name: 'Leave board' }),
+    ).toBeVisible()
+    await expect(
+      dialog.getByRole('button', { name: 'Delete board' }),
     ).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(boardTile(page, 'Sprint planning')).toBeVisible()
@@ -483,11 +489,11 @@ test.describe('handing a board over', () => {
       expect(await sideways()).toBe(0)
 
       await dialog
-        .getByRole('button', { name: 'Make Grace Hopper the owner' })
+        .getByRole('button', { name: 'Make Grace Hopper an owner' })
         .click()
 
       const question = dialog.getByRole('group', {
-        name: 'Make Grace Hopper the owner?',
+        name: 'Make Grace Hopper an owner?',
       })
       await expect(
         question.getByRole('button', { name: 'Make owner' }),
@@ -506,10 +512,10 @@ test.describe('handing a board over', () => {
     const dialog = page.getByRole('dialog', { name: 'Board settings' })
 
     await dialog
-      .getByRole('button', { name: 'Make Grace Hopper the owner' })
+      .getByRole('button', { name: 'Make Grace Hopper an owner' })
       .click()
     await dialog
-      .getByRole('group', { name: 'Make Grace Hopper the owner?' })
+      .getByRole('group', { name: 'Make Grace Hopper an owner?' })
       .getByRole('button', { name: 'Cancel' })
       .click()
 

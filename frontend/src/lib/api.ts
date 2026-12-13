@@ -1246,7 +1246,7 @@ export function changeMemberRole(
   )
 }
 
-/** Makes another member the owner; the answer is the board as an editor sees it. */
+/** Makes another member an owner as well; the caller stays owner. */
 export function transferBoard(boardId: string, accountId: string) {
   return request<BoardDetails>('PUT', `/api/boards/${boardId}/owner`, {
     body: { accountId },
