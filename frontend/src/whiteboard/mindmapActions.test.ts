@@ -10,12 +10,20 @@ import {
   typeText,
 } from './actions'
 import { contrast, rgbOf } from './contrast'
-import { BRANCH_COLORS, CENTRE_COLOR, layoutOf, lookOf } from './mindmap'
+import {
+  BRANCH_COLORS,
+  CENTRE_COLOR,
+  layoutOf,
+  lookOf,
+  topicSize,
+} from './mindmap'
 import {
   addChild,
   addSibling,
   dropBranch,
+  markTopics,
   placeCentre,
+  selectedTopics,
   toggleFold,
 } from './mindmapActions'
 import { pictureSvg } from './picture'
@@ -360,5 +368,78 @@ describe('the looks of topics', () => {
         ).toBeGreaterThanOrEqual(4.5)
       }
     }
+  })
+})
+
+describe('marks on topics', () => {
+  it('marks every selected topic in one step, with room for the mark', () => {
+    const store = trip()
+    const width = topicSize(data(store, 'pasta')).w
+    store.select(['pasta', 'route'])
+    markTopics(store, { emoji: '👎' })
+    expect(data(store, 'pasta').emoji).toBe('👎')
+    expect(data(store, 'route').emoji).toBe('👎')
+    expect(data(store, 'pasta').w).toBeGreaterThan(width)
+    store.undo()
+    expect(data(store, 'pasta').emoji).toBeUndefined()
+    expect(data(store, 'route').emoji).toBeUndefined()
+    expect(data(store, 'pasta').w).toBe(100)
+  })
+
+  it('replaces an emoji by an icon, and removes the mark again', () => {
+    const store = trip()
+    store.select(['food'])
+    markTopics(store, { emoji: '👍' })
+    markTopics(store, { icon: 'lightbulb-outline' })
+    expect(data(store, 'food').emoji).toBeUndefined()
+    expect(data(store, 'food').icon).toBe('lightbulb-outline')
+    markTopics(store, null)
+    expect(data(store, 'food').icon).toBeUndefined()
+    expect('icon' in data(store, 'food')).toBe(false)
+  })
+
+  it('marks nothing when an element other than a topic is selected', () => {
+    const store = trip()
+    store.run(() =>
+      store.set(line('arrow', { to: { x: 0, y: 0, element: 'route' } })),
+    )
+    store.select(['food', 'arrow'])
+    expect(selectedTopics(store)).toEqual([])
+    markTopics(store, { emoji: '👍' })
+    expect(data(store, 'food').emoji).toBeUndefined()
+  })
+
+  it('keeps the marks of a duplicated branch', () => {
+    const store = trip()
+    store.select(['pasta'])
+    markTopics(store, { emoji: '✅' })
+    store.select(['food'])
+    duplicateSelection(store)
+    const below = store.forest().get(store.selection[0])!.children
+    expect(data(store, below[0]).emoji).toBe('✅')
+  })
+
+  it('reads the mark before the text', () => {
+    const store = trip()
+    store.select(['pasta'])
+    markTopics(store, { icon: 'lightbulb-outline' })
+    expect(describeTopic('pasta', store.forest())).toContain(
+      'lightbulb outline pasta',
+    )
+  })
+
+  it('draws the mark in exported pictures', () => {
+    const store = trip()
+    store.select(['pasta'])
+    markTopics(store, { emoji: '👍' })
+    const svg = pictureSvg(
+      store,
+      { x: -400, y: -200, w: 800, h: 400 },
+      800,
+      400,
+      '',
+    )
+    expect(svg).toContain('data-slot="topic-mark"')
+    expect(svg).toContain('data-mark="👍"')
   })
 })

@@ -28,6 +28,7 @@ import {
   newId,
   type BoardElement,
   type TopicElement,
+  type TopicMark,
   type TopicSide,
 } from './model'
 import { describeTopic } from './reading'
@@ -455,6 +456,46 @@ export function copiedTopics(
         parent,
         order: orderAfter(forest, siblingsOf(forest, original.id), original.id),
       },
+    }
+  })
+}
+
+/** The selected topics, if every selected element is a topic and there is one at least. */
+export function selectedTopics(store: BoardStore): TopicElement[] {
+  const selected = store.selected()
+  return selected.length > 0 &&
+    selected.every((element) => element.type === 'topic')
+    ? (selected as TopicElement[])
+    : []
+}
+
+/**
+ * Gives the selected topics a mark before their text, or takes it away with
+ * `null`, in one step with the size and layout this causes.
+ */
+export function markTopics(store: BoardStore, mark: TopicMark | null) {
+  const topics = selectedTopics(store)
+  if (!store.canEdit || topics.length === 0) {
+    return
+  }
+  store.run(() => {
+    for (const topic of topics) {
+      const data = { ...topic.data }
+      delete data.emoji
+      delete data.icon
+      if (mark !== null) {
+        Object.assign(data, mark)
+      }
+      if (data.emoji === topic.data.emoji && data.icon === topic.data.icon) {
+        continue
+      }
+      store.set(sizedTopic({ ...topic, data }))
+    }
+    for (const centre of mapsTouched(
+      store.forest(),
+      topics.map((topic) => topic.id),
+    )) {
+      relayoutMap(store, centre)
     }
   })
 }

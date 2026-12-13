@@ -337,6 +337,26 @@ export interface TopicData extends Lockable {
   folded: boolean
   /** The colour of the centre or of a main topic and its branch. Deeper topics take their main topic's. */
   color?: ShapeColor
+  /** A mark before the text: an emoji of the set, fully qualified. Never with `icon`. */
+  emoji?: string
+  /** A mark before the text: an icon of the set, in the colour of the branch. Never with `emoji`. */
+  icon?: string
+}
+
+/** The mark of a topic: an emoji or an icon drawn before its text. */
+export type TopicMark = { emoji: string } | { icon: string }
+
+/** The mark a topic carries, if any. */
+export function markOf(
+  data: Pick<TopicData, 'emoji' | 'icon'>,
+): TopicMark | undefined {
+  if (data.emoji !== undefined) {
+    return { emoji: data.emoji }
+  }
+  if (data.icon !== undefined) {
+    return { icon: data.icon }
+  }
+  return undefined
 }
 
 /**

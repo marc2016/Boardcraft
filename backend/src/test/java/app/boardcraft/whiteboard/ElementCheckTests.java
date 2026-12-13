@@ -297,6 +297,25 @@ class ElementCheckTests {
     }
 
     @Test
+    void aTopicMayCarryAnEmojiOrAnIconAsItsMark() {
+        String box = "'x':0,'y':0,'w':80,'h':40,'text':'Cheap','side':'left','order':0";
+        Incoming withEmoji = check("topic", "{" + box + ",'emoji':'👍'}");
+        assertThat(withEmoji.data().get("emoji").stringValue()).isEqualTo("👍");
+        assertThat(withEmoji.data().has("icon")).isFalse();
+        Incoming withIcon = check("topic", "{" + box + ",'icon':'lightbulb-outline'}");
+        assertThat(withIcon.data().get("icon").stringValue()).isEqualTo("lightbulb-outline");
+        assertThat(withIcon.data().has("emoji")).isFalse();
+    }
+
+    @Test
+    void refusesATopicWithTwoMarksOrAnUnknownOne() {
+        String box = "'x':0,'y':0,'w':80,'h':40,'text':'a','side':'left','order':0";
+        refused("topic", "{" + box + ",'emoji':'👍','icon':'lightbulb-outline'}");
+        refused("topic", "{" + box + ",'emoji':'not an emoji'}");
+        refused("topic", "{" + box + ",'icon':'no-such-icon-anywhere'}");
+    }
+
+    @Test
     void refusesATopicWithAWrongField() {
         String box = "'x':0,'y':0,'w':80,'h':40,'text':'a'";
         refused("topic", "{" + box + ",'side':'diagonal','order':0}");
