@@ -832,4 +832,7 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
   },
+  boardView: {
+    showEverything: 'Pokaż wszystko',
+  },
 }

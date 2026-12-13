@@ -803,4 +803,7 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
   },
+  boardView: {
+    showEverything: 'Alles tonen',
+  },
 }

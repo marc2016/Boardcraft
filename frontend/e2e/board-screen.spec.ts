@@ -1675,6 +1675,18 @@ test.describe('board screen on a window of medium width', () => {
     }
   })
 
+  test('the island with undo and zoom shares the bottom only where the toolbar leaves room', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1344, height: 800 })
+    await openBoard(page)
+    await expect(history(page)).toHaveAttribute('data-place', 'bottom')
+    await expectApart(page, 4)
+    await page.setViewportSize({ width: 1343, height: 800 })
+    await expect(history(page)).toHaveAttribute('data-place', 'top')
+    await expectApart(page, 4)
+  })
+
   test('the flyout of the pen finds room at every edge', async ({ page }) => {
     await openBoard(page)
     const handle = tools(page).getByRole('button', { name: 'Move toolbar' })

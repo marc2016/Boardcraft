@@ -803,4 +803,7 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Os quadros e as pastas lá dentro são mantidos e passam para «${target}».`,
   },
+  boardView: {
+    showEverything: 'Mostrar tudo',
+  },
 }

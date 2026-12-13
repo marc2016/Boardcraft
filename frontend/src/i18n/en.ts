@@ -802,6 +802,9 @@ export const en = {
     deleteFolderExplained: (target: string) =>
       `The boards and folders in it are kept and move to “${target}”.`,
   },
+  boardView: {
+    showEverything: 'Show everything',
+  },
 }
 
 export type Messages = typeof en
