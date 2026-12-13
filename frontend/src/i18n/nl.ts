@@ -1653,6 +1653,21 @@ export const messages: Messages = {
     dismiss: 'Sluiten',
     you: 'Jij',
   },
+  bring: {
+    actions: (name) => `Acties voor ${name}`,
+    one: (name) => `${name} naar mij halen`,
+    everyone: 'Iedereen naar mij halen',
+    broughtOne: (name) => `${name} naar jouw weergave gehaald.`,
+    broughtMany: (count) =>
+      plural('nl', count, {
+        one: '1 persoon naar jouw weergave gehaald.',
+        other: '# personen naar jouw weergave gehaald.',
+      }),
+    title: (name) => `${name} heeft je naar zijn of haar weergave gehaald`,
+    hint: 'Je volgt die weergave tot je zelf beweegt.',
+    back: 'Terug',
+    ok: 'OK',
+  },
   chat: {
     button: 'Chat',
     close: 'Chat sluiten',

@@ -1639,6 +1639,21 @@ export const en = {
     dismiss: 'Dismiss',
     you: 'You',
   },
+  bring: {
+    actions: (name: string) => `Actions for ${name}`,
+    one: (name: string) => `Bring ${name} to me`,
+    everyone: 'Bring everyone to me',
+    broughtOne: (name: string) => `Brought ${name} to your view.`,
+    broughtMany: (count: number) =>
+      plural('en', count, {
+        one: 'Brought 1 person to your view.',
+        other: 'Brought # people to your view.',
+      }),
+    title: (name: string) => `${name} brought you to their view`,
+    hint: 'You follow their view until you move.',
+    back: 'Go back',
+    ok: 'OK',
+  },
   chat: {
     button: 'Chat',
     close: 'Close chat',

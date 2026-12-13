@@ -897,6 +897,23 @@ export class FakeBoardServer {
         }
         break
       }
+      case 'bring': {
+        // To those named, or everybody else; only owners and editors bring.
+        if (from.role === 'viewer') {
+          break
+        }
+        const ids = message.all === true ? null : (message.ids as string[])
+        for (const socket of this.sockets) {
+          if (
+            socket !== from &&
+            socket.person !== null &&
+            (ids === null || ids.includes(socket.person.id))
+          ) {
+            this.send(socket, { type: 'brought', by })
+          }
+        }
+        break
+      }
       case 'ping':
         this.send(from, { type: 'pong', now: this.now() })
         break

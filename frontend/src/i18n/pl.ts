@@ -1725,6 +1725,23 @@ export const messages: Messages = {
     dismiss: 'Zamknij',
     you: 'Ty',
   },
+  bring: {
+    actions: (name) => `Działania dla: ${name}`,
+    one: (name) => `Przyprowadź do mnie: ${name}`,
+    everyone: 'Przyprowadź wszystkich do mnie',
+    broughtOne: (name) => `Przyprowadzono do twojego widoku: ${name}.`,
+    broughtMany: (count) =>
+      plural('pl', count, {
+        one: 'Przyprowadzono 1 osobę do twojego widoku.',
+        few: 'Przyprowadzono # osoby do twojego widoku.',
+        many: 'Przyprowadzono # osób do twojego widoku.',
+        other: 'Przyprowadzono # osoby do twojego widoku.',
+      }),
+    title: (name) => `${name} przyprowadza cię do swojego widoku`,
+    hint: 'Śledzisz ten widok, dopóki sam się nie ruszysz.',
+    back: 'Wróć',
+    ok: 'OK',
+  },
   chat: {
     button: 'Czat',
     close: 'Zamknij czat',

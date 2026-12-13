@@ -1669,6 +1669,21 @@ export const messages: Messages = {
     dismiss: 'Ignora',
     you: 'Tu',
   },
+  bring: {
+    actions: (name) => `Azioni per ${name}`,
+    one: (name) => `Porta ${name} da me`,
+    everyone: 'Porta tutti da me',
+    broughtOne: (name) => `Hai portato ${name} alla tua vista.`,
+    broughtMany: (count) =>
+      plural('it', count, {
+        one: 'Hai portato 1 persona alla tua vista.',
+        other: 'Hai portato # persone alla tua vista.',
+      }),
+    title: (name) => `${name} ti ha portato alla sua vista`,
+    hint: 'Segui la sua vista finché non ti muovi.',
+    back: 'Torna indietro',
+    ok: 'OK',
+  },
   chat: {
     button: 'Chat',
     close: 'Chiudi la chat',

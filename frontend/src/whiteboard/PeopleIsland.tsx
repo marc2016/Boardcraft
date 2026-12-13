@@ -1,9 +1,22 @@
 import { useT } from '@/i18n/LanguageContext'
-import { mdiAccountMultipleOutline, mdiCloudOffOutline } from '@mdi/js'
+import {
+  mdiAccountArrowLeftOutline,
+  mdiAccountGroupOutline,
+  mdiAccountMultipleOutline,
+  mdiCloudOffOutline,
+  mdiEyeOffOutline,
+  mdiEyeOutline,
+} from '@mdi/js'
 
 import { AvatarPicture } from '@/components/AvatarPicture'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
 
@@ -40,6 +53,80 @@ function present(people: readonly Person[], me: Person | null): Person[] {
         ...everybody.filter((person) => person.accountId === me.accountId),
         ...everybody.filter((person) => person.accountId !== me.accountId),
       ]
+}
+
+const AVATAR_BUTTON =
+  'pressable absolute inset-0 rounded-full outline-none focus-ring'
+
+/**
+ * What pressing an avatar does. Those who may bring others to their view get a
+ * menu: follow, bring this person, bring everyone; on their own avatar only
+ * the last. Everybody else follows the person, or stops, at once.
+ */
+function PersonButton({
+  person,
+  mine,
+  followed,
+  others,
+}: {
+  person: Person
+  mine: boolean
+  followed: boolean
+  /** Whether anybody else is on the board. */
+  others: boolean
+}) {
+  const t = useT()
+  const { store } = useBoard()
+  const followLabel = followed
+    ? t.board.people.stopFollowing(person.name)
+    : t.board.people.follow(person.name)
+  const toggleFollow = () =>
+    followed ? store.stopFollowing() : store.follow(person.id)
+
+  if (!store.canBring) {
+    return mine ? null : (
+      <button
+        type="button"
+        aria-label={t.board.people.follow(person.name)}
+        aria-pressed={followed}
+        title={followLabel}
+        className={AVATAR_BUTTON}
+        onClick={toggleFollow}
+      />
+    )
+  }
+  if (mine && !others) {
+    return null
+  }
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t.bring.actions(person.name)}
+          className={AVATAR_BUTTON}
+        />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {!mine && (
+          <DropdownMenuItem onSelect={toggleFollow}>
+            <Icon path={followed ? mdiEyeOffOutline : mdiEyeOutline} />
+            {followLabel}
+          </DropdownMenuItem>
+        )}
+        {!mine && (
+          <DropdownMenuItem onSelect={() => store.bring(person.accountId)}>
+            <Icon path={mdiAccountArrowLeftOutline} />
+            {t.bring.one(person.name)}
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onSelect={() => store.bring(null)}>
+          <Icon path={mdiAccountGroupOutline} />
+          {t.bring.everyone}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 /** Who is on the board, the state of the connection when it is lost, and the way to share the board. */
@@ -109,22 +196,12 @@ export function PeopleIsland({
                   {guestTag.slice(0, 1)}
                 </span>
               )}
-              {!mine && (
-                <button
-                  type="button"
-                  aria-label={t.board.people.follow(person.name)}
-                  aria-pressed={followed}
-                  title={
-                    followed
-                      ? t.board.people.stopFollowing(person.name)
-                      : t.board.people.follow(person.name)
-                  }
-                  className="pressable absolute inset-0 rounded-full outline-none focus-ring"
-                  onClick={() =>
-                    followed ? store.stopFollowing() : store.follow(person.id)
-                  }
-                />
-              )}
+              <PersonButton
+                person={person}
+                mine={mine}
+                followed={followed}
+                others={people.length > 1}
+              />
             </li>
           )
         })}

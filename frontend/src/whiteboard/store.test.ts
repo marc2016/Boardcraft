@@ -1806,6 +1806,59 @@ describe('highlights', () => {
   })
 })
 
+describe("bringing people to one's view", () => {
+  const ADA = { id: 'c1', accountId: 'ada', name: 'Ada', color: 0 }
+  const GRACE = { id: 'g', accountId: 'grace', name: 'Grace', color: 1 }
+  const GRACE_TOO = { id: 'g2', accountId: 'grace', name: 'Grace', color: 1 }
+  const KIM = { id: 'k', accountId: 'kim', name: 'Kim', color: 2 }
+
+  it('names every window of one person, or everybody', () => {
+    const bring = vi.fn<(ids: readonly string[] | null) => void>()
+    store.listener = { ...listener, bring }
+    store.setPeople(ADA, [GRACE, GRACE_TOO, KIM])
+    store.bring('grace')
+    expect(bring).toHaveBeenLastCalledWith(['g', 'g2'])
+    store.bring(null)
+    expect(bring).toHaveBeenLastCalledWith(null)
+    store.bring('nobody')
+    expect(bring).toHaveBeenCalledTimes(2)
+
+    // Viewers do not bring anybody.
+    store.setRole('viewer')
+    expect(store.canBring).toBe(false)
+    store.bring(null)
+    expect(bring).toHaveBeenCalledTimes(2)
+  })
+
+  it('follows the one who brings, and goes back to the view from before', () => {
+    store.setPeople(ADA, [GRACE, KIM])
+    store.setView({ x: 10, y: 20, zoom: 2 })
+    store.viewOf('g', { x: 0, y: 0, w: 800, h: 600 })
+    store.broughtBy('g')
+    expect(store.following).toBe('g')
+    expect(store.bringNotice).toMatchObject({ name: 'Grace', color: 1 })
+    expect(store.view).not.toEqual({ x: 10, y: 20, zoom: 2 })
+
+    // Brought again by someone else: going back still leads to the first view.
+    store.broughtBy('k')
+    expect(store.following).toBe('k')
+    store.goBack(store.bringNotice!.key, 0)
+    expect(store.following).toBeNull()
+    expect(store.bringNotice).toBeNull()
+    expect(store.view).toEqual({ x: 10, y: 20, zoom: 2 })
+
+    // "OK" closes the notice and following goes on.
+    store.broughtBy('g')
+    store.dismissBring(store.bringNotice!.key)
+    expect(store.bringNotice).toBeNull()
+    expect(store.following).toBe('g')
+
+    // Somebody unknown brings nobody.
+    store.broughtBy('nobody')
+    expect(store.bringNotice).toBeNull()
+  })
+})
+
 describe('restoring an earlier state', () => {
   it('writes, removes and brings back as one step that undo takes back', () => {
     add(note('a', { text: 'now' }), note('b'))

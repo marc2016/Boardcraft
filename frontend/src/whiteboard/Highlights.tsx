@@ -7,6 +7,7 @@ import { useT } from '@/i18n/LanguageContext'
 
 import { FREE_ROOM } from './actions'
 import { useBoard } from './BoardContext'
+import { reducedMotion, useAboveIslands } from './notices'
 import { boundsOf, union, type Box } from './geometry'
 import {
   GLIDE_DURATION,
@@ -29,12 +30,6 @@ function freeRoom(): Room {
     left: 0,
     right: window.innerWidth,
   }
-}
-
-function reducedMotion(): boolean {
-  return (
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  )
 }
 
 /** The box around those of the elements that are still on the board, or null when none is. */
@@ -119,7 +114,6 @@ export function HighlightNotice() {
   const t = useT()
   const notice = store.highlightNotice
   const ref = useRef<HTMLDivElement>(null)
-  const [bottom, setBottom] = useState(16)
   const [held, setHeld] = useState(false)
   const key = notice?.key ?? null
   const box = notice === null ? null : boxOf(store, notice.ids)
@@ -133,31 +127,7 @@ export function HighlightNotice() {
     }
   }, [store, key, needless])
 
-  // Above whatever island lies at the bottom in the middle of the screen.
-  useLayoutEffect(() => {
-    const own = ref.current
-    const main = own?.parentElement
-    if (!own || !main) {
-      return
-    }
-    const area = main.getBoundingClientRect()
-    const width = own.offsetWidth
-    const left = area.left + area.width / 2 - width / 2
-    const right = left + width
-    const tops = [...main.querySelectorAll<HTMLElement>('[data-island]')]
-      .map((island) => island.getBoundingClientRect())
-      .filter(
-        (rect) =>
-          rect.width > 0 &&
-          rect.top > area.top + area.height / 2 &&
-          rect.left < right &&
-          rect.right > left,
-      )
-      .map((rect) => rect.top)
-    const next =
-      tops.length === 0 ? 16 : Math.round(area.bottom - Math.min(...tops) + 12)
-    setBottom(next)
-  }, [key, store.view, store.selection])
+  const bottom = useAboveIslands(ref, key)
 
   // Closes by itself, unless the pointer is over it or it holds the focus.
   useEffect(() => {

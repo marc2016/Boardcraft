@@ -1903,7 +1903,7 @@ describe('other people on the board', () => {
   })
 
   it('can be followed: the view moves with theirs until the person moves it or stops', async () => {
-    await openBoard('owner', note('a'))
+    await openBoard('viewer', note('a'))
     const grace = joins('grace', 'Grace Hopper')
     const mine = boardServer.sockets[0]
     const graceId = grace.person!.id
