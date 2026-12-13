@@ -17,6 +17,8 @@ public class InstanceSettings {
 
     private static final String BOARD_HISTORY = "board_history";
 
+    private static final String MCP_ENABLED = "mcp_enabled";
+
     /** The side of a new sticky note, in board units, until an administrator changes it. */
     public static final int DEFAULT_NOTE_SIZE = 144;
 
@@ -60,6 +62,15 @@ public class InstanceSettings {
 
     public void setBoardHistory(boolean on) {
         setFlag(BOARD_HISTORY, on);
+    }
+
+    /** Whether AI assistants may reach boards through the MCP server: on unless an administrator switched it off. */
+    public boolean mcpEnabled() {
+        return flag(MCP_ENABLED);
+    }
+
+    public void setMcpEnabled(boolean enabled) {
+        setFlag(MCP_ENABLED, enabled);
     }
 
     /** A setting that is on unless it was switched off. */

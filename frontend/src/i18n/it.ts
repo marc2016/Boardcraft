@@ -218,6 +218,26 @@ export const messages: Messages = {
     },
     join: 'Unisciti alla lavagna',
   },
+  connect: {
+    expired: 'Questa richiesta è scaduta',
+    expiredText:
+      'Avvia di nuovo il collegamento nell’app che ti ha mandato qui.',
+    kicker: 'Collega un assistente',
+    wants: (name: string) => `${name} vuole usare le tue lavagne`,
+    checked: (host: string) => `Il nome è confermato da ${host}.`,
+    unchecked:
+      'L’app si è data questo nome da sola; Boardcraft non può confermarlo.',
+    returnsTo: 'Se accetti, torni a',
+    mayAs: (name: string) => `Come ${name}, può:`,
+    read: 'Vedere le lavagne che puoi aprire e tutto ciò che contengono',
+    write:
+      'Creare, modificare, spostare ed eliminare elementi sulle lavagne che puoi modificare',
+    offline: 'Restare collegata finché non la scolleghi',
+    limits:
+      'Non ha mai più permessi di quelli che hai tu su una lavagna. Puoi scollegarla in qualsiasi momento nelle impostazioni.',
+    allow: 'Consenti',
+    deny: 'Rifiuta',
+  },
   settings: {
     language: {
       title: 'Lingua',
@@ -323,6 +343,53 @@ export const messages: Messages = {
       description:
         'Quali strumenti mostra la barra degli strumenti di una lavagna, e in che ordine. Gli altri restano nel menu «Altri strumenti» e mantengono i loro tasti. Salvata con il tuo account.',
     },
+    assistants: {
+      title: 'Assistenti',
+      description:
+        'Lascia che assistenti IA come Claude leggano e modifichino le tue lavagne, con i tuoi permessi.',
+      off: 'L’amministrazione ha disattivato gli assistenti.',
+      address: 'Indirizzo del server MCP',
+      howTo:
+        'Aggiungi questo indirizzo come connettore personalizzato in Claude, o come server MCP remoto in un altro assistente. Accedi qui e scegli cosa può fare. Per gli assistenti che non possono accedere, crea un token qui sotto e invialo come',
+      warning:
+        'Il testo su una lavagna può cercare di guidare un assistente. Collega solo assistenti di cui ti fidi e preferisci «Solo lettura» quando basta.',
+      apps: 'App collegate',
+      noApps: 'Nessuna app è collegata.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · collegata il ${connected} · ultimo uso ${lastUsed}`,
+      disconnectNamed: (name: string) => `Scollega ${name}`,
+      disconnect: 'Scollega',
+      tokens: 'Token di accesso',
+      noTokens: 'Non hai token di accesso.',
+      expires: (date: string) => `scade il ${date}`,
+      expired: (date: string) => `scaduto il ${date}`,
+      neverExpires: 'non scade',
+      lastUsed: (date: string) => `ultimo uso ${date}`,
+      neverUsed: 'mai usato',
+      revokeNamed: (name: string) => `Revoca ${name}`,
+      revoke: 'Revoca',
+      readOnly: 'Solo lettura',
+      readWrite: 'Lettura e modifica',
+      newToken: 'Nuovo token di accesso',
+      name: 'Nome del nuovo token',
+      nameHint: 'Dove lo usi, ad esempio «Claude Code sul mio portatile».',
+      access: 'Cosa può fare',
+      expiry: 'Scade dopo',
+      days30: '30 giorni',
+      days90: '90 giorni',
+      year: 'Un anno',
+      never: 'Mai',
+      create: 'Crea token',
+      createdTitle: 'Copia il tuo nuovo token',
+      createdText:
+        'Viene mostrato solo questa volta. Custodiscilo come una password: chi lo ha può lavorare sulle tue lavagne.',
+      done: 'Fatto',
+      revokeTitle: 'Revocare questo token?',
+      disconnectTitle: (name: string) => `Scollegare ${name}?`,
+      endText: (name: string) =>
+        `«${name}» non può più accedere alle tue lavagne, da subito.`,
+      revokeToken: 'Revoca token',
+    },
     about: {
       title: 'Informazioni',
       product: 'Prodotto',
@@ -416,6 +483,13 @@ export const messages: Messages = {
       description: 'La macchina del tempo di ogni lavagna.',
       keep: 'Conserva la cronologia delle lavagne',
       hint: 'Le lavagne conservano ogni modifica per 90 giorni, così i membri possono riprodurle e ripristinare uno stato precedente. Disattivarla ferma la registrazione e nasconde la cronologia; non viene cancellato nulla.',
+    },
+    assistants: {
+      title: 'Assistenti (MCP)',
+      description:
+        'Assistenti IA come Claude, che lavorano sulle lavagne per le persone che li collegano.',
+      allow: 'Consenti gli assistenti',
+      hint: 'Ognuno può collegare un assistente al proprio account, che poi legge e modifica le sue lavagne con i suoi permessi. Disattivarli ferma tutti gli assistenti in una volta; collegamenti e token restano.',
     },
     accounts: {
       title: 'Account',
@@ -550,6 +624,8 @@ export const messages: Messages = {
         on
           ? 'ha attivato la cronologia delle lavagne'
           : 'ha disattivato la cronologia delle lavagne',
+      assistants: (on) =>
+        on ? 'ha attivato gli assistenti' : 'ha disattivato gli assistenti',
       noteSize: (size) =>
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
       changed: (key) => `ha cambiato ${key}`,

@@ -56,7 +56,8 @@ class AdminController {
     }
 
     /** The settings of the instance; a field left out of a change stays as it is. */
-    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory) {
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
+            Boolean mcpEnabled) {
     }
 
     private final AccountRepository accounts;
@@ -203,7 +204,8 @@ class AdminController {
     @GetMapping("/settings")
     Settings settings() {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
-                this.instanceSettings.videosEnabled(), this.history.onForInstance());
+                this.instanceSettings.videosEnabled(), this.history.onForInstance(),
+                this.instanceSettings.mcpEnabled());
     }
 
     @PutMapping("/settings")
@@ -227,6 +229,10 @@ class AdminController {
         if (settings.boardHistory() != null && settings.boardHistory() != this.history.onForInstance()) {
             this.history.setOnForInstance(settings.boardHistory());
             changed.put("boardHistory", settings.boardHistory());
+        }
+        if (settings.mcpEnabled() != null && settings.mcpEnabled() != this.instanceSettings.mcpEnabled()) {
+            this.instanceSettings.setMcpEnabled(settings.mcpEnabled());
+            changed.put("mcpEnabled", settings.mcpEnabled());
         }
         if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
             this.instanceSettings.setNoteSize(settings.noteSize());

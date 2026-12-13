@@ -17,6 +17,14 @@ is made is described in the [README](README.md#releasing).
   the rest as strokes of their own; one drag is one step for undo. The eraser end
   of a stylus erases too, where the browser reports it.
 
+### Assistants
+
+- An MCP server at `/mcp` lets AI assistants such as Claude read and edit boards
+  for a person, with that person's rights; changes are live and in the history.
+- Assistants connect through OAuth (custom connectors in Claude) or with a
+  personal access token; _Settings → Assistants_ lists and ends them, and
+  administrators can switch assistants off.
+
 ### Running it
 
 - `backup.sh` writes the database and the uploaded images into one archive while

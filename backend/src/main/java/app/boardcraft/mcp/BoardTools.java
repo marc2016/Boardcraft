@@ -1,0 +1,900 @@
+package app.boardcraft.mcp;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+import app.boardcraft.accounts.InstanceSettings;
+import app.boardcraft.boards.Board;
+import app.boardcraft.boards.BoardAccess;
+import app.boardcraft.boards.Role;
+import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.BoardElements;
+import app.boardcraft.whiteboard.BoardRooms;
+import app.boardcraft.whiteboard.Element;
+import app.boardcraft.whiteboard.ElementCheck;
+import app.boardcraft.whiteboard.ElementCheck.Incoming;
+import app.boardcraft.whiteboard.Refused;
+
+/**
+ * What an assistant can do on boards. Every call acts for one person, with
+ * that person's role on the board and the scopes of the token, and goes
+ * through the same checks and the same room as an edit in the web app.
+ */
+@Component
+public class BoardTools {
+
+    /** Elements one call may change. */
+    static final int MOST_PER_CALL = 200;
+
+    /** Elements one read returns. */
+    static final int MOST_READ = 1_000;
+
+    static final int MOST_HITS = 100;
+
+    /** Changed elements a token may cause in a minute. */
+    static final int ELEMENTS_PER_MINUTE = 2_000;
+
+    static final double GAP = 24;
+
+    /** New elements without a place are put in rows no wider than this. */
+    private static final double ROW_WIDTH = 1_200;
+
+    private static final double TEXT_WIDTH = 260;
+
+    private static final double TEXT_HEIGHT = 48;
+
+    private static final Map<String, double[]> SHAPE_SIZE = Map.of("rectangle", new double[] { 176, 104 },
+            "ellipse", new double[] { 160, 112 }, "diamond", new double[] { 152, 152 });
+
+    private static final Set<String> BOX_TYPES = Set.of("note", "shape", "icon", "emoji", "image", "video", "timer",
+            "topic", "parking", "todo", "inbox", "pad");
+
+    private static final Set<String> WITH_TEXT = Set.of("note", "shape", "text", "topic");
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    /** A tool call that cannot be done; the message goes to the assistant. */
+    static final class ToolError extends RuntimeException {
+
+        ToolError(String message) {
+            super(message, null, false, false);
+        }
+    }
+
+    private final BoardAccess access;
+
+    private final BoardElements elements;
+
+    private final BoardRooms rooms;
+
+    private final InstanceSettings instance;
+
+    private final RateWindows changes;
+
+    BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock) {
+        this.access = access;
+        this.elements = elements;
+        this.rooms = rooms;
+        this.instance = instance;
+        this.changes = new RateWindows(clock, Duration.ofMinutes(1), ELEMENTS_PER_MINUTE);
+    }
+
+    // ---- Reading ---------------------------------------------------------------------
+
+    ObjectNode listBoards(Bearer bearer) {
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode list = result.putArray("boards");
+        for (Board board : this.access.overview(bearer.accountId())) {
+            list.addObject()
+                .put("id", board.id().toString())
+                .put("name", board.name())
+                .put("role", board.role().key())
+                .put("owner", board.owner().name())
+                .put("lastEdited", board.lastEditedAt() != null ? board.lastEditedAt().toString() : null);
+        }
+        return result;
+    }
+
+    ObjectNode readBoard(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.VIEWER);
+        double[] area = area(args.get("area"));
+        Set<String> types = strings(args.get("types"));
+        List<Element> all = this.elements.of(board.id());
+        ObjectNode result = JSON.createObjectNode()
+            .put("id", board.id().toString())
+            .put("name", board.name())
+            .put("role", board.role().key())
+            .put("elementCount", all.size());
+        ArrayNode list = result.putArray("elements");
+        int left = 0;
+        for (Element element : all) {
+            if (!types.isEmpty() && !types.contains(element.type())) {
+                continue;
+            }
+            if (area != null && !overlaps(bounds(element), area)) {
+                continue;
+            }
+            if (list.size() >= MOST_READ) {
+                left++;
+                continue;
+            }
+            list.add(summary(element));
+        }
+        if (left > 0) {
+            result.put("leftOut", left);
+            result.put("note", "%d more elements match. Read a smaller area or fewer types.".formatted(left));
+        }
+        return result;
+    }
+
+    ObjectNode searchElements(Bearer bearer, JsonNode args) {
+        String query = text(args.get("query"), 200);
+        if (query == null || query.isBlank()) {
+            throw new ToolError("Give a query.");
+        }
+        List<String> words = List.of(query.toLowerCase(Locale.ROOT).trim().split("\\s+"));
+        List<Board> boards = args.hasNonNull("boardId") ? List.of(board(bearer, args, Role.VIEWER))
+                : this.access.overview(bearer.accountId());
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode hits = result.putArray("hits");
+        outer: for (Board board : boards) {
+            for (Element element : this.elements.of(board.id())) {
+                String haystack = searchable(element).toLowerCase(Locale.ROOT);
+                if (haystack.isEmpty() || !words.stream().allMatch(haystack::contains)) {
+                    continue;
+                }
+                if (hits.size() >= MOST_HITS) {
+                    result.put("note", "Only the first %d hits are listed.".formatted(MOST_HITS));
+                    break outer;
+                }
+                ObjectNode hit = summary(element);
+                hit.put("boardId", board.id().toString()).put("boardName", board.name());
+                hits.add(hit);
+            }
+        }
+        return result;
+    }
+
+    // ---- Editing ---------------------------------------------------------------------
+
+    ObjectNode createElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        JsonNode specs = list(args.get("elements"));
+        List<Element> existing = this.elements.of(board.id());
+        Map<UUID, Element> byId = index(existing);
+        double z = existing.stream().mapToDouble(Element::z).max().orElse(0);
+        Placer placer = new Placer(existing);
+        Map<String, UUID> refs = new HashMap<>();
+        List<UUID> ids = new ArrayList<>();
+        for (JsonNode spec : specs) {
+            UUID id = UUID.randomUUID();
+            ids.add(id);
+            String ref = text(spec.get("ref"), 100);
+            if (ref != null) {
+                if (refs.putIfAbsent(ref, id) != null) {
+                    throw new ToolError("The ref \"%s\" is used twice.".formatted(ref));
+                }
+            }
+        }
+        List<Incoming> incoming = new ArrayList<>();
+        Map<UUID, ObjectNode> made = new HashMap<>();
+        List<Integer> lines = new ArrayList<>();
+        int noteSize = this.instance.noteSize();
+        for (int i = 0; i < specs.size(); i++) {
+            JsonNode spec = specs.get(i);
+            String type = text(spec.get("type"), 20);
+            if ("arrow".equals(type) || "line".equals(type)) {
+                lines.add(i);
+                continue;
+            }
+            ObjectNode data = JSON.createObjectNode();
+            double w;
+            double h;
+            switch (type == null ? "" : type) {
+                case "note" -> {
+                    w = number(spec.get("w"), noteSize);
+                    h = number(spec.get("h"), w);
+                    data.put("color", text(spec.get("color"), 20, "yellow"));
+                    data.put("text", text(spec.get("text"), 10_000, ""));
+                }
+                case "shape" -> {
+                    String shape = text(spec.get("shape"), 20, "rectangle");
+                    double[] size = SHAPE_SIZE.getOrDefault(shape, SHAPE_SIZE.get("rectangle"));
+                    w = number(spec.get("w"), size[0]);
+                    h = number(spec.get("h"), size[1]);
+                    data.put("shape", shape);
+                    String color = text(spec.get("color"), 20, "ink");
+                    data.put("color", color);
+                    boolean fill = spec.hasNonNull("fill") ? spec.get("fill").asBoolean() : !color.equals("ink");
+                    data.put("fill", fill);
+                    data.put("fillOpacity", spec.hasNonNull("fillOpacity") ? spec.get("fillOpacity").asInt() : 20);
+                    data.put("text", text(spec.get("text"), 10_000, ""));
+                }
+                case "text" -> {
+                    w = number(spec.get("w"), TEXT_WIDTH);
+                    h = TEXT_HEIGHT;
+                    data.put("color", text(spec.get("color"), 20, "ink"));
+                    data.put("size", text(spec.get("size"), 2, "m"));
+                    data.put("text", text(spec.get("text"), 10_000, ""));
+                }
+                default -> throw new ToolError(
+                        "Element %d: type must be note, shape, text or arrow, not \"%s\".".formatted(i + 1, type));
+            }
+            double[] place = spec.hasNonNull("x") && spec.hasNonNull("y")
+                    ? new double[] { number(spec.get("x"), 0), number(spec.get("y"), 0) } : placer.next(w, h);
+            data.put("x", place[0]).put("y", place[1]).put("w", w);
+            if (!type.equals("text")) {
+                data.put("h", h);
+            }
+            putRotation(data, spec.get("rotation"));
+            z += 1;
+            Incoming element = checked(ids.get(i), type, z, data, i);
+            incoming.add(element);
+            made.put(element.id(), element.data());
+        }
+        for (int i : lines) {
+            JsonNode spec = specs.get(i);
+            ObjectNode data = JSON.createObjectNode();
+            data.set("from", lineEnd(spec.get("from"), byId, made, refs, "to", spec.get("to"), i));
+            data.set("to", lineEnd(spec.get("to"), byId, made, refs, "from", spec.get("from"), i));
+            data.put("color", text(spec.get("color"), 20, "ink"));
+            data.put("width", spec.hasNonNull("width") ? spec.get("width").asDouble() : 2);
+            String heads = text(spec.get("heads"), 10, "line".equals(text(spec.get("type"), 20)) ? "none" : "end");
+            data.put("startHead", heads.equals("both") || heads.equals("start"));
+            data.put("endHead", heads.equals("both") || heads.equals("end"));
+            data.put("route", text(spec.get("route"), 20, "straight"));
+            data.put("dash", text(spec.get("dash"), 20, "solid"));
+            String label = text(spec.get("label"), 200);
+            if (label != null) {
+                data.put("label", label);
+            }
+            z += 1;
+            incoming.add(checked(ids.get(i), "line", z, data, i));
+        }
+        List<Element> stored = apply(bearer, board, incoming, List.of());
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode created = result.putArray("created");
+        Map<UUID, String> refOf = new HashMap<>();
+        refs.forEach((ref, id) -> refOf.put(id, ref));
+        Map<UUID, Element> storedById = index(stored);
+        for (UUID id : ids) {
+            Element element = storedById.get(id);
+            if (element != null) {
+                ObjectNode node = summary(element);
+                if (refOf.containsKey(id)) {
+                    node.put("ref", refOf.get(id));
+                }
+                created.add(node);
+            }
+        }
+        return result;
+    }
+
+    ObjectNode updateElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        JsonNode changes = list(args.get("elements"));
+        Map<UUID, Element> byId = index(this.elements.of(board.id()));
+        List<Incoming> incoming = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        for (int i = 0; i < changes.size(); i++) {
+            JsonNode change = changes.get(i);
+            Element element = existing(byId, change.get("id"), i);
+            if (!seen.add(element.id())) {
+                throw new ToolError("Element %s is named twice.".formatted(element.id()));
+            }
+            unlocked(element);
+            ObjectNode data = element.data().deepCopy();
+            String type = element.type();
+            if (change.has("text")) {
+                if (!WITH_TEXT.contains(type)) {
+                    throw new ToolError("Element %s (%s) has no text.".formatted(element.id(), type));
+                }
+                data.put("text", text(change.get("text"), 10_000, ""));
+            }
+            if (change.has("color")) {
+                if (!data.has("color")) {
+                    throw new ToolError("Element %s (%s) has no colour.".formatted(element.id(), type));
+                }
+                data.put("color", text(change.get("color"), 20, ""));
+            }
+            for (String field : List.of("x", "y", "w", "h")) {
+                if (change.hasNonNull(field)) {
+                    if (!data.has(field)) {
+                        throw new ToolError("Element %s (%s) has no %s.".formatted(element.id(), type, field));
+                    }
+                    data.put(field, change.get(field).asDouble());
+                }
+            }
+            if (change.has("rotation")) {
+                putRotation(data, change.get("rotation"));
+            }
+            if (type.equals("shape")) {
+                if (change.has("shape")) {
+                    data.put("shape", text(change.get("shape"), 20, ""));
+                }
+                if (change.has("fill")) {
+                    data.put("fill", change.get("fill").asBoolean());
+                }
+                if (change.has("fillOpacity")) {
+                    data.put("fillOpacity", change.get("fillOpacity").asInt());
+                }
+            }
+            if (type.equals("text") && change.has("size")) {
+                data.put("size", text(change.get("size"), 2, ""));
+            }
+            if (type.equals("line")) {
+                if (change.has("label")) {
+                    String label = text(change.get("label"), 200);
+                    if (label == null || label.isEmpty()) {
+                        data.remove("label");
+                    }
+                    else {
+                        data.put("label", label);
+                    }
+                }
+                if (change.has("from")) {
+                    data.set("from", lineEnd(change.get("from"), byId, Map.of(), Map.of(), "to", data.get("to"), i));
+                }
+                if (change.has("to")) {
+                    data.set("to", lineEnd(change.get("to"), byId, Map.of(), Map.of(), "from", data.get("from"), i));
+                }
+                for (String field : List.of("route", "dash")) {
+                    if (change.has(field)) {
+                        data.put(field, text(change.get(field), 20, ""));
+                    }
+                }
+                if (change.has("heads")) {
+                    String heads = text(change.get("heads"), 10, "end");
+                    data.put("startHead", heads.equals("both") || heads.equals("start"));
+                    data.put("endHead", heads.equals("both") || heads.equals("end"));
+                }
+            }
+            incoming.add(checked(element.id(), type, element.z(), data, i));
+        }
+        return changedResult("updated", apply(bearer, board, incoming, List.of()));
+    }
+
+    ObjectNode deleteElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        JsonNode ids = list(args.get("ids"));
+        Map<UUID, Element> byId = index(this.elements.of(board.id()));
+        Set<UUID> doomed = new LinkedHashSet<>();
+        for (int i = 0; i < ids.size(); i++) {
+            Element element = existing(byId, ids.get(i), i);
+            unlocked(element);
+            doomed.add(element.id());
+        }
+        List<Element> gone = apply(bearer, board, List.of(), List.copyOf(doomed));
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode list = result.putArray("deleted");
+        gone.forEach((element) -> list.add(element.id().toString()));
+        return result;
+    }
+
+    ObjectNode groupElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        List<Element> members = members(board, args.get("ids"));
+        if (members.size() < 2) {
+            throw new ToolError("A group needs at least two elements.");
+        }
+        String group = UUID.randomUUID().toString();
+        List<Incoming> incoming = new ArrayList<>();
+        for (Element element : members) {
+            groupable(element);
+            ObjectNode data = element.data().deepCopy();
+            data.put("group", group);
+            data.remove("stacked");
+            incoming.add(checked(element.id(), element.type(), element.z(), data, 0));
+        }
+        ObjectNode result = changedResult("grouped", apply(bearer, board, incoming, List.of()));
+        return result.put("group", group);
+    }
+
+    ObjectNode ungroupElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        List<Element> all = this.elements.of(board.id());
+        List<Element> named = members(board, args.get("ids"));
+        Set<String> groups = new HashSet<>();
+        named.forEach((element) -> {
+            if (element.data().hasNonNull("group")) {
+                groups.add(element.data().get("group").asString());
+            }
+        });
+        List<Incoming> incoming = new ArrayList<>();
+        for (Element element : all) {
+            JsonNode group = element.data().get("group");
+            if (group == null || !groups.contains(group.asString())
+                    || element.data().path("stacked").asBoolean(false)) {
+                continue;
+            }
+            unlocked(element);
+            ObjectNode data = element.data().deepCopy();
+            data.remove("group");
+            incoming.add(checked(element.id(), element.type(), element.z(), data, 0));
+        }
+        if (incoming.isEmpty()) {
+            throw new ToolError("None of these elements is in a group that can be ungrouped.");
+        }
+        return changedResult("ungrouped", apply(bearer, board, incoming, List.of()));
+    }
+
+    ObjectNode arrangeElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        List<Element> members = members(board, args.get("ids"));
+        String layout = text(args.get("layout"), 10, "row");
+        if (!Set.of("row", "column", "grid").contains(layout)) {
+            throw new ToolError("layout must be row, column or grid.");
+        }
+        double gap = args.hasNonNull("gap") ? Math.max(0, Math.min(1_000, args.get("gap").asDouble())) : GAP;
+        int columns = switch (layout) {
+            case "row" -> members.size();
+            case "column" -> 1;
+            default -> args.hasNonNull("columns") ? Math.max(1, args.get("columns").asInt())
+                    : (int) Math.ceil(Math.sqrt(members.size()));
+        };
+        double left = Double.POSITIVE_INFINITY;
+        double top = Double.POSITIVE_INFINITY;
+        for (Element element : members) {
+            unlocked(element);
+            if (!element.data().has("x") || !element.data().has("y") || element.type().equals("pen")) {
+                throw new ToolError("Element %s (%s) cannot be arranged.".formatted(element.id(), element.type()));
+            }
+            left = Math.min(left, element.data().get("x").asDouble());
+            top = Math.min(top, element.data().get("y").asDouble());
+        }
+        List<Incoming> incoming = new ArrayList<>();
+        double x = left;
+        double y = top;
+        double rowHeight = 0;
+        for (int i = 0; i < members.size(); i++) {
+            Element element = members.get(i);
+            if (i > 0 && i % columns == 0) {
+                x = left;
+                y += rowHeight + gap;
+                rowHeight = 0;
+            }
+            double[] box = bounds(element);
+            ObjectNode data = element.data().deepCopy();
+            data.put("x", x).put("y", y);
+            incoming.add(checked(element.id(), element.type(), element.z(), data, i));
+            x += box[2] + gap;
+            rowHeight = Math.max(rowHeight, box[3]);
+        }
+        return changedResult("arranged", apply(bearer, board, incoming, List.of()));
+    }
+
+    // ---- Shared ----------------------------------------------------------------------
+
+    private List<Element> apply(Bearer bearer, Board board, List<Incoming> puts, List<UUID> deletes) {
+        int count = puts.size() + deletes.size();
+        long wait = this.changes.take(bearer.tokenId().toString(), count);
+        if (wait > 0) {
+            throw new ToolError("Too many changes in a short time. Try again in %d seconds.".formatted(wait));
+        }
+        try {
+            return this.rooms.apply(board.id(), bearer.accountId(), puts, deletes);
+        }
+        catch (Refused refused) {
+            throw new ToolError(switch (refused.getMessage()) {
+                case "too_many_elements" -> "The board would have too many elements.";
+                case "videos_off" -> "Videos are switched off.";
+                default -> "The board refused the change (%s).".formatted(refused.getMessage());
+            });
+        }
+    }
+
+    private Board board(Bearer bearer, JsonNode args, Role minimum) {
+        if (minimum == Role.EDITOR && !bearer.mayWrite()) {
+            throw new ToolError("This connection may only read boards.");
+        }
+        UUID id = uuid(args.get("boardId"));
+        if (id == null) {
+            throw new ToolError("Give a boardId, as list_boards shows it.");
+        }
+        try {
+            return this.access.require(id, bearer.accountId(), minimum);
+        }
+        catch (ApiException ex) {
+            if (ex.status().value() == 404) {
+                throw new ToolError("Board not found.");
+            }
+            throw new ToolError("Your role on this board does not allow editing.");
+        }
+    }
+
+    private List<Element> members(Board board, JsonNode ids) {
+        JsonNode list = list(ids);
+        Map<UUID, Element> byId = index(this.elements.of(board.id()));
+        List<Element> members = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        for (int i = 0; i < list.size(); i++) {
+            Element element = existing(byId, list.get(i), i);
+            if (seen.add(element.id())) {
+                members.add(element);
+            }
+        }
+        return members;
+    }
+
+    private static void unlocked(Element element) {
+        if (element.data().path("locked").asBoolean(false)) {
+            throw new ToolError("Element %s is locked. Somebody has to unlock it in the app first.".formatted(element.id()));
+        }
+    }
+
+    private static void groupable(Element element) {
+        unlocked(element);
+        if (element.type().equals("topic")) {
+            throw new ToolError("Element %s is a mind map topic, which cannot be grouped.".formatted(element.id()));
+        }
+    }
+
+    private static Element existing(Map<UUID, Element> byId, JsonNode idNode, int index) {
+        UUID id = uuid(idNode);
+        Element element = id != null ? byId.get(id) : null;
+        if (element == null) {
+            throw new ToolError("Element %d: there is no element %s on this board."
+                .formatted(index + 1, idNode != null ? idNode.asString("") : ""));
+        }
+        return element;
+    }
+
+    private static Incoming checked(UUID id, String type, double z, ObjectNode data, int index) {
+        ObjectNode element = JSON.createObjectNode().put("id", id.toString()).put("type", type).put("z", z);
+        element.set("data", data);
+        try {
+            return ElementCheck.check(element);
+        }
+        catch (Refused refused) {
+            throw new ToolError(("Element %d (%s) is not valid. Check colours, sizes and other values against the "
+                    + "tool description.").formatted(index + 1, type));
+        }
+    }
+
+    /**
+     * An end of a line: an element (by id, or by the ref of an element made in
+     * the same call), docked at a side or at the side facing the other end, or a
+     * point.
+     */
+    private static ObjectNode lineEnd(JsonNode spec, Map<UUID, Element> byId, Map<UUID, ObjectNode> made,
+            Map<String, UUID> refs, String otherName, JsonNode other, int index) {
+        if (spec == null || !spec.isObject()) {
+            throw new ToolError("Element %d: an arrow needs from and to.".formatted(index + 1));
+        }
+        ObjectNode end = JSON.createObjectNode();
+        UUID target = target(spec, refs);
+        if (target == null) {
+            if (!spec.hasNonNull("x") || !spec.hasNonNull("y")) {
+                throw new ToolError("Element %d: an end is an element (id or ref) or a point (x, y).".formatted(index + 1));
+            }
+            return end.put("x", spec.get("x").asDouble()).put("y", spec.get("y").asDouble());
+        }
+        ObjectNode data = made.get(target);
+        if (data == null) {
+            Element element = byId.get(target);
+            if (element == null) {
+                throw new ToolError("Element %d: there is no element %s to connect.".formatted(index + 1, target));
+            }
+            data = element.data();
+        }
+        double[] box = box(data);
+        String side = text(spec.get("side"), 10);
+        if (side == null) {
+            side = facing(box, otherCentre(other, byId, made, refs));
+        }
+        double[] point = switch (side) {
+            case "top" -> new double[] { box[0] + box[2] / 2, box[1] };
+            case "bottom" -> new double[] { box[0] + box[2] / 2, box[1] + box[3] };
+            case "left" -> new double[] { box[0], box[1] + box[3] / 2 };
+            case "right" -> new double[] { box[0] + box[2], box[1] + box[3] / 2 };
+            default -> throw new ToolError("Element %d: side must be top, right, bottom or left.".formatted(index + 1));
+        };
+        return end.put("x", point[0]).put("y", point[1]).put("element", target.toString()).put("side", side);
+    }
+
+    private static UUID target(JsonNode spec, Map<String, UUID> refs) {
+        if (spec == null) {
+            return null;
+        }
+        if (spec.hasNonNull("ref")) {
+            UUID id = refs.get(spec.get("ref").asString(""));
+            if (id == null) {
+                throw new ToolError("There is no element with the ref \"%s\" in this call.".formatted(spec.get("ref").asString("")));
+            }
+            return id;
+        }
+        if (spec.hasNonNull("element")) {
+            UUID id = uuid(spec.get("element"));
+            if (id == null) {
+                throw new ToolError("\"%s\" is no element id.".formatted(spec.get("element").asString("")));
+            }
+            return id;
+        }
+        return null;
+    }
+
+    private static double[] otherCentre(JsonNode other, Map<UUID, Element> byId, Map<UUID, ObjectNode> made,
+            Map<String, UUID> refs) {
+        if (other == null || !other.isObject()) {
+            return null;
+        }
+        UUID target;
+        try {
+            target = target(other, refs);
+        }
+        catch (ToolError ex) {
+            return null;
+        }
+        if (target == null) {
+            return other.hasNonNull("x") && other.hasNonNull("y")
+                    ? new double[] { other.get("x").asDouble(), other.get("y").asDouble() } : null;
+        }
+        ObjectNode data = made.get(target);
+        if (data == null && byId.containsKey(target)) {
+            data = byId.get(target).data();
+        }
+        if (data == null) {
+            return null;
+        }
+        double[] box = box(data);
+        return new double[] { box[0] + box[2] / 2, box[1] + box[3] / 2 };
+    }
+
+    /** The side of the box that faces a point, right when there is none. */
+    private static String facing(double[] box, double[] point) {
+        if (point == null) {
+            return "right";
+        }
+        double dx = point[0] - (box[0] + box[2] / 2);
+        double dy = point[1] - (box[1] + box[3] / 2);
+        if (Math.abs(dx) * box[3] >= Math.abs(dy) * box[2]) {
+            return dx >= 0 ? "right" : "left";
+        }
+        return dy >= 0 ? "bottom" : "top";
+    }
+
+    private static double[] box(JsonNode data) {
+        double x = data.path("x").asDouble();
+        double y = data.path("y").asDouble();
+        double w = data.path("w").asDouble(TEXT_WIDTH);
+        double h = data.has("h") ? data.get("h").asDouble() : TEXT_HEIGHT;
+        return new double[] { x, y, w, h };
+    }
+
+    /** Where an element lies: x, y, width, height. Free text is given an estimated height. */
+    static double[] bounds(Element element) {
+        JsonNode data = element.data();
+        if (element.type().equals("line")) {
+            double x1 = data.path("from").path("x").asDouble();
+            double y1 = data.path("from").path("y").asDouble();
+            double x2 = data.path("to").path("x").asDouble();
+            double y2 = data.path("to").path("y").asDouble();
+            return new double[] { Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1) };
+        }
+        if (element.type().equals("pen")) {
+            JsonNode points = data.path("points");
+            double minX = Double.POSITIVE_INFINITY;
+            double minY = Double.POSITIVE_INFINITY;
+            double maxX = Double.NEGATIVE_INFINITY;
+            double maxY = Double.NEGATIVE_INFINITY;
+            for (int i = 0; i + 1 < points.size(); i += 2) {
+                minX = Math.min(minX, points.get(i).asDouble());
+                maxX = Math.max(maxX, points.get(i).asDouble());
+                minY = Math.min(minY, points.get(i + 1).asDouble());
+                maxY = Math.max(maxY, points.get(i + 1).asDouble());
+            }
+            return points.size() < 2 ? new double[] { 0, 0, 0, 0 } : new double[] { minX, minY, maxX - minX, maxY - minY };
+        }
+        return box(data);
+    }
+
+    private static boolean overlaps(double[] a, double[] b) {
+        return a[0] <= b[0] + b[2] && a[0] + a[2] >= b[0] && a[1] <= b[1] + b[3] && a[1] + a[3] >= b[1];
+    }
+
+    /** An element as an assistant reads it: what it is, where, and what it says. */
+    static ObjectNode summary(Element element) {
+        JsonNode data = element.data();
+        ObjectNode node = JSON.createObjectNode().put("id", element.id().toString()).put("type", element.type());
+        if (element.type().equals("line")) {
+            node.set("from", end(data.path("from")));
+            node.set("to", end(data.path("to")));
+            String heads = data.path("startHead").asBoolean() ? (data.path("endHead").asBoolean() ? "both" : "start")
+                    : (data.path("endHead").asBoolean() ? "end" : "none");
+            node.put("heads", heads);
+            copy(data, node, "label", "color", "route", "dash");
+        }
+        else {
+            double[] box = bounds(element);
+            node.put("x", Math.round(box[0])).put("y", Math.round(box[1])).put("w", Math.round(box[2]));
+            if (!element.type().equals("text")) {
+                node.put("h", Math.round(box[3]));
+            }
+            copy(data, node, "text", "title", "color", "shape", "size", "rotation", "emoji", "icon", "name", "fill");
+            if (element.type().equals("todo")) {
+                ArrayNode entries = node.putArray("entries");
+                data.path("entries").forEach((entry) -> entries.addObject()
+                    .put("text", entry.path("text").asString(""))
+                    .put("done", entry.path("done").asBoolean(false)));
+            }
+            if (element.type().equals("topic")) {
+                copy(data, node, "parent", "side");
+            }
+        }
+        if (data.path("locked").asBoolean(false)) {
+            node.put("locked", true);
+        }
+        copy(data, node, "group");
+        return node;
+    }
+
+    private static ObjectNode end(JsonNode end) {
+        ObjectNode node = JSON.createObjectNode();
+        if (end.hasNonNull("element")) {
+            node.put("element", end.get("element").asString());
+            if (end.hasNonNull("side")) {
+                node.put("side", end.get("side").asString());
+            }
+            return node;
+        }
+        return node.put("x", Math.round(end.path("x").asDouble())).put("y", Math.round(end.path("y").asDouble()));
+    }
+
+    private static void copy(JsonNode from, ObjectNode to, String... fields) {
+        for (String field : fields) {
+            JsonNode value = from.get(field);
+            if (value != null && !value.isNull() && !(value.isString() && value.asString().isEmpty())) {
+                to.set(field, value.deepCopy());
+            }
+        }
+    }
+
+    private static String searchable(Element element) {
+        JsonNode data = element.data();
+        StringBuilder text = new StringBuilder();
+        for (String field : List.of("text", "label", "title", "name")) {
+            if (data.hasNonNull(field)) {
+                text.append(data.get(field).asString("")).append('\n');
+            }
+        }
+        data.path("entries").forEach((entry) -> text.append(entry.path("text").asString("")).append('\n'));
+        return text.toString();
+    }
+
+    private static ObjectNode changedResult(String key, List<Element> stored) {
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode list = result.putArray(key);
+        stored.forEach((element) -> list.add(summary(element)));
+        return result;
+    }
+
+    private static void putRotation(ObjectNode data, JsonNode rotation) {
+        if (rotation == null || rotation.isNull()) {
+            data.remove("rotation");
+        }
+        else {
+            data.put("rotation", rotation.asDouble());
+        }
+    }
+
+    private static Map<UUID, Element> index(List<Element> elements) {
+        Map<UUID, Element> byId = new LinkedHashMap<>();
+        elements.forEach((element) -> byId.put(element.id(), element));
+        return byId;
+    }
+
+    private static JsonNode list(JsonNode node) {
+        if (node == null || !node.isArray() || node.isEmpty()) {
+            throw new ToolError("Give a non-empty list.");
+        }
+        if (node.size() > MOST_PER_CALL) {
+            throw new ToolError("At most %d elements per call.".formatted(MOST_PER_CALL));
+        }
+        return node;
+    }
+
+    private static double[] area(JsonNode node) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        return new double[] { node.path("x").asDouble(), node.path("y").asDouble(), node.path("w").asDouble(),
+                node.path("h").asDouble() };
+    }
+
+    private static Set<String> strings(JsonNode node) {
+        Set<String> values = new HashSet<>();
+        if (node != null && node.isArray()) {
+            node.forEach((value) -> values.add(value.asString("")));
+        }
+        return values;
+    }
+
+    private static UUID uuid(JsonNode node) {
+        if (node == null || !node.isString()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(node.asString());
+        }
+        catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    private static String text(JsonNode node, int max) {
+        if (node == null || node.isNull()) {
+            return null;
+        }
+        String value = node.isString() ? node.asString() : node.toString();
+        if (value.length() > max) {
+            throw new ToolError("A value is longer than %d characters.".formatted(max));
+        }
+        return value;
+    }
+
+    private static String text(JsonNode node, int max, String missing) {
+        String value = text(node, max);
+        return value != null ? value : missing;
+    }
+
+    private static double number(JsonNode node, double missing) {
+        return node != null && node.isNumber() ? node.asDouble() : missing;
+    }
+
+    /** Places new elements in free space to the right of what is on the board, in rows. */
+    private static final class Placer {
+
+        private final double left;
+
+        private double x;
+
+        private double y;
+
+        private double rowHeight;
+
+        Placer(List<Element> existing) {
+            double maxX = Double.NEGATIVE_INFINITY;
+            double minY = Double.POSITIVE_INFINITY;
+            for (Element element : existing) {
+                double[] box = bounds(element);
+                maxX = Math.max(maxX, box[0] + box[2]);
+                minY = Math.min(minY, box[1]);
+            }
+            this.left = existing.isEmpty() ? 0 : Math.ceil((maxX + 4 * GAP) / GAP) * GAP;
+            this.x = this.left;
+            this.y = existing.isEmpty() ? 0 : Math.floor(minY / GAP) * GAP;
+        }
+
+        double[] next(double w, double h) {
+            if (this.x > this.left && this.x + w > this.left + ROW_WIDTH) {
+                this.x = this.left;
+                this.y += this.rowHeight + GAP;
+                this.rowHeight = 0;
+            }
+            double[] place = { this.x, this.y };
+            this.x += w + GAP;
+            this.rowHeight = Math.max(this.rowHeight, h);
+            return place;
+        }
+    }
+
+    static boolean isBoxType(String type) {
+        return BOX_TYPES.contains(type);
+    }
+}

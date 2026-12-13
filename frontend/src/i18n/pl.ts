@@ -213,6 +213,26 @@ export const messages: Messages = {
     },
     join: 'Dołącz do tablicy',
   },
+  connect: {
+    expired: 'To żądanie wygasło',
+    expiredText:
+      'Rozpocznij łączenie ponownie w aplikacji, która cię tu wysłała.',
+    kicker: 'Połącz asystenta',
+    wants: (name: string) => `${name} chce korzystać z twoich tablic`,
+    checked: (host: string) => `Nazwę potwierdza ${host}.`,
+    unchecked:
+      'Aplikacja sama nadała sobie tę nazwę; Boardcraft nie może jej potwierdzić.',
+    returnsTo: 'Po zgodzie wrócisz do',
+    mayAs: (name: string) => `Jako ${name} może:`,
+    read: 'Widzieć tablice, które możesz otwierać, i wszystko, co na nich jest',
+    write:
+      'Tworzyć, zmieniać, przesuwać i usuwać elementy na tablicach, które możesz edytować',
+    offline: 'Pozostać połączona, dopóki jej nie odłączysz',
+    limits:
+      'Nigdy nie ma większych uprawnień niż ty na tablicy. Możesz ją odłączyć w dowolnej chwili w ustawieniach.',
+    allow: 'Zezwól',
+    deny: 'Odmów',
+  },
   settings: {
     language: {
       title: 'Język',
@@ -316,6 +336,53 @@ export const messages: Messages = {
       title: 'Pasek narzędzi',
       description:
         'Które narzędzia pokazuje pasek narzędzi tablicy i w jakiej kolejności. Pozostałe zostają w menu „Więcej narzędzi” i zachowują swoje klawisze. Zapisywane z twoim kontem.',
+    },
+    assistants: {
+      title: 'Asystenci',
+      description:
+        'Pozwól asystentom AI, takim jak Claude, czytać i edytować twoje tablice, z twoimi uprawnieniami.',
+      off: 'Administrator wyłączył asystentów.',
+      address: 'Adres serwera MCP',
+      howTo:
+        'Dodaj ten adres jako własny konektor w Claude albo jako zdalny serwer MCP w innym asystencie. Logujesz się tutaj i wybierasz, co może robić. Dla asystentów, którzy nie mogą się zalogować, utwórz poniżej token i wysyłaj go jako',
+      warning:
+        'Tekst na tablicy może próbować sterować asystentem. Łącz tylko asystentów, którym ufasz, i wybieraj „Tylko odczyt”, gdy to wystarczy.',
+      apps: 'Połączone aplikacje',
+      noApps: 'Żadna aplikacja nie jest połączona.',
+      appLine: (access: string, connected: string, lastUsed: string) =>
+        `${access} · połączona ${connected} · ostatnio użyta ${lastUsed}`,
+      disconnectNamed: (name: string) => `Odłącz ${name}`,
+      disconnect: 'Odłącz',
+      tokens: 'Tokeny dostępu',
+      noTokens: 'Nie masz tokenów dostępu.',
+      expires: (date: string) => `wygasa ${date}`,
+      expired: (date: string) => `wygasł ${date}`,
+      neverExpires: 'nie wygasa',
+      lastUsed: (date: string) => `ostatnio użyty ${date}`,
+      neverUsed: 'nigdy nieużyty',
+      revokeNamed: (name: string) => `Unieważnij ${name}`,
+      revoke: 'Unieważnij',
+      readOnly: 'Tylko odczyt',
+      readWrite: 'Odczyt i edycja',
+      newToken: 'Nowy token dostępu',
+      name: 'Nazwa nowego tokenu',
+      nameHint: 'Gdzie go używasz, na przykład „Claude Code na moim laptopie”.',
+      access: 'Co może robić',
+      expiry: 'Wygasa po',
+      days30: '30 dniach',
+      days90: '90 dniach',
+      year: 'roku',
+      never: 'Nigdy',
+      create: 'Utwórz token',
+      createdTitle: 'Skopiuj nowy token',
+      createdText:
+        'Jest wyświetlany tylko ten jeden raz. Przechowuj go jak hasło: kto go ma, może pracować na twoich tablicach.',
+      done: 'Gotowe',
+      revokeTitle: 'Unieważnić ten token?',
+      disconnectTitle: (name: string) => `Odłączyć ${name}?`,
+      endText: (name: string) =>
+        `„${name}” od teraz nie ma dostępu do twoich tablic.`,
+      revokeToken: 'Unieważnij token',
     },
     about: {
       title: 'Informacje',
@@ -424,6 +491,13 @@ export const messages: Messages = {
       description: 'Wehikuł czasu każdej tablicy.',
       keep: 'Zachowuj historię tablic',
       hint: 'Tablice zachowują każdą zmianę przez 90 dni, aby członkowie mogli je odtworzyć i przywrócić wcześniejszy stan. Wyłączenie zatrzymuje nagrywanie i ukrywa historię; nic nie jest usuwane.',
+    },
+    assistants: {
+      title: 'Asystenci (MCP)',
+      description:
+        'Asystenci AI, tacy jak Claude, pracujący na tablicach dla osób, które ich połączą.',
+      allow: 'Zezwalaj na asystentów',
+      hint: 'Każdy może połączyć asystenta ze swoim kontem, który wtedy czyta i edytuje jego tablice z jego uprawnieniami. Wyłączenie zatrzymuje od razu wszystkich asystentów; połączenia i tokeny zostają.',
     },
     accounts: {
       title: 'Konta',
@@ -564,6 +638,8 @@ export const messages: Messages = {
       videos: (on) => (on ? 'zezwolił(a) na filmy' : 'wyłączył(a) filmy'),
       history: (on) =>
         on ? 'włączył(a) historię tablic' : 'wyłączył(a) historię tablic',
+      assistants: (on) =>
+        on ? 'włączył(a) asystentów' : 'wyłączył(a) asystentów',
       noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
       changed: (key) => `zmienił(a): ${key}`,
     },

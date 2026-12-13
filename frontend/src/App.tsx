@@ -9,6 +9,7 @@ import { BoardsProvider } from '@/boards/BoardsProvider'
 import { UpdateNotice } from '@/components/UpdateNotice'
 import AdminPage from '@/pages/AdminPage'
 import BoardPage from '@/pages/BoardPage'
+import ConnectPage from '@/pages/ConnectPage'
 import GuestInboxPage from '@/pages/GuestInboxPage'
 import JoinPage from '@/pages/JoinPage'
 import NotFoundPage from '@/pages/NotFoundPage'
@@ -74,6 +75,7 @@ export default function App() {
                 <Route path="/trash" element={<TrashPage />} />
                 <Route path="/templates" element={<TemplatesPage />} />
                 <Route path="/join/:token" element={<JoinPage />} />
+                <Route path="/connect/:requestId" element={<ConnectPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/admin" element={<AdminPage />} />
                 <Route path="*" element={<NotFoundPage />} />

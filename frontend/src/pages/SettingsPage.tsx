@@ -4,6 +4,7 @@ import { useT } from '@/i18n/LanguageContext'
 
 import { AboutSection } from './settings/AboutSection'
 import { AppearanceSection } from './settings/AppearanceSection'
+import { AssistantsSection } from './settings/AssistantsSection'
 import { DeleteAccountSection } from './settings/DeleteAccountSection'
 import { LanguageSection } from './settings/LanguageSection'
 import { OidcSection } from './settings/OidcSection'
@@ -29,6 +30,7 @@ export default function SettingsPage() {
       <LanguageSection />
       <AppearanceSection />
       <ToolbarSection />
+      <AssistantsSection />
       <AboutSection />
       <DeleteAccountSection />
     </div>
