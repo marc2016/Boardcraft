@@ -921,10 +921,7 @@ export function NoteInk({
   return (
     <g data-ink={note.id}>
       <clipPath id={id}>
-        <path
-          d={notePaper(x, y, w, h)}
-          transform={turnOf(note)}
-        />
+        <path d={notePaper(x, y, w, h)} transform={turnOf(note)} />
       </clipPath>
       <g clipPath={`url(#${id})`}>{children}</g>
     </g>
