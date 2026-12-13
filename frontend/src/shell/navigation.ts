@@ -7,11 +7,13 @@ import {
   mdiViewGridOutline,
   mdiViewGridPlusOutline,
 } from '@mdi/js'
+import type { Messages } from '@/i18n'
 
 export type NavigationEntry = {
   /** The address the entry leads to. */
   to: string
-  label: string
+  /** The entry's name in the language shown. */
+  label: (t: Messages) => string
   /** An icon path from `@mdi/js`. */
   icon: string
   /** Mark the entry as current only on exactly this address, not on addresses below it. */
@@ -26,20 +28,28 @@ export type NavigationEntry = {
 export const navigation: NavigationEntry[] = [
   {
     to: '/',
-    label: 'All boards',
+    label: (t) => t.nav.allBoards,
     icon: mdiViewGridOutline,
     end: true,
     // A folder is a part of "All boards".
     alsoOn: ['/folders/'],
   },
-  { to: '/recent', label: 'Recent', icon: mdiHistory },
-  { to: '/shared', label: 'Shared with me', icon: mdiAccountMultipleOutline },
-  { to: '/trash', label: 'Trash', icon: mdiTrashCanOutline },
-  { to: '/templates', label: 'Templates', icon: mdiViewGridPlusOutline },
-  { to: '/settings', label: 'Settings', icon: mdiCogOutline },
+  { to: '/recent', label: (t) => t.nav.recent, icon: mdiHistory },
+  {
+    to: '/shared',
+    label: (t) => t.nav.shared,
+    icon: mdiAccountMultipleOutline,
+  },
+  { to: '/trash', label: (t) => t.nav.trash, icon: mdiTrashCanOutline },
+  {
+    to: '/templates',
+    label: (t) => t.nav.templates,
+    icon: mdiViewGridPlusOutline,
+  },
+  { to: '/settings', label: (t) => t.nav.settings, icon: mdiCogOutline },
   {
     to: '/admin',
-    label: 'Administration',
+    label: (t) => t.nav.admin,
     icon: mdiShieldAccountOutline,
     adminOnly: true,
   },

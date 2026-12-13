@@ -20,6 +20,8 @@ export interface Account {
   oidcConnected: boolean
   /** The address of the profile picture, or null without one. */
   picture: string | null
+  /** The language the person chose, or null to follow the browser; missing from a server before #15. */
+  language?: string | null
 }
 
 /** Who is signed in, if anyone, and which optional parts this instance offers. */
@@ -213,6 +215,8 @@ export function register(input: {
   email: string
   name: string
   password: string
+  /** The language the web app shows, kept with the new account. */
+  language?: string
 }) {
   return request<{ account: Account | null; confirmationRequired: boolean }>(
     'POST',
@@ -225,6 +229,7 @@ export function register(input: {
 export function fetchPasskeyRegistrationOptions(input: {
   email: string
   name: string
+  language?: string
 }) {
   return request<unknown>('POST', '/api/auth/register/passkey/options', {
     body: input,
@@ -289,6 +294,13 @@ export function resetPassword(token: string, password: string) {
 export const OIDC_START = '/api/auth/oidc/start'
 
 // ---- The own account -------------------------------------------------------------
+
+/** Keeps the language with the account; null follows the browser. */
+export function setAccountLanguage(language: string | null) {
+  return request<Account>('PUT', '/api/account/language', {
+    body: { language },
+  })
+}
 
 export function renameAccount(name: string) {
   return request<Account>('PATCH', '/api/account', { body: { name } })

@@ -39,6 +39,9 @@ class AccountController {
     record NameRequest(String name) {
     }
 
+    record LanguageRequest(String language) {
+    }
+
     record EmailRequest(String email, String currentPassword) {
     }
 
@@ -146,6 +149,12 @@ class AccountController {
     @PatchMapping
     AccountView rename(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody NameRequest body) {
         return AccountView.of(this.accounts.updateDisplayName(principal.id(), body.name()));
+    }
+
+    /** The language the person chose for the web app and the emails; null for none. */
+    @PutMapping("/language")
+    AccountView setLanguage(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody LanguageRequest body) {
+        return AccountView.of(this.accounts.updateLanguage(principal.id(), body.language()));
     }
 
     @PostMapping("/email")

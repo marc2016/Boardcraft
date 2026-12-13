@@ -10,16 +10,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { initials } from '@/lib/format'
+import { useT } from '@/i18n/LanguageContext'
 
 /** The signed-in account at the foot of the sidebar, with the menu to sign out. */
 export function AccountMenu() {
   const { signOut } = useAuth()
   const account = useAccount()
+  const t = useT()
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`${account.name}, account`}
+        aria-label={t.shell.accountMenu(account.name)}
         className="pressable flex w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sm outline-none hover:bg-accent focus-ring data-[state=open]:bg-accent"
       >
         {/* The initials are drawn, not written: the name of the button holds all the text it shows (WCAG 2.5.3). */}
@@ -51,7 +53,7 @@ export function AccountMenu() {
           }}
         >
           <Icon path={mdiLogout} />
-          Sign out
+          {t.shell.signOut}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

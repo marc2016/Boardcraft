@@ -8,23 +8,25 @@ import { TextLink } from '@/components/TextLink'
 import { Alert } from '@/components/ui/alert'
 import { ApiError, confirmEmail } from '@/lib/api'
 import { describeError } from '@/lib/errors'
+import { currentMessages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 
 type State =
   | { status: 'confirming' }
   | { status: 'confirmed' }
   | { status: 'failed'; message: string }
 
-const INVALID =
-  'This link is not valid any more. A link works once and for a limited time.'
-
 /** Where the link in a confirmation email leads. */
 export default function ConfirmEmailPage() {
   const auth = useAuth()
+  const t = useT()
   const { refresh } = auth
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const [state, setState] = useState<State>(
-    token ? { status: 'confirming' } : { status: 'failed', message: INVALID },
+    token
+      ? { status: 'confirming' }
+      : { status: 'failed', message: t.errors.invalidLinkLong },
   )
   // A link works once, so the request must not be repeated when React runs the effect again.
   const sent = useRef(false)
@@ -45,7 +47,7 @@ export default function ConfirmEmailPage() {
           status: 'failed',
           message:
             failure instanceof ApiError && failure.code === 'invalid_link'
-              ? INVALID
+              ? currentMessages().errors.invalidLinkLong
               : describeError(failure),
         }),
       )
@@ -54,7 +56,7 @@ export default function ConfirmEmailPage() {
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-semibold tracking-tight">
-        Email address confirmation
+        {t.auth.confirmation}
       </h1>
       {state.status === 'confirming' && (
         <p
@@ -62,11 +64,11 @@ export default function ConfirmEmailPage() {
           className="flex items-center gap-2 text-sm text-muted-foreground"
         >
           <Icon path={mdiLoading} className="animate-spin" />
-          Confirming…
+          {t.auth.confirming}
         </p>
       )}
       {state.status === 'confirmed' && (
-        <Alert variant="success">Your email address is confirmed.</Alert>
+        <Alert variant="success">{t.auth.confirmed}</Alert>
       )}
       {state.status === 'failed' && (
         <Alert variant="destructive">{state.message}</Alert>
@@ -74,9 +76,9 @@ export default function ConfirmEmailPage() {
       {state.status !== 'confirming' && (
         <p className="text-sm text-muted-foreground">
           {auth.account ? (
-            <TextLink to="/">Go to Boardcraft</TextLink>
+            <TextLink to="/">{t.auth.goToBoardcraft}</TextLink>
           ) : (
-            <TextLink to="/sign-in">Sign in</TextLink>
+            <TextLink to="/sign-in">{t.auth.signIn}</TextLink>
           )}
         </p>
       )}

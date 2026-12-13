@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog'
 import { changePassword, removePassword, type Account } from '@/lib/api'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 import { SettingsSection } from './SettingsSection'
 
@@ -22,6 +23,7 @@ export function PasswordSection() {
   const { pending, error, run } = useAction()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
+  const t = useT()
   const [saved, setSaved] = useState<'changed' | 'removed' | null>(null)
   const [removing, setRemoving] = useState(false)
 
@@ -38,24 +40,24 @@ export function PasswordSection() {
 
   return (
     <SettingsSection
-      title="Password"
+      title={t.settings.password.title}
       description={
         account.hasPassword
-          ? 'Changing the password signs you out on your other devices.'
-          : 'Your account has no password yet. With one you can also sign in without the other ways.'
+          ? t.settings.password.descriptionWith
+          : t.settings.password.descriptionWithout
       }
     >
       <form onSubmit={submit} className="grid gap-3" noValidate>
         {error && <Alert variant="destructive">{error}</Alert>}
         {saved === 'changed' && (
-          <Alert variant="success">Your password has been changed.</Alert>
+          <Alert variant="success">{t.settings.password.changed}</Alert>
         )}
         {saved === 'removed' && (
-          <Alert variant="success">Your password has been removed.</Alert>
+          <Alert variant="success">{t.settings.password.removed}</Alert>
         )}
         {account.hasPassword && (
           <Field
-            label="Current password"
+            label={t.settings.password.current}
             type="password"
             name="current-password"
             autoComplete="current-password"
@@ -65,12 +67,12 @@ export function PasswordSection() {
           />
         )}
         <Field
-          label="New password"
+          label={t.auth.newPassword}
           type="password"
           name="new-password"
           autoComplete="new-password"
           required
-          hint="At least 10 characters."
+          hint={t.auth.passwordHint}
           value={newPassword}
           onChange={(event) => setNewPassword(event.target.value)}
         />
@@ -80,13 +82,15 @@ export function PasswordSection() {
           className="justify-self-start"
           disabled={pending || newPassword === ''}
         >
-          {account.hasPassword ? 'Change password' : 'Set password'}
+          {account.hasPassword
+            ? t.settings.password.change
+            : t.auth.setPassword}
         </Button>
       </form>
       {account.hasPassword && (
         <div className="mt-4 grid gap-2 border-t pt-4">
           <p className="text-sm text-muted-foreground">
-            With a passkey or the sign-in provider you do not need a password.
+            {t.settings.password.removeHint}
           </p>
           <Button
             type="button"
@@ -97,7 +101,7 @@ export function PasswordSection() {
               setRemoving(true)
             }}
           >
-            Remove password
+            {t.settings.password.remove}
           </Button>
         </div>
       )}
@@ -125,6 +129,7 @@ function RemovePasswordDialog({
   onRemoved: (account: Account) => void
 }) {
   const { pending, error, setError, run } = useAction()
+  const t = useT()
   const [currentPassword, setCurrentPassword] = useState('')
 
   function close() {
@@ -152,16 +157,14 @@ function RemovePasswordDialog({
     >
       {open && (
         <DialogContent>
-          <DialogTitle>Remove your password?</DialogTitle>
+          <DialogTitle>{t.settings.password.removeTitle}</DialogTitle>
           <DialogDescription>
-            You then sign in with a passkey or the sign-in provider only, and
-            you are signed out on your other devices. You can set a password
-            again at any time.
+            {t.settings.password.removeExplained}
           </DialogDescription>
           <form onSubmit={submit} className="grid gap-4" noValidate>
             {error && <Alert variant="destructive">{error}</Alert>}
             <Field
-              label="Current password"
+              label={t.settings.password.current}
               type="password"
               name="current-password"
               autoComplete="current-password"
@@ -173,7 +176,7 @@ function RemovePasswordDialog({
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
                 <Button type="button" variant="ghost">
-                  Cancel
+                  {t.common.cancel}
                 </Button>
               </DialogClose>
               <Button
@@ -181,7 +184,7 @@ function RemovePasswordDialog({
                 variant="destructive"
                 disabled={pending || currentPassword === ''}
               >
-                Remove password
+                {t.settings.password.remove}
               </Button>
             </div>
           </form>

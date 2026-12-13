@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 
-import { atLeast, ROLE_ABILITY, ROLE_LABEL } from '@/boards/roles'
+import { atLeast } from '@/boards/roles'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,6 +19,7 @@ import {
 } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 type State =
   | { status: 'loading' }
@@ -32,6 +33,7 @@ type State =
  */
 export default function JoinPage() {
   const { token = '' } = useParams()
+  const t = useT()
   const navigate = useNavigate()
   const [state, setState] = useState<State>({ status: 'loading' })
   const { pending, error, run } = useAction()
@@ -66,7 +68,7 @@ export default function JoinPage() {
         {state.status === 'loading' && (
           <CardContent>
             <p role="status" className="text-sm text-muted-foreground">
-              Loading invitation…
+              {t.join.loading}
             </p>
           </CardContent>
         )}
@@ -74,16 +76,13 @@ export default function JoinPage() {
           <>
             <CardHeader>
               <CardTitle>
-                <h1 className="text-xl">This invite link is no longer valid</h1>
+                <h1 className="text-xl">{t.join.invalid}</h1>
               </CardTitle>
-              <CardDescription>
-                It was revoked, or the board is gone. Ask the owner of the board
-                for a new link.
-              </CardDescription>
+              <CardDescription>{t.join.invalidExplained}</CardDescription>
             </CardHeader>
             <CardContent>
               <Button asChild variant="outline">
-                <Link to="/">Go to your boards</Link>
+                <Link to="/">{t.join.goToBoards}</Link>
               </Button>
             </CardContent>
           </>
@@ -118,20 +117,21 @@ function Invitation({
   onJoin: () => void
 }) {
   const { boardId, boardName, ownerName, role, currentRole } = invitation
+  const t = useT()
 
   // The link would not give this person more than they have.
   if (currentRole && atLeast(currentRole, role)) {
     return (
       <>
         <CardHeader>
-          <CardDescription>You are already a member of</CardDescription>
+          <CardDescription>{t.join.alreadyMember}</CardDescription>
           <CardTitle>
             <h1 className="text-xl">{boardName}</h1>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <Link to={`/b/${boardId}`}>Open board</Link>
+            <Link to={`/b/${boardId}`}>{t.join.openBoard}</Link>
           </Button>
         </CardContent>
       </>
@@ -141,7 +141,7 @@ function Invitation({
   return (
     <>
       <CardHeader>
-        <CardDescription>{ownerName} invites you to the board</CardDescription>
+        <CardDescription>{t.join.invites(ownerName)}</CardDescription>
         <CardTitle>
           <h1 className="text-xl">{boardName}</h1>
         </CardTitle>
@@ -149,16 +149,16 @@ function Invitation({
       <CardContent className="grid gap-4">
         <p className="text-sm">
           {currentRole
-            ? `You are a ${ROLE_LABEL[currentRole].toLowerCase()} of this board. This link makes you an ${ROLE_LABEL[role].toLowerCase()}.`
-            : `As ${role === 'editor' ? 'an' : 'a'} ${ROLE_LABEL[role].toLowerCase()} you can ${ROLE_ABILITY[role]} the board.`}
+            ? t.join.upgrade(currentRole, role)
+            : t.join.asRole[role]}
         </p>
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="flex gap-2">
           <Button disabled={pending} onClick={onJoin}>
-            Join board
+            {t.join.join}
           </Button>
           <Button asChild variant="ghost">
-            <Link to="/">Not now</Link>
+            <Link to="/">{t.auth.notNow}</Link>
           </Button>
         </div>
       </CardContent>

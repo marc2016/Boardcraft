@@ -8,6 +8,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
+import app.boardcraft.accounts.MailTexts;
 import app.boardcraft.accounts.Mailer;
 import app.boardcraft.config.BoardcraftSettings;
 
@@ -46,7 +47,10 @@ class MemberMails {
         if (account == null || !account.emailConfirmed() || account.disabled()) {
             return;
         }
-        String owner = this.accounts.findById(added.ownerId()).map(Account::displayName).orElse("Someone");
+        String language = account.language();
+        String owner = this.accounts.findById(added.ownerId())
+            .map(Account::displayName)
+            .orElseGet(() -> MailTexts.text(language, "member.someone"));
         String board = this.jdbc.sql("SELECT name FROM boards WHERE id = ?")
             .param(added.boardId())
             .query(String.class)
@@ -55,17 +59,10 @@ class MemberMails {
         if (board == null) {
             return;
         }
-        String role = added.role() == Role.EDITOR ? "an editor" : "a viewer";
-        this.mailer.send(account.email(), "%s added you to the board \"%s\"".formatted(owner, oneLine(board)), """
-                Hello %s,
-
-                %s added you to the board "%s" on Boardcraft as %s.
-
-                Open the board:
-
-                %s
-                """.formatted(account.displayName(), owner, board, role,
-                this.settings.link("/b/" + added.boardId())));
+        String role = MailTexts.text(language, added.role() == Role.EDITOR ? "member.editor" : "member.viewer");
+        this.mailer.send(account.email(), MailTexts.text(language, "member.subject", owner, oneLine(board)),
+                MailTexts.text(language, "member.body", account.displayName(), owner, board, role,
+                        this.settings.link("/b/" + added.boardId())));
     }
 
     /** A subject keeps to one line, whatever the name holds. */
