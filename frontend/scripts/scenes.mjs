@@ -229,7 +229,6 @@ function workshop() {
     topic('Hire designer', team, 'right', 19, -142, 126, 33),
     topic('Ask for quotes', budget, 'right', 15, 159, 135, 33),
   ]
-  const title = text(-310, -270, 520, 'l', 'Kick-off workshop')
   const clock = element('timer', {
     x: 620,
     y: -190,
@@ -296,18 +295,7 @@ function workshop() {
     color: 'orange',
   })
   return {
-    elements: [
-      title,
-      ...topics,
-      clock,
-      lot,
-      list,
-      ...stack,
-      demo,
-      pad,
-      rocket,
-      idea,
-    ],
+    elements: [...topics, clock, lot, list, ...stack, demo, pad, rocket, idea],
     // What the board's live state holds besides its elements.
     init: {
       reactions: [
@@ -403,3 +391,49 @@ export const timeLapse = {
   at: (step) =>
     new Date(Date.parse('2026-12-10T09:00:00Z') + step * 600_000).toISOString(),
 }
+
+/**
+ * A table sorting the notes of a project into three columns. Notes and table
+ * are stored where the layout puts them (`tableWrites` in
+ * src/whiteboard/tableLayout.ts).
+ */
+export const tableScene = (() => {
+  const table = element('table', {
+    x: 0,
+    y: 0,
+    w: 1008,
+    h: 384,
+    color: 'blue',
+    columns: [
+      { id: 'c-todo', name: 'To do' },
+      { id: 'c-doing', name: 'Doing' },
+      { id: 'c-done', name: 'Done' },
+    ],
+    rows: [],
+  })
+  let order = 0
+  const sorted = (column, x, y, color, content) =>
+    element('note', {
+      x,
+      y,
+      w: 144,
+      h: 144,
+      color,
+      text: content,
+      cell: { table: table.id, column, order: ++order },
+    })
+  return {
+    elements: [
+      text(0, -90, 600, 'l', 'Launch party'),
+      table,
+      sorted('c-todo', 16, 64, 'yellow', 'Write the agenda'),
+      sorted('c-todo', 176, 64, 'pink', 'Book a photographer'),
+      sorted('c-todo', 16, 224, 'yellow', 'Order name tags'),
+      sorted('c-doing', 352, 64, 'blue', 'Invite the press'),
+      sorted('c-doing', 512, 64, 'green', 'Design the poster'),
+      sorted('c-done', 688, 64, 'green', 'Pick the date'),
+      sorted('c-done', 848, 64, 'green', 'Find a venue'),
+      sorted('c-done', 688, 224, 'orange', 'Set the budget'),
+    ],
+  }
+})()

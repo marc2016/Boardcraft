@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>The whiteboard your team hosts itself.</strong><br>
-  An infinite canvas with sticky notes, shapes, connected arrows and live cursors,<br>
+  An infinite canvas with sticky notes, tables, mind maps, timers and live cursors,<br>
   delivered as two small containers next to a PostgreSQL database.
 </p>
 
@@ -21,18 +21,18 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/board.png" width="860" alt="A board in Boardcraft: sticky notes, shapes and connected arrows on a drafting-board backdrop, the pointers of two other people with their names, the toolbar at the bottom and the people on the board at the top right">
+  <img src="website/assets/app-workshop-wide.png" width="860" alt="A workshop board in Boardcraft: a mind map, a timer, a parking lot, a to-do list, a stack of sticky notes, a note with reactions and a comment, the pointers of two other people, the toolbar at the bottom and the people on the board at the top right">
 </p>
 
-> **Status: the first plan is built.** All five steps of the [roadmap](#roadmap) are
-> done: people sign in, keep and share their boards, and work on them together in
-> real time. Releases are listed on
-> [GitHub](https://github.com/marc2016/Boardcraft/releases) and in
-> [`CHANGELOG.md`](CHANGELOG.md); the image tag `latest` is the newest of them.
+> **Status: in early development, growing fast.** Version 0.1.0 is released, and
+> much more has landed on `main` since: see [What works today](#what-works-today).
+> Releases are listed on [GitHub](https://github.com/marc2016/Boardcraft/releases) and
+> in [`CHANGELOG.md`](CHANGELOG.md); the image tag `latest` is the newest of them.
 
 ## Contents
 
 - [What works today](#what-works-today)
+- [Screenshots of the app](#screenshots-of-the-app)
 - [Roadmap](#roadmap)
 - [Try it](#try-it)
 - [Stack](#stack)
@@ -45,103 +45,189 @@
 
 ## What works today
 
-- **An infinite canvas.** Sticky notes in six colours, rectangles, ellipses and
-  diamonds in fifteen colours with backgrounds you can see through, free text, a
-  pen whose writing on a sticky note stays on the note and moves with it, and
-  arrows that stay attached to what they connect when it is moved. Arrows dock to the middle of a side, run straight or bend at
-  right angles, and a click on a docking point adds the next element with its
-  arrow. Elements snap to the grid and to the edges and centres of other
-  elements, with a quiet guide line, and the magnet in the board's island turns
-  either off. Right-click a selection, or hold a finger on it, to align it or
-  space it evenly. Move the view with the wheel, the space bar or two fingers,
-  and zoom at the pointer.
-- **Images on the board.** Paste a screenshot, drop image files on the board or
-  choose them with the toolbar button (PNG, JPEG, GIF and WebP up to 10 MB). Images
-  keep their proportions, connect to other elements through their docking points
-  and show in the exported PNG. They are kept in a folder next to the database or in
-  an S3-compatible object store such as Google Cloud Storage, see
-  [Images and uploaded files](#images-and-uploaded-files).
-- **Videos on the board.** Paste a link to a YouTube or Vimeo video, or add it with
-  the toolbar button. The board shows its title and preview picture, which the server
-  fetches once and keeps like an image, so nothing is loaded from YouTube or Vimeo
-  until somebody presses play; then their privacy-enhanced player opens in place.
-  Switch a video to _Play for everybody_ and editors start, pause and jump for the
-  whole board, in step. See [Videos](#videos).
-- **Together, live.** Everybody on a board sees every change at once, the pointers
-  of the others with their names, and what each of them has selected. A lost
-  connection is said, work goes on, and it arrives when the connection is back.
-- **Undo that is yours.** Undo and redo take back and repeat your own steps and
-  leave what others did alone.
-- **A picture of the board.** Export a board as a PNG. The tiles of the overview
-  show what is on each board.
-- **Boards at a glance.** The entry page shows your boards as tiles. Folders, a
-  search box and the views _Recent_ and _Shared with me_ keep them in order; folders
-  are personal, so everybody files a shared board where it suits them.
-- **Sharing with roles.** A board has one owner, and editors and viewers. The owner
-  adds people by the email address of their account or hands out an invite link per
-  role, which can be revoked. Every access requires a login.
-- **A trash instead of a mistake.** A deleted board waits 30 days in the trash and
-  can be restored with everything it had.
-- **Accounts.** People register with an email address and either a passkey, which
-  signs them in with a fingerprint, a face or a device PIN, or a password. Either
-  can be added or removed later, as long as one way to sign in remains. The first account
-  becomes the administrator, who can close registration, help someone who lost
-  the password, disable or delete an account and make others administrators.
-- **Optional single sign-on and email.** Point Boardcraft at an OpenID Connect
-  provider and at a mail server and it offers both; without them it works just the
-  same.
-- **Two small containers.** One delivers the web app, one runs the server. Both
-  images exist for `linux/amd64` and `linux/arm64`, run as a non-root user and
-  report their health.
-- **Database looked after.** Point it at PostgreSQL; the schema is created and
-  updated when the application starts.
-- **A look of its own.** A drafting board behind every page, and floating surfaces
-  in a glass look that each person can switch off.
-- **Readable and considerate.** Text keeps a contrast of at least 4.5:1, measured
-  on the rendered page. The app follows the system's wish for less motion and less
-  transparency.
-- **Phone to desktop.** The sidebar folds away on narrow screens, and everything
-  works with a keyboard alone, or with fingers alone: double-tap to edit text,
-  hold a finger on the empty board for "Select all", turn on "Select several"
-  in the bar at the selection instead of holding Shift, and pinch with two
-  fingers. Typed text stays above the on-screen keyboard.
+Everything below is on `main`. The [website](https://marc2016.github.io/Boardcraft/)
+shows the same with more pictures and short videos of the app at work.
+
+### The canvas
+
+- **An infinite board.** Move the view with the wheel, the space bar or two fingers,
+  zoom at the pointer, find your way with the minimap, and bring everything back into
+  view with _Show everything_ (`Shift`+`1`).
+- **Sticky notes** in six colours, drawn as paper cards with rounded corners. The
+  colour and size you last chose are kept on your device; the administrator sets the
+  size of new notes (96 to 288).
+- **Shapes and text.** Rectangles, ellipses and diamonds in fifteen colours with
+  backgrounds you can see through, and free text in three sizes.
+- **Pen, highlighter and eraser.** Writing on a sticky note stays on the note and
+  moves with it. The eraser (`E`) rubs out only the parts of strokes it passes over;
+  one drag is one step for undo.
+- **Arrows that stay attached** to what they connect. They dock to the middle of a
+  side, run straight, at right angles or in a curve, carry six kinds of heads, solid,
+  dashed or dotted, and a text label in the middle. A click on a docking point adds
+  the next element with its arrow; _Connect with arrows_ joins a selection in order,
+  and `Alt`+`Shift`+arrow key makes a connected copy.
+- **Images** by pasting, dropping or choosing files (PNG, JPEG, GIF, WebP and SVG up
+  to 10 MB; SVG is cleaned on the server).
+- **Videos** from YouTube or Vimeo by pasting a link. The board shows title and
+  picture, fetched once by the server; nothing is loaded from the provider until
+  somebody presses play, and _Play for everybody_ keeps the board in step.
+- **Emoji and icons.** Every emoji, drawn the same on every device, and more than
+  7,000 Material Design Icons in the fifteen colours. Type `:` and a name on the
+  board to place an emoji at the pointer.
+- **Order without effort.** Snapping to the grid and to other elements with guide
+  lines, align and space evenly, group (`Ctrl`/`⌘`+`G`), rotate in steps of 15° with
+  `Shift`, lock elements, and drag what you no longer need into the bin.
+- **Copy and paste between boards**, images included, and undo and redo of your own
+  steps only.
+
+### Workshop tools
+
+- **Tables** with named columns and optional rows. Sticky notes dropped into a cell
+  line up in reading order, rows grow with their notes, each column counts its notes,
+  and the table moves with everything in it.
+- **Mind maps** (`M`) that grow in four directions, with one colour per branch.
+  `Tab` adds a child, `Enter` a sibling, the arrow keys walk the map, `Ctrl`/`⌘`+`/`
+  folds a branch, and "+" buttons on a topic work with mouse, trackpad and finger.
+- **Timers.** Countdowns and stopwatches as elements, several at once, and a timer for
+  the whole board from the board menu. Everybody sees the same time; the end sound can
+  be muted. Viewers watch, editors control.
+- **A parking lot** where people park their pointer when they are done, counted
+  against everybody on the board ("2 of 3 done").
+- **To-do lists** that several people tick and write at once without overwriting
+  each other.
+- **Note pads and stacks.** Tear new notes off a pad. Drop a note onto another to
+  stack them; a stack moves as one, can be spread out in a row or a grid, and gives
+  its top note.
+- **Reactions, live reactions and comments.** Six quick reactions or any emoji on a
+  sticky note; 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise on every
+  screen for a moment, without being stored; comments on any element, which viewers
+  may write too.
+- **A note inbox for guests** (`Q`). Opened for 30 minutes, 2 hours or a day, it shows
+  a QR code; whoever scans it gets sticky notes on their phone, may give a name, and
+  sends notes that land in the inbox for everybody. Guests see nothing else of the
+  board. The server takes at most 10 notes a minute from one phone, 30 from one
+  network address and 300 per opening, each up to 500 characters.
+- **Templates** that a board's owner publishes for everybody on the server, with
+  ratings and search.
+
+### Working together
+
+- **Live.** Everybody on a board sees every change, the pointers and selections of
+  the others at once. Two people typing in the same text are merged, not
+  overwritten. A lost connection is shown, and work done meanwhile arrives when it is
+  back.
+- **Follow someone** by clicking their picture: your view follows theirs.
+- **The time machine.** Every change is a step, kept for 90 days. Play a board back at
+  1×, 4× or 16×, see who made each step, and restore an earlier state as one change
+  that undo can take back. Owners switch it off per board, administrators for the
+  server.
+- **Roles.** A board has one owner, editors and viewers. Add people by email address,
+  with suggestions from the server's accounts, or hand out an invite link per role
+  that can be revoked. With a mail server, people hear by email when they are added.
+  The owner can hand a board over.
+
+### AI assistants
+
+Boardcraft has its own MCP server, so that Claude and other assistants read and edit
+boards for one person, with exactly that person's rights. Add the address from
+_Settings → Assistants_ as a custom connector, sign in as usual and agree on a consent
+page; scripts and other clients use a personal access token with a scope and an
+expiry. Edits appear live for everybody and in the board's history; locked elements
+stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
+
+### Your boards
+
+- **Overview** as tiles with a picture of each board, _Recent_, _Shared with me_ and
+  search.
+- **Folders in folders**, up to eight levels; drag a board onto a folder to file it.
+- **Shared folders.** Share a folder by email or with an invite link per role, and
+  the people become members of every board you own in it, at any depth. Editors
+  create boards and folders in it and arrange it; viewers see it read only; people
+  hear by email when a folder is shared with them.
+- **A trash** that keeps a deleted board for 30 days.
+- **In and out.** Export a board as a PNG, as a PDF (fit to the board, A4, A3 or
+  Letter), or as a Boardcraft file with its images that any Boardcraft server imports
+  again.
+
+### Accounts and administration
+
+- **Sign-in** with a passkey or a password, optional single sign-on through OpenID
+  Connect and optional email. A profile picture, cropped to a square, replaces the
+  initials. People can delete their own account; boards they shared go to the next
+  member.
+- **The first account becomes the administrator**, who can open or close
+  registration, find, sort, filter and page through accounts, open a page per account
+  with its boards, sessions and recent sign-ins, edit accounts, remove ways to sign
+  in, sign someone out everywhere, disable, enable or delete several accounts at
+  once, and make others administrators.
+- **Inviting people.** Administrators create accounts with a name, an address and a
+  language, also with registration closed; the person chooses a password through a
+  link that works once for 7 days.
+- **Server settings** for the size of new notes, videos, board history and
+  assistants, and a log of what administrators did.
+
+### Look, languages and devices
+
+- **A drafting board behind every page**, floating surfaces in a glass look that each
+  person can switch off, and a light, dark or system colour scheme; boards stay light
+  paper.
+- **Eight languages:** English, German, French, Spanish, Italian, Dutch, Polish and
+  Portuguese, chosen per account. Menus, settings, the overview and emails are
+  translated; the board screen follows in
+  [#15](https://github.com/marc2016/Boardcraft/issues/15).
+- **Your toolbar.** Choose which tools it shows and in which order, dock it to any
+  edge, and fold it into two rows or columns with one button. The choice follows the
+  account.
+- **Phones, tablets and pencils.** Everything works with fingers alone: double-tap to
+  edit text, hold a finger for menus, pinch to zoom. An Apple Pencil draws with
+  pressure, a resting hand is ignored, the finger moves the view, and the eraser end
+  erases.
+- **Readable and considerate.** Text keeps a contrast of at least 4.5:1, everything
+  works with a keyboard alone, and the app follows the system's wish for less motion
+  and less transparency.
+- **Always current.** The app tells when a newer version is deployed and switches with
+  one button.
+
+### Running it
+
+- **Two images** for `linux/amd64` and `linux/arm64` that run as a non-root user and
+  report their health; the database schema is created and updated at start.
+- **Scripts** to set up (`install.sh`), update (`update.sh`), back up (`backup.sh`)
+  and restore (`restore.sh`) a server, see
+  [Running a published image](#running-a-published-image).
+- **Images** in a folder next to the database or in an S3-compatible object store.
 - **Nothing phones home.** Typeface, icons and emoji ship with the app. It makes no
   request to any other service.
+
+## Screenshots of the app
+
+<p>
+  <img src="website/assets/app-workshop-wide.png" width="860" alt="A workshop board: a mind map with four branches, a ten-minute timer, a parking lot in which two people have parked, a to-do list, a stack of sticky notes, a note with reactions and a comment, a note pad, an emoji and an icon, and the pointers of two other people">
+</p>
+
+| Tables | Guests by QR code |
+| --- | --- |
+| <img src="website/assets/app-table.png" alt="A table with the columns To do, Doing and Done and eight sticky notes sorted into them"> | <img src="website/assets/app-inbox.png" alt="A note inbox with a QR code and five sticky notes sent by guests"> |
+| **Comments** | **Emoji and icons** |
+| <img src="website/assets/app-comments.png" alt="A sticky note selected, with the comments panel open at the right"> | <img src="website/assets/app-picker.png" alt="The picker for emoji and icons open above the toolbar"> |
+| **An assistant asks to connect** | **Assistants in the settings** |
+| <img src="website/assets/app-connect.png" alt="The consent page on which Claude asks to use the boards"> | <img src="website/assets/app-assistants.png" alt="The settings section Assistants with Claude connected and an access token"> |
+| **Dark scheme, in German** | **Appearance and toolbar settings** |
+| <img src="website/assets/app-boards-dark.png" alt="The overview of boards in the dark scheme and in German"> | <img src="website/assets/app-settings.png" alt="The settings at Appearance and Toolbar"> |
 
 ### Working on a board
 
 Tools sit in a bar that snaps to any edge of the window. The sticky note and the
 shape tool open a small flyout to choose from, and a bar at the selection offers
-colour, duplicate, order and delete. Shift-click, ⌘-click on a Mac or Ctrl-click on
-Windows and Linux adds an element to the selection or takes it out, and holding the
-same key while dragging a frame adds to it. The tool for emoji and icons (`I`) opens a
-picker with two tabs: every emoji, flags and skin tones included, drawn the same on
-every device, and more than 7,000 Material Design Icons in the 15 colours of
-shapes. Sticky notes take reactions: six quick ones, or any emoji from the same
-picker. Viewers see everything and can move around,
-but not change the board.
-
-The mind map tool (`M`) starts a map with a central topic. With a topic selected,
-`Tab` adds a child, `Enter` a sibling, typing replaces its text, `F2` edits it, the
-arrow keys walk the tree and `Ctrl`+`/` (`Cmd`+`/` on a Mac) folds a branch; `Escape`
-gives the keys back to the board. While typing in a topic, `Tab` and `Enter` add the
-next one. The map lays itself out to both sides of the centre, draws curved branch
-lines in one colour per main branch, and moves a branch wherever it is dropped. On a
-touch screen a selected topic shows buttons to add topics.
-
-The note inbox (`Q`) collects sticky notes from people without an account. Opened
-for guests for 30 minutes, 2 hours or a day, it shows a QR code; whoever scans it gets
-a stack of sticky notes on their phone, may give a name, and sends notes that land in
-the grid of the inbox for everybody on the board. Guests see nothing else of the
-board. Closing the inbox, or reopening it, ends the old link at once, and copies of an
-inbox start closed. The server takes at most 10 notes a minute from one phone, 30 from
-one network address and 300 per opening, each up to 500 characters.
+colour, duplicate, order, lock, comments and delete. Shift-click, ⌘-click on a Mac or
+Ctrl-click on Windows and Linux adds an element to the selection or takes it out.
+Viewers see everything and can move around, but not change the board.
 
 <p>
-  <img src="docs/screenshots/board-editing.png" width="860" alt="The same board with one sticky note selected: handles at its corners, a small bar above it, and the colours of the sticky note in a flyout above the toolbar">
+  <img src="docs/screenshots/board-editing.png" width="860" alt="The sprint planning board with one sticky note selected: handles at its corners, a small bar above it, and the colours of the sticky note in a flyout above the toolbar">
 </p>
 
-### Your boards
+### The overview of boards
 
 <p>
   <img src="docs/screenshots/boards.png" width="860" alt="The overview of boards: a floating sidebar, two folders as flat tiles and five boards as tiles that each show a picture of the board">
@@ -192,23 +278,22 @@ The setting lives under _Settings → Appearance_ and is remembered per browser.
   <img src="docs/screenshots/phone-navigation.png" width="260" alt="The navigation opened as a panel over the page on a phone">
 </p>
 
-All pictures are taken from the real app by `npm run screenshots` in `frontend/`.
+All pictures are taken from the real app by `npm run screenshots` in `frontend/`. Short
+videos of the app at work are on the [website](https://marc2016.github.io/Boardcraft/#motion).
 
 ## Roadmap
 
-Boardcraft was planned in five steps, and all five are built. What is still missing
-is listed under [To do](#to-do).
-
 | Step | What it brings | State |
 | --- | --- | --- |
-| Foundation | Application skeleton, database migrations, health and version endpoints, the container images, and a pipeline that tests every change before an image is published | Done |
-| Look and app shell | The design language, the glass look and its setting, the sidebar, the settings page and the motion of buttons, covered by end-to-end tests in a real browser | Done |
-| Accounts | Registration with email and password, passkeys, optional single sign-on through an OpenID Connect provider, password reset by email or through an administrator, and a small administration page | Done |
-| Boards and sharing | An overview of your boards as tiles with folders, search and a trash, the roles owner, editor and viewer, and invite links that carry a role and can be revoked | Done |
-| The real-time whiteboard | The canvas with sticky notes, shapes, text, a pen and connected arrows, live cursors, undo and redo per person, and export as an image | Done |
+| The first plan | Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard | Done |
+| Release 0.1.0 | The first release, with a changelog, release notes on GitHub, published images and the MIT License | Done |
+| Since the release | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages, MCP server for assistants, richer administration, backup and restore | Done |
+| The whole board translated | The board screen in all eight languages ([#15](https://github.com/marc2016/Boardcraft/issues/15)) | In review |
+| More for assistants | An assistant panel on the board ([#143](https://github.com/marc2016/Boardcraft/issues/143)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
+| Later | Guests through a link without an account ([#13](https://github.com/marc2016/Boardcraft/issues/13)), import from Miro ([#62](https://github.com/marc2016/Boardcraft/issues/62)), own video uploads ([#120](https://github.com/marc2016/Boardcraft/issues/120)), several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
 
-Every step starts as a written proposal with requirements, a design and a task list.
-They live in [`openspec/`](openspec/) next to the code.
+Every feature starts as a written proposal with requirements, a design and a task
+list, linked to its issue. They live in [`openspec/`](openspec/) next to the code.
 
 ### To do
 
@@ -864,8 +949,9 @@ some of them, name a part of their file names, such as
 
 ## Screenshots
 
-The pictures in this README (`docs/screenshots/`) and on the website are taken by a
-script. Retake them after the look of the app has changed:
+The pictures in this README (`docs/screenshots/` and `website/assets/`) and the
+pictures and short videos on the website are taken by a script. Retake them after
+the look of the app has changed:
 
 ```bash
 cd frontend
@@ -875,7 +961,10 @@ npm run screenshots
 It builds the app, opens it in Chromium and mocks the server's answers with what a
 build from source reports and one signed-in person, so no backend is needed. The
 boards in the pictures are described in `frontend/scripts/scenes.mjs`; the pictures
-on the tiles are the previews the app itself makes when a board is left.
+on the tiles are the previews the app itself makes when a board is left. The videos
+are recorded with Playwright's screencast, with a pointer drawn in. To retake only
+some files, name a part of their names: `npm run screenshots -- video-mind-map
+app-table`.
 
 ## Licence
 
