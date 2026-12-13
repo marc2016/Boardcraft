@@ -34,8 +34,10 @@ import {
   type InviteLink,
   type Member,
   type MemberCandidate,
+  type MemberTarget,
   type Person,
 } from '@/lib/api'
+import { useT } from '@/i18n/LanguageContext'
 import { describeError } from '@/lib/errors'
 import { focusOnClose } from '@/lib/focus'
 import { formatDate, formatDateTime, initials } from '@/lib/format'
@@ -43,7 +45,7 @@ import { useAction } from '@/lib/useAction'
 
 import { useMemberCandidates } from './useMemberCandidates'
 
-import { atLeast, ROLE_LABEL } from './roles'
+import { atLeast } from './roles'
 
 const ASSIGNABLE: AssignableRole[] = ['editor', 'viewer']
 
@@ -78,6 +80,7 @@ export function BoardSettingsDialog({
   onGone: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const [board, setBoard] = useState<BoardDetails | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
 
@@ -113,11 +116,11 @@ export function BoardSettingsDialog({
         onCloseAutoFocus={focusOnClose(opener)}
         className="max-h-[calc(100svh-2rem)] max-w-xl gap-6 overflow-y-auto"
       >
-        <DialogTitle>Board settings</DialogTitle>
+        <DialogTitle>{t.boards.settings.title}</DialogTitle>
         {failure && <Alert variant="destructive">{failure}</Alert>}
         {board === null && !failure && (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading…
+            {t.common.loading}
           </p>
         )}
         {board && (
@@ -135,7 +138,10 @@ export function BoardSettingsDialog({
               <HistorySection board={board} onChanged={changed} />
             )}
             <DetailsSection board={board} />
-            <LeaveOrDeleteSection board={board} onGone={onGone} />
+            {/* Somebody on the board through a shared folder leaves the folder, not the board. */}
+            {!board.viaFolder && (
+              <LeaveOrDeleteSection board={board} onGone={onGone} />
+            )}
           </>
         )}
       </DialogContent>
@@ -159,12 +165,13 @@ function NameSection({
   board: BoardDetails
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
   const [name, setName] = useState(board.name)
   const { pending, error, run } = useAction()
 
   if (!atLeast(board.role, 'editor')) {
     return (
-      <Section title="Name">
+      <Section title={t.boards.name}>
         <p className="text-sm">{board.name}</p>
       </Section>
     )
@@ -185,7 +192,7 @@ function NameSection({
       <div className="flex items-end gap-2">
         <div className="min-w-0 flex-1">
           <Field
-            label="Name"
+            label={t.boards.name}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={100}
@@ -194,7 +201,7 @@ function NameSection({
           />
         </div>
         <Button type="submit" variant="outline" disabled={pending || unchanged}>
-          Save
+          {t.common.save}
         </Button>
       </div>
     </form>
@@ -208,6 +215,7 @@ function MembersSection({
   board: BoardDetails
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
   const account = useAccount()
   const { pending, error, run } = useAction()
   // The member the owner is about to hand the board to, while being asked.
@@ -215,9 +223,9 @@ function MembersSection({
   const owner = board.role === 'owner'
 
   return (
-    <Section title="People with access">
+    <Section title={t.boards.settings.people}>
       {error && <Alert variant="destructive">{error}</Alert>}
-      <ul aria-label="People with access" className="grid gap-1">
+      <ul aria-label={t.boards.settings.people} className="grid gap-1">
         {board.members.map((member) => (
           <li
             key={member.id}
@@ -236,7 +244,7 @@ function MembersSection({
                 {member.id === account.id && (
                   <span className="font-normal text-muted-foreground">
                     {' '}
-                    (you)
+                    {t.boards.settings.you}
                   </span>
                 )}
               </span>
@@ -246,7 +254,27 @@ function MembersSection({
                 </span>
               )}
             </span>
-            {owner && member.role !== 'owner' ? (
+            {member.viaFolder ? (
+              <span className="ml-auto flex items-center gap-1">
+                <span className="text-sm text-muted-foreground">
+                  {t.boards.settings.throughFolder(
+                    t.roles[member.role],
+                    member.viaFolder.name,
+                  )}
+                </span>
+                {owner && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    aria-label={t.boards.settings.makeOwnerNamed(member.name)}
+                    onClick={() => setTransfer(member)}
+                  >
+                    {t.boards.settings.makeOwner}
+                  </Button>
+                )}
+              </span>
+            ) : owner && member.role !== 'owner' ? (
               <MemberControls
                 member={member}
                 disabled={pending}
@@ -266,29 +294,33 @@ function MembersSection({
               />
             ) : (
               <span className="text-sm text-muted-foreground">
-                {ROLE_LABEL[member.role]}
+                {t.roles[member.role]}
               </span>
             )}
           </li>
         ))}
       </ul>
-      {owner && <AddMemberForm boardId={board.id} onChanged={onChanged} />}
+      {owner && (
+        <AddMemberForm
+          target={{ board: board.id }}
+          add={(email, role) => addMember(board.id, email, role)}
+          onChanged={onChanged}
+        />
+      )}
       {transfer && (
         <div
           role="group"
-          aria-label={`Make ${transfer.name} the owner?`}
+          aria-label={t.boards.settings.transferQuestion(transfer.name)}
           // On a small screen the question can appear below what is visible.
           ref={(node) => node?.scrollIntoView?.({ block: 'nearest' })}
           className="grid gap-3 rounded-lg border p-3"
         >
           <p className="text-sm">
-            Make {transfer.name} the owner of “{board.name}”? {transfer.name}{' '}
-            will be able to do everything, including deleting the board. You
-            become an editor and can no longer manage who has access.
+            {t.boards.settings.transferExplained(transfer.name, board.name)}
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setTransfer(null)}>
-              Cancel
+              {t.common.cancel}
             </Button>
             <Button
               variant="destructive"
@@ -302,7 +334,7 @@ function MembersSection({
                 })
               }
             >
-              Make owner
+              {t.boards.settings.makeOwner}
             </Button>
           </div>
         </div>
@@ -311,7 +343,7 @@ function MembersSection({
   )
 }
 
-function MemberControls({
+export function MemberControls({
   member,
   disabled,
   onRole,
@@ -322,65 +354,73 @@ function MemberControls({
   disabled: boolean
   onRole: (role: AssignableRole) => void
   onRemove: () => void
-  onMakeOwner: () => void
+  /** Left out where nobody can be made the owner, as in a shared folder. */
+  onMakeOwner?: () => void
 }) {
+  const t = useT()
   return (
     // On a narrow screen the controls go below the name.
     <div className="ml-auto flex items-center gap-1">
       <Select
-        aria-label={`Role of ${member.name}`}
+        aria-label={t.boards.settings.roleOf(member.name)}
         value={member.role}
         disabled={disabled}
         onChange={(event) => onRole(event.target.value as AssignableRole)}
       >
         {ASSIGNABLE.map((role) => (
           <option key={role} value={role}>
-            {ROLE_LABEL[role]}
+            {t.roles[role]}
           </option>
         ))}
       </Select>
+      {onMakeOwner && (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={disabled}
+          aria-label={t.boards.settings.makeOwnerNamed(member.name)}
+          onClick={onMakeOwner}
+        >
+          {t.boards.settings.makeOwner}
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="sm"
         disabled={disabled}
-        aria-label={`Make ${member.name} the owner`}
-        onClick={onMakeOwner}
-      >
-        Make owner
-      </Button>
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={disabled}
-        aria-label={`Remove ${member.name}`}
+        aria-label={t.boards.settings.removeNamed(member.name)}
         onClick={onRemove}
       >
-        Remove
+        {t.common.remove}
       </Button>
     </div>
   )
 }
 
-function AddMemberForm({
-  boardId,
+/** Adds a person by email address, with suggestions of registered people: to a board, or to a shared folder. */
+export function AddMemberForm({
+  target,
+  add,
   onChanged,
 }: {
-  boardId: string
+  target: MemberTarget
+  add: (email: string, role: AssignableRole) => Promise<unknown>
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
   const [email, setEmail] = useState('')
   const [role, setRole] = useState<AssignableRole>('editor')
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(-1)
   const { pending, error, run } = useAction()
-  const candidates = useMemberCandidates(boardId, open ? email : '')
+  const candidates = useMemberCandidates(target, open ? email : '')
   const listId = useId()
   const shown = open && candidates.length > 0
 
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
-      await addMember(boardId, email.trim(), role)
+      await add(email.trim(), role)
       setEmail('')
       setOpen(false)
       await onChanged()
@@ -428,9 +468,9 @@ function AddMemberForm({
       <div className="flex items-end gap-2">
         <div className="relative min-w-0 flex-1">
           <Field
-            label="Add a person"
+            label={t.boards.settings.addPerson}
             type="email"
-            placeholder={`Email address, or ${MIN_MEMBER_SEARCH}+ letters of a name`}
+            placeholder={t.boards.settings.addPlaceholder(MIN_MEMBER_SEARCH)}
             value={email}
             onChange={(event) => {
               setEmail(event.target.value)
@@ -453,7 +493,7 @@ function AddMemberForm({
             <ul
               id={listId}
               role="listbox"
-              aria-label="Matching people"
+              aria-label={t.boards.settings.matching}
               className="absolute inset-x-0 top-full mt-1 z-10 grid max-h-64 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
             >
               {candidates.map((candidate, index) => (
@@ -482,7 +522,9 @@ function AddMemberForm({
                     </span>
                   </span>
                   {candidate.member && (
-                    <span className="shrink-0 text-xs">Already a member</span>
+                    <span className="shrink-0 text-xs">
+                      {t.boards.settings.alreadyMember}
+                    </span>
                   )}
                 </li>
               ))}
@@ -490,18 +532,18 @@ function AddMemberForm({
           )}
         </div>
         <Select
-          aria-label="Role of the new member"
+          aria-label={t.boards.settings.newRole}
           value={role}
           onChange={(event) => setRole(event.target.value as AssignableRole)}
         >
           {ASSIGNABLE.map((option) => (
             <option key={option} value={option}>
-              {ROLE_LABEL[option]}
+              {t.roles[option]}
             </option>
           ))}
         </Select>
         <Button type="submit" variant="outline" disabled={pending}>
-          Add
+          {t.boards.settings.add}
         </Button>
       </div>
     </form>
@@ -517,28 +559,31 @@ function InviteLinksSection({
   links: InviteLink[]
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
   const { pending, error, run } = useAction()
 
   return (
-    <Section title="Invite links">
+    <Section title={t.boards.settings.invites.title}>
       <p className="text-sm text-muted-foreground">
-        Whoever opens a link signs in and can join the board with the role of
-        the link. Revoking a link stops further joining; people who already
-        joined stay until you remove them.
+        {t.boards.settings.invites.explained}
       </p>
       {error && <Alert variant="destructive">{error}</Alert>}
       {ASSIGNABLE.map((role) => {
         const link = links.find((candidate) => candidate.role === role)
-        const plural = `${ROLE_LABEL[role].toLowerCase()}s`
         return link ? (
           <div key={role} className="grid gap-1.5">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-medium">Link for {plural}</span>
+              <span className="text-sm font-medium">
+                {t.boards.settings.invites.linkFor(role)}
+              </span>
               <span className="text-xs text-muted-foreground">
-                Created {formatDate(link.createdAt)}
+                {t.boards.settings.invites.created(formatDate(link.createdAt))}
               </span>
             </div>
-            <CopyField label={`Invite link for ${plural}`} value={link.url} />
+            <CopyField
+              label={t.boards.settings.invites.inviteLinkFor(role)}
+              value={link.url}
+            />
             <div>
               <Button
                 variant="ghost"
@@ -552,7 +597,7 @@ function InviteLinksSection({
                   })
                 }
               >
-                Revoke link for {plural}
+                {t.boards.settings.invites.revoke(role)}
               </Button>
             </div>
           </div>
@@ -569,7 +614,7 @@ function InviteLinksSection({
                 })
               }
             >
-              Create link for {plural}
+              {t.boards.settings.invites.create(role)}
             </Button>
           </div>
         )
@@ -586,35 +631,32 @@ function HistorySection({
   board: BoardDetails
   onChanged: () => Promise<void>
 }) {
+  const t = useT()
   const { pending, error, run } = useAction()
   const on = board.history !== false
 
   if (board.role !== 'owner') {
     return (
-      <Section title="History">
+      <Section title={t.boards.settings.history.title}>
         <p className="text-sm">
-          {on
-            ? 'This board keeps a history of its changes for 90 days.'
-            : 'The owner switched the history of this board off.'}
+          {on ? t.boards.settings.history.on : t.boards.settings.history.off}
         </p>
       </Section>
     )
   }
   return (
-    <Section title="History">
+    <Section title={t.boards.settings.history.title}>
       {error && <Alert variant="destructive">{error}</Alert>}
       <div className="flex items-start justify-between gap-6">
         <div className="grid gap-1">
           <label htmlFor="board-keeps-history" className="text-sm font-medium">
-            Keep history
+            {t.boards.settings.history.keep}
           </label>
           <p
             id="board-keeps-history-description"
             className="text-sm text-muted-foreground"
           >
-            Members can play back the changes of the last 90 days and restore an
-            earlier state. Switched off, nothing is recorded and the history is
-            hidden, but not deleted.
+            {t.boards.settings.history.hint}
           </p>
         </div>
         <Switch
@@ -635,21 +677,28 @@ function HistorySection({
 }
 
 function DetailsSection({ board }: { board: BoardDetails }) {
+  const t = useT()
   return (
-    <Section title="Details">
+    <Section title={t.boards.settings.details.title}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
-        <dt className="text-muted-foreground">Created</dt>
+        <dt className="text-muted-foreground">
+          {t.boards.settings.details.created}
+        </dt>
         <dd>{formatDate(board.createdAt)}</dd>
-        <dt className="text-muted-foreground">Last worked on</dt>
+        <dt className="text-muted-foreground">
+          {t.boards.settings.details.lastWorked}
+        </dt>
         <dd>
           <Moment at={board.lastEditedAt} by={board.lastEditedBy} />
         </dd>
-        <dt className="text-muted-foreground">Last opened</dt>
+        <dt className="text-muted-foreground">
+          {t.boards.settings.details.lastOpened}
+        </dt>
         <dd>
           {board.lastOpenedAt ? (
             <Moment at={board.lastOpenedAt} by={board.lastOpenedBy} />
           ) : (
-            'Not opened yet'
+            t.boards.settings.details.notOpened
           )}
         </dd>
       </dl>
@@ -658,10 +707,12 @@ function DetailsSection({ board }: { board: BoardDetails }) {
 }
 
 function Moment({ at, by }: { at: string; by: Person | null }) {
+  const t = useT()
   return (
     <>
-      {formatDateTime(at)}
-      {by && <> by {by.name}</>}
+      {by
+        ? t.boards.settings.details.atBy(formatDateTime(at), by.name)
+        : formatDateTime(at)}
     </>
   )
 }
@@ -674,6 +725,7 @@ function LeaveOrDeleteSection({
   board: BoardDetails
   onGone: () => void
 }) {
+  const t = useT()
   const account = useAccount()
   const [asking, setAsking] = useState(false)
   const { pending, error, run } = useAction()
@@ -697,15 +749,15 @@ function LeaveOrDeleteSection({
         <div className="grid gap-3">
           <p className="text-sm">
             {owner
-              ? 'The board moves to your trash and disappears for all its members. You can restore it from there for 30 days.'
-              : 'The board disappears from your overview. You need a new invitation to come back.'}
+              ? t.boards.settings.deleteExplained
+              : t.boards.settings.leaveExplained}
           </p>
           <div className="flex gap-2">
             <Button variant="destructive" disabled={pending} onClick={confirm}>
-              {owner ? 'Move to trash' : 'Leave'}
+              {owner ? t.boards.settings.toTrash : t.boards.settings.leave}
             </Button>
             <Button variant="ghost" onClick={() => setAsking(false)}>
-              Cancel
+              {t.common.cancel}
             </Button>
           </div>
         </div>
@@ -716,7 +768,7 @@ function LeaveOrDeleteSection({
             className="text-destructive hover:text-destructive"
             onClick={() => setAsking(true)}
           >
-            {owner ? 'Delete board' : 'Leave board'}
+            {owner ? t.boards.settings.deleteBoard : t.boards.menu.leave}
           </Button>
         </div>
       )}

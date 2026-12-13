@@ -13,6 +13,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { focusOnClose } from '@/lib/focus'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 /** The longest description of a template. */
 export const MAX_DESCRIPTION = 500
@@ -41,6 +42,7 @@ export function TemplateDetailsDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const [name, setName] = useState(initialName)
   const [description, setDescription] = useState(initialDescription)
   const { pending, error, run } = useAction()
@@ -66,7 +68,7 @@ export function TemplateDetailsDialog({
         <form onSubmit={submit} className="grid gap-4">
           {error && <Alert variant="destructive">{error}</Alert>}
           <Field
-            label="Name"
+            label={t.auth.name}
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={100}
@@ -75,7 +77,9 @@ export function TemplateDetailsDialog({
             autoComplete="off"
           />
           <div className="grid gap-1.5">
-            <Label htmlFor={descriptionId}>Description (optional)</Label>
+            <Label htmlFor={descriptionId}>
+              {t.templates.descriptionOptional}
+            </Label>
             <textarea
               id={descriptionId}
               value={description}
@@ -88,7 +92,7 @@ export function TemplateDetailsDialog({
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="ghost">
-                Cancel
+                {t.common.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={pending || name.trim() === ''}>

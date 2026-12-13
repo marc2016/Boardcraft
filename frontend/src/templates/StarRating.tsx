@@ -3,6 +3,7 @@ import { mdiStar, mdiStarOutline } from '@mdi/js'
 import { Icon } from '@/components/Icon'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n/LanguageContext'
 
 const STARS = [1, 2, 3, 4, 5]
 
@@ -50,10 +51,11 @@ export function StarRating({
   onRate: (stars: number) => void
   onClear: () => void
 }) {
+  const t = useT()
   return (
     <div className="flex items-center gap-2">
       <RadioGroup
-        aria-label={`Your rating of ${name}`}
+        aria-label={t.templates.yourRating(name)}
         value={value === null ? '' : String(value)}
         onValueChange={(next) => onRate(Number(next))}
         disabled={disabled}
@@ -63,7 +65,7 @@ export function StarRating({
           <RadioGroupItem
             key={star}
             value={String(star)}
-            aria-label={star === 1 ? '1 star' : `${star} stars`}
+            aria-label={t.templates.stars(star)}
             className="size-7 [--press-scale:0.9]"
           >
             <Icon
@@ -85,7 +87,7 @@ export function StarRating({
           disabled={disabled}
           className="rounded-sm text-xs text-muted-foreground underline-offset-2 outline-none hover:text-foreground hover:underline focus-ring"
         >
-          Remove rating
+          {t.templates.removeRating}
         </button>
       )}
     </div>

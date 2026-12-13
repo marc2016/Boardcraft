@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { disconnectOidc, startConnectingOidc } from '@/lib/api'
 import { messageForCode } from '@/lib/errors'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 import { SettingsSection } from './SettingsSection'
 
@@ -14,6 +15,7 @@ import { SettingsSection } from './SettingsSection'
 export function OidcSection({ provider }: { provider: { name: string } }) {
   const { updateAccount } = useAuth()
   const account = useAccount()
+  const t = useT()
   const { pending, error, run } = useAction()
   const [searchParams, setSearchParams] = useSearchParams()
   // The way back from the provider carries the outcome in the address.
@@ -45,33 +47,35 @@ export function OidcSection({ provider }: { provider: { name: string } }) {
   return (
     <SettingsSection
       title={provider.name}
-      description={`Sign in to Boardcraft through ${provider.name}.`}
+      description={t.settings.oidc.description(provider.name)}
     >
       <div className="grid gap-3">
         {error ? (
           <Alert variant="destructive">{error}</Alert>
         ) : disconnected ? (
           <Alert variant="success">
-            {provider.name} is no longer connected.
+            {t.settings.oidc.disconnected(provider.name)}
           </Alert>
         ) : outcome === 'connected' ? (
-          <Alert variant="success">{provider.name} is now connected.</Alert>
+          <Alert variant="success">
+            {t.settings.oidc.connected(provider.name)}
+          </Alert>
         ) : outcome ? (
           <Alert variant="destructive">{messageForCode(outcome)}</Alert>
         ) : null}
         <div className="flex items-center justify-between gap-6">
           <p className="text-sm">
             {account.oidcConnected
-              ? 'Connected to your account.'
-              : 'Not connected to your account.'}
+              ? t.settings.oidc.isConnected
+              : t.settings.oidc.isNotConnected}
           </p>
           {account.oidcConnected ? (
             <Button variant="outline" disabled={pending} onClick={disconnect}>
-              Disconnect
+              {t.settings.oidc.disconnect}
             </Button>
           ) : (
             <Button variant="outline" disabled={pending} onClick={connect}>
-              Connect
+              {t.settings.oidc.connect}
             </Button>
           )}
         </div>

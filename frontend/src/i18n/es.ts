@@ -1,0 +1,737 @@
+import type { Messages } from './en'
+import { plural } from './plural'
+
+/*
+ * Español, tuteando.
+ * Términos: board → tablero, sticky note → nota adhesiva, element → elemento,
+ * folder → carpeta, template → plantilla, member → miembro, guest → invitado,
+ * toolbar → barra de herramientas, owner/editor/viewer → propietario/editor/lector,
+ * passkey → llave de acceso, sign in → iniciar sesión.
+ */
+export const messages: Messages = {
+  nav: {
+    allBoards: 'Todos los tableros',
+    recent: 'Recientes',
+    shared: 'Compartidos conmigo',
+    trash: 'Papelera',
+    templates: 'Plantillas',
+    settings: 'Ajustes',
+    admin: 'Administración',
+  },
+  shell: {
+    accountMenu: (name) => `${name}, cuenta`,
+    signOut: 'Cerrar sesión',
+    mainNavigation: 'Navegación principal',
+    navigation: 'Navegación',
+    openNavigation: 'Abrir la navegación',
+    closeNavigation: 'Cerrar la navegación',
+  },
+  versions: {
+    webApp: 'Aplicación web',
+    server: 'Servidor',
+    differ: 'las versiones no coinciden',
+    version: 'Versión',
+  },
+  common: {
+    save: 'Guardar',
+    saved: 'Guardado',
+    yes: 'Sí',
+    no: 'No',
+    cancel: 'Cancelar',
+    close: 'Cerrar',
+    remove: 'Quitar',
+    loading: 'Cargando…',
+    tryAgain: 'Reintentar',
+    copy: 'Copiar',
+    copied: 'Copiado',
+    copyFailed: 'No se pudo copiar. Selecciona el enlace y cópialo.',
+  },
+  auth: {
+    signIn: 'Iniciar sesión',
+    register: 'Registrarse',
+    email: 'Correo electrónico',
+    password: 'Contraseña',
+    name: 'Nombre',
+    nameHint: 'Lo ven las personas con las que trabajas.',
+    passwordHint: 'Al menos 10 caracteres.',
+    accountDeleted: 'Tu cuenta se ha eliminado.',
+    confirmationSentAgain:
+      'Si esta dirección está pendiente de confirmar, te hemos enviado un enlace nuevo.',
+    sendLinkAgain: 'Enviar el enlace de nuevo',
+    forgotPasswordLink: '¿Has olvidado la contraseña?',
+    or: 'o',
+    signInWithPasskey: 'Iniciar sesión con una llave de acceso',
+    signInWith: (provider) => `Iniciar sesión con ${provider}`,
+    noAccountYet: '¿Aún no tienes cuenta?',
+    haveAccount: '¿Ya tienes cuenta?',
+    backToSignIn: 'Volver a iniciar sesión',
+    confirmYourEmail: 'Confirma tu correo electrónico',
+    linkSentTo: [
+      'Hemos enviado un enlace a ',
+      '. Ábrelo para terminar el registro.',
+    ],
+    passkeyCancelled:
+      'No se ha creado ninguna cuenta. Inténtalo de nuevo o usa una contraseña.',
+    createAccount: 'Crear cuenta',
+    createAccountWithPasskey: 'Crear cuenta con una llave de acceso',
+    usePasskeyInstead: 'Usar una llave de acceso',
+    usePasswordInstead: 'Usar una contraseña',
+    passkeyExplained:
+      'Inicias sesión con tu huella, tu cara o el PIN de tu dispositivo. Sin contraseña.',
+    forgotPassword: 'Contraseña olvidada',
+    noEmailDelivery:
+      'Esta instancia no envía correos. Pide a un administrador de esta instancia un enlace para elegir una contraseña nueva.',
+    resetLinkSent:
+      'Si existe una cuenta con esta dirección, te hemos enviado un enlace para elegir una contraseña nueva. Es válido durante una hora.',
+    forgotPasswordExplained:
+      'Escribe el correo electrónico de tu cuenta. Te enviamos un enlace para elegir una contraseña nueva.',
+    sendLink: 'Enviar enlace',
+    setNewPassword: 'Elegir una contraseña nueva',
+    askForNewLink: 'Pedir un enlace nuevo',
+    passwordChanged:
+      'Tu contraseña se ha cambiado. Inicia sesión con la nueva.',
+    newPassword: 'Contraseña nueva',
+    setPassword: 'Guardar contraseña',
+    confirmation: 'Confirmación del correo electrónico',
+    confirming: 'Confirmando…',
+    confirmed: 'Tu correo electrónico está confirmado.',
+    goToBoardcraft: 'Ir a Boardcraft',
+    signInFaster: 'Inicia sesión más rápido la próxima vez',
+    signInFasterExplained:
+      'Con una llave de acceso inicias sesión con tu huella, tu cara o el PIN de tu dispositivo en lugar de la contraseña. También puedes hacerlo más tarde en los ajustes.',
+    setUpPasskey: 'Configurar una llave de acceso',
+    notNow: 'Ahora no',
+  },
+  passkeyName: {
+    iPhone: 'iPhone o iPad',
+    android: 'dispositivo Android',
+    windows: 'PC con Windows',
+    linux: 'PC con Linux',
+    on: (system) => `Llave de acceso en ${system}`,
+    passkey: 'Llave de acceso',
+  },
+  notFound: {
+    title: 'Página no encontrada',
+    text: 'Todavía no hay nada en esta dirección.',
+    back: 'Volver a todos los tableros',
+  },
+  update: {
+    available: 'Hay una nueva versión de Boardcraft.',
+    availableOffline:
+      'Hay una nueva versión de Boardcraft. Tus cambios aún no se han guardado; la página se recargará cuando vuelva la conexión.',
+    reload: {
+      idle: 'Recargar ahora',
+      saving: 'Guardando…',
+      offline: 'Esperando la conexión…',
+    },
+    close: 'Cerrar el aviso de actualización',
+  },
+  errors: {
+    unreachable:
+      'No se puede conectar con el servidor. Inténtalo en un momento.',
+    serverNotReachable: 'No se puede conectar con el servidor',
+    fallback: 'Algo ha salido mal. Inténtalo de nuevo.',
+    tooManyAttempts: (minutes) =>
+      plural('es', minutes, {
+        one: 'Demasiados intentos. Inténtalo de nuevo en # minuto.',
+        other: 'Demasiados intentos. Inténtalo de nuevo en # minutos.',
+      }),
+    invalidLinkLong:
+      'Este enlace ya no es válido. Un enlace funciona una vez y durante un tiempo limitado.',
+    codes: {
+      invalid_credentials:
+        'El correo electrónico o la contraseña no son correctos.',
+      email_in_use: 'Ya existe una cuenta con este correo electrónico.',
+      invalid_email: 'Escribe un correo electrónico válido.',
+      password_too_short: 'La contraseña necesita al menos 10 caracteres.',
+      registration_closed: 'El registro está cerrado en esta instancia.',
+      email_unconfirmed:
+        'Confirma primero tu correo electrónico: abre el enlace que te hemos enviado.',
+      invalid_link: 'Este enlace ya no es válido.',
+      wrong_password: 'La contraseña actual no es correcta.',
+      last_sign_in_method:
+        'Es la única forma de iniciar sesión en tu cuenta. Añade otra primero.',
+      oidc_unavailable:
+        'El servicio de inicio de sesión no está disponible en este momento.',
+      oidc_failed:
+        'No se pudo iniciar sesión a través del proveedor. Inténtalo de nuevo.',
+      oidc_no_email:
+        'El proveedor no ha indicado un correo electrónico, y Boardcraft lo necesita.',
+      oidc_account_exists:
+        'Ya existe una cuenta con este correo electrónico. Inicia sesión en ella y conecta el proveedor en los ajustes.',
+      no_such_account:
+        'No hay ninguna cuenta con este correo electrónico. Envía un enlace de invitación.',
+      already_member: 'Esta persona ya es miembro del tablero.',
+      invitation_invalid: 'Este enlace de invitación ya no es válido.',
+      forbidden: 'Tu rol no lo permite.',
+      account_disabled:
+        'Esta cuenta está desactivada. Pregunta a un administrador de esta instancia.',
+      own_account: 'No se puede hacer esto con tu propia cuenta.',
+      confirmation_mismatch:
+        'Escribe el correo electrónico de tu cuenta para confirmar.',
+      last_administrator:
+        'Eres el último administrador. Haz administrador a otra persona primero.',
+      no_such_member: 'Esta persona ya no es miembro del tablero.',
+      invalid_description: 'Una descripción tiene como máximo 500 caracteres.',
+      template_exists:
+        'Este tablero ya es una plantilla. Actualiza la plantilla.',
+      source_gone:
+        'El tablero de origen de esta plantilla ya no existe o ya no es tuyo.',
+      own_template: 'No puedes valorar tu propia plantilla.',
+      template_gone: 'Esta plantilla ya no existe.',
+      oidc_connected_elsewhere:
+        'Esta cuenta del proveedor ya está conectada a otra cuenta de Boardcraft.',
+      image_too_large: 'La imagen ocupa más de 10 MB.',
+      unsupported_image:
+        'Solo se pueden poner en un tablero imágenes PNG, JPEG, GIF, WebP y SVG.',
+      images_unavailable:
+        'Esta instancia no tiene almacenamiento para imágenes.',
+      image_not_stored: 'No se pudo guardar la imagen. Inténtalo más tarde.',
+      not_a_video: 'Solo se pueden mostrar vídeos de YouTube y Vimeo.',
+      video_unavailable: 'Este vídeo no es público.',
+      videos_off: 'Los vídeos están desactivados en esta instancia.',
+      invalid_language: 'Este idioma no está disponible.',
+    },
+  },
+  roles: {
+    owner: 'Propietario',
+    editor: 'Editor',
+    viewer: 'Lector',
+  },
+  join: {
+    loading: 'Cargando la invitación…',
+    invalid: 'Este enlace de invitación ya no es válido',
+    invalidExplained:
+      'Se ha revocado o el tablero ya no existe. Pide un enlace nuevo a quien sea propietario del tablero.',
+    goToBoards: 'Ir a tus tableros',
+    alreadyMember: 'Ya eres miembro de',
+    openBoard: 'Abrir tablero',
+    invites: (owner) => `${owner} te invita al tablero`,
+    upgrade: (current, offered) => {
+      const role = { owner: 'propietario', editor: 'editor', viewer: 'lector' }
+      return `Eres ${role[current]} de este tablero. Este enlace te hace ${role[offered]}.`
+    },
+    asRole: {
+      editor: 'Como editor puedes editar el tablero.',
+      viewer: 'Como lector puedes ver el tablero.',
+    },
+    join: 'Unirse al tablero',
+  },
+  settings: {
+    language: {
+      title: 'Idioma',
+      description:
+        'El idioma de Boardcraft y de los correos que te envía. Se guarda con tu cuenta.',
+      browser: 'Como el navegador',
+    },
+    profile: {
+      title: 'Perfil',
+      description:
+        'Tu foto y tu nombre tal como los ven los demás, y la dirección con la que inicias sesión.',
+      changePicture: 'Cambiar foto',
+      choosePicture: 'Elegir foto',
+      removePicture: 'Quitar foto',
+      pictureHint:
+        'Se muestra en lugar de tus iniciales, por ejemplo en los tableros donde estás.',
+      nameSaved: 'Tu nombre se ha guardado.',
+      saveName: 'Guardar nombre',
+      emailChanged: 'Tu correo electrónico se ha cambiado.',
+      emailLinkSent: [
+        'Hemos enviado un enlace a ',
+        '. Tu dirección cambia cuando lo abras.',
+      ],
+      passwordNeeded: 'Necesaria para cambiar el correo electrónico.',
+      changeEmail: 'Cambiar correo electrónico',
+    },
+    picture: {
+      title: 'Foto de perfil',
+      explained:
+        'Arrastra la foto o usa las flechas para elegir lo que se ve; haz zoom con el control, la rueda o + y −. Los demás la ven en un círculo.',
+      notAnImage:
+        'Este archivo no se puede mostrar como imagen. Elige una imagen PNG, JPEG, GIF o WebP.',
+      section: 'Parte de la foto',
+      zoom: 'Zoom',
+      save: 'Guardar foto',
+      cannotCrop: 'Este navegador no puede recortar la foto.',
+      notSaved: 'No se pudo guardar la foto. Inténtalo de nuevo.',
+    },
+    password: {
+      title: 'Contraseña',
+      descriptionWith:
+        'Al cambiar la contraseña se cierra tu sesión en tus otros dispositivos.',
+      descriptionWithout:
+        'Tu cuenta aún no tiene contraseña. Con una también puedes iniciar sesión sin las otras formas.',
+      changed: 'Tu contraseña se ha cambiado.',
+      removed: 'Tu contraseña se ha quitado.',
+      current: 'Contraseña actual',
+      change: 'Cambiar contraseña',
+      removeHint:
+        'Con una llave de acceso o el servicio de inicio de sesión no necesitas contraseña.',
+      remove: 'Quitar contraseña',
+      removeTitle: '¿Quitar tu contraseña?',
+      removeExplained:
+        'Entonces solo inicias sesión con una llave de acceso o el servicio de inicio de sesión, y se cierra tu sesión en tus otros dispositivos. Puedes volver a poner una contraseña cuando quieras.',
+    },
+    passkeys: {
+      title: 'Llaves de acceso',
+      description:
+        'Inicia sesión con tu huella, tu cara o el PIN de tu dispositivo en lugar de la contraseña.',
+      none: 'Aún no tienes llaves de acceso.',
+      list: 'Tus llaves de acceso',
+      added: (when) => `Añadida ${when}`,
+      lastUsed: (when) => `último uso ${when}`,
+      removeNamed: (name) => `Quitar ${name}`,
+      unsupported: 'Este navegador no admite llaves de acceso.',
+      newName: 'Nombre de la nueva llave de acceso',
+      newNameHint:
+        'Te ayuda a distinguir tus llaves de acceso, por ejemplo por el dispositivo.',
+      add: 'Añadir una llave de acceso',
+      removeTitle: '¿Quitar esta llave de acceso?',
+      removeExplained: (name) =>
+        `«${name}» ya no sirve para iniciar sesión. La llave sigue en tu dispositivo hasta que la borres allí.`,
+      removeConfirm: 'Quitar llave de acceso',
+    },
+    oidc: {
+      description: (provider) =>
+        `Inicia sesión en Boardcraft a través de ${provider}.`,
+      disconnected: (provider) => `${provider} ya no está conectado.`,
+      connected: (provider) => `${provider} ya está conectado.`,
+      isConnected: 'Conectado a tu cuenta.',
+      isNotConnected: 'No conectado a tu cuenta.',
+      disconnect: 'Desconectar',
+      connect: 'Conectar',
+    },
+    appearance: {
+      title: 'Apariencia',
+      description: 'Cómo se ve Boardcraft en este navegador.',
+      scheme: 'Esquema de colores',
+      schemes: {
+        light: 'Claro',
+        dark: 'Oscuro',
+        system: 'Como el sistema',
+      },
+      schemeHint:
+        'Los tableros siguen siendo papel claro en ambos, para que lo que se dibuja en ellos se vea igual para todos.',
+      glass: 'Efecto cristal',
+      glassHint:
+        'Las superficies son translúcidas y dejan ver el tablero de dibujo.',
+      glassOverride:
+        'Tu sistema pide menos transparencia, así que el efecto cristal sigue desactivado.',
+    },
+    toolbar: {
+      title: 'Barra de herramientas',
+      description:
+        'Qué herramientas muestra la barra de herramientas de un tablero y en qué orden. Las demás quedan en el menú «Más herramientas» y conservan sus teclas. Se guarda con tu cuenta.',
+    },
+    about: {
+      title: 'Acerca de',
+      product: 'Producto',
+      productName: 'Boardcraft, una pizarra colaborativa en tiempo real',
+      differ: 'La aplicación web y el servidor tienen versiones distintas.',
+      commit: 'Commit',
+    },
+    deleteAccount: {
+      title: 'Eliminar cuenta',
+      description: 'Elimina tu cuenta y deja esta instancia para siempre.',
+      open: 'Eliminar cuenta…',
+      confirmTitle: '¿Eliminar tu cuenta?',
+      explained:
+        'Ya no podrás iniciar sesión y se te quitará de todos los tableros. Lo que pusiste en tableros de otras personas se queda allí. No se puede deshacer.',
+      looking: 'Revisando tus tableros…',
+      lastAdministrator:
+        'Eres el último administrador de esta instancia. Haz administrador a otra persona primero, para que la instancia conserve uno.',
+      handedOver: (count) =>
+        plural('es', count, {
+          one: '1 tablero que compartes con otras personas pasa a uno de sus miembros: un editor si lo hay, si no, un lector.',
+          other:
+            '# tableros que compartes con otras personas pasan a uno de sus miembros: un editor si lo hay, si no, un lector.',
+        }),
+      deleted: (count) =>
+        plural('es', count, {
+          one: '1 tablero que solo usas tú o que está en tu papelera se elimina para siempre.',
+          other:
+            '# tableros que solo usas tú o que están en tu papelera se eliminan para siempre.',
+        }),
+      noBoards: 'No tienes tableros propios.',
+      typeToConfirm: (email) => `Escribe ${email} para confirmar`,
+      confirm: 'Eliminar mi cuenta',
+    },
+  },
+  templates: {
+    intro:
+      'Tableros que las personas de esta instancia comparten para empezar.',
+    order: 'Orden',
+    orders: { best: 'Mejor valoradas', newest: 'Más recientes' },
+    search: 'Buscar plantillas',
+    loading: 'Cargando plantillas…',
+    none: 'Aún no hay plantillas',
+    noneExplained:
+      'Convierte un tablero tuyo en plantilla con «Publicar como plantilla» en su menú. Así cualquiera en esta instancia puede empezar un tablero con ella.',
+    noMatch: (query) => `Ninguna plantilla coincide con «${query}».`,
+    startTitle: 'Empezar un tablero con esta plantilla',
+    createBoard: 'Crear tablero',
+    editTitle: 'Editar plantilla',
+    removeTitle: (name) => `¿Quitar «${name}»?`,
+    removeConfirm: 'Quitar plantilla',
+    removeExplained:
+      'La plantilla desaparece para todos, junto con sus valoraciones. Los tableros empezados con ella se quedan como están.',
+    by: (author) => `De ${author}`,
+    authorUnknown: 'Autor desconocido',
+    use: 'Usar plantilla',
+    yourRating: (name) => `Tu valoración de ${name}`,
+    stars: (count) =>
+      plural('es', count, { one: '1 estrella', other: '# estrellas' }),
+    removeRating: 'Quitar valoración',
+    descriptionOptional: 'Descripción (opcional)',
+    show: (name) => `Ver ${name}`,
+    yours: 'Tu plantilla',
+    menu: (name) => `Menú de ${name}`,
+    editDetails: 'Editar detalles',
+    noRatings: 'Aún sin valoraciones',
+    ratings: (count) =>
+      plural('es', count, { one: '# valoración', other: '# valoraciones' }),
+  },
+  admin: {
+    registration: {
+      title: 'Registro',
+      description: 'Quién puede crear una cuenta en esta instancia.',
+      open: 'Registro abierto',
+      hint: 'Cualquiera que llegue a esta instancia puede registrarse. Mientras está desactivado, las cuentas nuevas solo surgen del primer inicio de sesión en un proveedor de inicio de sesión configurado.',
+    },
+    notes: {
+      title: 'Notas adhesivas',
+      description:
+        'El tamaño de las notas adhesivas nuevas en todos los tableros de esta instancia.',
+      size: 'Tamaño de las notas adhesivas nuevas',
+      hint: (min, max, step) =>
+        `El lado de una nota nueva en unidades del tablero, de ${min} a ${max} en pasos de ${step}, la cuadrícula del tablero. Se aplica a las notas nuevas la próxima vez que se abre un tablero; las notas que ya están mantienen su tamaño. Quien haya cambiado el tamaño de una nota obtiene ese tamaño para las notas nuevas en su dispositivo.`,
+    },
+    videos: {
+      title: 'Vídeos',
+      description: 'Vídeos de YouTube y Vimeo en los tableros.',
+      allow: 'Permitir vídeos',
+      hint: 'Los editores pueden poner vídeos de YouTube y Vimeo en los tableros. No se carga nada de allí hasta que alguien reproduce un vídeo. Mientras está desactivado, los vídeos solo muestran su imagen de vista previa.',
+    },
+    history: {
+      title: 'Historial de tableros',
+      description: 'La máquina del tiempo de cada tablero.',
+      keep: 'Guardar el historial de tableros',
+      hint: 'Los tableros guardan cada cambio durante 90 días, para que los miembros puedan reproducirlos y restaurar un estado anterior. Desactivarlo detiene la grabación y oculta el historial; no se borra nada.',
+    },
+    accounts: {
+      title: 'Cuentas',
+      description: 'Todas las personas con una cuenta en esta instancia.',
+      find: 'Buscar cuentas',
+      search: 'Buscar',
+      searchPlaceholder: 'Nombre o correo electrónico',
+      show: 'Mostrar',
+      sortBy: 'Ordenar por',
+      count: (count) =>
+        plural('es', count, { one: '1 cuenta', other: '# cuentas' }),
+      countOf: (shown, all) => `${shown} de ${all} cuentas`,
+      administrator: 'Administrador',
+      disabled: 'Desactivada',
+      none: 'Ninguno',
+      never: 'Nunca',
+      signIn: 'Inicio de sesión',
+      emailConfirmed: 'Correo confirmado',
+      boards: 'Tableros',
+      created: 'Creada',
+      lastSignIn: 'Último inicio de sesión',
+      sessions: 'Sesiones',
+      actions: 'Acciones',
+      moreActions: (name) => `Más acciones para ${name}`,
+      removeAdmin: 'Quitar el rol de administrador',
+      makeAdmin: 'Hacer administrador',
+      enable: 'Activar cuenta',
+      disable: 'Desactivar cuenta',
+      signOut: 'Cerrar sesión en todas partes',
+      edit: 'Editar cuenta…',
+      passkeys: (count) =>
+        plural('es', count, {
+          one: '1 llave de acceso',
+          other: '# llaves de acceso',
+        }),
+      provider: 'Proveedor de inicio de sesión',
+    },
+    filters: {
+      all: 'Todas las cuentas',
+      admins: 'Administradores',
+      disabled: 'Desactivadas',
+      unconfirmed: 'Correo sin confirmar',
+      'never-signed-in': 'Nunca han iniciado sesión',
+      'signed-in-now': 'Con sesión iniciada ahora',
+      password: 'Inicio de sesión con contraseña',
+      passkey: 'Inicio de sesión con llave de acceso',
+      oidc: 'Inicio de sesión único',
+    },
+    orders: {
+      name: 'Nombre',
+      'last-sign-in': 'Último inicio de sesión, recientes primero',
+      created: 'Creación, recientes primero',
+      boards: 'Tableros, más primero',
+    },
+    delete: {
+      title: (name) => `¿Eliminar la cuenta de ${name}?`,
+      explained: (name, email) =>
+        `${name} (${email}) ya no podrá iniciar sesión y se quitará de todos los tableros. No se puede deshacer.`,
+      owns: (count) =>
+        plural('es', count, {
+          one: 'Esta cuenta es propietaria de 1 tablero. ¿Qué pasa con él?',
+          other:
+            'Esta cuenta es propietaria de # tableros. ¿Qué pasa con ellos?',
+        }),
+      takeOver: 'Quedarme con los tableros',
+      takeOverHint:
+        'Pasas a ser su propietario. Los demás miembros siguen trabajando en ellos.',
+      deleteBoards: 'Eliminar los tableros',
+      deleteBoardsHint: 'Se eliminan para siempre, para todos sus miembros.',
+    },
+    reset: {
+      title: 'Enlace para restablecer la contraseña',
+      titleFor: (name) => `Enlace para restablecer la contraseña de ${name}`,
+      button: 'Enlace de restablecimiento',
+      explained:
+        'Quien abra el enlace puede poner una contraseña nueva a esta cuenta. Funciona una vez y durante 24 horas. La contraseña actual sigue siendo válida hasta entonces.',
+      generate: 'Generar enlace',
+      passOn: (name, until) =>
+        `Pasa este enlace a ${name}. Es válido hasta ${until} y no se vuelve a mostrar.`,
+    },
+    edit: {
+      title: (name) => `Editar la cuenta de ${name}`,
+      description:
+        'Los cambios se aplican al momento. La persona no recibe ningún correo.',
+      confirmed: 'Correo electrónico confirmado',
+      confirmedHint:
+        'Actívalo solo si sabes que la dirección pertenece a la persona.',
+      ways: 'Formas de iniciar sesión',
+      hasPassword: 'Tiene contraseña.',
+      hasNoPassword: 'No tiene contraseña.',
+      lastWay:
+        'La última forma de iniciar sesión no se puede quitar; envía antes un enlace para restablecer la contraseña.',
+      loadingPasskeys: 'Cargando llaves de acceso…',
+      noPasskeys: 'No hay llaves de acceso.',
+      removePasskey: (name) => `Quitar la llave de acceso ${name}`,
+      oidc: 'Inicia sesión con inicio de sesión único.',
+    },
+    log: {
+      title: 'Registro de actividad',
+      description:
+        'Lo que los administradores hicieron en esta instancia, lo más reciente primero.',
+      empty: 'Nada todavía.',
+      entries: 'Entradas del registro',
+      refresh: 'Actualizar',
+      older: 'Mostrar anteriores',
+      anAccount: 'una cuenta',
+      disabled: (target) => `desactivó ${target}`,
+      enabled: (target) => `activó ${target}`,
+      madeAdmin: (target) => `hizo administrador a ${target}`,
+      removedAdmin: (target) => `quitó el rol de administrador a ${target}`,
+      signedOut: (target) => `cerró la sesión de ${target} en todas partes`,
+      renamed: (target, name) => `cambió el nombre de ${target} a ${name}`,
+      changedEmail: (target, email) =>
+        `cambió el correo de ${target} a ${email}`,
+      confirmedEmail: (target) => `confirmó el correo de ${target}`,
+      edited: (target) => `editó ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `quitó la llave de acceso «${passkey}» de ${target}`,
+      aPasskeyRemoved: (target) => `quitó una llave de acceso de ${target}`,
+      oidcDisconnected: (target) =>
+        `desconectó el inicio de sesión único de ${target}`,
+      resetLink: (target) =>
+        `creó un enlace para restablecer la contraseña de ${target}`,
+      deleted: (target) => `eliminó ${target}`,
+      deletedTookOver: (target, boards) =>
+        `eliminó ${target} y se quedó con ${plural('es', boards, { one: '1 tablero', other: '# tableros' })}`,
+      deletedWithBoards: (target, boards) =>
+        `eliminó ${target} y ${plural('es', boards, { one: '1 tablero', other: '# tableros' })}`,
+      registration: (open) =>
+        open ? 'abrió el registro' : 'cerró el registro',
+      videos: (on) => (on ? 'permitió los vídeos' : 'desactivó los vídeos'),
+      history: (on) =>
+        on
+          ? 'activó el historial de tableros'
+          : 'desactivó el historial de tableros',
+      noteSize: (size) =>
+        `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
+      changed: (key) => `cambió ${key}`,
+    },
+  },
+  trash: {
+    intro:
+      'Los tableros que eliminaste se quedan aquí 30 días y después se eliminan para siempre.',
+    empty: 'La papelera está vacía.',
+    list: 'Tableros eliminados',
+    dates: (deleted, purge) =>
+      `Eliminado ${deleted} · se eliminará para siempre el ${purge}`,
+    restoreNamed: (name) => `Restaurar ${name}`,
+    restore: 'Restaurar',
+    deleteNamed: (name) => `Eliminar ${name} para siempre`,
+    delete: 'Eliminar para siempre',
+    deleteTitle: (name) => `¿Eliminar «${name}» para siempre?`,
+    deleteExplained:
+      'El tablero y todo lo que contiene desaparecen para todos sus miembros. No se puede deshacer.',
+  },
+  boards: {
+    menu: {
+      rename: 'Cambiar nombre',
+      duplicate: 'Duplicar',
+      move: 'Mover a carpeta',
+      settings: 'Ajustes',
+      publish: 'Publicar como plantilla',
+      updateTemplate: 'Actualizar plantilla',
+      delete: 'Eliminar',
+      leave: 'Salir del tablero',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('es', folders, { one: '1 carpeta, ', other: '# carpetas, ' })
+          : '') +
+        plural('es', boards, { one: '1 tablero', other: '# tableros' }),
+      sharedBy: (name) => `Compartida por ${name}`,
+      sharedWith: (count) =>
+        plural('es', count, {
+          one: 'Compartida con 1 persona',
+          other: 'Compartida con # personas',
+        }),
+      menu: (name) => `Menú de la carpeta ${name}`,
+      leave: 'Salir de la carpeta',
+      share: 'Compartir…',
+    },
+    settings: {
+      title: 'Ajustes del tablero',
+      people: 'Personas con acceso',
+      you: '(tú)',
+      throughFolder: (role, folder) =>
+        `${role}, a través de la carpeta ${folder}`,
+      makeOwner: 'Hacer propietario',
+      makeOwnerNamed: (name) => `Hacer propietario a ${name}`,
+      transferQuestion: (name) => `¿Hacer propietario a ${name}?`,
+      transferExplained: (name, board) =>
+        `¿Hacer a ${name} propietario de «${board}»? ${name} podrá hacerlo todo, incluso eliminar el tablero. Tú pasas a ser editor y ya no puedes gestionar quién tiene acceso.`,
+      roleOf: (name) => `Rol de ${name}`,
+      removeNamed: (name) => `Quitar a ${name}`,
+      addPerson: 'Añadir una persona',
+      addPlaceholder: (letters) =>
+        `Correo electrónico, o ${letters}+ letras de un nombre`,
+      matching: 'Personas que coinciden',
+      alreadyMember: 'Ya es miembro',
+      newRole: 'Rol del nuevo miembro',
+      add: 'Añadir',
+      invites: {
+        title: 'Enlaces de invitación',
+        explained:
+          'Quien abre un enlace inicia sesión y puede unirse al tablero con el rol del enlace. Revocar un enlace impide que se una nadie más; quien ya se unió se queda hasta que lo quites.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Enlace para editores' : 'Enlace para lectores',
+        created: (date) => `Creado ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Enlace de invitación para editores'
+            : 'Enlace de invitación para lectores',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Revocar el enlace para editores'
+            : 'Revocar el enlace para lectores',
+        create: (role) =>
+          role === 'editor'
+            ? 'Crear enlace para editores'
+            : 'Crear enlace para lectores',
+      },
+      history: {
+        title: 'Historial',
+        on: 'Este tablero guarda un historial de sus cambios durante 90 días.',
+        off: 'El propietario desactivó el historial de este tablero.',
+        keep: 'Guardar historial',
+        hint: 'Los miembros pueden reproducir los cambios de los últimos 90 días y restaurar un estado anterior. Desactivado, no se graba nada y el historial se oculta, pero no se borra.',
+      },
+      details: {
+        title: 'Detalles',
+        created: 'Creado',
+        lastWorked: 'Última edición',
+        lastOpened: 'Última apertura',
+        notOpened: 'Aún no se ha abierto',
+        atBy: (at, name) => `${at} por ${name}`,
+      },
+      deleteExplained:
+        'El tablero va a tu papelera y desaparece para todos sus miembros. Puedes restaurarlo desde allí durante 30 días.',
+      leaveExplained:
+        'El tablero desaparece de tu vista general. Necesitas una nueva invitación para volver.',
+      toTrash: 'Mover a la papelera',
+      leave: 'Salir',
+      deleteBoard: 'Eliminar tablero',
+    },
+    share: {
+      title: (name) => `Compartir «${name}»`,
+      explained:
+        'Las personas que añadas aquí pasan a ser miembros de cada tablero tuyo en esta carpeta y en las carpetas que contiene, también de los tableros que pongas después. Los tableros que saques de la carpeta dejan de estar compartidos con ellas.',
+    },
+    edited: (date) => `Editado ${date}`,
+    name: 'Nombre',
+    move: {
+      title: (name) => `Mover «${name}»`,
+      description:
+        'Las carpetas son tu propio orden. Los demás miembros no ven dónde guardas un tablero.',
+      folder: 'Carpeta',
+      noFolder: 'Sin carpeta',
+      noFolders:
+        'Aún no tienes carpetas. Crea una con «Nueva carpeta» en la vista general.',
+      submit: 'Mover',
+    },
+  },
+  overview: {
+    titles: {
+      all: 'Todos los tableros',
+      recent: 'Recientes',
+      shared: 'Compartidos conmigo',
+    },
+    empty: {
+      all: 'Aún no hay tableros aquí.',
+      folder: 'Esta carpeta está vacía.',
+      recent: 'Aún no has abierto ningún tablero.',
+      shared: 'Nadie ha compartido todavía un tablero contigo.',
+    },
+    folderNotFound: 'Carpeta no encontrada',
+    backToAll: 'Volver a todos los tableros',
+    path: 'Ruta',
+    search: 'Buscar tableros',
+    importBoard: 'Importar tablero',
+    newFolder: 'Nueva carpeta',
+    newBoard: 'Nuevo tablero',
+    loading: 'Cargando tableros…',
+    imported: (name, skipped) =>
+      `«${name}» se importó. ${plural('es', skipped, {
+        one: '1 elemento se dejó',
+        other: '# elementos se dejaron',
+      })} fuera porque esta versión de Boardcraft no los conoce.`,
+    openBoard: 'Abrir el tablero',
+    folders: 'Carpetas',
+    boards: 'Tableros',
+    noMatch: (query) => `Ningún tablero coincide con «${query}».`,
+    noneTitle: 'Aún no hay tableros',
+    noneExplained:
+      'Un tablero es un lienzo compartido para notas, formas y flechas. Crea el primero o pide a alguien un enlace de invitación.',
+    createBoard: 'Crear un tablero',
+    untitled: 'Tablero sin título',
+    fromTemplate: 'Empezar con una plantilla',
+    createFolder: 'Crear carpeta',
+    renameBoard: 'Cambiar el nombre del tablero',
+    publishExplained:
+      'Cualquiera en esta instancia puede empezar un tablero con la plantilla. Muestra el tablero tal como está ahora; los cambios posteriores solo llegan cuando la actualizas.',
+    publish: 'Publicar',
+    updateTitle: (name) => `¿Actualizar la plantilla de «${name}»?`,
+    updateExplained:
+      'La plantilla mostrará el tablero tal como está ahora. Su nombre, descripción y valoraciones se mantienen. Los tableros ya empezados con ella no cambian.',
+    deleteTitle: (name) => `¿Eliminar «${name}»?`,
+    leaveTitle: (name) => `¿Salir de «${name}»?`,
+    renameFolder: 'Cambiar el nombre de la carpeta',
+    leaveFolderTitle: (name) => `¿Salir de la carpeta «${name}»?`,
+    leaveFolderExplained:
+      'La carpeta y los tableros que tienes a través de ella desaparecen de tu vista general. Los tableros a los que te añadieron directamente se quedan.',
+    deleteFolderTitle: (name) => `¿Eliminar la carpeta «${name}»?`,
+    deleteFolder: 'Eliminar carpeta',
+    deleteFolderExplained: (target) =>
+      `Los tableros y carpetas que contiene se conservan y pasan a «${target}».`,
+  },
+}

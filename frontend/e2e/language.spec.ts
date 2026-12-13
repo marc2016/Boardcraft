@@ -1,0 +1,88 @@
+import { ada, expect, test } from './fixtures'
+
+/** Answers the session with Ada, who chose a language. */
+async function adaSpeaks(
+  page: import('@playwright/test').Page,
+  language: string,
+) {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        account: { ...ada, admin: false, language },
+        registrationOpen: true,
+        oidc: null,
+        emailDelivery: false,
+        videos: true,
+      },
+      headers: { 'Set-Cookie': 'XSRF-TOKEN=e2e-token; Path=/; SameSite=Lax' },
+    }),
+  )
+}
+
+test.describe('language', () => {
+  test('the language kept with the account is shown, and the page says so', async ({
+    page,
+  }) => {
+    await adaSpeaks(page, 'de')
+
+    await page.goto('/settings')
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Einstellungen' }),
+    ).toBeVisible()
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Hauptnavigation' })
+        .getByRole('link', { name: 'Alle Boards' }),
+    ).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
+  })
+
+  test('the overview, trash and templates speak the chosen language too', async ({
+    page,
+  }) => {
+    await adaSpeaks(page, 'de')
+
+    await page.goto('/')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Alle Boards' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Neues Board' }),
+    ).toBeVisible()
+
+    await page.goto('/trash')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Papierkorb' }),
+    ).toBeVisible()
+
+    await page.goto('/templates')
+    await expect(
+      page.getByRole('searchbox', { name: 'Vorlagen durchsuchen' }),
+    ).toBeVisible()
+  })
+
+  test.describe('without a choice', () => {
+    test.use({ account: 'none', locale: 'fr-FR' })
+
+    test("the browser's language decides", async ({ page }) => {
+      await page.goto('/sign-in')
+
+      await expect(
+        page.getByRole('heading', { name: 'Se connecter' }),
+      ).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('lang', 'fr')
+    })
+  })
+
+  test.describe('in a language Boardcraft does not have', () => {
+    test.use({ account: 'none', locale: 'ja-JP' })
+
+    test('English is shown', async ({ page }) => {
+      await page.goto('/sign-in')
+
+      await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+    })
+  })
+})

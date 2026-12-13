@@ -2,7 +2,9 @@ package app.boardcraft.api;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +38,7 @@ import app.boardcraft.boards.Board;
 import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.BoardMembers;
 import app.boardcraft.boards.Boards;
+import app.boardcraft.boards.FolderShares;
 import app.boardcraft.boards.Folders;
 import app.boardcraft.boards.InviteLinks;
 import app.boardcraft.boards.Role;
@@ -86,9 +89,13 @@ class BoardController {
 
     private final BoardHistory history;
 
+    private final FolderShares shares;
+
     BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links,
-            BoardPreviews previews, InstanceSettings instanceSettings, BoardFiles files, BoardHistory history) {
+            BoardPreviews previews, InstanceSettings instanceSettings, BoardFiles files, BoardHistory history,
+            FolderShares shares) {
         this.history = history;
+        this.shares = shares;
         this.instanceSettings = instanceSettings;
         this.files = files;
         this.access = access;
@@ -101,8 +108,12 @@ class BoardController {
 
     @GetMapping
     Overview overview(@AuthenticationPrincipal AccountPrincipal principal) {
-        return new Overview(this.access.overview(principal.id()).stream().map(BoardView::of).toList(),
-                this.folders.of(principal.id()).stream().map(FolderView::of).toList());
+        Map<UUID, Integer> sharedWith = this.shares.counts(principal.id());
+        List<FolderView> folders = new ArrayList<>();
+        this.folders.of(principal.id())
+            .forEach((folder) -> folders.add(FolderView.of(folder, sharedWith.getOrDefault(folder.id(), 0))));
+        this.shares.sharedWith(principal.id()).forEach((folder) -> folders.add(FolderView.of(folder)));
+        return new Overview(this.access.overview(principal.id()).stream().map(BoardView::of).toList(), folders);
     }
 
     @PostMapping

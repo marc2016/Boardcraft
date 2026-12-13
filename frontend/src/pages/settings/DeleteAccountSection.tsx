@@ -14,33 +14,32 @@ import {
 import { deleteOwnAccount, fetchOwnDeletion, type OwnDeletion } from '@/lib/api'
 import { describeError } from '@/lib/errors'
 import { useAction } from '@/lib/useAction'
+import { useT } from '@/i18n/LanguageContext'
 
 import { SettingsSection } from './SettingsSection'
 
 /** The last section of the settings: leaving Boardcraft for good. */
 export function DeleteAccountSection() {
   const [open, setOpen] = useState(false)
+  const t = useT()
   return (
     <SettingsSection
-      title="Delete account"
-      description="Delete your account and leave this instance for good."
+      title={t.settings.deleteAccount.title}
+      description={t.settings.deleteAccount.description}
     >
       <Button variant="destructive" onClick={() => setOpen(true)}>
-        Delete account…
+        {t.settings.deleteAccount.open}
       </Button>
       {open && <DeleteOwnAccountDialog onClose={() => setOpen(false)} />}
     </SettingsSection>
   )
 }
 
-function boards(count: number) {
-  return count === 1 ? '1 board' : `${count} boards`
-}
-
 /** Says what happens to the own boards and asks for the email address before deleting. */
 function DeleteOwnAccountDialog({ onClose }: { onClose: () => void }) {
   const account = useAccount()
   const { accountGone } = useAuth()
+  const t = useT()
   const { pending, error, run } = useAction()
   const [preview, setPreview] = useState<OwnDeletion | null>(null)
   const [previewError, setPreviewError] = useState<string | null>(null)
@@ -70,22 +69,19 @@ function DeleteOwnAccountDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog open onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
-        <DialogTitle>Delete your account?</DialogTitle>
+        <DialogTitle>{t.settings.deleteAccount.confirmTitle}</DialogTitle>
         <DialogDescription>
-          You can no longer sign in, and you are removed from every board. What
-          you put on other people&apos;s boards stays there. This cannot be
-          undone.
+          {t.settings.deleteAccount.explained}
         </DialogDescription>
         {previewError && <Alert variant="destructive">{previewError}</Alert>}
         {preview === null && previewError === null && (
           <p role="status" className="text-sm text-muted-foreground">
-            Looking at your boards…
+            {t.settings.deleteAccount.looking}
           </p>
         )}
         {preview?.lastAdministrator && (
           <Alert variant="destructive">
-            You are the last administrator of this instance. Make someone else
-            an administrator first, so that the instance keeps one.
+            {t.settings.deleteAccount.lastAdministrator}
           </Alert>
         )}
         {preview !== null && !preview.lastAdministrator && (
@@ -93,25 +89,19 @@ function DeleteOwnAccountDialog({ onClose }: { onClose: () => void }) {
             <ul id={outcome} className="grid list-disc gap-1 pl-5 text-sm">
               {preview.handedOver > 0 && (
                 <li>
-                  {boards(preview.handedOver)} you own with other people{' '}
-                  {preview.handedOver === 1 ? 'goes' : 'go'} to one of their
-                  members: an editor if there is one, otherwise a viewer.
+                  {t.settings.deleteAccount.handedOver(preview.handedOver)}
                 </li>
               )}
               {preview.deleted > 0 && (
-                <li>
-                  {boards(preview.deleted)} that only you use or that{' '}
-                  {preview.deleted === 1 ? 'is' : 'are'} in your trash{' '}
-                  {preview.deleted === 1 ? 'is' : 'are'} deleted for good.
-                </li>
+                <li>{t.settings.deleteAccount.deleted(preview.deleted)}</li>
               )}
               {preview.handedOver === 0 && preview.deleted === 0 && (
-                <li>You own no boards.</li>
+                <li>{t.settings.deleteAccount.noBoards}</li>
               )}
             </ul>
             {error && <Alert variant="destructive">{error}</Alert>}
             <Field
-              label={`Type ${account.email} to confirm`}
+              label={t.settings.deleteAccount.typeToConfirm(account.email)}
               name="confirm-email"
               type="email"
               autoComplete="off"
@@ -122,7 +112,7 @@ function DeleteOwnAccountDialog({ onClose }: { onClose: () => void }) {
             <div className="flex justify-end gap-2">
               <DialogClose asChild>
                 <Button type="button" variant="ghost">
-                  Cancel
+                  {t.common.cancel}
                 </Button>
               </DialogClose>
               <Button
@@ -130,7 +120,7 @@ function DeleteOwnAccountDialog({ onClose }: { onClose: () => void }) {
                 variant="destructive"
                 disabled={pending || !matches}
               >
-                Delete my account
+                {t.settings.deleteAccount.confirm}
               </Button>
             </div>
           </form>
@@ -138,7 +128,7 @@ function DeleteOwnAccountDialog({ onClose }: { onClose: () => void }) {
         {preview?.lastAdministrator && (
           <div className="flex justify-end">
             <DialogClose asChild>
-              <Button variant="ghost">Close</Button>
+              <Button variant="ghost">{t.common.close}</Button>
             </DialogClose>
           </div>
         )}

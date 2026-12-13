@@ -51,17 +51,20 @@ import { AdminLogSection } from './AdminLogSection'
 import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
+import type { Messages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 
 /** For administrators. Everybody else sees the same page as for an unknown address. */
 export default function AdminPage() {
   const account = useAccount()
+  const t = useT()
 
   if (!account.admin) {
     return <NotFoundPage />
   }
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight">Administration</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{t.nav.admin}</h1>
       <RegistrationSection />
       <StickyNotesSection />
       <VideosSection />
@@ -74,6 +77,7 @@ export default function AdminPage() {
 
 function RegistrationSection() {
   const { refresh, registrationOpen } = useAuth()
+  const t = useT()
   const { pending, error, setError, run } = useAction()
   // What this browser learned when it started, until the server has answered.
   const [open, setOpen] = useState(registrationOpen)
@@ -101,23 +105,21 @@ function RegistrationSection() {
 
   return (
     <SettingsSection
-      title="Registration"
-      description="Who can create an account on this instance."
+      title={t.admin.registration.title}
+      description={t.admin.registration.description}
     >
       <div className="grid gap-3">
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="flex items-start justify-between gap-6">
           <div className="grid gap-1">
             <label htmlFor="registration-open" className="text-sm font-medium">
-              Open registration
+              {t.admin.registration.open}
             </label>
             <p
               id="registration-open-description"
               className="text-sm text-muted-foreground"
             >
-              Anyone who reaches this instance can register. While it is off,
-              new accounts only come from the first sign-in at a configured
-              sign-in provider.
+              {t.admin.registration.hint}
             </p>
           </div>
           <Switch
@@ -134,6 +136,7 @@ function RegistrationSection() {
 }
 
 function StickyNotesSection() {
+  const t = useT()
   const { pending, error, setError, run } = useAction()
   const [stored, setStored] = useState<number | null>(null)
   const [size, setSize] = useState(String(DEFAULT_NOTE_SIZE))
@@ -178,24 +181,20 @@ function StickyNotesSection() {
 
   return (
     <SettingsSection
-      title="Sticky notes"
-      description="How big new sticky notes are on every board of this instance."
+      title={t.admin.notes.title}
+      description={t.admin.notes.description}
     >
       <form className="grid gap-3" onSubmit={save}>
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="grid gap-1">
           <label htmlFor="note-size" className="text-sm font-medium">
-            Size of new sticky notes
+            {t.admin.notes.size}
           </label>
           <p
             id="note-size-description"
             className="text-sm text-muted-foreground"
           >
-            The side of a new note in board units, from {min} to {max} in steps
-            of {step}, the grid of the board. It applies to new notes the next
-            time a board is opened; notes already on a board keep their size. A
-            person who resized a note gets that size for new notes on their
-            device instead.
+            {t.admin.notes.hint(min, max, step)}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -220,11 +219,11 @@ function StickyNotesSection() {
             type="submit"
             disabled={!valid || stored === null || pending || value === stored}
           >
-            Save
+            {t.common.save}
           </Button>
           {saved && value === stored && (
             <span role="status" className="text-sm text-muted-foreground">
-              Saved
+              {t.common.saved}
             </span>
           )}
         </div>
@@ -235,6 +234,7 @@ function StickyNotesSection() {
 
 function VideosSection() {
   const { refresh, videos } = useAuth()
+  const t = useT()
   const { pending, error, setError, run } = useAction()
   const [enabled, setEnabled] = useState(videos !== false)
 
@@ -261,23 +261,21 @@ function VideosSection() {
 
   return (
     <SettingsSection
-      title="Videos"
-      description="Videos from YouTube and Vimeo on boards."
+      title={t.admin.videos.title}
+      description={t.admin.videos.description}
     >
       <div className="grid gap-3">
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="flex items-start justify-between gap-6">
           <div className="grid gap-1">
             <label htmlFor="videos-enabled" className="text-sm font-medium">
-              Allow videos
+              {t.admin.videos.allow}
             </label>
             <p
               id="videos-enabled-description"
               className="text-sm text-muted-foreground"
             >
-              Editors can put videos from YouTube and Vimeo on boards. Nothing
-              is loaded from there until somebody plays a video. While it is
-              off, videos on boards show only their preview picture.
+              {t.admin.videos.hint}
             </p>
           </div>
           <Switch
@@ -294,6 +292,7 @@ function VideosSection() {
 }
 
 function BoardHistorySection() {
+  const t = useT()
   const { pending, error, setError, run } = useAction()
   const [on, setOn] = useState(true)
 
@@ -318,23 +317,21 @@ function BoardHistorySection() {
 
   return (
     <SettingsSection
-      title="Board history"
-      description="The time machine of every board."
+      title={t.admin.history.title}
+      description={t.admin.history.description}
     >
       <div className="grid gap-3">
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="flex items-start justify-between gap-6">
           <div className="grid gap-1">
             <label htmlFor="board-history" className="text-sm font-medium">
-              Keep board history
+              {t.admin.history.keep}
             </label>
             <p
               id="board-history-description"
               className="text-sm text-muted-foreground"
             >
-              Boards keep every change for 90 days, so that members can play
-              them back and restore an earlier state. Switching it off stops
-              recording and hides the history; nothing is deleted.
+              {t.admin.history.hint}
             </p>
           </div>
           <Switch
@@ -353,6 +350,7 @@ function BoardHistorySection() {
 function AccountsSection() {
   const { oidc } = useAuth()
   const own = useAccount()
+  const t = useT()
   const [accounts, setAccounts] = useState<AccountRow[] | null>(null)
   const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
@@ -404,10 +402,10 @@ function AccountsSection() {
         <Button
           variant="outline"
           size="sm"
-          aria-label={`Password reset link for ${row.name}`}
+          aria-label={t.admin.reset.titleFor(row.name)}
           onClick={() => setResetFor(row)}
         >
-          Reset link
+          {t.admin.reset.button}
         </Button>
         {row.id !== own.id && (
           <AccountActions
@@ -428,14 +426,14 @@ function AccountsSection() {
 
   return (
     <SettingsSection
-      title="Accounts"
-      description="Everyone who has an account on this instance."
+      title={t.admin.accounts.title}
+      description={t.admin.accounts.description}
     >
       {error && <Alert variant="destructive">{error}</Alert>}
       {accounts !== null && (
         <div
           role="search"
-          aria-label="Find accounts"
+          aria-label={t.admin.accounts.find}
           className="flex flex-wrap items-end gap-3"
         >
           <div className="grid min-w-48 flex-1 gap-1.5">
@@ -443,12 +441,12 @@ function AccountsSection() {
               htmlFor={`${searchId}-query`}
               className="text-sm font-medium"
             >
-              Search
+              {t.admin.accounts.search}
             </label>
             <Input
               id={`${searchId}-query`}
               type="search"
-              placeholder="Name or email address"
+              placeholder={t.admin.accounts.searchPlaceholder}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -458,7 +456,7 @@ function AccountsSection() {
               htmlFor={`${searchId}-filter`}
               className="text-sm font-medium"
             >
-              Show
+              {t.admin.accounts.show}
             </label>
             <Select
               id={`${searchId}-filter`}
@@ -468,8 +466,8 @@ function AccountsSection() {
               }
             >
               {ACCOUNT_FILTERS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.name}
+                <option key={option} value={option}>
+                  {t.admin.filters[option]}
                 </option>
               ))}
             </Select>
@@ -479,7 +477,7 @@ function AccountsSection() {
               htmlFor={`${searchId}-order`}
               className="text-sm font-medium"
             >
-              Sort by
+              {t.admin.accounts.sortBy}
             </label>
             <Select
               id={`${searchId}-order`}
@@ -487,8 +485,8 @@ function AccountsSection() {
               onChange={(event) => setOrder(event.target.value as AccountOrder)}
             >
               {ACCOUNT_ORDERS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.name}
+                <option key={option} value={option}>
+                  {t.admin.orders[option]}
                 </option>
               ))}
             </Select>
@@ -498,13 +496,16 @@ function AccountsSection() {
       {shown !== null && (
         <p role="status" className="text-sm text-muted-foreground">
           {shown.length === accounts!.length
-            ? `${accounts!.length} ${accounts!.length === 1 ? 'account' : 'accounts'}`
-            : `${shown.length} of ${accounts!.length} accounts`}
+            ? t.admin.accounts.count(accounts!.length)
+            : t.admin.accounts.countOf(shown.length, accounts!.length)}
         </p>
       )}
       <div ref={container}>
         {shown !== null && narrow && (
-          <ul aria-label="Accounts" className="flex flex-col gap-3">
+          <ul
+            aria-label={t.admin.accounts.title}
+            className="flex flex-col gap-3"
+          >
             {shown.map((row) => (
               <li
                 key={row.id}
@@ -513,28 +514,45 @@ function AccountsSection() {
               >
                 <div className="flex flex-wrap items-center gap-x-2">
                   <span className="font-medium">{row.name}</span>
-                  {row.admin && <Badge>Administrator</Badge>}
-                  {row.disabled && <Badge muted>Disabled</Badge>}
+                  {row.admin && <Badge>{t.admin.accounts.administrator}</Badge>}
+                  {row.disabled && (
+                    <Badge muted>{t.admin.accounts.disabled}</Badge>
+                  )}
                 </div>
                 <span className="block break-all text-muted-foreground">
                   {row.email}
                 </span>
                 <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5">
-                  <dt className="text-muted-foreground">Sign-in</dt>
-                  <dd>{signInWays(row, oidc?.name).join(', ') || 'None'}</dd>
-                  <dt className="text-muted-foreground">Email confirmed</dt>
-                  <dd>{row.emailConfirmed ? 'Yes' : 'No'}</dd>
-                  <dt className="text-muted-foreground">Boards</dt>
+                  <dt className="text-muted-foreground">
+                    {t.admin.accounts.signIn}
+                  </dt>
+                  <dd>
+                    {signInWays(t, row, oidc?.name).join(', ') ||
+                      t.admin.accounts.none}
+                  </dd>
+                  <dt className="text-muted-foreground">
+                    {t.admin.accounts.emailConfirmed}
+                  </dt>
+                  <dd>{row.emailConfirmed ? t.common.yes : t.common.no}</dd>
+                  <dt className="text-muted-foreground">
+                    {t.admin.accounts.boards}
+                  </dt>
                   <dd>{row.ownedBoards}</dd>
-                  <dt className="text-muted-foreground">Created</dt>
+                  <dt className="text-muted-foreground">
+                    {t.admin.accounts.created}
+                  </dt>
                   <dd>{formatDate(row.createdAt)}</dd>
-                  <dt className="text-muted-foreground">Last sign-in</dt>
+                  <dt className="text-muted-foreground">
+                    {t.admin.accounts.lastSignIn}
+                  </dt>
                   <dd>
                     {row.lastSignInAt
                       ? formatDateTime(row.lastSignInAt)
-                      : 'Never'}
+                      : t.admin.accounts.never}
                   </dd>
-                  <dt className="text-muted-foreground">Sessions</dt>
+                  <dt className="text-muted-foreground">
+                    {t.admin.accounts.sessions}
+                  </dt>
                   <dd>{row.sessions ?? 0}</dd>
                 </dl>
                 <div className="mt-3 flex items-center gap-1">
@@ -549,15 +567,15 @@ function AccountsSection() {
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
               <thead>
                 <tr className="text-xs text-muted-foreground [&>th]:border-b [&>th]:px-2 [&>th]:py-2 [&>th]:font-medium">
-                  <th scope="col">Name</th>
-                  <th scope="col">Sign-in</th>
-                  <th scope="col">Email confirmed</th>
-                  <th scope="col">Boards</th>
-                  <th scope="col">Created</th>
-                  <th scope="col">Last sign-in</th>
-                  <th scope="col">Sessions</th>
+                  <th scope="col">{t.auth.name}</th>
+                  <th scope="col">{t.admin.accounts.signIn}</th>
+                  <th scope="col">{t.admin.accounts.emailConfirmed}</th>
+                  <th scope="col">{t.admin.accounts.boards}</th>
+                  <th scope="col">{t.admin.accounts.created}</th>
+                  <th scope="col">{t.admin.accounts.lastSignIn}</th>
+                  <th scope="col">{t.admin.accounts.sessions}</th>
                   <th scope="col">
-                    <span className="sr-only">Actions</span>
+                    <span className="sr-only">{t.admin.accounts.actions}</span>
                   </th>
                 </tr>
               </thead>
@@ -570,15 +588,22 @@ function AccountsSection() {
                     <th scope="row" className="min-w-48 font-normal">
                       <span className="flex flex-wrap items-center gap-x-2">
                         <span className="font-medium">{row.name}</span>
-                        {row.admin && <Badge>Administrator</Badge>}
-                        {row.disabled && <Badge muted>Disabled</Badge>}
+                        {row.admin && (
+                          <Badge>{t.admin.accounts.administrator}</Badge>
+                        )}
+                        {row.disabled && (
+                          <Badge muted>{t.admin.accounts.disabled}</Badge>
+                        )}
                       </span>
                       <span className="block break-all text-muted-foreground">
                         {row.email}
                       </span>
                     </th>
-                    <td>{signInWays(row, oidc?.name).join(', ') || 'None'}</td>
-                    <td>{row.emailConfirmed ? 'Yes' : 'No'}</td>
+                    <td>
+                      {signInWays(t, row, oidc?.name).join(', ') ||
+                        t.admin.accounts.none}
+                    </td>
+                    <td>{row.emailConfirmed ? t.common.yes : t.common.no}</td>
                     <td>{row.ownedBoards}</td>
                     <td className="whitespace-nowrap">
                       {formatDate(row.createdAt)}
@@ -586,7 +611,7 @@ function AccountsSection() {
                     <td className="whitespace-nowrap">
                       {row.lastSignInAt
                         ? formatDateTime(row.lastSignInAt)
-                        : 'Never'}
+                        : t.admin.accounts.never}
                     </td>
                     <td>{row.sessions ?? 0}</td>
                     <td className="text-right whitespace-nowrap">
@@ -650,6 +675,7 @@ function AccountActions({
   onEdit: () => void
   onDelete: () => void
 }) {
+  const t = useT()
   return (
     // Not modal: an entry opens a dialog, which takes over the page itself.
     <DropdownMenu modal={false}>
@@ -659,31 +685,35 @@ function AccountActions({
           size="icon"
           className="ml-1 size-8 align-middle"
           disabled={disabled}
-          aria-label={`More actions for ${row.name}`}
+          aria-label={t.admin.accounts.moreActions(row.name)}
         >
           <Icon path={mdiDotsHorizontal} className="size-5" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem onSelect={onAdmin}>
-          {row.admin ? 'Remove administrator role' : 'Make administrator'}
+          {row.admin
+            ? t.admin.accounts.removeAdmin
+            : t.admin.accounts.makeAdmin}
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onDisabled}>
-          {row.disabled ? 'Enable account' : 'Disable account'}
+          {row.disabled ? t.admin.accounts.enable : t.admin.accounts.disable}
         </DropdownMenuItem>
         <DropdownMenuItem
           onSelect={onSignOut}
           disabled={(row.sessions ?? 0) === 0}
         >
-          Sign out everywhere
+          {t.admin.accounts.signOut}
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onEdit}>Edit account…</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onEdit}>
+          {t.admin.accounts.edit}
+        </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={onDelete}
           className="text-destructive data-[highlighted]:text-destructive"
         >
-          Delete account…
+          {t.settings.deleteAccount.open}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -704,11 +734,10 @@ function DeleteAccountDialog({
   onClose: () => void
 }) {
   const { pending, error, run } = useAction()
+  const t = useT()
   const [boards, setBoards] = useState<OwnedBoardsChoice>('transfer')
   const name = useId()
   const owns = account.ownedBoards > 0
-  const count =
-    account.ownedBoards === 1 ? '1 board' : `${account.ownedBoards} boards`
 
   function confirm() {
     void run(async () => {
@@ -721,42 +750,40 @@ function DeleteAccountDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <DialogTitle>Delete the account of {account.name}?</DialogTitle>
+        <DialogTitle>{t.admin.delete.title(account.name)}</DialogTitle>
         <DialogDescription>
-          {account.name} ({account.email}) can no longer sign in and is removed
-          from every board. This cannot be undone.
+          {t.admin.delete.explained(account.name, account.email)}
         </DialogDescription>
         {owns && (
           <fieldset className="grid gap-3">
             <legend className="mb-3 text-sm font-medium">
-              This account owns {count}. What happens to{' '}
-              {account.ownedBoards === 1 ? 'it' : 'them'}?
+              {t.admin.delete.owns(account.ownedBoards)}
             </legend>
             <BoardsChoice
               name={name}
               value="transfer"
               chosen={boards}
               onChoose={setBoards}
-              label="Take over the boards"
-              description="You become their owner. The other members keep working on them."
+              label={t.admin.delete.takeOver}
+              description={t.admin.delete.takeOverHint}
             />
             <BoardsChoice
               name={name}
               value="delete"
               chosen={boards}
               onChoose={setBoards}
-              label="Delete the boards"
-              description="They are deleted for good, for all their members."
+              label={t.admin.delete.deleteBoards}
+              description={t.admin.delete.deleteBoardsHint}
             />
           </fieldset>
         )}
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
-            <Button variant="ghost">Cancel</Button>
+            <Button variant="ghost">{t.common.cancel}</Button>
           </DialogClose>
           <Button variant="destructive" disabled={pending} onClick={confirm}>
-            Delete account
+            {t.settings.deleteAccount.title}
           </Button>
         </div>
       </DialogContent>
@@ -804,16 +831,20 @@ function BoardsChoice({
   )
 }
 
-function signInWays(row: AccountRow, providerName?: string): string[] {
+function signInWays(
+  t: Messages,
+  row: AccountRow,
+  providerName?: string,
+): string[] {
   const ways: string[] = []
   if (row.hasPassword) {
-    ways.push('Password')
+    ways.push(t.auth.password)
   }
   if (row.passkeys > 0) {
-    ways.push(row.passkeys === 1 ? '1 passkey' : `${row.passkeys} passkeys`)
+    ways.push(t.admin.accounts.passkeys(row.passkeys))
   }
   if (row.oidcConnected) {
-    ways.push(providerName ?? 'Sign-in provider')
+    ways.push(providerName ?? t.admin.accounts.provider)
   }
   return ways
 }
@@ -830,6 +861,7 @@ function ResetLinkDialog({
   onClose: () => void
 }) {
   const { pending, error, setError, run } = useAction()
+  const t = useT()
   const [link, setLink] = useState<ResetLink | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -842,7 +874,7 @@ function ResetLinkDialog({
   function copy(url: string) {
     navigator.clipboard.writeText(url).then(
       () => setCopied(true),
-      () => setError('Copying did not work. Select the link and copy it.'),
+      () => setError(t.common.copyFailed),
     )
   }
 
@@ -860,38 +892,36 @@ function ResetLinkDialog({
     >
       {account && (
         <DialogContent>
-          <DialogTitle>Password reset link for {account.name}</DialogTitle>
+          <DialogTitle>{t.admin.reset.titleFor(account.name)}</DialogTitle>
           {error && <Alert variant="destructive">{error}</Alert>}
           {link === null ? (
             <>
-              <DialogDescription>
-                Whoever opens the link can set a new password for this account.
-                It works once and for 24 hours. The current password stays valid
-                until then.
-              </DialogDescription>
+              <DialogDescription>{t.admin.reset.explained}</DialogDescription>
               <div className="flex justify-end">
                 <Button disabled={pending} onClick={() => generate(account)}>
-                  Generate link
+                  {t.admin.reset.generate}
                 </Button>
               </div>
             </>
           ) : (
             <>
               <DialogDescription>
-                Pass this link on to {account.name}. It is valid until{' '}
-                {formatDateTime(link.expiresAt)} and is not shown again.
+                {t.admin.reset.passOn(
+                  account.name,
+                  formatDateTime(link.expiresAt),
+                )}
               </DialogDescription>
               <div className="flex gap-2">
                 <Input
                   readOnly
-                  aria-label="Password reset link"
+                  aria-label={t.admin.reset.title}
                   value={link.url}
                   onFocus={(event) => event.target.select()}
                   className="font-mono text-xs"
                 />
                 <Button variant="outline" onClick={() => copy(link.url)}>
                   <Icon path={copied ? mdiCheck : mdiContentCopy} />
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t.common.copied : t.common.copy}
                 </Button>
               </div>
             </>

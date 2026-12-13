@@ -1,0 +1,759 @@
+import type { Messages } from './en'
+import { plural } from './plural'
+
+/*
+ * Polski, na „ty”.
+ * Terminy: board → tablica, sticky note → karteczka, element → element,
+ * folder → folder, template → szablon, member → członek, guest → gość,
+ * toolbar → pasek narzędzi, owner/editor/viewer → właściciel/edytor/widz,
+ * passkey → klucz dostępu, sign in → zalogować się.
+ */
+export const messages: Messages = {
+  nav: {
+    allBoards: 'Wszystkie tablice',
+    recent: 'Ostatnie',
+    shared: 'Udostępnione mi',
+    trash: 'Kosz',
+    templates: 'Szablony',
+    settings: 'Ustawienia',
+    admin: 'Administracja',
+  },
+  shell: {
+    accountMenu: (name) => `${name}, konto`,
+    signOut: 'Wyloguj się',
+    mainNavigation: 'Nawigacja główna',
+    navigation: 'Nawigacja',
+    openNavigation: 'Otwórz nawigację',
+    closeNavigation: 'Zamknij nawigację',
+  },
+  versions: {
+    webApp: 'Aplikacja webowa',
+    server: 'Serwer',
+    differ: 'wersje się różnią',
+    version: 'Wersja',
+  },
+  common: {
+    save: 'Zapisz',
+    saved: 'Zapisano',
+    yes: 'Tak',
+    no: 'Nie',
+    cancel: 'Anuluj',
+    close: 'Zamknij',
+    remove: 'Usuń',
+    loading: 'Wczytywanie…',
+    tryAgain: 'Spróbuj ponownie',
+    copy: 'Kopiuj',
+    copied: 'Skopiowano',
+    copyFailed: 'Kopiowanie nie zadziałało. Zaznacz link i skopiuj go.',
+  },
+  auth: {
+    signIn: 'Zaloguj się',
+    register: 'Zarejestruj się',
+    email: 'Adres e-mail',
+    password: 'Hasło',
+    name: 'Imię i nazwisko',
+    nameHint: 'Widoczne dla osób, z którymi pracujesz.',
+    passwordHint: 'Co najmniej 10 znaków.',
+    accountDeleted: 'Twoje konto zostało usunięte.',
+    confirmationSentAgain:
+      'Jeśli ten adres czeka na potwierdzenie, wysłaliśmy nowy link.',
+    sendLinkAgain: 'Wyślij link ponownie',
+    forgotPasswordLink: 'Nie pamiętasz hasła?',
+    or: 'lub',
+    signInWithPasskey: 'Zaloguj się kluczem dostępu',
+    signInWith: (provider) => `Zaloguj się przez ${provider}`,
+    noAccountYet: 'Nie masz jeszcze konta?',
+    haveAccount: 'Masz już konto?',
+    backToSignIn: 'Wróć do logowania',
+    confirmYourEmail: 'Potwierdź swój adres e-mail',
+    linkSentTo: [
+      'Wysłaliśmy link na adres ',
+      '. Otwórz go, aby dokończyć rejestrację.',
+    ],
+    passkeyCancelled: 'Nie utworzono konta. Spróbuj ponownie albo użyj hasła.',
+    createAccount: 'Utwórz konto',
+    createAccountWithPasskey: 'Utwórz konto z kluczem dostępu',
+    usePasskeyInstead: 'Użyj zamiast tego klucza dostępu',
+    usePasswordInstead: 'Użyj zamiast tego hasła',
+    passkeyExplained:
+      'Logujesz się odciskiem palca, twarzą lub kodem PIN urządzenia. Hasło nie jest potrzebne.',
+    forgotPassword: 'Nie pamiętasz hasła',
+    noEmailDelivery:
+      'Ta instancja nie wysyła e-maili. Poproś administratora tej instancji o link do ustawienia nowego hasła.',
+    resetLinkSent:
+      'Jeśli istnieje konto z tym adresem, wysłaliśmy link do ustawienia nowego hasła. Jest ważny przez godzinę.',
+    forgotPasswordExplained:
+      'Wpisz adres e-mail swojego konta. Wyślemy ci link do ustawienia nowego hasła.',
+    sendLink: 'Wyślij link',
+    setNewPassword: 'Ustaw nowe hasło',
+    askForNewLink: 'Poproś o nowy link',
+    passwordChanged: 'Twoje hasło zostało zmienione. Zaloguj się nowym.',
+    newPassword: 'Nowe hasło',
+    setPassword: 'Ustaw hasło',
+    confirmation: 'Potwierdzenie adresu e-mail',
+    confirming: 'Potwierdzanie…',
+    confirmed: 'Twój adres e-mail jest potwierdzony.',
+    goToBoardcraft: 'Przejdź do Boardcraft',
+    signInFaster: 'Następnym razem zaloguj się szybciej',
+    signInFasterExplained:
+      'Z kluczem dostępu logujesz się odciskiem palca, twarzą lub kodem PIN urządzenia zamiast hasłem. Możesz to też zrobić później w ustawieniach.',
+    setUpPasskey: 'Skonfiguruj klucz dostępu',
+    notNow: 'Nie teraz',
+  },
+  passkeyName: {
+    iPhone: 'iPhone lub iPad',
+    android: 'urządzenie z Androidem',
+    windows: 'komputer z Windows',
+    linux: 'komputer z Linuksem',
+    on: (system) => `Klucz dostępu na: ${system}`,
+    passkey: 'Klucz dostępu',
+  },
+  notFound: {
+    title: 'Nie znaleziono strony',
+    text: 'Pod tym adresem nic jeszcze nie ma.',
+    back: 'Wróć do wszystkich tablic',
+  },
+  update: {
+    available: 'Dostępna jest nowa wersja Boardcraft.',
+    availableOffline:
+      'Dostępna jest nowa wersja Boardcraft. Twoje zmiany nie są jeszcze zapisane; strona przeładuje się, gdy wróci połączenie.',
+    reload: {
+      idle: 'Przeładuj teraz',
+      saving: 'Zapisywanie…',
+      offline: 'Czekam na połączenie…',
+    },
+    close: 'Zamknij informację o aktualizacji',
+  },
+  errors: {
+    unreachable: 'Serwer jest nieosiągalny. Spróbuj za chwilę.',
+    serverNotReachable: 'Serwer jest nieosiągalny',
+    fallback: 'Coś poszło nie tak. Spróbuj ponownie.',
+    tooManyAttempts: (minutes) =>
+      plural('pl', minutes, {
+        one: 'Zbyt wiele prób. Spróbuj ponownie za # minutę.',
+        few: 'Zbyt wiele prób. Spróbuj ponownie za # minuty.',
+        many: 'Zbyt wiele prób. Spróbuj ponownie za # minut.',
+        other: 'Zbyt wiele prób. Spróbuj ponownie za # minuty.',
+      }),
+    invalidLinkLong:
+      'Ten link jest już nieważny. Link działa raz i przez ograniczony czas.',
+    codes: {
+      invalid_credentials: 'Adres e-mail lub hasło są nieprawidłowe.',
+      email_in_use: 'Konto z tym adresem e-mail już istnieje.',
+      invalid_email: 'Wpisz prawidłowy adres e-mail.',
+      password_too_short: 'Hasło musi mieć co najmniej 10 znaków.',
+      registration_closed: 'Rejestracja na tej instancji jest zamknięta.',
+      email_unconfirmed:
+        'Najpierw potwierdź adres e-mail: otwórz link, który ci wysłaliśmy.',
+      invalid_link: 'Ten link jest już nieważny.',
+      wrong_password: 'Obecne hasło jest nieprawidłowe.',
+      last_sign_in_method:
+        'To jedyny sposób logowania do twojego konta. Najpierw dodaj inny.',
+      oidc_unavailable: 'Usługa logowania jest teraz niedostępna.',
+      oidc_failed:
+        'Logowanie przez dostawcę nie powiodło się. Spróbuj ponownie.',
+      oidc_no_email:
+        'Dostawca nie podał adresu e-mail, a Boardcraft go potrzebuje.',
+      oidc_account_exists:
+        'Konto z tym adresem e-mail już istnieje. Zaloguj się na nie i połącz dostawcę w ustawieniach.',
+      no_such_account:
+        'Nie ma konta z tym adresem e-mail. Wyślij zamiast tego link z zaproszeniem.',
+      already_member: 'Ta osoba jest już członkiem tablicy.',
+      invitation_invalid: 'Ten link z zaproszeniem jest już nieważny.',
+      forbidden: 'Twoja rola na to nie pozwala.',
+      account_disabled:
+        'To konto jest wyłączone. Zwróć się do administratora tej instancji.',
+      own_account: 'Nie można tego zrobić z własnym kontem.',
+      confirmation_mismatch:
+        'Wpisz adres e-mail swojego konta, aby potwierdzić.',
+      last_administrator:
+        'Jesteś ostatnim administratorem. Najpierw nadaj komuś innemu uprawnienia administratora.',
+      no_such_member: 'Ta osoba nie jest już członkiem tablicy.',
+      invalid_description: 'Opis może mieć najwyżej 500 znaków.',
+      template_exists:
+        'Ta tablica jest już szablonem. Zamiast tego zaktualizuj szablon.',
+      source_gone:
+        'Tablica, z której pochodzi ten szablon, już nie istnieje lub nie należy do ciebie.',
+      own_template: 'Nie możesz ocenić własnego szablonu.',
+      template_gone: 'Ten szablon już nie istnieje.',
+      oidc_connected_elsewhere:
+        'To konto u dostawcy jest już połączone z innym kontem Boardcraft.',
+      image_too_large: 'Obraz jest większy niż 10 MB.',
+      unsupported_image:
+        'Na tablicę można dodać tylko obrazy PNG, JPEG, GIF, WebP i SVG.',
+      images_unavailable: 'Ta instancja nie ma miejsca na obrazy.',
+      image_not_stored: 'Nie udało się zapisać obrazu. Spróbuj później.',
+      not_a_video: 'Można pokazywać tylko filmy z YouTube i Vimeo.',
+      video_unavailable: 'Ten film nie jest publiczny.',
+      videos_off: 'Filmy są wyłączone na tej instancji.',
+      invalid_language: 'Ten język nie jest dostępny.',
+    },
+  },
+  roles: {
+    owner: 'Właściciel',
+    editor: 'Edytor',
+    viewer: 'Widz',
+  },
+  join: {
+    loading: 'Wczytywanie zaproszenia…',
+    invalid: 'Ten link z zaproszeniem jest już nieważny',
+    invalidExplained:
+      'Został wycofany albo tablica już nie istnieje. Poproś właściciela tablicy o nowy link.',
+    goToBoards: 'Przejdź do swoich tablic',
+    alreadyMember: 'Jesteś już członkiem tablicy',
+    openBoard: 'Otwórz tablicę',
+    invites: (owner) => `${owner} zaprasza cię do tablicy`,
+    upgrade: (current, offered) => {
+      const is = { owner: 'właścicielem', editor: 'edytorem', viewer: 'widzem' }
+      return `Jesteś ${is[current]} tej tablicy. Ten link czyni cię ${is[offered]}.`
+    },
+    asRole: {
+      editor: 'Jako edytor możesz edytować tablicę.',
+      viewer: 'Jako widz możesz oglądać tablicę.',
+    },
+    join: 'Dołącz do tablicy',
+  },
+  settings: {
+    language: {
+      title: 'Język',
+      description:
+        'Język Boardcraft i e-maili, które do ciebie wysyła. Zapisywany z twoim kontem.',
+      browser: 'Jak w przeglądarce',
+    },
+    profile: {
+      title: 'Profil',
+      description:
+        'Twoje zdjęcie i imię tak, jak widzą je inni, oraz adres, którym się logujesz.',
+      changePicture: 'Zmień zdjęcie',
+      choosePicture: 'Wybierz zdjęcie',
+      removePicture: 'Usuń zdjęcie',
+      pictureHint:
+        'Pokazywane zamiast twoich inicjałów, na przykład na tablicach, na których jesteś.',
+      nameSaved: 'Twoje imię zostało zapisane.',
+      saveName: 'Zapisz imię',
+      emailChanged: 'Twój adres e-mail został zmieniony.',
+      emailLinkSent: [
+        'Wysłaliśmy link na adres ',
+        '. Twój adres zmieni się, gdy go otworzysz.',
+      ],
+      passwordNeeded: 'Potrzebne do zmiany adresu e-mail.',
+      changeEmail: 'Zmień adres e-mail',
+    },
+    picture: {
+      title: 'Zdjęcie profilowe',
+      explained:
+        'Przeciągnij zdjęcie lub użyj strzałek, aby wybrać, co widać; powiększaj suwakiem, kółkiem lub + i −. Inni widzą je w kółku.',
+      notAnImage:
+        'Tego pliku nie można pokazać jako obrazu. Wybierz obraz PNG, JPEG, GIF lub WebP.',
+      section: 'Fragment zdjęcia',
+      zoom: 'Powiększenie',
+      save: 'Zapisz zdjęcie',
+      cannotCrop: 'Ta przeglądarka nie potrafi przyciąć zdjęcia.',
+      notSaved: 'Nie udało się zapisać zdjęcia. Spróbuj ponownie.',
+    },
+    password: {
+      title: 'Hasło',
+      descriptionWith:
+        'Zmiana hasła wylogowuje cię na pozostałych urządzeniach.',
+      descriptionWithout:
+        'Twoje konto nie ma jeszcze hasła. Z hasłem możesz logować się także bez innych sposobów.',
+      changed: 'Twoje hasło zostało zmienione.',
+      removed: 'Twoje hasło zostało usunięte.',
+      current: 'Obecne hasło',
+      change: 'Zmień hasło',
+      removeHint:
+        'Z kluczem dostępu lub usługą logowania nie potrzebujesz hasła.',
+      remove: 'Usuń hasło',
+      removeTitle: 'Usunąć twoje hasło?',
+      removeExplained:
+        'Będziesz wtedy logować się tylko kluczem dostępu lub przez usługę logowania i zostaniesz wylogowany na pozostałych urządzeniach. Hasło możesz ustawić ponownie w każdej chwili.',
+    },
+    passkeys: {
+      title: 'Klucze dostępu',
+      description:
+        'Loguj się odciskiem palca, twarzą lub kodem PIN urządzenia zamiast hasłem.',
+      none: 'Nie masz jeszcze kluczy dostępu.',
+      list: 'Twoje klucze dostępu',
+      added: (when) => `Dodano ${when}`,
+      lastUsed: (when) => `ostatnio użyto ${when}`,
+      removeNamed: (name) => `Usuń ${name}`,
+      unsupported: 'Ta przeglądarka nie obsługuje kluczy dostępu.',
+      newName: 'Nazwa nowego klucza dostępu',
+      newNameHint: 'Pomaga odróżnić klucze dostępu, na przykład po urządzeniu.',
+      add: 'Dodaj klucz dostępu',
+      removeTitle: 'Usunąć ten klucz dostępu?',
+      removeExplained: (name) =>
+        `„${name}” nie posłuży już do logowania. Klucz zostaje na urządzeniu, dopóki go tam nie usuniesz.`,
+      removeConfirm: 'Usuń klucz dostępu',
+    },
+    oidc: {
+      description: (provider) => `Loguj się do Boardcraft przez ${provider}.`,
+      disconnected: (provider) => `${provider} nie jest już połączony.`,
+      connected: (provider) => `${provider} jest teraz połączony.`,
+      isConnected: 'Połączono z twoim kontem.',
+      isNotConnected: 'Nie połączono z twoim kontem.',
+      disconnect: 'Odłącz',
+      connect: 'Połącz',
+    },
+    appearance: {
+      title: 'Wygląd',
+      description: 'Jak Boardcraft wygląda w tej przeglądarce.',
+      scheme: 'Schemat kolorów',
+      schemes: {
+        light: 'Jasny',
+        dark: 'Ciemny',
+        system: 'Jak w systemie',
+      },
+      schemeHint:
+        'Tablice zostają jasnym papierem w obu, aby to, co na nich narysowano, wyglądało tak samo dla wszystkich.',
+      glass: 'Efekt szkła',
+      glassHint:
+        'Powierzchnie są półprzezroczyste i prześwituje przez nie deska kreślarska.',
+      glassOverride:
+        'Twój system prosi o mniejszą przezroczystość, więc efekt szkła pozostaje wyłączony.',
+    },
+    toolbar: {
+      title: 'Pasek narzędzi',
+      description:
+        'Które narzędzia pokazuje pasek narzędzi tablicy i w jakiej kolejności. Pozostałe zostają w menu „Więcej narzędzi” i zachowują swoje klawisze. Zapisywane z twoim kontem.',
+    },
+    about: {
+      title: 'Informacje',
+      product: 'Produkt',
+      productName: 'Boardcraft, wspólna tablica w czasie rzeczywistym',
+      differ: 'Aplikacja webowa i serwer działają w różnych wersjach.',
+      commit: 'Commit',
+    },
+    deleteAccount: {
+      title: 'Usuń konto',
+      description: 'Usuń swoje konto i opuść tę instancję na dobre.',
+      open: 'Usuń konto…',
+      confirmTitle: 'Usunąć twoje konto?',
+      explained:
+        'Nie będziesz mógł się już zalogować i zostaniesz usunięty z każdej tablicy. To, co dodałeś na tablicach innych, tam zostaje. Tego nie można cofnąć.',
+      looking: 'Sprawdzanie twoich tablic…',
+      lastAdministrator:
+        'Jesteś ostatnim administratorem tej instancji. Najpierw nadaj komuś uprawnienia administratora, aby instancja jakiegoś miała.',
+      handedOver: (count) =>
+        plural('pl', count, {
+          one: '1 tablica, którą dzielisz z innymi, przechodzi na jednego z jej członków: edytora, jeśli jest, w przeciwnym razie widza.',
+          few: '# tablice, które dzielisz z innymi, przechodzą na jednego z ich członków: edytora, jeśli jest, w przeciwnym razie widza.',
+          many: '# tablic, które dzielisz z innymi, przechodzi na jednego z ich członków: edytora, jeśli jest, w przeciwnym razie widza.',
+          other:
+            '# tablicy, które dzielisz z innymi, przechodzą na jednego z ich członków: edytora, jeśli jest, w przeciwnym razie widza.',
+        }),
+      deleted: (count) =>
+        plural('pl', count, {
+          one: '1 tablica, której używasz tylko ty lub która jest w koszu, zostaje usunięta na zawsze.',
+          few: '# tablice, których używasz tylko ty lub które są w koszu, zostają usunięte na zawsze.',
+          many: '# tablic, których używasz tylko ty lub które są w koszu, zostaje usuniętych na zawsze.',
+          other:
+            '# tablicy, których używasz tylko ty lub które są w koszu, zostają usunięte na zawsze.',
+        }),
+      noBoards: 'Nie masz własnych tablic.',
+      typeToConfirm: (email) => `Wpisz ${email}, aby potwierdzić`,
+      confirm: 'Usuń moje konto',
+    },
+  },
+  templates: {
+    intro: 'Tablice, które osoby na tej instancji udostępniają na start.',
+    order: 'Kolejność',
+    orders: { best: 'Najlepiej oceniane', newest: 'Najnowsze' },
+    search: 'Szukaj szablonów',
+    loading: 'Ładowanie szablonów…',
+    none: 'Jeszcze nie ma szablonów',
+    noneExplained:
+      'Zrób szablon z tablicy, której jesteś właścicielem, przez „Opublikuj jako szablon” w jej menu. Wtedy każdy na tej instancji może zacząć z niego tablicę.',
+    noMatch: (query) => `Żaden szablon nie pasuje do „${query}”.`,
+    startTitle: 'Zacznij tablicę z tego szablonu',
+    createBoard: 'Utwórz tablicę',
+    editTitle: 'Edytuj szablon',
+    removeTitle: (name) => `Usunąć „${name}”?`,
+    removeConfirm: 'Usuń szablon',
+    removeExplained:
+      'Szablon znika dla wszystkich razem z ocenami. Tablice zaczęte z niego zostają bez zmian.',
+    by: (author) => `Autor: ${author}`,
+    authorUnknown: 'Autor nieznany',
+    use: 'Użyj szablonu',
+    yourRating: (name) => `Twoja ocena: ${name}`,
+    stars: (count) =>
+      plural('pl', count, {
+        one: '1 gwiazdka',
+        few: '# gwiazdki',
+        many: '# gwiazdek',
+        other: '# gwiazdki',
+      }),
+    removeRating: 'Usuń ocenę',
+    descriptionOptional: 'Opis (opcjonalnie)',
+    show: (name) => `Pokaż ${name}`,
+    yours: 'Twój szablon',
+    menu: (name) => `Menu: ${name}`,
+    editDetails: 'Edytuj szczegóły',
+    noRatings: 'Jeszcze bez ocen',
+    ratings: (count) =>
+      plural('pl', count, {
+        one: '# ocena',
+        few: '# oceny',
+        many: '# ocen',
+        other: '# oceny',
+      }),
+  },
+  admin: {
+    registration: {
+      title: 'Rejestracja',
+      description: 'Kto może założyć konto na tej instancji.',
+      open: 'Otwarta rejestracja',
+      hint: 'Każdy, kto dotrze do tej instancji, może się zarejestrować. Gdy jest wyłączona, nowe konta powstają tylko przy pierwszym logowaniu przez skonfigurowaną usługę logowania.',
+    },
+    notes: {
+      title: 'Karteczki',
+      description:
+        'Jak duże są nowe karteczki na wszystkich tablicach tej instancji.',
+      size: 'Rozmiar nowych karteczek',
+      hint: (min, max, step) =>
+        `Bok nowej karteczki w jednostkach tablicy, od ${min} do ${max} co ${step}, zgodnie z siatką tablicy. Dotyczy nowych karteczek od następnego otwarcia tablicy; karteczki już na tablicy zachowują swój rozmiar. Kto zmienił rozmiar karteczki, dostaje zamiast tego ten rozmiar dla nowych karteczek na swoim urządzeniu.`,
+    },
+    videos: {
+      title: 'Filmy',
+      description: 'Filmy z YouTube i Vimeo na tablicach.',
+      allow: 'Zezwalaj na filmy',
+      hint: 'Edytorzy mogą umieszczać na tablicach filmy z YouTube i Vimeo. Nic stamtąd się nie ładuje, dopóki ktoś nie odtworzy filmu. Gdy jest wyłączone, filmy pokazują tylko obrazek podglądu.',
+    },
+    history: {
+      title: 'Historia tablic',
+      description: 'Wehikuł czasu każdej tablicy.',
+      keep: 'Zachowuj historię tablic',
+      hint: 'Tablice zachowują każdą zmianę przez 90 dni, aby członkowie mogli je odtworzyć i przywrócić wcześniejszy stan. Wyłączenie zatrzymuje nagrywanie i ukrywa historię; nic nie jest usuwane.',
+    },
+    accounts: {
+      title: 'Konta',
+      description: 'Wszyscy, którzy mają konto na tej instancji.',
+      find: 'Znajdź konta',
+      search: 'Szukaj',
+      searchPlaceholder: 'Nazwa lub adres e-mail',
+      show: 'Pokaż',
+      sortBy: 'Sortuj według',
+      count: (count) =>
+        plural('pl', count, {
+          one: '1 konto',
+          few: '# konta',
+          many: '# kont',
+          other: '# konta',
+        }),
+      countOf: (shown, all) => `${shown} z ${all} kont`,
+      administrator: 'Administrator',
+      disabled: 'Wyłączone',
+      none: 'Brak',
+      never: 'Nigdy',
+      signIn: 'Logowanie',
+      emailConfirmed: 'E-mail potwierdzony',
+      boards: 'Tablice',
+      created: 'Utworzono',
+      lastSignIn: 'Ostatnie logowanie',
+      sessions: 'Sesje',
+      actions: 'Akcje',
+      moreActions: (name) => `Więcej akcji: ${name}`,
+      removeAdmin: 'Odbierz rolę administratora',
+      makeAdmin: 'Nadaj rolę administratora',
+      enable: 'Włącz konto',
+      disable: 'Wyłącz konto',
+      signOut: 'Wyloguj wszędzie',
+      edit: 'Edytuj konto…',
+      passkeys: (count) =>
+        plural('pl', count, {
+          one: '1 klucz dostępu',
+          few: '# klucze dostępu',
+          many: '# kluczy dostępu',
+          other: '# klucza dostępu',
+        }),
+      provider: 'Usługa logowania',
+    },
+    filters: {
+      all: 'Wszystkie konta',
+      admins: 'Administratorzy',
+      disabled: 'Wyłączone',
+      unconfirmed: 'E-mail niepotwierdzony',
+      'never-signed-in': 'Nigdy niezalogowani',
+      'signed-in-now': 'Teraz zalogowani',
+      password: 'Logowanie hasłem',
+      passkey: 'Logowanie kluczem dostępu',
+      oidc: 'Logowanie jednokrotne (SSO)',
+    },
+    orders: {
+      name: 'Nazwa',
+      'last-sign-in': 'Ostatnie logowanie, najnowsze najpierw',
+      created: 'Utworzenie, najnowsze najpierw',
+      boards: 'Tablice, najwięcej najpierw',
+    },
+    delete: {
+      title: (name) => `Usunąć konto ${name}?`,
+      explained: (name, email) =>
+        `Osoba ${name} (${email}) nie będzie mogła się już zalogować i zostanie usunięta ze wszystkich tablic. Tego nie da się cofnąć.`,
+      owns: (count) =>
+        plural('pl', count, {
+          one: 'To konto jest właścicielem 1 tablicy. Co z nią zrobić?',
+          few: 'To konto jest właścicielem # tablic. Co z nimi zrobić?',
+          many: 'To konto jest właścicielem # tablic. Co z nimi zrobić?',
+          other: 'To konto jest właścicielem # tablicy. Co z nimi zrobić?',
+        }),
+      takeOver: 'Przejmij tablice',
+      takeOverHint:
+        'Zostajesz ich właścicielem. Pozostali członkowie dalej nad nimi pracują.',
+      deleteBoards: 'Usuń tablice',
+      deleteBoardsHint: 'Zostaną usunięte na zawsze, dla wszystkich członków.',
+    },
+    reset: {
+      title: 'Link do zresetowania hasła',
+      titleFor: (name) => `Link do zresetowania hasła: ${name}`,
+      button: 'Link do resetu',
+      explained:
+        'Kto otworzy link, może ustawić nowe hasło dla tego konta. Działa raz i przez 24 godziny. Obecne hasło pozostaje do tego czasu ważne.',
+      generate: 'Wygeneruj link',
+      passOn: (name, until) =>
+        `Przekaż ten link: ${name}. Jest ważny do ${until} i nie zostanie pokazany ponownie.`,
+    },
+    edit: {
+      title: (name) => `Edytuj konto: ${name}`,
+      description: 'Zmiany działają od razu. Osoba nie dostaje o tym e-maila.',
+      confirmed: 'Adres e-mail potwierdzony',
+      confirmedHint:
+        'Włącz to tylko, jeśli wiesz, że adres należy do tej osoby.',
+      ways: 'Sposoby logowania',
+      hasPassword: 'Ma hasło.',
+      hasNoPassword: 'Nie ma hasła.',
+      lastWay:
+        'Ostatniego sposobu logowania nie można usunąć; najpierw wyślij link do zresetowania hasła.',
+      loadingPasskeys: 'Ładowanie kluczy dostępu…',
+      noPasskeys: 'Brak kluczy dostępu.',
+      removePasskey: (name) => `Usuń klucz dostępu ${name}`,
+      oidc: 'Loguje się przez logowanie jednokrotne (SSO).',
+    },
+    log: {
+      title: 'Dziennik',
+      description:
+        'Co administratorzy zrobili na tej instancji, od najnowszych.',
+      empty: 'Jeszcze nic.',
+      entries: 'Wpisy dziennika',
+      refresh: 'Odśwież',
+      older: 'Pokaż starsze',
+      anAccount: 'konto',
+      disabled: (target) => `wyłączył(a): ${target}`,
+      enabled: (target) => `włączył(a): ${target}`,
+      madeAdmin: (target) => `nadał(a) rolę administratora: ${target}`,
+      removedAdmin: (target) => `odebrał(a) rolę administratora: ${target}`,
+      signedOut: (target) => `wylogował(a) wszędzie: ${target}`,
+      renamed: (target, name) => `zmienił(a) nazwę ${target} na ${name}`,
+      changedEmail: (target, email) =>
+        `zmienił(a) adres e-mail ${target} na ${email}`,
+      confirmedEmail: (target) => `potwierdził(a) adres e-mail: ${target}`,
+      edited: (target) => `edytował(a): ${target}`,
+      passkeyRemoved: (target, passkey) =>
+        `usunął(-ęła) klucz dostępu „${passkey}”: ${target}`,
+      aPasskeyRemoved: (target) => `usunął(-ęła) klucz dostępu: ${target}`,
+      oidcDisconnected: (target) =>
+        `odłączył(a) logowanie jednokrotne: ${target}`,
+      resetLink: (target) =>
+        `utworzył(a) link do zresetowania hasła: ${target}`,
+      deleted: (target) => `usunął(-ęła): ${target}`,
+      deletedTookOver: (target, boards) =>
+        `usunął(-ęła) ${target} i przejął(-ęła) ${plural('pl', boards, { one: '1 tablicę', few: '# tablice', many: '# tablic', other: '# tablicy' })}`,
+      deletedWithBoards: (target, boards) =>
+        `usunął(-ęła) ${target} i ${plural('pl', boards, { one: '1 tablicę', few: '# tablice', many: '# tablic', other: '# tablicy' })}`,
+      registration: (open) =>
+        open ? 'otworzył(a) rejestrację' : 'zamknął(-ęła) rejestrację',
+      videos: (on) => (on ? 'zezwolił(a) na filmy' : 'wyłączył(a) filmy'),
+      history: (on) =>
+        on ? 'włączył(a) historię tablic' : 'wyłączył(a) historię tablic',
+      noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
+      changed: (key) => `zmienił(a): ${key}`,
+    },
+  },
+  trash: {
+    intro: 'Usunięte tablice zostają tu 30 dni, a potem są usuwane na zawsze.',
+    empty: 'Kosz jest pusty.',
+    list: 'Usunięte tablice',
+    dates: (deleted, purge) =>
+      `Usunięto ${deleted} · zostanie usunięta na zawsze ${purge}`,
+    restoreNamed: (name) => `Przywróć ${name}`,
+    restore: 'Przywróć',
+    deleteNamed: (name) => `Usuń ${name} na zawsze`,
+    delete: 'Usuń na zawsze',
+    deleteTitle: (name) => `Usunąć „${name}” na zawsze?`,
+    deleteExplained:
+      'Tablica i wszystko na niej znika dla wszystkich członków. Tego nie da się cofnąć.',
+  },
+  boards: {
+    menu: {
+      rename: 'Zmień nazwę',
+      duplicate: 'Duplikuj',
+      move: 'Przenieś do folderu',
+      settings: 'Ustawienia',
+      publish: 'Opublikuj jako szablon',
+      updateTemplate: 'Zaktualizuj szablon',
+      delete: 'Usuń',
+      leave: 'Opuść tablicę',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('pl', folders, {
+              one: '1 folder, ',
+              few: '# foldery, ',
+              many: '# folderów, ',
+              other: '# folderu, ',
+            })
+          : '') +
+        plural('pl', boards, {
+          one: '1 tablica',
+          few: '# tablice',
+          many: '# tablic',
+          other: '# tablicy',
+        }),
+      sharedBy: (name) => `Udostępnia: ${name}`,
+      sharedWith: (count) =>
+        plural('pl', count, {
+          one: 'Udostępniono 1 osobie',
+          few: 'Udostępniono # osobom',
+          many: 'Udostępniono # osobom',
+          other: 'Udostępniono # osoby',
+        }),
+      menu: (name) => `Menu folderu ${name}`,
+      leave: 'Opuść folder',
+      share: 'Udostępnij…',
+    },
+    settings: {
+      title: 'Ustawienia tablicy',
+      people: 'Osoby z dostępem',
+      you: '(ty)',
+      throughFolder: (role, folder) => `${role}, przez folder ${folder}`,
+      makeOwner: 'Przekaż własność',
+      makeOwnerNamed: (name) => `Przekaż własność: ${name}`,
+      transferQuestion: (name) => `Przekazać własność: ${name}?`,
+      transferExplained: (name, board) =>
+        `Przekazać tablicę „${board}” na własność: ${name}? Ta osoba będzie mogła wszystko, także usunąć tablicę. Ty zostajesz edytorem i nie możesz już zarządzać dostępem.`,
+      roleOf: (name) => `Rola: ${name}`,
+      removeNamed: (name) => `Usuń: ${name}`,
+      addPerson: 'Dodaj osobę',
+      addPlaceholder: (letters) => `Adres e-mail lub ${letters}+ litery nazwy`,
+      matching: 'Pasujące osoby',
+      alreadyMember: 'Już członek',
+      newRole: 'Rola nowego członka',
+      add: 'Dodaj',
+      invites: {
+        title: 'Linki z zaproszeniem',
+        explained:
+          'Kto otworzy link, loguje się i może dołączyć do tablicy z rolą linku. Unieważnienie linku blokuje kolejne dołączenia; osoby, które już dołączyły, zostają, dopóki ich nie usuniesz.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Link dla edytorów' : 'Link dla widzów',
+        created: (date) => `Utworzono ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Link z zaproszeniem dla edytorów'
+            : 'Link z zaproszeniem dla widzów',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Unieważnij link dla edytorów'
+            : 'Unieważnij link dla widzów',
+        create: (role) =>
+          role === 'editor'
+            ? 'Utwórz link dla edytorów'
+            : 'Utwórz link dla widzów',
+      },
+      history: {
+        title: 'Historia',
+        on: 'Ta tablica przechowuje historię zmian przez 90 dni.',
+        off: 'Właściciel wyłączył historię tej tablicy.',
+        keep: 'Zachowuj historię',
+        hint: 'Członkowie mogą odtworzyć zmiany z ostatnich 90 dni i przywrócić wcześniejszy stan. Po wyłączeniu nic nie jest nagrywane, a historia jest ukryta, ale nie usunięta.',
+      },
+      details: {
+        title: 'Szczegóły',
+        created: 'Utworzono',
+        lastWorked: 'Ostatnia praca',
+        lastOpened: 'Ostatnie otwarcie',
+        notOpened: 'Jeszcze nieotwarta',
+        atBy: (at, name) => `${at}, ${name}`,
+      },
+      deleteExplained:
+        'Tablica trafia do twojego kosza i znika dla wszystkich członków. Możesz ją stamtąd przywrócić przez 30 dni.',
+      leaveExplained:
+        'Tablica znika z twojego przeglądu. Aby wrócić, potrzebujesz nowego zaproszenia.',
+      toTrash: 'Przenieś do kosza',
+      leave: 'Opuść',
+      deleteBoard: 'Usuń tablicę',
+    },
+    share: {
+      title: (name) => `Udostępnij „${name}”`,
+      explained:
+        'Osoby dodane tutaj zostają członkami każdej twojej tablicy w tym folderze i w folderach wewnątrz niego, także tablic dodanych później. Tablice wyjęte z folderu przestają być im udostępniane.',
+    },
+    edited: (date) => `Edytowano ${date}`,
+    name: 'Nazwa',
+    move: {
+      title: (name) => `Przenieś „${name}”`,
+      description:
+        'Foldery to twój własny porządek. Inni członkowie nie widzą, gdzie odkładasz tablicę.',
+      folder: 'Folder',
+      noFolder: 'Bez folderu',
+      noFolders:
+        'Nie masz jeszcze folderów. Utwórz folder przez „Nowy folder” w przeglądzie.',
+      submit: 'Przenieś',
+    },
+  },
+  overview: {
+    titles: {
+      all: 'Wszystkie tablice',
+      recent: 'Ostatnie',
+      shared: 'Udostępnione mi',
+    },
+    empty: {
+      all: 'Nie ma tu jeszcze tablic.',
+      folder: 'Ten folder jest pusty.',
+      recent: 'Nie otworzono jeszcze żadnej tablicy.',
+      shared: 'Nikt jeszcze nie udostępnił ci tablicy.',
+    },
+    folderNotFound: 'Nie znaleziono folderu',
+    backToAll: 'Wróć do wszystkich tablic',
+    path: 'Ścieżka',
+    search: 'Szukaj tablic',
+    importBoard: 'Importuj tablicę',
+    newFolder: 'Nowy folder',
+    newBoard: 'Nowa tablica',
+    loading: 'Ładowanie tablic…',
+    imported: (name, skipped) =>
+      `Zaimportowano „${name}”. ${plural('pl', skipped, {
+        one: 'Pominięto 1 element',
+        few: 'Pominięto # elementy',
+        many: 'Pominięto # elementów',
+        other: 'Pominięto # elementu',
+      })}, bo ta wersja Boardcraft ich nie zna.`,
+    openBoard: 'Otwórz tablicę',
+    folders: 'Foldery',
+    boards: 'Tablice',
+    noMatch: (query) => `Żadna tablica nie pasuje do „${query}”.`,
+    noneTitle: 'Jeszcze nie ma tablic',
+    noneExplained:
+      'Tablica to wspólna przestrzeń na notatki, kształty i strzałki. Utwórz pierwszą albo poproś kogoś o link z zaproszeniem.',
+    createBoard: 'Utwórz tablicę',
+    untitled: 'Tablica bez nazwy',
+    fromTemplate: 'Zacznij od szablonu',
+    createFolder: 'Utwórz folder',
+    renameBoard: 'Zmień nazwę tablicy',
+    publishExplained:
+      'Każdy na tej instancji może zacząć tablicę z szablonu. Pokazuje on tablicę w obecnym stanie; późniejsze zmiany trafiają do niego dopiero po aktualizacji.',
+    publish: 'Opublikuj',
+    updateTitle: (name) => `Zaktualizować szablon tablicy „${name}”?`,
+    updateExplained:
+      'Szablon pokaże wtedy tablicę w obecnym stanie. Nazwa, opis i oceny zostają. Tablice już z niego zaczęte się nie zmieniają.',
+    deleteTitle: (name) => `Usunąć „${name}”?`,
+    leaveTitle: (name) => `Opuścić „${name}”?`,
+    renameFolder: 'Zmień nazwę folderu',
+    leaveFolderTitle: (name) => `Opuścić folder „${name}”?`,
+    leaveFolderExplained:
+      'Folder i tablice, które masz przez niego, znikają z twojego przeglądu. Tablice, do których dodano cię bezpośrednio, zostają.',
+    deleteFolderTitle: (name) => `Usunąć folder „${name}”?`,
+    deleteFolder: 'Usuń folder',
+    deleteFolderExplained: (target) =>
+      `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
+  },
+}

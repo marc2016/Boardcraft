@@ -25,7 +25,7 @@ public class BoardAccess {
     private static final String SELECT = """
             SELECT b.id, b.name, b.created_at, b.last_edited_at, b.last_opened_at, b.deleted_at, b.background,
                    (SELECT p.updated_at FROM board_previews p WHERE p.board_id = b.id) AS preview_updated_at,
-                   m.role, m.folder_id, m.last_opened_at AS my_last_opened_at,
+                   m.role, m.folder_id, m.via_folder, m.last_opened_at AS my_last_opened_at,
                    owner.id AS owner_id, owner.display_name AS owner_name,
                    editor.id AS editor_id, editor.display_name AS editor_name,
                    opener.id AS opener_id, opener.display_name AS opener_name,
@@ -94,7 +94,7 @@ public class BoardAccess {
                 instant(rs, "created_at"), instant(rs, "last_edited_at"), person(rs, "editor"),
                 instant(rs, "last_opened_at"), person(rs, "opener"), instant(rs, "my_last_opened_at"),
                 instant(rs, "deleted_at"), rs.getString("background"), instant(rs, "preview_updated_at"),
-                rs.getObject("template_id", UUID.class));
+                rs.getObject("template_id", UUID.class), rs.getObject("via_folder", UUID.class));
     }
 
     private static Person person(ResultSet rs, String prefix) throws SQLException {

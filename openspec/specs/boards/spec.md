@@ -87,7 +87,7 @@ The overview SHALL have a search field that narrows the boards of the current vi
 - **THEN** the overview says that no board matches
 
 ### Requirement: Folders
-A user SHALL be able to create, rename, move and delete folders and to move boards into and out of them. Folders are personal: only their maker sees them, and where one member files a board does not affect the others. A folder SHALL lie at the top level or inside another folder of the same user, at most eight levels deep, never inside itself. A place SHALL show its folders as tiles before its boards, and a folder the path above it.
+A user SHALL be able to create, rename, move and delete folders and to move boards into and out of them. Folders are personal: only their maker sees them, unless the maker shares one (see folder-sharing), and where one member files a board does not affect the others. A folder SHALL lie at the top level or inside another folder of the same user, at most eight levels deep, never inside itself. A place SHALL show its folders as tiles before its boards, and a folder the path above it.
 
 #### Scenario: Creating a folder
 - **WHEN** a user creates a folder named "Clients"
@@ -132,7 +132,7 @@ A user SHALL be able to create, rename, move and delete folders and to move boar
 - **THEN** the folder is gone and its boards and folders are shown one level up, at the top level if it lay there
 
 #### Scenario: Folder of another person
-- **WHEN** a user tries to rename, move, delete, create a folder in or file a board into a folder of another person
+- **WHEN** a user tries to rename, move, delete, create a folder in or file a board into a folder of another person, shared with them or not
 - **THEN** the request is refused
 
 ### Requirement: Board menu
@@ -157,6 +157,10 @@ Every board tile SHALL have a menu, opened by a button with three dots, with the
 #### Scenario: Keyboard
 - **WHEN** a user moves to the menu button with the keyboard and opens it
 - **THEN** the entries can be reached and activated with the keyboard
+
+#### Scenario: Menu of a member through a folder
+- **WHEN** a viewer through a shared folder opens the menu of a board
+- **THEN** it offers "Settings" only
 
 ### Requirement: Renaming a board
 The owner and editors of a board SHALL be able to rename it. The new name is shown to all members.

@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/dialog'
 import { Slider } from '@/components/ui/slider'
 import { focusOnClose } from '@/lib/focus'
+import { useT } from '@/i18n/LanguageContext'
 
 import {
   centred,
@@ -87,6 +88,7 @@ export function PictureDialog({
   opener?: HTMLElement | null
 }) {
   const [image, setImage] = useState<HTMLImageElement | null>(null)
+  const t = useT()
   const [failed, setFailed] = useState(false)
   const [crop, setCrop] = useState<Crop | null>(null)
   const [pending, setPending] = useState(false)
@@ -186,13 +188,13 @@ export function PictureDialog({
     try {
       const picture = await cropped(image, crop)
       if (picture === null) {
-        setError('This browser cannot crop the picture.')
+        setError(t.settings.picture.cannotCrop)
         return
       }
       await onSave(picture)
       onClose()
     } catch {
-      setError('The picture could not be saved. Try again.')
+      setError(t.settings.picture.notSaved)
     } finally {
       setPending(false)
     }
@@ -201,22 +203,16 @@ export function PictureDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Profile picture</DialogTitle>
-        <DialogDescription>
-          Drag the picture or use the arrow keys to choose what is shown; zoom
-          with the slider, the wheel or + and −. Others see it in a circle.
-        </DialogDescription>
+        <DialogTitle>{t.settings.picture.title}</DialogTitle>
+        <DialogDescription>{t.settings.picture.explained}</DialogDescription>
         {error && <Alert variant="destructive">{error}</Alert>}
         {failed ? (
-          <Alert variant="destructive">
-            This file cannot be shown as a picture. Choose a PNG, JPEG, GIF or
-            WebP image.
-          </Alert>
+          <Alert variant="destructive">{t.settings.picture.notAnImage}</Alert>
         ) : (
           <div className="grid justify-items-center gap-4">
             <div
               role="img"
-              aria-label="Section of the picture"
+              aria-label={t.settings.picture.section}
               aria-roledescription="movable picture"
               tabIndex={0}
               data-slot="picture-crop"
@@ -249,7 +245,7 @@ export function PictureDialog({
               />
             </div>
             <Slider
-              aria-label="Zoom"
+              aria-label={t.settings.picture.zoom}
               aria-valuetext={`${Math.round((crop?.zoom ?? 1) * 100)} %`}
               className="max-w-64"
               min={1}
@@ -264,7 +260,7 @@ export function PictureDialog({
         <div className="flex justify-end gap-2">
           <DialogClose asChild>
             <Button type="button" variant="outline">
-              Cancel
+              {t.common.cancel}
             </Button>
           </DialogClose>
           <Button
@@ -272,7 +268,7 @@ export function PictureDialog({
             disabled={pending || !crop || failed}
             onClick={() => void save()}
           >
-            Save picture
+            {t.settings.picture.save}
           </Button>
         </div>
       </DialogContent>

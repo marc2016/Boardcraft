@@ -57,15 +57,19 @@ The owner SHALL be able to add a person as editor or viewer by the email address
 - **THEN** nobody is added, and the owner is told that there is no account with this address and that an invite link can be sent instead
 
 #### Scenario: Already a member
-- **WHEN** the owner adds a person who is already a member
+- **WHEN** the owner adds a person who is already a direct member
 - **THEN** nothing changes and the owner is told so
+
+#### Scenario: Member through a folder
+- **WHEN** the owner adds a person who is a member only through a shared folder
+- **THEN** the person becomes a direct member with the role given
 
 #### Scenario: Not the owner
 - **WHEN** an editor or viewer tries to add a member
 - **THEN** the request is refused
 
 ### Requirement: Changing and removing members
-The owner SHALL be able to change a member's role between editor and viewer and to remove a member. A removed person no longer sees the board. Every member except the owner SHALL be able to leave a board.
+The owner SHALL be able to change a member's role between editor and viewer and to remove a member. A removed person no longer sees the board. Every member except the owner SHALL be able to leave a board. Members through a shared folder are changed, removed and leave on the folder instead (see folder-sharing).
 
 #### Scenario: Changing a role
 - **WHEN** the owner changes a member from editor to viewer
