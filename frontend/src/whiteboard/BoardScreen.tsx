@@ -42,6 +42,7 @@ import { useBoardKeys } from './keys'
 import { CommentsPanel } from './CommentsPanel'
 import { PdfDialog } from './PdfDialog'
 import { printBoard } from './pdf'
+import { TimeMachine } from './TimeMachine'
 import { TimerDialog } from './TimerDialog'
 import { TimerIsland } from './TimerIsland'
 import type { Background } from './model'
@@ -157,9 +158,23 @@ export function BoardScreen({
     })
   }, [open])
 
+  const [timeMachine, setTimeMachine] = useState(false)
+  const [history, setHistory] = useState(
+    board.history !== false && board.historyAvailable !== false,
+  )
+
   return (
     <BoardContext value={open}>
-      <Screen onGone={onGone} />
+      {timeMachine ? (
+        <TimeMachine onClose={() => setTimeMachine(false)} />
+      ) : (
+        <Screen
+          onGone={onGone}
+          history={history}
+          onHistory={() => setTimeMachine(true)}
+          onHistoryChanged={setHistory}
+        />
+      )}
     </BoardContext>
   )
 }
@@ -172,7 +187,18 @@ type OpenDialog = {
 /** Rows of islands from the top of the window, below the corner islands. */
 const ROWS = ['top-[4.25rem]', 'top-[7.75rem]', 'top-[11.25rem]']
 
-function Screen({ onGone }: { onGone: () => void }) {
+function Screen({
+  onGone,
+  history,
+  onHistory,
+  onHistoryChanged,
+}: {
+  onGone: () => void
+  /** Whether the time machine can be opened. */
+  history: boolean
+  onHistory: () => void
+  onHistoryChanged: (on: boolean) => void
+}) {
   const { store, boardId, sync } = useBoard()
   const navigate = useNavigate()
   const cramped = useMediaQuery(CRAMPED_VIEWPORT)
@@ -413,6 +439,8 @@ function Screen({ onGone }: { onGone: () => void }) {
       link.href = boardFileAddress(boardId)
       link.download = ''
       link.click()
+    } else if (kind === 'history') {
+      onHistory()
     } else if (kind === 'export') {
       exportBoard(store).catch((error: unknown) =>
         setFailure(
@@ -479,6 +507,7 @@ function Screen({ onGone }: { onGone: () => void }) {
         </p>
       )}
       <BoardIsland
+        history={history}
         onCommand={command}
         onBackground={(background) => void setBackground(background)}
       />
@@ -571,8 +600,17 @@ function Screen({ onGone }: { onGone: () => void }) {
           boardId={boardId}
           opener={dialog.opener}
           onClose={() => setDialog(null)}
-          // The name and the roles reach the board through its live connection.
-          onChanged={() => undefined}
+          // The name and the roles reach the board through its live connection; the history switch does not.
+          onChanged={() =>
+            void fetchBoard(boardId)
+              .then((details) =>
+                onHistoryChanged(
+                  details.history !== false &&
+                    details.historyAvailable !== false,
+                ),
+              )
+              .catch(() => undefined)
+          }
           onGone={() => void navigate('/', { replace: true })}
         />
       )}

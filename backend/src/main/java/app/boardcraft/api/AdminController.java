@@ -30,6 +30,7 @@ import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.BoardHistory;
 
 /** For administrators only; the security configuration enforces that for everything under this path. */
 @RestController
@@ -48,7 +49,7 @@ class AdminController {
     }
 
     /** The settings of the instance; a field left out of a change stays as it is. */
-    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled) {
+    record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory) {
     }
 
     private final AccountRepository accounts;
@@ -61,8 +62,11 @@ class AdminController {
 
     private final AdminLog log;
 
+    private final BoardHistory history;
+
     AdminController(AccountRepository accounts, AccountService accountService, InstanceSettings instanceSettings,
-            AccountRemoval removal, AdminLog log) {
+            AccountRemoval removal, AdminLog log, BoardHistory history) {
+        this.history = history;
         this.removal = removal;
         this.log = log;
         this.accounts = accounts;
@@ -124,7 +128,7 @@ class AdminController {
     @GetMapping("/settings")
     Settings settings() {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
-                this.instanceSettings.videosEnabled());
+                this.instanceSettings.videosEnabled(), this.history.onForInstance());
     }
 
     @PutMapping("/settings")
@@ -144,6 +148,10 @@ class AdminController {
         if (settings.videosEnabled() != null && settings.videosEnabled() != this.instanceSettings.videosEnabled()) {
             this.instanceSettings.setVideosEnabled(settings.videosEnabled());
             changed.put("videosEnabled", settings.videosEnabled());
+        }
+        if (settings.boardHistory() != null && settings.boardHistory() != this.history.onForInstance()) {
+            this.history.setOnForInstance(settings.boardHistory());
+            changed.put("boardHistory", settings.boardHistory());
         }
         if (settings.noteSize() != null && settings.noteSize() != this.instanceSettings.noteSize()) {
             this.instanceSettings.setNoteSize(settings.noteSize());

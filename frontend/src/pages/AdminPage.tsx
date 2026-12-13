@@ -55,6 +55,7 @@ export default function AdminPage() {
       <RegistrationSection />
       <StickyNotesSection />
       <VideosSection />
+      <BoardHistorySection />
       <AccountsSection />
       <AdminLogSection />
     </div>
@@ -275,6 +276,63 @@ function VideosSection() {
             disabled={pending}
             onCheckedChange={change}
             aria-describedby="videos-enabled-description"
+          />
+        </div>
+      </div>
+    </SettingsSection>
+  )
+}
+
+function BoardHistorySection() {
+  const { pending, error, setError, run } = useAction()
+  const [on, setOn] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => setOn(settings.boardHistory !== false))
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(boardHistory: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ boardHistory })
+      setOn(settings.boardHistory !== false)
+    })
+  }
+
+  return (
+    <SettingsSection
+      title="Board history"
+      description="The time machine of every board."
+    >
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="board-history" className="text-sm font-medium">
+              Keep board history
+            </label>
+            <p
+              id="board-history-description"
+              className="text-sm text-muted-foreground"
+            >
+              Boards keep every change for 90 days, so that members can play
+              them back and restore an earlier state. Switching it off stops
+              recording and hides the history; nothing is deleted.
+            </p>
+          </div>
+          <Switch
+            id="board-history"
+            checked={on}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="board-history-description"
           />
         </div>
       </div>

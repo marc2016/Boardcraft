@@ -29,7 +29,7 @@ Alternatives: one table with a kind column (mixes two very different row sizes);
 
 ### 3. Writing in the same transaction
 
-`BoardElements.put` and `delete` already run in a transaction and return what they stored. A new `BoardHistory.record(boardId, accountId, stored)` writes one step from that list, within the same transaction, so a step exists exactly when the change does. Nothing is written when the stored list is empty (refused or no-op). The next `seq` is one more than the highest of the board. Changes of one board are already serialized by `synchronized (room)` on one server instance, so no lock is needed; the primary key on `(board_id, seq)` turns a race (several instances, #19) into a retry rather than a gap.
+`BoardElements.put` and `delete` already run in a transaction and return what they stored. A new `BoardHistory.record(boardId, accountId, stored)` writes one step from that list, within the same transaction, so a step exists exactly when the change does. Nothing is written when the stored list is empty (refused or no-op). The next `seq` is one more than the highest of the board. Changes of one board are already serialized by `synchronized (room)` on one server instance. Because guest notes, imports and several instances (#19) can also write, `record` takes a transaction-scoped advisory lock per board (`pg_advisory_xact_lock`) before it reads the next `seq`; that replaces the retry on a key conflict that was planned first, since a failed insert aborts the whole transaction in PostgreSQL.
 
 Before the first step of a board, `record` writes a frame of the live elements as they were before the change. That gives old boards and copied boards their starting picture (spec: "The history starts with a full picture").
 
@@ -59,13 +59,13 @@ Alternative: a server endpoint `POST …/history/restore?seq=n`. It would be ato
 
 ### 9. Time machine view
 
-A route `/b/:boardId/history` in the board page renders the existing `Canvas` with a read-only store filled from the replay: no toolbar, no selection, panning and zooming kept. A bottom bar holds the slider (by step, with day marks), Play/Pause, Step back/forward, speed (1×, 4×, 16×; 1× is about three steps per second) and "who, when". The elements of the shown step get a short outline. "Restore this state" sits in the bar for owners and editors and asks for confirmation. Leaving returns to `/b/:boardId`, whose live connection brings the current state.
+The time machine is a mode of the board page (no route of its own): while it is open, the board page renders the existing `Canvas` with a second, frozen store filled from the replay instead of the live screen: no toolbar, no selection, panning and zooming kept. The live store and its connection keep running underneath, so leaving shows the live board at once and a restore goes through the live store. A bottom bar holds the slider (by step, with day marks), Play/Pause, Step back/forward, speed (1×, 4×, 16×; 1× is about three steps per second) and "who, when". The elements of the shown step are marked with the selection outline (the store's `mark`, which the person cannot change on the frozen store). "Restore this state" sits in the bar for owners and editors and asks for confirmation. "Back to the board" leaves it.
 
 ### 10. Switches: instance and board
 
-The instance switch is a key `board_history` in the existing `instance_settings` table, read through `InstanceSettings` like `registration_open` (missing = on). The board switch is a new column `boards.history boolean NOT NULL DEFAULT true`, changed by the owner through the board settings endpoint (`PATCH /api/boards/{id}`, owner only for this field). `BoardHistory.record` checks both before writing; the room caches the board's flag and the instance flag and refreshes them when either is changed, so the hot path does not read them per change. Copies and templates get the default (on).
+The instance switch is a key `board_history` in the existing `instance_settings` table, read through `InstanceSettings` like `registration_open` (missing = on). The board switch is a new column `boards.history boolean NOT NULL DEFAULT true`, changed by the owner through the board settings endpoint (`PATCH /api/boards/{id}`, owner only for this field). `BoardHistory.before` reads both before a change, together with the board's last `seq` in one query (plus the instance key); caching them in the room was left out as not worth its invalidation for one indexed read per change. The board switch has its own endpoint `PUT /api/boards/{id}/history` (owner only) rather than a field of `PATCH /api/boards/{id}`; `GET /api/boards/{id}` returns `history` and `historyAvailable`. Copies and templates get the default (on).
 
-Off deletes nothing: the history is only hidden and ages out with the 90-day fold. To keep the replay correct across a pause, a column `boards.history_gap boolean NOT NULL DEFAULT false` is set when history is switched on again (for one board, or with one `UPDATE` for all boards when the administrator switches the instance on). The next `record` on such a board, if it already has steps, first writes a step of kind `gap` holding all live elements and the deleted ones it knows, then clears the flag. The time machine labels a `gap` step as "while history was off". A board without any history simply starts with its frame.
+Off deletes nothing: the history is only hidden and ages out with the 90-day fold. To keep the replay correct across a pause, a column `boards.history_gap boolean NOT NULL DEFAULT false` is set when history is switched on again (for one board, or with one `UPDATE` for all boards when the administrator switches the instance on). The next change on such a board, if it already has history, first writes a step of kind `gap` holding all live elements as they are before that change, then clears the flag. Replaying a `gap` step replaces the whole board, so elements deleted during the pause disappear correctly without tombstones. The time machine labels a `gap` step as "while history was off". A board without any history simply starts with its frame.
 
 Alternatives: deleting the history when switched off (irreversible, and a mis-click by the owner would lose it; an explicit "Delete history" can be added later); replaying across a pause without a gap step (wrong states).
 
@@ -76,7 +76,7 @@ The history endpoints answer "not found" for a board whose history is off and "h
 - [Storage grows with activity] → 90-day folding; positions are stored per gesture only; a busy board of 10 000 changes with 500-byte elements is in the order of tens of MB at worst, mostly far less. Watch the table size in the admin cockpit later (#95).
 - [Extra write per change] → one insert in the same transaction; measure with the existing backend tests and a load check of 1 000 puts.
 - [Restore made of many steps] → the restore is one gesture in the browser and one undo; if the server splits it into several `put`/`delete` messages it becomes two steps in the history. Accepted; the time machine labels them by person and time, which reads fine.
-- [Several server instances (#19)] → `seq` race handled by the unique key and a retry; the rooms are per instance today anyway.
+- [Several server instances (#19)] → `seq` race prevented by the per-board advisory lock; the rooms are per instance today anyway.
 - [Image cleanup gets slower] → bounded by batch size; index on `board_history_steps (board_id)` exists through the key.
 
 ## Migration Plan
@@ -85,4 +85,4 @@ One Flyway migration adds both tables. No backfill: a board's history begins at 
 
 ## Open Questions
 
-- Day marks on the slider or a list of "sessions" (gaps of more than an hour)? Can be chosen while building the bar.
+- Day marks on the slider or a list of "sessions" (gaps of more than an hour)? Left out of the first version: the bar shows the person and the time of each step.

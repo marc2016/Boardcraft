@@ -15,6 +15,8 @@ const SETTING_NAMES: Record<string, (value: unknown) => string> = {
     value === true ? 'opened registration' : 'closed registration',
   videosEnabled: (value) =>
     value === true ? 'allowed videos' : 'switched videos off',
+  boardHistory: (value) =>
+    value === true ? 'switched board history on' : 'switched board history off',
   noteSize: (value) => `set the size of new sticky notes to ${String(value)}`,
 }
 

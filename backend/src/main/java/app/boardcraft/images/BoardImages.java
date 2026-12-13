@@ -295,8 +295,9 @@ public class BoardImages {
     }
 
     /**
-     * Removes images that no element of their board, deleted ones included, has
-     * shown for a day after their upload, and the images of boards that are gone.
+     * Removes images that no element of their board, deleted ones included, nor its
+     * kept history has shown for a day after their upload, and the images of boards
+     * that are gone.
      * @return how many were removed
      */
     public int purge() {
@@ -311,7 +312,13 @@ public class BoardImages {
                 WHERE NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = i.board_id)
                    OR (i.created_at < ? AND NOT EXISTS (
                         SELECT 1 FROM board_elements e
-                        WHERE e.type IN ('image', 'video') AND e.data ->> 'image' = i.id::text AND e.board_id = i.board_id))
+                        WHERE e.type IN ('image', 'video') AND e.data ->> 'image' = i.id::text AND e.board_id = i.board_id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM board_history_steps s, jsonb_array_elements(s.elements) h
+                        WHERE s.board_id = i.board_id AND h -> 'data' ->> 'image' = i.id::text)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM board_history_frames f, jsonb_array_elements(f.elements) h
+                        WHERE f.board_id = i.board_id AND h -> 'data' ->> 'image' = i.id::text))
                 ORDER BY i.created_at
                 LIMIT ?
                 """)
