@@ -115,6 +115,13 @@ public class Passkeys {
      */
     @Transactional
     public boolean remove(UUID accountId, String credentialId) {
+        return remove(accountId, credentialId,
+                "Set a password or add another passkey first; otherwise you could not sign in any more.");
+    }
+
+    /** As {@link #remove(UUID, String)}, with the reason given when it is refused. */
+    @Transactional
+    public boolean remove(UUID accountId, String credentialId, String refusal) {
         Bytes id;
         try {
             id = Bytes.fromBase64(credentialId);
@@ -125,8 +132,7 @@ public class Passkeys {
         if (!this.passkeys.delete(accountId, id)) {
             return false;
         }
-        this.accounts.requireWayToSignIn(accountId,
-                "Set a password or add another passkey first; otherwise you could not sign in any more.");
+        this.accounts.requireWayToSignIn(accountId, refusal);
         return true;
     }
 

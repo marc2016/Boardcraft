@@ -32,6 +32,7 @@ test.describe('accounts in the administration', () => {
       'Make administrator',
       'Disable account',
       'Sign out everywhere',
+      'Edit account…',
       'Delete account…',
     ])
   })
@@ -75,6 +76,51 @@ test.describe('accounts in the administration', () => {
     await expect(
       page.getByRole('menuitem', { name: 'Sign out everywhere' }),
     ).toBeDisabled()
+  })
+
+  test('edits the name and address of an account and removes ways to sign in', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+    await chooseAccountAction(page, 'Linus Torvalds', 'Edit account…')
+    const dialog = page.getByRole('dialog', {
+      name: /^Edit the account of Linus/,
+    })
+
+    await dialog.getByLabel('Name').fill('Linus B. Torvalds')
+    await dialog
+      .getByLabel('Email address', { exact: true })
+      .fill('linus@kernel.example')
+    await dialog
+      .getByRole('switch', { name: 'Email address confirmed' })
+      .click()
+    await dialog.getByRole('button', { name: 'Save' }).click()
+    await expect(
+      page.getByRole('dialog', {
+        name: 'Edit the account of Linus B. Torvalds',
+      }),
+    ).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+
+    await dialog.getByRole('button', { name: 'Remove passkey Phone' }).click()
+    await expect(
+      dialog.getByRole('list', { name: 'Passkeys' }).getByRole('listitem'),
+    ).toHaveCount(1)
+    await dialog.getByRole('button', { name: 'Disconnect' }).click()
+    await expect(
+      dialog.getByRole('button', { name: 'Disconnect' }),
+    ).toHaveCount(0)
+    expect(changes).toEqual([
+      'PATCH a-linus',
+      'DELETE a-linus/passkeys/pk-phone',
+      'DELETE a-linus/oidc',
+    ])
+
+    await page.keyboard.press('Escape')
+    await expect(accountRow(page, 'Linus B. Torvalds')).toContainText(
+      'linus@kernel.example',
+    )
   })
 
   test('shows the log of what administrators did, newest first', async ({

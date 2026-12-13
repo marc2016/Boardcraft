@@ -48,6 +48,7 @@ import {
   type AccountOrder,
 } from './accountSearch'
 import { AdminLogSection } from './AdminLogSection'
+import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
 
@@ -298,6 +299,7 @@ function AccountsSection() {
   const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
   const [deleting, setDeleting] = useState<AccountRow | null>(null)
+  const [editing, setEditing] = useState<AccountRow | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<AccountFilter>('all')
   const [order, setOrder] = useState<AccountOrder>('name')
@@ -358,6 +360,7 @@ function AccountsSection() {
               change(() => setAccountDisabled(row.id, !row.disabled))
             }
             onSignOut={() => change(() => signOutAccount(row.id))}
+            onEdit={() => setEditing(row)}
             onDelete={() => setDeleting(row)}
           />
         )}
@@ -539,6 +542,13 @@ function AccountsSection() {
         )}
       </div>
       <ResetLinkDialog account={resetFor} onClose={() => setResetFor(null)} />
+      {editing && (
+        <EditAccountDialog
+          account={editing}
+          onChanged={load}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {deleting && (
         <DeleteAccountDialog
           account={deleting}
@@ -571,6 +581,7 @@ function AccountActions({
   onAdmin,
   onDisabled,
   onSignOut,
+  onEdit,
   onDelete,
 }: {
   row: AccountRow
@@ -578,6 +589,7 @@ function AccountActions({
   onAdmin: () => void
   onDisabled: () => void
   onSignOut: () => void
+  onEdit: () => void
   onDelete: () => void
 }) {
   return (
@@ -607,6 +619,7 @@ function AccountActions({
         >
           Sign out everywhere
         </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onEdit}>Edit account…</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={onDelete}

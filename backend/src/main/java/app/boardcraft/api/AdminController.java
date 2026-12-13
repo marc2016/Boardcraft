@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -30,6 +31,7 @@ import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
 import app.boardcraft.security.AccountPrincipal;
+import app.boardcraft.security.Passkeys;
 import app.boardcraft.web.ApiException;
 
 /** For administrators only; the security configuration enforces that for everything under this path. */
@@ -48,6 +50,10 @@ class AdminController {
     record AdminRequest(boolean admin) {
     }
 
+    /** A change of another account; a field left out stays as it is. */
+    record EditRequest(String name, String email, Boolean emailConfirmed) {
+    }
+
     /** The settings of the instance; a field left out of a change stays as it is. */
     record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled) {
     }
@@ -64,8 +70,12 @@ class AdminController {
 
     private final AccountSessions sessions;
 
-    AdminController(AccountRepository accounts, AccountService accountService, InstanceSettings instanceSettings,
+    private final Passkeys passkeys;
+
+    AdminController(Passkeys passkeys, AccountRepository accounts, AccountService accountService,
+            InstanceSettings instanceSettings,
             AccountRemoval removal, AdminLog log, AccountSessions sessions) {
+        this.passkeys = passkeys;
         this.sessions = sessions;
         this.removal = removal;
         this.log = log;
@@ -102,6 +112,57 @@ class AdminController {
             @AuthenticationPrincipal AccountPrincipal principal) {
         Account account = this.accountService.setAdmin(principal.id(), id(id), body.admin());
         this.log.record(principal.id(), body.admin() ? Action.MADE_ADMIN : Action.REMOVED_ADMIN, account, Map.of());
+        return row(account);
+    }
+
+    /** Changes the name, the address or the confirmation of another account. */
+    @PatchMapping("/accounts/{id}")
+    AccountRow edit(@PathVariable String id, @RequestBody EditRequest body,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        UUID accountId = id(id);
+        Map<String, Object> changed = this.accountService.edit(principal.id(), accountId, body.name(), body.email(),
+                Boolean.TRUE.equals(body.emailConfirmed()));
+        Account account = this.accountService.require(accountId);
+        if (!changed.isEmpty()) {
+            this.log.record(principal.id(), Action.EDITED, account, changed);
+        }
+        return row(account);
+    }
+
+    /** The passkeys of another account. */
+    @GetMapping("/accounts/{id}/passkeys")
+    List<AccountController.PasskeyView> passkeys(@PathVariable String id,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        Account account = this.accountService.other(principal.id(), id(id));
+        return this.passkeys.of(account.id()).stream().map(AccountController.PasskeyView::of).toList();
+    }
+
+    /** Removes a passkey of another account, unless it is its last way to sign in. */
+    @DeleteMapping("/accounts/{id}/passkeys/{passkey}")
+    AccountRow removePasskey(@PathVariable String id, @PathVariable String passkey,
+            @AuthenticationPrincipal AccountPrincipal principal) {
+        Account account = this.accountService.other(principal.id(), id(id));
+        String name = this.passkeys.of(account.id())
+            .stream()
+            .filter((record) -> record.getCredentialId().toBase64UrlString().equals(passkey))
+            .map((record) -> record.getLabel())
+            .findFirst()
+            .orElseThrow(ApiException::notFound);
+        if (!this.passkeys.remove(account.id(), passkey, AccountService.NO_WAY_LEFT)) {
+            throw ApiException.notFound();
+        }
+        this.log.record(principal.id(), Action.PASSKEY_REMOVED, account, Map.of("passkey", name));
+        return row(this.accountService.require(account.id()));
+    }
+
+    /** Disconnects the OIDC identity of another account, unless it is its last way to sign in. */
+    @DeleteMapping("/accounts/{id}/oidc")
+    AccountRow disconnectOidc(@PathVariable String id, @AuthenticationPrincipal AccountPrincipal principal) {
+        Account before = this.accountService.other(principal.id(), id(id));
+        Account account = this.accountService.disconnectOidcOf(principal.id(), before.id());
+        if (before.oidcConnected()) {
+            this.log.record(principal.id(), Action.OIDC_DISCONNECTED, account, Map.of());
+        }
         return row(account);
     }
 

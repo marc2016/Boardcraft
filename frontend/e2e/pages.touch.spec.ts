@@ -54,7 +54,7 @@ test.describe('administration', () => {
     await page
       .getByRole('button', { name: 'More actions for Grace Hopper' })
       .tap()
-    await expect(page.getByRole('menuitem')).toHaveCount(4)
+    await expect(page.getByRole('menuitem')).toHaveCount(5)
     await settled(page)
     for (const item of await page.getByRole('menuitem').all()) {
       expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
