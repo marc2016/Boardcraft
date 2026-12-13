@@ -345,6 +345,26 @@ class EmailTests extends IntegrationTest {
     }
 
     @Test
+    void peopleAFolderIsSharedWithAreToldOnceWithALinkToIt() throws Exception {
+        Browser ada = confirmedAccount("ada@example.com");
+        confirmedAccount("grace@example.com");
+        String folder = ada.post("/api/folders", Map.of("name", "Workshops")).read("$.id");
+        Map<String, Object> board = new java.util.HashMap<>();
+        board.put("name", "Kickoff");
+        board.put("folderId", folder);
+        assertThat(ada.post("/api/boards", board).status()).isEqualTo(201);
+
+        ada.post("/api/folders/" + folder + "/members", Map.of("email", "grace@example.com", "role", "viewer"));
+
+        // One message for the folder, none for the board that comes with it.
+        MimeMessage message = onlyMessageTo("grace@example.com");
+        assertThat(message.getSubject())
+            .isEqualTo("Name of ada@example.com shared the folder \"Workshops\" with you");
+        assertThat(GreenMailUtil.getBody(message)).contains("as a viewer");
+        assertThat(linkIn(message)).isEqualTo(PUBLIC_ADDRESS + "/folders/" + folder);
+    }
+
+    @Test
     void unconfirmedAddressesGetNoMessageAboutBoards() {
         Browser ada = confirmedAccount("ada@example.com");
         register(browser(), "grace@example.com", "Grace");

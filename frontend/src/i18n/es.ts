@@ -527,6 +527,11 @@ export const messages: Messages = {
           other: '# llaves de acceso',
         }),
       provider: 'Proveedor de inicio de sesión',
+      pages: 'Páginas de cuentas',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} de ${total}`,
+      previous: 'Anterior',
+      next: 'Siguiente',
     },
     filters: {
       all: 'Todas las cuentas',

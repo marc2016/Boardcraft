@@ -123,6 +123,35 @@ test.describe('accounts in the administration', () => {
     )
   })
 
+  test('pages through many accounts the server finds', async ({ page }) => {
+    await mockAdministration(page, { more: 60 })
+    await page.goto('/admin')
+    const names = page
+      .getByRole('table')
+      .getByRole('rowheader')
+      .getByRole('link')
+    const pages = page.getByRole('navigation', { name: 'Pages of accounts' })
+
+    await expect(page.getByText('63 accounts', { exact: true })).toBeVisible()
+    await expect(names).toHaveCount(50)
+    await expect(pages).toContainText('1–50 of 63')
+    await expect(pages.getByRole('button', { name: 'Previous' })).toBeDisabled()
+
+    await pages.getByRole('button', { name: 'Next' }).click()
+    await expect(names).toHaveCount(13)
+    await expect(pages).toContainText('51–63 of 63')
+    await expect(pages.getByRole('button', { name: 'Next' })).toBeDisabled()
+
+    // A new search starts at the first page again.
+    await page
+      .getByRole('search', { name: 'Find accounts' })
+      .getByLabel('Search')
+      .fill('extra 00')
+    await expect(names).toHaveCount(9)
+    await expect(pages).toHaveCount(0)
+    await expect(page.getByText('9 of 63 accounts')).toBeVisible()
+  })
+
   test('opens the page of an account with its boards and sign-ins', async ({
     page,
   }) => {

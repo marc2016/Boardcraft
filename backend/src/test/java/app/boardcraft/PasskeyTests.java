@@ -50,7 +50,7 @@ class PasskeyTests extends IntegrationTest {
         assertThat(list.<String>read("$[0].createdAt")).isNotNull();
         // Until it is used to sign in, "last used" is the moment it was added.
         assertThat(list.<String>read("$[0].lastUsedAt")).isEqualTo(list.<String>read("$[0].createdAt"));
-        assertThat(browser.get("/api/admin/accounts").<Integer>read("$[0].passkeys")).isEqualTo(1);
+        assertThat(browser.get("/api/admin/accounts").<Integer>read("$.accounts[0].passkeys")).isEqualTo(1);
     }
 
     @Test

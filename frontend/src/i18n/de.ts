@@ -526,6 +526,11 @@ export const messages: Messages = {
       passkeys: (count) =>
         plural('de', count, { one: '1 Passkey', other: '# Passkeys' }),
       provider: 'Anmeldedienst',
+      pages: 'Seiten der Konten',
+      range: (from: number, to: number, total: number) =>
+        `${from}–${to} von ${total}`,
+      previous: 'Zurück',
+      next: 'Weiter',
     },
     filters: {
       all: 'Alle Konten',
