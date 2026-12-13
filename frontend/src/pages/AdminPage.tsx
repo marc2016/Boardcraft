@@ -66,6 +66,7 @@ export default function AdminPage() {
       <StickyNotesSection />
       <VideosSection />
       <BoardHistorySection />
+      <AssistantsSwitchSection />
       <AccountsSection />
       <AdminLogSection />
     </div>
@@ -343,6 +344,63 @@ function BoardHistorySection() {
             disabled={pending}
             onCheckedChange={change}
             aria-describedby="board-history-description"
+          />
+        </div>
+      </div>
+    </SettingsSection>
+  )
+}
+
+function AssistantsSwitchSection() {
+  const { pending, error, setError, run } = useAction()
+  const [on, setOn] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => setOn(settings.mcpEnabled !== false))
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(mcpEnabled: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ mcpEnabled })
+      setOn(settings.mcpEnabled !== false)
+    })
+  }
+
+  return (
+    <SettingsSection
+      title="Assistants (MCP)"
+      description="AI assistants such as Claude, working on boards for the people who connect them."
+    >
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="mcp-enabled" className="text-sm font-medium">
+              Allow assistants
+            </label>
+            <p
+              id="mcp-enabled-description"
+              className="text-sm text-muted-foreground"
+            >
+              People can connect an assistant to their account, which then reads
+              and edits their boards with their rights. Switching it off stops
+              every assistant at once; connections and tokens are kept.
+            </p>
+          </div>
+          <Switch
+            id="mcp-enabled"
+            checked={on}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="mcp-enabled-description"
           />
         </div>
       </div>

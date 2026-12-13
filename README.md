@@ -684,6 +684,35 @@ wanted, an administrator switches videos off under _Administration → Videos_: 
 button goes away, links are no longer turned into videos, and videos already on
 boards show only their picture.
 
+### AI assistants (MCP)
+
+Boardcraft has its own [MCP](https://modelcontextprotocol.io) server at
+`<BOARDCRAFT_BASE_URL>/mcp`. An assistant connected to it reads and edits boards
+for one person, with that person's role on each board: list boards, read a board,
+search, create notes, shapes, text and arrows, change, delete, group and arrange
+elements. Changes appear live for everybody on the board and in its history as the
+person's own. Locked elements are not touched.
+
+- **Claude (claude.ai, Desktop, mobile)** and other clients with OAuth: add the
+  address as a custom connector. Claude registers itself, the person signs in to
+  Boardcraft as usual, agrees on a consent page and is connected. Connected apps are
+  listed under _Settings → Assistants_ and can be disconnected there.
+- **Claude Code, Cursor, scripts:** OAuth works the same way; alternatively create a
+  personal access token under _Settings → Assistants_ and send it as a header, for
+  example `claude mcp add --transport http boardcraft <BOARDCRAFT_BASE_URL>/mcp
+  --header "Authorization: Bearer bct_…"`.
+- The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) connects
+  the same way, for trying the tools by hand.
+
+Tokens are only valid for `/mcp`, never for the rest of the API; only their hashes
+are stored. OAuth access tokens last an hour, refresh tokens rotate, and "Sign out
+everywhere" ends every connection of the account. For hosted Claude the instance
+must be reachable from the internet over HTTPS. When a client gives the address of
+its metadata document as its id, the server fetches that document (public
+addresses only). An administrator switches assistants off for the whole instance
+under _Administration → Assistants (MCP)_. A reverse proxy in front of the frontend
+container must pass `/mcp`, `/oauth/` and `/.well-known/oauth-*` on like `/api`.
+
 ### Running the containers yourself
 
 If you do not use the Compose file, these are the settings of each container.

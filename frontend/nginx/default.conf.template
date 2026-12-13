@@ -58,6 +58,19 @@ server {
         proxy_pass $boardcraft_server;
     }
 
+    # The MCP server for AI assistants, and the OAuth sign-in of their clients
+    # with its metadata. Answers are not buffered, so that a streamed answer
+    # reaches the client as it is written.
+    location ~ ^/mcp(/|$) {
+        proxy_buffering off;
+        proxy_read_timeout 75s;
+        proxy_pass $boardcraft_server;
+    }
+
+    location ~ ^/(oauth/|\.well-known/oauth-) {
+        proxy_pass $boardcraft_server;
+    }
+
     # The live connections of the boards (WebSocket). The web app sends a ping
     # every 25 seconds and the server answers it, so a connection that is silent
     # for three of them in either direction is dead and is closed; the web app

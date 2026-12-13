@@ -55,6 +55,10 @@ export default defineConfig({
     proxy: {
       '/api': backend,
       '/ws': { target: backend, ws: true },
+      '/mcp': backend,
+      '/oauth': backend,
+      '/.well-known/oauth-protected-resource': backend,
+      '/.well-known/oauth-authorization-server': backend,
     },
   },
   test: {
