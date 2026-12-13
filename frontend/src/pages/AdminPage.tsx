@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import {
   createPasswordResetLink,
@@ -28,6 +29,7 @@ import {
   fetchInstanceSettings,
   setAccountAdmin,
   setAccountDisabled,
+  signOutAccount,
   updateInstanceSettings,
   type AccountRow,
   type OwnedBoardsChoice,
@@ -38,6 +40,13 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 import { DEFAULT_NOTE_SIZE, NOTE_SIZE_RANGE } from '@/whiteboard/model'
 
+import {
+  ACCOUNT_FILTERS,
+  ACCOUNT_ORDERS,
+  findAccounts,
+  type AccountFilter,
+  type AccountOrder,
+} from './accountSearch'
 import { AdminLogSection } from './AdminLogSection'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
@@ -347,6 +356,10 @@ function AccountsSection() {
   const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
   const [deleting, setDeleting] = useState<AccountRow | null>(null)
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState<AccountFilter>('all')
+  const [order, setOrder] = useState<AccountOrder>('name')
+  const searchId = useId()
   // The table needs 44rem; where the page has less, as on a phone, each account is a card instead.
   const container = useRef<HTMLDivElement>(null)
   const narrow = useNarrowerThan(container, 704)
@@ -362,6 +375,9 @@ function AccountsSection() {
       })
     return () => controller.abort()
   }, [setError])
+
+  const shown =
+    accounts === null ? null : findAccounts(accounts, query, filter, order)
 
   /** Shows the list as the server has it now. */
   async function load() {
@@ -399,6 +415,7 @@ function AccountsSection() {
             onDisabled={() =>
               change(() => setAccountDisabled(row.id, !row.disabled))
             }
+            onSignOut={() => change(() => signOutAccount(row.id))}
             onDelete={() => setDeleting(row)}
           />
         )}
@@ -412,10 +429,80 @@ function AccountsSection() {
       description="Everyone who has an account on this instance."
     >
       {error && <Alert variant="destructive">{error}</Alert>}
+      {accounts !== null && (
+        <div
+          role="search"
+          aria-label="Find accounts"
+          className="flex flex-wrap items-end gap-3"
+        >
+          <div className="grid min-w-48 flex-1 gap-1.5">
+            <label
+              htmlFor={`${searchId}-query`}
+              className="text-sm font-medium"
+            >
+              Search
+            </label>
+            <Input
+              id={`${searchId}-query`}
+              type="search"
+              placeholder="Name or email address"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <label
+              htmlFor={`${searchId}-filter`}
+              className="text-sm font-medium"
+            >
+              Show
+            </label>
+            <Select
+              id={`${searchId}-filter`}
+              value={filter}
+              onChange={(event) =>
+                setFilter(event.target.value as AccountFilter)
+              }
+            >
+              {ACCOUNT_FILTERS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="grid gap-1.5">
+            <label
+              htmlFor={`${searchId}-order`}
+              className="text-sm font-medium"
+            >
+              Sort by
+            </label>
+            <Select
+              id={`${searchId}-order`}
+              value={order}
+              onChange={(event) => setOrder(event.target.value as AccountOrder)}
+            >
+              {ACCOUNT_ORDERS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+      )}
+      {shown !== null && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {shown.length === accounts!.length
+            ? `${accounts!.length} ${accounts!.length === 1 ? 'account' : 'accounts'}`
+            : `${shown.length} of ${accounts!.length} accounts`}
+        </p>
+      )}
       <div ref={container}>
-        {accounts !== null && narrow && (
+        {shown !== null && narrow && (
           <ul aria-label="Accounts" className="flex flex-col gap-3">
-            {accounts.map((row) => (
+            {shown.map((row) => (
               <li
                 key={row.id}
                 aria-label={row.name}
@@ -444,6 +531,8 @@ function AccountsSection() {
                       ? formatDateTime(row.lastSignInAt)
                       : 'Never'}
                   </dd>
+                  <dt className="text-muted-foreground">Sessions</dt>
+                  <dd>{row.sessions ?? 0}</dd>
                 </dl>
                 <div className="mt-3 flex items-center gap-1">
                   <Actions row={row} />
@@ -452,7 +541,7 @@ function AccountsSection() {
             ))}
           </ul>
         )}
-        {accounts !== null && !narrow && (
+        {shown !== null && !narrow && (
           <div className="-mx-2 overflow-x-auto">
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
               <thead>
@@ -463,13 +552,14 @@ function AccountsSection() {
                   <th scope="col">Boards</th>
                   <th scope="col">Created</th>
                   <th scope="col">Last sign-in</th>
+                  <th scope="col">Sessions</th>
                   <th scope="col">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {accounts.map((row) => (
+                {shown.map((row) => (
                   <tr
                     key={row.id}
                     className="[&>*]:border-b [&>*]:px-2 [&>*]:py-2.5 [&>*]:align-top last:[&>*]:border-b-0"
@@ -495,6 +585,7 @@ function AccountsSection() {
                         ? formatDateTime(row.lastSignInAt)
                         : 'Never'}
                     </td>
+                    <td>{row.sessions ?? 0}</td>
                     <td className="text-right whitespace-nowrap">
                       <Actions row={row} />
                     </td>
@@ -537,12 +628,14 @@ function AccountActions({
   disabled,
   onAdmin,
   onDisabled,
+  onSignOut,
   onDelete,
 }: {
   row: AccountRow
   disabled: boolean
   onAdmin: () => void
   onDisabled: () => void
+  onSignOut: () => void
   onDelete: () => void
 }) {
   return (
@@ -565,6 +658,12 @@ function AccountActions({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onDisabled}>
           {row.disabled ? 'Enable account' : 'Disable account'}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onSelect={onSignOut}
+          disabled={(row.sessions ?? 0) === 0}
+        >
+          Sign out everywhere
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem

@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountRepository;
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.AccountSessions;
 import app.boardcraft.accounts.AccountService.ResetLink;
 import app.boardcraft.accounts.AdminLog;
 import app.boardcraft.accounts.AdminLog.Action;
@@ -39,7 +40,7 @@ class AdminController {
 
     record AccountRow(String id, String email, String name, boolean admin, boolean disabled, boolean hasPassword,
             int passkeys, boolean oidcConnected, boolean emailConfirmed, int ownedBoards, Instant createdAt,
-            Instant lastSignInAt) {
+            Instant lastSignInAt, int sessions) {
     }
 
     record DisabledRequest(boolean disabled) {
@@ -64,9 +65,12 @@ class AdminController {
 
     private final BoardHistory history;
 
+    private final AccountSessions sessions;
+
     AdminController(AccountRepository accounts, AccountService accountService, InstanceSettings instanceSettings,
-            AccountRemoval removal, AdminLog log, BoardHistory history) {
+            AccountRemoval removal, AdminLog log, AccountSessions sessions, BoardHistory history) {
         this.history = history;
+        this.sessions = sessions;
         this.removal = removal;
         this.log = log;
         this.accounts = accounts;
@@ -77,7 +81,8 @@ class AdminController {
     @GetMapping("/accounts")
     List<AccountRow> accounts() {
         Map<UUID, Integer> owned = this.removal.ownedBoardCounts();
-        return this.accounts.findAll().stream().map((account) -> row(account, owned)).toList();
+        Map<UUID, Integer> sessions = this.sessions.counts();
+        return this.accounts.findAll().stream().map((account) -> row(account, owned, sessions)).toList();
     }
 
     @PostMapping("/accounts/{id}/password-reset-link")
@@ -101,6 +106,15 @@ class AdminController {
             @AuthenticationPrincipal AccountPrincipal principal) {
         Account account = this.accountService.setAdmin(principal.id(), id(id), body.admin());
         this.log.record(principal.id(), body.admin() ? Action.MADE_ADMIN : Action.REMOVED_ADMIN, account, Map.of());
+        return row(account);
+    }
+
+    /** Ends every session of another account, so that it has to sign in again everywhere. */
+    @PostMapping("/accounts/{id}/sign-out")
+    AccountRow signOut(@PathVariable String id, @AuthenticationPrincipal AccountPrincipal principal) {
+        Account account = this.accountService.other(principal.id(), id(id));
+        this.sessions.endAll(account.id());
+        this.log.record(principal.id(), Action.SIGNED_OUT, account, Map.of());
         return row(account);
     }
 
@@ -164,14 +178,14 @@ class AdminController {
     }
 
     private AccountRow row(Account account) {
-        return row(account, this.removal.ownedBoardCounts());
+        return row(account, this.removal.ownedBoardCounts(), this.sessions.counts());
     }
 
-    private AccountRow row(Account account, Map<UUID, Integer> owned) {
+    private AccountRow row(Account account, Map<UUID, Integer> owned, Map<UUID, Integer> sessions) {
         return new AccountRow(account.id().toString(), account.email(), account.displayName(), account.admin(),
                 account.disabled(), account.hasPassword(), this.accountService.passkeyCount(account.id()),
                 account.oidcConnected(), account.emailConfirmed(), owned.getOrDefault(account.id(), 0),
-                account.createdAt(), account.lastSignInAt());
+                account.createdAt(), account.lastSignInAt(), sessions.getOrDefault(account.id(), 0));
     }
 
     private static UUID id(String id) {

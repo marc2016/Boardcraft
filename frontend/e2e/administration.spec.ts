@@ -31,8 +31,50 @@ test.describe('accounts in the administration', () => {
     await expect(page.getByRole('menuitem')).toHaveText([
       'Make administrator',
       'Disable account',
+      'Sign out everywhere',
       'Delete account…',
     ])
+  })
+
+  test('finds accounts by search, filter and order, and signs one out everywhere', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+    const search = page.getByRole('search', { name: 'Find accounts' })
+    const names = page
+      .getByRole('table')
+      .getByRole('rowheader')
+      .locator('span.font-medium:not(.rounded-full)')
+
+    await expect(page.getByText('3 accounts', { exact: true })).toBeVisible()
+    await search.getByLabel('Search').fill('LINUS')
+    await expect(names).toHaveText(['Linus Torvalds'])
+    await expect(page.getByText('1 of 3 accounts')).toBeVisible()
+    await search.getByLabel('Search').fill('')
+
+    await search.getByLabel('Show').selectOption('Never signed in')
+    await expect(names).toHaveText(['Linus Torvalds'])
+    await search.getByLabel('Show').selectOption('Signed in now')
+    await expect(names).toHaveText(['Grace Hopper'])
+    await search.getByLabel('Show').selectOption('All accounts')
+
+    await search.getByLabel('Sort by').selectOption('Boards, most first')
+    await expect(names).toHaveText([
+      'Ada Lovelace',
+      'Grace Hopper',
+      'Linus Torvalds',
+    ])
+
+    await expect(accountRow(page, 'Grace Hopper')).toContainText('2')
+    await chooseAccountAction(page, 'Grace Hopper', 'Sign out everywhere')
+    await expect.poll(() => changes).toEqual([`POST ${grace.id}/sign-out`])
+    await page
+      .getByRole('button', { name: 'More actions for Grace Hopper' })
+      .click()
+    await expect(
+      page.getByRole('menuitem', { name: 'Sign out everywhere' }),
+    ).toBeDisabled()
   })
 
   test('shows the log of what administrators did, newest first', async ({
