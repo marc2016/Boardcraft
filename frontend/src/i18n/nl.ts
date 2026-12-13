@@ -213,6 +213,22 @@ export const messages: Messages = {
       viewer: 'Als kijker kun je het bord bekijken.',
     },
     join: 'Lid worden van het bord',
+    folder: {
+      invites: (owner: string) => `${owner} nodigt je uit voor de map`,
+      open: 'Map openen',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = { owner: 'eigenaar', editor: 'bewerker', viewer: 'kijker' }
+        return `Je bent ${role[current]} van deze map. Met deze link word je ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Als bewerker kun je elk bord in de map bewerken.',
+        viewer: 'Als kijker kun je elk bord in de map bekijken.',
+      },
+      join: 'Lid worden van de map',
+    },
   },
   connect: {
     expired: 'Dit verzoek is verlopen',
@@ -783,6 +799,8 @@ export const messages: Messages = {
       title: (name) => `‘${name}’ delen`,
       explained:
         'Mensen die je hier toevoegt, worden lid van elk bord van jou in deze map en in de mappen erin, ook van borden die je er later in zet. Borden die je uit de map haalt, worden niet meer met hen gedeeld.',
+      invitesExplained:
+        'Wie een link opent, meldt zich aan en kan met de rol van de link lid worden van de map, en zo van elk bord van jou erin. Een ingetrokken link laat niemand meer toe; wie al lid werd, blijft tot je diegene verwijdert.',
     },
     edited: (date) => `Bewerkt ${date}`,
     name: 'Naam',

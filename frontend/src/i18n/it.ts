@@ -217,6 +217,26 @@ export const messages: Messages = {
       viewer: 'Come lettore puoi vedere la lavagna.',
     },
     join: 'Unisciti alla lavagna',
+    folder: {
+      invites: (owner: string) => `${owner} ti invita nella cartella`,
+      open: 'Apri la cartella',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'proprietario',
+          editor: 'editor',
+          viewer: 'lettore',
+        }
+        return `Sei ${role[current]} di questa cartella. Con questo link diventi ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Come editor puoi modificare ogni lavagna della cartella.',
+        viewer: 'Come lettore puoi vedere ogni lavagna della cartella.',
+      },
+      join: 'Unisciti alla cartella',
+    },
   },
   connect: {
     expired: 'Questa richiesta è scaduta',
@@ -790,6 +810,8 @@ export const messages: Messages = {
       title: (name) => `Condividi «${name}»`,
       explained:
         'Le persone che aggiungi qui diventano membri di ogni lavagna tua in questa cartella e nelle cartelle al suo interno, anche di quelle che ci metterai dopo. Le lavagne che togli dalla cartella non sono più condivise con loro.',
+      invitesExplained:
+        'Chi apre un link accede e può unirsi alla cartella con il ruolo del link, e quindi a ogni tua lavagna al suo interno. Revocare un link impedisce nuovi ingressi; chi è già entrato resta finché non lo rimuovi.',
     },
     edited: (date) => `Modificata ${date}`,
     name: 'Nome',

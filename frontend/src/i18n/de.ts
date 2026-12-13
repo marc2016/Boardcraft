@@ -219,6 +219,26 @@ export const messages: Messages = {
       viewer: 'Als Betrachter kannst du das Board ansehen.',
     },
     join: 'Board beitreten',
+    folder: {
+      invites: (owner: string) => `${owner} lädt dich zum Ordner ein`,
+      open: 'Ordner öffnen',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'Eigentümer',
+          editor: 'Bearbeiter',
+          viewer: 'Betrachter',
+        }
+        return `Du bist ${role[current]} dieses Ordners. Mit diesem Link wirst du ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Als Bearbeiter kannst du jedes Board im Ordner bearbeiten.',
+        viewer: 'Als Betrachter kannst du jedes Board im Ordner ansehen.',
+      },
+      join: 'Ordner beitreten',
+    },
   },
   connect: {
     expired: 'Diese Anfrage ist abgelaufen',
@@ -788,6 +808,8 @@ export const messages: Messages = {
       title: (name) => `„${name}“ teilen`,
       explained:
         'Personen, die du hier hinzufügst, werden Mitglieder aller Boards, die dir in diesem Ordner und in den Ordnern darin gehören, auch von Boards, die du später hineinlegst. Boards, die du aus dem Ordner nimmst, sind nicht mehr mit ihnen geteilt.',
+      invitesExplained:
+        'Wer einen Link öffnet, meldet sich an und kann dem Ordner mit der Rolle des Links beitreten, und damit jedem deiner Boards darin. Ein widerrufener Link lässt niemanden mehr beitreten; wer schon beigetreten ist, bleibt, bis du ihn entfernst.',
     },
     edited: (date) => `Bearbeitet ${date}`,
     name: 'Name',

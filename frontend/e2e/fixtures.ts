@@ -130,6 +130,11 @@ async function mockBoards(
     string,
     { id: string; name: string; email: string; role: string }[]
   >()
+  // Invite links of Ada's folders, by folder.
+  const folderLinks = new Map<
+    string,
+    { id: string; role: string; url: string; createdAt: string }[]
+  >()
   let trash: {
     id: string
     name: string
@@ -165,6 +170,28 @@ async function mockBoards(
     }
     const body = (request.postDataJSON() ?? {}) as Record<string, string>
 
+    if (kind === 'folders' && part === 'invite-links') {
+      const own = folderLinks.get(id) ?? []
+      if (method === 'POST') {
+        const created = {
+          id: `fl-${own.length + 1}`,
+          role: body.role,
+          url: `http://localhost:8080/join/folder-${id}-${own.length + 1}`,
+          createdAt: '2026-12-13T12:00:00Z',
+        }
+        folderLinks.set(id, [...own, created])
+        return route.fulfill({ status: 201, json: created })
+      }
+      if (method === 'DELETE') {
+        const linkId = new URL(request.url()).pathname.split('/')[5]
+        folderLinks.set(
+          id,
+          own.filter((link) => link.id !== linkId),
+        )
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({ json: own })
+    }
     if (kind === 'folders' && part === 'member-candidates') {
       return route.fulfill({ json: [] })
     }

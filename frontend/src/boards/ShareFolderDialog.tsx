@@ -7,10 +7,14 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import {
   addFolderMember,
   changeFolderMemberRole,
+  createFolderInviteLink,
+  fetchFolderInviteLinks,
   fetchFolderMembers,
   removeFolderMember,
+  revokeFolderInviteLink,
   type Folder,
   type FolderMember,
+  type InviteLink,
 } from '@/lib/api'
 import { useT } from '@/i18n/LanguageContext'
 import { describeError } from '@/lib/errors'
@@ -18,7 +22,11 @@ import { focusOnClose } from '@/lib/focus'
 import { initials } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
-import { AddMemberForm, MemberControls } from './BoardSettingsDialog'
+import {
+  AddMemberForm,
+  InviteLinksSection,
+  MemberControls,
+} from './BoardSettingsDialog'
 
 type Loaded = { members: FolderMember[] } | { failure: string }
 
@@ -51,6 +59,7 @@ export function ShareFolderDialog({
   const account = useAccount()
   const [members, setMembers] = useState<FolderMember[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
+  const [links, setLinks] = useState<InviteLink[] | null>(null)
   const { pending, error, run } = useAction()
 
   const show = useCallback((result: Loaded) => {
@@ -69,8 +78,16 @@ export function ShareFolderDialog({
         show(result)
       }
     })
+    fetchFolderInviteLinks(folder.id, controller.signal).then(
+      setLinks,
+      () => undefined,
+    )
     return () => controller.abort()
   }, [folder.id, show])
+
+  const linksChanged = useCallback(async () => {
+    setLinks(await fetchFolderInviteLinks(folder.id))
+  }, [folder.id])
 
   const changed = useCallback(async () => {
     show(await load(folder.id))
@@ -156,6 +173,18 @@ export function ShareFolderDialog({
           add={(email, role) => addFolderMember(folder.id, email, role)}
           onChanged={changed}
         />
+        {links && (
+          <InviteLinksSection
+            links={links}
+            explained={t.boards.share.invitesExplained}
+            create={(role) => createFolderInviteLink(folder.id, role)}
+            revoke={(link) => revokeFolderInviteLink(folder.id, link.id)}
+            onChanged={async () => {
+              await linksChanged()
+              onChanged()
+            }}
+          />
+        )}
       </DialogContent>
     </Dialog>
   )
