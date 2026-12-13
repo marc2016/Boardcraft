@@ -70,6 +70,19 @@ test.describe('emoji on the board', () => {
     expect(fetched.every((url) => url.startsWith(origin))).toBe(true)
   })
 
+  test('an emoji is found by its name in another language of the app', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await page.keyboard.press('i')
+    await search(page).fill('Rakete')
+    await expect(option(page, 'Rocket')).toBeVisible()
+    await search(page).fill('fusee')
+    await expect(option(page, 'Rocket')).toBeVisible()
+    await search(page).fill('serce')
+    await expect(option(page, 'Red heart')).toBeVisible()
+  })
+
   test('an emoji is placed where it is dragged from the picker, which stays open', async ({
     page,
     boardServer,

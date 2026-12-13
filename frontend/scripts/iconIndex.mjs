@@ -3,12 +3,15 @@
  * the unit tests can check it against the installed set.
  */
 
+import { iconTranslations } from './iconWords.mjs'
+
 /** Categories whose icons the picker does not offer: logos are marks of others. */
 export const HIDDEN_CATEGORIES = ['Brand / Logo']
 
 /**
- * The search index of the picker: the category names, and per icon its name,
- * its aliases and the indexes of its categories, sorted by name.
+ * The search index of the picker: the category names, per icon its name, its
+ * aliases and the indexes of its categories, sorted by name, and per other
+ * language of the app the category names and the words of `iconWords.mjs`.
  */
 export function iconIndex(meta) {
   const categories = []
@@ -29,7 +32,7 @@ export function iconIndex(meta) {
     })
     icons.push([icon.name, icon.aliases, tags])
   }
-  return { categories, icons }
+  return { categories, icons, translations: iconTranslations(categories) }
 }
 
 /** Every name the server takes: those it took before and those of the set, sorted. */

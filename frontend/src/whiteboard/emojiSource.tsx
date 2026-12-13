@@ -7,17 +7,22 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
-import { useT } from '@/i18n/LanguageContext'
+import { useLanguage } from '@/i18n/LanguageContext'
 
 import { gridPlacement, placeEmoji } from './actions'
 import { useBoard } from './BoardContext'
 import { Credit, EmojiImage, SkinTones } from './EmojiParts'
 import {
   emojiIn,
+  emojiLabel,
+  groupName,
   loadEmojiIndex,
+  loadEmojiNames,
   searchEmoji,
   toned,
+  withNames,
   type EmojiIndex,
+  type EmojiNamesFile,
 } from './emojiSearch'
 import type { PickerSource } from './GlyphPicker'
 
@@ -34,15 +39,16 @@ export function useEmojiSource(
   shown: boolean,
   give?: (emoji: string, base: string) => void,
 ): PickerSource {
-  const t = useT()
+  const { t, language } = useLanguage()
   const { store } = useBoard()
-  const [index, setIndex] = useState<EmojiIndex | null>(null)
+  const [english, setIndex] = useState<EmojiIndex | null>(null)
+  const [names, setNames] = useState<EmojiNamesFile | null>(null)
   const [failed, setFailed] = useState(false)
   const { tone, recent } = store.emojiChoice
   const chosen = store.emojiChosen
 
   useEffect(() => {
-    if (!shown || index !== null) {
+    if (!shown || english !== null) {
       return
     }
     let current = true
@@ -53,11 +59,37 @@ export function useEmojiSource(
     return () => {
       current = false
     }
-  }, [shown, index])
+  }, [shown, english])
+
+  // The other languages come after the English list; until then, or if they
+  // fail, the picker searches and names in English.
+  useEffect(() => {
+    if (english === null || names !== null) {
+      return
+    }
+    let current = true
+    loadEmojiNames().then(
+      (loaded) => current && setNames(loaded),
+      () => {},
+    )
+    return () => {
+      current = false
+    }
+  }, [english, names])
+
+  const index = useMemo(
+    () =>
+      english === null || names === null ? english : withNames(english, names),
+    [english, names],
+  )
 
   const categories = useMemo(
-    () => index?.groups.map((name, at) => ({ name, at })) ?? [],
-    [index],
+    () =>
+      index?.groups.map((_, at) => ({
+        name: groupName(index, at, language),
+        at,
+      })) ?? [],
+    [index, language],
   )
 
   return useMemo((): PickerSource => {
@@ -67,7 +99,9 @@ export function useEmojiSource(
     }
     const label = (base: string) => {
       const entry = index?.byEmoji.get(base)
-      return entry === undefined ? base : capitalised(entry.label)
+      return entry === undefined
+        ? base
+        : capitalised(emojiLabel(entry, language))
     }
     function choose(base: string) {
       const emoji = shownAs(base)
@@ -112,7 +146,9 @@ export function useEmojiSource(
           },
           {
             title:
-              category < 0 ? t.board.picker.allEmoji : index.groups[category],
+              category < 0
+                ? t.board.picker.allEmoji
+                : groupName(index, category, language),
             keys: pool.emoji.map((entry) => entry.emoji),
           },
         ]
@@ -154,5 +190,16 @@ export function useEmojiSource(
             ? t.board.picker.emojiHint
             : t.board.picker.place(chosen.emoji),
     }
-  }, [store, index, failed, categories, tone, recent, chosen, give, t])
+  }, [
+    store,
+    index,
+    failed,
+    categories,
+    tone,
+    recent,
+    chosen,
+    give,
+    t,
+    language,
+  ])
 }
