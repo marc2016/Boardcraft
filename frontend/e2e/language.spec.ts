@@ -38,10 +38,18 @@ test.describe('language', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
   })
 
-  test('the trash and templates speak the chosen language too', async ({
+  test('the overview, trash and templates speak the chosen language too', async ({
     page,
   }) => {
     await adaSpeaks(page, 'de')
+
+    await page.goto('/')
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Alle Boards' }),
+    ).toBeVisible()
+    await expect(
+      page.getByRole('button', { name: 'Neues Board' }),
+    ).toBeVisible()
 
     await page.goto('/trash')
     await expect(

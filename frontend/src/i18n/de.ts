@@ -573,6 +573,98 @@ export const messages: Messages = {
       'Das Board und alles darauf ist für alle Mitglieder weg. Das lässt sich nicht rückgängig machen.',
   },
   boards: {
+    menu: {
+      rename: 'Umbenennen',
+      duplicate: 'Duplizieren',
+      move: 'In Ordner verschieben',
+      settings: 'Einstellungen',
+      publish: 'Als Vorlage veröffentlichen',
+      updateTemplate: 'Vorlage aktualisieren',
+      delete: 'Löschen',
+      leave: 'Board verlassen',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('de', folders, { one: '1 Ordner, ', other: '# Ordner, ' })
+          : '') + plural('de', boards, { one: '1 Board', other: '# Boards' }),
+      sharedBy: (name) => `Geteilt von ${name}`,
+      sharedWith: (count) =>
+        plural('de', count, {
+          one: 'Mit 1 Person geteilt',
+          other: 'Mit # Personen geteilt',
+        }),
+      menu: (name) => `Menü des Ordners ${name}`,
+      leave: 'Ordner verlassen',
+      share: 'Teilen…',
+    },
+    settings: {
+      title: 'Board-Einstellungen',
+      people: 'Personen mit Zugriff',
+      you: '(du)',
+      throughFolder: (role, folder) => `${role}, über den Ordner ${folder}`,
+      makeOwner: 'Zum Eigentümer machen',
+      makeOwnerNamed: (name) => `${name} zum Eigentümer machen`,
+      transferQuestion: (name) => `${name} zum Eigentümer machen?`,
+      transferExplained: (name, board) =>
+        `${name} zum Eigentümer von „${board}“ machen? ${name} kann dann alles, auch das Board löschen. Du wirst Bearbeiter und kannst nicht mehr verwalten, wer Zugriff hat.`,
+      roleOf: (name) => `Rolle von ${name}`,
+      removeNamed: (name) => `${name} entfernen`,
+      addPerson: 'Person hinzufügen',
+      addPlaceholder: (letters) =>
+        `E-Mail-Adresse oder ${letters}+ Buchstaben eines Namens`,
+      matching: 'Passende Personen',
+      alreadyMember: 'Schon Mitglied',
+      newRole: 'Rolle des neuen Mitglieds',
+      add: 'Hinzufügen',
+      invites: {
+        title: 'Einladungslinks',
+        explained:
+          'Wer einen Link öffnet, meldet sich an und kann dem Board mit der Rolle des Links beitreten. Ein widerrufener Link lässt niemanden mehr beitreten; wer schon beigetreten ist, bleibt, bis du die Person entfernst.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Link für Bearbeiter' : 'Link für Betrachter',
+        created: (date) => `Erstellt ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Einladungslink für Bearbeiter'
+            : 'Einladungslink für Betrachter',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Link für Bearbeiter widerrufen'
+            : 'Link für Betrachter widerrufen',
+        create: (role) =>
+          role === 'editor'
+            ? 'Link für Bearbeiter erstellen'
+            : 'Link für Betrachter erstellen',
+      },
+      history: {
+        title: 'Verlauf',
+        on: 'Dieses Board bewahrt einen Verlauf seiner Änderungen 90 Tage lang auf.',
+        off: 'Der Eigentümer hat den Verlauf dieses Boards ausgeschaltet.',
+        keep: 'Verlauf aufbewahren',
+        hint: 'Mitglieder können die Änderungen der letzten 90 Tage abspielen und einen früheren Stand wiederherstellen. Ausgeschaltet wird nichts aufgezeichnet und der Verlauf ausgeblendet, aber nicht gelöscht.',
+      },
+      details: {
+        title: 'Details',
+        created: 'Erstellt',
+        lastWorked: 'Zuletzt bearbeitet',
+        lastOpened: 'Zuletzt geöffnet',
+        notOpened: 'Noch nicht geöffnet',
+        atBy: (at, name) => `${at} von ${name}`,
+      },
+      deleteExplained:
+        'Das Board kommt in deinen Papierkorb und verschwindet für alle Mitglieder. Von dort kannst du es 30 Tage lang wiederherstellen.',
+      leaveExplained:
+        'Das Board verschwindet aus deiner Übersicht. Um zurückzukommen, brauchst du eine neue Einladung.',
+      toTrash: 'In den Papierkorb',
+      leave: 'Verlassen',
+      deleteBoard: 'Board löschen',
+    },
+    share: {
+      title: (name) => `„${name}“ teilen`,
+      explained:
+        'Personen, die du hier hinzufügst, werden Mitglieder aller Boards, die dir in diesem Ordner und in den Ordnern darin gehören, auch von Boards, die du später hineinlegst. Boards, die du aus dem Ordner nimmst, sind nicht mehr mit ihnen geteilt.',
+    },
     edited: (date) => `Bearbeitet ${date}`,
     name: 'Name',
     move: {
@@ -585,5 +677,59 @@ export const messages: Messages = {
         'Du hast noch keine Ordner. Leg einen mit „Neuer Ordner“ in der Übersicht an.',
       submit: 'Verschieben',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Alle Boards',
+      recent: 'Zuletzt',
+      shared: 'Mit mir geteilt',
+    },
+    empty: {
+      all: 'Hier gibt es noch keine Boards.',
+      folder: 'Dieser Ordner ist leer.',
+      recent: 'Du hast noch kein Board geöffnet.',
+      shared: 'Noch hat niemand ein Board mit dir geteilt.',
+    },
+    folderNotFound: 'Ordner nicht gefunden',
+    backToAll: 'Zurück zu allen Boards',
+    path: 'Pfad',
+    search: 'Boards durchsuchen',
+    importBoard: 'Board importieren',
+    newFolder: 'Neuer Ordner',
+    newBoard: 'Neues Board',
+    loading: 'Boards werden geladen…',
+    imported: (name, skipped) =>
+      `„${name}“ wurde importiert. ${plural('de', skipped, {
+        one: '1 Element wurde',
+        other: '# Elemente wurden',
+      })} weggelassen, weil diese Version von Boardcraft sie nicht kennt.`,
+    openBoard: 'Board öffnen',
+    folders: 'Ordner',
+    boards: 'Boards',
+    noMatch: (query) => `Kein Board passt zu „${query}“.`,
+    noneTitle: 'Noch keine Boards',
+    noneExplained:
+      'Ein Board ist eine gemeinsame Fläche für Notizen, Formen und Pfeile. Erstelle dein erstes oder bitte jemanden um einen Einladungslink.',
+    createBoard: 'Board erstellen',
+    untitled: 'Unbenanntes Board',
+    fromTemplate: 'Mit einer Vorlage beginnen',
+    createFolder: 'Ordner erstellen',
+    renameBoard: 'Board umbenennen',
+    publishExplained:
+      'Alle auf dieser Instanz können mit der Vorlage ein Board beginnen. Sie zeigt das Board, wie es jetzt ist; spätere Änderungen kommen nur hinein, wenn du sie aktualisierst.',
+    publish: 'Veröffentlichen',
+    updateTitle: (name) => `Die Vorlage von „${name}“ aktualisieren?`,
+    updateExplained:
+      'Die Vorlage zeigt dann das Board, wie es jetzt ist. Name, Beschreibung und Bewertungen bleiben. Boards, die schon damit begonnen wurden, ändern sich nicht.',
+    deleteTitle: (name) => `„${name}“ löschen?`,
+    leaveTitle: (name) => `„${name}“ verlassen?`,
+    renameFolder: 'Ordner umbenennen',
+    leaveFolderTitle: (name) => `Ordner „${name}“ verlassen?`,
+    leaveFolderExplained:
+      'Der Ordner und die Boards, die du über ihn hast, verschwinden aus deiner Übersicht. Boards, zu denen du selbst hinzugefügt wurdest, bleiben.',
+    deleteFolderTitle: (name) => `Ordner „${name}“ löschen?`,
+    deleteFolder: 'Ordner löschen',
+    deleteFolderExplained: (target) =>
+      `Die Boards und Ordner darin bleiben erhalten und kommen nach „${target}“.`,
   },
 }

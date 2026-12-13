@@ -18,6 +18,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { useT } from '@/i18n/LanguageContext'
 import type { Board } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
@@ -44,6 +45,7 @@ export function BoardMenu({
   onAction: (action: BoardAction, opener: HTMLElement | null) => void
   className?: string
 }) {
+  const t = useT()
   const trigger = useRef<HTMLButtonElement>(null)
   const choose = (action: BoardAction) => () =>
     onAction(action, trigger.current)
@@ -55,7 +57,7 @@ export function BoardMenu({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         ref={trigger}
-        aria-label={`Menu of ${board.name}`}
+        aria-label={t.templates.menu(board.name)}
         className={cn(
           'pressable inline-flex size-8 items-center justify-center rounded-md bg-white/85 text-muted-foreground shadow-xs outline-none [--press-lift:-1px] hover:bg-white hover:text-foreground focus-ring data-[state=open]:bg-white data-[state=open]:text-foreground',
           className,
@@ -67,47 +69,47 @@ export function BoardMenu({
         {atLeast(board.role, 'editor') && (
           <DropdownMenuItem onSelect={choose('rename')}>
             <Icon path={mdiPencilOutline} />
-            Rename
+            {t.boards.menu.rename}
           </DropdownMenuItem>
         )}
         {atLeast(board.role, 'editor') && (
           <DropdownMenuItem onSelect={choose('duplicate')}>
             <Icon path={mdiContentCopy} />
-            Duplicate
+            {t.boards.menu.duplicate}
           </DropdownMenuItem>
         )}
         {!throughFolder && (
           <DropdownMenuItem onSelect={choose('move')}>
             <Icon path={mdiFolderMoveOutline} />
-            Move to folder
+            {t.boards.menu.move}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem onSelect={choose('settings')}>
           <Icon path={mdiCogOutline} />
-          Settings
+          {t.boards.menu.settings}
         </DropdownMenuItem>
         {board.role === 'owner' &&
           (board.templateId === null ? (
             <DropdownMenuItem onSelect={choose('publish')}>
               <Icon path={mdiBookmarkPlusOutline} />
-              Publish as template
+              {t.boards.menu.publish}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem onSelect={choose('update-template')}>
               <Icon path={mdiRefresh} />
-              Update template
+              {t.boards.menu.updateTemplate}
             </DropdownMenuItem>
           ))}
         {board.role === 'owner' ? (
           <DropdownMenuItem onSelect={choose('delete')}>
             <Icon path={mdiTrashCanOutline} />
-            Delete
+            {t.boards.menu.delete}
           </DropdownMenuItem>
         ) : (
           !throughFolder && (
             <DropdownMenuItem onSelect={choose('leave')}>
               <Icon path={mdiExitToApp} />
-              Leave board
+              {t.boards.menu.leave}
             </DropdownMenuItem>
           )
         )}

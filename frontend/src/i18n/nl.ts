@@ -567,6 +567,98 @@ export const messages: Messages = {
       'Het bord en alles erop is weg voor al zijn leden. Dit kan niet ongedaan worden gemaakt.',
   },
   boards: {
+    menu: {
+      rename: 'Naam wijzigen',
+      duplicate: 'Dupliceren',
+      move: 'Naar map verplaatsen',
+      settings: 'Instellingen',
+      publish: 'Publiceren als sjabloon',
+      updateTemplate: 'Sjabloon bijwerken',
+      delete: 'Verwijderen',
+      leave: 'Bord verlaten',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('nl', folders, { one: '1 map, ', other: '# mappen, ' })
+          : '') + plural('nl', boards, { one: '1 bord', other: '# borden' }),
+      sharedBy: (name) => `Gedeeld door ${name}`,
+      sharedWith: (count) =>
+        plural('nl', count, {
+          one: 'Gedeeld met 1 persoon',
+          other: 'Gedeeld met # personen',
+        }),
+      menu: (name) => `Menu van map ${name}`,
+      leave: 'Map verlaten',
+      share: 'Delen…',
+    },
+    settings: {
+      title: 'Bordinstellingen',
+      people: 'Mensen met toegang',
+      you: '(jij)',
+      throughFolder: (role, folder) => `${role}, via map ${folder}`,
+      makeOwner: 'Eigenaar maken',
+      makeOwnerNamed: (name) => `${name} eigenaar maken`,
+      transferQuestion: (name) => `${name} eigenaar maken?`,
+      transferExplained: (name, board) =>
+        `${name} eigenaar maken van ‘${board}’? ${name} kan dan alles, ook het bord verwijderen. Jij wordt bewerker en kunt niet meer beheren wie toegang heeft.`,
+      roleOf: (name) => `Rol van ${name}`,
+      removeNamed: (name) => `${name} verwijderen`,
+      addPerson: 'Iemand toevoegen',
+      addPlaceholder: (letters) =>
+        `E-mailadres, of ${letters}+ letters van een naam`,
+      matching: 'Passende mensen',
+      alreadyMember: 'Al lid',
+      newRole: 'Rol van het nieuwe lid',
+      add: 'Toevoegen',
+      invites: {
+        title: 'Uitnodigingslinks',
+        explained:
+          'Wie een link opent, logt in en kan met de rol van de link lid worden van het bord. Een ingetrokken link laat niemand meer toe; wie al lid is, blijft tot je diegene verwijdert.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Link voor bewerkers' : 'Link voor kijkers',
+        created: (date) => `Gemaakt ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Uitnodigingslink voor bewerkers'
+            : 'Uitnodigingslink voor kijkers',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Link voor bewerkers intrekken'
+            : 'Link voor kijkers intrekken',
+        create: (role) =>
+          role === 'editor'
+            ? 'Link voor bewerkers maken'
+            : 'Link voor kijkers maken',
+      },
+      history: {
+        title: 'Geschiedenis',
+        on: 'Dit bord bewaart 90 dagen een geschiedenis van zijn wijzigingen.',
+        off: 'De eigenaar heeft de geschiedenis van dit bord uitgezet.',
+        keep: 'Geschiedenis bewaren',
+        hint: 'Leden kunnen de wijzigingen van de laatste 90 dagen afspelen en een eerdere stand herstellen. Uitgezet wordt niets opgenomen en is de geschiedenis verborgen, maar niet verwijderd.',
+      },
+      details: {
+        title: 'Details',
+        created: 'Gemaakt',
+        lastWorked: 'Laatst bewerkt',
+        lastOpened: 'Laatst geopend',
+        notOpened: 'Nog niet geopend',
+        atBy: (at, name) => `${at} door ${name}`,
+      },
+      deleteExplained:
+        'Het bord gaat naar je prullenbak en verdwijnt voor al zijn leden. Je kunt het daar 30 dagen lang terugzetten.',
+      leaveExplained:
+        'Het bord verdwijnt uit je overzicht. Om terug te komen heb je een nieuwe uitnodiging nodig.',
+      toTrash: 'Naar prullenbak',
+      leave: 'Verlaten',
+      deleteBoard: 'Bord verwijderen',
+    },
+    share: {
+      title: (name) => `‘${name}’ delen`,
+      explained:
+        'Mensen die je hier toevoegt, worden lid van elk bord van jou in deze map en in de mappen erin, ook van borden die je er later in zet. Borden die je uit de map haalt, worden niet meer met hen gedeeld.',
+    },
     edited: (date) => `Bewerkt ${date}`,
     name: 'Naam',
     move: {
@@ -579,5 +671,59 @@ export const messages: Messages = {
         'Je hebt nog geen mappen. Maak er een met ‘Nieuwe map’ in het overzicht.',
       submit: 'Verplaatsen',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Alle borden',
+      recent: 'Recent',
+      shared: 'Met mij gedeeld',
+    },
+    empty: {
+      all: 'Hier zijn nog geen borden.',
+      folder: 'Deze map is leeg.',
+      recent: 'Je hebt nog geen bord geopend.',
+      shared: 'Nog niemand heeft een bord met je gedeeld.',
+    },
+    folderNotFound: 'Map niet gevonden',
+    backToAll: 'Terug naar alle borden',
+    path: 'Pad',
+    search: 'Borden zoeken',
+    importBoard: 'Bord importeren',
+    newFolder: 'Nieuwe map',
+    newBoard: 'Nieuw bord',
+    loading: 'Borden laden…',
+    imported: (name, skipped) =>
+      `‘${name}’ is geïmporteerd. ${plural('nl', skipped, {
+        one: '1 element is',
+        other: '# elementen zijn',
+      })} weggelaten omdat deze versie van Boardcraft ze niet kent.`,
+    openBoard: 'Het bord openen',
+    folders: 'Mappen',
+    boards: 'Borden',
+    noMatch: (query) => `Geen bord past bij ‘${query}’.`,
+    noneTitle: 'Nog geen borden',
+    noneExplained:
+      'Een bord is een gedeeld canvas voor briefjes, vormen en pijlen. Maak je eerste, of vraag iemand om een uitnodigingslink.',
+    createBoard: 'Een bord maken',
+    untitled: 'Naamloos bord',
+    fromTemplate: 'Beginnen met een sjabloon',
+    createFolder: 'Map maken',
+    renameBoard: 'Naam van bord wijzigen',
+    publishExplained:
+      'Iedereen op deze instantie kan met het sjabloon een bord beginnen. Het toont het bord zoals het nu is; latere wijzigingen komen er pas in als je het bijwerkt.',
+    publish: 'Publiceren',
+    updateTitle: (name) => `Het sjabloon van ‘${name}’ bijwerken?`,
+    updateExplained:
+      'Het sjabloon toont dan het bord zoals het nu is. Naam, beschrijving en beoordelingen blijven. Borden die er al mee begonnen zijn, veranderen niet.',
+    deleteTitle: (name) => `‘${name}’ verwijderen?`,
+    leaveTitle: (name) => `‘${name}’ verlaten?`,
+    renameFolder: 'Naam van map wijzigen',
+    leaveFolderTitle: (name) => `Map ‘${name}’ verlaten?`,
+    leaveFolderExplained:
+      'De map en de borden die je via de map hebt, verdwijnen uit je overzicht. Borden waaraan je zelf bent toegevoegd, blijven.',
+    deleteFolderTitle: (name) => `Map ‘${name}’ verwijderen?`,
+    deleteFolder: 'Map verwijderen',
+    deleteFolderExplained: (target) =>
+      `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
   },
 }

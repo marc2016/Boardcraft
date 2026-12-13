@@ -24,6 +24,7 @@ import { TextLink } from '@/components/TextLink'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useT } from '@/i18n/LanguageContext'
 import { useAction } from '@/lib/useAction'
 import { cn } from '@/lib/utils'
 import { useBoardDrop } from '@/boards/boardDrag'
@@ -52,19 +53,6 @@ export type View = 'all' | 'folder' | 'recent' | 'shared'
 
 /** How many boards "Recent" shows at most. */
 const RECENT_LIMIT = 12
-
-const TITLES: Record<Exclude<View, 'folder'>, string> = {
-  all: 'All boards',
-  recent: 'Recent',
-  shared: 'Shared with me',
-}
-
-const EMPTY: Record<View, string> = {
-  all: 'There are no boards here yet.',
-  folder: 'This folder is empty.',
-  recent: 'You have not opened a board yet.',
-  shared: 'Nobody has shared a board with you yet.',
-}
 
 /** A dialog the page shows, and the control that gets the focus back when it closes. */
 type Request = { opener: HTMLElement | null } & (
@@ -104,6 +92,7 @@ function boardsOf(view: View, overview: Overview, folderId?: string): Board[] {
  * the server.
  */
 export default function OverviewPage({ view }: { view: View }) {
+  const t = useT()
   const { state, reload, retry } = useBoards()
   const { folderId } = useParams()
   const account = useAccount()
@@ -142,9 +131,9 @@ export default function OverviewPage({ view }: { view: View }) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center">
         <h1 className="text-2xl font-semibold tracking-tight">
-          Folder not found
+          {t.overview.folderNotFound}
         </h1>
-        <TextLink to="/">Back to all boards</TextLink>
+        <TextLink to="/">{t.overview.backToAll}</TextLink>
       </div>
     )
   }
@@ -170,7 +159,8 @@ export default function OverviewPage({ view }: { view: View }) {
   const ownFolders = allFolders.filter((entry) => !entry.owner)
   const foreign = Boolean(folder?.owner)
   const above = folder ? pathTo(allFolders, folder.id).slice(0, -1) : []
-  const title = view === 'folder' ? (folder?.name ?? '') : TITLES[view]
+  const title =
+    view === 'folder' ? (folder?.name ?? '') : t.overview.titles[view]
   const nothingAtAll =
     view === 'all' && overview !== null && overview.boards.length === 0
   const close = () => setRequest(null)
@@ -181,7 +171,7 @@ export default function OverviewPage({ view }: { view: View }) {
         <div className="mr-auto min-w-0">
           {view === 'folder' && (
             <nav
-              aria-label="Path"
+              aria-label={t.overview.path}
               className="flex items-center gap-1 text-sm text-muted-foreground"
             >
               <span
@@ -193,7 +183,7 @@ export default function OverviewPage({ view }: { view: View }) {
                 )}
               >
                 <TextLink to="/" className="font-normal text-muted-foreground">
-                  All boards
+                  {t.nav.allBoards}
                 </TextLink>
               </span>
               <Icon path={mdiChevronRight} />
@@ -207,7 +197,7 @@ export default function OverviewPage({ view }: { view: View }) {
           </h1>
           {folder?.owner && (
             <p className="text-sm text-muted-foreground">
-              Shared by {folder.owner.name}
+              {t.boards.folder.sharedBy(folder.owner.name)}
             </p>
           )}
         </div>
@@ -218,8 +208,8 @@ export default function OverviewPage({ view }: { view: View }) {
           />
           <Input
             type="search"
-            aria-label="Search boards"
-            placeholder="Search boards"
+            aria-label={t.overview.search}
+            placeholder={t.overview.search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="w-52 pl-8"
@@ -234,7 +224,7 @@ export default function OverviewPage({ view }: { view: View }) {
               onClick={() => importInput.current?.click()}
             >
               <Icon path={mdiTrayArrowUp} />
-              Import board
+              {t.overview.importBoard}
             </Button>
             <input
               ref={importInput}
@@ -260,7 +250,7 @@ export default function OverviewPage({ view }: { view: View }) {
             }
           >
             <Icon path={mdiFolderPlusOutline} />
-            New folder
+            {t.overview.newFolder}
           </Button>
         )}
         {(view === 'all' || (view === 'folder' && !foreign)) && (
@@ -270,21 +260,21 @@ export default function OverviewPage({ view }: { view: View }) {
             }
           >
             <Icon path={mdiPlus} />
-            New board
+            {t.overview.newBoard}
           </Button>
         )}
       </header>
 
       {state.status === 'loading' && (
         <p role="status" className="text-sm text-muted-foreground">
-          Loading boards…
+          {t.overview.loading}
         </p>
       )}
       {state.status === 'failed' && (
         <div className="surface flex flex-col items-start gap-3 p-4">
           <Alert variant="destructive">{state.message}</Alert>
           <Button variant="outline" size="sm" onClick={retry}>
-            Try again
+            {t.common.tryAgain}
           </Button>
         </div>
       )}
@@ -294,12 +284,10 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {imported && (
         <Alert>
-          “{imported.board.name}” was imported.{' '}
-          {imported.skipped === 1
-            ? '1 element was'
-            : `${imported.skipped} elements were`}{' '}
-          left out because this version of Boardcraft does not know them.{' '}
-          <TextLink to={`/b/${imported.board.id}`}>Open the board</TextLink>
+          {t.overview.imported(imported.board.name, imported.skipped)}{' '}
+          <TextLink to={`/b/${imported.board.id}`}>
+            {t.overview.openBoard}
+          </TextLink>
         </Alert>
       )}
       {duplicating.error && (
@@ -308,7 +296,7 @@ export default function OverviewPage({ view }: { view: View }) {
 
       {folders.length > 0 && (
         <ul
-          aria-label="Folders"
+          aria-label={t.overview.folders}
           className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3"
         >
           {folders.map((entry) => (
@@ -334,7 +322,7 @@ export default function OverviewPage({ view }: { view: View }) {
 
       {boards.length > 0 && (
         <ul
-          aria-label="Boards"
+          aria-label={t.overview.boards}
           className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-4"
         >
           {boards.map((board) => (
@@ -358,15 +346,14 @@ export default function OverviewPage({ view }: { view: View }) {
 
       {overview && boards.length === 0 && searching && (
         <p className="text-sm text-muted-foreground">
-          No board matches “{query.trim()}”.
+          {t.overview.noMatch(query.trim())}
         </p>
       )}
       {overview && boards.length === 0 && !searching && nothingAtAll && (
         <div className="surface flex flex-col items-center gap-3 px-6 py-12 text-center">
-          <h2 className="text-lg font-semibold">No boards yet</h2>
+          <h2 className="text-lg font-semibold">{t.overview.noneTitle}</h2>
           <p className="max-w-sm text-sm text-muted-foreground">
-            A board is a shared canvas for notes, shapes and arrows. Create your
-            first one, or ask somebody for an invite link.
+            {t.overview.noneExplained}
           </p>
           <Button
             onClick={(event) =>
@@ -374,7 +361,7 @@ export default function OverviewPage({ view }: { view: View }) {
             }
           >
             <Icon path={mdiPlus} />
-            Create a board
+            {t.overview.createBoard}
           </Button>
         </div>
       )}
@@ -383,17 +370,19 @@ export default function OverviewPage({ view }: { view: View }) {
         !searching &&
         !nothingAtAll &&
         folders.length === 0 && (
-          <p className="text-sm text-muted-foreground">{EMPTY[view]}</p>
+          <p className="text-sm text-muted-foreground">
+            {t.overview.empty[view]}
+          </p>
         )}
 
       {request?.kind === 'new-board' && (
         <NameDialog
-          title="New board"
-          initialName="Untitled board"
-          submitLabel="Create board"
+          title={t.overview.newBoard}
+          initialName={t.overview.untitled}
+          submitLabel={t.templates.createBoard}
           footer={
             <TextLink to="/templates" className="text-sm">
-              Start from a template
+              {t.overview.fromTemplate}
             </TextLink>
           }
           opener={request.opener}
@@ -409,8 +398,8 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'new-folder' && (
         <NameDialog
-          title="New folder"
-          submitLabel="Create folder"
+          title={t.overview.newFolder}
+          submitLabel={t.overview.createFolder}
           opener={request.opener}
           onClose={close}
           onSubmit={async (name) => {
@@ -424,9 +413,9 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'rename' && (
         <NameDialog
-          title="Rename board"
+          title={t.overview.renameBoard}
           initialName={request.board.name}
-          submitLabel="Rename"
+          submitLabel={t.boards.menu.rename}
           opener={request.opener}
           onClose={close}
           onSubmit={async (name) => {
@@ -437,10 +426,10 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'publish' && (
         <TemplateDetailsDialog
-          title="Publish as template"
-          explanation="Everybody on this instance can start a board from the template. It shows the board as it is now; later changes reach it only when you update it."
+          title={t.boards.menu.publish}
+          explanation={t.overview.publishExplained}
           initialName={request.board.name}
-          submitLabel="Publish"
+          submitLabel={t.overview.publish}
           opener={request.opener}
           onClose={close}
           onSubmit={async (name, description) => {
@@ -451,8 +440,8 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'update-template' && request.board.templateId && (
         <ConfirmDialog
-          title={`Update the template of “${request.board.name}”?`}
-          confirmLabel="Update template"
+          title={t.overview.updateTitle(request.board.name)}
+          confirmLabel={t.boards.menu.updateTemplate}
           tone="default"
           opener={request.opener}
           onClose={close}
@@ -460,8 +449,7 @@ export default function OverviewPage({ view }: { view: View }) {
             await updateTemplate(request.board.templateId!)
           }}
         >
-          The template then shows the board as it is now. Its name, description
-          and ratings stay. Boards already started from it do not change.
+          {t.overview.updateExplained}
         </ConfirmDialog>
       )}
       {request?.kind === 'move' && (
@@ -491,8 +479,8 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'delete' && (
         <ConfirmDialog
-          title={`Delete “${request.board.name}”?`}
-          confirmLabel="Move to trash"
+          title={t.overview.deleteTitle(request.board.name)}
+          confirmLabel={t.boards.settings.toTrash}
           opener={request.opener}
           onClose={close}
           onConfirm={async () => {
@@ -500,14 +488,13 @@ export default function OverviewPage({ view }: { view: View }) {
             await reload()
           }}
         >
-          The board moves to your trash and disappears for all its members. You
-          can restore it from there for 30 days.
+          {t.boards.settings.deleteExplained}
         </ConfirmDialog>
       )}
       {request?.kind === 'leave' && (
         <ConfirmDialog
-          title={`Leave “${request.board.name}”?`}
-          confirmLabel="Leave"
+          title={t.overview.leaveTitle(request.board.name)}
+          confirmLabel={t.boards.settings.leave}
           opener={request.opener}
           onClose={close}
           onConfirm={async () => {
@@ -515,15 +502,14 @@ export default function OverviewPage({ view }: { view: View }) {
             await reload()
           }}
         >
-          The board disappears from your overview. You need a new invitation to
-          come back.
+          {t.boards.settings.leaveExplained}
         </ConfirmDialog>
       )}
       {request?.kind === 'rename-folder' && (
         <NameDialog
-          title="Rename folder"
+          title={t.overview.renameFolder}
           initialName={request.folder.name}
-          submitLabel="Rename"
+          submitLabel={t.boards.menu.rename}
           opener={request.opener}
           onClose={close}
           onSubmit={async (name) => {
@@ -556,8 +542,8 @@ export default function OverviewPage({ view }: { view: View }) {
       )}
       {request?.kind === 'leave-folder' && (
         <ConfirmDialog
-          title={`Leave folder “${request.folder.name}”?`}
-          confirmLabel="Leave folder"
+          title={t.overview.leaveFolderTitle(request.folder.name)}
+          confirmLabel={t.boards.folder.leave}
           opener={request.opener}
           onClose={close}
           onConfirm={async () => {
@@ -568,14 +554,13 @@ export default function OverviewPage({ view }: { view: View }) {
             }
           }}
         >
-          The folder and the boards you have through it disappear from your
-          overview. Boards you were added to yourself stay.
+          {t.overview.leaveFolderExplained}
         </ConfirmDialog>
       )}
       {request?.kind === 'delete-folder' && (
         <ConfirmDialog
-          title={`Delete folder “${request.folder.name}”?`}
-          confirmLabel="Delete folder"
+          title={t.overview.deleteFolderTitle(request.folder.name)}
+          confirmLabel={t.overview.deleteFolder}
           opener={request.opener}
           onClose={close}
           onConfirm={async () => {
@@ -583,11 +568,12 @@ export default function OverviewPage({ view }: { view: View }) {
             await reload()
           }}
         >
-          The boards and folders in it are kept and move to{' '}
-          {request.folder.parentId === null
-            ? '“All boards”'
-            : `“${pathTo(allFolders, request.folder.parentId).at(-1)?.name ?? 'All boards'}”`}
-          .
+          {t.overview.deleteFolderExplained(
+            (request.folder.parentId === null
+              ? undefined
+              : pathTo(allFolders, request.folder.parentId).at(-1)?.name) ??
+              t.nav.allBoards,
+          )}
         </ConfirmDialog>
       )}
     </div>

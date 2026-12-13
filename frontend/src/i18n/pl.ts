@@ -583,6 +583,110 @@ export const messages: Messages = {
       'Tablica i wszystko na niej znika dla wszystkich członków. Tego nie da się cofnąć.',
   },
   boards: {
+    menu: {
+      rename: 'Zmień nazwę',
+      duplicate: 'Duplikuj',
+      move: 'Przenieś do folderu',
+      settings: 'Ustawienia',
+      publish: 'Opublikuj jako szablon',
+      updateTemplate: 'Zaktualizuj szablon',
+      delete: 'Usuń',
+      leave: 'Opuść tablicę',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('pl', folders, {
+              one: '1 folder, ',
+              few: '# foldery, ',
+              many: '# folderów, ',
+              other: '# folderu, ',
+            })
+          : '') +
+        plural('pl', boards, {
+          one: '1 tablica',
+          few: '# tablice',
+          many: '# tablic',
+          other: '# tablicy',
+        }),
+      sharedBy: (name) => `Udostępnia: ${name}`,
+      sharedWith: (count) =>
+        plural('pl', count, {
+          one: 'Udostępniono 1 osobie',
+          few: 'Udostępniono # osobom',
+          many: 'Udostępniono # osobom',
+          other: 'Udostępniono # osoby',
+        }),
+      menu: (name) => `Menu folderu ${name}`,
+      leave: 'Opuść folder',
+      share: 'Udostępnij…',
+    },
+    settings: {
+      title: 'Ustawienia tablicy',
+      people: 'Osoby z dostępem',
+      you: '(ty)',
+      throughFolder: (role, folder) => `${role}, przez folder ${folder}`,
+      makeOwner: 'Przekaż własność',
+      makeOwnerNamed: (name) => `Przekaż własność: ${name}`,
+      transferQuestion: (name) => `Przekazać własność: ${name}?`,
+      transferExplained: (name, board) =>
+        `Przekazać tablicę „${board}” na własność: ${name}? Ta osoba będzie mogła wszystko, także usunąć tablicę. Ty zostajesz edytorem i nie możesz już zarządzać dostępem.`,
+      roleOf: (name) => `Rola: ${name}`,
+      removeNamed: (name) => `Usuń: ${name}`,
+      addPerson: 'Dodaj osobę',
+      addPlaceholder: (letters) => `Adres e-mail lub ${letters}+ litery nazwy`,
+      matching: 'Pasujące osoby',
+      alreadyMember: 'Już członek',
+      newRole: 'Rola nowego członka',
+      add: 'Dodaj',
+      invites: {
+        title: 'Linki z zaproszeniem',
+        explained:
+          'Kto otworzy link, loguje się i może dołączyć do tablicy z rolą linku. Unieważnienie linku blokuje kolejne dołączenia; osoby, które już dołączyły, zostają, dopóki ich nie usuniesz.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Link dla edytorów' : 'Link dla widzów',
+        created: (date) => `Utworzono ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Link z zaproszeniem dla edytorów'
+            : 'Link z zaproszeniem dla widzów',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Unieważnij link dla edytorów'
+            : 'Unieważnij link dla widzów',
+        create: (role) =>
+          role === 'editor'
+            ? 'Utwórz link dla edytorów'
+            : 'Utwórz link dla widzów',
+      },
+      history: {
+        title: 'Historia',
+        on: 'Ta tablica przechowuje historię zmian przez 90 dni.',
+        off: 'Właściciel wyłączył historię tej tablicy.',
+        keep: 'Zachowuj historię',
+        hint: 'Członkowie mogą odtworzyć zmiany z ostatnich 90 dni i przywrócić wcześniejszy stan. Po wyłączeniu nic nie jest nagrywane, a historia jest ukryta, ale nie usunięta.',
+      },
+      details: {
+        title: 'Szczegóły',
+        created: 'Utworzono',
+        lastWorked: 'Ostatnia praca',
+        lastOpened: 'Ostatnie otwarcie',
+        notOpened: 'Jeszcze nieotwarta',
+        atBy: (at, name) => `${at}, ${name}`,
+      },
+      deleteExplained:
+        'Tablica trafia do twojego kosza i znika dla wszystkich członków. Możesz ją stamtąd przywrócić przez 30 dni.',
+      leaveExplained:
+        'Tablica znika z twojego przeglądu. Aby wrócić, potrzebujesz nowego zaproszenia.',
+      toTrash: 'Przenieś do kosza',
+      leave: 'Opuść',
+      deleteBoard: 'Usuń tablicę',
+    },
+    share: {
+      title: (name) => `Udostępnij „${name}”`,
+      explained:
+        'Osoby dodane tutaj zostają członkami każdej twojej tablicy w tym folderze i w folderach wewnątrz niego, także tablic dodanych później. Tablice wyjęte z folderu przestają być im udostępniane.',
+    },
     edited: (date) => `Edytowano ${date}`,
     name: 'Nazwa',
     move: {
@@ -595,5 +699,61 @@ export const messages: Messages = {
         'Nie masz jeszcze folderów. Utwórz folder przez „Nowy folder” w przeglądzie.',
       submit: 'Przenieś',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Wszystkie tablice',
+      recent: 'Ostatnie',
+      shared: 'Udostępnione mi',
+    },
+    empty: {
+      all: 'Nie ma tu jeszcze tablic.',
+      folder: 'Ten folder jest pusty.',
+      recent: 'Nie otworzono jeszcze żadnej tablicy.',
+      shared: 'Nikt jeszcze nie udostępnił ci tablicy.',
+    },
+    folderNotFound: 'Nie znaleziono folderu',
+    backToAll: 'Wróć do wszystkich tablic',
+    path: 'Ścieżka',
+    search: 'Szukaj tablic',
+    importBoard: 'Importuj tablicę',
+    newFolder: 'Nowy folder',
+    newBoard: 'Nowa tablica',
+    loading: 'Ładowanie tablic…',
+    imported: (name, skipped) =>
+      `Zaimportowano „${name}”. ${plural('pl', skipped, {
+        one: 'Pominięto 1 element',
+        few: 'Pominięto # elementy',
+        many: 'Pominięto # elementów',
+        other: 'Pominięto # elementu',
+      })}, bo ta wersja Boardcraft ich nie zna.`,
+    openBoard: 'Otwórz tablicę',
+    folders: 'Foldery',
+    boards: 'Tablice',
+    noMatch: (query) => `Żadna tablica nie pasuje do „${query}”.`,
+    noneTitle: 'Jeszcze nie ma tablic',
+    noneExplained:
+      'Tablica to wspólna przestrzeń na notatki, kształty i strzałki. Utwórz pierwszą albo poproś kogoś o link z zaproszeniem.',
+    createBoard: 'Utwórz tablicę',
+    untitled: 'Tablica bez nazwy',
+    fromTemplate: 'Zacznij od szablonu',
+    createFolder: 'Utwórz folder',
+    renameBoard: 'Zmień nazwę tablicy',
+    publishExplained:
+      'Każdy na tej instancji może zacząć tablicę z szablonu. Pokazuje on tablicę w obecnym stanie; późniejsze zmiany trafiają do niego dopiero po aktualizacji.',
+    publish: 'Opublikuj',
+    updateTitle: (name) => `Zaktualizować szablon tablicy „${name}”?`,
+    updateExplained:
+      'Szablon pokaże wtedy tablicę w obecnym stanie. Nazwa, opis i oceny zostają. Tablice już z niego zaczęte się nie zmieniają.',
+    deleteTitle: (name) => `Usunąć „${name}”?`,
+    leaveTitle: (name) => `Opuścić „${name}”?`,
+    renameFolder: 'Zmień nazwę folderu',
+    leaveFolderTitle: (name) => `Opuścić folder „${name}”?`,
+    leaveFolderExplained:
+      'Folder i tablice, które masz przez niego, znikają z twojego przeglądu. Tablice, do których dodano cię bezpośrednio, zostają.',
+    deleteFolderTitle: (name) => `Usunąć folder „${name}”?`,
+    deleteFolder: 'Usuń folder',
+    deleteFolderExplained: (target) =>
+      `Tablice i foldery w nim zostają zachowane i trafiają do „${target}”.`,
   },
 }

@@ -12,13 +12,13 @@ import {
   type Folder,
   type FolderMember,
 } from '@/lib/api'
+import { useT } from '@/i18n/LanguageContext'
 import { describeError } from '@/lib/errors'
 import { focusOnClose } from '@/lib/focus'
 import { initials } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
 import { AddMemberForm, MemberControls } from './BoardSettingsDialog'
-import { ROLE_LABEL } from './roles'
 
 type Loaded = { members: FolderMember[] } | { failure: string }
 
@@ -47,6 +47,7 @@ export function ShareFolderDialog({
   onChanged: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const account = useAccount()
   const [members, setMembers] = useState<FolderMember[] | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -83,22 +84,19 @@ export function ShareFolderDialog({
         onCloseAutoFocus={focusOnClose(opener)}
         className="max-h-[calc(100svh-2rem)] max-w-xl gap-6 overflow-y-auto"
       >
-        <DialogTitle>Share “{folder.name}”</DialogTitle>
+        <DialogTitle>{t.boards.share.title(folder.name)}</DialogTitle>
         <p className="text-sm text-muted-foreground">
-          People you add here become members of every board you own in this
-          folder and in the folders inside it, also of boards you put there
-          later. Boards you take out of the folder are no longer shared with
-          them.
+          {t.boards.share.explained}
         </p>
         {failure && <Alert variant="destructive">{failure}</Alert>}
         {error && <Alert variant="destructive">{error}</Alert>}
         {members === null && !failure && (
           <p role="status" className="text-sm text-muted-foreground">
-            Loading…
+            {t.common.loading}
           </p>
         )}
         {members && (
-          <ul aria-label="People with access" className="grid gap-1">
+          <ul aria-label={t.boards.settings.people} className="grid gap-1">
             {members.map((member) => (
               <li
                 key={member.id}
@@ -117,7 +115,7 @@ export function ShareFolderDialog({
                     {member.id === account.id && (
                       <span className="font-normal text-muted-foreground">
                         {' '}
-                        (you)
+                        {t.boards.settings.you}
                       </span>
                     )}
                   </span>
@@ -129,7 +127,7 @@ export function ShareFolderDialog({
                 </span>
                 {member.role === 'owner' ? (
                   <span className="text-sm text-muted-foreground">
-                    {ROLE_LABEL.owner}
+                    {t.roles.owner}
                   </span>
                 ) : (
                   <MemberControls

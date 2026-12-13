@@ -568,6 +568,98 @@ export const messages: Messages = {
       'O quadro e tudo o que tem desaparecem para todos os membros. Isto não pode ser desfeito.',
   },
   boards: {
+    menu: {
+      rename: 'Mudar o nome',
+      duplicate: 'Duplicar',
+      move: 'Mover para pasta',
+      settings: 'Definições',
+      publish: 'Publicar como modelo',
+      updateTemplate: 'Atualizar modelo',
+      delete: 'Apagar',
+      leave: 'Sair do quadro',
+    },
+    folder: {
+      contents: (folders, boards) =>
+        (folders > 0
+          ? plural('pt', folders, { one: '1 pasta, ', other: '# pastas, ' })
+          : '') + plural('pt', boards, { one: '1 quadro', other: '# quadros' }),
+      sharedBy: (name) => `Partilhada por ${name}`,
+      sharedWith: (count) =>
+        plural('pt', count, {
+          one: 'Partilhada com 1 pessoa',
+          other: 'Partilhada com # pessoas',
+        }),
+      menu: (name) => `Menu da pasta ${name}`,
+      leave: 'Sair da pasta',
+      share: 'Partilhar…',
+    },
+    settings: {
+      title: 'Definições do quadro',
+      people: 'Pessoas com acesso',
+      you: '(tu)',
+      throughFolder: (role, folder) => `${role}, através da pasta ${folder}`,
+      makeOwner: 'Tornar proprietário',
+      makeOwnerNamed: (name) => `Tornar ${name} proprietário`,
+      transferQuestion: (name) => `Tornar ${name} proprietário?`,
+      transferExplained: (name, board) =>
+        `Tornar ${name} proprietário de «${board}»? ${name} poderá fazer tudo, incluindo apagar o quadro. Passas a ser editor e deixas de poder gerir quem tem acesso.`,
+      roleOf: (name) => `Papel de ${name}`,
+      removeNamed: (name) => `Remover ${name}`,
+      addPerson: 'Adicionar uma pessoa',
+      addPlaceholder: (letters) =>
+        `Endereço de email, ou ${letters}+ letras de um nome`,
+      matching: 'Pessoas correspondentes',
+      alreadyMember: 'Já é membro',
+      newRole: 'Papel do novo membro',
+      add: 'Adicionar',
+      invites: {
+        title: 'Ligações de convite',
+        explained:
+          'Quem abre uma ligação inicia sessão e pode juntar-se ao quadro com o papel da ligação. Revogar uma ligação impede novas entradas; quem já entrou fica até o removeres.',
+        linkFor: (role) =>
+          role === 'editor' ? 'Ligação para editores' : 'Ligação para leitores',
+        created: (date) => `Criada ${date}`,
+        inviteLinkFor: (role) =>
+          role === 'editor'
+            ? 'Ligação de convite para editores'
+            : 'Ligação de convite para leitores',
+        revoke: (role) =>
+          role === 'editor'
+            ? 'Revogar a ligação para editores'
+            : 'Revogar a ligação para leitores',
+        create: (role) =>
+          role === 'editor'
+            ? 'Criar ligação para editores'
+            : 'Criar ligação para leitores',
+      },
+      history: {
+        title: 'Histórico',
+        on: 'Este quadro guarda um histórico das alterações durante 90 dias.',
+        off: 'O proprietário desligou o histórico deste quadro.',
+        keep: 'Guardar histórico',
+        hint: 'Os membros podem reproduzir as alterações dos últimos 90 dias e restaurar um estado anterior. Desligado, nada é gravado e o histórico fica escondido, mas não apagado.',
+      },
+      details: {
+        title: 'Detalhes',
+        created: 'Criado',
+        lastWorked: 'Última edição',
+        lastOpened: 'Última abertura',
+        notOpened: 'Ainda não foi aberto',
+        atBy: (at, name) => `${at} por ${name}`,
+      },
+      deleteExplained:
+        'O quadro vai para o teu lixo e desaparece para todos os membros. Podes restaurá-lo de lá durante 30 dias.',
+      leaveExplained:
+        'O quadro desaparece da tua vista geral. Precisas de um novo convite para voltar.',
+      toTrash: 'Mover para o lixo',
+      leave: 'Sair',
+      deleteBoard: 'Apagar quadro',
+    },
+    share: {
+      title: (name) => `Partilhar «${name}»`,
+      explained:
+        'As pessoas que adicionas aqui passam a ser membros de todos os teus quadros nesta pasta e nas pastas dentro dela, também dos quadros que lá puseres mais tarde. Os quadros que tirares da pasta deixam de ser partilhados com elas.',
+    },
     edited: (date) => `Editado ${date}`,
     name: 'Nome',
     move: {
@@ -580,5 +672,59 @@ export const messages: Messages = {
         'Ainda não tens pastas. Cria uma com «Nova pasta» na vista geral.',
       submit: 'Mover',
     },
+  },
+  overview: {
+    titles: {
+      all: 'Todos os quadros',
+      recent: 'Recentes',
+      shared: 'Partilhados comigo',
+    },
+    empty: {
+      all: 'Ainda não há quadros aqui.',
+      folder: 'Esta pasta está vazia.',
+      recent: 'Ainda não abriste nenhum quadro.',
+      shared: 'Ainda ninguém partilhou um quadro contigo.',
+    },
+    folderNotFound: 'Pasta não encontrada',
+    backToAll: 'Voltar a todos os quadros',
+    path: 'Caminho',
+    search: 'Pesquisar quadros',
+    importBoard: 'Importar quadro',
+    newFolder: 'Nova pasta',
+    newBoard: 'Novo quadro',
+    loading: 'A carregar quadros…',
+    imported: (name, skipped) =>
+      `«${name}» foi importado. ${plural('pt', skipped, {
+        one: '1 elemento ficou',
+        other: '# elementos ficaram',
+      })} de fora porque esta versão do Boardcraft não os conhece.`,
+    openBoard: 'Abrir o quadro',
+    folders: 'Pastas',
+    boards: 'Quadros',
+    noMatch: (query) => `Nenhum quadro corresponde a «${query}».`,
+    noneTitle: 'Ainda não há quadros',
+    noneExplained:
+      'Um quadro é uma tela partilhada para notas, formas e setas. Cria o teu primeiro ou pede a alguém uma ligação de convite.',
+    createBoard: 'Criar um quadro',
+    untitled: 'Quadro sem título',
+    fromTemplate: 'Começar a partir de um modelo',
+    createFolder: 'Criar pasta',
+    renameBoard: 'Mudar o nome do quadro',
+    publishExplained:
+      'Qualquer pessoa nesta instância pode começar um quadro a partir do modelo. Mostra o quadro tal como está agora; as alterações posteriores só lá chegam quando o atualizares.',
+    publish: 'Publicar',
+    updateTitle: (name) => `Atualizar o modelo de «${name}»?`,
+    updateExplained:
+      'O modelo passa a mostrar o quadro tal como está agora. O nome, a descrição e as avaliações ficam. Os quadros já começados a partir dele não mudam.',
+    deleteTitle: (name) => `Apagar «${name}»?`,
+    leaveTitle: (name) => `Sair de «${name}»?`,
+    renameFolder: 'Mudar o nome da pasta',
+    leaveFolderTitle: (name) => `Sair da pasta «${name}»?`,
+    leaveFolderExplained:
+      'A pasta e os quadros que tens através dela desaparecem da tua vista geral. Os quadros a que foste adicionado diretamente ficam.',
+    deleteFolderTitle: (name) => `Apagar a pasta «${name}»?`,
+    deleteFolder: 'Apagar pasta',
+    deleteFolderExplained: (target) =>
+      `Os quadros e as pastas lá dentro são mantidos e passam para «${target}».`,
   },
 }
