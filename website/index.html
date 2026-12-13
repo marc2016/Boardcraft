@@ -52,7 +52,7 @@
         <h1>The whiteboard your team hosts itself.</h1>
         <p class="lead">
           Boardcraft is a collaborative real-time whiteboard: an infinite canvas with sticky notes, shapes,
-          connected arrows, mind maps, timers and live cursors, a time machine for every board and a QR code
+          connected arrows, tables, mind maps, timers and live cursors, a time machine for every board, an MCP server for AI assistants and a QR code
           that lets guests send notes from their phone. It runs as two small containers next to a PostgreSQL
           database, on your own server, and is open source under the MIT License.
         </p>
@@ -85,8 +85,8 @@
           </figure>
           <figure class="clip surface">
             <video src="assets/video-together.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="On a retrospective board Grace Hopper's pointer moves to the Actions column and she writes a sticky note, letter by letter; Alan Turing reacts with a heart."></video>
-            <figcaption><h3>Together, live</h3><p>Pointers, new notes, every letter typed and every reaction reach everybody at once.</p></figcaption>
+              aria-label="On a retrospective board Grace Hopper's pointer moves to the Actions column and she writes a sticky note, letter by letter; Alan Turing reacts with a heart, and live reactions rise across the screen."></video>
+            <figcaption><h3>Together, live</h3><p>Pointers, new notes, every letter typed and every reaction reach everybody at once, and live reactions rise on every screen.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-note-pad.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
@@ -116,14 +116,15 @@
             <h3 class="feature-title" id="canvas-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.75 20.85C11.53 20.15 11.14 18.22 10.24 17C9.35 15.75 8.12 14.89 6.88 14.06C6 13.5 5.19 12.8 4.54 12C4.26 11.67 3.69 11.06 4.27 10.94C4.86 10.82 5.88 11.4 6.4 11.62C7.31 12 8.21 12.44 9.05 12.96L10.06 11.26C8.5 10.23 6.5 9.32 4.64 9.05C3.58 8.89 2.46 9.11 2.1 10.26C1.78 11.25 2.29 12.25 2.87 13.03C4.24 14.86 6.37 15.74 7.96 17.32C8.3 17.65 8.71 18.04 8.91 18.5C9.12 18.94 9.07 18.97 8.6 18.97C7.36 18.97 5.81 18 4.8 17.36L3.79 19.06C5.32 20 7.88 21.47 9.75 20.85M20.84 5.25C21.06 5.03 21.06 4.67 20.84 4.46L19.54 3.16C19.33 2.95 18.97 2.95 18.76 3.16L17.74 4.18L19.82 6.26M11 10.92V13H13.08L19.23 6.85L17.15 4.77L11 10.92Z"/></svg>The canvas</h3>
             <p class="feature-lead">An infinite board that you move with the wheel, the space bar or two fingers, and zoom at the pointer.</p>
             <ul class="details">
-              <li><strong>Sticky notes</strong> in six colours with a folded corner. The colour and size you last chose are remembered on your device, and the administrator sets the size of new notes.</li>
+              <li><strong>Sticky notes</strong> in six colours, drawn as paper cards with rounded corners. The colour and size you last chose are remembered on your device, and the administrator sets the size of new notes.</li>
               <li><strong>Shapes and text.</strong> Rectangles, ellipses and diamonds in fifteen colours, with backgrounds you can see through, and free text in three sizes.</li>
               <li><strong>A pen and a highlighter.</strong> Writing on a sticky note stays on the note and moves with it. An <strong>eraser</strong> (key E) rubs out only the parts of strokes it passes over.</li>
               <li><strong>Arrows that stay attached.</strong> They dock to the sides of elements and run straight, at right angles or in a curve, with six kinds of heads, dashed or dotted, and a text label in the middle. A click on a docking point adds the next element with its arrow; with the keyboard, Alt+Shift and an arrow key makes a connected copy.</li>
               <li><strong>Images and videos.</strong> Paste or drop PNG, JPEG, GIF, WebP and SVG images. Paste a YouTube or Vimeo link and the video shows its title and picture; nothing is loaded from the provider until somebody presses play, and <em>Play for everybody</em> keeps the whole board in step.</li>
               <li><strong>Emoji and icons.</strong> Every emoji, drawn the same on every device, and more than 7,000 Material Design Icons in the fifteen colours. Type a colon and a name, such as <code>:rocket</code>, to place an emoji at the pointer.</li>
               <li><strong>Order without effort.</strong> Snapping to the grid and to other elements with quiet guide lines, align and space evenly, group (Ctrl/⌘ G), rotate in steps of 15°, lock elements in place, and drag what you no longer need into the bin.</li>
-              <li><strong>Copy and paste between boards</strong>, images included, undo and redo of your own steps only, and a minimap for big boards.</li>
+              <li><strong>Copy and paste between boards</strong>, images included, and undo and redo of your own steps only.</li>
+              <li><strong>Find your way on big boards.</strong> A minimap, and <em>Show everything</em> (Shift+1) to bring every element back into view.</li>
             </ul>
           </div>
           <figure class="feature-shot">
@@ -139,16 +140,20 @@
             <h3 class="feature-title" id="workshop-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z"/></svg>Tools for workshops</h3>
             <p class="feature-lead">What a facilitator needs to run a session on the board, without a second tool.</p>
             <ul class="details">
+              <li><strong>Tables</strong> with named columns and, if you like, rows. Drop sticky notes into a cell and they line up in reading order; rows grow as notes arrive, each column counts its notes, and the table moves with everything in it.</li>
               <li><strong>Mind maps</strong> (key M) that grow to the right, left, up and down, with one colour per branch. Tab, Enter and the arrow keys build and walk the map, a branch folds away, and "+" buttons on each topic work with mouse, trackpad and finger.</li>
               <li><strong>Timers.</strong> Countdowns and stopwatches as elements, several at once, and one timer for the whole board that the facilitator starts from the board menu. Everybody sees the same time; the end sound can be muted.</li>
               <li><strong>A parking lot.</strong> People park their pointer in it when they are done, and it counts them against everybody on the board: "2 of 3 done".</li>
               <li><strong>To-do lists</strong> that several people tick and write at once without overwriting each other, with progress and a switch to hide what is done.</li>
               <li><strong>Note pads and stacks.</strong> Tear new notes off a pad of one colour. Drop a note onto another to stack them; a stack moves as one and can be spread out in a row or a grid.</li>
               <li><strong>Reactions and comments.</strong> Six quick reactions or any emoji on a sticky note, and comments on any element, which viewers may write too.</li>
+              <li><strong>Live reactions.</strong> 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise on every screen for a moment, as in a video call, with the sender's name; nothing is stored.</li>
               <li><strong>Templates.</strong> Publish a board as a template for everybody on your server, rate templates, and start new boards from them.</li>
             </ul>
           </div>
           <figure class="feature-shot">
+            <img class="shot surface" src="assets/app-table.png" width="2400" height="1440" loading="lazy"
+              alt="A table with the columns To do, Doing and Done, each counting its sticky notes, with eight notes sorted into the columns." />
             <img class="shot surface" src="assets/app-comments.png" width="2400" height="1440" loading="lazy"
               alt="A sticky note selected on the workshop board, with the bar at the selection and the comments panel open at the right, showing a question from Grace Hopper and a field to answer." />
           </figure>
@@ -195,7 +200,7 @@
             <p class="feature-lead">The overview shows your boards as tiles, each with a picture of what is on it.</p>
             <ul class="details">
               <li><strong>Folders in folders,</strong> up to eight levels deep. Drag a board onto a folder to file it. <em>Recent</em>, <em>Shared with me</em> and a search box find the rest.</li>
-              <li><strong>Shared folders.</strong> Share a folder and the people become members of every board you own in it, at any depth; they see the folder read only.</li>
+              <li><strong>Shared folders.</strong> Share a folder by email address or with an invite link per role, and the people become members of every board you own in it, at any depth. Editors of a shared folder create boards and folders in it and arrange what is inside; viewers see it read only.</li>
               <li><strong>A trash instead of a mistake.</strong> A deleted board waits 30 days and comes back with everything it had.</li>
               <li><strong>In and out.</strong> Export a board as a PNG, as a PDF that fits the board or prints on A4, A3 or Letter, or as a Boardcraft file with its images, which any Boardcraft server can import again.</li>
             </ul>
@@ -214,8 +219,8 @@
             <p class="feature-lead">A drafting board behind every page and floating surfaces in a glass look that you can switch off.</p>
             <ul class="details">
               <li><strong>Light or dark.</strong> Choose light, dark or the system's choice. Boards stay light paper either way, so that sticky notes keep their colours.</li>
-              <li><strong>Eight languages.</strong> English, German, French, Spanish, Italian, Dutch, Polish and Portuguese, chosen per account. Menus, settings, the overview and emails are translated; the tools on the board follow next.</li>
-              <li><strong>Your toolbar.</strong> Choose which tools it shows and in which order, and dock it to any edge of the window. The choice follows you to every device.</li>
+              <li><strong>Eight languages.</strong> English, German, French, Spanish, Italian, Dutch, Polish and Portuguese, chosen per account. Menus, settings, the overview and emails are translated; the board's own tools follow soon.</li>
+              <li><strong>Your toolbar.</strong> Choose which tools it shows and in which order, dock it to any edge of the window, and fold it into two rows or columns with one button. The choice follows you to every device.</li>
               <li><strong>Fingers and pencils.</strong> Everything works with fingers alone on phones and tablets. An Apple Pencil draws with pressure, a resting hand is ignored, the finger moves the view, and the pencil's eraser end erases.</li>
               <li><strong>Readable and considerate.</strong> Text keeps a contrast of at least 4.5:1, everything works with a keyboard alone, and the app follows your system's wish for less motion and less transparency.</li>
               <li><strong>Always current.</strong> When a newer version is deployed, the app says so and switches with one button, without losing work.</li>
@@ -229,15 +234,35 @@
           </figure>
         </article>
 
-        <article class="feature" aria-labelledby="accounts-title">
+        <article class="feature" aria-labelledby="assistants-title">
+          <div class="feature-text">
+            <h3 class="feature-title" id="assistants-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z"/></svg>AI assistants on your boards</h3>
+            <p class="feature-lead">Boardcraft has its own MCP server, so that Claude and other assistants can read and edit boards for you.</p>
+            <ul class="details">
+              <li><strong>Connect by signing in.</strong> Add the address from your settings as a custom connector in Claude. You sign in to Boardcraft as usual and agree on a consent page to what the assistant may do: read only, or read and edit.</li>
+              <li><strong>With your rights, nothing more.</strong> An assistant sees only the boards you can open and edits only where you may edit. Locked elements stay locked, and its edits reach everybody on the board live, like your own.</li>
+              <li><strong>What it can do.</strong> List and search your boards, read a board as a summary of its elements, create notes, texts, shapes and labelled arrows, change, group and delete elements, and arrange them in a row, column or grid.</li>
+              <li><strong>Tokens for the rest.</strong> For assistants that cannot sign in, create a personal access token with a scope and an expiry. Connected apps and tokens are listed in your settings and can be ended at any time; administrators can switch assistants off for the whole server.</li>
+            </ul>
+          </div>
+          <figure class="feature-shot">
+            <img class="shot surface" src="assets/app-connect.png" width="2400" height="1440" loading="lazy"
+              alt="The consent page: Claude wants to use your boards. It may see the boards you can open and everything on them, and create, change, move and delete elements on boards you may edit. Buttons Allow and Deny." />
+            <img class="shot surface" src="assets/app-assistants.png" width="2400" height="1440" loading="lazy"
+              alt="The section Assistants in the settings: the address of the MCP server with a copy button, Claude as a connected app with read and edit access, an access token for a weekly report script, and a form for a new token." />
+          </figure>
+        </article>
+
+        <article class="feature flip" aria-labelledby="accounts-title">
           <div class="feature-text">
             <h3 class="feature-title" id="accounts-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,3.18L19,6.3V11.22C19,12.92 18.5,14.65 17.65,16.17C16,14.94 13.26,14.5 12,14.5C10.74,14.5 8,14.94 6.35,16.17C5.5,14.65 5,12.92 5,11.22V6.3L12,3.18M12,6A3.5,3.5 0 0,0 8.5,9.5A3.5,3.5 0 0,0 12,13A3.5,3.5 0 0,0 15.5,9.5A3.5,3.5 0 0,0 12,6M12,8A1.5,1.5 0 0,1 13.5,9.5A1.5,1.5 0 0,1 12,11A1.5,1.5 0 0,1 10.5,9.5A1.5,1.5 0 0,1 12,8M12,16.5C13.57,16.5 15.64,17.11 16.53,17.84C15.29,19.38 13.7,20.55 12,21C10.3,20.55 8.71,19.38 7.47,17.84C8.37,17.11 10.43,16.5 12,16.5Z"/></svg>Accounts and administration</h3>
             <p class="feature-lead">Every access requires a login. The first account becomes the administrator.</p>
             <ul class="details">
               <li><strong>Passkeys first.</strong> Register with a passkey and sign in with a fingerprint, a face or a device PIN, or with a password. Single sign-on through any OpenID Connect provider is optional.</li>
               <li><strong>Your account.</strong> A profile picture, cropped to a square, in place of your initials. Change your name and email address, or delete your account; boards you shared go to their next member.</li>
-              <li><strong>Administration.</strong> Find, sort and filter accounts, edit them, sign someone out everywhere, disable or delete accounts, make others administrators, close registration and help with a lost password.</li>
-              <li><strong>Settings for the server.</strong> The size of new sticky notes, whether videos are allowed and whether boards keep a history. A log records what administrators did.</li>
+              <li><strong>Administration.</strong> Find, sort, filter and page through accounts, open a page per account with its boards, sessions and recent sign-ins, edit accounts, sign someone out everywhere, and disable, enable or delete several accounts at once.</li>
+              <li><strong>Inviting people.</strong> Create an account for somebody with a name, an address and a language, even with registration closed; they choose their password through a link sent by email, or one you pass on.</li>
+              <li><strong>Settings for the server.</strong> Open or close registration, the size of new sticky notes, and whether videos, board history and assistants are allowed. A log records what administrators did.</li>
             </ul>
           </div>
           <figure class="feature-shot">
@@ -246,7 +271,7 @@
           </figure>
         </article>
 
-        <article class="feature flip" aria-labelledby="server-title">
+        <article class="feature" aria-labelledby="server-title">
           <div class="feature-text">
             <h3 class="feature-title" id="server-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.6V9.4C2 10.3 2.5 11 3.2 11H20.9C21.5 11 22.1 10.3 22.1 9.4V4.6C22 3.7 21.5 3 20.8 3H3.2C2.5 3 2 3.7 2 4.6M10 8V6H9V8H10M5 8H7V6H5V8M20 9H4V5H20V9M2 14.6V19.4C2 20.3 2.5 21 3.2 21H20.9C21.5 21 22.1 20.3 22.1 19.4V14.6C22.1 13.7 21.6 13 20.9 13H3.2C2.5 13 2 13.7 2 14.6M10 18V16H9V18H10M5 18H7V16H5V18M20 19H4V15H20V19Z"/></svg>Made to run yourself</h3>
             <p class="feature-lead">Two small containers and a PostgreSQL database, on any server with Docker.</p>
@@ -287,19 +312,15 @@
           </li>
           <li class="surface done">
             <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3>Since the release</h3><span class="chip">Done</span></div>
-            <p>Groups, rotation, the eraser, Apple Pencil input, stacks, note pads, comments, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, the dark scheme, eight languages and backup and restore.</p>
+            <p>Groups, rotation, the eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, the dark scheme, eight languages, an MCP server for AI assistants, richer administration, and backup and restore.</p>
           </li>
           <li class="surface">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13,2.03V2.05L13,4.05C17.39,4.59 20.5,8.58 19.96,12.97C19.5,16.61 16.64,19.5 13,19.93V21.93C18.5,21.38 22.5,16.5 21.95,11C21.5,6.25 17.73,2.5 13,2.03M11,2.06C9.05,2.25 7.19,3 5.67,4.26L7.1,5.74C8.22,4.84 9.57,4.26 11,4.06V2.06M4.26,5.67C3,7.19 2.25,9.04 2.05,11H4.05C4.24,9.58 4.8,8.23 5.69,7.1L4.26,5.67M2.06,13C2.26,14.96 3.03,16.81 4.27,18.33L5.69,16.9C4.81,15.77 4.24,14.42 4.06,13H2.06M7.1,18.37L5.67,19.74C7.18,21 9.04,21.79 11,22V20C9.58,19.82 8.23,19.25 7.1,18.37M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></svg><h3>Tables for sticky notes</h3><span class="chip">In review</span></div>
-            <p>A table element with rows and columns that sticky notes are sorted into, and that keeps them in place when it grows.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13,2.03V2.05L13,4.05C17.39,4.59 20.5,8.58 19.96,12.97C19.5,16.61 16.64,19.5 13,19.93V21.93C18.5,21.38 22.5,16.5 21.95,11C21.5,6.25 17.73,2.5 13,2.03M11,2.06C9.05,2.25 7.19,3 5.67,4.26L7.1,5.74C8.22,4.84 9.57,4.26 11,4.06V2.06M4.26,5.67C3,7.19 2.25,9.04 2.05,11H4.05C4.24,9.58 4.8,8.23 5.69,7.1L4.26,5.67M2.06,13C2.26,14.96 3.03,16.81 4.27,18.33L5.69,16.9C4.81,15.77 4.24,14.42 4.06,13H2.06M7.1,18.37L5.67,19.74C7.18,21 9.04,21.79 11,22V20C9.58,19.82 8.23,19.25 7.1,18.37M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></svg><h3>The whole board translated</h3><span class="chip">In review</span></div>
+            <p>The tools and texts of the board screen in all eight languages, like the rest of the app.</p>
           </li>
           <li class="surface">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13,2.03V2.05L13,4.05C17.39,4.59 20.5,8.58 19.96,12.97C19.5,16.61 16.64,19.5 13,19.93V21.93C18.5,21.38 22.5,16.5 21.95,11C21.5,6.25 17.73,2.5 13,2.03M11,2.06C9.05,2.25 7.19,3 5.67,4.26L7.1,5.74C8.22,4.84 9.57,4.26 11,4.06V2.06M4.26,5.67C3,7.19 2.25,9.04 2.05,11H4.05C4.24,9.58 4.8,8.23 5.69,7.1L4.26,5.67M2.06,13C2.26,14.96 3.03,16.81 4.27,18.33L5.69,16.9C4.81,15.77 4.24,14.42 4.06,13H2.06M7.1,18.37L5.67,19.74C7.18,21 9.04,21.79 11,22V20C9.58,19.82 8.23,19.25 7.1,18.37M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></svg><h3>Assistants on the board</h3><span class="chip">In review</span></div>
-            <p>An MCP server with its own OAuth sign-in, so that Claude and other AI assistants can read and edit the boards you allow them to.</p>
-          </li>
-          <li class="surface">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13,2.03V2.05L13,4.05C17.39,4.59 20.5,8.58 19.96,12.97C19.5,16.61 16.64,19.5 13,19.93V21.93C18.5,21.38 22.5,16.5 21.95,11C21.5,6.25 17.73,2.5 13,2.03M11,2.06C9.05,2.25 7.19,3 5.67,4.26L7.1,5.74C8.22,4.84 9.57,4.26 11,4.06V2.06M4.26,5.67C3,7.19 2.25,9.04 2.05,11H4.05C4.24,9.58 4.8,8.23 5.69,7.1L4.26,5.67M2.06,13C2.26,14.96 3.03,16.81 4.27,18.33L5.69,16.9C4.81,15.77 4.24,14.42 4.06,13H2.06M7.1,18.37L5.67,19.74C7.18,21 9.04,21.79 11,22V20C9.58,19.82 8.23,19.25 7.1,18.37M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></svg><h3>Live reactions and the whole board translated</h3><span class="chip">In progress</span></div>
-            <p>Reactions that fly across the screen for everybody on the board, and the tools of the board in all eight languages.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3>More for assistants</h3><span class="chip">Planned</span></div>
+            <p>An assistant panel on the board, MCP resources and prompts, and edits marked as made by an assistant in the board history.</p>
           </li>
           <li class="surface">
             <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3>Planned</h3><span class="chip">Planned</span></div>
