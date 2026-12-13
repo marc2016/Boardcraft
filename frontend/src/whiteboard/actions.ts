@@ -85,6 +85,7 @@ import { INBOX_SIZE, newInbox } from './inbox'
 import { describeElement, readingOrder } from './reading'
 import { snapPoint } from './snapping'
 import { MAX_ZOOM, MIN_ZOOM, type BoardStore } from './store'
+import { copiedCell } from './tableLayout'
 
 /** How far a copy lies from what it was copied from. */
 const COPY_OFFSET = 24
@@ -720,6 +721,9 @@ export function duplicateSelection(store: BoardStore) {
       ids.has(copy.data.note)
     ) {
       return { ...copy, data: { ...copy.data, note: ids.get(copy.data.note) } }
+    }
+    if (copy.type === 'note') {
+      return copiedCell(copy, ids)
     }
     return copy.type === 'line'
       ? {
