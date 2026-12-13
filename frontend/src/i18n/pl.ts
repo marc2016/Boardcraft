@@ -212,6 +212,26 @@ export const messages: Messages = {
       viewer: 'Jako widz możesz oglądać tablicę.',
     },
     join: 'Dołącz do tablicy',
+    folder: {
+      invites: (owner: string) => `${owner} zaprasza cię do folderu`,
+      open: 'Otwórz folder',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'właścicielem',
+          editor: 'edytorem',
+          viewer: 'widzem',
+        }
+        return `Jesteś ${role[current]} tego folderu. Ten link czyni cię ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Jako edytor możesz edytować każdą tablicę w folderze.',
+        viewer: 'Jako widz możesz oglądać każdą tablicę w folderze.',
+      },
+      join: 'Dołącz do folderu',
+    },
   },
   connect: {
     expired: 'To żądanie wygasło',
@@ -783,6 +803,8 @@ export const messages: Messages = {
       title: (name) => `Udostępnij „${name}”`,
       explained:
         'Osoby dodane tutaj zostają członkami każdej twojej tablicy w tym folderze i w folderach wewnątrz niego, także tablic dodanych później. Tablice wyjęte z folderu przestają być im udostępniane.',
+      invitesExplained:
+        'Kto otworzy link, loguje się i może dołączyć do folderu z rolą linku, a tym samym do każdej twojej tablicy w nim. Cofnięty link nie pozwala już dołączać; kto już dołączył, zostaje, dopóki go nie usuniesz.',
     },
     edited: (date) => `Edytowano ${date}`,
     name: 'Nazwa',

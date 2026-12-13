@@ -217,6 +217,26 @@ export const en = {
       viewer: 'As a viewer you can view the board.',
     },
     join: 'Join board',
+    folder: {
+      invites: (owner: string) => `${owner} invites you to the folder`,
+      open: 'Open folder',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'the owner',
+          editor: 'an editor',
+          viewer: 'a viewer',
+        }
+        return `You are ${role[current]} of this folder. This link makes you ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'As an editor you can edit every board in the folder.',
+        viewer: 'As a viewer you can view every board in the folder.',
+      },
+      join: 'Join folder',
+    },
   },
   connect: {
     expired: 'This request has expired',
@@ -755,6 +775,8 @@ export const en = {
       title: (name: string) => `Share “${name}”`,
       explained:
         'People you add here become members of every board you own in this folder and in the folders inside it, also of boards you put there later. Boards you take out of the folder are no longer shared with them.',
+      invitesExplained:
+        'Whoever opens a link signs in and can join the folder with the role of the link, and so every board you own in it. Revoking a link stops further joining; people who already joined stay until you remove them.',
     },
     edited: (date: string) => `Edited ${date}`,
     name: 'Name',

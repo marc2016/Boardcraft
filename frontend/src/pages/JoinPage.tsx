@@ -57,8 +57,10 @@ export default function JoinPage() {
 
   function join() {
     void run(async () => {
-      const { boardId } = await acceptInvitation(token)
-      await navigate(`/b/${boardId}`, { replace: true })
+      const { boardId, folderId } = await acceptInvitation(token)
+      await navigate(folderId ? `/folders/${folderId}` : `/b/${boardId}`, {
+        replace: true,
+      })
     })
   }
 
@@ -118,6 +120,10 @@ function Invitation({
 }) {
   const { boardId, boardName, ownerName, role, currentRole } = invitation
   const t = useT()
+  const folder = invitation.kind === 'folder'
+  const name = folder ? (invitation.folderName ?? '') : boardName
+  const target = folder ? `/folders/${invitation.folderId}` : `/b/${boardId}`
+  const words = folder ? t.join.folder : t.join
 
   // The link would not give this person more than they have.
   if (currentRole && atLeast(currentRole, role)) {
@@ -126,12 +132,14 @@ function Invitation({
         <CardHeader>
           <CardDescription>{t.join.alreadyMember}</CardDescription>
           <CardTitle>
-            <h1 className="text-xl">{boardName}</h1>
+            <h1 className="text-xl">{name}</h1>
           </CardTitle>
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <Link to={`/b/${boardId}`}>{t.join.openBoard}</Link>
+            <Link to={target}>
+              {folder ? t.join.folder.open : t.join.openBoard}
+            </Link>
           </Button>
         </CardContent>
       </>
@@ -141,21 +149,19 @@ function Invitation({
   return (
     <>
       <CardHeader>
-        <CardDescription>{t.join.invites(ownerName)}</CardDescription>
+        <CardDescription>{words.invites(ownerName)}</CardDescription>
         <CardTitle>
-          <h1 className="text-xl">{boardName}</h1>
+          <h1 className="text-xl">{name}</h1>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         <p className="text-sm">
-          {currentRole
-            ? t.join.upgrade(currentRole, role)
-            : t.join.asRole[role]}
+          {currentRole ? words.upgrade(currentRole, role) : words.asRole[role]}
         </p>
         {error && <Alert variant="destructive">{error}</Alert>}
         <div className="flex gap-2">
           <Button disabled={pending} onClick={onJoin}>
-            {t.join.join}
+            {words.join}
           </Button>
           <Button asChild variant="ghost">
             <Link to="/">{t.auth.notNow}</Link>

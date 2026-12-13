@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 import app.boardcraft.api.BoardViews.FolderMemberView;
 import app.boardcraft.api.BoardViews.FolderView;
 import app.boardcraft.boards.BoardMembers.Candidate;
+import app.boardcraft.boards.FolderInviteLinks;
 import app.boardcraft.boards.FolderShares;
 import app.boardcraft.boards.FolderShares.FolderMember;
 import app.boardcraft.boards.Folders;
@@ -50,9 +51,12 @@ class FolderController {
 
     private final FolderShares shares;
 
-    FolderController(Folders folders, FolderShares shares) {
+    private final FolderInviteLinks links;
+
+    FolderController(Folders folders, FolderShares shares, FolderInviteLinks links) {
         this.folders = folders;
         this.shares = shares;
+        this.links = links;
     }
 
     @PostMapping
@@ -117,5 +121,27 @@ class FolderController {
     void removeMember(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
             @PathVariable UUID memberId) {
         this.shares.remove(id, principal.id(), memberId);
+    }
+
+    // ---- Invite links -------------------------------------------------------------
+
+    /** The invite links of a folder, for its owner. */
+    @GetMapping("/{id}/invite-links")
+    List<BoardViews.InviteLinkView> inviteLinks(@AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID id) {
+        return this.links.of(id, principal.id()).stream().map(BoardViews.InviteLinkView::of).toList();
+    }
+
+    @PostMapping("/{id}/invite-links")
+    BoardViews.InviteLinkView createInviteLink(@AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID id, @RequestBody RoleRequest body) {
+        return BoardViews.InviteLinkView.of(this.links.create(id, principal.id(), Role.assignable(body.role())));
+    }
+
+    @DeleteMapping("/{id}/invite-links/{linkId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void revokeInviteLink(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @PathVariable UUID linkId) {
+        this.links.revoke(id, principal.id(), linkId);
     }
 }

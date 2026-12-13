@@ -216,6 +216,26 @@ export const messages: Messages = {
       viewer: 'Como lector puedes ver el tablero.',
     },
     join: 'Unirse al tablero',
+    folder: {
+      invites: (owner: string) => `${owner} te invita a la carpeta`,
+      open: 'Abrir la carpeta',
+      upgrade: (
+        current: 'owner' | 'editor' | 'viewer',
+        offered: 'editor' | 'viewer',
+      ) => {
+        const role = {
+          owner: 'propietario',
+          editor: 'editor',
+          viewer: 'lector',
+        }
+        return `Eres ${role[current]} de esta carpeta. Este enlace te hace ${role[offered]}.`
+      },
+      asRole: {
+        editor: 'Como editor puedes editar todos los tableros de la carpeta.',
+        viewer: 'Como lector puedes ver todos los tableros de la carpeta.',
+      },
+      join: 'Unirse a la carpeta',
+    },
   },
   connect: {
     expired: 'Esta solicitud ha caducado',
@@ -763,6 +783,8 @@ export const messages: Messages = {
       title: (name) => `Compartir «${name}»`,
       explained:
         'Las personas que añadas aquí pasan a ser miembros de cada tablero tuyo en esta carpeta y en las carpetas que contiene, también de los tableros que pongas después. Los tableros que saques de la carpeta dejan de estar compartidos con ellas.',
+      invitesExplained:
+        'Quien abre un enlace inicia sesión y puede unirse a la carpeta con el rol del enlace, y así a cada tablero tuyo que contenga. Revocar un enlace impide nuevas uniones; quien ya se unió se queda hasta que lo quites.',
     },
     edited: (date) => `Editado ${date}`,
     name: 'Nombre',
