@@ -1,24 +1,32 @@
 package app.boardcraft.api;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import app.boardcraft.api.BoardViews.FolderMemberView;
 import app.boardcraft.api.BoardViews.FolderView;
+import app.boardcraft.boards.BoardMembers.Candidate;
+import app.boardcraft.boards.FolderShares;
+import app.boardcraft.boards.FolderShares.FolderMember;
 import app.boardcraft.boards.Folders;
+import app.boardcraft.boards.Role;
 import app.boardcraft.security.AccountPrincipal;
 
-/** A person's own folders. They are listed together with the boards. */
+/** A person's own folders and who they are shared with. Folders are listed together with the boards. */
 @RestController
 @RequestMapping("/api/folders")
 class FolderController {
@@ -32,10 +40,19 @@ class FolderController {
     record ParentRequest(String parentId) {
     }
 
+    record AddMemberRequest(String email, String role) {
+    }
+
+    record RoleRequest(String role) {
+    }
+
     private final Folders folders;
 
-    FolderController(Folders folders) {
+    private final FolderShares shares;
+
+    FolderController(Folders folders, FolderShares shares) {
         this.folders = folders;
+        this.shares = shares;
     }
 
     @PostMapping
@@ -61,5 +78,44 @@ class FolderController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
         this.folders.delete(id, principal.id());
+    }
+
+    // ---- Sharing ------------------------------------------------------------------
+
+    /** The owner and the people the folder is shared with; email addresses for the owner only. */
+    @GetMapping("/{id}/members")
+    List<FolderMemberView> members(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        List<FolderMember> members = this.shares.of(id, principal.id());
+        boolean owner = members.get(0).id().equals(principal.id());
+        return members.stream().map((member) -> FolderMemberView.of(member, owner)).toList();
+    }
+
+    @GetMapping("/{id}/member-candidates")
+    List<Candidate> candidates(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestParam(name = "query", required = false) String query) {
+        return this.shares.candidates(id, principal.id(), query);
+    }
+
+    @PostMapping("/{id}/members")
+    @ResponseStatus(HttpStatus.CREATED)
+    FolderMemberView addMember(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @RequestBody AddMemberRequest body) {
+        return FolderMemberView.of(this.shares.add(id, principal.id(), body.email(), Role.assignable(body.role())),
+                true);
+    }
+
+    @PatchMapping("/{id}/members/{memberId}")
+    FolderMemberView changeRole(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @PathVariable UUID memberId, @RequestBody RoleRequest body) {
+        return FolderMemberView
+            .of(this.shares.changeRole(id, principal.id(), memberId, Role.assignable(body.role())), true);
+    }
+
+    /** The owner removes somebody; a person the folder is shared with removes themself to leave it. */
+    @DeleteMapping("/{id}/members/{memberId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void removeMember(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id,
+            @PathVariable UUID memberId) {
+        this.shares.remove(id, principal.id(), memberId);
     }
 }
