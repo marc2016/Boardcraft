@@ -1,13 +1,13 @@
 ## 1. Module and setting (PR 1)
 
-- [ ] 1.1 `frontend/src/i18n/`: `en.ts` and one file per language (de, fr, es, it, nl, pl, pt) loaded on demand, `LanguageProvider`, `useT()`, plurals, `currentLanguage()`, `<html lang>`
-- [ ] 1.2 Choosing the language: account, browser languages, English; kept in `localStorage`
-- [ ] 1.3 Backend: migration with `accounts.language`, `AccountView.language`, `PUT /api/account/language`, tests
-- [ ] 1.4 Settings section "Language" with every language, named in itself, and "Match the browser"
-- [ ] 1.5 Dates, times and numbers in the chosen language (`format.ts`, comments, ratings)
-- [ ] 1.6 Translate the shell, sign-in and registration pages, settings page, join page, not-found page, update notice, error messages
-- [ ] 1.7 Emails in the recipient's language via `MessageSource`; registration passes the shown language
-- [ ] 1.8 Tests: keys equal in all languages; language choice; settings; tests stay English
+- [x] 1.1 `frontend/src/i18n/`: `en.ts` and one file per language (de, fr, es, it, nl, pl, pt) loaded on demand, `LanguageProvider`, `useT()`, plurals, `currentLanguage()`, `<html lang>`
+- [x] 1.2 Choosing the language: account, browser languages, English; kept in `localStorage`
+- [x] 1.3 Backend: migration with `accounts.language`, `AccountView.language`, `PUT /api/account/language`, tests
+- [x] 1.4 Settings section "Language" with every language, named in itself, and "Match the browser"
+- [x] 1.5 Dates, times and numbers in the chosen language (`format.ts`, comments, ratings)
+- [x] 1.6 Translate the shell, sign-in and registration pages, settings page, join page, not-found page, update notice, error messages
+- [x] 1.7 Emails in the recipient's language via `MessageSource`; registration passes the shown language
+- [x] 1.8 Tests: keys equal in all languages; language choice; settings; tests stay English
 
 ## 2. Boards and administration (PR 2)
 

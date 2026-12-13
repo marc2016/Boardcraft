@@ -29,10 +29,10 @@ import app.boardcraft.web.ApiException;
 @RequestMapping("/api/auth")
 class AuthController {
 
-    record RegisterRequest(String email, String name, String password) {
+    record RegisterRequest(String email, String name, String password, String language) {
     }
 
-    record PasskeyRegistrationRequest(String email, String name) {
+    record PasskeyRegistrationRequest(String email, String name, String language) {
     }
 
     /** The passkey's name and what the browser's dialog produced. */
@@ -80,13 +80,13 @@ class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     RegisterResponse register(@RequestBody RegisterRequest body, HttpServletRequest request,
             HttpServletResponse response) {
-        return registered(this.accounts.register(body.email(), body.name(), body.password()), request, response);
+        return registered(this.accounts.register(body.email(), body.name(), body.password(), body.language()), request, response);
     }
 
     /** First step of registering with a passkey: checks the details and hands out the options. */
     @PostMapping(path = "/register/passkey/options", produces = MediaType.APPLICATION_JSON_VALUE)
     String registerPasskeyOptions(@RequestBody PasskeyRegistrationRequest body, HttpServletRequest request) {
-        return this.passkeys.registrationOptions(this.accounts.prepareRegistration(body.email(), body.name()),
+        return this.passkeys.registrationOptions(this.accounts.prepareRegistration(body.email(), body.name(), body.language()),
                 request);
     }
 

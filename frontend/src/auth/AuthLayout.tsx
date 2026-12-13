@@ -3,12 +3,14 @@ import { Outlet } from 'react-router'
 
 import { fetchAppInfo } from '@/lib/api'
 import { OWN_BUILD, versionsDiffer } from '@/lib/updates'
+import { useT } from '@/i18n/LanguageContext'
 
 import { AuthFrame } from './AuthFrame'
 
 /** The layout of the pages before sign-in; it also shows the running version. */
 export default function AuthLayout() {
   const [version, setVersion] = useState<string | null>(null)
+  const t = useT()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -29,13 +31,16 @@ export default function AuthLayout() {
             <span className="rounded-sm bg-background px-1.5 py-0.5">
               {versionsDiffer(OWN_BUILD, version) ? (
                 <>
-                  Web app <span className="font-mono">{OWN_BUILD.version}</span>{' '}
-                  · Server <span className="font-mono">{version}</span> ·
-                  versions differ
+                  {t.versions.webApp}{' '}
+                  <span className="font-mono">{OWN_BUILD.version}</span> ·{' '}
+                  {t.versions.server}{' '}
+                  <span className="font-mono">{version}</span> ·{' '}
+                  {t.versions.differ}
                 </>
               ) : (
                 <>
-                  Version <span className="font-mono">{version}</span>
+                  {t.versions.version}{' '}
+                  <span className="font-mono">{version}</span>
                 </>
               )}
             </span>

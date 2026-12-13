@@ -1,0 +1,356 @@
+import type { Messages } from './en'
+import { plural } from './plural'
+
+/*
+ * Italiano, dando del tu.
+ * Termini: board → lavagna, sticky note → nota adesiva, element → elemento,
+ * folder → cartella, template → modello, member → membro, guest → ospite,
+ * toolbar → barra degli strumenti, owner/editor/viewer → proprietario/editor/lettore,
+ * passkey → passkey, sign in → accedere.
+ */
+export const messages: Messages = {
+  nav: {
+    allBoards: 'Tutte le lavagne',
+    recent: 'Recenti',
+    shared: 'Condivise con me',
+    trash: 'Cestino',
+    templates: 'Modelli',
+    settings: 'Impostazioni',
+    admin: 'Amministrazione',
+  },
+  shell: {
+    accountMenu: (name) => `${name}, account`,
+    signOut: 'Esci',
+    mainNavigation: 'Navigazione principale',
+    navigation: 'Navigazione',
+    openNavigation: 'Apri la navigazione',
+    closeNavigation: 'Chiudi la navigazione',
+  },
+  versions: {
+    webApp: 'App web',
+    server: 'Server',
+    differ: 'versioni diverse',
+    version: 'Versione',
+  },
+  common: {
+    cancel: 'Annulla',
+    close: 'Chiudi',
+    remove: 'Rimuovi',
+    loading: 'Caricamento…',
+    tryAgain: 'Riprova',
+    copy: 'Copia',
+    copied: 'Copiato',
+    copyFailed: 'La copia non è riuscita. Seleziona il link e copialo.',
+  },
+  auth: {
+    signIn: 'Accedi',
+    register: 'Registrati',
+    email: 'Indirizzo email',
+    password: 'Password',
+    name: 'Nome',
+    nameHint: 'Lo vedono le persone con cui lavori.',
+    passwordHint: 'Almeno 10 caratteri.',
+    accountDeleted: 'Il tuo account è stato eliminato.',
+    confirmationSentAgain:
+      'Se questo indirizzo è in attesa di conferma, ti abbiamo inviato un nuovo link.',
+    sendLinkAgain: 'Invia di nuovo il link',
+    forgotPasswordLink: 'Password dimenticata?',
+    or: 'oppure',
+    signInWithPasskey: 'Accedi con una passkey',
+    signInWith: (provider) => `Accedi con ${provider}`,
+    noAccountYet: 'Non hai ancora un account?',
+    haveAccount: 'Hai già un account?',
+    backToSignIn: 'Torna all’accesso',
+    confirmYourEmail: 'Conferma il tuo indirizzo email',
+    linkSentTo: [
+      'Abbiamo inviato un link a ',
+      '. Aprilo per completare la registrazione.',
+    ],
+    passkeyCancelled:
+      'Nessun account è stato creato. Riprova, oppure usa una password.',
+    createAccount: 'Crea account',
+    createAccountWithPasskey: 'Crea account con una passkey',
+    usePasskeyInstead: 'Usa invece una passkey',
+    usePasswordInstead: 'Usa invece una password',
+    passkeyExplained:
+      'Accedi con l’impronta, il volto o il PIN del tuo dispositivo. Nessuna password necessaria.',
+    forgotPassword: 'Password dimenticata',
+    noEmailDelivery:
+      'Questa istanza non invia email. Chiedi a un amministratore di questa istanza un link per impostare una nuova password.',
+    resetLinkSent:
+      'Se esiste un account con questo indirizzo, ti abbiamo inviato un link per impostare una nuova password. È valido per un’ora.',
+    forgotPasswordExplained:
+      'Inserisci l’indirizzo email del tuo account. Ti inviamo un link per impostare una nuova password.',
+    sendLink: 'Invia link',
+    setNewPassword: 'Imposta una nuova password',
+    askForNewLink: 'Chiedi un nuovo link',
+    passwordChanged:
+      'La tua password è stata cambiata. Accedi con quella nuova.',
+    newPassword: 'Nuova password',
+    setPassword: 'Imposta password',
+    confirmation: 'Conferma dell’indirizzo email',
+    confirming: 'Conferma in corso…',
+    confirmed: 'Il tuo indirizzo email è confermato.',
+    goToBoardcraft: 'Vai a Boardcraft',
+    signInFaster: 'Accedi più velocemente la prossima volta',
+    signInFasterExplained:
+      'Con una passkey accedi con l’impronta, il volto o il PIN del tuo dispositivo invece della password. Puoi farlo anche più tardi nelle impostazioni.',
+    setUpPasskey: 'Configura una passkey',
+    notNow: 'Non ora',
+  },
+  passkeyName: {
+    iPhone: 'iPhone o iPad',
+    android: 'dispositivo Android',
+    windows: 'PC Windows',
+    linux: 'PC Linux',
+    on: (system) => `Passkey su ${system}`,
+    passkey: 'Passkey',
+  },
+  notFound: {
+    title: 'Pagina non trovata',
+    text: 'A questo indirizzo non c’è ancora niente.',
+    back: 'Torna a tutte le lavagne',
+  },
+  update: {
+    available: 'È disponibile una nuova versione di Boardcraft.',
+    availableOffline:
+      'È disponibile una nuova versione di Boardcraft. Le tue modifiche non sono ancora salvate; la pagina si ricarica appena torna la connessione.',
+    reload: {
+      idle: 'Ricarica ora',
+      saving: 'Salvataggio…',
+      offline: 'In attesa della connessione…',
+    },
+    close: 'Chiudi l’avviso di aggiornamento',
+  },
+  errors: {
+    unreachable: 'Server non raggiungibile. Riprova tra un momento.',
+    serverNotReachable: 'Server non raggiungibile',
+    fallback: 'Qualcosa è andato storto. Riprova.',
+    tooManyAttempts: (minutes) =>
+      plural('it', minutes, {
+        one: 'Troppi tentativi. Riprova tra # minuto.',
+        other: 'Troppi tentativi. Riprova tra # minuti.',
+      }),
+    invalidLinkLong:
+      'Questo link non è più valido. Un link funziona una sola volta e per un tempo limitato.',
+    codes: {
+      invalid_credentials: 'L’indirizzo email o la password non sono corretti.',
+      email_in_use: 'Esiste già un account con questo indirizzo email.',
+      invalid_email: 'Inserisci un indirizzo email valido.',
+      password_too_short: 'La password deve avere almeno 10 caratteri.',
+      registration_closed: 'Le registrazioni sono chiuse su questa istanza.',
+      email_unconfirmed:
+        'Prima conferma il tuo indirizzo email: apri il link che ti abbiamo inviato.',
+      invalid_link: 'Questo link non è più valido.',
+      wrong_password: 'La password attuale non è corretta.',
+      last_sign_in_method:
+        'È l’unico modo per accedere al tuo account. Aggiungine prima un altro.',
+      oidc_unavailable:
+        'Il servizio di accesso non è raggiungibile al momento.',
+      oidc_failed: 'L’accesso tramite il fornitore non è riuscito. Riprova.',
+      oidc_no_email:
+        'Il fornitore non ha comunicato un indirizzo email, che serve a Boardcraft.',
+      oidc_account_exists:
+        'Esiste già un account con questo indirizzo email. Accedi a quell’account e collega il fornitore nelle impostazioni.',
+      no_such_account:
+        'Non c’è nessun account con questo indirizzo email. Invia invece un link di invito.',
+      already_member: 'Questa persona è già membro della lavagna.',
+      invitation_invalid: 'Questo link di invito non è più valido.',
+      forbidden: 'Il tuo ruolo non lo consente.',
+      account_disabled:
+        'Questo account è disattivato. Chiedi a un amministratore di questa istanza.',
+      own_account: 'Non si può fare con il tuo account.',
+      confirmation_mismatch:
+        'Inserisci l’indirizzo email del tuo account per confermare.',
+      last_administrator:
+        'Sei l’ultimo amministratore. Nomina prima qualcun altro amministratore.',
+      no_such_member: 'Questa persona non è più membro della lavagna.',
+      invalid_description: 'Una descrizione ha al massimo 500 caratteri.',
+      template_exists:
+        'Questa lavagna è già un modello. Aggiorna invece il modello.',
+      source_gone:
+        'La lavagna da cui proviene questo modello non esiste più o non è più tua.',
+      own_template: 'Non puoi valutare il tuo modello.',
+      template_gone: 'Questo modello non esiste più.',
+      oidc_connected_elsewhere:
+        'Questo account del fornitore è già collegato a un altro account Boardcraft.',
+      image_too_large: 'L’immagine supera i 10 MB.',
+      unsupported_image:
+        'Su una lavagna si possono mettere solo immagini PNG, JPEG, GIF, WebP e SVG.',
+      images_unavailable: 'Questa istanza non ha spazio per le immagini.',
+      image_not_stored:
+        'Non è stato possibile salvare l’immagine. Riprova più tardi.',
+      not_a_video: 'Si possono mostrare solo video di YouTube e Vimeo.',
+      video_unavailable: 'Questo video non è pubblico.',
+      videos_off: 'I video sono disattivati su questa istanza.',
+      invalid_language: 'Questa lingua non è disponibile.',
+    },
+  },
+  roles: {
+    owner: 'Proprietario',
+    editor: 'Editor',
+    viewer: 'Lettore',
+  },
+  join: {
+    loading: 'Caricamento dell’invito…',
+    invalid: 'Questo link di invito non è più valido',
+    invalidExplained:
+      'È stato revocato, oppure la lavagna non esiste più. Chiedi un nuovo link a chi possiede la lavagna.',
+    goToBoards: 'Vai alle tue lavagne',
+    alreadyMember: 'Sei già membro di',
+    openBoard: 'Apri la lavagna',
+    invites: (owner) => `${owner} ti invita alla lavagna`,
+    upgrade: (current, offered) => {
+      const role = {
+        owner: 'proprietario',
+        editor: 'editor',
+        viewer: 'lettore',
+      }
+      return `Sei ${role[current]} di questa lavagna. Con questo link diventi ${role[offered]}.`
+    },
+    asRole: {
+      editor: 'Come editor puoi modificare la lavagna.',
+      viewer: 'Come lettore puoi vedere la lavagna.',
+    },
+    join: 'Unisciti alla lavagna',
+  },
+  settings: {
+    language: {
+      title: 'Lingua',
+      description:
+        'La lingua di Boardcraft e delle email che ti invia. Salvata con il tuo account.',
+      browser: 'Come il browser',
+    },
+    profile: {
+      title: 'Profilo',
+      description:
+        'La tua foto e il tuo nome come li vedono gli altri, e l’indirizzo con cui accedi.',
+      changePicture: 'Cambia foto',
+      choosePicture: 'Scegli foto',
+      removePicture: 'Rimuovi foto',
+      pictureHint:
+        'Mostrata al posto delle tue iniziali, per esempio sulle lavagne dove sei.',
+      nameSaved: 'Il tuo nome è stato salvato.',
+      saveName: 'Salva nome',
+      emailChanged: 'Il tuo indirizzo email è stato cambiato.',
+      emailLinkSent: [
+        'Abbiamo inviato un link a ',
+        '. Il tuo indirizzo cambia quando lo apri.',
+      ],
+      passwordNeeded: 'Serve per cambiare l’indirizzo email.',
+      changeEmail: 'Cambia indirizzo email',
+    },
+    picture: {
+      title: 'Foto del profilo',
+      explained:
+        'Trascina la foto o usa le frecce per scegliere cosa si vede; ingrandisci con il cursore, la rotella o + e −. Gli altri la vedono in un cerchio.',
+      notAnImage:
+        'Questo file non si può mostrare come immagine. Scegli un’immagine PNG, JPEG, GIF o WebP.',
+      section: 'Parte della foto',
+      zoom: 'Zoom',
+      save: 'Salva foto',
+      cannotCrop: 'Questo browser non può ritagliare la foto.',
+      notSaved: 'Non è stato possibile salvare la foto. Riprova.',
+    },
+    password: {
+      title: 'Password',
+      descriptionWith:
+        'Cambiando la password esci dagli altri tuoi dispositivi.',
+      descriptionWithout:
+        'Il tuo account non ha ancora una password. Con una puoi accedere anche senza gli altri metodi.',
+      changed: 'La tua password è stata cambiata.',
+      removed: 'La tua password è stata rimossa.',
+      current: 'Password attuale',
+      change: 'Cambia password',
+      removeHint:
+        'Con una passkey o il servizio di accesso non ti serve una password.',
+      remove: 'Rimuovi password',
+      removeTitle: 'Rimuovere la tua password?',
+      removeExplained:
+        'Poi accedi solo con una passkey o il servizio di accesso, ed esci dagli altri tuoi dispositivi. Puoi impostare di nuovo una password in qualsiasi momento.',
+    },
+    passkeys: {
+      title: 'Passkey',
+      description:
+        'Accedi con l’impronta, il volto o il PIN del tuo dispositivo invece della password.',
+      none: 'Non hai ancora passkey.',
+      list: 'Le tue passkey',
+      added: (when) => `Aggiunta ${when}`,
+      lastUsed: (when) => `ultimo uso ${when}`,
+      removeNamed: (name) => `Rimuovi ${name}`,
+      unsupported: 'Questo browser non supporta le passkey.',
+      newName: 'Nome della nuova passkey',
+      newNameHint:
+        'Ti aiuta a distinguere le tue passkey, per esempio dal dispositivo.',
+      add: 'Aggiungi una passkey',
+      removeTitle: 'Rimuovere questa passkey?',
+      removeExplained: (name) =>
+        `«${name}» non può più essere usata per accedere. La passkey resta sul tuo dispositivo finché non la elimini lì.`,
+      removeConfirm: 'Rimuovi passkey',
+    },
+    oidc: {
+      description: (provider) => `Accedi a Boardcraft tramite ${provider}.`,
+      disconnected: (provider) => `${provider} non è più collegato.`,
+      connected: (provider) => `${provider} ora è collegato.`,
+      isConnected: 'Collegato al tuo account.',
+      isNotConnected: 'Non collegato al tuo account.',
+      disconnect: 'Scollega',
+      connect: 'Collega',
+    },
+    appearance: {
+      title: 'Aspetto',
+      description: 'Come appare Boardcraft in questo browser.',
+      scheme: 'Schema di colori',
+      schemes: {
+        light: 'Chiaro',
+        dark: 'Scuro',
+        system: 'Come il sistema',
+      },
+      schemeHint:
+        'Le lavagne restano carta chiara in entrambi, così ciò che vi è disegnato appare uguale per tutti.',
+      glass: 'Effetto vetro',
+      glassHint:
+        'Le superfici sono traslucide e lasciano intravedere il tavolo da disegno.',
+      glassOverride:
+        'Il tuo sistema chiede meno trasparenza, quindi l’effetto vetro resta spento.',
+    },
+    toolbar: {
+      title: 'Barra degli strumenti',
+      description:
+        'Quali strumenti mostra la barra degli strumenti di una lavagna, e in che ordine. Gli altri restano nel menu «Altri strumenti» e mantengono i loro tasti. Salvata con il tuo account.',
+    },
+    about: {
+      title: 'Informazioni',
+      product: 'Prodotto',
+      productName: 'Boardcraft, una lavagna collaborativa in tempo reale',
+      differ: 'L’app web e il server hanno versioni diverse.',
+      commit: 'Commit',
+    },
+    deleteAccount: {
+      title: 'Elimina account',
+      description: 'Elimina il tuo account e lascia questa istanza per sempre.',
+      open: 'Elimina account…',
+      confirmTitle: 'Eliminare il tuo account?',
+      explained:
+        'Non potrai più accedere e verrai rimosso da ogni lavagna. Ciò che hai messo sulle lavagne di altri resta lì. Non si può annullare.',
+      looking: 'Controllo delle tue lavagne…',
+      lastAdministrator:
+        'Sei l’ultimo amministratore di questa istanza. Nomina prima qualcun altro amministratore, così l’istanza ne mantiene uno.',
+      handedOver: (count) =>
+        plural('it', count, {
+          one: '1 lavagna che condividi con altri passa a uno dei suoi membri: un editor se c’è, altrimenti un lettore.',
+          other:
+            '# lavagne che condividi con altri passano a uno dei loro membri: un editor se c’è, altrimenti un lettore.',
+        }),
+      deleted: (count) =>
+        plural('it', count, {
+          one: '1 lavagna che usi solo tu o che è nel tuo cestino viene eliminata per sempre.',
+          other:
+            '# lavagne che usi solo tu o che sono nel tuo cestino vengono eliminate per sempre.',
+        }),
+      noBoards: 'Non possiedi lavagne.',
+      typeToConfirm: (email) => `Scrivi ${email} per confermare`,
+      confirm: 'Elimina il mio account',
+    },
+  },
+}

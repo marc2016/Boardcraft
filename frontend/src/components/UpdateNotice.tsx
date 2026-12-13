@@ -4,15 +4,10 @@ import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Icon } from '@/components/Icon'
 import { Button } from '@/components/ui/button'
 import { updates, type UpdateChecker } from '@/lib/updates'
+import { useT } from '@/i18n/LanguageContext'
 
 /** The CSS variable that tells the page how much room the notice takes at the top. */
 export const NOTICE_HEIGHT_VARIABLE = '--update-notice-height'
-
-const RELOAD_LABEL = {
-  idle: 'Reload now',
-  saving: 'Saving…',
-  offline: 'Waiting for the connection…',
-} as const
 
 /**
  * Says that a newer build of Boardcraft is deployed and loads it on request.
@@ -24,6 +19,7 @@ export function UpdateNotice({
 }: {
   checker?: UpdateChecker
 }) {
+  const t = useT()
   const { available, reload } = useSyncExternalStore(
     checker.subscribe,
     checker.getSnapshot,
@@ -68,22 +64,20 @@ export function UpdateNotice({
     >
       <Icon path={mdiUpdate} className="text-muted-foreground" />
       <p className="min-w-0">
-        {reload === 'offline'
-          ? 'A new version of Boardcraft is available. Your changes are not saved yet; the page reloads once the connection is back.'
-          : 'A new version of Boardcraft is available.'}
+        {reload === 'offline' ? t.update.availableOffline : t.update.available}
       </p>
       <Button
         size="sm"
         disabled={reload !== 'idle'}
         onClick={() => checker.reload()}
       >
-        {RELOAD_LABEL[reload]}
+        {t.update.reload[reload]}
       </Button>
       <Button
         size="icon"
         variant="ghost"
         className="size-8"
-        aria-label="Close the update notice"
+        aria-label={t.update.close}
         onClick={() => checker.dismiss()}
       >
         <Icon path={mdiClose} />

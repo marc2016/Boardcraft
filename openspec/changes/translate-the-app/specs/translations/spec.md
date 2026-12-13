@@ -58,7 +58,7 @@ Dates, times and numbers SHALL be formatted for the chosen language, and the `la
 
 ### Requirement: Emails in the recipient's language
 
-Emails the server sends SHALL be in the recipient's chosen language. Without a chosen language they SHALL be in English, except the confirmation email after registration, which SHALL be in the language the web app showed during registration.
+Emails the server sends SHALL be in the recipient's chosen language, and in English without one. Registering through the web app SHALL keep the language it showed as the new account's language, so that the confirmation email and later ones are in that language.
 
 #### Scenario: Password reset in German
 

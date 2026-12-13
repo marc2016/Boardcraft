@@ -1,16 +1,18 @@
+import type { Messages } from '@/i18n'
+
 /** A name that tells passkeys apart in the settings: the device it was made on. */
-export function defaultPasskeyName(): string {
+export function defaultPasskeyName(t: Messages): string {
   const agent = navigator.userAgent
   const system = /iPhone|iPad/.test(agent)
-    ? 'iPhone or iPad'
+    ? t.passkeyName.iPhone
     : /Android/.test(agent)
-      ? 'Android device'
+      ? t.passkeyName.android
       : /Mac OS X|Macintosh/.test(agent)
         ? 'Mac'
         : /Windows/.test(agent)
-          ? 'Windows PC'
+          ? t.passkeyName.windows
           : /Linux/.test(agent)
-            ? 'Linux PC'
+            ? t.passkeyName.linux
             : null
-  return system ? `Passkey on ${system}` : 'Passkey'
+  return system ? t.passkeyName.on(system) : t.passkeyName.passkey
 }

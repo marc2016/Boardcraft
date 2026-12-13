@@ -5,6 +5,7 @@ import { Icon } from '@/components/Icon'
 import { Logo } from '@/components/Logo'
 import { useBoardDrop } from '@/boards/boardDrag'
 import { cn } from '@/lib/utils'
+import { useT } from '@/i18n/LanguageContext'
 
 import { AccountMenu } from './AccountMenu'
 import { navigation, type NavigationEntry } from './navigation'
@@ -26,6 +27,7 @@ function isCurrent(entry: NavigationEntry, pathname: string): boolean {
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const account = useAccount()
   const { pathname } = useLocation()
+  const t = useT()
   const entries = navigation.filter(
     (entry) => !entry.adminOnly || account.admin,
   )
@@ -39,7 +41,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       >
         <Logo />
       </Link>
-      <nav aria-label="Main" className="mt-5">
+      <nav aria-label={t.shell.mainNavigation} className="mt-5">
         <ul className="flex flex-col gap-1">
           {entries.map((entry) => (
             <li key={entry.to}>
@@ -70,6 +72,7 @@ function EntryLink({
   onNavigate?: () => void
 }) {
   const drop = useBoardDrop(null)
+  const t = useT()
   return (
     <Link
       to={entry.to}
@@ -86,7 +89,7 @@ function EntryLink({
       )}
     >
       <Icon path={entry.icon} className="size-5" />
-      {entry.label}
+      {entry.label(t)}
     </Link>
   )
 }

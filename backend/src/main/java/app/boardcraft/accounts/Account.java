@@ -6,7 +6,7 @@ import java.util.UUID;
 /** A person's account as stored. */
 public record Account(UUID id, String email, String displayName, String passwordHash, boolean admin,
         String oidcSubject, Instant emailConfirmedAt, Instant createdAt, Instant lastSignInAt, Instant disabledAt,
-        Instant pictureUpdatedAt) {
+        Instant pictureUpdatedAt, String language) {
 
     public boolean hasPassword() {
         return this.passwordHash != null;

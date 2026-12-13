@@ -28,11 +28,11 @@ The last language used in this browser is kept in `localStorage`, so that the si
 
 ### Storage on the server
 
-A nullable column `language varchar(8)` on `accounts` (null = not chosen, follow the browser) in a new Flyway migration. `AccountView` gains `language`. `PUT /api/account/language` with `{ "language": "de" | … | null }` sets it; unknown values answer 400 `invalid_language`. The server knows the list of supported languages for validation and emails.
+A nullable column `language varchar(8)` on `accounts` (null = not chosen, follow the browser) in migration V20 (shared folders, #175, follow with V21). `AccountView` gains `language`. `PUT /api/account/language` with `{ "language": "de" | … | null }` sets it; unknown values answer 400 `invalid_language`. The server knows the list of supported languages for validation and emails.
 
 ### Emails
 
-Email texts move into one `messages_<language>.properties` per language, read through Spring's `MessageSource`. The recipient's account language decides; without one, English. (An invite to someone without an account stays English, as the server does not know their language.) Registration sends the language the web app was showing, so the confirmation email of a new account matches the page it was asked from.
+Email texts move into one `mail/mails_<language>.properties` per language, read with a `ResourceBundle` without falling back to the server's own locale; `mails.properties` holds English, which also stands in for a missing text. The recipient's account language decides; without one, English. Registration sends the language the web app was showing and keeps it as the new account's language, so the confirmation email and later ones match the page the person registered on; they can switch to "Match the browser" in the settings. Accounts created through OIDC start without a language.
 
 ### Wording
 
