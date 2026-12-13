@@ -1,11 +1,15 @@
 /**
  * The list of emoji the picker offers and the search over it. The list is the
  * `index.json` that `scripts/emoji.mjs` writes next to the emoji; it is loaded
- * the first time the emoji tab is shown.
+ * the first time the emoji tab is shown. Its names are English; `names.json`
+ * adds those of the other languages of the app and is loaded after it.
  */
+
+import type { Language } from '@/i18n/languages'
 
 import { EMOJI_BASE } from './emoji'
 import type { SkinTone } from './emojiChoice'
+import { searchWords as words, startsAny } from './searchWords'
 
 /** As stored: the group names, and per emoji its data in the order of Unicode. */
 export interface EmojiIndexFile {
@@ -20,9 +24,17 @@ export interface EmojiIndexFile {
   ][]
 }
 
+/** As stored: per language the group names and per emoji its name and keywords, in the order of the index. */
+export type EmojiNamesFile = Partial<
+  Record<Language, { groups: string[]; emoji: [string, string[]][] }>
+>
+
 export interface EmojiEntry {
   emoji: string
+  /** The English name. */
   label: string
+  /** The names in the other languages, once loaded. */
+  names: Partial<Record<Language, string>>
   labelWords: string[]
   keywordWords: string[]
   shortcodes: string[]
@@ -32,17 +44,13 @@ export interface EmojiEntry {
 }
 
 export interface EmojiIndex {
+  /** The English group names. */
   groups: string[]
+  /** The group names in the other languages, once loaded. */
+  groupNames: Partial<Record<Language, string[]>>
   emoji: EmojiEntry[]
   /** The entries by their emoji without tone. */
   byEmoji: Map<string, EmojiEntry>
-}
-
-function words(text: string): string[] {
-  return text
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
 }
 
 export function emojiIndexFrom(file: EmojiIndexFile): EmojiIndex {
@@ -50,6 +58,7 @@ export function emojiIndexFrom(file: EmojiIndexFile): EmojiIndex {
     ([value, label, keywords, shortcodes, group, tones]): EmojiEntry => ({
       emoji: value,
       label,
+      names: {},
       labelWords: words(label),
       keywordWords: keywords.flatMap(words),
       shortcodes: shortcodes.map((code) => code.toLowerCase()),
@@ -59,9 +68,62 @@ export function emojiIndexFrom(file: EmojiIndexFile): EmojiIndex {
   )
   return {
     groups: file.groups,
+    groupNames: {},
     emoji,
     byEmoji: new Map(emoji.map((entry) => [entry.emoji, entry])),
   }
+}
+
+/** The index with the names and keywords of the other languages added, for search and labels. */
+export function withNames(index: EmojiIndex, file: EmojiNamesFile): EmojiIndex {
+  const languages = Object.entries(file) as [
+    Language,
+    NonNullable<EmojiNamesFile[Language]>,
+  ][]
+  const emoji = index.emoji.map((entry, at): EmojiEntry => {
+    const names: EmojiEntry['names'] = { ...entry.names }
+    const labelWords = new Set(entry.labelWords)
+    const keywordWords = new Set(entry.keywordWords)
+    for (const [language, list] of languages) {
+      const [name, keywords] = list.emoji[at] ?? ['', []]
+      if (name !== '') {
+        names[language] = name
+      }
+      words(name).forEach((word) => labelWords.add(word))
+      keywords.flatMap(words).forEach((word) => keywordWords.add(word))
+    }
+    return {
+      ...entry,
+      names,
+      labelWords: [...labelWords],
+      keywordWords: [...keywordWords],
+    }
+  })
+  return {
+    ...index,
+    groupNames: {
+      ...index.groupNames,
+      ...Object.fromEntries(
+        languages.map(([language, list]) => [language, list.groups]),
+      ),
+    },
+    emoji,
+    byEmoji: new Map(emoji.map((entry) => [entry.emoji, entry])),
+  }
+}
+
+/** The name of an emoji in a language, English where that language has none. */
+export function emojiLabel(entry: EmojiEntry, language: Language): string {
+  return entry.names[language] ?? entry.label
+}
+
+/** The name of a group in a language, English where that language has none. */
+export function groupName(
+  index: EmojiIndex,
+  group: number,
+  language: Language,
+): string {
+  return index.groupNames[language]?.[group] ?? index.groups[group]
 }
 
 let loading: Promise<EmojiIndex> | undefined
@@ -83,9 +145,28 @@ export function loadEmojiIndex(): Promise<EmojiIndex> {
   return loading
 }
 
-/** Forgets the loaded list. For tests. */
+let loadingNames: Promise<EmojiNamesFile> | undefined
+
+/** The names in the other languages, loaded once. A failed load is tried again on the next call. */
+export function loadEmojiNames(): Promise<EmojiNamesFile> {
+  loadingNames ??= fetch(`${EMOJI_BASE}names.json`)
+    .then((response) => {
+      if (!response.ok) {
+        throw new Error('The names of the emoji could not be loaded.')
+      }
+      return response.json() as Promise<EmojiNamesFile>
+    })
+    .catch((error: unknown) => {
+      loadingNames = undefined
+      throw error
+    })
+  return loadingNames
+}
+
+/** Forgets the loaded lists. For tests. */
 export function forgetEmojiIndex() {
   loading = undefined
+  loadingNames = undefined
 }
 
 /** The emoji in a skin tone; one without tones stays as it is. */
@@ -95,14 +176,11 @@ export function toned(entry: EmojiEntry, tone: SkinTone): string {
     : (entry.tones[tone - 1] ?? entry.emoji)
 }
 
-function startsAny(list: readonly string[], query: string): boolean {
-  return list.some((word) => word.startsWith(query))
-}
-
 /**
  * The emoji a query finds, best first. A query that starts with `:` looks at
  * the shortcodes only, such as `:+1`. Otherwise every word of the query has to
- * start a word of the name, a keyword or a shortcode; emoji found by their name
+ * start a word of the name or a keyword, in any language loaded, or a
+ * shortcode; emoji found by their name
  * alone come first, then those found with keywords and shortcodes; within
  * each, the order of Unicode.
  */
