@@ -53,9 +53,31 @@ export async function mockAdministration(page: Page) {
     row(grace, 'grace@example.com', { ownedBoards: 3, sessions: 2 }),
     row({ id: 'a-linus', name: 'Linus Torvalds' }, 'linus@example.com', {
       lastSignInAt: null,
+      passkeys: 2,
+      oidcConnected: true,
+      emailConfirmed: false,
     }),
   ]
   const changes: string[] = []
+  const passkeys = new Map([
+    [
+      'a-linus',
+      [
+        {
+          id: 'pk-phone',
+          name: 'Phone',
+          createdAt: '2026-11-01T08:00:00Z',
+          lastUsedAt: null,
+        },
+        {
+          id: 'pk-laptop',
+          name: 'Laptop',
+          createdAt: '2026-11-02T08:00:00Z',
+          lastUsedAt: null,
+        },
+      ],
+    ],
+  ])
 
   let settings = { registrationOpen: true, noteSize: 144 }
   await page.route(/\/api\/admin\/log(\?.*)?$/, (route) =>
@@ -100,9 +122,41 @@ export async function mockAdministration(page: Page) {
     if (id === undefined) {
       return route.fulfill({ json: rows })
     }
+    const part = url.pathname.split('/').slice(5)
+    if (part[0] === 'passkeys' && method === 'GET') {
+      return route.fulfill({ json: passkeys.get(id) ?? [] })
+    }
     changes.push(
       `${method} ${url.pathname.split('/').slice(4).join('/')}${url.search}`,
     )
+    const owner = rows.find((entry) => entry.id === id)!
+    if (part[0] === 'passkeys') {
+      passkeys.set(
+        id,
+        (passkeys.get(id) ?? []).filter((passkey) => passkey.id !== part[1]),
+      )
+      owner.passkeys = passkeys.get(id)!.length
+      return route.fulfill({ json: owner })
+    }
+    if (part[0] === 'oidc') {
+      owner.oidcConnected = false
+      return route.fulfill({ json: owner })
+    }
+    if (method === 'PATCH') {
+      const edit = request.postDataJSON() as {
+        name?: string
+        email?: string
+        emailConfirmed?: boolean
+      }
+      owner.name = edit.name ?? owner.name
+      if (edit.email !== undefined) {
+        owner.email = edit.email
+        owner.emailConfirmed = false
+      }
+      owner.emailConfirmed =
+        edit.emailConfirmed === true || owner.emailConfirmed
+      return route.fulfill({ json: owner })
+    }
     if (method === 'DELETE') {
       rows = rows.filter((entry) => entry.id !== id)
       return route.fulfill({ status: 204 })

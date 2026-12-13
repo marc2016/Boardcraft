@@ -382,6 +382,9 @@ export interface AdminLogEntry {
     | 'deleted'
     | 'settings'
     | 'signed_out'
+    | 'edited'
+    | 'passkey_removed'
+    | 'oidc_disconnected'
   targetId: string | null
   targetName: string | null
   details: Record<string, unknown>
@@ -420,6 +423,44 @@ export function setAccountAdmin(accountId: string, admin: boolean) {
 }
 
 /** Ends every session of another account, so that it has to sign in again everywhere. */
+/** A change of another account; a field left out stays as it is. */
+export interface AccountEdit {
+  name?: string
+  email?: string
+  /** Only true has an effect: it marks the address as confirmed. */
+  emailConfirmed?: boolean
+}
+
+export function editAccount(accountId: string, edit: AccountEdit) {
+  return request<AccountRow>(
+    'PATCH',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}`,
+    { body: edit },
+  )
+}
+
+export function fetchAccountPasskeys(accountId: string, signal?: AbortSignal) {
+  return request<Passkey[]>(
+    'GET',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/passkeys`,
+    { signal },
+  )
+}
+
+export function removeAccountPasskey(accountId: string, passkeyId: string) {
+  return request<AccountRow>(
+    'DELETE',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/passkeys/${encodeURIComponent(passkeyId)}`,
+  )
+}
+
+export function disconnectAccountOidc(accountId: string) {
+  return request<AccountRow>(
+    'DELETE',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/oidc`,
+  )
+}
+
 export function signOutAccount(accountId: string) {
   return request<AccountRow>(
     'POST',

@@ -34,6 +34,27 @@ function describeAction(entry: AdminLogEntry): string {
       return `took the administrator role from ${target}`
     case 'signed_out':
       return `signed ${target} out everywhere`
+    case 'edited': {
+      const parts: string[] = []
+      if (typeof entry.details.name === 'string') {
+        parts.push(`renamed ${target} to ${entry.details.name}`)
+      }
+      if (typeof entry.details.email === 'string') {
+        parts.push(
+          `changed the email address of ${target} to ${entry.details.email}`,
+        )
+      }
+      if (entry.details.emailConfirmed === true) {
+        parts.push(`confirmed the email address of ${target}`)
+      }
+      return parts.length > 0 ? parts.join(', ') : `edited ${target}`
+    }
+    case 'passkey_removed':
+      return typeof entry.details.passkey === 'string'
+        ? `removed the passkey “${entry.details.passkey}” of ${target}`
+        : `removed a passkey of ${target}`
+    case 'oidc_disconnected':
+      return `disconnected the single sign-on of ${target}`
     case 'reset_link':
       return `created a password reset link for ${target}`
     case 'deleted': {
