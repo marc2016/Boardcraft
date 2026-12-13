@@ -132,6 +132,34 @@ export async function mockAdministration(
     const method = request.method()
     const url = new URL(request.url())
     const [id] = url.pathname.split('/').slice(4)
+    if (id === undefined && method === 'POST') {
+      const body = request.postDataJSON() as {
+        email: string
+        name: string
+        language: string
+      }
+      changes.push(`POST accounts ${body.email} ${body.language}`)
+      const created = row(
+        { id: `a-new-${rows.length}`, name: body.name },
+        body.email,
+        {
+          hasPassword: false,
+          lastSignInAt: null,
+        },
+      )
+      rows.push(created)
+      return route.fulfill({
+        status: 201,
+        json: {
+          account: created,
+          emailed: false,
+          link: {
+            url: 'http://localhost/reset-password?welcome=1&token=t0ken',
+            expiresAt: '2026-12-20T10:00:00Z',
+          },
+        },
+      })
+    }
     if (id === undefined) {
       return route.fulfill({ json: findAccounts(rows, url.searchParams) })
     }

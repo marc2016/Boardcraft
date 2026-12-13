@@ -123,6 +123,30 @@ test.describe('accounts in the administration', () => {
     )
   })
 
+  test('adds an account and shows the link to choose a password', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+
+    await page.getByRole('button', { name: 'Add account…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Add an account' })
+    await dialog.getByLabel('Name').fill('Margaret Hamilton')
+    await dialog.getByLabel('Email address').fill('margaret@example.com')
+    await dialog
+      .getByLabel('Language of the invitation')
+      .selectOption('Deutsch')
+    await dialog.getByRole('button', { name: 'Create account' }).click()
+
+    await expect(
+      dialog.getByRole('textbox', { name: 'Link to choose a password' }),
+    ).toHaveValue('http://localhost/reset-password?welcome=1&token=t0ken')
+    await expect(dialog).toContainText('Pass this link on to Margaret Hamilton')
+    expect(changes).toEqual(['POST accounts margaret@example.com de'])
+    await dialog.getByRole('button', { name: 'Close' }).first().click()
+    await expect(accountRow(page, 'Margaret Hamilton')).toBeVisible()
+  })
+
   test('pages through many accounts the server finds', async ({ page }) => {
     await mockAdministration(page, { more: 60 })
     await page.goto('/admin')

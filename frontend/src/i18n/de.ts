@@ -102,6 +102,7 @@ export const messages: Messages = {
       'Mit einem Passkey meldest du dich mit deinem Fingerabdruck, deinem Gesicht oder der PIN deines Geräts an statt mit dem Passwort. Das geht auch später in den Einstellungen.',
     setUpPasskey: 'Passkey einrichten',
     notNow: 'Jetzt nicht',
+    chooseFirstPassword: 'Wähle dein Passwort',
   },
   passkeyName: {
     iPhone: 'iPhone oder iPad',
@@ -636,6 +637,8 @@ export const messages: Messages = {
         on ? 'hat Assistenten eingeschaltet' : 'hat Assistenten ausgeschaltet',
       noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
       changed: (key) => `hat ${key} geändert`,
+      created: (target: string) => `hat ${target} angelegt`,
+      invited: (target: string) => `hat ${target} angelegt und eingeladen`,
     },
     account: {
       data: 'Konto',
@@ -679,6 +682,19 @@ export const messages: Messages = {
           other: 'Diese Konten besitzen # Boards. Was soll damit passieren?',
         }),
       deleteButton: (count: number) => `${count} Konten löschen`,
+    },
+    create: {
+      button: 'Konto anlegen…',
+      title: 'Konto anlegen',
+      explained:
+        'Geht auch, wenn die Registrierung geschlossen ist. Die Person wählt ihr Passwort über einen Link, der 7 Tage gilt: per E-Mail, wenn diese Instanz E-Mails senden kann, sonst hier angezeigt, damit du ihn weitergibst.',
+      language: 'Sprache der Einladung',
+      submit: 'Konto anlegen',
+      emailed: (name: string, email: string) =>
+        `${name} bekommt eine E-Mail an ${email} mit einem Link, um ein Passwort zu wählen.`,
+      passOn: (name: string, until: string) =>
+        `Gib diesen Link an ${name} weiter. Er funktioniert einmal, bis ${until}, und wird nicht noch einmal angezeigt.`,
+      link: 'Link zum Wählen eines Passworts',
     },
   },
   trash: {

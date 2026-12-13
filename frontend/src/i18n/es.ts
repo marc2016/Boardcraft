@@ -101,6 +101,7 @@ export const messages: Messages = {
       'Con una llave de acceso inicias sesión con tu huella, tu cara o el PIN de tu dispositivo en lugar de la contraseña. También puedes hacerlo más tarde en los ajustes.',
     setUpPasskey: 'Configurar una llave de acceso',
     notNow: 'Ahora no',
+    chooseFirstPassword: 'Elige tu contraseña',
   },
   passkeyName: {
     iPhone: 'iPhone o iPad',
@@ -636,6 +637,8 @@ export const messages: Messages = {
       noteSize: (size) =>
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
       changed: (key) => `cambió ${key}`,
+      created: (target: string) => `creó ${target}`,
+      invited: (target: string) => `creó ${target} y envió una invitación`,
     },
     account: {
       data: 'Cuenta',
@@ -682,6 +685,19 @@ export const messages: Messages = {
           other: 'Estas cuentas tienen # tableros. ¿Qué pasa con ellos?',
         }),
       deleteButton: (count: number) => `Eliminar ${count} cuentas`,
+    },
+    create: {
+      button: 'Añadir cuenta…',
+      title: 'Añadir una cuenta',
+      explained:
+        'Funciona también con el registro cerrado. La persona elige una contraseña con un enlace válido 7 días: enviado por correo si esta instancia puede enviar correos; si no, se muestra aquí para que lo pases.',
+      language: 'Idioma de la invitación',
+      submit: 'Crear cuenta',
+      emailed: (name: string, email: string) =>
+        `${name} recibe un correo en ${email} con un enlace para elegir una contraseña.`,
+      passOn: (name: string, until: string) =>
+        `Pasa este enlace a ${name}. Funciona una vez, hasta el ${until}, y no se vuelve a mostrar.`,
+      link: 'Enlace para elegir una contraseña',
     },
   },
   trash: {

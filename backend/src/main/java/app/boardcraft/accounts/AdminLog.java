@@ -25,7 +25,8 @@ public class AdminLog {
 
         DISABLED("disabled"), ENABLED("enabled"), MADE_ADMIN("made_admin"), REMOVED_ADMIN("removed_admin"),
         RESET_LINK("reset_link"), DELETED("deleted"), SETTINGS("settings"), SIGNED_OUT("signed_out"),
-        EDITED("edited"), PASSKEY_REMOVED("passkey_removed"), OIDC_DISCONNECTED("oidc_disconnected");
+        EDITED("edited"), PASSKEY_REMOVED("passkey_removed"), OIDC_DISCONNECTED("oidc_disconnected"),
+        CREATED("created");
 
         private final String key;
 

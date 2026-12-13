@@ -101,6 +101,7 @@ export const messages: Messages = {
       'Avec une clé d’accès, tu te connectes avec ton empreinte, ton visage ou le code PIN de ton appareil au lieu du mot de passe. Tu peux aussi le faire plus tard dans les paramètres.',
     setUpPasskey: 'Configurer une clé d’accès',
     notNow: 'Pas maintenant',
+    chooseFirstPassword: 'Choisis ton mot de passe',
   },
   passkeyName: {
     iPhone: 'iPhone ou iPad',
@@ -636,6 +637,8 @@ export const messages: Messages = {
       noteSize: (size) =>
         `a fixé la taille des nouvelles notes adhésives à ${size}`,
       changed: (key) => `a modifié ${key}`,
+      created: (target: string) => `a créé ${target}`,
+      invited: (target: string) => `a créé ${target} et envoyé une invitation`,
     },
     account: {
       data: 'Compte',
@@ -679,6 +682,19 @@ export const messages: Messages = {
           other: 'Ces comptes possèdent # tableaux. Que doivent-ils devenir ?',
         }),
       deleteButton: (count: number) => `Supprimer ${count} comptes`,
+    },
+    create: {
+      button: 'Ajouter un compte…',
+      title: 'Ajouter un compte',
+      explained:
+        'Fonctionne aussi quand l’inscription est fermée. La personne choisit un mot de passe via un lien valable 7 jours : envoyé par e-mail si cette instance peut en envoyer, sinon affiché ici pour que tu le transmettes.',
+      language: 'Langue de l’invitation',
+      submit: 'Créer le compte',
+      emailed: (name: string, email: string) =>
+        `${name} reçoit un e-mail à ${email} avec un lien pour choisir un mot de passe.`,
+      passOn: (name: string, until: string) =>
+        `Transmets ce lien à ${name}. Il fonctionne une fois, jusqu’au ${until}, et ne sera plus affiché.`,
+      link: 'Lien pour choisir un mot de passe',
     },
   },
   trash: {

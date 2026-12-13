@@ -21,6 +21,8 @@ export default function ResetPasswordPage() {
   const t = useT()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
+  // An account an administrator created: its owner chooses the first password.
+  const welcome = searchParams.get('welcome') === '1'
   const [password, setPassword] = useState('')
   const [state, setState] = useState<State>(
     token
@@ -48,7 +50,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="grid gap-4">
       <h1 className="text-xl font-semibold tracking-tight">
-        {t.auth.setNewPassword}
+        {welcome ? t.auth.chooseFirstPassword : t.auth.setNewPassword}
       </h1>
       {state.status === 'invalid' && (
         <>

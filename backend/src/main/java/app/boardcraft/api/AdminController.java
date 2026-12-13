@@ -52,6 +52,13 @@ class AdminController {
             List<AccountSignIns.SignIn> signIns) {
     }
 
+    record CreateRequest(String email, String name, String language) {
+    }
+
+    /** The new account; the link to choose a password only when it was not emailed. */
+    record Created(AccountRow account, boolean emailed, ResetLink link) {
+    }
+
     record DisabledRequest(boolean disabled) {
     }
 
@@ -128,6 +135,18 @@ class AdminController {
             .map((account) -> row(account, owned, sessions))
             .toList();
         return new AccountPage(rows, page.total(), page.all());
+    }
+
+    /** Creates an account for somebody, also while registration is closed, and invites them. */
+    @PostMapping("/accounts")
+    @ResponseStatus(HttpStatus.CREATED)
+    Created create(@RequestBody CreateRequest body, @AuthenticationPrincipal AccountPrincipal principal) {
+        Account admin = this.accountService.require(principal.id());
+        AccountService.Invitation invitation = this.accountService.invite(body.email(), body.name(), body.language(),
+                admin.displayName());
+        this.log.record(principal.id(), Action.CREATED, invitation.account(),
+                Map.of("emailed", invitation.emailed()));
+        return new Created(row(invitation.account()), invitation.emailed(), invitation.link());
     }
 
     /** One account with what its page shows; the administrator's own too. */

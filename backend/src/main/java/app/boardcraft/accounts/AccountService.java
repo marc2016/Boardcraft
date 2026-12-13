@@ -29,6 +29,9 @@ public class AccountService {
 
     static final Duration EMAILED_RESET_VALIDITY = Duration.ofHours(1);
 
+    /** How long the link of an account an administrator created works. */
+    static final Duration INVITATION_VALIDITY = Duration.ofDays(7);
+
     static final Duration GENERATED_RESET_VALIDITY = Duration.ofHours(24);
 
     static final Duration CONFIRMATION_VALIDITY = Duration.ofHours(24);
@@ -44,6 +47,13 @@ public class AccountService {
     }
 
     /** The outcome of registering: either signed in at once or waiting for the confirmation. */
+    /**
+     * An account an administrator created, and how its owner sets a password: by
+     * email when this instance sends email, else through the link shown once.
+     */
+    public record Invitation(Account account, boolean emailed, ResetLink link) {
+    }
+
     public record Registration(Account account, boolean confirmationRequired) {
     }
 
@@ -279,6 +289,38 @@ public class AccountService {
     }
 
     // ---- Administration ---------------------------------------------------------
+
+    /**
+     * Creates an account for somebody else, also while registration is closed. It
+     * has no password yet: its owner chooses one through a link that works for 7
+     * days, sent by email when this instance sends email and otherwise returned to be
+     * handed over. Without email the address counts as confirmed at once, as for a
+     * registration; with email, using the emailed link confirms it.
+     */
+    @Transactional
+    public Invitation invite(String email, String displayName, String language, String invitedBy) {
+        String address = checkedEmail(email);
+        String name = checkedName(displayName);
+        requireUnused(address);
+        Instant now = this.clock.instant();
+        boolean emailed = this.mailer.enabled();
+        Account account;
+        try {
+            account = this.accounts.insert(UUID.randomUUID(), address, name, null, null, emailed ? null : now, now,
+                    Languages.known(language));
+        }
+        catch (DuplicateKeyException ex) {
+            throw emailInUse();
+        }
+        String token = this.tokens.create(account.id(), Purpose.PASSWORD_RESET, INVITATION_VALIDITY, null, emailed);
+        String url = this.settings.link("/reset-password?welcome=1&token=" + token);
+        if (emailed) {
+            this.mailer.send(account.email(), MailTexts.text(account.language(), "invite.subject", invitedBy),
+                    MailTexts.text(account.language(), "invite.body", account.displayName(), invitedBy, url));
+            return new Invitation(account, true, null);
+        }
+        return new Invitation(account, false, new ResetLink(url, now.plus(INVITATION_VALIDITY)));
+    }
 
     /**
      * Disables or enables an account. Disabling ends its sessions; everything else

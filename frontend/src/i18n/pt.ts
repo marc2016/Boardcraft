@@ -101,6 +101,7 @@ export const messages: Messages = {
       'Com uma chave de acesso inicias sessão com a impressão digital, o rosto ou o PIN do teu dispositivo em vez da palavra-passe. Também podes fazê-lo mais tarde nas definições.',
     setUpPasskey: 'Configurar uma chave de acesso',
     notNow: 'Agora não',
+    chooseFirstPassword: 'Escolhe a tua palavra-passe',
   },
   passkeyName: {
     iPhone: 'iPhone ou iPad',
@@ -631,6 +632,8 @@ export const messages: Messages = {
       noteSize: (size) =>
         `definiu o tamanho das notas adesivas novas para ${size}`,
       changed: (key) => `alterou ${key}`,
+      created: (target: string) => `criou ${target}`,
+      invited: (target: string) => `criou ${target} e enviou um convite`,
     },
     account: {
       data: 'Conta',
@@ -674,6 +677,19 @@ export const messages: Messages = {
           other: 'Estas contas têm # quadros. O que lhes acontece?',
         }),
       deleteButton: (count: number) => `Eliminar ${count} contas`,
+    },
+    create: {
+      button: 'Adicionar conta…',
+      title: 'Adicionar uma conta',
+      explained:
+        'Funciona também com o registo fechado. A pessoa escolhe uma palavra-passe através de um link válido durante 7 dias: enviado por e-mail se esta instância puder enviar e-mails, caso contrário mostrado aqui para o passares.',
+      language: 'Idioma do convite',
+      submit: 'Criar conta',
+      emailed: (name: string, email: string) =>
+        `${name} recebe um e-mail em ${email} com um link para escolher uma palavra-passe.`,
+      passOn: (name: string, until: string) =>
+        `Passa este link a ${name}. Funciona uma vez, até ${until}, e não volta a ser mostrado.`,
+      link: 'Link para escolher uma palavra-passe',
     },
   },
   trash: {

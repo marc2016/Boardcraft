@@ -99,6 +99,7 @@ export const messages: Messages = {
       'Z kluczem dostępu logujesz się odciskiem palca, twarzą lub kodem PIN urządzenia zamiast hasłem. Możesz to też zrobić później w ustawieniach.',
     setUpPasskey: 'Skonfiguruj klucz dostępu',
     notNow: 'Nie teraz',
+    chooseFirstPassword: 'Ustaw swoje hasło',
   },
   passkeyName: {
     iPhone: 'iPhone lub iPad',
@@ -647,6 +648,9 @@ export const messages: Messages = {
         on ? 'włączył(a) asystentów' : 'wyłączył(a) asystentów',
       noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
       changed: (key) => `zmienił(a): ${key}`,
+      created: (target: string) => `utworzył(a) ${target}`,
+      invited: (target: string) =>
+        `utworzył(a) ${target} i wysłał(a) zaproszenie`,
     },
     account: {
       data: 'Konto',
@@ -697,6 +701,19 @@ export const messages: Messages = {
           other: 'Te konta mają # tablic. Co z nimi zrobić?',
         }),
       deleteButton: (count: number) => `Usuń konta (${count})`,
+    },
+    create: {
+      button: 'Dodaj konto…',
+      title: 'Dodaj konto',
+      explained:
+        'Działa także przy zamkniętej rejestracji. Osoba ustawia hasło przez link ważny 7 dni: wysłany e-mailem, jeśli ta instancja może wysyłać e-maile, w przeciwnym razie pokazany tutaj, abyś go przekazał(a).',
+      language: 'Język zaproszenia',
+      submit: 'Utwórz konto',
+      emailed: (name: string, email: string) =>
+        `${name} dostanie e-mail na ${email} z linkiem do ustawienia hasła.`,
+      passOn: (name: string, until: string) =>
+        `Przekaż ten link osobie ${name}. Działa raz, do ${until}, i nie zostanie pokazany ponownie.`,
+      link: 'Link do ustawienia hasła',
     },
   },
   trash: {
