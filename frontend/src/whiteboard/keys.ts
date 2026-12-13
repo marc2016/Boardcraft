@@ -22,12 +22,14 @@ import {
 import { groupSelection, ungroupSelection } from './groups'
 import type { TreeKey } from './mindmap'
 import { isEditable } from './model'
+import { tearOffBeside } from './pads'
 import type { BoardStore, Tool } from './store'
 
 export const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
   h: 'hand',
   n: 'note',
+  b: 'pad',
   s: 'shape',
   t: 'text',
   p: 'pen',
@@ -222,6 +224,10 @@ export function useBoardKeys(store: BoardStore) {
             event.preventDefault()
             store.select([element.id])
             store.startEditing(element.id)
+          } else if (element?.type === 'pad' && store.canEdit) {
+            event.preventDefault()
+            store.select([element.id])
+            tearOffBeside(store)
           } else if (element?.type === 'timer' && store.canEdit) {
             event.preventDefault()
             store.select([element.id])

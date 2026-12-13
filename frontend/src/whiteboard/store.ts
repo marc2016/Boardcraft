@@ -70,6 +70,7 @@ export type Tool =
   | 'select'
   | 'hand'
   | 'note'
+  | 'pad'
   | 'shape'
   | 'text'
   | 'pen'

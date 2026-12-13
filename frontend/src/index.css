@@ -648,3 +648,12 @@
 [data-board-canvas][data-videos='off'] [data-slot='video-play'] {
   display: none;
 }
+
+/* For editors with the select tool, the sheet of a note pad is torn off and its glued strip moves it. */
+[data-board-canvas][data-can-edit][data-tool='select'] [data-type='pad'] {
+  cursor: grab;
+
+  & [data-pad-strip] {
+    cursor: move;
+  }
+}

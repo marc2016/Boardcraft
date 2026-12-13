@@ -101,7 +101,7 @@ export function gridPlacement(store: BoardStore): PlaceSnap | undefined {
     snapPoint(corner, [], { grid: true, elements: false, tolerance: 0 }).point
 }
 
-function cornerAt(corner: Point, snap: PlaceSnap | undefined): Point {
+export function cornerAt(corner: Point, snap: PlaceSnap | undefined): Point {
   const rounded = { x: Math.round(corner.x), y: Math.round(corner.y) }
   return snap === undefined ? rounded : snap(rounded)
 }
