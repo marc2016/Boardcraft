@@ -125,6 +125,7 @@ const NAMES = {
   inbox: 'inbox',
   pad: 'pad',
   table: 'table',
+  room: 'room',
 } as const satisfies Record<ElementType, string>
 
 export type ShownKind = (typeof NAMES)[ElementType]

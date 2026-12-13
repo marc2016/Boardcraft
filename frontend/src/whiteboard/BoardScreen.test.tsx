@@ -146,6 +146,7 @@ describe('the board screen', () => {
       'Note pad',
       'Table',
       'Mind map',
+      'Room',
       'Image',
       'Video',
       'Two rows',
@@ -1169,6 +1170,7 @@ describe('the menu of the board', () => {
     ).toEqual([
       'Rename',
       'Timer',
+      'Breakout rooms',
       'Export as image',
       'Export as PDF…',
       'Export as Boardcraft file',

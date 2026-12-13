@@ -18,6 +18,7 @@ import type { Role } from '@/lib/api'
 
 import type { Point } from './geometry'
 import type { InboxDuration } from './inbox'
+import type { Breakout, BreakoutCommand } from './breakout'
 import { COMMENT_REFUSALS, type BoardComment } from './comments'
 import {
   CHAT_REFUSALS,
@@ -131,6 +132,8 @@ type ServerMessage =
       elementVideos?: { element: string; playback: Playback | null }[]
       /** The open note inboxes; missing from a server before inboxes. */
       inboxes?: WireInbox[]
+      /** The board's breakout; missing from a server before breakout rooms. */
+      breakout?: Breakout | null
     }
   | {
       type: 'elementVideo'
@@ -189,6 +192,13 @@ type ServerMessage =
   | { type: 'board'; name: string; background: Background }
   | { type: 'role'; role: Role }
   | { type: 'refused'; seq?: number; code: string }
+  | {
+      type: 'breakout'
+      by?: string
+      seq?: number
+      breakout: Breakout | null
+      back?: SharedView
+    }
   | { type: 'pong'; now?: number }
 
 interface OutboxEntry {
@@ -239,6 +249,11 @@ export interface VideoCommand {
 const TIMER_REFUSALS: Record<string, string> = translated(
   (texts) => texts.board.announce.timerRefusals,
 )
+
+const BREAKOUT_REFUSALS: Record<string, string> = translated((texts) => ({
+  breakout_running: texts.board.breakout.refused.breakout_running,
+  breakout_empty: texts.board.breakout.refused.breakout_empty,
+}))
 
 /** Closing codes with which the server says why. */
 const GONE = 4404
@@ -313,6 +328,8 @@ export class BoardSync implements ChangeListener {
   private settledListeners = new Set<() => void>()
   /** The numbers of timer commands on their way: their refusal is no reason to reconnect. */
   private timerCommands = new Set<number>()
+  /** Breakout commands on their way: their refusal is told, not a reason to reconnect. */
+  private breakoutCommands = new Set<number>()
   /** Video commands that were sent and not answered yet. */
   private videoCommands = new Set<number>()
   /** The seqs of inbox commands on their way, to tell their refusal from that of a change. */
@@ -379,6 +396,22 @@ export class BoardSync implements ChangeListener {
    * Sends a command for the board's timer. It is not kept for later: a pause
    * played after a lost connection would be wrong, so it is dropped with a word.
    */
+  /**
+   * Sends a command of the breakout (#270). Like a timer command it is not kept
+   * for later, and is dropped with a word while not connected.
+   */
+  breakout(command: BreakoutCommand) {
+    if (!this.ready || this.socket === null) {
+      this.store.setTimerNotice(
+        currentMessages().board.breakout.refused.offline,
+      )
+      return
+    }
+    const seq = ++this.seq
+    this.breakoutCommands.add(seq)
+    this.socket.send(JSON.stringify({ type: 'breakout', seq, ...command }))
+  }
+
   timer(command: TimerCommand) {
     if (!this.ready || this.socket === null) {
       this.store.setTimerNotice(currentMessages().board.announce.timerOffline)
@@ -893,6 +926,7 @@ export class BoardSync implements ChangeListener {
     const wasReady = this.ready
     this.ready = false
     this.timerCommands.clear()
+    this.breakoutCommands.clear()
     this.inboxCommands.clear()
     this.commentCommands.clear()
     this.chatCommands.clear()
@@ -1014,6 +1048,7 @@ export class BoardSync implements ChangeListener {
         if (message.timer !== undefined) {
           store.setTimer(message.timer)
         }
+        store.setBreakout(message.breakout ?? null)
         store.setElementTimers(message.elementTimers ?? [])
         store.setElementVideos(message.elementVideos ?? [])
         store.setInboxes(
@@ -1164,6 +1199,16 @@ export class BoardSync implements ChangeListener {
       case 'refused': {
         if (
           message.seq !== undefined &&
+          this.breakoutCommands.delete(message.seq)
+        ) {
+          store.setTimerNotice(
+            BREAKOUT_REFUSALS[message.code] ??
+              currentMessages().board.breakout.refused.failed,
+          )
+          break
+        }
+        if (
+          message.seq !== undefined &&
           this.timerCommands.delete(message.seq)
         ) {
           // Not a change of the board: what is current comes with the next message.
@@ -1293,6 +1338,14 @@ export class BoardSync implements ChangeListener {
         if (message.now !== undefined) {
           store.clock.heard(message.now, sentAt)
         }
+        break
+      }
+      case 'breakout': {
+        const mine = message.by !== undefined && message.by === store.me?.id
+        if (message.seq !== undefined && mine) {
+          this.breakoutCommands.delete(message.seq)
+        }
+        store.setBreakout(message.breakout, { back: message.back, byMe: mine })
         break
       }
       case 'timer':

@@ -49,6 +49,7 @@ import {
   type NoteElement,
   type InboxElement,
   type ParkingElement,
+  type RoomElement,
   type PadElement,
   type TableElement,
   type ShapeColor,
@@ -67,7 +68,14 @@ import {
   parkingAccent,
   signBox,
 } from './parking'
+import {
+  ROOM_NAME_SIZE,
+  ROOM_RADIUS,
+  roomName,
+  roomNameBox,
+} from './roomLayout'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
+import { overWhite, rgbOf } from './contrast'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
 import {
   COLUMN_WIDTH,
@@ -756,6 +764,12 @@ export const ElementView = memo(function ElementView({
           <ParkingBody element={element} hideText={hideText} />
         </g>
       )
+    case 'room':
+      return (
+        <g data-element={elementId} data-type="room">
+          <RoomBody element={element} hideText={hideText} />
+        </g>
+      )
     case 'table':
       return (
         <g data-element={elementId} data-type="table">
@@ -1209,6 +1223,55 @@ function ParkingBody({
           style={{ whiteSpace: 'pre' }}
         >
           {label}
+        </text>
+      )}
+    </>
+  )
+}
+
+/** A room: a pale frame in its colour with its name at the top. It lies below everything. */
+function RoomBody({
+  element,
+  hideText,
+}: {
+  element: RoomElement
+  hideText: boolean
+}) {
+  const { x, y, w, h, color } = element.data
+  const at = roomNameBox(element)
+  const tint = overWhite(rgbOf(SHAPE_COLORS[color].fill), 0.1)
+  const edge =
+    color === 'white' ? SHAPE_COLORS.white.stroke : ICON_COLORS[color]
+  return (
+    <>
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={ROOM_RADIUS}
+        fill={`rgb(${tint.map(Math.round).join(' ')})`}
+        stroke={edge}
+        strokeOpacity={0.55}
+        strokeWidth={2}
+      />
+      <clipPath id={`room-name-${element.id}`}>
+        <rect x={at.x} y={at.y - 4} width={at.w} height={at.h + 8} />
+      </clipPath>
+      {!hideText && (
+        <text
+          data-slot="room-name"
+          clipPath={`url(#room-name-${element.id})`}
+          x={at.x}
+          y={at.y + at.h / 2}
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={ROOM_NAME_SIZE}
+          fontWeight={600}
+          fill={element.data.label.trim() === '' ? '#6b7280' : TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {roomName(element)}
         </text>
       )}
     </>

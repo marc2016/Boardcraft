@@ -63,12 +63,15 @@ import {
   MARKER_RADIUS,
 } from './docking'
 import { ElementView, NoteInk } from './ElementView'
+import { placeRoom } from './rooms'
 import { ERASER_RADIUS, erase, sweptBox } from './eraser'
 import {
   drawGroups,
   isInk,
   noteOf,
   setCarrying,
+  carriedByRoom,
+  moveCarried,
   settled,
   settleStrokes,
   strokeIds,
@@ -232,6 +235,8 @@ type Gesture =
       collapse: readonly string[] | null
       /** Pressed on the sheet of a pad: a drag tears off a new note and moves that, not the pad. */
       tear?: PadElement
+      /** What the moved rooms carry, as it was when the drag began: it moves with them. */
+      carried?: BoardElement[]
     }
   | {
       kind: 'resize'
@@ -1625,6 +1630,7 @@ export function Canvas() {
         case 'inbox':
         case 'timer':
         case 'todo':
+        case 'room':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -1763,6 +1769,13 @@ export function Canvas() {
               store.scene,
             )
           }
+          // What lies in a moved room goes with it; found once, so that a room dragged over others takes nothing on the way.
+          current.carried = current.originals.flatMap((element) =>
+            element.type === 'room'
+              ? carriedByRoom(element, store.everything(), store.scene)
+              : [],
+          )
+          const moving = [...current.originals, ...current.carried]
           // A branch of a mind map goes where it is dropped; only a centre snaps.
           const branchMoves = current.originals.some(
             (element) =>
@@ -1776,7 +1789,7 @@ export function Canvas() {
                 ),
               )
           current.targets = targetsApartFrom(
-            withInk(current.originals, store.all(), store.scene).map(
+            withInk(moving, store.all(), store.scene).map(
               (element) => element.id,
             ),
           )
@@ -1812,7 +1825,16 @@ export function Canvas() {
           setGuides(snapped.guides)
         }
         for (const original of current.originals) {
-          setCarrying(store, moved(original, round(dx), round(dy)))
+          const next = moved(original, round(dx), round(dy))
+          // A room's contents move on their own below, from where they were.
+          if (next.type === 'room') {
+            store.set(next)
+          } else {
+            setCarrying(store, next)
+          }
+        }
+        for (const original of current.carried ?? []) {
+          moveCarried(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
         setCellDrop(
@@ -2240,6 +2262,8 @@ export function Canvas() {
             placeTable(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
+          } else if (store.tool === 'room') {
+            placeRoom(store, point, snap)
           } else if (store.tool === 'mindmap') {
             placeCentre(store, point)
           } else if (store.tool === 'text') {

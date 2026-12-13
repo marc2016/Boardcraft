@@ -26,6 +26,8 @@ import { endSound } from '@/timer/endSound'
 import { FREE_ROOM, panIntoView, showEverything } from './actions'
 import { BoardContext, useBoard, type OpenBoard } from './BoardContext'
 import { BoardIsland, type BoardCommand } from './BoardIsland'
+import { BreakoutBar } from './BreakoutBar'
+import { BreakoutDialog } from './BreakoutDialog'
 import { BoardAnnouncer, BoardContent } from './BoardWords'
 import { Canvas } from './Canvas'
 import { FollowFrame } from './FollowFrame'
@@ -234,7 +236,7 @@ export function BoardScreen({
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer' | 'video' | 'export-pdf'
+  kind: 'rename' | 'settings' | 'timer' | 'breakout' | 'video' | 'export-pdf'
   opener: HTMLElement | null
 }
 
@@ -560,11 +562,20 @@ function Screen({
   // history island or the toolbar takes the first row; an error message lies below both.
   const timerShown = store.timer !== null
   const timerRow = historyAtTheTop && cramped ? 1 : edge === 'top' ? 1 : 0
-  const errorRow = timerShown
-    ? timerRow + 1
-    : historyAtTheTop || edge === 'top'
-      ? 1
-      : 0
+  // The breakout bar lies below the timer; panels and an error message below both.
+  const breakoutShown = store.breakout?.state === 'running'
+  const panelRow = Math.min(
+    timerRow + (timerShown ? 1 : 0) + (breakoutShown ? 1 : 0),
+    ROWS.length - 1,
+  )
+  const errorRow = Math.min(
+    timerShown || breakoutShown
+      ? panelRow
+      : historyAtTheTop || edge === 'top'
+        ? 1
+        : 0,
+    ROWS.length - 1,
+  )
   const message = failure ?? store.timerNotice
 
   async function setBackground(background: Background) {
@@ -625,12 +636,12 @@ function Screen({
       <FollowFrame />
       <LiveReactions />
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
-      <CommentsPanel
+      <BreakoutBar
         className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+        onManage={(opener) => setDialog({ kind: 'breakout', opener })}
       />
-      <ChatPanel
-        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
-      />
+      <CommentsPanel className={cn('right-3', ROWS[panelRow])} />
+      <ChatPanel className={cn('right-3', ROWS[panelRow])} />
       <Toolbar
         edge={edge}
         fixed={cramped}
@@ -688,6 +699,12 @@ function Screen({
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
+        />
+      )}
+      {dialog?.kind === 'breakout' && (
+        <BreakoutDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
         />
       )}
       {dialog?.kind === 'export-pdf' && (

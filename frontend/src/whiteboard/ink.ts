@@ -21,7 +21,9 @@ import {
   type BoardElement,
   type NoteElement,
   type PenElement,
+  type RoomElement,
 } from './model'
+import { contentsOf, liesInAny, roomsAmong } from './roomContents'
 import type { BoardStore } from './store'
 import { isInTable, notesOf } from './tableLayout'
 
@@ -297,15 +299,41 @@ export function withoutCarried(
   scene: Scene,
 ): BoardElement[] {
   const ids = new Set(elements.map((element) => element.id))
+  // What lies in a room among them goes with the room.
+  const rooms = roomsAmong(elements)
   return elements.filter((element) => {
     const note = noteOf(element, scene)
     return (
       (note === undefined ||
         (!ids.has(note.id) && !inTableOf(note, ids, scene))) &&
       !hangsFrom(element, ids, scene) &&
-      !inTableOf(element, ids, scene)
+      !inTableOf(element, ids, scene) &&
+      (rooms.length === 0 || !liesInAny(element, rooms, scene))
     )
   })
+}
+
+/**
+ * What a room carries when it moves: what lies in it, without what that in
+ * turn carries (the ink of its notes, the notes of its tables, the branches of
+ * its maps), which goes along with it.
+ */
+export function carriedByRoom(
+  room: RoomElement,
+  all: readonly BoardElement[],
+  scene: Scene,
+): BoardElement[] {
+  return withoutCarried(contentsOf(room, all, scene), scene)
+}
+
+/** Moves an element that a room carries along by as much as the room moved. Locked ones too. Inside a step. */
+export function moveCarried(store: BoardStore, next: BoardElement) {
+  const now = store.get(next.id)
+  if (now !== undefined && isLocked(now)) {
+    store.set(next, { layout: true })
+    return
+  }
+  setCarrying(store, next)
 }
 
 function middleOf(element: BoardElement): Point {
@@ -321,6 +349,18 @@ function middleOf(element: BoardElement): Point {
  */
 export function setCarrying(store: BoardStore, next: BoardElement) {
   const before = store.get(next.id)
+  if (before?.type === 'room' && next.type === 'room') {
+    const dx = next.data.x - before.data.x
+    const dy = next.data.y - before.data.y
+    const carried = carriedByRoom(before, store.everything(), store.scene)
+    store.set(next)
+    if (dx !== 0 || dy !== 0) {
+      for (const element of carried) {
+        moveCarried(store, moved(element, dx, dy))
+      }
+    }
+    return
+  }
   if (before?.type === 'topic' && next.type === 'topic') {
     const dx = next.data.x - before.data.x
     const dy = next.data.y - before.data.y

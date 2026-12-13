@@ -43,6 +43,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   k: 'todo',
   q: 'inbox',
   g: 'table',
+  r: 'room',
 }
 
 /** The side of an element each arrow key points to. */

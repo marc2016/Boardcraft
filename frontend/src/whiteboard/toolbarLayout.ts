@@ -7,6 +7,7 @@ import {
   mdiFormatListChecks,
   mdiFormatText,
   mdiGraphOutline,
+  mdiDoorOpen,
   mdiHandBackRightOutline,
   mdiImageOutline,
   mdiNoteMultipleOutline,
@@ -72,6 +73,7 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = (
     },
     { item: 'table', shortcut: 'G', icon: mdiTableLarge },
     { item: 'mindmap', shortcut: 'M', icon: mdiGraphOutline },
+    { item: 'room', shortcut: 'R', icon: mdiDoorOpen },
     { item: 'image', icon: mdiImageOutline },
     { item: 'video', icon: mdiFilmstrip },
   ] satisfies Omit<ToolbarEntry, 'name'>[]

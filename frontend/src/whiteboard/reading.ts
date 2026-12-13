@@ -18,6 +18,7 @@ import {
   type LineElement,
   type TopicData,
 } from './model'
+import { roomName } from './roomLayout'
 import { tableName } from './tables'
 import { progressOf, progressText } from './todo'
 
@@ -176,6 +177,8 @@ function name(element: BoardElement, longest: number): string {
       return words.pad(COLOR_NAMES[element.data.color])
     case 'table':
       return tableName(element)
+    case 'room':
+      return words.room(COLOR_NAMES[element.data.color], roomName(element))
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(
