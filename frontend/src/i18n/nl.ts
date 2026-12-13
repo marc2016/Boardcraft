@@ -653,6 +653,28 @@ export const messages: Messages = {
         registration: 'Registratie',
       },
     },
+    bulk: {
+      toolbar: 'Geselecteerde accounts',
+      select: (name: string) => `${name} selecteren`,
+      selectPage: 'Alles op deze pagina selecteren',
+      selected: (count: number) =>
+        plural('nl', count, { one: '1 geselecteerd', other: '# geselecteerd' }),
+      disable: 'Uitschakelen',
+      enable: 'Inschakelen',
+      delete: 'Verwijderen…',
+      clear: 'Selectie opheffen',
+      failed: (failed: number, of: number) =>
+        `${failed} van ${of} konden niet worden gewijzigd:`,
+      deleteTitle: (count: number) => `${count} accounts verwijderen?`,
+      deleteExplained: (names: string) =>
+        `${names} kunnen niet meer aanmelden en worden van elk bord verwijderd. Dit kan niet ongedaan worden gemaakt.`,
+      owns: (count: number) =>
+        plural('nl', count, {
+          one: 'Deze accounts hebben 1 bord. Wat gebeurt ermee?',
+          other: 'Deze accounts hebben # borden. Wat gebeurt ermee?',
+        }),
+      deleteButton: (count: number) => `${count} accounts verwijderen`,
+    },
   },
   trash: {
     intro:

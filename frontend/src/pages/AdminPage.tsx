@@ -411,7 +411,8 @@ function AccountsSection() {
   const [page, setPage] = useState<AccountPage | null>(null)
   const { pending, error, setError, run } = useAction()
   const [resetFor, setResetFor] = useState<AccountRow | null>(null)
-  const [deleting, setDeleting] = useState<AccountRow | null>(null)
+  const [deleting, setDeleting] = useState<AccountRow[] | null>(null)
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set())
   const [editing, setEditing] = useState<AccountRow | null>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<AccountFilter>('all')
@@ -459,8 +460,71 @@ function AccountsSection() {
   function startOver<T>(set: (value: T) => void) {
     return (value: T) => {
       set(value)
-      setOffset(0)
+      goTo(0)
     }
+  }
+
+  /** Another page; what was selected is let go, so that nothing unseen is acted on. */
+  function goTo(next: number) {
+    setOffset(next)
+    setSelected(new Set())
+  }
+
+  /** The accounts on this page that can be selected: all but the own. */
+  const selectable = (shown ?? []).filter((row) => row.id !== own.id)
+  const chosen = selectable.filter((row) => selected.has(row.id))
+
+  function toggle(row: AccountRow, on: boolean) {
+    const next = new Set(selected)
+    if (on) {
+      next.add(row.id)
+    } else {
+      next.delete(row.id)
+    }
+    setSelected(next)
+  }
+
+  /**
+   * Does the same to every selected account, one after the other; what fails is
+   * named, the rest is done. The server logs each.
+   */
+  function forEachChosen(
+    rows: AccountRow[],
+    action: (row: AccountRow) => Promise<unknown>,
+  ) {
+    void run(async () => {
+      const failed: string[] = []
+      for (const row of rows) {
+        try {
+          await action(row)
+        } catch (failure) {
+          failed.push(`${row.name}: ${describeError(failure)}`)
+        }
+      }
+      setSelected(new Set())
+      await load()
+      if (failed.length > 0) {
+        setError(
+          `${t.admin.bulk.failed(failed.length, rows.length)} ${failed.join('; ')}`,
+        )
+      }
+    })
+  }
+
+  /** The checkbox that selects one account. */
+  function Choose({ row }: { row: AccountRow }) {
+    if (row.id === own.id) {
+      return null
+    }
+    return (
+      <input
+        type="checkbox"
+        aria-label={t.admin.bulk.select(row.name)}
+        checked={selected.has(row.id)}
+        onChange={(event) => toggle(row, event.target.checked)}
+        className="mt-0.5 size-4 accent-primary"
+      />
+    )
   }
 
   /** Does something to an account and shows the list as it is afterwards. */
@@ -496,7 +560,7 @@ function AccountsSection() {
             }
             onSignOut={() => change(() => signOutAccount(row.id))}
             onEdit={() => setEditing(row)}
-            onDelete={() => setDeleting(row)}
+            onDelete={() => setDeleting([row])}
           />
         )}
       </>
@@ -581,6 +645,58 @@ function AccountsSection() {
             : t.admin.accounts.countOf(page.total, page.all)}
         </p>
       )}
+      {chosen.length > 0 && (
+        <div
+          role="toolbar"
+          aria-label={t.admin.bulk.toolbar}
+          className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm"
+        >
+          <span className="mr-auto font-medium">
+            {t.admin.bulk.selected(chosen.length)}
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending || chosen.every((row) => row.disabled)}
+            onClick={() =>
+              forEachChosen(
+                chosen.filter((row) => !row.disabled),
+                (row) => setAccountDisabled(row.id, true),
+              )
+            }
+          >
+            {t.admin.bulk.disable}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={pending || chosen.every((row) => !row.disabled)}
+            onClick={() =>
+              forEachChosen(
+                chosen.filter((row) => row.disabled),
+                (row) => setAccountDisabled(row.id, false),
+              )
+            }
+          >
+            {t.admin.bulk.enable}
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={pending}
+            onClick={() => setDeleting(chosen)}
+          >
+            {t.admin.bulk.delete}
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelected(new Set())}
+          >
+            {t.admin.bulk.clear}
+          </Button>
+        </div>
+      )}
       <div ref={container}>
         {shown !== null && narrow && (
           <ul
@@ -594,6 +710,7 @@ function AccountsSection() {
                 className="rounded-lg border p-3 text-sm"
               >
                 <div className="flex flex-wrap items-center gap-x-2">
+                  <Choose row={row} />
                   <AccountLink row={row} />
                   {row.admin && <Badge>{t.admin.accounts.administrator}</Badge>}
                   {row.disabled && (
@@ -648,6 +765,30 @@ function AccountsSection() {
             <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-left text-sm">
               <thead>
                 <tr className="text-xs text-muted-foreground [&>th]:border-b [&>th]:px-2 [&>th]:py-2 [&>th]:font-medium">
+                  <th scope="col" className="w-8">
+                    {selectable.length > 0 && (
+                      <input
+                        type="checkbox"
+                        aria-label={t.admin.bulk.selectPage}
+                        checked={chosen.length === selectable.length}
+                        ref={(box) => {
+                          if (box !== null) {
+                            box.indeterminate =
+                              chosen.length > 0 &&
+                              chosen.length < selectable.length
+                          }
+                        }}
+                        onChange={(event) =>
+                          setSelected(
+                            event.target.checked
+                              ? new Set(selectable.map((row) => row.id))
+                              : new Set(),
+                          )
+                        }
+                        className="size-4 accent-primary"
+                      />
+                    )}
+                  </th>
                   <th scope="col">{t.auth.name}</th>
                   <th scope="col">{t.admin.accounts.signIn}</th>
                   <th scope="col">{t.admin.accounts.emailConfirmed}</th>
@@ -666,6 +807,9 @@ function AccountsSection() {
                     key={row.id}
                     className="[&>*]:border-b [&>*]:px-2 [&>*]:py-2.5 [&>*]:align-top last:[&>*]:border-b-0"
                   >
+                    <td>
+                      <Choose row={row} />
+                    </td>
                     <th scope="row" className="min-w-48 font-normal">
                       <span className="flex flex-wrap items-center gap-x-2">
                         <AccountLink row={row} />
@@ -722,7 +866,7 @@ function AccountsSection() {
               variant="outline"
               size="sm"
               disabled={offset === 0}
-              onClick={() => setOffset(Math.max(0, offset - ACCOUNTS_PER_PAGE))}
+              onClick={() => goTo(Math.max(0, offset - ACCOUNTS_PER_PAGE))}
             >
               {t.admin.accounts.previous}
             </Button>
@@ -730,7 +874,7 @@ function AccountsSection() {
               variant="outline"
               size="sm"
               disabled={offset + ACCOUNTS_PER_PAGE >= page.total}
-              onClick={() => setOffset(offset + ACCOUNTS_PER_PAGE)}
+              onClick={() => goTo(offset + ACCOUNTS_PER_PAGE)}
             >
               {t.admin.accounts.next}
             </Button>
@@ -747,7 +891,7 @@ function AccountsSection() {
       )}
       {deleting && (
         <DeleteAccountDialog
-          account={deleting}
+          accounts={deleting}
           onDeleted={load}
           onClose={() => setDeleting(null)}
         />
@@ -824,24 +968,47 @@ function AccountActions({
  * asks what becomes of them; taking them over is chosen, because it loses nothing.
  */
 function DeleteAccountDialog({
-  account,
+  accounts,
   onDeleted,
   onClose,
 }: {
-  account: AccountRow
+  /** One account, or several selected together. */
+  accounts: AccountRow[]
   onDeleted: () => Promise<void>
   onClose: () => void
 }) {
-  const { pending, error, run } = useAction()
+  const { pending, error, setError, run } = useAction()
   const t = useT()
   const [boards, setBoards] = useState<OwnedBoardsChoice>('transfer')
   const name = useId()
-  const owns = account.ownedBoards > 0
+  const owned = accounts.reduce((sum, account) => sum + account.ownedBoards, 0)
+  const owns = owned > 0
+  const [only] = accounts
+  const several = accounts.length > 1
 
   function confirm() {
     void run(async () => {
-      await deleteAccount(account.id, owns ? boards : undefined)
+      const failed: string[] = []
+      for (const account of accounts) {
+        try {
+          await deleteAccount(
+            account.id,
+            account.ownedBoards > 0 ? boards : undefined,
+          )
+        } catch (failure) {
+          if (!several) {
+            throw failure
+          }
+          failed.push(`${account.name}: ${describeError(failure)}`)
+        }
+      }
       await onDeleted()
+      if (failed.length > 0) {
+        setError(
+          `${t.admin.bulk.failed(failed.length, accounts.length)} ${failed.join('; ')}`,
+        )
+        return
+      }
       onClose()
     })
   }
@@ -849,14 +1016,22 @@ function DeleteAccountDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <DialogTitle>{t.admin.delete.title(account.name)}</DialogTitle>
+        <DialogTitle>
+          {several
+            ? t.admin.bulk.deleteTitle(accounts.length)
+            : t.admin.delete.title(only.name)}
+        </DialogTitle>
         <DialogDescription>
-          {t.admin.delete.explained(account.name, account.email)}
+          {several
+            ? t.admin.bulk.deleteExplained(
+                accounts.map((account) => account.name).join(', '),
+              )
+            : t.admin.delete.explained(only.name, only.email)}
         </DialogDescription>
         {owns && (
           <fieldset className="grid gap-3">
             <legend className="mb-3 text-sm font-medium">
-              {t.admin.delete.owns(account.ownedBoards)}
+              {several ? t.admin.bulk.owns(owned) : t.admin.delete.owns(owned)}
             </legend>
             <BoardsChoice
               name={name}
@@ -882,7 +1057,9 @@ function DeleteAccountDialog({
             <Button variant="ghost">{t.common.cancel}</Button>
           </DialogClose>
           <Button variant="destructive" disabled={pending} onClick={confirm}>
-            {t.settings.deleteAccount.title}
+            {several
+              ? t.admin.bulk.deleteButton(accounts.length)
+              : t.settings.deleteAccount.title}
           </Button>
         </div>
       </DialogContent>

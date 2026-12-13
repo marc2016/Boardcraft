@@ -669,6 +669,35 @@ export const messages: Messages = {
         registration: 'Rejestracja',
       },
     },
+    bulk: {
+      toolbar: 'Wybrane konta',
+      select: (name: string) => `Wybierz ${name}`,
+      selectPage: 'Zaznacz wszystkie na tej stronie',
+      selected: (count: number) =>
+        plural('pl', count, {
+          one: '1 wybrane',
+          few: '# wybrane',
+          many: '# wybranych',
+          other: '# wybranych',
+        }),
+      disable: 'Wyłącz',
+      enable: 'Włącz',
+      delete: 'Usuń…',
+      clear: 'Wyczyść wybór',
+      failed: (failed: number, of: number) =>
+        `Nie udało się zmienić ${failed} z ${of}:`,
+      deleteTitle: (count: number) => `Usunąć konta (${count})?`,
+      deleteExplained: (names: string) =>
+        `${names} nie mogą się już logować i zostają usunięci ze wszystkich tablic. Tego nie można cofnąć.`,
+      owns: (count: number) =>
+        plural('pl', count, {
+          one: 'Te konta mają 1 tablicę. Co z nią zrobić?',
+          few: 'Te konta mają # tablice. Co z nimi zrobić?',
+          many: 'Te konta mają # tablic. Co z nimi zrobić?',
+          other: 'Te konta mają # tablic. Co z nimi zrobić?',
+        }),
+      deleteButton: (count: number) => `Usuń konta (${count})`,
+    },
   },
   trash: {
     intro: 'Usunięte tablice zostają tu 30 dni, a potem są usuwane na zawsze.',
