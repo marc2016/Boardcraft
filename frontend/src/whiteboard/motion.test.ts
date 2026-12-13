@@ -105,6 +105,21 @@ describe('gliding', () => {
     expect(x(shown('a'))).toBeGreaterThan(drawn)
   })
 
+  it('moves on only a short step when a frame comes late, as on a slow device', () => {
+    remote(note('a', { x: 100 }))
+    // Drawing the change holds up the page for longer than a glide.
+    clock += GLIDE_MS * 2
+    advance(16)
+    const first = x(shown('a'))
+    expect(first).toBeGreaterThan(0)
+    expect(first).toBeLessThan(60)
+    advance(16)
+    expect(x(shown('a'))).toBeGreaterThan(first)
+    expect(x(shown('a'))).toBeLessThan(100)
+    advance(GLIDE_MS)
+    expect(shown('a')).toBe(store.get('a'))
+  })
+
   it('glides after undo and redo', () => {
     store.run(() => store.set(note('a', { x: 100 })))
     store.undo()

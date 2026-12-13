@@ -281,8 +281,7 @@
     background-color 150ms ease,
     color 150ms ease,
     border-color 150ms ease,
-    box-shadow 150ms ease,
-    filter 150ms ease;
+    box-shadow 150ms ease;
 
   & svg {
     transition: transform 280ms var(--ease-spring);
@@ -298,7 +297,11 @@
     }
   }
 
-  /* Darker while pressed, so the state shows even where nothing may move. */
+  /*
+   * Darker while pressed, so the state shows even where nothing may move. The
+   * filter is not transitioned: a filter that changes over time on a button
+   * inside a surface with a backdrop filter crashes WebKit's web process (#239).
+   */
   &:active:not(:disabled, [aria-disabled='true']) {
     transform: scale(var(--press-scale, 0.94));
     filter: brightness(0.92);
@@ -314,8 +317,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    transition-property:
-      background-color, color, border-color, box-shadow, filter;
+    transition-property: background-color, color, border-color, box-shadow;
     transform: none !important;
     animation: none !important;
 
