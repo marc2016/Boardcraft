@@ -48,6 +48,9 @@ Boardcraft in eight languages.
 - The toolbar shows the tools each person chooses, folds into two rows or columns,
   and can be placed anywhere on the screen.
 - A board can have several owners with equal rights.
+- Breakout rooms for workshops: owners and editors split everybody into named
+  rooms on the board, by hand or shuffled, with an optional time on the board
+  timer, and bring them back together.
 - Export a board as PDF, or as a Boardcraft file that can be imported again.
 - The time machine keeps the history of a board and plays it back.
 - Picking several elements in Safari no longer marks the text of the whole page.
