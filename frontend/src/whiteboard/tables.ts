@@ -6,6 +6,8 @@
  * Here: placing tables, sorting notes in and out, and changing columns and rows.
  */
 
+import { currentMessages } from '@/i18n'
+
 import { cornerAt, type PlaceSnap } from './actions'
 import { frameOf, type Point } from './geometry'
 import { groupOf } from './groups'
@@ -35,11 +37,11 @@ import {
 } from './tableLayout'
 
 export function columnName(index: number): string {
-  return `Column ${index + 1}`
+  return currentMessages().board.table.column(index + 1)
 }
 
 export function rowName(index: number): string {
-  return `Row ${index + 1}`
+  return currentMessages().board.table.row(index + 1)
 }
 
 /** A new table: two columns and no rows, its top left at the corner. */
@@ -80,12 +82,10 @@ export function placeTable(store: BoardStore, at: Point, snap?: PlaceSnap) {
 /** "Table with 2 columns: To do, Done", for screen readers. */
 export function tableName(table: TableElement): string {
   const { columns, rows } = table.data
+  const texts = currentMessages().board.table
   const names = (parts: TablePart[]) =>
-    parts.map((part) => part.name || 'unnamed').join(', ')
-  const columnText = `${columns.length} ${columns.length === 1 ? 'column' : 'columns'}: ${names(columns)}`
-  return rows.length === 0
-    ? `Table with ${columnText}`
-    : `Table with ${columnText}; ${rows.length} ${rows.length === 1 ? 'row' : 'rows'}: ${names(rows)}`
+    parts.map((part) => part.name || texts.unnamed).join(', ')
+  return texts.name(columns.length, names(columns), rows.length, names(rows))
 }
 
 function withCell(note: NoteElement, cell: NoteCell | undefined): NoteElement {
@@ -241,7 +241,10 @@ export function settleTables(
   if (target !== undefined) {
     sortInto(store, target.table, target.cell, target.slot, target.notes)
     store.announce(
-      `Sorted ${target.notes.length === 1 ? 'a note' : `${target.notes.length} notes`} into ${partNames(target.table, target.cell)}`,
+      currentMessages().board.table.sorted(
+        target.notes.length,
+        partNames(target.table, target.cell),
+      ),
     )
   }
   const sorted = new Set(target?.notes.map((note) => note.id) ?? [])
@@ -282,8 +285,8 @@ function partNames(table: TableElement, cell: CellKey): string {
   const column = table.data.columns.find((each) => each.id === cell.column)
   const row = table.data.rows.find((each) => each.id === cell.row)
   return [
-    column?.name || 'a column',
-    ...(row ? [row.name || 'a row'] : []),
+    column?.name || currentMessages().board.table.aColumn,
+    ...(row ? [row.name || currentMessages().board.table.aRow] : []),
   ].join(', ')
 }
 
@@ -319,7 +322,9 @@ export function addColumn(store: BoardStore, id: string) {
     { id: newId(), name: columnName(table.data.columns.length) },
   ]
   store.run(() => store.set({ ...table, data: { ...table.data, columns } }))
-  store.announce(`Added ${columns[columns.length - 1].name}`)
+  store.announce(
+    currentMessages().board.table.added(columns[columns.length - 1].name),
+  )
 }
 
 /**
@@ -346,7 +351,7 @@ export function addRow(store: BoardStore, id: string) {
       data: { ...table.data, rows: [...table.data.rows, row] },
     })
   })
-  store.announce(`Added ${row.name}`)
+  store.announce(currentMessages().board.table.added(row.name))
 }
 
 /**
@@ -376,7 +381,11 @@ export function removeColumn(store: BoardStore, id: string, column: string) {
       },
     })
   })
-  store.announce(`Removed ${part.name || 'the column'}`)
+  store.announce(
+    currentMessages().board.table.removed(
+      part.name || currentMessages().board.table.theColumn,
+    ),
+  )
 }
 
 /**
@@ -415,7 +424,11 @@ export function removeRow(store: BoardStore, id: string, row: string) {
       },
     })
   })
-  store.announce(`Removed ${part.name || 'the row'}`)
+  store.announce(
+    currentMessages().board.table.removed(
+      part.name || currentMessages().board.table.theRow,
+    ),
+  )
 }
 
 /** Renames a column or a row: one line, at most the longest name. One step. */

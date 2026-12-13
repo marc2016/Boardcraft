@@ -1,6 +1,8 @@
 import { mdiTimerOutline } from '@mdi/js'
 import { useContext } from 'react'
 
+import { currentMessages } from '@/i18n'
+
 import type { Rgb } from './contrast'
 import { TEXT_COLOR, shapeBackground, type TimerElement } from './model'
 import { FONT_FAMILY } from './text'
@@ -41,7 +43,11 @@ export function TimerBody({ element }: { element: TimerElement }) {
   const accent = timerAccent(element)
   const ended = reading.status === 'ended'
   const paused = reading.status === 'paused'
-  const status = ended ? "Time's up" : paused ? 'Paused' : null
+  const status = ended
+    ? currentMessages().board.announce.timesUp('')
+    : paused
+      ? currentMessages().board.timerUi.paused
+      : null
   const chipSize = layout.labelSize * 0.72
   const chipHeight = chipSize * 1.6
   const chipWidth =

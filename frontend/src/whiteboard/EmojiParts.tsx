@@ -1,5 +1,6 @@
 /** The parts of the emoji tab that are drawn: an emoji, the skin-tone row and the credit. */
 
+import { useT } from '@/i18n/LanguageContext'
 import { cn } from '@/lib/utils'
 
 import { EMOJI_CREDIT, emojiUrl } from './emoji'
@@ -35,10 +36,11 @@ export function SkinTones({
   value: SkinTone
   onChange: (tone: SkinTone) => void
 }) {
+  const t = useT()
   return (
     <div
       role="radiogroup"
-      aria-label="Skin tone"
+      aria-label={t.board.picker.skinTone}
       className="flex justify-between gap-0.5"
     >
       {SKIN_TONES.map((tone) => (

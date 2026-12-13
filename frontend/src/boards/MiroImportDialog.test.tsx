@@ -75,6 +75,9 @@ describe('importing a board from Miro', () => {
       await screen.findByText('Reading the board… 50 of 120 items'),
     ).toBeInTheDocument()
 
+    const pagesBefore = server.calls.filter(
+      (call) => call.method === 'GET' && call.path.startsWith('/api/boards?'),
+    ).length
     answer = job({
       state: 'DONE',
       phase: 'SAVING',
@@ -93,9 +96,11 @@ describe('importing a board from Miro', () => {
     expect(screen.getByText('mind map topics: 3')).toBeInTheDocument()
     expect(screen.getByText('other items: 1')).toBeInTheDocument()
     // The overview is loaded again, with the new board in it.
-    await waitFor(() =>
-      expect(server.requests('GET', '/api/boards').length).toBeGreaterThan(1),
-    )
+    const pages = () =>
+      server.calls.filter(
+        (call) => call.method === 'GET' && call.path.startsWith('/api/boards?'),
+      ).length
+    await waitFor(() => expect(pages()).toBeGreaterThan(pagesBefore))
 
     await userEvent.click(
       screen.getByRole('button', { name: 'Open the board' }),

@@ -12,6 +12,7 @@
  * Loaded on its own, the first time the tool is chosen.
  */
 
+import { useT } from '@/i18n/LanguageContext'
 import {
   useEffect,
   useId,
@@ -169,6 +170,7 @@ export function PickerFrame({
   /** Called after the source chose a key, by click or Enter. */
   onChosen?: (key: string) => void
 }) {
+  const t = useT()
   const source =
     sources.find((candidate) => candidate.tab === tab) ?? sources[0]
   const [query, setQuery] = useState(initialQuery)
@@ -315,7 +317,7 @@ export function PickerFrame({
         <div
           ref={tabs}
           role="tablist"
-          aria-label="Kind"
+          aria-label={t.board.picker.kind}
           className="grid grid-cols-2 gap-1 rounded-md bg-muted p-0.5"
           onKeyDown={onTabKey}
         >
@@ -367,7 +369,7 @@ export function PickerFrame({
         className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm outline-none focus-ring"
       />
       <select
-        aria-label="Category"
+        aria-label={t.board.picker.category}
         value={category}
         onChange={(event) => {
           setCategory(Number(event.target.value))
@@ -376,7 +378,7 @@ export function PickerFrame({
         disabled={source.state !== 'ready'}
         className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm outline-none focus-ring"
       >
-        <option value={-1}>All categories</option>
+        <option value={-1}>{t.board.picker.allCategories}</option>
         {source.categories.map(({ name, at }) => (
           <option key={at} value={at}>
             {name}
@@ -459,6 +461,7 @@ export default function GlyphPicker({
   /** Escape: the tool is put down and the focus goes back to it. */
   onClose: () => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const tab = store.emojiChoice.tab
   const emoji = useEmojiSource(tab === 'emoji')
@@ -468,7 +471,7 @@ export default function GlyphPicker({
   return (
     <Flyout
       edge={edge}
-      label="Emoji and icons"
+      label={t.board.tools.icon}
       className="w-[17.5rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2 p-2"
     >
       <PickerFrame

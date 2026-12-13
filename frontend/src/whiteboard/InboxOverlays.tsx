@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 
+import { useT } from '@/i18n/LanguageContext'
+
 import { useBoard } from './BoardContext'
 import {
   DEFAULT_DURATION,
@@ -70,9 +72,10 @@ function Inbox({
   inbox: InboxElement
   open: OpenInbox | null
 }) {
+  const t = useT()
   const { store, sync } = useBoard()
   const [duration, setDuration] = useState<InboxDuration>(DEFAULT_DURATION)
-  const name = inbox.data.label || 'note inbox'
+  const name = inbox.data.label || t.board.inbox.fallbackName
   const left = INBOX_PADDING
   const top = INBOX_PADDING + 36
   const width = inbox.data.w - 3 * INBOX_PADDING - INBOX_QR
@@ -89,13 +92,13 @@ function Inbox({
           className="m-0 rounded-full bg-white/80 px-2.5 py-0.5 text-sm font-medium text-gray-700"
         >
           {open === null
-            ? 'Closed for guests'
-            : `Scan to send a note · ${timeLeft(open.closesAt, store.clock.now())}`}
+            ? t.board.inbox.closed
+            : t.board.inbox.scan(timeLeft(open.closesAt, store.clock.now()))}
         </p>
         {store.canEdit && open === null && (
           <div className="pointer-events-auto flex items-center gap-1.5">
             <label className="sr-only" htmlFor={`inbox-time-${inbox.id}`}>
-              How long
+              {t.board.inbox.howLong}
             </label>
             <select
               id={`inbox-time-${inbox.id}`}
@@ -116,12 +119,12 @@ function Inbox({
             <button
               type="button"
               data-slot="inbox-open"
-              aria-label={`Open ${name} for guests for ${durationName(duration)}`}
+              aria-label={t.board.inbox.openFor(name, durationName(duration))}
               className={BUTTON}
               {...shield}
               onClick={() => sync?.inbox(inbox.id, duration)}
             >
-              Open for guests
+              {t.board.inbox.open}
             </button>
           </div>
         )}
@@ -135,20 +138,20 @@ function Inbox({
               onClick={() => {
                 void navigator.clipboard
                   ?.writeText(open.url)
-                  .then(() => store.announce('Link copied'))
+                  .then(() => store.announce(t.board.announce.linkCopied))
               }}
             >
-              Copy link
+              {t.board.inbox.copyLink}
             </button>
             <button
               type="button"
               data-slot="inbox-close"
-              aria-label={`Close ${name}`}
+              aria-label={t.board.inbox.close(name)}
               className={BUTTON}
               {...shield}
               onClick={() => sync?.inbox(inbox.id, false)}
             >
-              Close
+              {t.common.close}
             </button>
           </div>
         )}
@@ -163,9 +166,11 @@ function Inbox({
         }}
       >
         {open !== null ? (
-          <QrCode url={open.url} label={`QR code to send notes to ${name}`} />
+          <QrCode url={open.url} label={t.board.inbox.qr(name)} />
         ) : (
-          <span className="text-sm font-medium text-gray-400">Closed</span>
+          <span className="text-sm font-medium text-gray-400">
+            {t.board.inbox.qrClosed}
+          </span>
         )}
       </div>
     </>

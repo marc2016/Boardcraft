@@ -28,6 +28,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useT } from '@/i18n/LanguageContext'
 import { useAction } from '@/lib/useAction'
+import { useDebounced } from '@/lib/useDebounced'
+import { useBoardPages } from '@/boards/useBoardPages'
 import { cn } from '@/lib/utils'
 import { useBoardDrop } from '@/boards/boardDrag'
 import { foldersIn, organises, pathTo, withInside } from '@/boards/folders'
@@ -47,14 +49,11 @@ import {
   renameFolder,
   updateTemplate,
   type Board,
+  type BoardView,
   type Folder,
-  type Overview,
 } from '@/lib/api'
 
-export type View = 'all' | 'folder' | 'recent' | 'shared'
-
-/** How many boards "Recent" shows at most. */
-const RECENT_LIMIT = 12
+export type View = BoardView
 
 /** A dialog the page shows, and the control that gets the focus back when it closes. */
 type Request = { opener: HTMLElement | null } & (
@@ -79,34 +78,24 @@ function sharedBy(folders: Folder[], ownerId: string): Folder[] {
   )
 }
 
-/** The boards a view shows, before the search narrows them. */
-function boardsOf(view: View, overview: Overview, folderId?: string): Board[] {
-  switch (view) {
-    case 'all':
-      return overview.boards.filter((board) => board.folderId === null)
-    case 'folder':
-      return overview.boards.filter((board) => board.folderId === folderId)
-    case 'shared':
-      return overview.boards.filter((board) => board.role !== 'owner')
-    case 'recent':
-      return overview.boards
-        .filter((board) => board.lastOpenedByMeAt !== null)
-        .sort((a, b) => b.lastOpenedByMeAt!.localeCompare(a.lastOpenedByMeAt!))
-        .slice(0, RECENT_LIMIT)
-  }
-}
-
 /**
  * The boards of the signed-in person as tiles. The views "All boards", a
- * folder, "Recent" and "Shared with me" are filters over the same answer of
- * the server.
+ * folder, "Recent" and "Shared with me" each ask the server for their boards,
+ * a page at a time and searched there; the folders come once for all views.
  */
 export default function OverviewPage({ view }: { view: View }) {
   const t = useT()
-  const { state, reload, retry } = useBoards()
+  const { state, generation, reload, retry } = useBoards()
   const { folderId } = useParams()
   const account = useAccount()
   const [query, setQuery] = useState('')
+  const searched = useDebounced(query.trim(), 250)
+  const pages = useBoardPages(
+    view,
+    view === 'folder' ? folderId : undefined,
+    searched,
+    generation,
+  )
   const [searchParams, setSearchParams] = useSearchParams()
   // Back from connecting Miro, the import dialog opens again and says how it went.
   const [request, setRequest] = useState<Request | null>(() => {
@@ -154,7 +143,7 @@ export default function OverviewPage({ view }: { view: View }) {
     })
   }
 
-  const overview = state.status === 'ready' ? state.overview : null
+  const overview = state.status === 'ready' ? state.folders : null
   const folder =
     view === 'folder'
       ? overview?.folders.find((candidate) => candidate.id === folderId)
@@ -171,17 +160,11 @@ export default function OverviewPage({ view }: { view: View }) {
     )
   }
 
-  const searching = query.trim() !== ''
-  const needle = query.trim().toLowerCase()
-  // A search in "All boards" looks into the folders as well.
-  const candidates = overview
-    ? view === 'all' && searching
-      ? overview.boards
-      : boardsOf(view, overview, folderId)
-    : []
-  const boards = searching
-    ? candidates.filter((board) => board.name.toLowerCase().includes(needle))
-    : candidates
+  const searching = searched !== ''
+  // Once the folders and the first page of boards are there.
+  const ready = overview !== null && pages.status === 'ready'
+  const boards = pages.status === 'ready' ? pages.boards : []
+  const total = pages.status === 'ready' ? pages.total : 0
   const allFolders = overview?.folders ?? []
   // A folder shows the folders inside it; "All boards" those at the top level.
   const folders =
@@ -196,7 +179,7 @@ export default function OverviewPage({ view }: { view: View }) {
   const title =
     view === 'folder' ? (folder?.name ?? '') : t.overview.titles[view]
   const nothingAtAll =
-    view === 'all' && overview !== null && overview.boards.length === 0
+    view === 'all' && overview !== null && overview.boards === 0
   const close = () => setRequest(null)
 
   return (
@@ -310,14 +293,19 @@ export default function OverviewPage({ view }: { view: View }) {
         )}
       </header>
 
-      {state.status === 'loading' && (
+      {(state.status === 'loading' ||
+        (state.status === 'ready' && pages.status === 'loading')) && (
         <p role="status" className="text-sm text-muted-foreground">
           {t.overview.loading}
         </p>
       )}
-      {state.status === 'failed' && (
+      {(state.status === 'failed' || pages.status === 'failed') && (
         <div className="surface flex flex-col items-start gap-3 p-4">
-          <Alert variant="destructive">{state.message}</Alert>
+          <Alert variant="destructive">
+            {state.status === 'failed'
+              ? state.message
+              : pages.status === 'failed' && pages.message}
+          </Alert>
           <Button variant="outline" size="sm" onClick={retry}>
             {t.common.tryAgain}
           </Button>
@@ -348,10 +336,7 @@ export default function OverviewPage({ view }: { view: View }) {
             <FolderTile
               key={entry.id}
               folder={entry}
-              boardCount={
-                overview!.boards.filter((board) => board.folderId === entry.id)
-                  .length
-              }
+              boardCount={entry.boards ?? 0}
               folderCount={foldersIn(allFolders, entry.id).length}
               onAction={(action: FolderAction, opener) =>
                 setRequest({
@@ -389,12 +374,31 @@ export default function OverviewPage({ view }: { view: View }) {
         </ul>
       )}
 
-      {overview && boards.length === 0 && searching && (
+      {ready && boards.length < total && (
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-sm text-muted-foreground" role="status">
+            {t.overview.shown(boards.length, total)}
+          </p>
+          <Button
+            variant="outline"
+            disabled={pages.status === 'ready' && pages.more}
+            aria-busy={(pages.status === 'ready' && pages.more) || undefined}
+            onClick={pages.showMore}
+          >
+            {t.overview.showMore}
+          </Button>
+          {pages.status === 'ready' && pages.moreError && (
+            <Alert variant="destructive">{pages.moreError}</Alert>
+          )}
+        </div>
+      )}
+
+      {ready && boards.length === 0 && searching && (
         <p className="text-sm text-muted-foreground">
-          {t.overview.noMatch(query.trim())}
+          {t.overview.noMatch(searched)}
         </p>
       )}
-      {overview && boards.length === 0 && !searching && nothingAtAll && (
+      {ready && boards.length === 0 && !searching && nothingAtAll && (
         <div className="surface flex flex-col items-center gap-3 px-6 py-12 text-center">
           <h2 className="text-lg font-semibold">{t.overview.noneTitle}</h2>
           <p className="max-w-sm text-sm text-muted-foreground">
@@ -410,7 +414,7 @@ export default function OverviewPage({ view }: { view: View }) {
           </Button>
         </div>
       )}
-      {overview &&
+      {ready &&
         boards.length === 0 &&
         !searching &&
         !nothingAtAll &&

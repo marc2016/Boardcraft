@@ -45,6 +45,7 @@ import {
 import { describeError } from '@/lib/errors'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
+import { useDebounced } from '@/lib/useDebounced'
 import { DEFAULT_NOTE_SIZE, NOTE_SIZE_RANGE } from '@/whiteboard/model'
 
 import {
@@ -1267,16 +1268,6 @@ function ResetLinkDialog({
       )}
     </Dialog>
   )
-}
-
-/** The value once it has stayed the same for a while. */
-function useDebounced<T>(value: T, delay: number): T {
-  const [settled, setSettled] = useState(value)
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay)
-    return () => clearTimeout(timer)
-  }, [value, delay])
-  return settled
 }
 
 /** Whether an element is narrower than a width, as it is now; false until it has been measured. */

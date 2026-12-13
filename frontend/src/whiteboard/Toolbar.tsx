@@ -197,7 +197,7 @@ export function Toolbar({
   return (
     <Island
       role="toolbar"
-      aria-label="Tools"
+      aria-label={t.board.toolbar.tools}
       aria-orientation={upright ? 'vertical' : 'horizontal'}
       data-edge={edge}
       data-double={double || undefined}
@@ -231,8 +231,8 @@ export function Toolbar({
           <button
             type="button"
             data-span=""
-            aria-label="Move toolbar"
-            title="Drag to another edge, or use the arrow keys"
+            aria-label={t.board.toolbar.move}
+            title={t.board.toolbar.moveHint}
             className={cn(
               'flex cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent focus-ring',
               upright ? 'h-5 w-9' : 'h-9 w-5',
@@ -277,7 +277,7 @@ export function Toolbar({
             <IconButton
               ref={moreButton}
               icon={mdiDotsHorizontal}
-              name="More tools"
+              name={t.board.toolbar.more}
               pressed={more.some(({ item }) => item === store.tool)}
               aria-busy={
                 (uploading && more.some(({ item }) => item === 'image')) ||
@@ -307,7 +307,7 @@ export function Toolbar({
                   onSelect={() => setCustomizing(moreButton.current)}
                 >
                   <Icon path={mdiTuneVariant} className="size-5" />
-                  Customize toolbar…
+                  {t.board.toolbar.customize}
                 </DropdownMenuItem>
               </>
             )}
@@ -361,7 +361,7 @@ export function Toolbar({
         />
       )}
       {store.tool === 'note' && flyout && (
-        <Flyout edge={edge} label="Colour of the sticky note">
+        <Flyout edge={edge} label={t.board.toolbar.noteColour}>
           {(Object.keys(NOTE_COLORS) as NoteColor[]).map((color) => (
             <Choice
               key={color}
@@ -394,7 +394,7 @@ export function Toolbar({
         </Flyout>
       )}
       {store.tool === 'shape' && flyout && (
-        <Flyout edge={edge} label="Shape">
+        <Flyout edge={edge} label={t.board.tools.shape}>
           {(Object.keys(SHAPE_ICONS) as ShapeKind[]).map((kind) => (
             <Choice
               key={kind}
@@ -421,9 +421,9 @@ export function Toolbar({
       {store.tool === 'icon' && flyout && (
         <Suspense
           fallback={
-            <Flyout edge={edge} label="Emoji and icons">
+            <Flyout edge={edge} label={t.board.tools.icon}>
               <p className="px-2 py-1.5 text-sm text-muted-foreground">
-                Loading…
+                {t.common.loading}
               </p>
             </Flyout>
           }
@@ -444,14 +444,14 @@ export function Toolbar({
       {store.tool === 'pen' && flyout && (
         <Flyout
           edge={edge}
-          label="Pen"
+          label={t.board.tools.pen}
           // The colours and the widths in two rows, or two columns beside an
           // upright toolbar, so that the flyout stays narrow on a phone.
           className={upright ? 'flex-row' : 'flex-col'}
         >
           <div
             role="group"
-            aria-label="Colour of the pen"
+            aria-label={t.board.toolbar.penColour}
             className={cn('flex gap-0.5', upright && 'flex-col')}
           >
             {(Object.keys(INK_COLORS) as InkColor[]).map((color) => (
@@ -473,7 +473,7 @@ export function Toolbar({
           <div className={cn('flex gap-0.5', upright && 'flex-col')}>
             <div
               role="group"
-              aria-label="Width of the pen"
+              aria-label={t.board.toolbar.penWidth}
               className={cn('flex gap-0.5', upright && 'flex-col')}
             >
               {(Object.keys(PEN_WIDTHS) as PenWidth[]).map((width) => (
@@ -509,7 +509,7 @@ export function Toolbar({
               <>
                 <IslandDivider vertical={upright} />
                 <Choice
-                  name="Only the stylus draws"
+                  name={t.board.toolbar.stylusOnly}
                   chosen={store.stylus.onlyStylus}
                   onChoose={() =>
                     store.setStylus({ onlyStylus: !store.stylus.onlyStylus })

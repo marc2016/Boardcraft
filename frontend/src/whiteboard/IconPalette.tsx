@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { cn } from '@/lib/utils'
@@ -93,6 +94,7 @@ export function IconColors({
 
 /** The palette of the selected icons, timers and tables. It stays open after a choice. */
 export function IconPalette() {
+  const t = useT()
   const { store } = useBoard()
   const icons = store
     .selected()
@@ -109,7 +111,7 @@ export function IconPalette() {
       : ''
   return (
     <IconColors
-      label="Colour"
+      label={t.board.bar.colour}
       value={shared}
       onChange={(color) => colorSelection(store, color)}
     />

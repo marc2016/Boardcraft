@@ -474,19 +474,24 @@ describe('search', () => {
 
     await userEvent.type(search, 'plan')
 
+    // The search waits a moment before it asks the server.
+    await screen.findByRole('link', { name: /^Floor PLAN/ })
     expect(boardNames()).toHaveLength(2)
     expect(tile('Sprint planning')).toBeInTheDocument()
-    expect(tile('Floor PLAN')).toBeInTheDocument()
     expect(
       screen.queryByRole('list', { name: 'Folders' }),
     ).not.toBeInTheDocument()
 
     await userEvent.type(search, 'et')
-    expect(screen.getByText('No board matches “planet”.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No board matches “planet”.'),
+    ).toBeInTheDocument()
     expect(boardNames()).toHaveLength(0)
 
     await userEvent.clear(search)
-    expect(screen.getByRole('list', { name: 'Folders' })).toBeInTheDocument()
+    expect(
+      await screen.findByRole('list', { name: 'Folders' }),
+    ).toBeInTheDocument()
     expect(boardNames()).toHaveLength(2)
   })
 
@@ -497,7 +502,9 @@ describe('search', () => {
 
     await userEvent.type(screen.getByRole('searchbox'), 'sprint')
 
-    expect(screen.getByText('No board matches “sprint”.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('No board matches “sprint”.'),
+    ).toBeInTheDocument()
   })
 })
 
@@ -773,5 +780,82 @@ describe('duplicating and templates', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Templates' }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('boards a page at a time', () => {
+  /** Boards "Board 1" to "Board n" at the top level, the last one worked on last. */
+  function many(n: number): Board[] {
+    return Array.from({ length: n }, (_, index) =>
+      board({
+        id: `b-${index + 1}`,
+        name: `Board ${index + 1}`,
+        lastEditedAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+      }),
+    ).reverse()
+  }
+
+  it('shows 48 boards, says how many there are and shows more on request', async () => {
+    serve({ boards: many(60), folders: [] })
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Board 60/ })
+
+    expect(boardNames()).toHaveLength(48)
+    expect(screen.getByText('48 of 60 boards')).toBeInTheDocument()
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show more boards' }),
+    )
+
+    await waitFor(() => expect(boardNames()).toHaveLength(60))
+    expect(
+      screen.queryByRole('button', { name: 'Show more boards' }),
+    ).not.toBeInTheDocument()
+    expect(
+      server.requests('GET', '/api/boards?view=all&offset=48&limit=48'),
+    ).toHaveLength(1)
+  })
+
+  it('keeps as many boards as were shown when the list is loaded again', async () => {
+    const current = serve({ boards: many(60), folders: [] })
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Board 60/ })
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Show more boards' }),
+    )
+    await waitFor(() => expect(boardNames()).toHaveLength(60))
+
+    current.boards = current.boards.map((entry) =>
+      entry.id === 'b-1' ? { ...entry, name: 'Renamed' } : entry,
+    )
+    act(() => announcePreviewStored())
+
+    await screen.findByRole('link', { name: /^Renamed/ })
+    expect(boardNames()).toHaveLength(60)
+  })
+
+  it('finds a board on the server that is not loaded yet', async () => {
+    serve({ boards: many(60), folders: [] })
+    await renderAppAt('/')
+    await screen.findByRole('link', { name: /^Board 60/ })
+    expect(screen.queryByRole('link', { name: /^Board 1$/ })).toBeNull()
+
+    await userEvent.type(screen.getByRole('searchbox'), 'board 1')
+
+    await screen.findByRole('link', { name: /^Board 1Edited/ })
+    expect(boardNames()).toHaveLength(11)
+  })
+
+  it('counts the boards of a folder on the server', async () => {
+    serve({
+      boards: [
+        board({ folderId: CLIENTS.id }),
+        board({ id: 'b-2', folderId: CLIENTS.id }),
+      ],
+      folders: [CLIENTS],
+    })
+    await renderAppAt('/')
+
+    expect(await screen.findByText(/2 boards/)).toBeInTheDocument()
   })
 })

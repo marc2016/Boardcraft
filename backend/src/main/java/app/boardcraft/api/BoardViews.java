@@ -50,7 +50,13 @@ final class BoardViews {
      * {@code sharedWith} counts the people an own folder is shared with.
      */
     /** Role is how a folder somebody shared with the person is shared: editor or viewer; null for own folders. */
-    record FolderView(String id, String name, String parentId, PersonView owner, int sharedWith, String role) {
+    /** {@code boards} counts the boards the person filed in the folder; null where it is not counted. */
+    record FolderView(String id, String name, String parentId, PersonView owner, int sharedWith, String role,
+            Integer boards) {
+
+        FolderView withBoards(int count) {
+            return new FolderView(this.id, this.name, this.parentId, this.owner, this.sharedWith, this.role, count);
+        }
 
         static FolderView of(Folder folder) {
             return of(folder, 0);
@@ -58,13 +64,13 @@ final class BoardViews {
 
         static FolderView of(Folder folder, int sharedWith) {
             return new FolderView(folder.id().toString(), folder.name(),
-                    folder.parentId() != null ? folder.parentId().toString() : null, null, sharedWith, null);
+                    folder.parentId() != null ? folder.parentId().toString() : null, null, sharedWith, null, null);
         }
 
         static FolderView of(SharedFolder folder) {
             return new FolderView(folder.id().toString(), folder.name(),
                     folder.parentId() != null ? folder.parentId().toString() : null, PersonView.of(folder.owner()), 0,
-                    folder.role().key());
+                    folder.role().key(), null);
         }
     }
 
@@ -78,6 +84,14 @@ final class BoardViews {
     }
 
     record Overview(List<BoardView> boards, List<FolderView> folders) {
+    }
+
+    /** One page of the boards a view of the overview shows, and how many it shows in all. */
+    record BoardPage(List<BoardView> boards, int total) {
+    }
+
+    /** The folders the overview shows, each with its boards counted, and how many boards the person has. */
+    record FolderOverview(List<FolderView> folders, int boards) {
     }
 
     record TrashedBoardView(String id, String name, Instant deletedAt, Instant purgeAt) {

@@ -19,6 +19,8 @@ import {
   mdiTimerOutline,
 } from '@mdi/js'
 
+import { currentMessages } from '@/i18n'
+
 import type { Tool } from './store'
 
 /** What a button of the toolbar does: choose a tool, or put an image or a video on the board. */
@@ -32,51 +34,54 @@ export type ToolbarEntry = {
 }
 
 /** The buttons of the toolbar in the default order. */
-export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = [
-  {
-    item: 'select',
-    name: 'Select',
-    shortcut: 'V',
-    icon: mdiCursorDefaultOutline,
+export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = (
+  [
+    {
+      item: 'select',
+      shortcut: 'V',
+      icon: mdiCursorDefaultOutline,
+    },
+    {
+      item: 'hand',
+      shortcut: 'H',
+      icon: mdiHandBackRightOutline,
+    },
+    { item: 'note', shortcut: 'N', icon: mdiNoteOutline },
+    { item: 'shape', shortcut: 'S', icon: mdiShapeOutline },
+    { item: 'text', shortcut: 'T', icon: mdiFormatText },
+    { item: 'pen', shortcut: 'P', icon: mdiPencilOutline },
+    { item: 'eraser', shortcut: 'E', icon: mdiEraser },
+    { item: 'arrow', shortcut: 'A', icon: mdiArrowTopRight },
+    {
+      item: 'icon',
+      shortcut: 'I',
+      icon: mdiEmoticonHappyOutline,
+    },
+    { item: 'timer', shortcut: 'C', icon: mdiTimerOutline },
+    {
+      item: 'todo',
+      shortcut: 'K',
+      icon: mdiFormatListChecks,
+    },
+    { item: 'parking', shortcut: 'L', icon: mdiParking },
+    { item: 'inbox', shortcut: 'Q', icon: mdiQrcode },
+    {
+      item: 'pad',
+      shortcut: 'B',
+      icon: mdiNoteMultipleOutline,
+    },
+    { item: 'table', shortcut: 'G', icon: mdiTableLarge },
+    { item: 'mindmap', shortcut: 'M', icon: mdiGraphOutline },
+    { item: 'image', icon: mdiImageOutline },
+    { item: 'video', icon: mdiFilmstrip },
+  ] satisfies Omit<ToolbarEntry, 'name'>[]
+).map((entry) => ({
+  ...entry,
+  // In the language shown when it is read.
+  get name() {
+    return currentMessages().board.tools[entry.item]
   },
-  {
-    item: 'hand',
-    name: 'Move the view',
-    shortcut: 'H',
-    icon: mdiHandBackRightOutline,
-  },
-  { item: 'note', name: 'Sticky note', shortcut: 'N', icon: mdiNoteOutline },
-  { item: 'shape', name: 'Shape', shortcut: 'S', icon: mdiShapeOutline },
-  { item: 'text', name: 'Text', shortcut: 'T', icon: mdiFormatText },
-  { item: 'pen', name: 'Pen', shortcut: 'P', icon: mdiPencilOutline },
-  { item: 'eraser', name: 'Eraser', shortcut: 'E', icon: mdiEraser },
-  { item: 'arrow', name: 'Arrow', shortcut: 'A', icon: mdiArrowTopRight },
-  {
-    item: 'icon',
-    name: 'Emoji and icons',
-    shortcut: 'I',
-    icon: mdiEmoticonHappyOutline,
-  },
-  { item: 'timer', name: 'Timer', shortcut: 'C', icon: mdiTimerOutline },
-  {
-    item: 'todo',
-    name: 'To-do list',
-    shortcut: 'K',
-    icon: mdiFormatListChecks,
-  },
-  { item: 'parking', name: 'Parking lot', shortcut: 'L', icon: mdiParking },
-  { item: 'inbox', name: 'Note inbox', shortcut: 'Q', icon: mdiQrcode },
-  {
-    item: 'pad',
-    name: 'Note pad',
-    shortcut: 'B',
-    icon: mdiNoteMultipleOutline,
-  },
-  { item: 'table', name: 'Table', shortcut: 'G', icon: mdiTableLarge },
-  { item: 'mindmap', name: 'Mind map', shortcut: 'M', icon: mdiGraphOutline },
-  { item: 'image', name: 'Image', icon: mdiImageOutline },
-  { item: 'video', name: 'Video', icon: mdiFilmstrip },
-]
+}))
 
 /** The button that always stays in the bar, so that there is a way back to selecting. */
 export const ALWAYS_SHOWN: ToolbarItem = 'select'

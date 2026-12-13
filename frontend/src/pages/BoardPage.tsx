@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router'
 
@@ -41,6 +42,7 @@ export default function BoardPage() {
 }
 
 function Board({ boardId }: { boardId: string }) {
+  const t = useT()
   const [state, setState] = useState<State>({ status: 'loading' })
 
   useEffect(() => {
@@ -72,7 +74,7 @@ function Board({ boardId }: { boardId: string }) {
         role="status"
         className="flex min-h-svh items-center justify-center text-sm text-muted-foreground"
       >
-        Loading board…
+        {t.board.screen.loading}
       </p>
     )
   }
@@ -81,17 +83,17 @@ function Board({ boardId }: { boardId: string }) {
       {state.status === 'missing' ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center">
           <h1 className="text-2xl font-semibold tracking-tight">
-            Board not found
+            {t.board.screen.notFound}
           </h1>
           <p className="max-w-sm text-sm text-muted-foreground">
-            This board does not exist, or you are not a member of it.
+            {t.board.screen.notFoundExplained}
           </p>
           <Button asChild>
             <TextLink
               to="/"
               className="text-primary-foreground hover:no-underline"
             >
-              Back to all boards
+              {t.overview.backToAll}
             </TextLink>
           </Button>
         </div>
@@ -106,7 +108,7 @@ function Board({ boardId }: { boardId: string }) {
               void load(boardId).then(setState)
             }}
           >
-            Try again
+            {t.common.tryAgain}
           </Button>
         </div>
       )}

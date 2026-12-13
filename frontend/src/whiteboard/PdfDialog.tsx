@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useState, type FormEvent } from 'react'
 
 import { Alert } from '@/components/ui/alert'
@@ -44,6 +45,7 @@ export function PdfDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const [choice, setChoice] = useState(remembered)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -61,7 +63,7 @@ export function PdfDialog({
       await onPrint(choice.paper, choice.orientation)
       onClose()
     } catch {
-      setError('The PDF could not be made.')
+      setError(t.board.pdf.failed)
     } finally {
       setPending(false)
     }
@@ -70,7 +72,7 @@ export function PdfDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Export as PDF</DialogTitle>
+        <DialogTitle>{t.board.pdf.title}</DialogTitle>
         <DialogDescription>
           The browser&rsquo;s print dialog opens with the board. Choose
           &ldquo;Save as PDF&rdquo; there to get the file, or print it right
@@ -79,7 +81,7 @@ export function PdfDialog({
         <form onSubmit={submit} className="grid gap-4">
           {error && <Alert variant="destructive">{error}</Alert>}
           <div className="grid gap-1.5">
-            <Label htmlFor="pdf-paper">Paper</Label>
+            <Label htmlFor="pdf-paper">{t.board.pdf.paper}</Label>
             <Select
               id="pdf-paper"
               value={choice.paper}
@@ -96,7 +98,7 @@ export function PdfDialog({
           </div>
           {choice.paper !== 'fit' && (
             <div className="grid gap-1.5">
-              <Label htmlFor="pdf-orientation">Orientation</Label>
+              <Label htmlFor="pdf-orientation">{t.board.pdf.orientation}</Label>
               <Select
                 id="pdf-orientation"
                 value={choice.orientation}
@@ -107,23 +109,22 @@ export function PdfDialog({
                   })
                 }
               >
-                <option value="landscape">Landscape</option>
-                <option value="portrait">Portrait</option>
+                <option value="landscape">{t.board.pdf.landscape}</option>
+                <option value="portrait">{t.board.pdf.portrait}</option>
               </Select>
               <p className="text-sm text-muted-foreground">
-                The board is printed at its own size and split onto as many
-                pages as it needs, at most 64.
+                {t.board.pdf.split}
               </p>
             </div>
           )}
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="outline">
-                Cancel
+                {t.common.cancel}
               </Button>
             </DialogClose>
             <Button type="submit" disabled={pending}>
-              Open print dialog
+              {t.board.pdf.print}
             </Button>
           </div>
         </form>

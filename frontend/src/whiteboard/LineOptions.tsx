@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
@@ -158,9 +159,10 @@ export function HeadPicker({
   lines: readonly LineElement[]
   end: LineEndName
 }) {
+  const t = useT()
   const { store } = useBoard()
   const current = shared(lines, (line) => headOf(line, end))
-  const name = `Head at the ${end}`
+  const name = t.board.picker.head(end)
   const picture = (kind: HeadKind | 'none') =>
     end === 'start' ? <LinePicture start={kind} /> : <LinePicture end={kind} />
   return (
@@ -182,7 +184,7 @@ export function HeadPicker({
           {(['none', ...HEAD_KINDS] as const).map((kind) => (
             <Choice
               key={kind}
-              name={kind === 'none' ? 'None' : HEAD_NAMES[kind]}
+              name={kind === 'none' ? t.board.picker.none : HEAD_NAMES[kind]}
               pressed={current === kind}
               onClick={() => setHead(store, end, kind)}
             >
@@ -197,6 +199,7 @@ export function HeadPicker({
 
 /** The button with a popover for the style, the width and the form of the selected lines. */
 export function LinePicker({ lines }: { lines: readonly LineElement[] }) {
+  const t = useT()
   const { store } = useBoard()
   const dash = shared(lines, dashOf)
   const width = shared(lines, (line) => line.data.width)
@@ -208,18 +211,18 @@ export function LinePicker({ lines }: { lines: readonly LineElement[] }) {
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Line"
-          title="Line"
+          aria-label={t.board.reading.line}
+          title={t.board.reading.line}
         >
           <LinePicture dash={dash ?? 'solid'} route={route ?? 'straight'} />
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        aria-label="Line"
+        aria-label={t.board.reading.line}
         className={cn('flex flex-col gap-1')}
       >
-        <Row label="Style">
+        <Row label={t.board.picker.style}>
           {LINE_DASHES.map((choice) => (
             <Choice
               key={choice}
@@ -231,7 +234,7 @@ export function LinePicker({ lines }: { lines: readonly LineElement[] }) {
             </Choice>
           ))}
         </Row>
-        <Row label="Width">
+        <Row label={t.board.picker.width}>
           {(Object.keys(LINE_WIDTHS) as LineWidth[]).map((choice) => (
             <Choice
               key={choice}
@@ -243,7 +246,7 @@ export function LinePicker({ lines }: { lines: readonly LineElement[] }) {
             </Choice>
           ))}
         </Row>
-        <Row label="Form">
+        <Row label={t.board.picker.form}>
           {LINE_ROUTES.map((choice) => (
             <Choice
               key={choice}

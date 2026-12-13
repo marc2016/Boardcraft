@@ -6,6 +6,8 @@
  * markers of docking points.
  */
 
+import { useT } from '@/i18n/LanguageContext'
+
 import type { Scene } from './geometry'
 import {
   branchStroke,
@@ -85,6 +87,7 @@ export function TopicControls({
 }: {
   controls: readonly TopicControl[]
 }) {
+  const t = useT()
   return (
     <g data-slot="topic-controls">
       {controls.map((control) => {
@@ -107,8 +110,8 @@ export function TopicControls({
             {control.kind !== 'fold' && (
               <title>
                 {control.kind === 'child'
-                  ? 'Add a subtopic (Tab)'
-                  : 'Add a topic below (Enter)'}
+                  ? t.board.mindmap.addChild
+                  : t.board.mindmap.addBelow}
               </title>
             )}
             <circle

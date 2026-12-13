@@ -4,8 +4,10 @@
  * layout here, in units of the board, matches InboxGrid on the server.
  */
 
+import { currentMessages } from '../i18n'
+
 import type { Box } from './geometry'
-import { INBOX_COLOR, INBOX_LABEL, newId, type InboxElement } from './model'
+import { INBOX_COLOR, inboxLabel, newId, type InboxElement } from './model'
 
 /**
  * A cell of the landing zone holds one sticky note sent by a guest. It keeps its
@@ -50,7 +52,7 @@ export function newInbox(
     type: 'inbox',
     z,
     version: 0,
-    data: { ...corner, ...INBOX_SIZE, label: INBOX_LABEL, color: INBOX_COLOR },
+    data: { ...corner, ...INBOX_SIZE, label: inboxLabel(), color: INBOX_COLOR },
   }
 }
 
@@ -91,22 +93,19 @@ export function zoneBox(inbox: InboxElement): Box {
 export function timeLeft(closesAt: number, now: number): string {
   // Rounded, so that a clock a second off does not show "31 min" just after opening for 30.
   const minutes = Math.round((closesAt - now) / 60_000)
+  const words = currentMessages().board.inbox
   if (minutes < 1) {
-    return 'less than a minute left'
+    return words.underAMinute
   }
-  if (minutes < 60) {
-    return `${minutes} min left`
-  }
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return rest === 0 ? `${hours} h left` : `${hours} h ${rest} min left`
+  return words.left(Math.floor(minutes / 60), minutes % 60)
 }
 
 /** "30 min", "2 h", "1 day". */
 export function durationName(minutes: InboxDuration): string {
+  const words = currentMessages().board.inbox
   return minutes < 60
-    ? `${minutes} min`
+    ? words.minutes(minutes)
     : minutes < 1440
-      ? `${minutes / 60} h`
-      : '1 day'
+      ? words.hours(minutes / 60)
+      : words.day
 }

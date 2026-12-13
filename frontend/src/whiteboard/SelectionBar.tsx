@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import {
   mdiAccountGroupOutline,
@@ -107,11 +108,12 @@ function CommentsButton({
   store: BoardStore
   element: string
 }) {
+  const t = useT()
   const count = store.commentsOn(element).length
   return (
     <IconButton
       icon={mdiCommentOutline}
-      name={count === 0 ? 'Comments' : `Comments (${count})`}
+      name={t.board.bar.comments(count)}
       pressed={store.commentsOf === element}
       onClick={() =>
         store.showComments(store.commentsOf === element ? null : element)
@@ -127,6 +129,7 @@ const ReactionPicker = lazy(() => import('./ReactionPicker'))
  * selection where there is room, below it otherwise, and never leaves the window.
  */
 export function SelectionBar() {
+  const t = useT()
   const { store } = useBoard()
   const bar = useRef<HTMLDivElement>(null)
   const [size, setSize] = useState({ w: 280, h: 46 })
@@ -180,7 +183,7 @@ export function SelectionBar() {
       <Island
         ref={bar}
         role="toolbar"
-        aria-label="Selection"
+        aria-label={t.board.menu.selection}
         data-slot="selection-bar"
         style={{ left, top }}
       >
@@ -236,19 +239,19 @@ export function SelectionBar() {
     <Island
       ref={bar}
       role="toolbar"
-      aria-label="Selection"
+      aria-label={t.board.menu.selection}
       data-slot="selection-bar"
       style={{ left, top }}
     >
       {colorable.length === 0 ? null : icons.length === colorable.length ? (
         <Popover>
           <PopoverTrigger asChild>
-            <IconButton icon={mdiPaletteOutline} name="Colour" />
+            <IconButton icon={mdiPaletteOutline} name={t.board.bar.colour} />
           </PopoverTrigger>
           <PopoverContent
             align="start"
             aria-label={
-              timer !== null ? 'Colour of the timer' : 'Colour of the icon'
+              timer !== null ? t.board.bar.timerColour : t.board.bar.iconColour
             }
             data-slot="icon-palette"
           >
@@ -258,11 +261,11 @@ export function SelectionBar() {
       ) : shapes.length === colorable.length ? (
         <Popover>
           <PopoverTrigger asChild>
-            <IconButton icon={mdiPaletteOutline} name="Colour" />
+            <IconButton icon={mdiPaletteOutline} name={t.board.bar.colour} />
           </PopoverTrigger>
           <PopoverContent
             align="start"
-            aria-label="Colour of the shape"
+            aria-label={t.board.bar.shapeColour}
             data-slot="shape-palette"
           >
             <ShapePalette />
@@ -271,7 +274,7 @@ export function SelectionBar() {
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <IconButton icon={mdiPaletteOutline} name="Colour" />
+            <IconButton icon={mdiPaletteOutline} name={t.board.bar.colour} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
             {colors.map((color) => (
@@ -303,7 +306,7 @@ export function SelectionBar() {
           {lines.length === 1 && selected.length === 1 && (
             <IconButton
               icon={mdiTagTextOutline}
-              name="Edit label"
+              name={t.board.menu.editLabel}
               onClick={() => store.startEditing(lines[0].id)}
             />
           )}
@@ -313,7 +316,7 @@ export function SelectionBar() {
       {videos.length > 0 && store.videosEnabled && (
         <IconButton
           icon={mdiAccountGroupOutline}
-          name="Play for everybody"
+          name={t.board.bar.playTogether}
           pressed={allTogether}
           onClick={() => setPlayedTogether(store, !allTogether)}
         />
@@ -321,14 +324,14 @@ export function SelectionBar() {
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}
-          name="Text size"
+          name={t.board.bar.textSize}
           onClick={() => cycleTextSize(store)}
         />
       )}
       {todos.length > 0 && (
         <IconButton
           icon={allDoneHidden ? mdiEyeOutline : mdiEyeOffOutline}
-          name={allDoneHidden ? 'Show done' : 'Hide done'}
+          name={allDoneHidden ? t.board.bar.showDone : t.board.bar.hideDone}
           onClick={() => setDoneHidden(store, !allDoneHidden)}
         />
       )}
@@ -336,7 +339,7 @@ export function SelectionBar() {
         selected.every((element) => element.type === 'note') && (
           <IconButton
             icon={mdiResize}
-            name="Default size"
+            name={t.board.bar.defaultSize}
             onClick={() => defaultNoteSize(store)}
           />
         )}
@@ -347,7 +350,7 @@ export function SelectionBar() {
       {lot !== null && (
         <IconButton
           icon={mdiAccountMultipleRemoveOutline}
-          name="Unpark all"
+          name={t.board.menu.unparkAll}
           disabled={store.parkedIn(lot.id).length === 0}
           onClick={() => store.unparkAll(lot.id)}
         />
@@ -355,7 +358,7 @@ export function SelectionBar() {
       {pad !== undefined && (
         <IconButton
           icon={mdiNotePlusOutline}
-          name="Tear off a note"
+          name={t.board.menu.tearOff}
           onClick={() => tearOffBeside(store)}
         />
       )}
@@ -364,57 +367,57 @@ export function SelectionBar() {
       {canStack(store) && (
         <IconButton
           icon={mdiCardMultipleOutline}
-          name="Stack"
+          name={t.board.menu.stack}
           onClick={() => stackSelection(store)}
         />
       )}
       {canSpread(store) && (
         <IconButton
           icon={mdiViewGridOutline}
-          name="Spread out"
+          name={t.board.bar.spreadOut}
           onClick={() => spreadSelection(store, 'grid')}
         />
       )}
       {canGroup(store) && (
         <IconButton
           icon={mdiGroup}
-          name="Group"
+          name={t.board.menu.group}
           onClick={() => groupSelection(store)}
         />
       )}
       {canUngroup(store) && (
         <IconButton
           icon={mdiUngroup}
-          name="Ungroup"
+          name={t.board.menu.ungroup}
           onClick={() => ungroupSelection(store)}
         />
       )}
       <IconButton
         icon={locked ? mdiLockOpenVariant : mdiLock}
-        name={locked ? 'Unlock' : 'Lock'}
+        name={locked ? t.board.menu.unlock : t.board.menu.lock}
         onClick={() => lockSelection(store, !locked)}
       />
       <IconButton
         icon={mdiContentDuplicate}
-        name="Duplicate"
+        name={t.board.menu.duplicate}
         onClick={() => duplicateSelection(store)}
       />
       {open.length > 0 && (
         <>
           <IconButton
             icon={mdiArrangeBringToFront}
-            name="Bring to front"
+            name={t.board.menu.toFront}
             onClick={() => bringToFront(store)}
           />
           <IconButton
             icon={mdiArrangeSendToBack}
-            name="Send to back"
+            name={t.board.menu.toBack}
             onClick={() => sendToBack(store)}
           />
           <IslandDivider />
           <IconButton
             icon={mdiTrashCanOutline}
-            name="Delete"
+            name={t.board.menu.delete}
             onClick={() => deleteSelection(store)}
           />
         </>
@@ -428,6 +431,7 @@ export function SelectionBar() {
  * or taking it back, and "More emoji…", which opens the emoji picker.
  */
 function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
+  const t = useT()
   const [picking, setPicking] = useState(false)
   // The picker opens once the menu has closed, so that closing does not close it again.
   const pickNext = useRef(false)
@@ -436,13 +440,16 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
       <DropdownMenu>
         <PopoverAnchor asChild>
           <DropdownMenuTrigger asChild>
-            <IconButton icon={mdiEmoticonHappyOutline} name="React" />
+            <IconButton
+              icon={mdiEmoticonHappyOutline}
+              name={t.board.bar.react}
+            />
           </DropdownMenuTrigger>
         </PopoverAnchor>
         <DropdownMenuContent
           align="start"
           className="flex min-w-0 flex-wrap gap-0.5 p-1"
-          aria-label="Reactions"
+          aria-label={t.board.bar.reactions}
           onCloseAutoFocus={(event) => {
             if (pickNext.current) {
               pickNext.current = false
@@ -464,8 +471,8 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
             </DropdownMenuItem>
           ))}
           <DropdownMenuItem
-            aria-label="More emoji…"
-            title="More emoji…"
+            aria-label={t.board.bar.moreEmoji}
+            title={t.board.bar.moreEmoji}
             className="size-9 justify-center p-0"
             onSelect={() => {
               pickNext.current = true
@@ -477,7 +484,7 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
       </DropdownMenu>
       <PopoverContent
         align="start"
-        aria-label="React with an emoji"
+        aria-label={t.board.bar.reactWith}
         data-slot="reaction-picker"
         className="w-[17.5rem] max-w-[calc(100vw-1.5rem)]"
         // The search field takes the focus itself.
@@ -486,7 +493,7 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
         <Suspense
           fallback={
             <p className="px-1 py-1.5 text-sm text-muted-foreground">
-              Loading…
+              {t.common.loading}
             </p>
           }
         >
@@ -508,6 +515,7 @@ function ReactMenu({ store, note }: { store: BoardStore; note: string }) {
  * one element selected, and picking several elements with taps.
  */
 function TouchActions({ store }: { store: BoardStore }) {
+  const t = useT()
   const selected = store.selected()
   const box =
     selected.length === 1 && hasText(selected[0]) && !isLocked(selected[0])
@@ -518,13 +526,13 @@ function TouchActions({ store }: { store: BoardStore }) {
       {box !== undefined && (
         <IconButton
           icon={mdiTextBoxEditOutline}
-          name="Edit text"
+          name={t.board.bar.editText}
           onClick={() => store.startEditing(box.id)}
         />
       )}
       <IconButton
         icon={mdiSelectionMultiple}
-        name="Select several"
+        name={t.board.menu.selectSeveral}
         pressed={store.multiSelect}
         onClick={() => store.setMultiSelect(!store.multiSelect)}
       />

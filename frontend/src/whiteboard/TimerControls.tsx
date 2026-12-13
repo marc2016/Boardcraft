@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import {
   mdiPause,
   mdiPlay,
@@ -49,22 +50,35 @@ export function TimerControls() {
 }
 
 function Controls({ timer }: { timer: TimerElement }) {
+  const t = useT()
   const { store, sync } = useBoard()
   const { zoom } = store.view
   const run = useElementTimer(store, timer.id)
   const reading = useTimerReading(store, timer)
   const { x, y, w, h } = timer.data
   const at = store.toScreen({ x, y: y + h - TIMER_CONTROLS_HEIGHT })
-  const label = timer.data.label.trim() || 'timer'
+  const label = timer.data.label.trim() || t.board.timerUi.fallbackName
   const command = (action: 'start' | 'pause' | 'resume' | 'reset' | 'add') =>
     sync?.elementTimer({ element: timer.id, action, run: run?.run ?? null })
 
   const toggle =
     reading.status === 'running'
-      ? { action: 'pause' as const, icon: mdiPause, name: 'Pause' }
+      ? {
+          action: 'pause' as const,
+          icon: mdiPause,
+          name: t.board.history.pause,
+        }
       : reading.status === 'paused'
-        ? { action: 'resume' as const, icon: mdiPlay, name: 'Resume' }
-        : { action: 'start' as const, icon: mdiPlay, name: 'Start' }
+        ? {
+            action: 'resume' as const,
+            icon: mdiPlay,
+            name: t.board.timerUi.resume,
+          }
+        : {
+            action: 'start' as const,
+            icon: mdiPlay,
+            name: t.board.timerUi.start,
+          }
 
   return (
     <div
@@ -82,26 +96,32 @@ function Controls({ timer }: { timer: TimerElement }) {
       {store.canEdit && (
         <>
           <Control
-            name={`${toggle.name} ${label}`}
+            name={t.board.timerUi.command(toggle.name, label)}
             primary={toggle.action !== 'pause'}
             onClick={() => command(toggle.action)}
           >
             <Icon path={toggle.icon} className="size-4" />
           </Control>
           {timer.data.mode === 'countdown' && reading.status !== 'set' && (
-            <Control name={`+1 min ${label}`} onClick={() => command('add')}>
-              <span aria-hidden="true">+1 min</span>
+            <Control
+              name={t.board.timerUi.command(t.board.timerUi.addMinute, label)}
+              onClick={() => command('add')}
+            >
+              <span aria-hidden="true">{t.board.timerUi.addMinute}</span>
             </Control>
           )}
           {reading.status !== 'set' && (
-            <Control name={`Reset ${label}`} onClick={() => command('reset')}>
+            <Control
+              name={t.board.timerUi.command(t.board.timerUi.reset, label)}
+              onClick={() => command('reset')}
+            >
               <Icon path={mdiRestart} className="size-4" />
             </Control>
           )}
         </>
       )}
       <Control
-        name="Timer sound"
+        name={t.board.timerUi.sound}
         pressed={store.timerSound}
         onClick={() => store.setTimerSound(!store.timerSound)}
       >

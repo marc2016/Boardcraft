@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
+import { useT } from '@/i18n/LanguageContext'
+
 import { typeLabel, typeLineLabel, typeText } from './actions'
 import { useBoard } from './BoardContext'
 import {
@@ -80,6 +82,7 @@ function Field({
   element: TextBoxElement
   onDone: () => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const field = useRef<HTMLTextAreaElement>(null)
   // The text as this field last showed it, and where its caret was.
@@ -135,7 +138,7 @@ function Field({
   return (
     <textarea
       ref={field}
-      aria-label="Text"
+      aria-label={t.board.reading.text}
       value={element.data.text}
       maxLength={10_000}
       spellCheck={false}
@@ -215,6 +218,7 @@ function LineLabelField({
   element: LineElement
   onDone: () => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const field = useRef<HTMLTextAreaElement>(null)
 
@@ -237,7 +241,7 @@ function LineLabelField({
   return (
     <textarea
       ref={field}
-      aria-label="Label"
+      aria-label={t.board.editor.label}
       value={text}
       rows={1}
       maxLength={LINE_LABEL_MAX}
@@ -283,6 +287,7 @@ function LabelField({
   element: LabelledElement
   onDone: () => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const field = useRef<HTMLInputElement>(null)
 
@@ -300,7 +305,7 @@ function LabelField({
   return (
     <input
       ref={field}
-      aria-label="Label"
+      aria-label={t.board.editor.label}
       value={element.data.label}
       maxLength={inbox ? INBOX_LABEL_MAX : PARKING_LABEL_MAX}
       spellCheck={false}
@@ -342,6 +347,7 @@ function TablePartField({
   part: PartRef
   onDone: () => void
 }) {
+  const t = useT()
   const { store } = useBoard()
   const field = useRef<HTMLInputElement>(null)
 
@@ -368,7 +374,11 @@ function TablePartField({
   return (
     <input
       ref={field}
-      aria-label={part.kind === 'column' ? 'Column name' : 'Row name'}
+      aria-label={
+        part.kind === 'column'
+          ? t.board.editor.columnName
+          : t.board.editor.rowName
+      }
       value={name}
       maxLength={TABLE_NAME_MAX}
       spellCheck={false}

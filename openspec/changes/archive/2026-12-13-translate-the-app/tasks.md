@@ -17,7 +17,7 @@
 
 ## 3. Board screen (PR 3)
 
-- [ ] 3.1 Translate the board screen: toolbar, tool names, selection bar and menus, elements' accessible names, panels (comments, history), timer, QR guest page and guest inbox, including the table element if #188 is merged
-- [ ] 3.2 Check long German texts on phone and desktop widths with screenshots
-- [ ] 3.3 e2e: switch to German and see the board screen in German
-- [ ] 3.4 Archive the change; PR closes #15
+- [x] 3.1 Translate the board screen: toolbar, tool names, selection bar and menus, elements' accessible names, panels (comments, history), timer, QR guest page and guest inbox, including the table element if #188 is merged
+- [x] 3.2 Check long German texts on phone and desktop widths with screenshots
+- [x] 3.3 e2e: switch to German and see the board screen in German
+- [x] 3.4 Archive the change; PR closes #15

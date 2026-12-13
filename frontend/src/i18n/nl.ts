@@ -724,6 +724,10 @@ export const messages: Messages = {
       'Het bord en alles erop is weg voor al zijn leden. Dit kan niet ongedaan worden gemaakt.',
   },
   boards: {
+    moved: (name, folder) =>
+      folder === null
+        ? `‘${name}’ verplaatst naar Alle borden.`
+        : `‘${name}’ verplaatst naar ‘${folder}’.`,
     menu: {
       rename: 'Naam wijzigen',
       duplicate: 'Dupliceren',
@@ -852,6 +856,8 @@ export const messages: Messages = {
     newFolder: 'Nieuwe map',
     newBoard: 'Nieuw bord',
     loading: 'Borden laden…',
+    showMore: 'Meer borden tonen',
+    shown: (shown: number, total: number) => `${shown} van ${total} borden`,
     imported: (name, skipped) =>
       `‘${name}’ is geïmporteerd. ${plural('nl', skipped, {
         one: '1 element is',
@@ -887,9 +893,633 @@ export const messages: Messages = {
       `De borden en mappen erin blijven bewaard en gaan naar ‘${target}’.`,
   },
   board: {
+    colors: {
+      yellow: 'Geel',
+      orange: 'Oranje',
+      pink: 'Roze',
+      purple: 'Paars',
+      blue: 'Blauw',
+      green: 'Groen',
+      ink: 'Zwart',
+      grey: 'Grijs',
+      red: 'Rood',
+      white: 'Wit',
+      brown: 'Bruin',
+      lime: 'Limoen',
+      teal: 'Petrol',
+      cyan: 'Cyaan',
+      magenta: 'Magenta',
+    },
+    shapes: { rectangle: 'Rechthoek', ellipse: 'Ellips', diamond: 'Ruit' },
+    timerModes: { countdown: 'Aftellen', stopwatch: 'Stopwatch' },
+    routes: { straight: 'Recht', elbow: 'Haaks', curved: 'Gebogen' },
+    heads: {
+      arrow: 'Pijl',
+      open: 'Open pijl',
+      circle: 'Cirkel',
+      diamond: 'Ruit',
+      bar: 'Streep',
+      crowfoot: 'Kraaienpoot',
+    },
+    dashes: {
+      solid: 'Doorgetrokken',
+      dashed: 'Gestreept',
+      dotted: 'Gestippeld',
+    },
+    lineWidths: { thin: 'Dun', medium: 'Middel', thick: 'Dik' },
+    penWidths: {
+      fine: 'Fijn',
+      medium: 'Middel',
+      bold: 'Dik',
+      highlighter: 'Markeerstift',
+    },
+    reactions: {
+      'thumbs-up': 'Duim omhoog',
+      'thumbs-down': 'Duim omlaag',
+      heart: 'Hart',
+      party: 'Feest',
+      laugh: 'Lachen',
+      thinking: 'Nadenken',
+    },
+    parkingLabel: 'Klaar',
+    inboxLabel: 'Voeg je briefjes toe',
+    tools: {
+      select: 'Selecteren',
+      hand: 'Weergave verschuiven',
+      note: 'Plakbriefje',
+      shape: 'Vorm',
+      text: 'Tekst',
+      pen: 'Pen',
+      eraser: 'Gum',
+      arrow: 'Pijl',
+      icon: 'Emoji en pictogrammen',
+      timer: 'Timer',
+      todo: 'Takenlijst',
+      parking: 'Parkeerplaats',
+      inbox: 'Briefjesbus',
+      pad: 'Notitieblok',
+      table: 'Tabel',
+      mindmap: 'Mindmap',
+      image: 'Afbeelding',
+      video: 'Video',
+    },
+    table: {
+      column: (n) => `Kolom ${n}`,
+      row: (n) => `Rij ${n}`,
+      unnamed: 'zonder naam',
+      name: (columns, columnNames, rows, rowNames) =>
+        `Tabel met ${plural('nl', columns, { one: '1 kolom', other: '# kolommen' })}: ${columnNames}` +
+        (rows === 0
+          ? ''
+          : `; ${plural('nl', rows, { one: '1 rij', other: '# rijen' })}: ${rowNames}`),
+      sorted: (count, where) =>
+        `${plural('nl', count, { one: 'Eén briefje', other: '# briefjes' })} ingedeeld in ${where}`,
+      aColumn: 'een kolom',
+      aRow: 'een rij',
+      theColumn: 'de kolom',
+      theRow: 'de rij',
+      added: (name) => `Toegevoegd: ${name}`,
+      removed: (name) => `Verwijderd: ${name}`,
+    },
+    comments: {
+      refusals: {
+        too_many_comments:
+          'Dit element heeft al zoveel opmerkingen als het kan hebben.',
+        forbidden:
+          'Alleen wie de opmerking schreef en de eigenaar van het bord kunnen haar verwijderen.',
+      },
+    },
+    announce: {
+      pasted: (count) =>
+        plural('nl', count, {
+          one: '1 element geplakt.',
+          other: '# elementen geplakt.',
+        }),
+      copied: (count) =>
+        plural('nl', count, {
+          one: '1 element gekopieerd.',
+          other: '# elementen gekopieerd.',
+        }),
+      imagesNotPasted:
+        'De afbeeldingen konden niet op dit bord worden geplakt.',
+      pastedWithoutImages:
+        'Geplakt zonder de afbeeldingen, die niet naar dit bord konden worden gekopieerd.',
+      connected: (count) =>
+        plural('nl', count, {
+          one: 'Verbonden met een pijl.',
+          other: 'Verbonden met # pijlen.',
+        }),
+      locked: 'Vergrendeld',
+      unlocked: 'Ontgrendeld',
+      deleted: (count) =>
+        plural('nl', count, {
+          one: 'Verwijderd',
+          other: '# elementen verwijderd',
+        }),
+      focus: (description, at, of, selected) =>
+        `${description}, ${at} van ${of}${selected ? ', geselecteerd' : ''}`,
+      selected: (count) =>
+        plural('nl', count, {
+          one: 'Geselecteerd',
+          other: 'Geselecteerd, # elementen in totaal',
+        }),
+      notSelected: (count) =>
+        count === 0
+          ? 'Niet geselecteerd'
+          : plural('nl', count, {
+              one: 'Niet geselecteerd, 1 element blijft geselecteerd',
+              other: 'Niet geselecteerd, # elementen blijven geselecteerd',
+            }),
+      aligned: {
+        left: 'Links uitgelijnd',
+        centerX: 'Op hun horizontale midden uitgelijnd',
+        right: 'Rechts uitgelijnd',
+        top: 'Boven uitgelijnd',
+        centerY: 'Op hun verticale midden uitgelijnd',
+        bottom: 'Onder uitgelijnd',
+      },
+      distributedX: 'Horizontaal verdeeld',
+      distributedY: 'Verticaal verdeeld',
+      imagesPlaced: (count) =>
+        plural('nl', count, {
+          one: 'Afbeelding geplaatst',
+          other: '# afbeeldingen geplaatst',
+        }),
+      pastedImage: 'Afbeelding geplakt',
+      stacked: (count) =>
+        plural('nl', count, {
+          one: 'Eén briefje gestapeld',
+          other: '# briefjes gestapeld',
+        }),
+      spread: (count) =>
+        plural('nl', count, {
+          one: '1 briefje uitgespreid',
+          other: '# briefjes uitgespreid',
+        }),
+      tookTop: 'Bovenste briefje van de stapel gepakt',
+      grouped: (count) => `${count} elementen gegroepeerd`,
+      ungrouped: 'Groep opgeheven',
+      inboxOffline:
+        'De bus kan weer worden geopend zodra het bord verbonden is.',
+      commentsOffline:
+        'Opmerkingen kunnen worden geschreven en verwijderd zodra het bord verbonden is.',
+      commentFailed: 'De opmerking kon niet worden opgeslagen.',
+      inboxFailed: 'De bus kon niet worden geopend of gesloten.',
+      timesUp: (label) =>
+        label === '' ? 'De tijd is om' : `De tijd is om: ${label}`,
+      stoppedFollowing: (name) => `Je volgt ${name} niet meer.`,
+      followsYou: (name) => `${name} volgt jouw weergave.`,
+      tooManyReactions: (count) =>
+        `Dit briefje heeft al ${count} verschillende reacties, zoveel als het kan tonen.`,
+      todoToggled: (text, done) =>
+        `${text || 'Item'} ${done ? 'klaar' : 'niet klaar'}`,
+      chooseFirst: 'Kies eerst een emoji of een pictogram',
+      videoPlaced: 'Video geplaatst',
+      listFull: (count) => `Een lijst bevat hoogstens ${count} items`,
+      chosen: (name) => `${name} gekozen. Klik op het bord om het te plaatsen.`,
+      linkCopied: 'Link gekopieerd',
+      timerRefusals: {
+        timer_exists: 'Er loopt al een timer.',
+        forbidden: 'Alleen bewerkers kunnen de timer bedienen.',
+      },
+      timerOffline:
+        'De timer kan weer worden bediend zodra het bord verbonden is.',
+      timersOffline:
+        'Timers kunnen weer worden bediend zodra het bord verbonden is.',
+      videosOffline:
+        'Video’s kunnen weer worden bediend zodra het bord verbonden is.',
+      timerFailed: 'De timer kon niet worden gewijzigd.',
+      videoFailed: 'De video kon niet worden bediend.',
+    },
+    you: 'Jij',
+    reading: {
+      locked: (described) => `${described}, vergrendeld`,
+      noteWithDrawing: (color) =>
+        `Plakbriefje (${color.toLowerCase()}) met tekening`,
+      note: (color) => `Plakbriefje (${color.toLowerCase()})`,
+      shape: (color, shape) => `${shape} (${color.toLowerCase()})`,
+      text: 'Tekst',
+      drawing: (color) => `Tekening (${color.toLowerCase()})`,
+      arrow: 'Pijl',
+      line: 'Lijn',
+      icon: (color, icon) => `Pictogram ‘${icon}’ (${color.toLowerCase()})`,
+      emoji: (emoji) => `Emoji ${emoji}`,
+      image: 'Afbeelding',
+      video: (provider) => `${provider}-video`,
+      timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
+      centre: 'Midden van de mindmap',
+      inName: (mode) => mode.toLowerCase(),
+      topic: 'Onderwerp',
+      parking: (color) => `Parkeerplaats (${color.toLowerCase()})`,
+      inbox: (color) => `Briefjesbus (${color.toLowerCase()})`,
+      pad: (color) => `Notitieblok (${color.toLowerCase()})`,
+      todo: (color, progress) =>
+        `Takenlijst (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} klaar`}`,
+      level: (depth) => `niveau ${depth}`,
+      children: (count) =>
+        count === 0
+          ? 'geen subonderwerpen'
+          : plural('nl', count, {
+              one: '1 subonderwerp',
+              other: '# subonderwerpen',
+            }),
+      folded: (hidden) => `ingeklapt, ${hidden} verborgen`,
+      quoted: (kind, text) => `${kind} ‘${text}’`,
+      between: (kind, start, end) => `${kind} tussen ${start} en ${end}`,
+      fromTo: (kind, start, end) =>
+        [kind, start && `van ${start}`, end && `naar ${end}`]
+          .filter(Boolean)
+          .join(' '),
+      nothingSelected: 'Niets geselecteerd',
+      oneSelected: (described) => `${described}, geselecteerd`,
+      manySelected: (count) => `${count} elementen geselecteerd`,
+    },
+    timer: {
+      notStarted: 'niet gestart',
+      setTo: (time) => `ingesteld op ${time}`,
+      timesUp: 'de tijd is om',
+      left: (time, paused) => `nog ${time}${paused ? ', gepauzeerd' : ''}`,
+      counted: (time, paused) => `${time}${paused ? ', gepauzeerd' : ''}`,
+    },
+    todo: {
+      progress: (done, total, hidden) =>
+        total === 0
+          ? ''
+          : `${done} van ${total}` +
+            (hidden > 0 ? ` · ${hidden} verborgen` : ''),
+    },
+    menu: {
+      board: 'Bord',
+      selection: 'Selectie',
+      selectAll: 'Alles selecteren',
+      selectSeveral: 'Meerdere selecteren',
+      editLabel: 'Titel bewerken',
+      unparkAll: 'Iedereen uitparkeren',
+      duplicate: 'Dupliceren',
+      toFront: 'Naar voren brengen',
+      toBack: 'Naar achteren sturen',
+      connect: 'Met pijlen verbinden',
+      rotate: '90° draaien',
+      straighten: 'Rechtzetten',
+      tearOff: 'Briefje afscheuren',
+      stack: 'Stapelen',
+      takeTop: 'Bovenste briefje pakken',
+      spreadRow: 'In een rij uitspreiden',
+      spreadGrid: 'In een raster uitspreiden',
+      group: 'Groeperen',
+      ungroup: 'Groep opheffen',
+      lock: 'Vergrendelen',
+      unlock: 'Ontgrendelen',
+      delete: 'Verwijderen',
+      align: {
+        left: 'Links uitlijnen',
+        centerX: 'Horizontale middens uitlijnen',
+        right: 'Rechts uitlijnen',
+        top: 'Boven uitlijnen',
+        centerY: 'Verticale middens uitlijnen',
+        bottom: 'Onder uitlijnen',
+      },
+      distribute: {
+        x: 'Horizontaal verdelen',
+        y: 'Verticaal verdelen',
+      },
+    },
+    bar: {
+      colour: 'Kleur',
+      shapeColour: 'Kleur van de vorm',
+      timerColour: 'Kleur van de timer',
+      iconColour: 'Kleur van het pictogram',
+      comments: (count) =>
+        count === 0 ? 'Opmerkingen' : `Opmerkingen (${count})`,
+      playTogether: 'Voor iedereen afspelen',
+      textSize: 'Tekstgrootte',
+      showDone: 'Afgeronde tonen',
+      hideDone: 'Afgeronde verbergen',
+      defaultSize: 'Standaardgrootte',
+      spreadOut: 'Uitspreiden',
+      react: 'Reageren',
+      reactions: 'Reacties',
+      moreEmoji: 'Meer emoji…',
+      reactWith: 'Reageren met een emoji',
+      editText: 'Tekst bewerken',
+    },
+    island: {
+      boardMenu: ', bordmenu',
+      background: 'Achtergrond',
+      grid: 'Raster',
+      plain: 'Leeg',
+      timer: 'Timer',
+      exportImage: 'Exporteren als afbeelding',
+      exportPdf: 'Exporteren als pdf…',
+      exportFile: 'Exporteren als Boardcraft-bestand',
+      snapping: 'Uitlijnhulp',
+      snapGrid: 'Aan raster vastklikken',
+      noGrid: 'Dit bord toont geen raster.',
+      snapElements: 'Aan elementen vastklikken',
+      snapsBoth: 'Klikt vast aan het raster en aan elementen',
+      snapsGrid: 'Klikt alleen vast aan het raster',
+      snapsElements: 'Klikt alleen vast aan elementen',
+      snapsOff: 'Uit',
+    },
+    history: {
+      of: (name) => `Geschiedenis van ${name}`,
+      back: 'Terug naar het bord',
+      loading: 'Geschiedenis laden…',
+      empty:
+        'Dit bord heeft nog geen geschiedenis. Die begint bij de volgende wijziging.',
+      gap: 'Terwijl de geschiedenis uit stond',
+      guest: 'Een gast of een verwijderd account',
+      somebody: 'Iemand',
+      title: 'Tijdmachine',
+      stepBack: 'Stap terug',
+      stepForward: 'Stap vooruit',
+      pause: 'Pauze',
+      play: 'Afspelen',
+      step: 'Stap',
+      stepOf: (position, total) => `Stap ${position} van ${total}`,
+      start: 'Begin',
+      speed: 'Snelheid',
+      restore: 'Deze stand herstellen',
+      restoreTitle: 'Deze stand herstellen?',
+      restoreExplained:
+        'Het bord ziet er dan voor iedereen uit zoals bij deze stap.',
+    },
+    editor: {
+      label: 'Titel',
+      columnName: 'Naam van de kolom',
+      rowName: 'Naam van de rij',
+      list: (title) => (title === '' ? 'Takenlijst' : `Takenlijst ${title}`),
+      editing: (list) => `${list} bewerken`,
+      emptyEntry: 'Leeg item',
+      listTitle: 'Titel van de lijst',
+      title: 'Titel',
+      move: (entry) => `${entry === '' ? 'Item' : entry} verplaatsen`,
+      dragHint: 'Sleep om te verplaatsen, of Alt + pijltjestoetsen',
+      entry: (n) => `Item ${n}`,
+    },
+    inbox: {
+      underAMinute: 'nog minder dan een minuut',
+      left: (hours, minutes) =>
+        hours === 0
+          ? `nog ${minutes} min`
+          : minutes === 0
+            ? `nog ${hours} u`
+            : `nog ${hours} u ${minutes} min`,
+      minutes: (n) => `${n} min`,
+      hours: (n) => `${n} u`,
+      day: '1 dag',
+      fallbackName: 'briefjesbus',
+      closed: 'Gesloten voor gasten',
+      scan: (left) => `Scan om een briefje te sturen · ${left}`,
+      howLong: 'Hoe lang',
+      openFor: (name, duration) => `${name} ${duration} openen voor gasten`,
+      open: 'Openen voor gasten',
+      copyLink: 'Link kopiëren',
+      qr: (name) => `QR-code om briefjes naar ${name} te sturen`,
+      qrClosed: 'Gesloten',
+      close: (name) => `${name} sluiten`,
+    },
+    commentsPanel: {
+      title: 'Opmerkingen',
+      close: 'Opmerkingen sluiten',
+      none: 'Nog geen opmerkingen.',
+      deleteBy: (name) => `Opmerking van ${name} verwijderen`,
+      delete: 'Opmerking verwijderen',
+      write: 'Opmerking schrijven',
+      placeholder: 'Schrijf een opmerking…',
+      send: 'Plaatsen',
+    },
+    parking: {
+      lot: 'parkeerplaats',
+      parkedIn: (lot) => `Geparkeerd in ${lot}`,
+      nobody: 'Nog niemand geparkeerd',
+      parkMe: 'Parkeer mij',
+      unparkMe: 'Parkeer mij uit',
+      youUnpark: 'Jij, geparkeerd: uitparkeren',
+      away: '(weg)',
+    },
+    timerUi: {
+      board: 'Bordtimer',
+      paused: 'Gepauzeerd',
+      startedBy: (name) => `Gestart door ${name}`,
+      startedByPrefix: 'Gestart door ',
+      resume: 'Hervatten',
+      stop: 'Stoppen',
+      endSound: 'Eindgeluid',
+      dialogDescription: 'Een aftelling die iedereen op dit bord ziet.',
+      presets: 'Voorinstellingen',
+      ownTime: 'Eigen tijd',
+      minutes: 'Minuten',
+      seconds: 'Seconden',
+      start: 'Starten',
+      range: 'Kies een tijd van 5 seconden tot 3 uur.',
+      settings: 'Timerinstellingen',
+      labelExample: 'Groep A',
+      mode: 'Modus',
+      time: 'Tijd',
+      resets: 'Een nieuwe modus of tijd zet de timer terug.',
+      sound: 'Geluid van de timer',
+      fallbackName: 'timer',
+      reset: 'Terugzetten',
+      addMinute: '+1 min',
+      command: (action, label) => `${action}: ${label}`,
+    },
+    people: {
+      reconnecting: 'Opnieuw verbinden…',
+      list: 'Mensen op dit bord',
+      you: (name) => `${name} (jij)`,
+      follow: (name) => `${name} volgen`,
+      stopFollowing: (name) => `${name} niet meer volgen`,
+      following: (name) => `Je volgt ${name}`,
+      share: 'Delen',
+    },
+    video: {
+      name: (title, provider) =>
+        title === '' ? `${provider}-video` : `${title} (${provider})`,
+      play: (name) => `${name} afspelen`,
+      playTogether: (name) => `${name} voor iedereen afspelen`,
+      pauseTogether: (name) => `${name} voor iedereen pauzeren`,
+      close: (name) => `${name} sluiten`,
+      together: (name) => `${name}, voor iedereen afgespeeld`,
+      position: (name) => `Positie in ${name}`,
+      soundOn: 'Geluid aanzetten',
+      unmute: (name) => `Geluid van ${name} aanzetten`,
+      mute: (name) => `${name} dempen`,
+      onlyProviders:
+        'Alleen video’s van YouTube en Vimeo kunnen worden getoond.',
+      dialogDescription:
+        'Plak een link naar een video op YouTube of Vimeo. Er wordt daar pas iets geladen als iemand hem afspeelt.',
+      link: 'Link',
+      add: 'Video toevoegen',
+    },
+    pdf: {
+      title: 'Exporteren als pdf',
+      paper: 'Papier',
+      papers: {
+        fit: 'Het hele bord op één pagina',
+        a4: 'A4',
+        a3: 'A3',
+        letter: 'Letter',
+      },
+      orientation: 'Afdrukstand',
+      landscape: 'Liggend',
+      portrait: 'Staand',
+      split:
+        'Het bord wordt op zijn eigen grootte afgedrukt en over zoveel pagina’s verdeeld als nodig, hoogstens 64.',
+      print: 'Afdrukvenster openen',
+      failed: 'De pdf kon niet worden gemaakt.',
+    },
+    picker: {
+      emoji: 'Emoji',
+      searchEmoji: 'Emoji zoeken',
+      loadingEmoji: 'Emoji laden…',
+      emojiFailed: 'De emoji konden niet worden geladen.',
+      noEmoji: 'Geen emoji gevonden',
+      allEmoji: 'Alle emoji',
+      icons: 'Pictogrammen',
+      searchIcons: 'Pictogrammen zoeken',
+      loadingIcons: 'Pictogrammen laden…',
+      iconsFailed: 'De pictogrammen konden niet worden geladen.',
+      noIcon: 'Geen pictogram gevonden',
+      allIcons: 'Alle pictogrammen',
+      results: 'Resultaten',
+      recent: 'Recent',
+      reactHint: 'Kies een emoji om mee te reageren.',
+      emojiHint: 'Kies een emoji en klik dan op het bord.',
+      iconHint: 'Kies een pictogram en klik dan op het bord.',
+      place: (emoji) => `Klik op het bord om ${emoji} te plaatsen.`,
+      placeQuoted: (icon) => `Klik op het bord om ‘${icon}’ te plaatsen.`,
+      kind: 'Soort',
+      category: 'Categorie',
+      allCategories: 'Alle categorieën',
+      opacity: 'Dekking',
+      noFill: 'Geen vulling',
+      head: (end) =>
+        end === 'start' ? 'Punt aan het begin' : 'Punt aan het eind',
+      none: 'Geen',
+      style: 'Stijl',
+      width: 'Dikte',
+      form: 'Vorm',
+      skinTone: 'Huidskleur',
+      skinTones: {
+        0: 'Geen huidskleur',
+        1: 'Lichte huidskleur',
+        2: 'Middellichte huidskleur',
+        3: 'Middelkleurige huidskleur',
+        4: 'Middeldonkere huidskleur',
+        5: 'Donkere huidskleur',
+      },
+    },
+    tableControls: {
+      'add-column': 'Kolom toevoegen',
+      'add-row': 'Rij toevoegen',
+      'remove-column': 'Deze kolom verwijderen',
+      'remove-row': 'Deze rij verwijderen',
+    },
+    mindmap: {
+      addChild: 'Subonderwerp toevoegen (Tab)',
+      addBelow: 'Onderwerp eronder toevoegen (Enter)',
+    },
+    minimap: {
+      name: 'Minikaart',
+      description:
+        'Een overzicht van het hele bord. Als je erop drukt, gaat de weergave daarheen.',
+    },
+    words: {
+      content: 'Inhoud van het bord',
+      empty: 'Er staat nog niets op dit bord.',
+    },
+    canvas: {
+      description:
+        'Het bord. Elementen worden met een aanwijzer gemaakt, verplaatst en van grootte veranderd. Tab en Shift+Tab gaan in leesvolgorde van element naar element, en Spatie voegt het element aan de selectie toe of haalt het eruit. Control of Command met A selecteert alles wat niet vergrendeld is. De pijltjestoetsen verplaatsen de selectie, Enter bewerkt de tekst, Delete verwijdert haar, Control of Command met Shift en L vergrendelt of ontgrendelt haar, en Shift+F10 of de contextmenutoets opent het menu, dat haar dupliceert, schikt, uitlijnt en verdeelt. Met meerdere elementen geselecteerd verbindt het menu ze met pijlen in de volgorde waarin ze geselecteerd zijn, en Alt+Shift met een pijltjestoets voegt een verbonden kopie toe naast het ene geselecteerde element. Een dubbele punt, gevolgd door de naam van een emoji, en Enter plaatsen die emoji. Hierna volgt een lijst van alles op het bord.',
+    },
+    screen: {
+      loading: 'Bord laden…',
+      dismiss: 'Sluiten',
+      imageFailed: 'De afbeelding kon niet worden gemaakt.',
+      notFound: 'Bord niet gevonden',
+      notFoundExplained: 'Dit bord bestaat niet, of je bent er geen lid van.',
+    },
     toolbar: {
       twoRows: 'Twee rijen',
       twoColumns: 'Twee kolommen',
+      tools: 'Gereedschap',
+      move: 'Werkbalk verplaatsen',
+      moveHint: 'Sleep naar een andere rand, of gebruik de pijltjestoetsen',
+      more: 'Meer gereedschap',
+      customize: 'Werkbalk aanpassen…',
+      noteColour: 'Kleur van het plakbriefje',
+      penColour: 'Kleur van de pen',
+      penWidth: 'Dikte van de pen',
+      stylusOnly: 'Alleen de stylus tekent',
+    },
+    zoom: {
+      island: 'Geschiedenis en zoom',
+      undo: 'Ongedaan maken',
+      redo: 'Opnieuw',
+      out: 'Uitzoomen',
+      in: 'Inzoomen',
+      reset: 'Terug naar 100 %',
+      level: (percent) => `Zoom ${percent} %, terug naar 100 %`,
+    },
+    customizer: {
+      title: 'Werkbalk aanpassen',
+      description:
+        'Kies welk gereedschap in de werkbalk staat en in welke volgorde. De rest blijft in het menu ‘Meer gereedschap’ en houdt zijn toetsen. Je keuze wordt bij je account opgeslagen.',
+      buttons: 'Knoppen van de werkbalk',
+      reset: 'Standaard herstellen',
+      saveFailed: 'De werkbalk kon niet worden opgeslagen.',
+      resetFailed: 'De werkbalk kon niet worden hersteld.',
+      isReset: 'De werkbalk is weer standaard.',
+      shown: (name) => `${name} staat in de werkbalk.`,
+      hidden: (name) => `${name} staat in het menu ‘Meer gereedschap’.`,
+      show: (name) => `${name} in de werkbalk tonen`,
+      up: (name) => `${name} omhoog verplaatsen`,
+      down: (name) => `${name} omlaag verplaatsen`,
+    },
+  },
+  guest: {
+    closed: 'Deze bus is gesloten',
+    closedHint:
+      'Vraag de mensen bij het bord om hem weer te openen en scan de nieuwe code.',
+    offline: 'Geen verbinding',
+    offlineHint:
+      'Controleer de verbinding van je telefoon en laad de pagina opnieuw.',
+    sendingAs: (name) =>
+      name === '' ? 'Je stuurt zonder naam.' : `Je stuurt als ${name}.`,
+    change: 'Wijzigen',
+    note: 'Jouw briefje',
+    placeholder: 'Schrijf een briefje…',
+    sending: 'Versturen…',
+    send: 'Versturen',
+    sent: (count) =>
+      count === 0
+        ? ''
+        : plural('nl', count, {
+            one: '1 briefje verstuurd',
+            other: '# briefjes verstuurd',
+          }),
+    done: 'Klaar',
+    name: 'Je naam, op je briefjes getoond (optioneel)',
+    continue: 'Verder',
+    skip: 'Overslaan',
+    problems: {
+      failed: 'Het briefje kon niet worden verstuurd. Probeer het opnieuw.',
+      closed: 'Deze bus is gesloten. Je briefje is niet verstuurd.',
+      tooFast: (seconds) =>
+        `Niet zo snel: wacht ${seconds} seconden en verstuur het opnieuw.`,
+      inboxFull: 'Deze bus neemt geen briefjes meer aan.',
+      boardFull: 'Het bord is vol en neemt geen briefjes meer aan.',
+      unreachable:
+        'Geen verbinding. Je briefje is er nog; verstuur het opnieuw.',
+    },
+  },
+  timer: {
+    units: {
+      hours: (n) => plural('nl', n, { one: '1 uur', other: '# uur' }),
+      minutes: (n) => plural('nl', n, { one: '1 minuut', other: '# minuten' }),
+      seconds: (n) =>
+        plural('nl', n, { one: '1 seconde', other: '# seconden' }),
     },
   },
   live: {

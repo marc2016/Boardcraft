@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import {
   useEffect,
   useRef,
@@ -560,6 +561,7 @@ function LeavingView({
  * does to them. It fills its parent, which is the window.
  */
 export function Canvas() {
+  const t = useT()
   const { store, sync } = useBoard()
   const surface = useRef<HTMLDivElement>(null)
   /** The eraser's circle, moved by hand so that a moving pointer does not draw the board again. */
@@ -698,9 +700,7 @@ export function Canvas() {
       setBinShown(false)
       setOverBin(false)
     }, BIN_EXIT_MS)
-    store.announce(
-      ids.length === 1 ? 'Deleted' : `Deleted ${ids.length} elements`,
-    )
+    store.announce(t.board.announce.deleted(ids.length))
   }
 
   /**
@@ -778,9 +778,7 @@ export function Canvas() {
       return false
     }
     store.changeTodo(hit.id, { op: 'done', entry: entry.id, done: !entry.done })
-    store.announce(
-      `${entry.text || 'Entry'} ${entry.done ? 'not done' : 'done'}`,
-    )
+    store.announce(t.board.announce.todoToggled(entry.text, !entry.done))
     return true
   }
 
@@ -2230,7 +2228,7 @@ export function Canvas() {
             placeNote(store, point, store.noteColor, snap)
           } else if (store.tool === 'icon') {
             if (!placeGlyph(store, point, snap)) {
-              store.announce('Choose an emoji or an icon in the picker first')
+              store.announce(t.board.announce.chooseFirst)
             }
           } else if (store.tool === 'timer') {
             placeTimer(store, point, snap)
@@ -2475,7 +2473,7 @@ export function Canvas() {
         // Without videos, a video shows its picture and nothing that looks like it plays.
         data-videos={store.videosEnabled ? undefined : 'off'}
         role="application"
-        aria-label="Board"
+        aria-label={t.board.menu.board}
         aria-describedby="board-canvas-description"
         tabIndex={0}
         className={cn(
@@ -2886,18 +2884,7 @@ export function Canvas() {
         </LiveTimers.Provider>
       </div>
       <p id="board-canvas-description" className="sr-only">
-        The board. Elements are created, moved and resized with a pointer. Tab
-        and Shift+Tab go from element to element in reading order, and Space
-        adds the element to the selection or takes it out. Control or Command
-        with A selects everything that is not locked. The arrow keys move what
-        is selected, Enter edits its text, Delete removes it, Control or Command
-        with Shift and L locks or unlocks it, and Shift+F10 or the context-menu
-        key opens its menu, which duplicates, arranges, aligns and distributes
-        it. With several elements selected, the menu connects them with arrows
-        in the order they were selected, and Alt+Shift with an arrow key adds a
-        connected copy beside the one selected element. A colon followed by the
-        name of an emoji, and Enter, places that emoji. A list of everything on
-        the board follows.
+        {t.board.canvas.description}
       </p>
       <TextEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}

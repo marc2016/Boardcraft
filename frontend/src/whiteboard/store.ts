@@ -10,6 +10,7 @@
  * elements does not disturb it; see design.md of realtime-whiteboard.
  */
 
+import { currentMessages } from '@/i18n'
 import type { Role } from '@/lib/api'
 
 import type { Countdown } from '@/timer/countdown'
@@ -1228,7 +1229,7 @@ export class BoardStore {
     if (this.timerSound) {
       this.sound.play()
     }
-    this.announce("Time's up")
+    this.announce(currentMessages().board.announce.timesUp(''))
   }
 
   // ---- Timer elements -------------------------------------------------------------
@@ -1302,7 +1303,7 @@ export class BoardStore {
     }
     const timer = this.elements.get(element)
     const label = timer?.type === 'timer' ? timer.data.label.trim() : ''
-    this.announce(label === '' ? "Time's up" : `Time's up: ${label}`)
+    this.announce(currentMessages().board.announce.timesUp(label))
   }
 
   setTimerSound(on: boolean) {
@@ -1759,7 +1760,7 @@ export class BoardStore {
     this.listener?.follows?.(id, false)
     const name = this.people.find((person) => person.id === id)?.name
     if (name !== undefined) {
-      this.announce(`Stopped following ${name}.`)
+      this.announce(currentMessages().board.announce.stoppedFollowing(name))
     }
     this.notify()
   }
@@ -1828,7 +1829,7 @@ export class BoardStore {
     if (on) {
       this.listener?.viewChanged?.(this.sharedView())
       if (name !== undefined) {
-        this.announce(`${name} follows your view.`)
+        this.announce(currentMessages().board.announce.followsYou(name))
       }
     }
     this.notify()
@@ -1997,7 +1998,7 @@ export class BoardStore {
     const known = this.reactions.get(element)
     if (on && !known?.has(emoji) && (known?.size ?? 0) >= MAX_REACTIONS) {
       this.announce(
-        `This note already has ${MAX_REACTIONS} different reactions, as many as it can show.`,
+        currentMessages().board.announce.tooManyReactions(MAX_REACTIONS),
       )
       return
     }

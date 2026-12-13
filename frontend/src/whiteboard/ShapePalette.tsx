@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useEffect, useRef } from 'react'
 
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
@@ -59,6 +60,7 @@ function chosenField(shapes: readonly ShapeElement[]): string {
  * colour and the opacity can be set in one go.
  */
 export function ShapePalette() {
+  const t = useT()
   const { store } = useBoard()
   const coarse = useMediaQuery('(pointer: coarse)')
   const shapes = store
@@ -91,7 +93,7 @@ export function ShapePalette() {
   return (
     <div className="flex w-max flex-col gap-3">
       <RadioGroup
-        aria-label="Background"
+        aria-label={t.board.island.background}
         value={chosenField(shapes)}
         onValueChange={(value) => {
           endSlide()
@@ -108,8 +110,12 @@ export function ShapePalette() {
           <RadioGroupItem
             key={field}
             value={field}
-            aria-label={field === NO_FILL ? 'No fill' : COLOR_NAMES[field]}
-            title={field === NO_FILL ? 'No fill' : COLOR_NAMES[field]}
+            aria-label={
+              field === NO_FILL ? t.board.picker.noFill : COLOR_NAMES[field]
+            }
+            title={
+              field === NO_FILL ? t.board.picker.noFill : COLOR_NAMES[field]
+            }
             className={cn(
               'p-0.5 data-[state=checked]:ring-2 data-[state=checked]:ring-primary',
               coarse ? 'size-11' : 'size-8',
@@ -122,14 +128,14 @@ export function ShapePalette() {
       <div className="flex flex-col gap-1.5 px-1 pb-0.5">
         <div className="flex items-baseline justify-between text-sm">
           <span id="shape-opacity-label" className="font-medium">
-            Opacity
+            {t.board.picker.opacity}
           </span>
           <span className="text-muted-foreground tabular-nums">
             {opacity} %
           </span>
         </div>
         <Slider
-          aria-label="Opacity"
+          aria-label={t.board.picker.opacity}
           aria-valuetext={`${opacity} %`}
           min={FILL_OPACITIES[0]}
           max={FILL_OPACITIES[FILL_OPACITIES.length - 1]}
