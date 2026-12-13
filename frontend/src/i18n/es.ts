@@ -1574,7 +1574,8 @@ export const messages: Messages = {
       twoColumns: 'Dos columnas',
       tools: 'Herramientas',
       move: 'Mover la barra de herramientas',
-      moveHint: 'Arrastra a otro borde, o usa las flechas',
+      moveHint:
+        'Arrástrala a cualquier sitio, doble clic para restablecer; las flechas la llevan a un borde',
       more: 'Más herramientas',
       customize: 'Personalizar la barra de herramientas…',
       noteColour: 'Color de la nota adhesiva',

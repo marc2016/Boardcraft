@@ -31,8 +31,9 @@ inside the window (12 px margin) on every render and resize, so it never leaves 
 
 On release, the bar's box where it was dropped is looked at:
 
-1. If one of its sides is within 48 px of an edge of the window, it docks at that edge
-   (the nearest one if several). Its centre along the edge becomes the spot; if that is
+1. If its long side is within 48 px of an edge along it, it docks at that edge (the
+   nearest if several). It turns and docks at an edge across it when the pointer is
+   let go within 96 px of that edge, or the bar is pushed against it. Its centre along the edge becomes the spot; if that is
    within 48 px of the middle of the edge, the spot is dropped and the bar lies at the
    middle, as today.
 2. Otherwise it floats, keeps its edge and therefore its orientation, and the spot is
@@ -58,7 +59,7 @@ it in the right half. Docked bars get today's side.
 ### Keyboard
 
 Arrow keys on the handle dock the bar at the middle of that edge, as today. Shift with
-an arrow moves it by 48 px in that direction, letting go there by the same rules. Home
+an arrow moves it by 64 px in that direction, letting go there by the same rules. Home
 and a double-click bring it back to the start (bottom, middle, no spot).
 
 ### Other islands

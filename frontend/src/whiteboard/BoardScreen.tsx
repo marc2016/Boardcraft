@@ -57,7 +57,14 @@ import { SelectionMenu } from './SelectionMenu'
 import { BoardStore } from './store'
 import { BoardSync, boardSocketUrl, guestSocketUrl } from './sync'
 import { Toolbar } from './Toolbar'
-import { CRAMPED_VIEWPORT, readEdge, storeEdge, type Edge } from './toolbarEdge'
+import {
+  CRAMPED_VIEWPORT,
+  readEdge,
+  readSpot,
+  storeEdge,
+  storeSpot,
+  type Edge,
+} from './toolbarEdge'
 import { useBoardPreview } from './usePreview'
 import { VideoDialog } from './VideoDialog'
 import {
@@ -266,6 +273,7 @@ function Screen({
   const cramped = useMediaQuery(CRAMPED_VIEWPORT)
   const roomAtTheBottom = useMediaQuery(ROOM_AT_THE_BOTTOM)
   const [chosenEdge, setChosenEdge] = useState(readEdge)
+  const [chosenSpot, setChosenSpot] = useState(readSpot)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const shownOnce = useRef(false)
@@ -282,6 +290,8 @@ function Screen({
     store.setVideosEnabled(videosEnabled)
   }, [store, videosEnabled])
   const edge: Edge = cramped ? 'bottom' : chosenEdge
+  // Where there is little room, the toolbar lies at the middle of the bottom.
+  const spot = cramped ? null : chosenSpot
   const historyAtTheTop = edge === 'bottom' && !roomAtTheBottom
 
   useBoardKeys(store)
@@ -633,6 +643,7 @@ function Screen({
       />
       <Toolbar
         edge={edge}
+        spot={spot}
         fixed={cramped}
         onImages={canPlaceImages ? (files) => putImages(files) : undefined}
         onVideo={
@@ -641,9 +652,11 @@ function Screen({
             : undefined
         }
         uploading={uploading > 0}
-        onMove={(next) => {
+        onMove={(next, nextSpot) => {
           setChosenEdge(next)
           storeEdge(next)
+          setChosenSpot(nextSpot)
+          storeSpot(nextSpot)
         }}
       />
       <SelectionBar />

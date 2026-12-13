@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -48,7 +49,17 @@ import {
 } from './model'
 import type { Tool } from './store'
 import { ToolbarCustomizerDialog } from './ToolbarCustomizer'
-import { nearestEdge, readDouble, storeDouble, type Edge } from './toolbarEdge'
+import {
+  facing,
+  isUpright,
+  letGo,
+  placeAt,
+  readDouble,
+  storeDouble,
+  type Box,
+  type Edge,
+  type Spot,
+} from './toolbarEdge'
 import { arrange, TOOLBAR_ENTRIES, type ToolbarEntry } from './toolbarLayout'
 import { useToolbarLayout } from './useToolbarLayout'
 
@@ -75,12 +86,24 @@ const PLACE: Record<Edge, string> = {
   right: 'top-1/2 right-3 -translate-y-1/2',
 }
 
+/** The size of the board screen the toolbar lies on. */
+function viewOf(parent: HTMLElement) {
+  return {
+    width: parent.clientWidth || window.innerWidth,
+    height: parent.clientHeight || window.innerHeight,
+  }
+}
+
+/** How far Shift and an arrow key move the toolbar. */
+const NUDGE = 64
+
 /**
- * The tools. The toolbar can be dragged by its handle to another edge of the
- * window, where it snaps into place; the edge is remembered on the device.
+ * The tools. The toolbar can be dragged by its handle anywhere on the board
+ * screen; near an edge it docks there. The place is remembered on the device.
  */
 export function Toolbar({
   edge,
+  spot = null,
   fixed,
   onMove,
   onImages,
@@ -88,9 +111,11 @@ export function Toolbar({
   uploading = false,
 }: {
   edge: Edge
+  /** Away from the middle of its edge: where it lies. */
+  spot?: Spot | null
   /** Where there is too little room, the toolbar cannot be moved. */
   fixed: boolean
-  onMove: (edge: Edge) => void
+  onMove: (edge: Edge, spot: Spot | null) => void
   /** Takes the image files the person chose. Without it, there is no "Image" button. */
   onImages?: (files: File[]) => void
   /** Opens the dialog that puts a video on the board. Without it, there is no "Video" button. */
@@ -105,7 +130,57 @@ export function Toolbar({
   const [chosenDouble, setDouble] = useState(readDouble)
   const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
   const dragStart = useRef<{ x: number; y: number } | null>(null)
-  const upright = edge === 'left' || edge === 'right'
+  const bar = useRef<HTMLDivElement>(null)
+  const upright = isUpright(edge)
+  // Placed at a spot, the bar is measured and kept inside the board screen.
+  const [placed, setPlaced] = useState<{
+    left: number
+    top: number
+    side: Edge
+    align: 'start' | 'centre' | 'end'
+  } | null>(null)
+  useLayoutEffect(() => {
+    const element = bar.current
+    const parent = element?.parentElement
+    if (spot === null || element == null || parent == null) {
+      setPlaced(null)
+      return
+    }
+    const measure = () => {
+      const view = viewOf(parent)
+      const size = {
+        width: element.offsetWidth,
+        height: element.offsetHeight,
+      }
+      const { left, top } = placeAt(edge, spot, size, view)
+      const centre = { x: left + size.width / 2, y: top + size.height / 2 }
+      // Near an end of the screen a wide flyout lines up with that end of the bar.
+      const along = upright ? centre.y / view.height : centre.x / view.width
+      const align = along < 1 / 3 ? 'start' : along > 2 / 3 ? 'end' : 'centre'
+      const side = spot.docked ? edge : facing(edge, centre, view)
+      setPlaced((before) =>
+        before !== null &&
+        before.left === left &&
+        before.top === top &&
+        before.side === side &&
+        before.align === align
+          ? before
+          : { left, top, side, align },
+      )
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    observer.observe(parent)
+    window.addEventListener('resize', measure)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [edge, spot, upright])
+  // The side the flyouts open to, facing the middle of the screen.
+  const side = placed?.side ?? edge
+  const align = placed?.align ?? 'centre'
   // Pressing the chosen tool again closes its flyout, and once more opens it;
   // choosing a tool, here or by its key, opens the flyout again.
   const [folded, setFolded] = useState(false)
@@ -171,9 +246,49 @@ export function Toolbar({
     }
   }
 
+  /** Lets the bar go where it lies now, moved by the given distance. */
+  function release(dx: number, dy: number, pointer?: { x: number; y: number }) {
+    const element = bar.current
+    const parent = element?.parentElement
+    if (element == null || parent == null) {
+      return
+    }
+    const origin = parent.getBoundingClientRect()
+    const relative = (rect: DOMRect): Box => ({
+      left: rect.left - origin.left,
+      top: rect.top - origin.top,
+      width: rect.width,
+      height: rect.height,
+    })
+    // The box without the drag's own offset, which may still be on it.
+    const now = relative(element.getBoundingClientRect())
+    const box =
+      drag === null
+        ? now
+        : { ...now, left: now.left - drag.dx, top: now.top - drag.dy }
+    const moved = { ...box, left: box.left + dx, top: box.top + dy }
+    const islands = [...parent.querySelectorAll<HTMLElement>('[data-island]')]
+      .filter((island) => island !== element && !element.contains(island))
+      .map((island) => relative(island.getBoundingClientRect()))
+      .filter((island) => island.width > 0 && island.height > 0)
+    const next = letGo(
+      moved,
+      pointer === undefined
+        ? {
+            x: moved.left + moved.width / 2,
+            y: moved.top + moved.height / 2,
+          }
+        : { x: pointer.x - origin.left, y: pointer.y - origin.top },
+      edge,
+      viewOf(parent),
+      islands,
+    )
+    onMove(next.edge, next.spot)
+  }
+
   function onHandleUp(event: ReactPointerEvent<HTMLButtonElement>) {
     if (dragStart.current !== null && drag !== null) {
-      onMove(nearestEdge(event.clientX, event.clientY))
+      release(drag.dx, drag.dy, { x: event.clientX, y: event.clientY })
     }
     dragStart.current = null
     setDrag(null)
@@ -187,22 +302,40 @@ export function Toolbar({
       ArrowRight: 'right',
     }
     const target = next[event.key]
-    if (target !== undefined) {
+    if (event.key === 'Home') {
       event.preventDefault()
       event.stopPropagation()
-      onMove(target)
+      onMove('bottom', null)
+    } else if (target !== undefined) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (event.shiftKey) {
+        const [dx, dy] = {
+          bottom: [0, NUDGE],
+          top: [0, -NUDGE],
+          left: [-NUDGE, 0],
+          right: [NUDGE, 0],
+        }[target]
+        release(dx, dy)
+      } else {
+        onMove(target, null)
+      }
     }
   }
 
   return (
     <Island
+      ref={bar}
       role="toolbar"
       aria-label={t.board.toolbar.tools}
       aria-orientation={upright ? 'vertical' : 'horizontal'}
       data-edge={edge}
+      data-spot={
+        spot === null ? undefined : spot.docked ? 'docked' : 'floating'
+      }
       data-double={double || undefined}
       className={cn(
-        PLACE[edge],
+        spot === null && PLACE[edge],
         upright && !double && 'flex-col',
         // At the side of a low window the buttons give up some height, to stay clear of the corners.
         upright &&
@@ -220,11 +353,16 @@ export function Toolbar({
             : 'grid grid-flow-col grid-rows-2 [&>[data-span]]:row-span-2'),
         drag !== null && 'cursor-grabbing transition-none',
       )}
-      style={
-        drag !== null
-          ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` }
-          : undefined
-      }
+      style={{
+        ...(spot !== null &&
+          (placed === null
+            ? // Before it is measured: out of sight, so that it does not jump.
+              { left: 0, top: 0, visibility: 'hidden' as const }
+            : { left: placed.left, top: placed.top })),
+        ...(drag !== null && {
+          transform: `translate(${drag.dx}px, ${drag.dy}px)`,
+        }),
+      }}
     >
       {!fixed && (
         <>
@@ -243,6 +381,7 @@ export function Toolbar({
             onPointerMove={onHandleMove}
             onPointerUp={onHandleUp}
             onPointerCancel={onHandleUp}
+            onDoubleClick={() => onMove('bottom', null)}
             onKeyDown={onHandleKey}
           >
             <Icon path={upright ? mdiDragHorizontal : mdiDragVertical} />
@@ -361,7 +500,7 @@ export function Toolbar({
         />
       )}
       {store.tool === 'note' && flyout && (
-        <Flyout edge={edge} label={t.board.toolbar.noteColour}>
+        <Flyout edge={side} align={align} label={t.board.toolbar.noteColour}>
           {(Object.keys(NOTE_COLORS) as NoteColor[]).map((color) => (
             <Choice
               key={color}
@@ -394,7 +533,7 @@ export function Toolbar({
         </Flyout>
       )}
       {store.tool === 'shape' && flyout && (
-        <Flyout edge={edge} label={t.board.tools.shape}>
+        <Flyout edge={side} align={align} label={t.board.tools.shape}>
           {(Object.keys(SHAPE_ICONS) as ShapeKind[]).map((kind) => (
             <Choice
               key={kind}
@@ -421,7 +560,7 @@ export function Toolbar({
       {store.tool === 'icon' && flyout && (
         <Suspense
           fallback={
-            <Flyout edge={edge} label={t.board.tools.icon}>
+            <Flyout edge={side} align={align} label={t.board.tools.icon}>
               <p className="px-2 py-1.5 text-sm text-muted-foreground">
                 {t.common.loading}
               </p>
@@ -429,7 +568,8 @@ export function Toolbar({
           }
         >
           <GlyphPicker
-            edge={edge}
+            edge={side}
+            align={align}
             onClose={() => {
               store.setTool('select')
               document
@@ -443,7 +583,8 @@ export function Toolbar({
       )}
       {store.tool === 'pen' && flyout && (
         <Flyout
-          edge={edge}
+          edge={side}
+          align={align}
           label={t.board.tools.pen}
           // The colours and the widths in two rows, or two columns beside an
           // upright toolbar, so that the flyout stays narrow on a phone.

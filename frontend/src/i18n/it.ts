@@ -1583,7 +1583,8 @@ export const messages: Messages = {
       twoColumns: 'Due colonne',
       tools: 'Strumenti',
       move: 'Sposta la barra degli strumenti',
-      moveHint: 'Trascinala su un altro bordo, oppure usa le frecce',
+      moveHint:
+        'Trascinala dove vuoi, doppio clic per ripristinarla; le frecce la portano su un bordo',
       more: 'Altri strumenti',
       customize: 'Personalizza la barra degli strumenti…',
       noteColour: 'Colore della nota adesiva',

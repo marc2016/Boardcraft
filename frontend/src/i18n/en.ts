@@ -1555,7 +1555,8 @@ export const en = {
       twoColumns: 'Two columns',
       tools: 'Tools',
       move: 'Move toolbar',
-      moveHint: 'Drag to another edge, or use the arrow keys',
+      moveHint:
+        'Drag anywhere, double-click to reset; arrow keys dock it at an edge',
       more: 'More tools',
       customize: 'Customize toolbar…',
       noteColour: 'Colour of the sticky note',
