@@ -821,27 +821,27 @@ A sticky note that is added to an open board SHALL pop in, growing from slightly
 
 ### Requirement: A dragged sticky note lifts
 
-While an editor drags one or more sticky notes, each dragged note SHALL look lifted: a larger, softer shadow, a slight tilt, and its folded corner lifting off the paper with a growing shadow under it. When the notes are let go they SHALL settle back to flat, corner included, with a small spring. Lifting SHALL NOT change where a note ends up, and SHALL look the same with a mouse, a pen or a finger.
+While an editor drags one or more sticky notes, each dragged note SHALL look lifted: a larger, softer shadow and a slight tilt. When the notes are let go they SHALL settle back to flat with a small spring. Lifting SHALL NOT change where a note ends up, and SHALL look the same with a mouse, a pen or a finger.
 
 #### Scenario: Dragging a note
 
 - **WHEN** an editor drags a sticky note
-- **THEN** the note shows a larger shadow and a slight tilt while it follows the pointer, and its folded corner lifts off the paper
+- **THEN** the note shows a larger shadow and a slight tilt while it follows the pointer
 
 #### Scenario: Letting go
 
 - **WHEN** the editor lets go of the dragged note
-- **THEN** the note settles flat at the place where it was let go, and its corner lies folded flat again
+- **THEN** the note settles flat at the place where it was let go
 
 #### Scenario: Dragging with a finger
 
 - **WHEN** an editor drags a sticky note with one finger on a touch screen
-- **THEN** the note and its corner lift as with a mouse and follow the finger without lagging behind
+- **THEN** the note lifts as with a mouse and follows the finger without lagging behind
 
 #### Scenario: Others see no lift
 
 - **WHEN** an editor drags a note
-- **THEN** other people on the board see the note glide to its new places without a tilt and with its corner flat
+- **THEN** other people on the board see the note glide to its new places without a tilt
 
 ### Requirement: Changes not made by the pointer are eased
 
@@ -864,12 +864,12 @@ When undo or redo moves, resizes or recolours an element, the element SHALL move
 
 ### Requirement: Reduced motion on the board
 
-When the operating system or browser asks for reduced motion, elements on the board SHALL appear, disappear, move, resize and change colour at once, and a dragged note SHALL NOT tilt and its folded corner SHALL NOT lift. Elements let go over the bin SHALL fade out briefly where they are instead of falling into it. Where an element ends up SHALL be the same as with motion.
+When the operating system or browser asks for reduced motion, elements on the board SHALL appear, disappear, move, resize and change colour at once, and a dragged note SHALL NOT tilt. Elements let go over the bin SHALL fade out briefly where they are instead of falling into it. Where an element ends up SHALL be the same as with motion.
 
 #### Scenario: Reduced motion requested
 
 - **WHEN** a person whose system asks for reduced motion places, drags, deletes or undoes a sticky note
-- **THEN** every change shows at once, no note tilts, and every note's corner stays folded flat
+- **THEN** every change shows at once and no note tilts
 
 #### Scenario: Reduced motion and the bin
 
@@ -1318,29 +1318,6 @@ Resizing a sticky note, at any handle, SHALL leave its ink where it is on the bo
 - **WHEN** an editor resizes a selection of a sticky note with ink on it and a shape
 - **THEN** the ink stays at the same place relative to the middle of the note and keeps its size
 
-### Requirement: Ink on a note is drawn above it and clipped to it
-A note's ink SHALL be drawn right above the note and below every element that lies in front of the note. Ink outside the note's paper, including where its corner is cut away, SHALL be hidden at the paper's edge but stay in the stroke, and SHALL show again when the note grows over it. Ink over the folded corner SHALL stay visible.
-
-#### Scenario: Element in front of the note
-- **WHEN** a shape lies in front of a sticky note with ink on it
-- **THEN** the shape covers the note's ink as well as the note
-
-#### Scenario: Bringing the note to the front
-- **WHEN** an editor brings a sticky note with ink on it to the front
-- **THEN** its ink lies above every other element too, right above the note
-
-#### Scenario: Shrinking and growing back
-- **WHEN** an editor makes a sticky note with handwriting narrower than the handwriting, then wide again
-- **THEN** the handwriting is cut off at the note's edge while it is narrow, and complete again once the note is wide
-
-#### Scenario: Ink drawn over the edge
-- **WHEN** an editor writes on a sticky note and the last letters run a little over its edge
-- **THEN** the stroke belongs to the note and the part over the edge is hidden
-
-#### Scenario: Ink in the folded corner
-- **WHEN** an editor writes across the bottom-right corner of a sticky note
-- **THEN** the ink shows on the folded part and is hidden where the corner is cut away
-
 ### Requirement: A click on a note's ink selects the note
 A click or a drag on a note's ink SHALL act on the note as a click or a drag on the note does. A click on the ink of a note that is selected alone SHALL select the stroke under the pointer. Hidden ink outside the note SHALL not be hit.
 
@@ -1700,3 +1677,33 @@ Elements copied on one board SHALL be pasted on another board in the same way, a
 #### Scenario: An arrow to something left behind
 - **WHEN** the copied arrow was docked to a note that was not copied
 - **THEN** the pasted arrow ends where it ended before, without being docked there
+
+### Requirement: Sticky notes look like the cards of the board
+A sticky note SHALL be drawn as paper in its colour with all four corners rounded, as the cards of the board are, at most 10 board units and less on small notes, with the soft shadow of the cards. A note SHALL have no folded corner. Pictures and PDFs of a board SHALL show notes the same way.
+
+#### Scenario: Look of a note
+- **WHEN** a board holds a pink sticky note
+- **THEN** the note shows as pink paper with four rounded corners and a soft shadow, and no folded corner
+
+### Requirement: Ink on a note is drawn above it and clipped to its paper
+A note's ink SHALL be drawn right above the note and below every element that lies in front of the note. Ink outside the note's paper, including beyond its rounded corners, SHALL be hidden at the paper's edge but stay in the stroke, and SHALL show again when the note grows over it.
+
+#### Scenario: Element in front of the note
+- **WHEN** a shape lies in front of a sticky note with ink on it
+- **THEN** the shape covers the note's ink as well as the note
+
+#### Scenario: Bringing the note to the front
+- **WHEN** an editor brings a sticky note with ink on it to the front
+- **THEN** its ink lies above every other element too, right above the note
+
+#### Scenario: Shrinking and growing back
+- **WHEN** an editor makes a sticky note with handwriting narrower than the handwriting, then wide again
+- **THEN** the handwriting is cut off at the note's edge while it is narrow, and complete again once the note is wide
+
+#### Scenario: Ink drawn over the edge
+- **WHEN** an editor writes on a sticky note and the last letters run a little over its edge
+- **THEN** the stroke belongs to the note and the part over the edge is hidden
+
+#### Scenario: Ink across a corner
+- **WHEN** an editor writes across the bottom-right corner of a sticky note
+- **THEN** the ink shows on the paper and is hidden beyond the rounded corner
