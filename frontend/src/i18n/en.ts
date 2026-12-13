@@ -625,6 +625,27 @@ export const en = {
       noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
       changed: (key: string) => `changed ${key}`,
     },
+    account: {
+      data: 'Account',
+      boards: 'Boards it owns',
+      boardsExplained:
+        'Names and counts only. Administrators do not see what is on a board.',
+      noBoards: 'This account owns no boards.',
+      inBin: 'In the trash',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('en', elements, { one: '1 element', other: '# elements' })} · ` +
+        `${plural('en', members, { one: '1 member', other: '# members' })} · changed ${changed}`,
+      signIns: 'Recent sign-ins',
+      signInsExplained:
+        'The last 20, newest first, recorded since this version. No IP addresses are kept.',
+      noSignIns: 'No sign-ins recorded yet.',
+      methods: {
+        password: 'Password',
+        passkey: 'Passkey',
+        oidc: 'Single sign-on',
+        registration: 'Registration',
+      },
+    },
   },
   trash: {
     intro:

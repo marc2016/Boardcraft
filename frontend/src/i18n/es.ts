@@ -632,6 +632,27 @@ export const messages: Messages = {
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
       changed: (key) => `cambió ${key}`,
     },
+    account: {
+      data: 'Cuenta',
+      boards: 'Tableros propios',
+      boardsExplained:
+        'Solo nombres y cifras. Los administradores no ven lo que hay en un tablero.',
+      noBoards: 'Esta cuenta no tiene tableros propios.',
+      inBin: 'En la papelera',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('es', elements, { one: '1 elemento', other: '# elementos' })} · ` +
+        `${plural('es', members, { one: '1 miembro', other: '# miembros' })} · modificado el ${changed}`,
+      signIns: 'Inicios de sesión recientes',
+      signInsExplained:
+        'Los últimos 20, el más reciente primero, registrados desde esta versión. No se guardan direcciones IP.',
+      noSignIns: 'Aún no hay inicios de sesión registrados.',
+      methods: {
+        password: 'Contraseña',
+        passkey: 'Llave de acceso',
+        oidc: 'Inicio de sesión único',
+        registration: 'Registro',
+      },
+    },
   },
   trash: {
     intro:

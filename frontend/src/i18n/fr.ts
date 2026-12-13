@@ -632,6 +632,27 @@ export const messages: Messages = {
         `a fixé la taille des nouvelles notes adhésives à ${size}`,
       changed: (key) => `a modifié ${key}`,
     },
+    account: {
+      data: 'Compte',
+      boards: 'Tableaux possédés',
+      boardsExplained:
+        'Noms et nombres seulement. Les administrateurs ne voient pas le contenu d’un tableau.',
+      noBoards: 'Ce compte ne possède aucun tableau.',
+      inBin: 'Dans la corbeille',
+      boardCounts: (elements: number, members: number, changed: string) =>
+        `${plural('fr', elements, { one: '1 élément', other: '# éléments' })} · ` +
+        `${plural('fr', members, { one: '1 membre', other: '# membres' })} · modifié le ${changed}`,
+      signIns: 'Connexions récentes',
+      signInsExplained:
+        'Les 20 dernières, la plus récente d’abord, enregistrées depuis cette version. Aucune adresse IP n’est conservée.',
+      noSignIns: 'Aucune connexion enregistrée pour l’instant.',
+      methods: {
+        password: 'Mot de passe',
+        passkey: 'Clé d’accès',
+        oidc: 'Authentification unique',
+        registration: 'Inscription',
+      },
+    },
   },
   trash: {
     intro:

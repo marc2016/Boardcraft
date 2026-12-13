@@ -7,6 +7,7 @@ import { AuthProvider } from '@/auth/AuthProvider'
 import { AnonymousOnly, RequireAccount } from '@/auth/guards'
 import { BoardsProvider } from '@/boards/BoardsProvider'
 import { UpdateNotice } from '@/components/UpdateNotice'
+import AdminAccountPage from '@/pages/AdminAccountPage'
 import AdminPage from '@/pages/AdminPage'
 import BoardPage from '@/pages/BoardPage'
 import ConnectPage from '@/pages/ConnectPage'
@@ -78,6 +79,10 @@ export default function App() {
                 <Route path="/connect/:requestId" element={<ConnectPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/admin" element={<AdminPage />} />
+                <Route
+                  path="/admin/accounts/:accountId"
+                  element={<AdminAccountPage />}
+                />
                 <Route path="*" element={<NotFoundPage />} />
               </Route>
             </Route>

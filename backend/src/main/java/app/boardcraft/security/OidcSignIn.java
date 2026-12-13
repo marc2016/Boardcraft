@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 
 import app.boardcraft.accounts.Account;
 import app.boardcraft.accounts.AccountService;
+import app.boardcraft.accounts.AccountSignIns;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.web.ApiException;
 
@@ -135,7 +136,7 @@ public class OidcSignIn implements ClientRegistrationRepository {
         }
         try {
             Account account = this.accounts.signInWithOidc(user.getSubject(), user.getEmail(), displayName(user));
-            this.signIn.signIn(account, request, response);
+            this.signIn.signIn(account, AccountSignIns.Method.OIDC, request, response);
             redirect(response, "/");
         }
         catch (ApiException ex) {
