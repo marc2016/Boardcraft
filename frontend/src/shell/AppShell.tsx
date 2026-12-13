@@ -16,7 +16,8 @@ import { Sidebar } from './Sidebar'
 const NARROW_VIEWPORT = '(max-width: 767px)'
 
 /**
- * The frame around every page: the sidebar and, beside it, the page's content.
+ * The frame around every page: the sidebar and, beside it, the page's content
+ * on a pane.
  * The content is the route below it, or what it is given.
  */
 export default function AppShell({ children }: { children?: ReactNode }) {
@@ -31,7 +32,8 @@ export default function AppShell({ children }: { children?: ReactNode }) {
           <Sidebar />
         </aside>
       )}
-      <main className="flex min-w-0 flex-1 flex-col">
+      {/* The page lies on a pane of its own, so it reads clearly against the grid. */}
+      <main className="pane flex min-w-0 flex-1 flex-col p-2 md:p-3">
         {children ?? <Outlet />}
       </main>
     </div>

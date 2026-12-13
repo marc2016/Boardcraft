@@ -6,9 +6,10 @@
 
 ## Decisions
 
-- **The pane is `main` itself.** `main` gets the `surface` utility, so the glass look, the opaque look and the dark scheme follow from the tokens without new values. The alternative, a wrapper in every page, would repeat itself and miss pages added later.
-- **Full height.** `main` takes at least the height of the window minus the shell's padding and the update notice, so its bottom edge lines up with the sidebar's. Longer pages make it grow; the page scrolls as today.
-- **Padding.** The pane gets `p-2 md:p-4`; the pages keep their own padding, so the content sits about as far from the pane's edge as the sidebar's entries sit from theirs.
+- **The pane is `main` itself.** `main` gets a `pane` utility: the `surface` look with its own background token `--pane`. The alternative, a wrapper in every page, would repeat itself and miss pages added later.
+- **`--pane` is a shade below the surfaces.** Without the glass look a surface is opaque white (dark: `#171d27`), so white cards on a white pane would only be told apart by their shadow. The pane is `#f7f9fc` in the light scheme and `#131922` in the dark one; with the glass look it is the frosted surface itself (dark: a little thinner than the cards).
+- **Full height.** `main` is a flex item of the shell's row, which is at least as tall as the window, so it stretches down to the sidebar's bottom edge without a height of its own. Longer pages make it grow; the page scrolls as today.
+- **Padding.** The pane gets `p-2 md:p-3`; the pages keep their own padding, so the content sits about as far from the pane's edge as the sidebar's entries sit from theirs.
 - **Surfaces on the pane stay as they are.** With the glass look, a tile on the pane is a frosted surface on a frosted surface; the mock-up showed that it reads well, and tiles keep their shadow so they still look like things one can pick.
 - **Narrow screens.** The pane fills the width below the navigation bar, with the same rounding.
 - **Not touched:** the board screen, the sign-in and registration pages, the join page for guests, dialogs.
