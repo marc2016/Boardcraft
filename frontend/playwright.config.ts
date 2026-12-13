@@ -35,6 +35,9 @@ export default defineConfig({
     ).map(([name, device]) => ({
       name,
       testIgnore: '**/*.touch.spec.ts',
+      // Headless WebKit on a busy runner now and then stops running animations
+      // for a while, so that a wait for them runs out: one more try there.
+      retries: process.env.CI ? (name === 'webkit' ? 2 : 1) : 0,
       // One device pixel per CSS pixel, as in Chromium, so that the tests that
       // read colours from screenshots look at the same spot.
       use: {

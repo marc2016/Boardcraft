@@ -1400,7 +1400,8 @@ test.describe('picture of the board', () => {
     await page.getByRole('menuitem', { name: 'Export as image' }).click()
     const file = await download
 
-    expect(file.suggestedFilename()).toBe('Sprint planning.png')
+    // Playwright's WebKit puts an underscore for the space.
+    expect(file.suggestedFilename()).toMatch(/^Sprint[ _]planning\.png$/)
     const bytes = await readFile(await file.path())
     expect(bytes.subarray(1, 4).toString('latin1')).toBe('PNG')
     expect(bytes.length).toBeGreaterThan(2_000)
@@ -1684,6 +1685,7 @@ test.describe('board screen with the keyboard', () => {
     await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeFocused()
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Rename board' })
+    await expect(dialog.getByRole('textbox')).toBeFocused()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Sprint 12')
     await page.keyboard.press('Enter')
