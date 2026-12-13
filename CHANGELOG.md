@@ -27,6 +27,9 @@ is made is described in the [README](README.md#releasing).
   the right edge (on phones it covers the board), and everybody on the board,
   viewers and guests too, writes to each other there. Messages are kept with the
   board, the button counts what is new, and writers or the owner delete them.
+- Owners and editors bring one person or everybody to their own view from the
+  menu of an avatar ("Bring Anna to me", "Bring everyone to me"). Whoever is
+  brought follows that view and can go back to where they were.
 
 ### Around the boards
 

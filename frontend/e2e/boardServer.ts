@@ -706,6 +706,43 @@ export class BoardServer {
         }
         break
       }
+      case 'view':
+        broadcast(
+          room,
+          {
+            type: 'view',
+            id: by,
+            x: message.x,
+            y: message.y,
+            w: message.w,
+            h: message.h,
+          },
+          from,
+        )
+        break
+      case 'follow':
+        for (const connection of room.connections) {
+          if (connection !== from && connection.person.id === message.id) {
+            send(connection, { type: 'followed', by, on: message.on })
+          }
+        }
+        break
+      case 'bring': {
+        // To those named, or everybody else; only owners and editors bring.
+        if (from.role === 'viewer') {
+          break
+        }
+        const ids = message.all === true ? null : (message.ids as string[])
+        for (const connection of room.connections) {
+          if (
+            connection !== from &&
+            (ids === null || ids.includes(connection.person.id))
+          ) {
+            send(connection, { type: 'brought', by })
+          }
+        }
+        break
+      }
       case 'ping':
         send(from, { type: 'pong', now: Date.now() })
         break

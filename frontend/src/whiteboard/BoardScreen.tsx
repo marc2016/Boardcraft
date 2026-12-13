@@ -31,6 +31,7 @@ import { Canvas } from './Canvas'
 import { FollowFrame } from './FollowFrame'
 import { LiveReactions } from './LiveReactions'
 import { HighlightGlows, HighlightNotice } from './Highlights'
+import { BringNotice } from './BringNotice'
 import { HistoryIsland } from './HistoryIsland'
 import {
   copiedSelection,
@@ -662,6 +663,7 @@ function Screen({
       <SelectionBar />
       <SelectionMenu />
       <HighlightNotice />
+      <BringNotice />
       {message !== null && (
         <Island
           role="alert"

@@ -1663,6 +1663,21 @@ export const messages: Messages = {
     dismiss: 'Descartar',
     you: 'Tú',
   },
+  bring: {
+    actions: (name) => `Acciones para ${name}`,
+    one: (name) => `Traer a ${name} a mi vista`,
+    everyone: 'Traer a todos a mi vista',
+    broughtOne: (name) => `Has traído a ${name} a tu vista.`,
+    broughtMany: (count) =>
+      plural('es', count, {
+        one: 'Has traído a 1 persona a tu vista.',
+        other: 'Has traído a # personas a tu vista.',
+      }),
+    title: (name) => `${name} te ha traído a su vista`,
+    hint: 'Sigues su vista hasta que te muevas.',
+    back: 'Volver',
+    ok: 'OK',
+  },
   chat: {
     button: 'Chat',
     close: 'Cerrar el chat',
