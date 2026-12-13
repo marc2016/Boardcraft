@@ -1,0 +1,106 @@
+# mcp-server Specification
+
+## Purpose
+
+Boardcraft offers a remote MCP server so that AI assistants can read and edit boards on behalf of a signed-in person, with exactly that person's rights, live and recorded like the person's own edits.
+
+## Requirements
+
+### Requirement: MCP endpoint
+Boardcraft SHALL offer a remote MCP server at `/mcp` under the app's own address, speaking the Streamable HTTP transport without server-side sessions, so that any server instance can answer any request. It SHALL accept requests only with a valid OAuth access token (`mcp-oauth`) or personal access token (`access-tokens`) in the `Authorization: Bearer` header and SHALL NOT accept a session cookie.
+
+#### Scenario: Connecting with a token
+- **WHEN** an MCP client sends an initialize request to `/mcp` with a valid token
+- **THEN** the server answers with its name, version and the list of tools
+
+#### Scenario: No token
+- **WHEN** a request reaches `/mcp` without a token, or with an unknown, expired or revoked one
+- **THEN** the server answers 401 with a `WWW-Authenticate: Bearer` header
+
+#### Scenario: A browser session is not enough
+- **WHEN** a request reaches `/mcp` with a valid session cookie and no token
+- **THEN** the server answers 401
+
+### Requirement: Origin check
+The MCP endpoint SHALL refuse with 403 every request whose `Origin` header is present and is not the app's own address.
+
+#### Scenario: A request from another site
+- **WHEN** a request with a valid token carries `Origin: https://evil.example`
+- **THEN** the server answers 403 and does nothing
+
+### Requirement: Reading boards
+The MCP server SHALL offer tools to list the boards the person is a member of, to read one board as summaries of its elements (type, text, position, size, rotation, colour, shape, line ends, label, lock, group), optionally limited to an area or to types, and to search elements by text on one board or on all of the person's boards. A board read SHALL return at most 1,000 elements and say when more were left out.
+
+#### Scenario: Listing boards
+- **WHEN** an assistant calls `list_boards` for a person who is a member of three boards and owns a fourth in the trash
+- **THEN** it gets the three boards with name, id and the person's role, and not the one in the trash
+
+#### Scenario: Reading a board
+- **WHEN** an assistant calls `read_board` for a board with a yellow note "Ideas" and an arrow from it to a shape
+- **THEN** the result holds the note with its text, colour and box, the shape, and the arrow with the ids of both ends
+
+#### Scenario: Searching
+- **WHEN** an assistant calls `search_elements` with "budget" without a board
+- **THEN** it gets the elements containing "budget" on all boards of the person, each with its board
+
+### Requirement: Editing boards
+The MCP server SHALL offer tools to create notes, texts, shapes and arrows with labels, to change given fields of elements, to delete elements, to group and ungroup elements, and to arrange elements in a row, column or grid. Each call SHALL handle at most 200 elements and SHALL be all or nothing. Every element SHALL pass the same checks as an edit in the web app. New elements without a position SHALL be placed in free space next to the existing content.
+
+#### Scenario: Creating notes
+- **WHEN** an assistant calls `create_elements` with three notes without positions
+- **THEN** three notes lie on the board in free space to the right of the existing content, not covering anything
+
+#### Scenario: A refused element
+- **WHEN** an assistant calls `create_elements` with two notes, one of them with the colour "black"
+- **THEN** the call fails naming the refused element, and neither note is created
+
+#### Scenario: Connecting with an arrow
+- **WHEN** an assistant creates an arrow from one note to another with the label "leads to"
+- **THEN** the arrow is attached to both notes and follows them when they move
+
+### Requirement: Edits are live and the person's own
+A change made through the MCP server SHALL be stored like an edit in the web app, SHALL reach everybody who has the board open at once, and SHALL appear in the board history as a step of the person the token belongs to. It SHALL NOT enter the undo history of anybody on the board.
+
+#### Scenario: Somebody has the board open
+- **WHEN** an assistant moves a note while another member has the board open
+- **THEN** that member sees the note move without reloading
+
+#### Scenario: History
+- **WHEN** an assistant creates elements with Anna's token and board history is on
+- **THEN** the time machine shows a step by Anna with these elements
+
+### Requirement: Rights of the person
+Every tool call SHALL check the person's role on the board. A board the person is not a member of, and a board in the trash, SHALL be answered as not found. Viewers SHALL only read. A token with the scope "Read only" SHALL only read, whatever the role. A disabled account SHALL get no answer but 401.
+
+#### Scenario: Not a member
+- **WHEN** an assistant calls `read_board` with the id of a board the person is not a member of
+- **THEN** the call fails with "board not found"
+
+#### Scenario: A viewer
+- **WHEN** an assistant with the token of a viewer calls `create_elements`
+- **THEN** the call fails saying the role does not allow editing, and nothing changes
+
+#### Scenario: A read-only token
+- **WHEN** an assistant with a read-only token of an editor calls `delete_elements`
+- **THEN** the call fails saying the token only allows reading, and nothing changes
+
+### Requirement: Locked elements stay locked
+The MCP server SHALL NOT change, move, delete, group, ungroup or arrange an element that is locked or belongs to a locked group, and SHALL name it in the error.
+
+#### Scenario: Deleting a locked shape
+- **WHEN** an assistant calls `delete_elements` with a locked shape and a note
+- **THEN** the call fails naming the shape, and neither is deleted
+
+### Requirement: Limits
+The MCP server SHALL limit each token to 120 calls and 2,000 changed elements per minute and SHALL refuse request bodies over 1 MB. A call over the limit SHALL fail saying when to try again.
+
+#### Scenario: Too many calls
+- **WHEN** an assistant makes its 121st call within a minute
+- **THEN** the call fails with a message saying to retry later, and nothing changes
+
+### Requirement: Switched off
+While an administrator has switched the MCP server off, `/mcp` SHALL answer 404 to every request, and tokens SHALL be kept.
+
+#### Scenario: Switched off
+- **WHEN** an administrator switches assistants off and an assistant calls `list_boards` with a valid token
+- **THEN** the request is answered with 404

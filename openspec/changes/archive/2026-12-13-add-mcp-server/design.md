@@ -93,4 +93,4 @@ Instance setting `mcp_enabled` (default on), a switch "Assistants (MCP)" in the 
 
 ## Open Questions
 
-None blocking. Follow-ups to file as issues: "via assistant" marks in the history, server-side lock enforcement for the WebSocket, MCP resources and prompts.
+None blocking. Follow-ups filed: #196 "via assistant" marks in the history, #197 server-side lock enforcement for the WebSocket, #198 MCP resources and prompts.
