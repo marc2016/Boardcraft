@@ -234,6 +234,61 @@ describe('members', () => {
     expect(dialog.getByLabelText('Add a person')).toHaveValue('')
   })
 
+  it('suggests registered people by name and leaves members out of the choice', async () => {
+    const current = serve(
+      details({ ...board(), members: [details().members[0]] }),
+    )
+    server.on('GET', '/api/boards/b-sprint/member-candidates', () => [
+      {
+        id: 'a-hopper',
+        name: 'Grace Hopper',
+        email: 'grace@example.com',
+        member: false,
+      },
+      {
+        id: 'a-gracie',
+        name: 'Gracie Allen',
+        email: 'gracie@example.com',
+        member: true,
+      },
+    ])
+    server.on('POST', '/api/boards/b-sprint/members', () => {
+      current.board = details()
+      return details().members[1]
+    })
+    const dialog = await openSettingsOf('Sprint planning')
+    const field = dialog.getByRole('combobox', { name: 'Add a person' })
+
+    await userEvent.type(field, 'gr')
+    expect(dialog.queryByRole('listbox')).not.toBeInTheDocument()
+    await userEvent.type(field, 'a')
+    const list = await dialog.findByRole('listbox', { name: 'Matching people' })
+    const options = within(list).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'GHGrace Hoppergrace@example.com',
+      'GAGracie Allengracie@example.com' + 'Already a member',
+    ])
+    expect(options[1]).toHaveAttribute('aria-disabled', 'true')
+    expect(
+      server.requests(
+        'GET',
+        '/api/boards/b-sprint/member-candidates?query=gra',
+      ),
+    ).toHaveLength(1)
+
+    await userEvent.click(options[1])
+    expect(field).toHaveValue('gra')
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+
+    expect(field).toHaveValue('grace@example.com')
+    expect(dialog.queryByRole('listbox')).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(people(dialog)).toHaveLength(2))
+    expect(
+      server.requests('POST', '/api/boards/b-sprint/members')[0].body,
+    ).toEqual({ email: 'grace@example.com', role: 'editor' })
+  })
+
   it('suggests an invite link when no account has the address', async () => {
     serve(details())
     server.on('POST', '/api/boards/b-sprint/members', () =>

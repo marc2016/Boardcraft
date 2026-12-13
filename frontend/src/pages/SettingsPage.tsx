@@ -8,6 +8,7 @@ import { OidcSection } from './settings/OidcSection'
 import { PasskeysSection } from './settings/PasskeysSection'
 import { PasswordSection } from './settings/PasswordSection'
 import { ProfileSection } from './settings/ProfileSection'
+import { ToolbarSection } from './settings/ToolbarSection'
 
 export default function SettingsPage() {
   const { oidc } = useAuth()
@@ -21,6 +22,7 @@ export default function SettingsPage() {
       <PasskeysSection />
       {oidc && <OidcSection provider={oidc} />}
       <AppearanceSection />
+      <ToolbarSection />
       <AboutSection />
       <DeleteAccountSection />
     </div>

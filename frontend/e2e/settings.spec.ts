@@ -128,7 +128,8 @@ test.describe('settings page', () => {
     const appearance = page.getByRole('region', { name: 'Appearance' })
     await expect(appearance.getByRole('switch')).toHaveCount(1)
     await expect(appearance.getByRole('slider')).toHaveCount(0)
-    await expect(appearance.getByRole('radio')).toHaveCount(0)
+    // The colour scheme is a choice of three, not a level.
+    await expect(appearance.getByRole('radio')).toHaveCount(3)
     await expect(appearance.getByRole('combobox')).toHaveCount(0)
   })
 
@@ -225,5 +226,54 @@ test.describe('deleting the own account', () => {
     await expect(
       dialog.getByRole('button', { name: 'Delete my account' }),
     ).toHaveCount(0)
+  })
+})
+
+test.describe('profile picture', () => {
+  test('a chosen picture is cropped to a square, saved and shown instead of the initials', async ({
+    page,
+  }) => {
+    let saved: Buffer | null = null
+    await page.route('**/api/account/picture', async (route) => {
+      saved = route.request().postDataBuffer()
+      await route.fulfill({
+        json: { ...ada, picture: '/api/accounts/a-ada/picture?v=1' },
+      })
+    })
+    await page.route('**/api/accounts/a-ada/picture?v=1', (route) =>
+      route.fulfill({ body: saved!, contentType: 'image/jpeg' }),
+    )
+    await page.goto('/settings')
+    const profile = page.getByRole('region', { name: 'Profile' })
+
+    const chooser = page.waitForEvent('filechooser')
+    await profile.getByRole('button', { name: 'Choose picture' }).click()
+    await (await chooser).setFiles('../docs/screenshots/board.png')
+    const dialog = page.getByRole('dialog', { name: 'Profile picture' })
+    const section = dialog.getByRole('img', { name: 'Section of the picture' })
+    await expect(section.locator('img')).toBeVisible()
+    await section.focus()
+    await page.keyboard.press('+')
+    await page.keyboard.press('ArrowLeft')
+    await dialog.getByRole('button', { name: 'Save picture' }).click()
+
+    await expect(dialog).toBeHidden()
+    expect(saved).not.toBeNull()
+    const size = await page.evaluate(
+      async (bytes) => {
+        const bitmap = await createImageBitmap(
+          new Blob([new Uint8Array(bytes)], { type: 'image/jpeg' }),
+        )
+        return [bitmap.width, bitmap.height]
+      },
+      [...saved!],
+    )
+    expect(size).toEqual([512, 512])
+    await expect(
+      page.locator('[data-slot="avatar"] [data-slot="avatar-picture"]'),
+    ).toBeVisible()
+    await expect(
+      profile.getByRole('button', { name: 'Change picture' }),
+    ).toBeFocused()
   })
 })

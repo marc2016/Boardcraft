@@ -18,6 +18,8 @@ export interface Account {
   admin: boolean
   hasPassword: boolean
   oidcConnected: boolean
+  /** The address of the profile picture, or null without one. */
+  picture: string | null
 }
 
 /** Who is signed in, if anyone, and which optional parts this instance offers. */
@@ -54,6 +56,8 @@ export interface AccountRow {
   ownedBoards: number
   createdAt: string
   lastSignInAt: string | null
+  /** How many sessions the account has that have not ended; missing from a server before #53. */
+  sessions?: number
 }
 
 export interface ResetLink {
@@ -377,6 +381,7 @@ export interface AdminLogEntry {
     | 'reset_link'
     | 'deleted'
     | 'settings'
+    | 'signed_out'
   targetId: string | null
   targetName: string | null
   details: Record<string, unknown>
@@ -411,6 +416,14 @@ export function setAccountAdmin(accountId: string, admin: boolean) {
     'PUT',
     `/api/admin/accounts/${encodeURIComponent(accountId)}/admin`,
     { body: { admin } },
+  )
+}
+
+/** Ends every session of another account, so that it has to sign in again everywhere. */
+export function signOutAccount(accountId: string) {
+  return request<AccountRow>(
+    'POST',
+    `/api/admin/accounts/${encodeURIComponent(accountId)}/sign-out`,
   )
 }
 
@@ -487,6 +500,8 @@ export type BoardBackground = 'grid' | 'plain'
 export interface Folder {
   id: string
   name: string
+  /** The folder it lies in, or null at the top level. */
+  parentId: string | null
 }
 
 /** Everything the overview shows, in one answer. */
@@ -509,6 +524,8 @@ export interface Member {
   /** Only the owner of the board learns the addresses. */
   email: string | null
   role: Role
+  /** The address of their profile picture, or null without one. */
+  picture?: string | null
 }
 
 export interface InviteLink {
@@ -646,6 +663,54 @@ export function deleteBoardForGood(id: string) {
   return request<void>('DELETE', `/api/boards/trash/${id}`)
 }
 
+/** Where the board can be downloaded as a file that can be imported again. */
+export function boardFileAddress(boardId: string) {
+  return `/api/boards/${boardId}/export`
+}
+
+/** A new board from a file exported from Boardcraft, and how many of its elements were left out. */
+export function importBoard(file: File) {
+  return request<{ board: Board; skipped: number }>(
+    'POST',
+    '/api/boards/import',
+    { raw: new Blob([file], { type: 'application/zip' }) },
+  )
+}
+
+/** Which buttons a person keeps in the toolbar of boards; null for the default bar. */
+export async function fetchToolbarLayout() {
+  return (
+    (await request<{ order: string[]; hidden: string[] } | undefined>(
+      'GET',
+      '/api/account/toolbar',
+    )) ?? null
+  )
+}
+
+export function saveToolbarLayout(layout: {
+  order: string[]
+  hidden: string[]
+}) {
+  return request<{ order: string[]; hidden: string[] }>(
+    'PUT',
+    '/api/account/toolbar',
+    { body: layout },
+  )
+}
+
+export function resetToolbarLayout() {
+  return request<void>('DELETE', '/api/account/toolbar')
+}
+
+/** Sets the profile picture, already cropped to a square. */
+export function setProfilePicture(picture: Blob) {
+  return request<Account>('PUT', '/api/account/picture', { raw: picture })
+}
+
+export function removeProfilePicture() {
+  return request<Account>('DELETE', '/api/account/picture')
+}
+
 export function addMember(
   boardId: string,
   email: string,
@@ -654,6 +719,30 @@ export function addMember(
   return request<Member>('POST', `/api/boards/${boardId}/members`, {
     body: { email, role },
   })
+}
+
+/** A registered person the owner may add to a board. */
+export type MemberCandidate = {
+  id: string
+  name: string
+  email: string
+  /** Whether they are on the board already. */
+  member: boolean
+}
+
+/** The shortest search that suggests people; the server agrees. */
+export const MIN_MEMBER_SEARCH = 3
+
+export function fetchMemberCandidates(
+  boardId: string,
+  query: string,
+  signal?: AbortSignal,
+) {
+  return request<MemberCandidate[]>(
+    'GET',
+    `/api/boards/${boardId}/member-candidates?query=${encodeURIComponent(query)}`,
+    { signal },
+  )
 }
 
 export function changeMemberRole(
@@ -709,15 +798,23 @@ export function acceptInvitation(token: string) {
   )
 }
 
-export function createFolder(name: string) {
-  return request<Folder>('POST', '/api/folders', { body: { name } })
+/** Creates a folder at the top level, or inside another one. */
+export function createFolder(name: string, parentId: string | null = null) {
+  return request<Folder>('POST', '/api/folders', { body: { name, parentId } })
+}
+
+/** Moves a folder, with all that is in it, into another folder or to the top level for null. */
+export function moveFolder(id: string, parentId: string | null) {
+  return request<Folder>('PUT', `/api/folders/${id}/parent`, {
+    body: { parentId },
+  })
 }
 
 export function renameFolder(id: string, name: string) {
   return request<Folder>('PATCH', `/api/folders/${id}`, { body: { name } })
 }
 
-/** Deletes a folder. The boards in it return to the top level. */
+/** Deletes a folder. The boards and folders in it move one level up. */
 export function deleteFolder(id: string) {
   return request<void>('DELETE', `/api/folders/${id}`)
 }

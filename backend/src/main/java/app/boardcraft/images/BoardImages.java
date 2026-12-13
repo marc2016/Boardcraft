@@ -56,6 +56,20 @@ public class BoardImages {
     }
 
     /** An image to deliver: its bytes and its format. */
+    /** A PNG, JPEG, GIF or WebP image: its type and its size in pixels. */
+    public record Raster(String contentType, int width, int height) {
+    }
+
+    /** The type and size of a raster image, recognised by its bytes, or empty for anything else. */
+    public static Optional<Raster> raster(byte[] bytes) {
+        return ImageFormat.recognise(bytes)
+            .map((image) -> new Raster(image.format().contentType(), image.width(), image.height()));
+    }
+
+    /** What is stored of an upload: SVG images are cleaned first. */
+    private record Stored(byte[] bytes, String contentType, int width, int height) {
+    }
+
     public record Delivery(InputStream content, String contentType, long size) {
     }
 
@@ -87,13 +101,16 @@ public class BoardImages {
             throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "image_too_large",
                     "The image is larger than 10 MB.");
         }
-        ImageFormat.Recognised image = ImageFormat.recognise(bytes)
+        Stored image = ImageFormat.recognise(bytes)
+            .map((raster) -> new Stored(bytes, raster.format().contentType(), raster.width(), raster.height()))
+            .or(() -> SvgImages.clean(bytes)
+                .map((svg) -> new Stored(svg.bytes(), SvgImages.CONTENT_TYPE, svg.width(), svg.height())))
             .orElseThrow(() -> ApiException.badRequest("unsupported_image",
-                    "The file is not a PNG, JPEG, GIF or WebP image."));
+                    "The file is not a PNG, JPEG, GIF, WebP or SVG image."));
         UUID id = UUID.randomUUID();
-        String contentType = image.format().contentType();
+        String contentType = image.contentType();
         try {
-            store.put(key(boardId, id), bytes, contentType);
+            store.put(key(boardId, id), image.bytes(), contentType);
         }
         catch (IOException | RuntimeException ex) {
             log.warn("An image for board {} could not be stored: {}", boardId, ex.getMessage());
@@ -104,7 +121,7 @@ public class BoardImages {
                 INSERT INTO board_images (id, board_id, content_type, size, width, height, created_by, created_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """)
-            .params(id, boardId, contentType, bytes.length, image.width(), image.height(), accountId,
+            .params(id, boardId, contentType, image.bytes().length, image.width(), image.height(), accountId,
                     Timestamp.from(this.clock.instant()))
             .update();
         return new Uploaded(id, contentType, image.width(), image.height());

@@ -41,10 +41,11 @@ final class BoardViews {
         }
     }
 
-    record FolderView(String id, String name) {
+    record FolderView(String id, String name, String parentId) {
 
         static FolderView of(Folder folder) {
-            return new FolderView(folder.id().toString(), folder.name());
+            return new FolderView(folder.id().toString(), folder.name(),
+                    folder.parentId() != null ? folder.parentId().toString() : null);
         }
     }
 
@@ -60,11 +61,11 @@ final class BoardViews {
     }
 
     /** The email address is left out for everybody but the owner of the board. */
-    record MemberView(String id, String name, String email, String role) {
+    record MemberView(String id, String name, String email, String role, String picture) {
 
         static MemberView of(Member member, boolean withEmail) {
             return new MemberView(member.id().toString(), member.name(), withEmail ? member.email() : null,
-                    member.role().key());
+                    member.role().key(), member.picture());
         }
     }
 

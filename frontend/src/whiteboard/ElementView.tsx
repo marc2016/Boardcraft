@@ -61,6 +61,7 @@ import {
   parkingAccent,
   signBox,
 } from './parking'
+import { STACK_EDGE, STACK_EDGES } from './stacks'
 import { FONT_FAMILY, LINE_HEIGHT } from './text'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
@@ -637,8 +638,11 @@ export const ElementView = memo(function ElementView({
   ink,
   topicDepth = 0,
   topicColor = 'ink',
+  stack,
 }: {
   element: BoardElement
+  /** For a note in a stack: how deep it lies (0 on top) and how many notes the stack holds. */
+  stack?: { depth: number; count: number }
   /** The points of a line, from `pathKey`. */
   path?: string
   /** While the text is being typed, a text field shows it in its place. */
@@ -680,20 +684,40 @@ export const ElementView = memo(function ElementView({
       )
     case 'note':
     case 'shape':
-    case 'text':
+    case 'text': {
+      // Notes below the top of a stack show only their edges, down and to the right.
+      const below = stack === undefined ? 0 : Math.min(stack.depth, STACK_EDGES)
+      const box = (
+        <g transform={turnOf(element)}>
+          <Box element={element} hideText={hideText || below > 0} />
+        </g>
+      )
       return (
         <g
           data-element={elementId}
           data-type={element.type}
           data-motion={entering ? 'enter' : undefined}
           data-lifted={lifted ? '' : undefined}
+          data-stack-depth={stack?.depth}
         >
-          <g transform={turnOf(element)}>
-            <Box element={element} hideText={hideText} />
-          </g>
-          {ink}
+          {below > 0 ? (
+            <g
+              transform={`translate(${below * STACK_EDGE} ${below * STACK_EDGE})`}
+            >
+              {box}
+            </g>
+          ) : (
+            box
+          )}
+          {below === 0 && ink}
+          {stack !== undefined &&
+            stack.depth === 0 &&
+            element.type === 'note' && (
+              <StackCount note={element} count={stack.count} />
+            )}
         </g>
       )
+    }
     case 'todo':
       return (
         <g data-element={elementId} data-type="todo">
@@ -1161,5 +1185,28 @@ function ParkingBody({
         </text>
       )}
     </>
+  )
+}
+
+/** How many notes a stack holds, on the top note's upper right corner. */
+function StackCount({ note, count }: { note: NoteElement; count: number }) {
+  const { x, y, w } = note.data
+  const label = String(count)
+  const r = label.length > 2 ? 14 : 11
+  return (
+    <g data-slot="stack-count" aria-hidden="true">
+      <circle cx={x + w - 2} cy={y + 2} r={r} fill="#1f2937" />
+      <text
+        x={x + w - 2}
+        y={y + 2}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={12}
+        fontWeight={600}
+        fill="#ffffff"
+      >
+        {label}
+      </text>
+    </g>
   )
 }

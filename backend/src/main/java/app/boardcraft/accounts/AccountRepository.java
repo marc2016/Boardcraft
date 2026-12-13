@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 public class AccountRepository {
 
     private static final String COLUMNS = "id, email, display_name, password_hash, admin, oidc_subject, "
-            + "email_confirmed_at, created_at, last_sign_in_at, disabled_at";
+            + "email_confirmed_at, created_at, last_sign_in_at, disabled_at, picture_updated_at";
 
     private final JdbcClient jdbc;
 
@@ -68,7 +68,7 @@ public class AccountRepository {
                     timestamp(now))
             .update();
         return new Account(id, email, displayName, passwordHash, first, oidcSubject, emailConfirmedAt, now, null,
-                null);
+                null, null);
     }
 
     boolean anyAccountExists() {
@@ -136,6 +136,6 @@ public class AccountRepository {
         return new Account(rs.getObject("id", UUID.class), rs.getString("email"), rs.getString("display_name"),
                 rs.getString("password_hash"), rs.getBoolean("admin"), rs.getString("oidc_subject"),
                 instant(rs, "email_confirmed_at"), instant(rs, "created_at"), instant(rs, "last_sign_in_at"),
-                instant(rs, "disabled_at"));
+                instant(rs, "disabled_at"), instant(rs, "picture_updated_at"));
     }
 }

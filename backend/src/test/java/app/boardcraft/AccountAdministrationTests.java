@@ -42,6 +42,36 @@ class AccountAdministrationTests extends IntegrationTest {
     }
 
     @Test
+    void anAdministratorSignsSomebodyOutEverywhereAndSeesTheirSessions() {
+        Browser admin = signedIn("admin@example.com");
+        Browser grace = signedIn("grace@example.com");
+        Browser gracesPhone = browser();
+        assertThat(signIn(gracesPhone, "grace@example.com", PASSWORD).status()).isEqualTo(200);
+        String path = "/api/admin/accounts/" + idOf("grace@example.com");
+        assertThat(admin.get("/api/admin/accounts").<List<Integer>>read("$[?(@.email == 'grace@example.com')].sessions"))
+            .containsExactly(2);
+
+        Browser.Response answer = admin.post(path + "/sign-out", null);
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.<Integer>read("$.sessions")).isZero();
+        assertThat(signedInEmail(grace)).isNull();
+        assertThat(signedInEmail(gracesPhone)).isNull();
+        assertThat(signedInEmail(admin)).isEqualTo("admin@example.com");
+        assertThat(admin.get("/api/admin/log").<String>read("$[0].action")).isEqualTo("signed_out");
+        // The account itself still works.
+        assertThat(signIn(browser(), "grace@example.com", PASSWORD).status()).isEqualTo(200);
+
+        // Not the own account, and not for somebody who is no administrator.
+        assertThat(admin.post("/api/admin/accounts/" + idOf("admin@example.com") + "/sign-out", null).code())
+            .isEqualTo("own_account");
+        Browser again = browser();
+        signIn(again, "grace@example.com", PASSWORD);
+        assertThat(again.post("/api/admin/accounts/" + idOf("admin@example.com") + "/sign-out", null).status())
+            .isEqualTo(403);
+    }
+
+    @Test
     void aSessionOpenedWhileDisabledDoesNotCount() {
         Browser admin = signedIn("admin@example.com");
         Browser grace = signedIn("grace@example.com");

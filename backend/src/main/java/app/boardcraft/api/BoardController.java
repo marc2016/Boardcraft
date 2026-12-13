@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,6 +41,7 @@ import app.boardcraft.boards.InviteLinks;
 import app.boardcraft.boards.Role;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.web.ApiException;
+import app.boardcraft.whiteboard.BoardFiles;
 import app.boardcraft.whiteboard.BoardPreviews;
 
 /** Boards, their members and their invite links. Who may do what is decided in the services. */
@@ -78,9 +81,12 @@ class BoardController {
 
     private final InstanceSettings instanceSettings;
 
+    private final BoardFiles files;
+
     BoardController(BoardAccess access, Boards boards, Folders folders, BoardMembers members, InviteLinks links,
-            BoardPreviews previews, InstanceSettings instanceSettings) {
+            BoardPreviews previews, InstanceSettings instanceSettings, BoardFiles files) {
         this.instanceSettings = instanceSettings;
+        this.files = files;
         this.access = access;
         this.boards = boards;
         this.folders = folders;
@@ -179,6 +185,40 @@ class BoardController {
     }
 
     // ---- Members ------------------------------------------------------------------
+
+    /** Registered people matching what the owner typed into "Add a person". */
+    /** The board as a file that can be imported again. */
+    @GetMapping("/{id}/export")
+    ResponseEntity<byte[]> export(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable UUID id) {
+        Board board = this.access.require(id, principal.id(), Role.VIEWER);
+        byte[] file = this.files.export(id, principal.id());
+        return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType("application/zip"))
+            .header("Content-Disposition", ContentDisposition.attachment()
+                .filename(board.name() + ".boardcraft", java.nio.charset.StandardCharsets.UTF_8)
+                .build()
+                .toString())
+            .body(file);
+    }
+
+    record ImportedView(BoardView board, int skipped) {
+    }
+
+    /** A new board of the person from a file exported here or on another instance. */
+    @PostMapping("/import")
+    @ResponseStatus(HttpStatus.CREATED)
+    ImportedView importBoard(@AuthenticationPrincipal AccountPrincipal principal, HttpServletRequest request)
+            throws IOException {
+        byte[] file = request.getInputStream().readNBytes(BoardFiles.MAX_SIZE + 1);
+        BoardFiles.Imported imported = this.files.importFile(principal.id(), file);
+        return new ImportedView(BoardView.of(imported.board()), imported.skipped());
+    }
+
+    @GetMapping("/{id}/member-candidates")
+    List<BoardMembers.Candidate> candidates(@AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable UUID id, @RequestParam(defaultValue = "") String query) {
+        return this.members.candidates(id, principal.id(), query);
+    }
 
     @PostMapping("/{id}/members")
     @ResponseStatus(HttpStatus.CREATED)

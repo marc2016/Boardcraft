@@ -217,3 +217,64 @@ The owner SHALL be able to make another member of the board its owner. The previ
 #### Scenario: Open board
 - **WHEN** ownership is transferred while the new owner has the board open
 - **THEN** the new owner's role there changes without reloading
+
+### Requirement: Email to people added to a board
+
+When the owner adds a person to a board by their email address and email delivery is
+configured, the system SHALL send that person an email naming the owner, the board and
+the role, with a link to the board. It SHALL send nothing to accounts whose address is
+not confirmed or that are disabled, and nothing when someone joins through an invite
+link.
+
+#### Scenario: Added as an editor
+
+- **WHEN** Ada adds Grace to the board "Design review" as an editor
+- **THEN** Grace receives an email "Ada added you to the board "Design review"" with a link to the board
+
+#### Scenario: Address not confirmed
+
+- **WHEN** the owner adds a person whose address is not confirmed yet
+- **THEN** no email is sent
+
+#### Scenario: No email delivery
+
+- **WHEN** email delivery is not configured
+- **THEN** adding a member works as before and no email is sent
+
+### Requirement: Suggesting registered people when adding members
+
+While the owner types into the field for adding a person, the system SHALL suggest
+registered people whose name or email address contains what was typed, once at least
+three characters are typed. It SHALL suggest at most eight people, leave out disabled
+accounts and the owner, and list matches that start with the typed text first.
+
+#### Scenario: The owner types part of a name
+
+- **WHEN** the owner types "gra" and Grace Hopper has an account
+- **THEN** Grace Hopper is suggested with her name and email address
+
+#### Scenario: Too short a search
+
+- **WHEN** the owner has typed two characters
+- **THEN** no one is suggested
+
+#### Scenario: Choosing a suggestion
+
+- **WHEN** the owner chooses a suggestion with the mouse or with the arrow keys and Enter
+- **THEN** the field holds that person's email address, and Add adds them with the chosen role
+
+### Requirement: Suggestions show who is already a member
+
+Suggested people who are already members of the board SHALL be marked as such and SHALL
+NOT be choosable. Only the owner of the board SHALL get suggestions; anyone else SHALL
+be refused.
+
+#### Scenario: A member matches
+
+- **WHEN** a suggestion is already a member of the board
+- **THEN** it reads "Already a member" and choosing it does nothing
+
+#### Scenario: An editor asks for suggestions
+
+- **WHEN** an editor of the board asks the server for suggestions
+- **THEN** the server refuses with 403

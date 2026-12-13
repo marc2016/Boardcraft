@@ -32,6 +32,7 @@ export const ada = {
   admin: false,
   hasPassword: true,
   oidcConnected: false,
+  picture: null as string | null,
 }
 
 export const grace = {
@@ -98,7 +99,8 @@ async function mockBoards(
 ) {
   let boards = withBoards ? sampleBoards() : []
   const previews = new Map<string, Buffer>()
-  let folders = withBoards ? [{ id: 'f-clients', name: 'Clients' }] : []
+  let folders: { id: string; name: string; parentId: string | null }[] =
+    withBoards ? [{ id: 'f-clients', name: 'Clients', parentId: null }] : []
   let trash: {
     id: string
     name: string
@@ -136,18 +138,32 @@ async function mockBoards(
 
     if (kind === 'folders') {
       if (method === 'POST') {
-        const folder = { id: `f-${folders.length + 1}`, name: body.name }
+        const folder = {
+          id: `f-${folders.length + 1}`,
+          name: body.name,
+          parentId: body.parentId ?? null,
+        }
         folders = [...folders, folder]
         return route.fulfill({ status: 201, json: folder })
       }
       if (method === 'DELETE') {
-        folders = folders.filter((folder) => folder.id !== id)
+        const gone = folders.find((folder) => folder.id === id)
+        const up = gone?.parentId ?? null
+        folders = folders
+          .filter((folder) => folder.id !== id)
+          .map((folder) =>
+            folder.parentId === id ? { ...folder, parentId: up } : folder,
+          )
         boards.forEach((entry) => {
-          if (entry.folderId === id) entry.folderId = null
+          if (entry.folderId === id) entry.folderId = up
         })
         return route.fulfill({ status: 204 })
       }
       const folder = folders.find((candidate) => candidate.id === id)!
+      if (part === 'parent') {
+        folder.parentId = body.parentId ?? null
+        return route.fulfill({ json: folder })
+      }
       folder.name = body.name
       return route.fulfill({ json: folder })
     }
@@ -259,6 +275,8 @@ type Options = {
   boards: 'some' | 'none'
   /** An appearance choice already stored in the browser before the first visit. */
   storedGlass: 'on' | 'off' | null
+  /** The colour scheme stored on the device, or null for the default (light). */
+  storedScheme: 'light' | 'dark' | 'system' | null
   /** The live connections of the boards. A second page that is given it shares the boards. */
   boardServer: BoardServer
 }
@@ -322,6 +340,7 @@ export async function mockBackend(
 export const test = base.extend<Options>({
   server: ['connected', { option: true }],
   storedGlass: [null, { option: true }],
+  storedScheme: [null, { option: true }],
   account: ['user', { option: true }],
   boards: ['some', { option: true }],
   // eslint-disable-next-line no-empty-pattern
@@ -330,10 +349,16 @@ export const test = base.extend<Options>({
   },
 
   page: async (
-    { page, server, storedGlass, account, boards, boardServer },
+    { page, server, storedGlass, storedScheme, account, boards, boardServer },
     provide,
   ) => {
     await mockBackend(page, { server, account, boards, boardServer })
+    if (storedScheme) {
+      await page.addInitScript(
+        ([key, value]) => localStorage.setItem(key, value),
+        ['boardcraft.appearance.scheme', storedScheme] as const,
+      )
+    }
     if (storedGlass) {
       // Once per tab, so that a reload keeps what the test changed since.
       await page.addInitScript(

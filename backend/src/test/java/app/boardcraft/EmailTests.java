@@ -308,6 +308,40 @@ class EmailTests extends IntegrationTest {
             .doesNotContain("attacker.example");
     }
 
+    // ---- Being added to a board -------------------------------------------------
+
+    @Test
+    void peopleAddedToABoardAreToldByEmailWithALinkToIt() throws Exception {
+        Browser ada = confirmedAccount("ada@example.com");
+        confirmedAccount("grace@example.com");
+        String board = createBoard(ada, "Design review");
+
+        ada.post("/api/boards/" + board + "/members", Map.of("email", "grace@example.com", "role", "editor"));
+
+        MimeMessage message = onlyMessageTo("grace@example.com");
+        assertThat(message.getSubject()).isEqualTo("Name of ada@example.com added you to the board \"Design review\"");
+        assertThat(GreenMailUtil.getBody(message)).contains("as an editor");
+        assertThat(linkIn(message)).isEqualTo(PUBLIC_ADDRESS + "/b/" + board);
+    }
+
+    @Test
+    void unconfirmedAddressesGetNoMessageAboutBoards() {
+        Browser ada = confirmedAccount("ada@example.com");
+        register(browser(), "grace@example.com", "Grace");
+        onlyMessageTo("grace@example.com");
+        try {
+            mailServer.purgeEmailFromAllMailboxes();
+        }
+        catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+        String board = createBoard(ada, "Design review");
+
+        ada.post("/api/boards/" + board + "/members", Map.of("email", "grace@example.com", "role", "viewer"));
+
+        assertNoMessage();
+    }
+
     // ---- Helpers ----------------------------------------------------------------
 
     /** Registers an account, confirms its address and returns a browser signed in as it. */

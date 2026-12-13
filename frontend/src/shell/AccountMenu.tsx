@@ -1,6 +1,7 @@
 import { mdiLogout, mdiUnfoldMoreHorizontal } from '@mdi/js'
 
 import { useAccount, useAuth } from '@/auth/AuthContext'
+import { AvatarPicture } from '@/components/AvatarPicture'
 import { Icon } from '@/components/Icon'
 import {
   DropdownMenu,
@@ -26,8 +27,10 @@ export function AccountMenu() {
           data-slot="avatar"
           data-initials={initials(account.name)}
           aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground before:content-[attr(data-initials)]"
-        />
+          className="relative flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground before:content-[attr(data-initials)]"
+        >
+          <AvatarPicture src={account.picture} />
+        </span>
         <span className="min-w-0 flex-1 truncate font-medium">
           {account.name}
         </span>

@@ -27,7 +27,7 @@ import {
 } from '@/test/elements'
 import { setMediaQuery } from '@/test/media'
 import { renderAppAt } from '@/test/render'
-import { ADA, refusal, server } from '@/test/server'
+import { ADA, refusal, server, type Call } from '@/test/server'
 
 import { EMOJI_BASE, forgetEmoji } from './emoji'
 import { EMOJI_CHOICE_KEY } from './emojiChoice'
@@ -243,6 +243,90 @@ describe('the board screen', () => {
     expect(
       within(tools).getByRole('button', { name: 'More tools' }),
     ).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+describe('customized toolbar', () => {
+  it('shows the tools in the saved order and the hidden ones in a menu', async () => {
+    server.on('GET', '/api/account/toolbar', {
+      order: ['select', 'pen', 'hand', 'note'],
+      hidden: ['note', 'select'],
+    })
+    await openBoard()
+
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    await waitFor(() =>
+      expect(
+        within(tools)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label'))
+          .slice(1, 4),
+      ).toEqual(['Select', 'Pen', 'Eraser']),
+    )
+    expect(
+      within(tools).queryByRole('button', { name: 'Sticky note' }),
+    ).not.toBeInTheDocument()
+    await userEvent.click(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    )
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['Sticky note', 'Customize toolbar…'])
+    await userEvent.keyboard('{Escape}')
+
+    // The hidden tool still has its key.
+    await userEvent.keyboard('n')
+    expect(
+      within(tools).getByRole('button', { name: 'More tools' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('customizes the toolbar from the menu and saves it with the account', async () => {
+    server.on('GET', '/api/account/toolbar', {
+      order: ['select', 'hand', 'note'],
+      hidden: ['note'],
+    })
+    server.on('PUT', '/api/account/toolbar', ({ body }: Call) => body)
+    await openBoard()
+    const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    await userEvent.click(
+      await within(tools).findByRole('button', { name: 'More tools' }),
+    )
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: 'Customize toolbar…' }),
+    )
+    const dialog = within(
+      screen.getByRole('dialog', { name: 'Customize toolbar' }),
+    )
+
+    expect(
+      dialog.getByRole('switch', { name: 'Show Select in the toolbar' }),
+    ).toBeDisabled()
+    await userEvent.click(
+      dialog.getByRole('switch', { name: 'Show Pen in the toolbar' }),
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'Move Pen up' }))
+
+    const saved = server.requests('PUT', '/api/account/toolbar') as (Call & {
+      body: { order: string[]; hidden: string[] }
+    })[]
+    expect(saved).toHaveLength(2)
+    expect(saved[1].body.hidden).toEqual(['note', 'pen'])
+    expect(saved[1].body.order.slice(0, 7)).toEqual([
+      'select',
+      'hand',
+      'note',
+      'shape',
+      'pen',
+      'text',
+      'eraser',
+    ])
+    expect(dialog.getByRole('status')).toHaveTextContent(
+      'Pen moved to place 5 of',
+    )
+    expect(
+      within(tools).queryByRole('button', { name: 'Pen', hidden: true }),
+    ).not.toBeInTheDocument()
   })
 })
 
@@ -617,6 +701,7 @@ describe('editing elements', () => {
       'Colour',
       'Default size',
       'React',
+      'Comments',
       'Lock',
       'Duplicate',
       'Bring to front',
@@ -995,7 +1080,12 @@ describe('a viewer', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Export as image', 'Board settings'])
+    ).toEqual([
+      'Export as image',
+      'Export as PDF…',
+      'Export as Boardcraft file',
+      'Board settings',
+    ])
     expect(within(menu).queryByRole('menuitemradio')).not.toBeInTheDocument()
   })
 })
@@ -1011,7 +1101,14 @@ describe('the menu of the board', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Rename', 'Timer', 'Export as image', 'Board settings'])
+    ).toEqual([
+      'Rename',
+      'Timer',
+      'Export as image',
+      'Export as PDF…',
+      'Export as Boardcraft file',
+      'Board settings',
+    ])
     expect(
       within(menu).getByRole('menuitemradio', { name: 'Grid' }),
     ).toBeChecked()
@@ -1276,6 +1373,7 @@ describe('the menu of the selection', () => {
     'Distribute horizontally',
     'Distribute vertically',
     'Rotate 90°',
+    'Stack',
     'Group',
     'Lock',
     'Delete',
@@ -1867,12 +1965,12 @@ describe('the connection', () => {
         { name: 'Sticky note' },
       ),
     ).not.toBeInTheDocument()
-    // What is left for the selected note is to react to it.
+    // What is left for the selected note is to react to it and comment on it.
     expect(
       within(screen.getByRole('toolbar', { name: 'Selection' }))
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['React'])
+    ).toEqual(['React', 'Comments'])
   })
 
   it('shows "Board not found" when access to the board ends', async () => {
@@ -4756,7 +4854,7 @@ describe('locked elements', () => {
       within(bar)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Unlock', 'Duplicate'])
+    ).toEqual(['Comments', 'Unlock', 'Duplicate'])
     expect(badge('bg')).toHaveAccessibleName('Unlock')
     expect(document.querySelector('[data-handle]')).toBeNull()
 

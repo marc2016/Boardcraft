@@ -6,6 +6,7 @@ import { useAuth } from '@/auth/AuthContext'
 import { BoardSettingsDialog } from '@/boards/BoardSettingsDialog'
 import { NameDialog } from '@/boards/NameDialog'
 import {
+  boardFileAddress,
   ApiError,
   changeBoardBackground,
   fetchBoard,
@@ -38,6 +39,9 @@ import { Minimap } from './Minimap'
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { CommentsPanel } from './CommentsPanel'
+import { PdfDialog } from './PdfDialog'
+import { printBoard } from './pdf'
 import { TimerDialog } from './TimerDialog'
 import { TimerIsland } from './TimerIsland'
 import type { Background } from './model'
@@ -161,7 +165,7 @@ export function BoardScreen({
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer' | 'video'
+  kind: 'rename' | 'settings' | 'timer' | 'video' | 'export-pdf'
   opener: HTMLElement | null
 }
 
@@ -403,7 +407,13 @@ function Screen({ onGone }: { onGone: () => void }) {
   }
 
   function command(kind: BoardCommand, opener: HTMLElement | null) {
-    if (kind === 'export') {
+    if (kind === 'export-file') {
+      // The server sends the file as a download; the board stays open.
+      const link = document.createElement('a')
+      link.href = boardFileAddress(boardId)
+      link.download = ''
+      link.click()
+    } else if (kind === 'export') {
       exportBoard(store).catch((error: unknown) =>
         setFailure(
           error instanceof ApiError
@@ -479,6 +489,9 @@ function Screen({ onGone }: { onGone: () => void }) {
       <FollowFrame />
       {store.minimap && <Minimap atTheTop={historyAtTheTop} />}
       <TimerIsland className={cn('right-3', ROWS[timerRow])} />
+      <CommentsPanel
+        className={cn('right-3', ROWS[timerShown ? timerRow + 1 : timerRow])}
+      />
       <Toolbar
         edge={edge}
         fixed={cramped}
@@ -535,6 +548,15 @@ function Screen({ onGone }: { onGone: () => void }) {
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onStart={(seconds) => sync?.timer({ action: 'start', seconds })}
+        />
+      )}
+      {dialog?.kind === 'export-pdf' && (
+        <PdfDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onPrint={(paper, orientation) =>
+            printBoard(store, paper, orientation)
+          }
         />
       )}
       {dialog?.kind === 'video' && (

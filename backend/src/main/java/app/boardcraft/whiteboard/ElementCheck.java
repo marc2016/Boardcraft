@@ -154,6 +154,11 @@ final class ElementCheck {
         if (group != null) {
             // Every type can be grouped; the members share the id.
             clean.put("group", group.toString());
+            JsonNode stacked = data.get("stacked");
+            if (type.equals("note") && stacked != null && stacked.isBoolean() && stacked.booleanValue()) {
+                // A note of a stack: the notes of its group lie on one pile.
+                clean.put("stacked", true);
+            }
         }
         JsonNode rotation = data.get("rotation");
         if (ROTATABLE.contains(type) && rotation != null && rotation.isNumber()

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import {
   mdiDotsHorizontal,
+  mdiFolderMoveOutline,
   mdiFolderOutline,
   mdiPencilOutline,
   mdiTrashCanOutline,
@@ -19,16 +20,19 @@ import { cn } from '@/lib/utils'
 
 import { useBoardDrop } from './boardDrag'
 
-export type FolderAction = 'rename' | 'delete'
+export type FolderAction = 'rename' | 'move' | 'delete'
 
 /** One folder in the overview: a flat tile that opens the folder. */
 export function FolderTile({
   folder,
   boardCount,
+  folderCount = 0,
   onAction,
 }: {
   folder: Folder
   boardCount: number
+  /** How many folders lie directly in it. */
+  folderCount?: number
   onAction: (action: FolderAction, opener: HTMLElement | null) => void
 }) {
   const trigger = useRef<HTMLButtonElement>(null)
@@ -53,6 +57,8 @@ export function FolderTile({
             {folder.name}
           </span>
           <span className="block text-xs text-muted-foreground">
+            {folderCount > 0 &&
+              `${folderCount} ${folderCount === 1 ? 'folder' : 'folders'}, `}
             {boardCount} {boardCount === 1 ? 'board' : 'boards'}
           </span>
         </span>
@@ -71,6 +77,10 @@ export function FolderTile({
           >
             <Icon path={mdiPencilOutline} />
             Rename
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onAction('move', trigger.current)}>
+            <Icon path={mdiFolderMoveOutline} />
+            Move to folder
           </DropdownMenuItem>
           <DropdownMenuItem
             onSelect={() => onAction('delete', trigger.current)}
