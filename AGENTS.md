@@ -80,6 +80,28 @@ them only for questions, reviews and other work that changes nothing.
 7. **New ideas** that come up along the way become new issues with `status: open`,
    instead of being done on the side.
 
+## Translations
+
+Boardcraft speaks English, German, French, Spanish, Italian, Dutch, Polish and
+Portuguese (as in Portugal). Every text a person sees is translated, from now on in
+every change:
+
+- **No fixed texts in the interface.** Visible text, labels, `aria-label`s, titles,
+  placeholders, announcements and error messages come from the messages in
+  [`frontend/src/i18n/`](frontend/src/i18n/): get them with `useT()` in components, or
+  `currentMessages()` outside React. Dates and numbers go through `frontend/src/lib/format.ts`.
+- **Add every new text to all eight languages** in the same pull request. `en.ts` is the
+  source and defines the keys; the other files are typed `Messages`, so a missing key
+  fails `tsc`. Texts with values are functions; numbers that decide the wording use
+  `plural(...)` (Polish needs `one`, `few`, `many` and `other`). A function in `en.ts`
+  that returns one of several fixed strings needs the return type `: string`.
+- **Address people informally** in every language (du, tu, tú, tu, je, ty, tu), and keep
+  the terms listed at the top of each language file.
+- **Emails** take their texts from `backend/src/main/resources/mail/mails_<lang>.properties`
+  in the recipient's language; add a new key to every file.
+- Tests run in English; check a new screen in German too, where long words show
+  layout problems first.
+
 ## Issues and OpenSpec
 
 Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every change
