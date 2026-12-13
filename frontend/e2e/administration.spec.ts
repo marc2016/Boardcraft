@@ -283,6 +283,55 @@ test.describe('accounts in the administration', () => {
     expect(changes).toEqual([`PUT ${grace.id}/admin`])
   })
 
+  test('disables, enables and deletes several selected accounts at once', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin')
+    const bar = page.getByRole('toolbar', { name: 'Selected accounts' })
+
+    // Not the own account.
+    await expect(
+      page.getByRole('checkbox', { name: 'Select Ada Lovelace' }),
+    ).toHaveCount(0)
+    await page
+      .getByRole('checkbox', { name: 'Select all on this page' })
+      .check()
+    await expect(bar).toContainText('2 selected')
+    await bar.getByRole('button', { name: 'Disable' }).click()
+    await expect
+      .poll(() => changes)
+      .toEqual([`PUT ${grace.id}/disabled`, 'PUT a-linus/disabled'])
+    await expect(bar).toHaveCount(0)
+    await expect(accountRow(page, 'Grace Hopper')).toContainText('Disabled')
+
+    await page.getByRole('checkbox', { name: 'Select Grace Hopper' }).check()
+    await expect(bar).toContainText('1 selected')
+    await expect(bar.getByRole('button', { name: 'Disable' })).toBeDisabled()
+    await bar.getByRole('button', { name: 'Enable' }).click()
+    await expect.poll(() => changes.length).toBe(3)
+    expect(changes[2]).toBe(`PUT ${grace.id}/disabled`)
+
+    await page.getByRole('checkbox', { name: 'Select Grace Hopper' }).check()
+    await page.getByRole('checkbox', { name: 'Select Linus Torvalds' }).check()
+    await bar.getByRole('button', { name: 'Delete…' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Delete 2 accounts?' })
+    await expect(dialog).toContainText('Grace Hopper, Linus Torvalds')
+    await expect(dialog.getByRole('group')).toContainText(
+      'These accounts own 3 boards.',
+    )
+    await dialog.getByRole('radio', { name: 'Delete the boards' }).check()
+    await dialog.getByRole('button', { name: 'Delete 2 accounts' }).click()
+
+    await expect(dialog).toHaveCount(0)
+    await expect(accountRow(page, 'Grace Hopper')).toHaveCount(0)
+    await expect(accountRow(page, 'Linus Torvalds')).toHaveCount(0)
+    expect(changes.slice(3)).toEqual([
+      `DELETE ${grace.id}?boards=delete`,
+      'DELETE a-linus',
+    ])
+  })
+
   test('asks what happens to the boards and takes them over by default', async ({
     page,
   }) => {

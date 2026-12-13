@@ -658,6 +658,28 @@ export const messages: Messages = {
         registration: 'Registrierung',
       },
     },
+    bulk: {
+      toolbar: 'Ausgewählte Konten',
+      select: (name: string) => `${name} auswählen`,
+      selectPage: 'Alle auf dieser Seite auswählen',
+      selected: (count: number) =>
+        plural('de', count, { one: '1 ausgewählt', other: '# ausgewählt' }),
+      disable: 'Deaktivieren',
+      enable: 'Aktivieren',
+      delete: 'Löschen…',
+      clear: 'Auswahl aufheben',
+      failed: (failed: number, of: number) =>
+        `${failed} von ${of} konnten nicht geändert werden:`,
+      deleteTitle: (count: number) => `${count} Konten löschen?`,
+      deleteExplained: (names: string) =>
+        `${names} können sich nicht mehr anmelden und werden von jedem Board entfernt. Das lässt sich nicht rückgängig machen.`,
+      owns: (count: number) =>
+        plural('de', count, {
+          one: 'Diese Konten besitzen 1 Board. Was soll damit passieren?',
+          other: 'Diese Konten besitzen # Boards. Was soll damit passieren?',
+        }),
+      deleteButton: (count: number) => `${count} Konten löschen`,
+    },
   },
   trash: {
     intro:

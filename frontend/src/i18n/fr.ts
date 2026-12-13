@@ -658,6 +658,28 @@ export const messages: Messages = {
         registration: 'Inscription',
       },
     },
+    bulk: {
+      toolbar: 'Comptes sélectionnés',
+      select: (name: string) => `Sélectionner ${name}`,
+      selectPage: 'Tout sélectionner sur cette page',
+      selected: (count: number) =>
+        plural('fr', count, { one: '1 sélectionné', other: '# sélectionnés' }),
+      disable: 'Désactiver',
+      enable: 'Activer',
+      delete: 'Supprimer…',
+      clear: 'Effacer la sélection',
+      failed: (failed: number, of: number) =>
+        `${failed} sur ${of} n’ont pas pu être modifiés :`,
+      deleteTitle: (count: number) => `Supprimer ${count} comptes ?`,
+      deleteExplained: (names: string) =>
+        `${names} ne peuvent plus se connecter et sont retirés de tous les tableaux. C’est irréversible.`,
+      owns: (count: number) =>
+        plural('fr', count, {
+          one: 'Ces comptes possèdent 1 tableau. Que doit-il devenir ?',
+          other: 'Ces comptes possèdent # tableaux. Que doivent-ils devenir ?',
+        }),
+      deleteButton: (count: number) => `Supprimer ${count} comptes`,
+    },
   },
   trash: {
     intro:
