@@ -5,6 +5,8 @@
 
 import { useEffect, useMemo, useState } from 'react'
 
+import { useT } from '@/i18n/LanguageContext'
+
 import { gridPlacement, placeIcon } from './actions'
 import { useBoard } from './BoardContext'
 import type { PickerSource } from './GlyphPicker'
@@ -20,6 +22,7 @@ import { iconLabel } from './reading'
 
 /** The icons tab; its list is loaded the first time `shown` is true. */
 export function useIconSource(shown: boolean): PickerSource {
+  const t = useT()
   const { store } = useBoard()
   const [index, setIndex] = useState<IconIndex | null>(null)
   const [failed, setFailed] = useState(false)
@@ -54,18 +57,16 @@ export function useIconSource(shown: boolean): PickerSource {
   return useMemo((): PickerSource => {
     function choose(name: string) {
       store.setIconName(name)
-      store.announce(
-        `${iconLabel(name)} chosen. Click on the board to place it.`,
-      )
+      store.announce(t.board.announce.chosen(iconLabel(name)))
     }
     return {
       tab: 'icon',
-      title: 'Icons',
-      searchLabel: 'Search icons',
-      listLabel: 'Icons',
-      loadingText: 'Loading icons…',
-      failedText: 'The icons could not be loaded.',
-      nothingText: 'No icon found',
+      title: t.board.picker.icons,
+      searchLabel: t.board.picker.searchIcons,
+      listLabel: t.board.picker.icons,
+      loadingText: t.board.picker.loadingIcons,
+      failedText: t.board.picker.iconsFailed,
+      nothingText: t.board.picker.noIcon,
       state: failed ? 'failed' : index === null ? 'loading' : 'ready',
       categories,
       sections(category, query) {
@@ -77,15 +78,18 @@ export function useIconSource(shown: boolean): PickerSource {
         if (query.trim() !== '') {
           return [
             {
-              title: 'Results',
+              title: t.board.picker.results,
               keys: searchIcons(pool, query).map((entry) => entry.name),
             },
           ]
         }
         return [
-          { title: 'Recent', keys: category < 0 ? recent : [] },
+          { title: t.board.picker.recent, keys: category < 0 ? recent : [] },
           {
-            title: category < 0 ? 'All icons' : index.categories[category],
+            title:
+              category < 0
+                ? t.board.picker.allIcons
+                : index.categories[category],
             keys: pool.icons.map((entry) => entry.name),
           },
         ]
@@ -107,7 +111,7 @@ export function useIconSource(shown: boolean): PickerSource {
       },
       footer: (
         <IconColors
-          label="Colour of the icon"
+          label={t.board.bar.iconColour}
           value={color}
           onChange={(next) => store.setIconColor(next)}
           compact
@@ -115,8 +119,8 @@ export function useIconSource(shown: boolean): PickerSource {
       ),
       hint:
         chosen === null
-          ? 'Choose an icon, then click on the board.'
-          : `Click on the board to place “${iconLabel(chosen)}”.`,
+          ? t.board.picker.iconHint
+          : t.board.picker.placeQuoted(iconLabel(chosen)),
     }
-  }, [store, index, failed, categories, color, recent, chosen])
+  }, [store, index, failed, categories, color, recent, chosen, t])
 }

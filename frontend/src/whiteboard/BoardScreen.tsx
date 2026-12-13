@@ -1,3 +1,5 @@
+import { currentMessages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { mdiClose } from '@mdi/js'
 import { useNavigate } from 'react-router'
@@ -199,6 +201,7 @@ function Screen({
   onHistory: () => void
   onHistoryChanged: (on: boolean) => void
 }) {
+  const t = useT()
   const { store, boardId, sync } = useBoard()
   const navigate = useNavigate()
   const cramped = useMediaQuery(CRAMPED_VIEWPORT)
@@ -390,9 +393,7 @@ function Screen({
         cutSelection(store)
       } else {
         store.announce(
-          copied.elements.length === 1
-            ? 'Copied 1 element.'
-            : `Copied ${copied.elements.length} elements.`,
+          currentMessages().board.announce.copied(copied.elements.length),
         )
       }
     }
@@ -446,7 +447,7 @@ function Screen({
         setFailure(
           error instanceof ApiError
             ? describeError(error)
-            : 'The image could not be made.',
+            : t.board.screen.imageFailed,
         ),
       )
     } else {
@@ -503,7 +504,7 @@ function Screen({
           role="status"
           className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-muted-foreground"
         >
-          Loading board…
+          {t.board.screen.loading}
         </p>
       )}
       <BoardIsland
@@ -550,7 +551,7 @@ function Screen({
           {message}
           <IconButton
             icon={mdiClose}
-            name="Dismiss"
+            name={t.board.screen.dismiss}
             className="text-foreground"
             onClick={() => {
               setFailure(null)
@@ -561,9 +562,9 @@ function Screen({
       )}
       {dialog?.kind === 'rename' && (
         <NameDialog
-          title="Rename board"
+          title={t.overview.renameBoard}
           initialName={store.name}
-          submitLabel="Rename"
+          submitLabel={t.boards.menu.rename}
           opener={dialog.opener}
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {

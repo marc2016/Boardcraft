@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useCallback } from 'react'
 import {
   mdiPause,
@@ -23,6 +24,7 @@ import { TIMER_END_COLOR } from './timerReading'
  * never every second; its end is said once through the board's announcer.
  */
 export function TimerIsland({ className }: { className?: string }) {
+  const t = useT()
   const { store, sync } = useBoard()
   const timer = store.timer
   const onEnd = useCallback((run: string) => store.timerEnded(run), [store])
@@ -39,7 +41,7 @@ export function TimerIsland({ className }: { className?: string }) {
   return (
     <Island
       role="group"
-      aria-label="Board timer"
+      aria-label={t.board.timerUi.board}
       data-slot="timer-island"
       data-state={ended ? 'ended' : timer.state}
       className={cn('max-w-[calc(100vw-1.5rem)] gap-1 pl-1.5', className)}
@@ -48,8 +50,8 @@ export function TimerIsland({ className }: { className?: string }) {
         data-slot="timer-time"
         aria-label={
           ended
-            ? "Time's up"
-            : `${spoken(left)} left${paused ? ', paused' : ''}`
+            ? t.board.announce.timesUp('')
+            : t.board.timer.left(spoken(left), paused)
         }
         className={cn(
           'flex h-9 min-w-16 shrink-0 items-center justify-center rounded-md px-2 text-lg font-semibold tabular-nums',
@@ -58,19 +60,19 @@ export function TimerIsland({ className }: { className?: string }) {
         )}
         style={ended ? { backgroundColor: TIMER_END_COLOR } : undefined}
       >
-        {ended ? "Time's up" : format(left)}
+        {ended ? t.board.announce.timesUp('') : format(left)}
       </span>
       {paused && (
         <span className="shrink-0 text-xs font-medium text-muted-foreground uppercase">
-          Paused
+          {t.board.timerUi.paused}
         </span>
       )}
       {starter !== '' && (
         <span
-          title={`Started by ${starter}`}
+          title={t.board.timerUi.startedBy(starter)}
           className="min-w-0 truncate px-1 text-sm text-muted-foreground"
         >
-          <span className="sr-only">Started by </span>
+          <span className="sr-only">{t.board.timerUi.startedByPrefix}</span>
           {starter}
         </span>
       )}
@@ -79,7 +81,7 @@ export function TimerIsland({ className }: { className?: string }) {
           {!ended && (
             <IconButton
               icon={paused ? mdiPlay : mdiPause}
-              name={paused ? 'Resume' : 'Pause'}
+              name={paused ? t.board.timerUi.resume : t.board.history.pause}
               className="shrink-0"
               onClick={() =>
                 sync?.timer({ action: paused ? 'resume' : 'pause', run })
@@ -96,7 +98,7 @@ export function TimerIsland({ className }: { className?: string }) {
           </Button>
           <IconButton
             icon={mdiStop}
-            name="Stop"
+            name={t.board.timerUi.stop}
             className="shrink-0"
             onClick={() => sync?.timer({ action: 'stop', run })}
           />
@@ -104,7 +106,7 @@ export function TimerIsland({ className }: { className?: string }) {
       )}
       <IconButton
         icon={store.timerSound ? mdiVolumeHigh : mdiVolumeOff}
-        name="End sound"
+        name={t.board.timerUi.endSound}
         pressed={store.timerSound}
         className="shrink-0"
         onClick={() => store.setTimerSound(!store.timerSound)}

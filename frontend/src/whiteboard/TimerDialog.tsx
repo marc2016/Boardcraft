@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useState, type FormEvent } from 'react'
 
 import { Alert } from '@/components/ui/alert'
@@ -26,6 +27,7 @@ export function TimerDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   const [minutes, setMinutes] = useState('5')
   const [seconds, setSeconds] = useState('0')
   const [error, setError] = useState<string | null>(null)
@@ -43,7 +45,7 @@ export function TimerDialog({
       total < SHORTEST_SECONDS ||
       total > LONGEST_SECONDS
     ) {
-      setError('Choose a time from 5 seconds to 3 hours.')
+      setError(t.board.timerUi.range)
       return
     }
     start(total)
@@ -52,13 +54,13 @@ export function TimerDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Timer</DialogTitle>
+        <DialogTitle>{t.board.island.timer}</DialogTitle>
         <DialogDescription>
-          A countdown that everybody on this board sees.
+          {t.board.timerUi.dialogDescription}
         </DialogDescription>
         <div
           role="group"
-          aria-label="Presets"
+          aria-label={t.board.timerUi.presets}
           className="grid grid-cols-4 gap-2"
         >
           {PRESETS.map((preset) => (
@@ -75,11 +77,13 @@ export function TimerDialog({
         <form onSubmit={submit} className="grid gap-4" noValidate>
           {error && <Alert variant="destructive">{error}</Alert>}
           <fieldset className="grid gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium">Own time</legend>
+            <legend className="mb-1.5 text-sm font-medium">
+              {t.board.timerUi.ownTime}
+            </legend>
             <div className="flex items-center gap-2">
               <Input
                 id="timer-minutes"
-                aria-label="Minutes"
+                aria-label={t.board.timerUi.minutes}
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -93,7 +97,7 @@ export function TimerDialog({
               </Label>
               <Input
                 id="timer-seconds"
-                aria-label="Seconds"
+                aria-label={t.board.timerUi.seconds}
                 type="number"
                 inputMode="numeric"
                 min={0}
@@ -110,10 +114,10 @@ export function TimerDialog({
           <div className="flex justify-end gap-2">
             <DialogClose asChild>
               <Button type="button" variant="ghost">
-                Cancel
+                {t.common.cancel}
               </Button>
             </DialogClose>
-            <Button type="submit">Start</Button>
+            <Button type="submit">{t.board.timerUi.start}</Button>
           </div>
         </form>
       </DialogContent>

@@ -1,3 +1,4 @@
+import { currentMessages } from '@/i18n'
 import { resolveBoardVideo } from '@/lib/api'
 
 import type { Point } from './geometry'
@@ -43,7 +44,7 @@ export async function placeVideo(
   store.run(() => store.set(element))
   store.select([element.id])
   store.setTool('select')
-  store.announce('Video placed')
+  store.announce(currentMessages().board.announce.videoPlaced)
 }
 
 /** The video link that pasted text is, as a whole, or null. */

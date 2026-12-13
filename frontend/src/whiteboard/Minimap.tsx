@@ -5,6 +5,8 @@
 
 import { useRef, type PointerEvent } from 'react'
 
+import { useT } from '@/i18n/LanguageContext'
+
 import { useBoard } from './BoardContext'
 import { boundsOf, type Point } from './geometry'
 import {
@@ -17,6 +19,7 @@ import {
 import { NOTE_COLORS } from './model'
 
 export function Minimap({ atTheTop }: { atTheTop: boolean }) {
+  const t = useT()
   const { store } = useBoard()
   const pressed = useRef<number | null>(null)
 
@@ -55,8 +58,8 @@ export function Minimap({ atTheTop }: { atTheTop: boolean }) {
   return (
     <div
       role="group"
-      aria-label="Minimap"
-      aria-description="An overview of the whole board. Pressing on it moves the view there."
+      aria-label={t.board.minimap.name}
+      aria-description={t.board.minimap.description}
       data-island=""
       data-place={atTheTop ? 'top' : 'bottom'}
       className="surface surface-raised pointer-events-auto relative p-1 max-sm:hidden"

@@ -7,6 +7,8 @@
  * off. A stack of one is a plain note.
  */
 
+import { currentMessages } from '@/i18n'
+
 import { elementAt } from './geometry'
 import { groupOf, membersOf } from './groups'
 import { isLocked, newId, type BoardElement, type NoteElement } from './model'
@@ -174,7 +176,7 @@ export function stackSelection(store: BoardStore) {
   const rest = ordered.slice(1)
   store.run(() => pile(store, base, rest))
   store.select(membersOf(store.all(), groupOf(store.get(base.id)) as string))
-  store.announce(`Stacked ${notes.length} notes`)
+  store.announce(currentMessages().board.announce.stacked(notes.length))
 }
 
 /** Takes the last note off a stack that holds only one any more. Must run inside a step. */
@@ -224,9 +226,7 @@ export function settleStacks(
       store.select(
         membersOf(store.all(), groupOf(store.get(base.id)) as string),
       )
-      store.announce(
-        `Stacked ${notes.length === 1 ? 'a note' : `${notes.length} notes`}`,
-      )
+      store.announce(currentMessages().board.announce.stacked(notes.length))
       return
     }
   }
@@ -291,7 +291,7 @@ export function spreadSelection(store: BoardStore, into: 'row' | 'grid') {
       count += notes.length
     }
   })
-  store.announce(`Spread ${count} notes`)
+  store.announce(currentMessages().board.announce.spread(count))
 }
 
 /**
@@ -323,5 +323,5 @@ export function takeTopNote(store: BoardStore) {
     unstackIfAlone(store, stack)
   })
   store.select([top.id])
-  store.announce('Took the top note off the stack')
+  store.announce(currentMessages().board.announce.tookTop)
 }

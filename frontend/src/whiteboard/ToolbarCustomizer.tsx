@@ -1,3 +1,4 @@
+import { useT } from '@/i18n/LanguageContext'
 import { useState } from 'react'
 import { mdiChevronDown, mdiChevronUp } from '@mdi/js'
 
@@ -27,6 +28,7 @@ import { useToolbarLayout } from './useToolbarLayout'
  * button that is not shown stays in the "More tools" menu and keeps its key.
  */
 export function ToolbarCustomizer() {
+  const t = useT()
   const { layout, save, reset } = useToolbarLayout()
   const [announcement, setAnnouncement] = useState('')
   const arranged = arrange(layout, TOOLBAR_ENTRIES)
@@ -35,7 +37,7 @@ export function ToolbarCustomizer() {
 
   function change(nextOrder: ToolbarEntry[], nextHidden: Set<string>) {
     void save(layoutOf(nextOrder, nextHidden)).catch(() =>
-      setAnnouncement('The toolbar could not be saved.'),
+      setAnnouncement(t.board.customizer.saveFailed),
     )
   }
 
@@ -59,14 +61,14 @@ export function ToolbarCustomizer() {
     change(order, next)
     setAnnouncement(
       shown
-        ? `${entry.name} is shown in the toolbar.`
-        : `${entry.name} is in the menu "More tools".`,
+        ? t.board.customizer.shown(entry.name)
+        : t.board.customizer.hidden(entry.name),
     )
   }
 
   return (
     <div className="grid gap-3">
-      <ol aria-label="Toolbar buttons" className="grid gap-1">
+      <ol aria-label={t.board.customizer.buttons} className="grid gap-1">
         {order.map((entry, index) => {
           const shown = !hidden.has(entry.item)
           const switchId = `toolbar-shown-${entry.item}`
@@ -86,7 +88,7 @@ export function ToolbarCustomizer() {
               </label>
               <Switch
                 id={switchId}
-                aria-label={`Show ${entry.name} in the toolbar`}
+                aria-label={t.board.customizer.show(entry.name)}
                 checked={shown}
                 disabled={entry.item === ALWAYS_SHOWN}
                 onCheckedChange={(checked) => toggle(entry, checked)}
@@ -96,7 +98,7 @@ export function ToolbarCustomizer() {
                 variant="ghost"
                 size="icon"
                 className="size-8"
-                aria-label={`Move ${entry.name} up`}
+                aria-label={t.board.customizer.up(entry.name)}
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
               >
@@ -107,7 +109,7 @@ export function ToolbarCustomizer() {
                 variant="ghost"
                 size="icon"
                 className="size-8"
-                aria-label={`Move ${entry.name} down`}
+                aria-label={t.board.customizer.down(entry.name)}
                 disabled={index === order.length - 1}
                 onClick={() => move(index, 1)}
               >
@@ -127,12 +129,12 @@ export function ToolbarCustomizer() {
           disabled={isDefault(layout)}
           onClick={() => {
             void reset().catch(() =>
-              setAnnouncement('The toolbar could not be reset.'),
+              setAnnouncement(t.board.customizer.resetFailed),
             )
-            setAnnouncement('The toolbar is back to its default.')
+            setAnnouncement(t.board.customizer.isReset)
           }}
         >
-          Reset to default
+          {t.board.customizer.reset}
         </Button>
       </div>
     </div>
@@ -147,15 +149,12 @@ export function ToolbarCustomizerDialog({
   onClose: () => void
   opener?: HTMLElement | null
 }) {
+  const t = useT()
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onCloseAutoFocus={focusOnClose(opener)}>
-        <DialogTitle>Customize toolbar</DialogTitle>
-        <DialogDescription>
-          Choose which tools sit in the toolbar and in which order. The others
-          stay in the menu &ldquo;More tools&rdquo; and keep their keys. The
-          choice is saved with your account.
-        </DialogDescription>
+        <DialogTitle>{t.board.customizer.title}</DialogTitle>
+        <DialogDescription>{t.board.customizer.description}</DialogDescription>
         <ToolbarCustomizer />
       </DialogContent>
     </Dialog>

@@ -1,3 +1,4 @@
+import type { Messages } from '@/i18n'
 import { mdiDragVertical } from '@mdi/js'
 import {
   useEffect,
@@ -7,6 +8,8 @@ import {
   type KeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
+
+import { useT } from '@/i18n/LanguageContext'
 
 import { useBoard } from './BoardContext'
 import {
@@ -79,10 +82,8 @@ function Frame({
   )
 }
 
-function listLabel(list: TodoElement): string {
-  return list.data.title.trim() === ''
-    ? 'To-do list'
-    : `To-do list ${list.data.title}`
+function listLabel(t: Messages, list: TodoElement): string {
+  return t.board.editor.list(list.data.title.trim())
 }
 
 function tick(
@@ -96,16 +97,19 @@ function tick(
 
 /** Checkboxes over the boxes of a selected list, for the keys and for screen readers. */
 function Checks({ list }: { list: TodoElement }) {
+  const t = useT()
   const { store } = useBoard()
   const layout = todoLayout(list.data)
   return (
-    <Frame list={list} layout={layout} label={listLabel(list)}>
+    <Frame list={list} layout={layout} label={listLabel(t, list)}>
       {layout.rows.map((row) => (
         <input
           key={row.entry.id}
           type="checkbox"
           aria-label={
-            row.entry.text.trim() === '' ? 'Empty entry' : row.entry.text
+            row.entry.text.trim() === ''
+              ? t.board.editor.emptyEntry
+              : row.entry.text
           }
           checked={row.entry.done}
           disabled={!store.canEdit}
@@ -132,6 +136,7 @@ interface FocusRequest {
 }
 
 function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
+  const t = useT()
   const { store } = useBoard()
   const layout = todoLayout(list.data)
   const fields = useRef(new Map<string, HTMLTextAreaElement>())
@@ -245,7 +250,7 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
     } else if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       if (entries.length >= MAX_TODO_ENTRIES) {
-        store.announce('A list holds at most 200 entries')
+        store.announce(t.board.announce.listFull(MAX_TODO_ENTRIES))
         return
       }
       const id = newId()
@@ -442,7 +447,7 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
     <Frame
       list={list}
       layout={layout}
-      label={`Editing ${listLabel(list).toLowerCase()}`}
+      label={t.board.editor.editing(listLabel(t, list))}
     >
       {layout.progress !== '' && (
         <span
@@ -465,8 +470,8 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
           if (field) fields.current.set('title', field)
           else fields.current.delete('title')
         }}
-        aria-label="Title of the list"
-        placeholder="Title"
+        aria-label={t.board.editor.listTitle}
+        placeholder={t.board.editor.title}
         value={list.data.title}
         maxLength={MAX_TODO_TITLE}
         spellCheck={false}
@@ -501,8 +506,8 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
           )}
           <button
             type="button"
-            aria-label={`Move ${row.entry.text.trim() === '' ? 'entry' : row.entry.text}`}
-            title="Drag to move, or Alt + arrow keys"
+            aria-label={t.board.editor.move(row.entry.text.trim())}
+            title={t.board.editor.dragHint}
             tabIndex={-1}
             onPointerDown={(event) => onHandleDown(event, row.entry.id)}
             onPointerMove={onHandleMove}
@@ -524,7 +529,9 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
           <input
             type="checkbox"
             aria-label={
-              row.entry.text.trim() === '' ? 'Empty entry' : row.entry.text
+              row.entry.text.trim() === ''
+                ? t.board.editor.emptyEntry
+                : row.entry.text
             }
             checked={row.entry.done}
             onChange={(event) =>
@@ -544,7 +551,7 @@ function Editor({ list, onDone }: { list: TodoElement; onDone: () => void }) {
               if (field) fields.current.set(row.entry.id, field)
               else fields.current.delete(row.entry.id)
             }}
-            aria-label={`Entry ${index + 1}`}
+            aria-label={t.board.editor.entry(index + 1)}
             value={row.entry.text}
             maxLength={MAX_TODO_TEXT}
             spellCheck={false}
