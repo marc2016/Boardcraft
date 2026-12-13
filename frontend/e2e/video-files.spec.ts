@@ -11,7 +11,7 @@ import { ada, expect, test } from './fixtures'
 /** A WebM clip of three seconds, 180 wide and 320 high, as recorded upright on a phone. */
 const CLIP = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
-  'files',
+  'media',
   'clip.webm',
 )
 
