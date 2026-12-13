@@ -138,23 +138,23 @@ class SharingTests extends IntegrationTest {
     }
 
     @Test
-    void theOwnerStaysTheOwner() {
+    void theLastOwnerStaysTheOwner() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Mine");
         String self = "/api/boards/" + board + "/members/" + idOf("ada@example.com");
 
         Browser.Response demoted = ada.patch(self, Map.of("role", "viewer"));
         assertThat(demoted.status()).isEqualTo(409);
-        assertThat(demoted.code()).isEqualTo("owner_is_fixed");
+        assertThat(demoted.code()).isEqualTo("last_owner");
         Browser.Response left = ada.delete(self);
         assertThat(left.status()).isEqualTo(409);
-        assertThat(left.code()).isEqualTo("owner_is_fixed");
+        assertThat(left.code()).isEqualTo("last_owner");
 
         assertThat(ada.get("/api/boards/" + board).<List<String>>read("$.members[*].role")).containsExactly("owner");
     }
 
     @Test
-    void theOwnerMakesAnotherMemberTheOwner() {
+    void theOwnerMakesAnotherMemberAnOwnerToo() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");
         Browser bob = signedIn("bob@example.com");
@@ -166,22 +166,78 @@ class SharingTests extends IntegrationTest {
         Socket gracesTab = grace.socket(board);
         gracesTab.next("init");
 
-        Browser.Response transferred = ada.put(path + "/owner", Map.of("accountId", idOf("grace@example.com")));
+        Browser.Response made = ada.put(path + "/owner", Map.of("accountId", idOf("grace@example.com")));
 
-        assertThat(transferred.status()).isEqualTo(200);
-        // What an editor sees: no addresses, no links.
-        assertThat(transferred.<String>read("$.role")).isEqualTo("editor");
-        assertThat(transferred.<List<Object>>read("$.members[*].email")).containsOnlyNulls();
-        assertThat(transferred.<List<Object>>read("$.inviteLinks")).isNullOrEmpty();
+        assertThat(made.status()).isEqualTo(200);
+        // Ada stays owner.
+        assertThat(made.<String>read("$.role")).isEqualTo("owner");
+        assertThat(made.<String>read("$.owner.name")).isEqualTo("Name of ada@example.com");
         assertThat(JsonPath.<String>read(gracesTab.next("role"), "$.role")).isEqualTo("owner");
         Browser.Response details = grace.get(path);
+        assertThat(details.<String>read("$.role")).isEqualTo("owner");
+        // Each owner is named as the owner to themself.
         assertThat(details.<String>read("$.owner.name")).isEqualTo("Name of grace@example.com");
-        assertThat(details.<List<String>>read("$.members[*].email")).containsExactly("grace@example.com",
-                "ada@example.com", "bob@example.com");
-        assertThat(details.<List<String>>read("$.members[*].role")).containsExactly("owner", "editor", "editor");
+        assertThat(bob.get(path).<String>read("$.owner.name")).isEqualTo("Name of ada@example.com");
+        assertThat(details.<List<String>>read("$.members[*].email")).containsExactly("ada@example.com",
+                "grace@example.com", "bob@example.com");
+        assertThat(details.<List<String>>read("$.members[*].role")).containsExactly("owner", "owner", "editor");
         assertThat(details.<List<Object>>read("$.inviteLinks")).hasSize(1);
-        assertThat(ada.delete(path).status()).isEqualTo(403);
-        assertThat(grace.delete(path + "/members/" + idOf("ada@example.com")).status()).isEqualTo(204);
+        // The board is listed once for everybody.
+        assertThat(grace.get("/api/boards").<List<String>>read("$.boards[*].id")).containsExactly(board);
+        assertThat(bob.get("/api/boards").<List<String>>read("$.boards[*].id")).containsExactly(board);
+        // Grace can do what owners do.
+        assertThat(grace.patch(path + "/members/" + idOf("bob@example.com"), Map.of("role", "viewer")).status())
+            .isEqualTo(200);
+    }
+
+    @Test
+    void ownersTakeTheRoleFromEachOtherButNeverFromTheLastOne() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = createBoard(ada, "Plan");
+        String path = "/api/boards/" + board;
+        String adaId = idOf("ada@example.com");
+        String graceId = idOf("grace@example.com");
+        ada.post(path + "/members", Map.of("email", "grace@example.com", "role", "editor"));
+        ada.put(path + "/owner", Map.of("accountId", graceId));
+
+        // Grace takes the owner role from Ada, who then cannot take it from Grace.
+        Browser.Response demoted = grace.patch(path + "/members/" + adaId, Map.of("role", "editor"));
+        assertThat(demoted.status()).isEqualTo(200);
+        assertThat(demoted.<String>read("$.role")).isEqualTo("editor");
+        assertThat(ada.patch(path + "/members/" + graceId, Map.of("role", "viewer")).status()).isEqualTo(403);
+        assertThat(grace.patch(path + "/members/" + graceId, Map.of("role", "viewer")).code()).isEqualTo("last_owner");
+        assertThat(grace.delete(path + "/members/" + graceId).code()).isEqualTo("last_owner");
+
+        // Made owner again, Ada leaves; Grace stays the only owner.
+        grace.put(path + "/owner", Map.of("accountId", adaId));
+        assertThat(ada.delete(path + "/members/" + adaId).status()).isEqualTo(204);
+        assertThat(ada.get(path).status()).isEqualTo(404);
+        assertThat(grace.get(path).<List<String>>read("$.members[*].role")).containsExactly("owner");
+
+        // An owner removes another owner.
+        grace.post(path + "/members", Map.of("email", "ada@example.com", "role", "viewer"));
+        grace.put(path + "/owner", Map.of("accountId", adaId));
+        assertThat(ada.delete(path + "/members/" + graceId).status()).isEqualTo(204);
+        assertThat(grace.get(path).status()).isEqualTo(404);
+        assertThat(ada.get(path).<List<String>>read("$.members[*].role")).containsExactly("owner");
+    }
+
+    @Test
+    void aBoardInTheTrashIsInTheTrashOfEveryOwner() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = createBoard(ada, "Retro");
+        String path = "/api/boards/" + board;
+        ada.post(path + "/members", Map.of("email", "grace@example.com", "role", "editor"));
+        ada.put(path + "/owner", Map.of("accountId", idOf("grace@example.com")));
+
+        assertThat(grace.delete(path).status()).isEqualTo(204);
+
+        assertThat(ada.get("/api/boards/trash").<List<String>>read("$[*].id")).containsExactly(board);
+        assertThat(grace.get("/api/boards/trash").<List<String>>read("$[*].id")).containsExactly(board);
+        assertThat(ada.post(path + "/restore", Map.of()).status()).isEqualTo(200);
+        assertThat(grace.get(path).status()).isEqualTo(200);
     }
 
     @Test
@@ -204,7 +260,7 @@ class SharingTests extends IntegrationTest {
         Browser.Response disabled = ada.put(path + "/owner", Map.of("accountId", idOf("grace@example.com")));
         assertThat(disabled.status()).isEqualTo(409);
         assertThat(disabled.code()).isEqualTo("account_disabled");
-        // To oneself: nothing changes.
+        // To an owner: nothing changes.
         assertThat(ada.put(path + "/owner", Map.of("accountId", idOf("ada@example.com"))).status()).isEqualTo(200);
         // The role of a member still never makes an owner.
         assertThat(ada.patch(path + "/members/" + idOf("admin@example.com"), Map.of("role", "owner")).code())

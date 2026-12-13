@@ -169,6 +169,8 @@ export const messages: Messages = {
         'Inserisci l’indirizzo email del tuo account per confermare.',
       last_administrator:
         'Sei l’ultimo amministratore. Nomina prima qualcun altro amministratore.',
+      last_owner:
+        'Una lavagna ha bisogno di un proprietario. Prima rendi proprietario qualcun altro.',
       no_such_member: 'Questa persona non è più membro della lavagna.',
       invalid_description: 'Una descrizione ha al massimo 500 caratteri.',
       template_exists:
@@ -813,7 +815,7 @@ export const messages: Messages = {
       makeOwnerNamed: (name) => `Rendi ${name} proprietario`,
       transferQuestion: (name) => `Rendere ${name} proprietario?`,
       transferExplained: (name, board) =>
-        `Rendere ${name} proprietario di «${board}»? ${name} potrà fare tutto, anche eliminare la lavagna. Tu diventi editor e non puoi più gestire chi ha accesso.`,
+        `Rendere ${name} proprietario anche di «${board}»? ${name} potrà fare tutto quello che puoi fare tu: gestire chi ha accesso, rimuovere persone, anche te, ed eliminare la lavagna. Tu resti proprietario.`,
       roleOf: (name) => `Ruolo di ${name}`,
       removeNamed: (name) => `Rimuovi ${name}`,
       addPerson: 'Aggiungi una persona',
@@ -1583,7 +1585,8 @@ export const messages: Messages = {
       twoColumns: 'Due colonne',
       tools: 'Strumenti',
       move: 'Sposta la barra degli strumenti',
-      moveHint: 'Trascinala su un altro bordo, oppure usa le frecce',
+      moveHint:
+        'Trascinala dove vuoi, doppio clic per ripristinarla; le frecce la portano su un bordo',
       more: 'Altri strumenti',
       customize: 'Personalizza la barra degli strumenti…',
       noteColour: 'Colore della nota adesiva',

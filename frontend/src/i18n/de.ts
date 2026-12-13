@@ -171,6 +171,8 @@ export const messages: Messages = {
         'Gib zur Bestätigung die E-Mail-Adresse deines Kontos ein.',
       last_administrator:
         'Du bist die letzte Person mit Administrationsrechten. Mach zuerst jemand anderen zum Administrator.',
+      last_owner:
+        'Ein Board braucht einen Eigentümer. Mach zuerst jemand anderen zum Eigentümer.',
       no_such_member: 'Diese Person ist kein Mitglied des Boards mehr.',
       invalid_description: 'Eine Beschreibung hat höchstens 500 Zeichen.',
       template_exists:
@@ -811,7 +813,7 @@ export const messages: Messages = {
       makeOwnerNamed: (name) => `${name} zum Eigentümer machen`,
       transferQuestion: (name) => `${name} zum Eigentümer machen?`,
       transferExplained: (name, board) =>
-        `${name} zum Eigentümer von „${board}“ machen? ${name} kann dann alles, auch das Board löschen. Du wirst Bearbeiter und kannst nicht mehr verwalten, wer Zugriff hat.`,
+        `${name} auch zum Eigentümer von „${board}“ machen? ${name} kann dann alles, was du kannst: verwalten, wer Zugriff hat, Personen entfernen, auch dich, und das Board löschen. Du bleibst Eigentümer.`,
       roleOf: (name) => `Rolle von ${name}`,
       removeNamed: (name) => `${name} entfernen`,
       addPerson: 'Person hinzufügen',
@@ -1571,7 +1573,8 @@ export const messages: Messages = {
       twoColumns: 'Zwei Spalten',
       tools: 'Werkzeuge',
       move: 'Werkzeugleiste verschieben',
-      moveHint: 'An einen anderen Rand ziehen, oder die Pfeiltasten benutzen',
+      moveHint:
+        'Irgendwohin ziehen, Doppelklick setzt zurück; Pfeiltasten legen sie an einen Rand',
       more: 'Weitere Werkzeuge',
       customize: 'Werkzeugleiste anpassen…',
       noteColour: 'Farbe der Haftnotiz',

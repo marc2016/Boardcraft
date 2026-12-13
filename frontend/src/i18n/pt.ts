@@ -172,6 +172,8 @@ export const messages: Messages = {
         'Escreve o endereço de e-mail da tua conta para confirmar.',
       last_administrator:
         'És o último administrador. Torna primeiro outra pessoa administrador.',
+      last_owner:
+        'Um quadro precisa de um proprietário. Primeiro torna outra pessoa proprietária.',
       no_such_member: 'Esta pessoa já não é membro do quadro.',
       invalid_description: 'Uma descrição tem no máximo 500 caracteres.',
       template_exists: 'Este quadro já é um modelo. Atualiza antes o modelo.',
@@ -804,7 +806,7 @@ export const messages: Messages = {
       makeOwnerNamed: (name) => `Tornar ${name} proprietário`,
       transferQuestion: (name) => `Tornar ${name} proprietário?`,
       transferExplained: (name, board) =>
-        `Tornar ${name} proprietário de «${board}»? ${name} poderá fazer tudo, incluindo apagar o quadro. Passas a ser editor e deixas de poder gerir quem tem acesso.`,
+        `Tornar ${name} também proprietário de «${board}»? ${name} poderá fazer tudo o que tu podes: gerir quem tem acesso, remover pessoas, incluindo-te a ti, e apagar o quadro. Continuas a ser proprietário.`,
       roleOf: (name) => `Papel de ${name}`,
       removeNamed: (name) => `Remover ${name}`,
       addPerson: 'Adicionar uma pessoa',
@@ -1560,7 +1562,8 @@ export const messages: Messages = {
       twoColumns: 'Duas colunas',
       tools: 'Ferramentas',
       move: 'Mover a barra de ferramentas',
-      moveHint: 'Arrasta para outra margem, ou usa as setas',
+      moveHint:
+        'Arrasta para onde quiseres, duplo clique para repor; as setas encostam-na a uma margem',
       more: 'Mais ferramentas',
       customize: 'Personalizar a barra de ferramentas…',
       noteColour: 'Cor da nota adesiva',

@@ -169,6 +169,8 @@ export const messages: Messages = {
         'Typ het e-mailadres van je account om te bevestigen.',
       last_administrator:
         'Je bent de laatste beheerder. Maak eerst iemand anders beheerder.',
+      last_owner:
+        'Een bord heeft een eigenaar nodig. Maak eerst iemand anders eigenaar.',
       no_such_member: 'Deze persoon is geen lid meer van het bord.',
       invalid_description: 'Een beschrijving heeft hoogstens 500 tekens.',
       template_exists:
@@ -802,7 +804,7 @@ export const messages: Messages = {
       makeOwnerNamed: (name) => `${name} eigenaar maken`,
       transferQuestion: (name) => `${name} eigenaar maken?`,
       transferExplained: (name, board) =>
-        `${name} eigenaar maken van ‘${board}’? ${name} kan dan alles, ook het bord verwijderen. Jij wordt bewerker en kunt niet meer beheren wie toegang heeft.`,
+        `${name} ook eigenaar maken van ‘${board}’? ${name} kan dan alles wat jij kunt: beheren wie toegang heeft, mensen verwijderen, ook jou, en het bord verwijderen. Jij blijft eigenaar.`,
       roleOf: (name) => `Rol van ${name}`,
       removeNamed: (name) => `${name} verwijderen`,
       addPerson: 'Iemand toevoegen',
@@ -1566,7 +1568,8 @@ export const messages: Messages = {
       twoColumns: 'Twee kolommen',
       tools: 'Gereedschap',
       move: 'Werkbalk verplaatsen',
-      moveHint: 'Sleep naar een andere rand, of gebruik de pijltjestoetsen',
+      moveHint:
+        'Sleep hem waar je wilt, dubbelklik om terug te zetten; pijltjestoetsen zetten hem aan een rand',
       more: 'Meer gereedschap',
       customize: 'Werkbalk aanpassen…',
       noteColour: 'Kleur van het plakbriefje',

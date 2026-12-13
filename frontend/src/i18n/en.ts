@@ -167,6 +167,7 @@ export const en = {
         'Type the email address of your account to confirm.',
       last_administrator:
         'You are the last administrator. Make someone else an administrator first.',
+      last_owner: 'A board needs an owner. Make someone else an owner first.',
       no_such_member: 'This person is no longer a member of the board.',
       invalid_description: 'A description has at most 500 characters.',
       template_exists:
@@ -796,10 +797,10 @@ export const en = {
       throughFolder: (role: string, folder: string) =>
         `${role}, through folder ${folder}`,
       makeOwner: 'Make owner',
-      makeOwnerNamed: (name: string) => `Make ${name} the owner`,
-      transferQuestion: (name: string) => `Make ${name} the owner?`,
+      makeOwnerNamed: (name: string) => `Make ${name} an owner`,
+      transferQuestion: (name: string) => `Make ${name} an owner?`,
       transferExplained: (name: string, board: string) =>
-        `Make ${name} the owner of “${board}”? ${name} will be able to do everything, including deleting the board. You become an editor and can no longer manage who has access.`,
+        `Make ${name} an owner of “${board}” too? ${name} will be able to do everything you can: manage who has access, remove people, including you, and delete the board. You stay an owner.`,
       roleOf: (name: string) => `Role of ${name}`,
       removeNamed: (name: string) => `Remove ${name}`,
       addPerson: 'Add a person',
@@ -1555,7 +1556,8 @@ export const en = {
       twoColumns: 'Two columns',
       tools: 'Tools',
       move: 'Move toolbar',
-      moveHint: 'Drag to another edge, or use the arrow keys',
+      moveHint:
+        'Drag anywhere, double-click to reset; arrow keys dock it at an edge',
       more: 'More tools',
       customize: 'Customize toolbar…',
       noteColour: 'Colour of the sticky note',

@@ -121,10 +121,10 @@ shows the same with more pictures and short videos of the app at work.
   1×, 4× or 16×, see who made each step, and restore an earlier state as one change
   that undo can take back. Owners switch it off per board, administrators for the
   server.
-- **Roles.** A board has one owner, editors and viewers. Add people by email address,
+- **Roles.** A board has owners, editors and viewers; one or several owners. Add people by email address,
   with suggestions from the server's accounts, or hand out an invite link per role
   that can be revoked. With a mail server, people hear by email when they are added.
-  The owner can hand a board over.
+  An owner can make other members owners too.
 
 ### AI assistants
 
@@ -238,8 +238,9 @@ Viewers see everything and can move around, but not change the board.
 
 Name, people, invite links and details of a board are in one dialog. It opens from
 the menu of a tile and from the _Share_ button on the page of a board; what it lets
-you change depends on your role. The owner can hand the board over to another
-member and becomes an editor.
+you change depends on your role. An owner can make other members owners as well;
+all owners can do the same, and a board always keeps at least one. To hand a board
+over, make the person an owner and leave the board.
 
 <p>
   <img src="docs/screenshots/board-settings.png" width="860" alt="The settings dialog of a board over the dimmed overview: the name, three people with their roles, a field to add a person, and an invite link for editors with buttons to copy and to revoke it">
@@ -662,8 +663,9 @@ their own they can also:
 - **Disable it.** The person is signed out at once and cannot sign in with a
   password, a passkey or the OIDC provider. Boards and memberships stay, and
   enabling the account brings everything back.
-- **Delete it.** When the account owns boards, the administrator chooses whether to
-  take them over or to delete them for all their members. Boards that are taken
+- **Delete it.** When the account owns boards alone, the administrator chooses whether to
+  take them over or to delete them for all their members. Boards it owns together
+  with others stay with the other owners. Boards that are taken
   over appear in the administrator's overview and can be handed on from the board
   settings ("Make owner").
 

@@ -9,20 +9,39 @@ import type { Edge } from './toolbarEdge'
 import { useDragOut } from './useDragOut'
 
 const FLYOUT_PLACE: Record<Edge, string> = {
-  bottom: 'bottom-full left-1/2 mb-2 -translate-x-1/2',
-  top: 'top-full left-1/2 mt-2 -translate-x-1/2',
-  left: 'top-1/2 left-full ml-2 -translate-y-1/2 flex-col',
-  right: 'top-1/2 right-full mr-2 -translate-y-1/2 flex-col',
+  bottom: 'bottom-full mb-2',
+  top: 'top-full mt-2',
+  left: 'left-full ml-2 flex-col',
+  right: 'right-full mr-2 flex-col',
 }
+
+/** Along the toolbar: in its middle, or lined up with one end near an end of the screen. */
+const FLYOUT_ALIGN: Record<'across' | 'upright', Record<Align, string>> = {
+  across: {
+    start: 'left-0',
+    centre: 'left-1/2 -translate-x-1/2',
+    end: 'right-0',
+  },
+  upright: {
+    start: 'top-0',
+    centre: 'top-1/2 -translate-y-1/2',
+    end: 'bottom-0',
+  },
+}
+
+export type Align = 'start' | 'centre' | 'end'
 
 /** The small surface next to the toolbar with what a tool has to choose from. */
 export function Flyout({
   edge,
+  align = 'centre',
   label,
   className,
   children,
 }: {
+  /** The edge the toolbar faces away from: the flyout opens on the other side. */
   edge: Edge
+  align?: Align
   label: string
   className?: string
   children: React.ReactNode
@@ -35,6 +54,9 @@ export function Flyout({
       className={cn(
         'surface surface-raised absolute flex gap-0.5 p-1',
         FLYOUT_PLACE[edge],
+        FLYOUT_ALIGN[
+          edge === 'left' || edge === 'right' ? 'upright' : 'across'
+        ][align],
         className,
       )}
     >

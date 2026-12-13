@@ -41,6 +41,7 @@ import {
   CRAMPED_VIEWPORT,
   TOOLBAR_DOUBLE_KEY,
   TOOLBAR_EDGE_KEY,
+  TOOLBAR_SPOT_KEY,
 } from './toolbarEdge'
 
 // The window of the tests is 1024 by 768. A board is opened with everything on
@@ -203,16 +204,27 @@ describe('the board screen', () => {
     expect(localStorage.getItem(TOOLBAR_EDGE_KEY)).toBe('left')
   })
 
-  it('snaps the toolbar to the edge it is dragged to', async () => {
+  it('puts the toolbar back at the start with Home or a double-click on its handle', async () => {
+    localStorage.setItem(TOOLBAR_EDGE_KEY, 'left')
+    localStorage.setItem(
+      TOOLBAR_SPOT_KEY,
+      JSON.stringify({ x: 0.5, y: 0.5, docked: false }),
+    )
     await openBoard()
     const tools = screen.getByRole('toolbar', { name: 'Tools' })
+    expect(tools).toHaveAttribute('data-spot', 'floating')
     const handle = within(tools).getByRole('button', { name: 'Move toolbar' })
 
-    fireEvent.pointerDown(handle, { clientX: 400, clientY: 740, pointerId: 1 })
-    fireEvent.pointerMove(handle, { clientX: 900, clientY: 400, pointerId: 1 })
-    fireEvent.pointerUp(handle, { clientX: 1000, clientY: 380, pointerId: 1 })
+    handle.focus()
+    await userEvent.keyboard('{Home}')
+    expect(tools).toHaveAttribute('data-edge', 'bottom')
+    expect(tools).not.toHaveAttribute('data-spot')
+    expect(localStorage.getItem(TOOLBAR_SPOT_KEY)).toBeNull()
 
+    await userEvent.keyboard('{ArrowRight}')
     expect(tools).toHaveAttribute('data-edge', 'right')
+    await userEvent.dblClick(handle)
+    expect(tools).toHaveAttribute('data-edge', 'bottom')
   })
 
   it('puts the toolbar where it was left the last time', async () => {
