@@ -23,6 +23,7 @@ import {
   type PenElement,
 } from './model'
 import type { BoardStore } from './store'
+import { isInTable, notesOf } from './tableLayout'
 
 /** The note a stroke belongs to, if the stroke names one and it is on the board. */
 export function noteOf(
@@ -223,6 +224,12 @@ export function withInk(
   scene: Scene,
 ): BoardElement[] {
   const ids = new Set(elements.map((element) => element.id))
+  // A table carries the notes sorted into it, and they their ink.
+  for (const element of elements) {
+    if (element.type === 'table') {
+      notesOf(element, all).forEach((note) => ids.add(note.id))
+    }
+  }
   if (elements.some((element) => element.type === 'topic')) {
     const forest = forestOf(all)
     for (const element of elements) {
@@ -265,9 +272,25 @@ function hangsFrom(
   return false
 }
 
+/** Whether the element is a note sorted into a table that is one of `ids`. */
+function inTableOf(
+  element: BoardElement,
+  ids: ReadonlySet<string>,
+  scene: Scene,
+): boolean {
+  if (element.type !== 'note' || element.data.cell === undefined) {
+    return false
+  }
+  if (!ids.has(element.data.cell.table)) {
+    return false
+  }
+  const table = scene(element.data.cell.table)
+  return table?.type === 'table' && isInTable(element, table)
+}
+
 /**
  * The elements without what one of them carries: the strokes whose note is
- * among them, and the topics whose topic above is.
+ * among them, the topics whose topic above is, and the notes whose table is.
  */
 export function withoutCarried(
   elements: readonly BoardElement[],
@@ -277,8 +300,10 @@ export function withoutCarried(
   return elements.filter((element) => {
     const note = noteOf(element, scene)
     return (
-      (note === undefined || !ids.has(note.id)) &&
-      !hangsFrom(element, ids, scene)
+      (note === undefined ||
+        (!ids.has(note.id) && !inTableOf(note, ids, scene))) &&
+      !hangsFrom(element, ids, scene) &&
+      !inTableOf(element, ids, scene)
     )
   })
 }
@@ -312,10 +337,37 @@ export function setCarrying(store: BoardStore, next: BoardElement) {
     }
     return
   }
-  store.set(next)
-  if (before?.type !== 'note' || next.type !== 'note') {
+  if (before?.type === 'table' && next.type === 'table') {
+    const dx = next.data.x - before.data.x
+    const dy = next.data.y - before.data.y
+    const notes = notesOf(before, store.everything())
+    store.set(next)
+    if (dx !== 0 || dy !== 0) {
+      for (const note of notes) {
+        // The notes follow their table, a locked note too, and take their ink along.
+        const now = store.get(note.id)
+        if (now?.type === 'note') {
+          moveNoteWithInk(store, now, moved(now, dx, dy))
+        }
+      }
+    }
     return
   }
+  if (before?.type !== 'note' || next.type !== 'note') {
+    store.set(next)
+    return
+  }
+  moveNoteWithInk(store, before, next, false)
+}
+
+/** Sets a note that moved, and moves its ink by as much as its middle moved. Inside a step. */
+function moveNoteWithInk(
+  store: BoardStore,
+  before: NoteElement,
+  next: NoteElement,
+  layout = true,
+) {
+  store.set(next, { layout })
   const from = middleOf(before)
   const to = middleOf(next)
   const dx = to.x - from.x
