@@ -729,6 +729,19 @@ export const en = {
     deleteFolderExplained: (target: string) =>
       `The boards and folders in it are kept and move to “${target}”.`,
   },
+  live: {
+    button: 'Send a reaction',
+    row: 'Reactions for everybody on the board',
+    you: 'You',
+    names: [
+      'Thumbs up',
+      'Heart',
+      'Applause',
+      'Laughing',
+      'Surprised',
+      'Celebrate',
+    ],
+  },
 }
 
 export type Messages = typeof en

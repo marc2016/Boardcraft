@@ -735,4 +735,17 @@ export const messages: Messages = {
     deleteFolderExplained: (target) =>
       `Les tableaux et dossiers qu’il contient sont conservés et vont dans « ${target} ».`,
   },
+  live: {
+    button: 'Envoyer une réaction',
+    row: 'Réactions pour tout le monde sur le tableau',
+    you: 'Toi',
+    names: [
+      'Pouce levé',
+      'Cœur',
+      'Applaudissements',
+      'Rire',
+      'Surpris',
+      'Fête',
+    ],
+  },
 }

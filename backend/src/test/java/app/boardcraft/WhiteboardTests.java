@@ -427,6 +427,44 @@ class WhiteboardTests extends IntegrationTest {
     }
 
     @Test
+    void liveReactionsPassOnWithinTheSetAndTheLimit() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Planning", "grace@example.com", "viewer");
+        Socket adasTab = ada.socket(board);
+        String adasId = JsonPath.read(adasTab.next("init"), "$.you.id");
+        Socket gracesTab = grace.socket(board);
+        String gracesId = JsonPath.read(gracesTab.next("init"), "$.you.id");
+        adasTab.next("joined");
+
+        // A viewer may send one too; it reaches the others, not the sender.
+        gracesTab.send("live", Map.of("emoji", "👏"));
+        String live = adasTab.next("live");
+        assertThat(JsonPath.<String>read(live, "$.by")).isEqualTo(gracesId);
+        assertThat(JsonPath.<String>read(live, "$.emoji")).isEqualTo("👏");
+        assertThat(gracesTab.receives("live", A_MOMENT)).isFalse();
+
+        // Only the six of the set.
+        adasTab.send("live", Map.of("emoji", "💩"));
+        adasTab.send("live", Map.of("emoji", "<b>"));
+        assertThat(gracesTab.receives("live", A_MOMENT)).isFalse();
+
+        // At most ten in ten seconds.
+        for (int i = 0; i < 15; i++) {
+            adasTab.send("live", Map.of("emoji", "🎉"));
+        }
+        for (int i = 0; i < 10; i++) {
+            assertThat(JsonPath.<String>read(gracesTab.next("live"), "$.by")).isEqualTo(adasId);
+        }
+        assertThat(gracesTab.receives("live", A_MOMENT)).isFalse();
+        this.clock.advance(Duration.ofSeconds(11));
+        adasTab.send("live", Map.of("emoji", "❤️"));
+        assertThat(JsonPath.<String>read(gracesTab.next("live"), "$.emoji")).isEqualTo("❤️");
+
+        assertThat(this.jdbc.sql("SELECT count(*) FROM board_elements").query(Integer.class).single()).isZero();
+    }
+
+    @Test
     void movesDuringAGesturePassOnAndAreNotStored() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");
