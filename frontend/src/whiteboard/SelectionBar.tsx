@@ -15,6 +15,7 @@ import {
   mdiEyeOffOutline,
   mdiEyeOutline,
   mdiFormatSize,
+  mdiFormatText,
   mdiGroup,
   mdiLock,
   mdiUngroup,
@@ -94,6 +95,7 @@ import {
 } from './model'
 import { IconPalette } from './IconPalette'
 import { ShapePalette } from './ShapePalette'
+import { TextFormatPanel } from './TextFormatPanel'
 import { TimerSettings } from './TimerSettings'
 
 /** The space kept free around the bar: towards the selection, and towards the islands at the top. */
@@ -312,6 +314,21 @@ export function SelectionBar() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+      )}
+      {shapes.length > 0 && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <IconButton icon={mdiFormatText} name={t.textFormat.title} />
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            aria-label={t.textFormat.title}
+            data-slot="text-format-panel"
+            className="w-max"
+          >
+            <TextFormatPanel />
+          </PopoverContent>
+        </Popover>
       )}
       {lines.length > 0 && (
         <>

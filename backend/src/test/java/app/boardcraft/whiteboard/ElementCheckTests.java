@@ -179,6 +179,39 @@ class ElementCheckTests {
     }
 
     @Test
+    void aShapeKeepsTheFormatOfItsText() {
+        String shape = "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'blue','fill':true,'text':'Hi'";
+
+        Incoming formatted = check("shape", shape + ",'align':'left','valign':'bottom','font':'hand','textSize':'xl',"
+                + "'bold':true,'italic':true,'underline':true,'strike':false}");
+        assertThat(formatted.data().get("align").stringValue()).isEqualTo("left");
+        assertThat(formatted.data().get("valign").stringValue()).isEqualTo("bottom");
+        assertThat(formatted.data().get("font").stringValue()).isEqualTo("hand");
+        assertThat(formatted.data().get("textSize").stringValue()).isEqualTo("xl");
+        assertThat(formatted.data().get("bold").booleanValue()).isTrue();
+        assertThat(formatted.data().get("italic").booleanValue()).isTrue();
+        assertThat(formatted.data().get("underline").booleanValue()).isTrue();
+        assertThat(formatted.data().has("strike")).isFalse();
+
+        Incoming plain = check("shape", shape + "}");
+        for (String field : new String[] { "align", "valign", "font", "textSize", "bold", "italic", "underline",
+                "strike" }) {
+            assertThat(plain.data().has(field)).isFalse();
+        }
+    }
+
+    @Test
+    void refusesAnUnknownFormatOfShapeText() {
+        String shape = "{'x':0,'y':0,'w':10,'h':10,'shape':'rectangle','color':'blue','fill':true,'text':'Hi'";
+
+        refused("shape", shape + ",'font':'comic'}");
+        refused("shape", shape + ",'align':'justify'}");
+        refused("shape", shape + ",'valign':'center'}");
+        refused("shape", shape + ",'textSize':'xxl'}");
+        refused("shape", shape + ",'bold':'yes'}");
+    }
+
+    @Test
     void aShapeWithoutAnOpacityGetsThePaleStep() {
         Incoming shape = check("shape",
                 "{'x':0,'y':0,'w':10,'h':10,'shape':'ellipse','color':'blue','fill':true,'text':''}");

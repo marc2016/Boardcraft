@@ -3,6 +3,13 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 
 import '@fontsource-variable/inter'
+// The fonts of shape text: a face is downloaded only once text uses it.
+import '@fontsource-variable/inter/wght-italic.css'
+import '@fontsource-variable/source-serif-4/wght.css'
+import '@fontsource-variable/source-serif-4/wght-italic.css'
+import '@fontsource-variable/jetbrains-mono/wght.css'
+import '@fontsource-variable/jetbrains-mono/wght-italic.css'
+import '@fontsource-variable/caveat/wght.css'
 import './index.css'
 import App from './App.tsx'
 import { applyInitialAppearance } from './appearance/appearance'

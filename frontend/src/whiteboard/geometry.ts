@@ -22,7 +22,13 @@ import {
 } from './model'
 import { getStroke } from 'perfect-freehand'
 import { markSpace, topicFontSize, topicPadding } from './mindmap'
-import { linesHeight, textWidth, wrapText } from './text'
+import { linesHeight, PLAIN_FACE, textWidth, wrapText, type Face } from './text'
+import {
+  faceOf,
+  formatOf,
+  SHAPE_TEXT_SIZES,
+  type TextFormat,
+} from './textFormat'
 import { INBOX_MIN } from './inbox'
 import { ROOM_EDGE, ROOM_HEADER, ROOM_MIN } from './roomLayout'
 import { todoLayout } from './todo'
@@ -56,6 +62,10 @@ export interface TextLayout {
   fontSize: number
   /** The box the lines are set in. */
   box: Box
+  /** The face the lines are measured and drawn in. */
+  face: Face
+  /** The format of the text of a shape; missing for other elements, which place their text as they always do. */
+  format?: TextFormat
 }
 
 /** Round shapes leave less room for text than their bounds suggest: this share of each side. */
@@ -98,18 +108,55 @@ function textArea(element: TextBoxElement): Box {
 }
 
 export function textLayout(element: TextBoxElement): TextLayout {
+  const box = textArea(element)
+  if (element.type === 'shape') {
+    const format = formatOf(element.data)
+    const fontSize = SHAPE_TEXT_SIZES[format.size]
+    const face = faceOf(format)
+    const lines = wrapText(element.data.text, box.w, fontSize, face)
+    return { lines, fontSize, box, face, format }
+  }
   const fontSize =
     element.type === 'text'
       ? TEXT_SIZES[element.data.size]
       : element.type === 'topic'
         ? topicFontSize(element.data)
         : ELEMENT_FONT_SIZE
-  const box = textArea(element)
   const lines = wrapText(element.data.text, box.w, fontSize)
   if (element.type === 'text') {
     box.h = linesHeight(lines.length, fontSize)
   }
-  return { lines, fontSize, box }
+  return { lines, fontSize, box, face: PLAIN_FACE }
+}
+
+/**
+ * Where the first line of a layout starts and where its lines are anchored:
+ * centred both ways for notes, shapes and topics, at the top left for free
+ * text, and as the format says for a formatted shape.
+ */
+export function textPlacement(
+  layout: TextLayout,
+  centered: boolean,
+): { x: number; top: number; anchor: 'start' | 'middle' | 'end' } {
+  const { box, lines, fontSize } = layout
+  const height = linesHeight(lines.length, fontSize)
+  const align = layout.format?.align ?? (centered ? 'center' : 'left')
+  const valign = layout.format?.valign ?? (centered ? 'middle' : 'top')
+  return {
+    x:
+      align === 'left'
+        ? box.x
+        : align === 'right'
+          ? box.x + box.w
+          : box.x + box.w / 2,
+    top:
+      valign === 'top'
+        ? box.y
+        : valign === 'bottom'
+          ? box.y + box.h - height
+          : box.y + (box.h - height) / 2,
+    anchor: align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle',
+  }
 }
 
 /** A note or a shape made high enough for its text. Other elements are returned as they are. */

@@ -9,11 +9,34 @@ export const FONT_FAMILY =
   "'Inter Variable', ui-sans-serif, system-ui, sans-serif"
 export const LINE_HEIGHT = 1.3
 
+/** A typeface in one weight and style, as text is measured and drawn in it. */
+export interface Face {
+  /** The CSS font family, with its fallbacks. */
+  family: string
+  weight: number
+  italic: boolean
+}
+
+/** The app's typeface, upright and regular: what all text but formatted shape text is set in. */
+export const PLAIN_FACE: Face = {
+  family: FONT_FAMILY,
+  weight: 400,
+  italic: false,
+}
+
+/** The face as the CSS `font` shorthand, at a size in pixels. */
+export function cssFont(face: Face, fontSize: number): string {
+  return `${face.italic ? 'italic ' : ''}${face.weight} ${fontSize}px ${face.family}`
+}
+
 let context: CanvasRenderingContext2D | null | undefined
 const widths = new Map<string, number>()
 
-function measure(text: string, fontSize: number): number {
-  const key = `${fontSize}|${text}`
+function measure(text: string, fontSize: number, face: Face): number {
+  const key =
+    face === PLAIN_FACE
+      ? `${fontSize}|${text}`
+      : `${cssFont(face, fontSize)}|${text}`
   const known = widths.get(key)
   if (known !== undefined) {
     return known
@@ -27,7 +50,7 @@ function measure(text: string, fontSize: number): number {
   }
   let width: number
   if (context) {
-    context.font = `${fontSize}px ${FONT_FAMILY}`
+    context.font = cssFont(face, fontSize)
     width = context.measureText(text).width
   } else {
     width = text.length * fontSize * 0.55
@@ -52,6 +75,7 @@ export function wrapText(
   text: string,
   width: number,
   fontSize: number,
+  face: Face = PLAIN_FACE,
 ): string[] {
   const lines: string[] = []
   for (const paragraph of text.split('\n')) {
@@ -60,7 +84,7 @@ export function wrapText(
       if (word === '') {
         continue
       }
-      if (measure(line + word, fontSize) <= width) {
+      if (measure(line + word, fontSize, face) <= width) {
         line += word
         continue
       }
@@ -76,11 +100,11 @@ export function wrapText(
       }
       // A word wider than the line is cut where it stops fitting.
       let rest = word
-      while (rest !== '' && measure(rest, fontSize) > width) {
+      while (rest !== '' && measure(rest, fontSize, face) > width) {
         let fits = 1
         while (
           fits < rest.length &&
-          measure(rest.slice(0, fits + 1), fontSize) <= width
+          measure(rest.slice(0, fits + 1), fontSize, face) <= width
         ) {
           fits++
         }
@@ -94,8 +118,12 @@ export function wrapText(
   return lines
 }
 
-export function textWidth(text: string, fontSize: number): number {
-  return measure(text, fontSize)
+export function textWidth(
+  text: string,
+  fontSize: number,
+  face: Face = PLAIN_FACE,
+): number {
+  return measure(text, fontSize, face)
 }
 
 /** The height of a number of lines. */

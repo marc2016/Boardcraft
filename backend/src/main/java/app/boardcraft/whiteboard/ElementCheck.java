@@ -1,6 +1,7 @@
 package app.boardcraft.whiteboard;
 
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -87,6 +88,18 @@ public final class ElementCheck {
     private static final Set<String> SHAPES = Set.of("rectangle", "ellipse", "diamond");
 
     private static final Set<String> TEXT_SIZES = Set.of("s", "m", "l");
+
+    /** The format of the text in a shape: its alignments, font and size. A missing field is the default. */
+    private static final Set<String> SHAPE_TEXT_ALIGNS = Set.of("left", "center", "right");
+
+    private static final Set<String> SHAPE_TEXT_VALIGNS = Set.of("top", "middle", "bottom");
+
+    private static final Set<String> SHAPE_TEXT_FONTS = Set.of("sans", "serif", "mono", "hand");
+
+    private static final Set<String> SHAPE_TEXT_SIZES = Set.of("s", "m", "l", "xl");
+
+    /** The flags of the text in a shape; only those that are on are kept. */
+    private static final List<String> SHAPE_TEXT_FLAGS = List.of("bold", "italic", "underline", "strike");
 
     private static final Set<String> SIDES = Set.of("top", "right", "bottom", "left");
 
@@ -312,7 +325,25 @@ public final class ElementCheck {
         clean.put("fill", bool(data.get("fill")));
         clean.put("fillOpacity", fillOpacity(data.get("fillOpacity")));
         clean.put("text", string(data.get("text"), MAX_TEXT));
+        optionalOneOf(clean, data, "align", SHAPE_TEXT_ALIGNS);
+        optionalOneOf(clean, data, "valign", SHAPE_TEXT_VALIGNS);
+        optionalOneOf(clean, data, "font", SHAPE_TEXT_FONTS);
+        optionalOneOf(clean, data, "textSize", SHAPE_TEXT_SIZES);
+        for (String flag : SHAPE_TEXT_FLAGS) {
+            JsonNode node = data.get(flag);
+            if (node != null && !node.isNull() && bool(node)) {
+                clean.put(flag, true);
+            }
+        }
         return clean;
+    }
+
+    /** Keeps a field that is one of the allowed values; a missing one stays missing. */
+    private static void optionalOneOf(ObjectNode clean, JsonNode data, String field, Set<String> allowed) {
+        JsonNode node = data.get(field);
+        if (node != null && !node.isNull()) {
+            clean.put(field, oneOf(node, allowed));
+        }
     }
 
     /** One of the five steps; a shape sent without one gets the step that matches how shapes looked before. */

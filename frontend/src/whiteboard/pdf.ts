@@ -157,7 +157,7 @@ export async function printBoard(
     return
   }
   const [styles, images] = await Promise.all([
-    embeddedTypeface(),
+    embeddedTypeface(store),
     embeddedImages(store),
     iconsOf(store),
     emojiOf(store),

@@ -7,6 +7,12 @@
 import { currentMessages, translated } from '../i18n'
 
 import { contrast, overWhite, rgbOf, standingOut, type Rgb } from './contrast'
+import type {
+  ShapeTextSize,
+  TextAlign,
+  TextFont,
+  TextVerticalAlign,
+} from './textFormat'
 
 export const NOTE_COLORS = {
   yellow: '#fde68a',
@@ -176,6 +182,15 @@ export interface ShapeData extends Lockable {
   /** Missing on shapes stored before shapes had it: they are at 20 %. */
   fillOpacity?: FillOpacity
   text: string
+  /** The format of the text; each part is missing while it is the default. See `textFormat.ts`. */
+  align?: TextAlign
+  valign?: TextVerticalAlign
+  font?: TextFont
+  textSize?: ShapeTextSize
+  bold?: true
+  italic?: true
+  underline?: true
+  strike?: true
 }
 
 /** Free text. Its height follows from the text and the width. */
