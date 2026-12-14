@@ -89,7 +89,7 @@ public class BoardRooms {
     /** What a guest may send; everything else is refused. Editing is checked as for members. */
     private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
             "selection", "timer", "video", "todo", "highlight", "ping", "chat", "unchat", "chat_more",
-            "chat_unread");
+            "chat_unread", "react");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -751,7 +751,8 @@ public class BoardRooms {
     }
 
     /**
-     * Gives or takes back one's own reaction to a note. Every role may do this.
+     * Gives or takes back one's own reaction to a note. Every role may do this,
+     * guests too (#308).
      * The answer is the complete list of people behind that emoji on that note,
      * so that a browser that missed a message still ends right.
      */
@@ -781,8 +782,10 @@ public class BoardRooms {
             if (on.booleanValue() && this.reactions.full(room.boardId, elementId, emoji)) {
                 throw new Refused("too_many_reactions");
             }
-            boolean changed = this.reactions.set(room.boardId, elementId, emoji, connection.accountId,
-                    on.booleanValue());
+            boolean changed = connection.guest()
+                    ? this.reactions.setForGuest(room.boardId, elementId, emoji, connection.guestId,
+                            connection.name, on.booleanValue())
+                    : this.reactions.set(room.boardId, elementId, emoji, connection.accountId, on.booleanValue());
             ObjectNode answer = reactions(connection.id, seq, List.of(this.reactions.of(room.boardId, elementId, emoji)));
             if (changed) {
                 sendToAll(room, answer);
@@ -1968,12 +1971,22 @@ public class BoardRooms {
         if (values[2] <= 0 || values[3] <= 0 || values[2] > MAX_VIEW_SIDE || values[3] > MAX_VIEW_SIDE) {
             return;
         }
-        sendToOthers(room, connection, message("view").put("id", connection.id)
+        ObjectNode shared = message("view").put("id", connection.id)
             .put("x", values[0])
             .put("y", values[1])
             .put("w", values[2])
-            .put("h", values[3]));
+            .put("h", values[3]);
+        // The zoom lets a follower see the same part at the same size, whatever their screen.
+        JsonNode zoom = message.get("zoom");
+        if (zoom != null && zoom.isNumber() && Double.isFinite(zoom.doubleValue()) && zoom.doubleValue() > 0
+                && zoom.doubleValue() <= MAX_VIEW_ZOOM) {
+            shared.put("zoom", zoom.doubleValue());
+        }
+        sendToOthers(room, connection, shared);
     }
+
+    /** The largest zoom passed on with a shared view: far beyond any zoom the web app allows. */
+    private static final double MAX_VIEW_ZOOM = 1000;
 
     /** Tells a person that someone started or stopped following their view. */
     private void follow(Room room, Connection connection, JsonNode message) {
@@ -2419,10 +2432,15 @@ public class BoardRooms {
                 .put("element", reaction.elementId().toString())
                 .put("emoji", reaction.emoji());
             ArrayNode people = node.putArray("people");
-            reaction.people()
-                .forEach((person) -> people.addObject()
-                    .put("accountId", person.accountId().toString())
-                    .put("name", person.name()));
+            for (ElementReactions.Reactor person : reaction.people()) {
+                ObjectNode reactor = people.addObject()
+                    .put("accountId", person.guest() ? null : person.accountId().toString())
+                    .put("name", person.name());
+                if (person.guest()) {
+                    // As in the people on the board: a guest is known by their guest id.
+                    reactor.put("guest", true).put("guestId", person.guestId().toString());
+                }
+            }
         }
         return message;
     }

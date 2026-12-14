@@ -12,8 +12,18 @@ A board SHALL be a surface without edges. The user SHALL be able to move the vie
 
 #### Scenario: Moving the view
 
-- **WHEN** a user drags the board with the move tool, or with the space bar held, or with two fingers, or scrolls
+- **WHEN** a user drags the board with the move tool, or with the space bar held, or with the middle or right mouse button, or with two fingers, or scrolls
 - **THEN** the view moves and the elements keep their places on the board
+
+#### Scenario: Right drag opens no menu
+
+- **WHEN** a user drags the board with the right mouse button and lets go
+- **THEN** the view has moved, and neither the menu of the board nor the browser's menu opens
+
+#### Scenario: Right click still opens the menu
+
+- **WHEN** a user presses and lets go of the right mouse button on an element without moving the pointer
+- **THEN** the view stays where it was and the menu of the selection opens
 
 #### Scenario: Zooming at the pointer
 

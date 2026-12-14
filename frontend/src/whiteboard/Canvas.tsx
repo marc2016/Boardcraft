@@ -220,7 +220,12 @@ const HANDLE_CURSOR: Record<Handle, string> = {
 }
 
 type Gesture =
-  | { kind: 'pan'; last: Point }
+  | {
+      kind: 'pan'
+      last: Point
+      /** Pressed with the right mouse button: a drag moves the view, a click opens the menu. */
+      right?: { start: Point; dragged: boolean; menuAsked: boolean }
+    }
   /** Pressed on an element: becomes a move once the pointer is dragged. */
   | {
       kind: 'move'
@@ -580,6 +585,9 @@ export function Canvas() {
   /** Whether a press that began on the board still lasts. */
   const pressed = useRef(false)
   const gesture = useRef<Gesture | null>(null)
+  /** The last right press dragged the view: the menu a browser sends after the release stays shut. */
+  const rightDragged = useRef(false)
+  const [rightPanning, setRightPanning] = useState(false)
   const touches = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; center: Point } | null>(null)
   /** The stylus that touches the board, if one does. */
@@ -1351,6 +1359,27 @@ export function Canvas() {
   /** A right click: the menu of the selection for an element, and nothing but an empty selection for the empty board. */
   function onContextMenu(event: ReactMouseEvent<HTMLDivElement>) {
     event.preventDefault()
+    // A right press moves the view when dragged: browsers that ask for the menu at the press
+    // get it at the release, and those that ask after the release get none after a drag.
+    const pressed = gesture.current
+    if (pressed?.kind === 'pan' && pressed.right !== undefined) {
+      pressed.right.menuAsked = true
+      return
+    }
+    if (rightDragged.current) {
+      rightDragged.current = false
+      return
+    }
+    openMenuAt(event)
+  }
+
+  /** Opens the menu of what is under a point, as a right click there does. */
+  function openMenuAt(event: {
+    button: number
+    ctrlKey: boolean
+    clientX: number
+    clientY: number
+  }) {
     // A long press opens the menu itself, and the menu that is open already came from the keys.
     if (
       touches.current.size > 0 ||
@@ -1656,7 +1685,14 @@ export function Canvas() {
       return
     }
     surface.current!.setPointerCapture(event.pointerId)
-    if (
+    rightDragged.current = false
+    if (event.pointerType === 'mouse' && event.button === 2 && !event.ctrlKey) {
+      gesture.current = {
+        kind: 'pan',
+        last: screen,
+        right: { start: screen, dragged: false, menuAsked: false },
+      }
+    } else if (
       event.button === 1 ||
       spaceHeld ||
       store.tool === 'hand' ||
@@ -1822,6 +1858,14 @@ export function Canvas() {
         current.last = point
         break
       case 'pan':
+        if (current.right !== undefined && !current.right.dragged) {
+          // A right click with a shaky hand leaves the view where it was.
+          if (distance(screen, current.right.start) < DRAG_THRESHOLD) {
+            return
+          }
+          current.right.dragged = true
+          setRightPanning(true)
+        }
         store.panBy(screen.x - current.last.x, screen.y - current.last.y)
         current.last = screen
         break
@@ -2360,6 +2404,17 @@ export function Canvas() {
         }
         break
       case 'pan':
+        if (current.right !== undefined) {
+          setRightPanning(false)
+          if (current.right.dragged) {
+            // A browser that asks for the menu after the release gets none.
+            rightDragged.current = !current.right.menuAsked
+          } else if (current.right.menuAsked) {
+            // The browser asked for the menu at the press: it opens now, where the button came up.
+            openMenuAt(event)
+          }
+        }
+        break
       case 'none':
         break
     }
@@ -2425,6 +2480,7 @@ export function Canvas() {
       gesture.current = null
       store.cancel()
     }
+    setRightPanning(false)
     showEraser(null)
     setMarquee(null)
     setLifted(NONE)
@@ -2474,8 +2530,9 @@ export function Canvas() {
     }
   }
 
-  const cursor =
-    spaceHeld || store.tool === 'hand'
+  const cursor = rightPanning
+    ? 'grabbing'
+    : spaceHeld || store.tool === 'hand'
       ? 'grab'
       : store.tool === 'select'
         ? 'default'

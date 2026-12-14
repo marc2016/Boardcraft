@@ -25,6 +25,19 @@ interface Message {
   [key: string]: unknown
 }
 
+/**
+ * Somebody as the real server sends them. The fake keeps a guest under the
+ * account id the web app makes up for them, `guest:<id>`; on the wire a guest
+ * has no account but a guest id of its own.
+ */
+function onTheWire<T extends { accountId: string }>(person: T) {
+  if (!person.accountId.startsWith('guest:')) {
+    return person
+  }
+  const guestId = person.accountId.slice('guest:'.length)
+  return { ...person, accountId: null, guestId, guest: true }
+}
+
 /** One connection to the fake board server, as the web app sees it. */
 export class FakeSocket implements SocketLike {
   onmessage: ((event: { data: string }) => void) | null = null
@@ -145,11 +158,11 @@ export class FakeBoardServer {
       // Like the real server: the list names the others, and they hear of the newcomer.
       this.send(socket, {
         type: 'init',
-        you: person,
+        you: onTheWire(person),
         role: socket.role,
         board: { name: this.name, background: this.background },
         elements: this.live(),
-        people: this.sockets.map((other) => other.person),
+        people: this.sockets.map((other) => onTheWire(other.person!)),
         reactions: this.reactionsOf(this.live().map((element) => element.id)),
         parkings: this.parkingsOf(this.live().map((element) => element.id)),
         now: this.now(),
@@ -163,7 +176,7 @@ export class FakeBoardServer {
           playback,
         })),
       })
-      this.broadcast({ type: 'joined', ...person })
+      this.broadcast({ type: 'joined', ...onTheWire(person) })
       this.sockets.push(socket)
     }
   }
@@ -181,7 +194,7 @@ export class FakeBoardServer {
     this.broadcast({
       type: 'reactions',
       by: 'somebody',
-      reactions: [{ element, emoji, people: known.get(emoji) }],
+      reactions: [{ element, emoji, people: known.get(emoji)!.map(onTheWire) }],
     })
   }
 
@@ -236,7 +249,7 @@ export class FakeBoardServer {
       [...(this.reactions.get(element) ?? [])].map(([emoji, people]) => ({
         element,
         emoji,
-        people,
+        people: people.map(onTheWire),
       })),
     )
   }
@@ -747,7 +760,9 @@ export class FakeBoardServer {
             : others,
         )
         this.reactions.set(element, known)
-        const reactions = [{ element, emoji, people: known.get(emoji) }]
+        const reactions = [
+          { element, emoji, people: known.get(emoji)!.map(onTheWire) },
+        ]
         this.broadcast({ type: 'reactions', by, reactions }, from)
         this.send(from, { type: 'reactions', by, seq: message.seq, reactions })
         break
@@ -884,6 +899,7 @@ export class FakeBoardServer {
             y: message.y,
             w: message.w,
             h: message.h,
+            zoom: message.zoom,
           },
           from,
         )

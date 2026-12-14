@@ -738,6 +738,7 @@ export class BoardServer {
             y: message.y,
             w: message.w,
             h: message.h,
+            zoom: message.zoom,
           },
           from,
         )

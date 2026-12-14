@@ -1741,6 +1741,28 @@ describe('following a view', () => {
     store.personLeft('g')
     expect(store.following).toBeNull()
   })
+
+  it('keeps the zoom of the followed view, so a smaller screen does not zoom far out (#312)', () => {
+    store.personJoined({ id: 'g', accountId: 'grace', name: 'Grace', color: 1 })
+    // Grace sees four times as much as fits here, at 40 %.
+    store.viewOf('g', {
+      x: 500,
+      y: 200,
+      w: window.innerWidth * 4,
+      h: window.innerHeight * 4,
+      zoom: 0.4,
+    })
+    store.follow('g')
+    expect(store.view.zoom).toBe(0.4)
+    expect(
+      store.toBoard({ x: window.innerWidth / 2, y: window.innerHeight / 2 }),
+    ).toEqual({ x: 500, y: 200 })
+  })
+
+  it('tells the others the zoom with the view', () => {
+    store.setView({ x: 0, y: 0, zoom: 0.5 })
+    expect(store.sharedView().zoom).toBe(0.5)
+  })
 })
 
 describe('highlights', () => {

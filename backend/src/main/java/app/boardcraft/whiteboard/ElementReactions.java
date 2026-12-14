@@ -33,8 +33,13 @@ public class ElementReactions {
 
     private static final Set<String> KNOWN = Set.copyOf(EMOJI);
 
-    /** A person who gave a reaction. */
-    public record Reactor(UUID accountId, String name) {
+    /** A person who gave a reaction: a member by their account, or a guest of a guest link (#308). */
+    public record Reactor(UUID accountId, UUID guestId, String name) {
+
+        /** Whether this is a guest, who has no account. */
+        public boolean guest() {
+            return this.accountId == null;
+        }
     }
 
     /** Everybody who gave one emoji to one element, the first first. */
@@ -70,13 +75,13 @@ public class ElementReactions {
     /** The reactions to the elements of a board that are not deleted. */
     public List<Reaction> of(UUID boardId) {
         return group(this.jdbc.sql("""
-                SELECT r.element_id, r.emoji, r.account_id, a.display_name
+                SELECT r.element_id, r.emoji, r.account_id, r.guest_id, coalesce(a.display_name, r.guest_name)
                 FROM element_reactions r
                 JOIN board_elements e ON e.board_id = r.board_id AND e.id = r.element_id
-                JOIN accounts a ON a.id = r.account_id
+                LEFT JOIN accounts a ON a.id = r.account_id
                 WHERE r.board_id = ? AND NOT e.deleted
                 ORDER BY r.element_id, min(r.created_at) OVER (PARTITION BY r.element_id, r.emoji), r.emoji,
-                    r.created_at, r.account_id
+                    r.created_at, coalesce(r.account_id, r.guest_id)
                 """).param(boardId).query(ElementReactions::row).list());
     }
 
@@ -86,53 +91,72 @@ public class ElementReactions {
             return List.of();
         }
         return group(this.jdbc.sql("""
-                SELECT r.element_id, r.emoji, r.account_id, a.display_name
+                SELECT r.element_id, r.emoji, r.account_id, r.guest_id, coalesce(a.display_name, r.guest_name)
                 FROM element_reactions r
-                JOIN accounts a ON a.id = r.account_id
+                LEFT JOIN accounts a ON a.id = r.account_id
                 WHERE r.board_id = ? AND r.element_id = ANY (?)
                 ORDER BY r.element_id, min(r.created_at) OVER (PARTITION BY r.element_id, r.emoji), r.emoji,
-                    r.created_at, r.account_id
+                    r.created_at, coalesce(r.account_id, r.guest_id)
                 """).params(boardId, elementIds.toArray(UUID[]::new)).query(ElementReactions::row).list());
     }
 
     /** The people behind one emoji on one element, the first first. */
     public Reaction of(UUID boardId, UUID elementId, String emoji) {
         List<Reactor> people = this.jdbc.sql("""
-                SELECT a.id, a.display_name FROM element_reactions r
-                JOIN accounts a ON a.id = r.account_id
+                SELECT r.account_id, r.guest_id, coalesce(a.display_name, r.guest_name) FROM element_reactions r
+                LEFT JOIN accounts a ON a.id = r.account_id
                 WHERE r.board_id = ? AND r.element_id = ? AND r.emoji = ?
-                ORDER BY r.created_at, r.account_id
+                ORDER BY r.created_at, coalesce(r.account_id, r.guest_id)
                 """)
             .params(boardId, elementId, emoji)
-            .query((rs, row) -> new Reactor(rs.getObject(1, UUID.class), rs.getString(2)))
+            .query((rs, row) -> new Reactor(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                    rs.getString(3)))
             .list();
         return new Reaction(elementId, emoji, people);
     }
 
     /**
-     * Gives the reaction or takes it back. Giving what is given, or taking back
-     * what is not, changes nothing. @return whether anything changed
+     * Gives a member's reaction or takes it back. Giving what is given, or taking
+     * back what is not, changes nothing. @return whether anything changed
      */
     public boolean set(UUID boardId, UUID elementId, String emoji, UUID accountId, boolean on) {
+        return set(boardId, elementId, emoji, accountId, null, null, on);
+    }
+
+    /**
+     * Gives a guest's reaction, under the guest's name, or takes it back (#308).
+     * @return whether anything changed
+     */
+    public boolean setForGuest(UUID boardId, UUID elementId, String emoji, UUID guestId, String guestName,
+            boolean on) {
+        return set(boardId, elementId, emoji, null, guestId, guestName, on);
+    }
+
+    private boolean set(UUID boardId, UUID elementId, String emoji, UUID accountId, UUID guestId,
+            String guestName, boolean on) {
         if (on) {
             return this.jdbc.sql("""
-                    INSERT INTO element_reactions (board_id, element_id, emoji, account_id, created_at)
-                    VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+                    INSERT INTO element_reactions (board_id, element_id, emoji, account_id, guest_id, guest_name,
+                        created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
                     """)
-                .params(boardId, elementId, emoji, accountId, Timestamp.from(this.clock.instant()))
+                .params(boardId, elementId, emoji, accountId, guestId, guestName,
+                        Timestamp.from(this.clock.instant()))
                 .update() > 0;
         }
         return this.jdbc.sql("""
-                DELETE FROM element_reactions WHERE board_id = ? AND element_id = ? AND emoji = ? AND account_id = ?
-                """).params(boardId, elementId, emoji, accountId).update() > 0;
+                DELETE FROM element_reactions WHERE board_id = ? AND element_id = ? AND emoji = ?
+                AND coalesce(account_id, guest_id) = ?
+                """).params(boardId, elementId, emoji, accountId != null ? accountId : guestId).update() > 0;
     }
 
     /** Gives the copy of an element the reactions of the original, by the same people. */
     @Transactional
     public void copy(UUID boardId, UUID from, UUID to) {
         this.jdbc.sql("""
-                INSERT INTO element_reactions (board_id, element_id, emoji, account_id, created_at)
-                SELECT board_id, ?, emoji, account_id, created_at FROM element_reactions
+                INSERT INTO element_reactions (board_id, element_id, emoji, account_id, guest_id, guest_name,
+                    created_at)
+                SELECT board_id, ?, emoji, account_id, guest_id, guest_name, created_at FROM element_reactions
                 WHERE board_id = ? AND element_id = ?
                 ON CONFLICT DO NOTHING
                 """).params(to, boardId, from).update();
@@ -143,7 +167,7 @@ public class ElementReactions {
 
     private static Row row(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
         return new Row(rs.getObject(1, UUID.class), rs.getString(2),
-                new Reactor(rs.getObject(3, UUID.class), rs.getString(4)));
+                new Reactor(rs.getObject(3, UUID.class), rs.getObject(4, UUID.class), rs.getString(5)));
     }
 
     private static List<Reaction> group(List<Row> rows) {
