@@ -6,6 +6,19 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+### Running it
+
+- `sh update.sh` in a terminal shows a menu: update now (Enter, as before), switch
+  to another version, back up, restore a backup, show the status or the logs, and
+  switch automatic updates on or off. With options or from a timer it updates
+  directly, as before.
+- `update.sh` fetches the newest `update.sh` first and lets it do the run, so an
+  older copy in the folder no longer stays behind.
+- Automatic updates run `update.sh --auto` every night from the user's crontab. They
+  ask nothing, never change `.env`, write to `update.log`, and make a backup into
+  `backups/auto` (the newest 7 are kept) before restarting containers whose images
+  changed.
+
 ## [0.2.0]
 
 Everything since the first release, among it the MCP server for AI assistants and
