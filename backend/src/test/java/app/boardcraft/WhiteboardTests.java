@@ -416,6 +416,12 @@ class WhiteboardTests extends IntegrationTest {
         assertThat(JsonPath.<Double>read(view, "$.w")).isEqualTo(1440.0);
         assertThat(adasTab.receives("view", A_MOMENT)).isFalse();
 
+        // The zoom goes along when it is sent, and is left out when it is nonsense.
+        adasTab.send("view", Map.of("x", 0, "y", 0, "w", 1440, "h", 900, "zoom", 0.25));
+        assertThat(JsonPath.<Double>read(gracesTab.next("view"), "$.zoom")).isEqualTo(0.25);
+        adasTab.send("view", Map.of("x", 0, "y", 0, "w", 1440, "h", 900, "zoom", -1));
+        assertThat(gracesTab.next("view")).doesNotContain("zoom");
+
         // Nonsense is dropped.
         adasTab.send("view", Map.of("x", 0, "y", 0, "w", -1, "h", 900));
         assertThat(gracesTab.receives("view", A_MOMENT)).isFalse();

@@ -174,7 +174,15 @@ type ServerMessage =
   | ({ type: 'joined' } & WirePerson)
   | { type: 'left'; id: string }
   | { type: 'cursor'; id: string; x: number; y: number }
-  | { type: 'view'; id: string; x: number; y: number; w: number; h: number }
+  | {
+      type: 'view'
+      id: string
+      x: number
+      y: number
+      w: number
+      h: number
+      zoom?: number
+    }
   | { type: 'followed'; by: string; on: boolean }
   | { type: 'live'; by: string; emoji: string }
   | { type: 'highlight'; by: string; ids: string[] }
@@ -1303,6 +1311,7 @@ export class BoardSync implements ChangeListener {
           y: message.y,
           w: message.w,
           h: message.h,
+          ...(typeof message.zoom === 'number' ? { zoom: message.zoom } : {}),
         })
         break
       case 'followed':
