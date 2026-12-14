@@ -69,7 +69,7 @@ A user with the role editor or owner SHALL be able to create sticky notes in six
 
 ### Requirement: Arrows bind to elements
 
-An end of a line that is drawn from or to an element SHALL stay attached to it. An end let go on a docking point SHALL be docked: it stays at the middle of that side while the element is moved or resized. An end let go elsewhere on the element SHALL be attached loosely: it meets the outline on the way towards the other end. An end drawn on the empty board SHALL stay free, unless the arrow was drawn from a docking point. When an attached element is deleted, the line SHALL remain and that end SHALL become free where it was.
+An end of a line that is drawn from or to an element SHALL stay attached to it. An end let go on a docking point SHALL be docked: it stays at the middle of that side while the element is moved or resized. While the line would cross its own element from there, the end SHALL be drawn at the side facing the other end, and SHALL return once the docked side faces it again. An end let go elsewhere on the element SHALL be attached loosely: it meets the outline on the way towards the other end. An end drawn on the empty board SHALL stay free, unless the arrow was drawn from a docking point. When an attached element is deleted, the line SHALL remain and that end SHALL become free where it was.
 
 #### Scenario: Arrow follows
 
@@ -78,8 +78,23 @@ An end of a line that is drawn from or to an element SHALL stay attached to it. 
 
 #### Scenario: Docked end stays on its side
 
-- **WHEN** an arrow is docked at the top of a sticky note and the note is moved below the other end of the arrow
+- **WHEN** an arrow is docked at the top of a sticky note and the note is moved, staying below the other end of the arrow
 - **THEN** the arrow still meets the middle of the note's top side
+
+#### Scenario: Docked end switches instead of crossing
+
+- **WHEN** a straight arrow is docked at the top of a sticky note and the note is moved above the other end of the arrow
+- **THEN** the arrow meets the middle of the side of the note that faces the other end and does not cross the note
+
+#### Scenario: Docked end switches back
+
+- **WHEN** that note is moved back below the other end of the arrow
+- **THEN** the arrow meets the middle of the note's top side again
+
+#### Scenario: Elbow arrow keeps its side beside the element
+
+- **WHEN** an elbow arrow is docked at the top of a sticky note and the other end lies to the right of the note at the same height
+- **THEN** the arrow still leaves the note's top side and turns towards the other end
 
 #### Scenario: Docked end follows a resize
 
