@@ -1454,6 +1454,7 @@ export const messages: Messages = {
       lot: 'Parkplatz',
       parkedIn: (lot) => `Geparkt in ${lot}`,
       nobody: 'Noch niemand geparkt',
+      count: (done, total) => `${done} von ${total} fertig`,
       parkMe: 'Mich parken',
       unparkMe: 'Mich ausparken',
       youUnpark: 'Du, geparkt: ausparken',

@@ -1434,6 +1434,7 @@ export const en = {
       lot: 'parking lot',
       parkedIn: (lot: string) => `Parked in ${lot}`,
       nobody: 'Nobody parked yet',
+      count: (done: number, total: number) => `${done} of ${total} done`,
       parkMe: 'Park me',
       unparkMe: 'Unpark me',
       youUnpark: 'You, parked: unpark',
