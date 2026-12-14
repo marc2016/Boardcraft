@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import {
+  mdiAccountGroupOutline,
   mdiAccountMultipleOutline,
   mdiArrowULeftTop,
   mdiChevronDown,
@@ -102,11 +103,21 @@ export function BreakoutBar({
         data-slot="breakout-room"
         className="min-w-0 truncate px-1 font-medium"
       >
-        {room?.type === 'room'
-          ? t.board.breakout.inRoom(roomName(room))
-          : facilitator
-            ? t.board.breakout.running
-            : t.board.breakout.notInRoom}
+        {room?.type === 'room' ? (
+          <>
+            {/* On a phone the bar is narrow: the room's name alone stays readable (#295). */}
+            <span aria-hidden="true" className="sm:hidden">
+              {roomName(room)}
+            </span>
+            <span className="max-sm:sr-only">
+              {t.board.breakout.inRoom(roomName(room))}
+            </span>
+          </>
+        ) : facilitator ? (
+          t.board.breakout.running
+        ) : (
+          t.board.breakout.notInRoom
+        )}
       </span>
       {ended && (
         <span
@@ -168,8 +179,17 @@ export function BreakoutBar({
         </DropdownMenu>
       )}
       {facilitator && (
-        <Button type="button" size="sm" onClick={bringBack}>
-          {t.board.breakout.bringBack}
+        <Button
+          type="button"
+          size="sm"
+          aria-label={t.board.breakout.bringBack}
+          title={t.board.breakout.bringBack}
+          onClick={bringBack}
+        >
+          <Icon path={mdiAccountGroupOutline} className="sm:hidden" />
+          <span className="hidden sm:inline" aria-hidden="true">
+            {t.board.breakout.bringBack}
+          </span>
         </Button>
       )}
     </Island>

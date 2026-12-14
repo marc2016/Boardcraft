@@ -780,6 +780,11 @@ export class BoardServer {
     }
   }
 
+  /** Starts the board with a breakout, as if it had been set up before the page opened. */
+  hasBreakout(boardId: string, breakout: MockBreakout) {
+    this.room(boardId).breakout = breakout
+  }
+
   /** The breakout of a board, as the server keeps it. */
   breakout(boardId: string): MockBreakout | null {
     return this.room(boardId).breakout
