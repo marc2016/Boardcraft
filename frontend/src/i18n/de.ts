@@ -1005,6 +1005,15 @@ export const messages: Messages = {
     tag: 'Gast',
     pageTitle: 'Als Gast beitreten',
     invitedTo: (board) => `Du bist als Gast zu „${board}“ eingeladen.`,
+    chooseTitle: 'Dem Board beitreten',
+    invitedToBoard: (board) => `Du bist zu „${board}“ eingeladen.`,
+    withAccount: 'Mit meinem Konto beitreten',
+    withAccountHint: (name) =>
+      `Als ${name}. Du wirst Mitglied und findest das Board bei deinen Boards.`,
+    alreadyMember:
+      'Du bist schon auf diesem Board. Es öffnet sich mit deinem Konto.',
+    asGuest: 'Als Gast beitreten',
+    asGuestHint: 'Unter einem Namen deiner Wahl, ohne dein Konto.',
     canEdit: 'Du kannst das Board ansehen und ändern.',
     canView: 'Du kannst das Board ansehen.',
     yourName: 'Dein Name',

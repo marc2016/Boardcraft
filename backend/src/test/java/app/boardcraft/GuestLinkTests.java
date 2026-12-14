@@ -342,6 +342,84 @@ class GuestLinkTests extends IntegrationTest {
 
     // ---- Helpers ------------------------------------------------------------------------
 
+    @Test
+    void aSignedInPersonMayJoinWithTheAccountInstead() {
+        Browser ada = signedIn("ada@example.com");
+        switchOn(ada);
+        String board = createBoard(ada, "Workshop");
+        String viewToken = guestToken(ada, board, "viewer");
+        String editToken = guestToken(ada, board, "editor");
+
+        // Somebody without an account is offered nothing but the guest way.
+        Browser kim = browser();
+        assertThat(kim.get("/api/guest/boards/" + viewToken).<Object>read("$.account")).isNull();
+        assertThat(kim.post("/api/guest/boards/" + viewToken + "/join-account", Map.of()).status()).isEqualTo(401);
+
+        Browser grace = signedIn("grace@example.com");
+        Browser.Response link = grace.get("/api/guest/boards/" + viewToken);
+        assertThat(link.<String>read("$.account.name")).isNotBlank();
+        assertThat(link.<String>read("$.account.currentRole")).isNull();
+        assertThat(grace.get("/api/boards/" + board).status()).isEqualTo(404);
+
+        Browser.Response joined = grace.post("/api/guest/boards/" + viewToken + "/join-account", Map.of());
+        assertThat(joined.status()).isEqualTo(200);
+        assertThat(joined.<String>read("$.boardId")).isEqualTo(board);
+        assertThat(joined.<String>read("$.role")).isEqualTo("viewer");
+        assertThat(grace.get("/api/boards/" + board).<String>read("$.role")).isEqualTo("viewer");
+        assertThat(grace.get("/api/guest/boards/" + viewToken).<String>read("$.account.currentRole"))
+            .isEqualTo("viewer");
+        // She is a member, not a guest.
+        assertThat(ada.get("/api/boards/" + board + "/guest-links").body()).doesNotContain("grace");
+
+        // The edit link raises the role; the view link never lowers it again.
+        assertThat(grace.post("/api/guest/boards/" + editToken + "/join-account", Map.of()).<String>read("$.role"))
+            .isEqualTo("editor");
+        assertThat(grace.post("/api/guest/boards/" + viewToken + "/join-account", Map.of()).<String>read("$.role"))
+            .isEqualTo("editor");
+        assertThat(grace.get("/api/boards/" + board).<String>read("$.role")).isEqualTo("editor");
+
+        // An owner who opens the own link stays the owner.
+        assertThat(ada.post("/api/guest/boards/" + viewToken + "/join-account", Map.of()).<String>read("$.role"))
+            .isEqualTo("owner");
+    }
+
+    @Test
+    void joiningWithTheAccountNeedsALinkThatWorks() {
+        Browser ada = signedIn("ada@example.com");
+        switchOn(ada);
+        String board = createBoard(ada, "Workshop");
+        String token = guestToken(ada, board, "editor");
+        Browser grace = signedIn("grace@example.com");
+
+        ada.put("/api/admin/settings", Map.of("guestLinks", false));
+        assertThat(grace.post("/api/guest/boards/" + token + "/join-account", Map.of()).status()).isEqualTo(404);
+        switchOn(ada);
+
+        this.clock.advance(Duration.ofDays(1).plusMinutes(1));
+        assertThat(grace.post("/api/guest/boards/" + token + "/join-account", Map.of()).status()).isEqualTo(404);
+
+        String fresh = guestToken(ada, board, "editor");
+        String linkId = ada.get("/api/boards/" + board + "/guest-links").read("$.links[0].id");
+        ada.delete("/api/boards/" + board + "/guest-links/" + linkId);
+        assertThat(grace.post("/api/guest/boards/" + fresh + "/join-account", Map.of()).status()).isEqualTo(404);
+        assertThat(grace.get("/api/boards/" + board).status()).isEqualTo(404);
+    }
+
+    @Test
+    void aMemberWhoJoinedWithTheAccountStaysWhenTheLinkEnds() {
+        Browser ada = signedIn("ada@example.com");
+        switchOn(ada);
+        String board = createBoard(ada, "Workshop");
+        String token = guestToken(ada, board, "editor");
+        Browser grace = signedIn("grace@example.com");
+        grace.post("/api/guest/boards/" + token + "/join-account", Map.of());
+
+        String linkId = ada.get("/api/boards/" + board + "/guest-links").read("$.links[0].id");
+        ada.delete("/api/boards/" + board + "/guest-links/" + linkId);
+        assertThat(grace.get("/api/boards/" + board).<String>read("$.role")).isEqualTo("editor");
+        assertThat(ada.get("/api/boards/" + board).body()).contains("grace@example.com");
+    }
+
     private static void switchOn(Browser admin) {
         assertThat(admin.put("/api/admin/settings", Map.of("guestLinks", true)).status()).isEqualTo(200);
     }

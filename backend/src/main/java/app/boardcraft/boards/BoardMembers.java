@@ -258,6 +258,28 @@ public class BoardMembers {
             .map(Role::of);
     }
 
+    /**
+     * Makes the person a member with the role, as a link that invites does: a role
+     * they already have is never lowered, and joining on the board itself makes a
+     * membership through a folder independent of it.
+     * @return the person's role on the board now
+     */
+    Role join(UUID boardId, UUID accountId, Role role) {
+        Role current = roleOf(boardId, accountId).orElse(null);
+        if (current == null) {
+            insert(boardId, accountId, role);
+            return role;
+        }
+        Role kept = current.atLeast(role) ? current : role;
+        if (throughFolder(boardId, accountId)) {
+            makeDirect(boardId, accountId, kept);
+        }
+        else if (kept != current) {
+            setRole(boardId, accountId, kept);
+        }
+        return kept;
+    }
+
     void insert(UUID boardId, UUID accountId, Role role) {
         this.jdbc.sql("INSERT INTO board_members (board_id, account_id, role, added_at) VALUES (?, ?, ?, ?)")
             .params(boardId, accountId, role.key(), timestamp(this.clock.instant()))

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useParams } from 'react-router'
+import { useNavigate, useParams } from 'react-router'
 
 import { Field } from '@/components/Field'
 import { Logo } from '@/components/Logo'
@@ -11,6 +11,7 @@ import {
   fetchGuestBoard,
   fetchGuestLink,
   joinAsGuest,
+  joinGuestLinkWithAccount,
   type GuestBoard,
   type GuestLinkInfo,
 } from '@/lib/api'
@@ -31,9 +32,10 @@ type State =
   | { status: 'open'; board: GuestBoard }
 
 /**
- * The page of a guest link (#13): anybody, with or without an account, gives
- * a name and is on the board, live, with the role of the link. A browser that
- * already joined through this link goes straight to the board.
+ * The page of a guest link (#13): anybody gives a name and is on the board,
+ * live, with the role of the link. A signed-in person first chooses: join with
+ * the account and become a member, or join as a guest (#307). A browser that
+ * already joined through this link as a guest goes straight to the board.
  */
 export default function GuestBoardPage() {
   const { token = '' } = useParams()
@@ -98,7 +100,16 @@ export default function GuestBoardPage() {
       {state.status === 'failed' && (
         <Alert variant="destructive">{state.message}</Alert>
       )}
-      {state.status === 'asking' && (
+      {state.status === 'asking' && state.link.account && (
+        <Choice
+          token={token}
+          link={state.link}
+          account={state.link.account}
+          onInvalid={() => setState({ status: 'invalid' })}
+          onGuest={(board) => setState({ status: 'open', board })}
+        />
+      )}
+      {state.status === 'asking' && !state.link.account && (
         <JoinForm
           token={token}
           link={state.link}
@@ -126,6 +137,96 @@ function Message({ title, text }: { title: string; text: string }) {
     <div className="grid gap-2" role="alert">
       <h1 className="text-xl font-semibold">{title}</h1>
       {text && <p className="text-sm text-muted-foreground">{text}</p>}
+    </div>
+  )
+}
+
+/** For a signed-in person: join with the account, or as a guest after all. */
+function Choice({
+  token,
+  link,
+  account,
+  onGuest,
+  onInvalid,
+}: {
+  token: string
+  link: GuestLinkInfo
+  account: NonNullable<GuestLinkInfo['account']>
+  onGuest: (board: GuestBoard) => void
+  onInvalid: () => void
+}) {
+  const t = useT()
+  const navigate = useNavigate()
+  const [asGuest, setAsGuest] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
+
+  if (asGuest) {
+    return (
+      <JoinForm
+        token={token}
+        link={link}
+        onJoined={onGuest}
+        onInvalid={onInvalid}
+      />
+    )
+  }
+
+  async function joinWithAccount() {
+    setPending(true)
+    setProblem(null)
+    try {
+      const { boardId } = await joinGuestLinkWithAccount(token)
+      await navigate(`/b/${boardId}`, { replace: true })
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 404) {
+        onInvalid()
+        return
+      }
+      setProblem(describeError(failure))
+      setPending(false)
+    }
+  }
+
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-2">
+        <h1 className="text-2xl font-semibold">{t.guests.chooseTitle}</h1>
+        <p className="text-sm">{t.guests.invitedToBoard(link.boardName)}</p>
+        <p className="text-sm text-muted-foreground">
+          {link.role === 'editor' ? t.guests.canEdit : t.guests.canView}
+        </p>
+      </div>
+      {problem && <Alert variant="destructive">{problem}</Alert>}
+      <div className="grid gap-2">
+        <Button
+          type="button"
+          disabled={pending}
+          aria-describedby="guest-with-account"
+          onClick={() => void joinWithAccount()}
+        >
+          {pending ? t.guests.joining : t.guests.withAccount}
+        </Button>
+        <p id="guest-with-account" className="text-sm text-muted-foreground">
+          {account.currentRole
+            ? t.guests.alreadyMember
+            : t.guests.withAccountHint(account.name)}
+        </p>
+      </div>
+      <div className="grid gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          disabled={pending}
+          aria-describedby="guest-as-guest"
+          onClick={() => setAsGuest(true)}
+        >
+          {t.guests.asGuest}
+        </Button>
+        <p id="guest-as-guest" className="text-sm text-muted-foreground">
+          {t.guests.asGuestHint}
+        </p>
+      </div>
     </div>
   )
 }
