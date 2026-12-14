@@ -1,18 +1,18 @@
 <!doctype html>
-<html lang="en" data-glass="on">
+<html lang="en" data-glass="on" data-root="true">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light" />
-    <title>Boardcraft: the whiteboard your team hosts itself</title>
+    <title data-t="meta.title">Boardcraft: the whiteboard your team hosts itself</title>
     <meta
       name="description"
-      content="Boardcraft is a collaborative real-time whiteboard for teams that host it themselves: sticky notes, mind maps, timers, a time machine, guests by QR code and more, in two small containers next to a PostgreSQL database. Open source, in early development."
+      data-t-content="meta.description" content="Boardcraft is a collaborative real-time whiteboard for teams that host it themselves: sticky notes, mind maps, timers, a time machine, guests by QR code and more, in two small containers next to a PostgreSQL database. Open source, in early development."
     />
-    <meta property="og:title" content="Boardcraft: the whiteboard your team hosts itself" />
+    <meta property="og:title" data-t-content="meta.title" content="Boardcraft: the whiteboard your team hosts itself" />
     <meta
       property="og:description"
-      content="A collaborative real-time whiteboard in two small containers, on your own server. Open source, in early development."
+      data-t-content="meta.ogDescription" content="A collaborative real-time whiteboard in two small containers, on your own server. Open source, in early development."
     />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
@@ -20,25 +20,39 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <a class="skip" href="#main">Skip to content</a>
+    <a class="skip" data-t="page.skip" href="#main">Skip to content</a>
 
     <header class="site-header">
       <div class="bar surface">
-        <a class="logo" href="#top" aria-label="Boardcraft, to the top of the page">
+        <a class="logo" href="#top" data-t-aria-label="page.toTop" aria-label="Boardcraft, to the top of the page">
           <svg class="mark" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M14 6h10a8.5 8.5 0 0 1 0 17H14a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z" fill-opacity="0.5"/><path d="M14 25h15a8.5 8.5 0 0 1 0 17H14a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z"/></svg><span>Boardcraft</span>
         </a>
-        <nav aria-label="Sections">
-          <a href="#film">Film</a>
-          <a href="#motion">In motion</a>
-          <a href="#features">Features</a>
-          <a href="#roadmap">Roadmap</a>
-          <a href="#run">Run it</a>
+        <nav data-t-aria-label="nav.label" aria-label="Sections">
+          <a data-t="nav.film" href="#film">Film</a>
+          <a data-t="nav.motion" href="#motion">In motion</a>
+          <a data-t="nav.features" href="#features">Features</a>
+          <a data-t="nav.roadmap" href="#roadmap">Roadmap</a>
+          <a data-t="nav.run" href="#run">Run it</a>
         </nav>
         <div class="bar-end">
-          <button id="glass-toggle" class="glass-toggle" type="button" role="switch" aria-checked="true" hidden>
-            <span class="glass-toggle-label">Glass look</span>
+          <button id="glass-toggle" class="glass-toggle" type="button" role="switch" aria-checked="true" hidden
+            data-t-data-reduced="header.glassReduced" data-reduced="Your system asks for reduced transparency, so the glass look stays off.">
+            <span data-t="header.glass" class="glass-toggle-label">Glass look</span>
             <span class="track" aria-hidden="true"><span class="thumb"></span></span>
           </button>
+          <details class="languages">
+            <summary data-t-aria-label="header.language" aria-label="Language: English"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.87,15.07L10.33,12.56L10.36,12.53C12.1,10.59 13.34,8.36 14.07,6H17V4H10V2H8V4H1V6H12.17C11.5,7.92 10.44,9.75 9,11.35C8.07,10.32 7.3,9.19 6.69,8H4.69C5.42,9.63 6.42,11.17 7.67,12.56L2.58,17.58L4,19L9,14L12.11,17.11L12.87,15.07M18.5,10H16.5L12,22H14L15.12,19H19.87L21,22H23L18.5,10M15.88,17L17.5,12.67L19.12,17H15.88Z"/></svg><span data-t="header.languageCode" aria-hidden="true">EN</span></summary>
+            <ul class="surface">
+              <li><a href="./" hreflang="en" lang="en" aria-current="page">English</a></li>
+              <li><a href="de/" hreflang="de" lang="de">Deutsch</a></li>
+              <li><a href="fr/" hreflang="fr" lang="fr">Français</a></li>
+              <li><a href="es/" hreflang="es" lang="es">Español</a></li>
+              <li><a href="it/" hreflang="it" lang="it">Italiano</a></li>
+              <li><a href="nl/" hreflang="nl" lang="nl">Nederlands</a></li>
+              <li><a href="pl/" hreflang="pl" lang="pl">Polski</a></li>
+              <li><a href="pt/" hreflang="pt" lang="pt">Português</a></li>
+            </ul>
+          </details>
           <a class="button ghost" href="https://github.com/marc2016/Boardcraft"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/></svg><span>GitHub</span></a>
         </div>
       </div>
@@ -48,38 +62,38 @@
       <section class="hero" id="top">
         <p class="status">
           <span class="dot" aria-hidden="true"></span>
-          Version 0.2.0 is out. Boardcraft is in early development and grows every week.
+          <span data-t="hero.status">Version 0.2.0 is out. Boardcraft is in early development and grows every week.</span>
         </p>
-        <h1>The whiteboard your team hosts itself.</h1>
-        <p class="lead">
+        <h1 data-t="hero.title">The whiteboard your team hosts itself.</h1>
+        <p class="lead" data-t="hero.lead">
           A collaborative real-time whiteboard with sticky notes, mind maps, tables, timers and live cursors.
           It runs on your own server as two small containers and is open source under the MIT License.
         </p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/marc2016/Boardcraft"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/></svg><span>Follow on GitHub</span></a>
-          <a class="button outline" href="#film"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8,5.14V19.14L19,12.14L8,5.14Z"/></svg><span>Watch the film</span></a>
-          <a class="button outline" href="#run"><span>Run it yourself</span><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"/></svg></a>
+          <a class="button primary" href="https://github.com/marc2016/Boardcraft"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/></svg><span data-t="hero.button1">Follow on GitHub</span></a>
+          <a class="button outline" href="#film"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8,5.14V19.14L19,12.14L8,5.14Z"/></svg><span data-t="hero.button2">Watch the film</span></a>
+          <a class="button outline" href="#run"><span data-t="hero.button3">Run it yourself</span><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"/></svg></a>
         </div>
 
         <figure class="preview">
           <img class="shot surface" src="assets/app-workshop-wide.png" width="2400" height="1440"
-            alt="A workshop board in Boardcraft: a mind map with four branches, a ten-minute timer, a parking lot in which two people have parked, a to-do list, a stack of three sticky notes, a note with reactions and a comment, a note pad, an emoji and an icon, the pointers of two other people and the toolbar at the bottom." />
-          <figcaption>The real app: a workshop board with three people on it.</figcaption>
+            data-t-alt="hero.alt" alt="A workshop board in Boardcraft: a mind map with four branches, a ten-minute timer, a parking lot in which two people have parked, a to-do list, a stack of three sticky notes, a note with reactions and a comment, a note pad, an emoji and an icon, the pointers of two other people and the toolbar at the bottom." />
+          <figcaption data-t="hero.caption">The real app: a workshop board with three people on it.</figcaption>
         </figure>
       </section>
 
       <section id="film" aria-labelledby="film-title">
         <div class="section-head">
-          <p class="eyebrow">Film</p>
-          <h2 id="film-title">Everything in three minutes</h2>
-          <p>
+          <p class="eyebrow" data-t="film.eyebrow">Film</p>
+          <h2 id="film-title" data-t="film.title">Everything in three minutes</h2>
+          <p data-t="film.intro">
             A tour of every feature, with a German voice and music. It starts only when you press play;
             subtitles in English and German are in the player.
           </p>
         </div>
         <figure class="film surface">
           <video src="assets/film-de.mp4" poster="assets/film-poster.jpg" width="1920" height="1080" controls playsinline preload="none"
-            aria-label="Product film of Boardcraft, 3 minutes 17 seconds, German voice with music and subtitles in English and German.">
+            data-t-aria-label="film.label" aria-label="Product film of Boardcraft, 3 minutes 17 seconds, German voice with music and subtitles in English and German.">
             <track kind="subtitles" src="assets/film-en.vtt" srclang="en" label="English" />
             <track kind="subtitles" src="assets/film-de.vtt" srclang="de" label="Deutsch" />
           </video>
@@ -88,9 +102,9 @@
 
       <section id="motion" aria-labelledby="motion-title">
         <div class="section-head">
-          <p class="eyebrow">In motion</p>
-          <h2 id="motion-title">See it at work</h2>
-          <p>
+          <p class="eyebrow" data-t="motion.eyebrow">In motion</p>
+          <h2 id="motion-title" data-t="motion.title">See it at work</h2>
+          <p data-t="motion.intro">
             Short recordings of the real app. They play on their own without sound; with reduced motion turned on
             in your system they wait for you to start them.
           </p>
@@ -98,57 +112,57 @@
         <div class="clips">
           <figure class="clip surface">
             <video src="assets/video-mind-map.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="A mind map is typed with the keyboard: a centre topic, then Tab adds a child and Enter a sibling, and the branches lay themselves out in four directions. Then three topics get marks: a thumbs up, an idea and a warning."></video>
-            <figcaption><h3>Mind maps from the keyboard</h3><p>Tab adds a child, Enter a sibling, and the map lays itself out to all four sides. Marks show pros and cons.</p></figcaption>
+              data-t-aria-label="motion.label1" aria-label="A mind map is typed with the keyboard: a centre topic, then Tab adds a child and Enter a sibling, and the branches lay themselves out in four directions. Then three topics get marks: a thumbs up, an idea and a warning."></video>
+            <figcaption><h3 data-t="motion.heading1">Mind maps from the keyboard</h3><p data-t="motion.text1">Tab adds a child, Enter a sibling, and the map lays itself out to all four sides. Marks show pros and cons.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-together.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="On a retrospective board Grace Hopper's pointer moves to the Actions column and she writes a sticky note, letter by letter; Alan Turing reacts with a heart, and live reactions rise in the middle of the screen."></video>
-            <figcaption><h3>Together, live</h3><p>Pointers, new notes, every letter typed and every reaction reach everybody at once, and live reactions rise on every screen.</p></figcaption>
+              data-t-aria-label="motion.label2" aria-label="On a retrospective board Grace Hopper's pointer moves to the Actions column and she writes a sticky note, letter by letter; Alan Turing reacts with a heart, and live reactions rise in the middle of the screen."></video>
+            <figcaption><h3 data-t="motion.heading2">Together, live</h3><p data-t="motion.text2">Pointers, new notes, every letter typed and every reaction reach everybody at once, and live reactions rise on every screen.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-note-pad.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="Sticky notes are torn off a yellow note pad and written; the third one is torn onto another note and lands on its stack."></video>
-            <figcaption><h3>Note pads and stacks</h3><p>Tear a note off the pad and write. Drop it onto another note and it joins that note's stack.</p></figcaption>
+              data-t-aria-label="motion.label3" aria-label="Sticky notes are torn off a yellow note pad and written; the third one is torn onto another note and lands on its stack."></video>
+            <figcaption><h3 data-t="motion.heading3">Note pads and stacks</h3><p data-t="motion.text3">Tear a note off the pad and write. Drop it onto another note and it joins that note's stack.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-time-machine.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="The time machine of a board: from the board menu, History opens a slider over all steps, and the board is played back from empty to its current state, step by step, with who made each step."></video>
-            <figcaption><h3>The time machine</h3><p>Play a board back step by step, see who did what, and restore any earlier state.</p></figcaption>
+              data-t-aria-label="motion.label4" aria-label="The time machine of a board: from the board menu, History opens a slider over all steps, and the board is played back from empty to its current state, step by step, with who made each step."></video>
+            <figcaption><h3 data-t="motion.heading4">The time machine</h3><p data-t="motion.text4">Play a board back step by step, see who did what, and restore any earlier state.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-highlight.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="Ada looks at a mind map close up when a note from Grace Hopper pops up: Grace wants to show her something. Ada presses Jump there, the view glides to the note and it glows with Grace's name."></video>
-            <figcaption><h3>Show everybody where to look</h3><p>Show an element to everyone on the board: whoever has it out of view jumps there with one click.</p></figcaption>
+              data-t-aria-label="motion.label5" aria-label="Ada looks at a mind map close up when a note from Grace Hopper pops up: Grace wants to show her something. Ada presses Jump there, the view glides to the note and it glows with Grace's name."></video>
+            <figcaption><h3 data-t="motion.heading5">Show everybody where to look</h3><p data-t="motion.text5">Show an element to everyone on the board: whoever has it out of view jumps there with one click.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-chat.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="On a retrospective board the chat button counts a new message from Grace Hopper; the chat slides in from the side, Ada answers, and Alan Turing and the guest Sam write too."></video>
-            <figcaption><h3>Chat beside the board</h3><p>A chat slides in from the side for everybody on the board, guests included, and counts what came while it was closed.</p></figcaption>
+              data-t-aria-label="motion.label6" aria-label="On a retrospective board the chat button counts a new message from Grace Hopper; the chat slides in from the side, Ada answers, and Alan Turing and the guest Sam write too."></video>
+            <figcaption><h3 data-t="motion.heading6">Chat beside the board</h3><p data-t="motion.text6">A chat slides in from the side for everybody on the board, guests included, and counts what came while it was closed.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-table.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="A table with the columns To do, Doing and Done: sticky notes are dragged from one column to another and the notes in each column line up on their own."></video>
-            <figcaption><h3>Tables that sort notes</h3><p>Drag a sticky note into a column and it lines up there; the table counts the notes in each column.</p></figcaption>
+              data-t-aria-label="motion.label7" aria-label="A table with the columns To do, Doing and Done: sticky notes are dragged from one column to another and the notes in each column line up on their own."></video>
+            <figcaption><h3 data-t="motion.heading7">Tables that sort notes</h3><p data-t="motion.text7">Drag a sticky note into a column and it lines up there; the table counts the notes in each column.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-draw.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="Two shapes named Idea and Prototype are drawn and connected with an arrow, the pen circles Prototype, and when Idea is moved the arrow follows."></video>
-            <figcaption><h3>Shapes, arrows and the pen</h3><p>Draw shapes, connect them with arrows that follow when a shape moves, and sketch freely with the pen.</p></figcaption>
+              data-t-aria-label="motion.label8" aria-label="Two shapes named Idea and Prototype are drawn and connected with an arrow, the pen circles Prototype, and when Idea is moved the arrow follows."></video>
+            <figcaption><h3 data-t="motion.heading8">Shapes, arrows and the pen</h3><p data-t="motion.text8">Draw shapes, connect them with arrows that follow when a shape moves, and sketch freely with the pen.</p></figcaption>
           </figure>
           <figure class="clip surface">
             <video src="assets/video-emoji-search.webm" width="960" height="600" controls muted loop playsinline preload="metadata"
-              aria-label="In the German app the emoji picker is searched with the words Herz and Rakete; a heart face and a rocket are placed on the board."></video>
-            <figcaption><h3>Emoji in your language</h3><p>Search emoji and icons with words of any of the eight languages of the app, here in German.</p></figcaption>
+              data-t-aria-label="motion.label9" aria-label="In the German app the emoji picker is searched with the words Herz and Rakete; a heart face and a rocket are placed on the board."></video>
+            <figcaption><h3 data-t="motion.heading9">Emoji in your language</h3><p data-t="motion.text9">Search emoji and icons with words of any of the eight languages of the app, here in German.</p></figcaption>
           </figure>
         </div>
       </section>
 
       <section id="features" aria-labelledby="features-title">
         <div class="section-head">
-          <p class="eyebrow">Features</p>
-          <h2 id="features-title">Everything that is in the current build</h2>
-          <p>
+          <p class="eyebrow" data-t="features.eyebrow">Features</p>
+          <h2 id="features-title" data-t="features.title">Everything that is in the current build</h2>
+          <p data-t="features.intro">
             Everything below is built and in the main branch today. All pictures are screenshots of the real app,
             taken by one command from the source.
           </p>
@@ -156,184 +170,184 @@
 
         <article class="feature" aria-labelledby="canvas-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="canvas-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.75 20.85C11.53 20.15 11.14 18.22 10.24 17C9.35 15.75 8.12 14.89 6.88 14.06C6 13.5 5.19 12.8 4.54 12C4.26 11.67 3.69 11.06 4.27 10.94C4.86 10.82 5.88 11.4 6.4 11.62C7.31 12 8.21 12.44 9.05 12.96L10.06 11.26C8.5 10.23 6.5 9.32 4.64 9.05C3.58 8.89 2.46 9.11 2.1 10.26C1.78 11.25 2.29 12.25 2.87 13.03C4.24 14.86 6.37 15.74 7.96 17.32C8.3 17.65 8.71 18.04 8.91 18.5C9.12 18.94 9.07 18.97 8.6 18.97C7.36 18.97 5.81 18 4.8 17.36L3.79 19.06C5.32 20 7.88 21.47 9.75 20.85M20.84 5.25C21.06 5.03 21.06 4.67 20.84 4.46L19.54 3.16C19.33 2.95 18.97 2.95 18.76 3.16L17.74 4.18L19.82 6.26M11 10.92V13H13.08L19.23 6.85L17.15 4.77L11 10.92Z"/></svg>The canvas</h3>
-            <p class="feature-lead">An infinite board that you move with the wheel, the space bar or two fingers, and zoom at the pointer.</p>
+            <h3 class="feature-title" id="canvas-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.75 20.85C11.53 20.15 11.14 18.22 10.24 17C9.35 15.75 8.12 14.89 6.88 14.06C6 13.5 5.19 12.8 4.54 12C4.26 11.67 3.69 11.06 4.27 10.94C4.86 10.82 5.88 11.4 6.4 11.62C7.31 12 8.21 12.44 9.05 12.96L10.06 11.26C8.5 10.23 6.5 9.32 4.64 9.05C3.58 8.89 2.46 9.11 2.1 10.26C1.78 11.25 2.29 12.25 2.87 13.03C4.24 14.86 6.37 15.74 7.96 17.32C8.3 17.65 8.71 18.04 8.91 18.5C9.12 18.94 9.07 18.97 8.6 18.97C7.36 18.97 5.81 18 4.8 17.36L3.79 19.06C5.32 20 7.88 21.47 9.75 20.85M20.84 5.25C21.06 5.03 21.06 4.67 20.84 4.46L19.54 3.16C19.33 2.95 18.97 2.95 18.76 3.16L17.74 4.18L19.82 6.26M11 10.92V13H13.08L19.23 6.85L17.15 4.77L11 10.92Z"/></svg><span data-t="canvas.title">The canvas</span></h3>
+            <p class="feature-lead" data-t="canvas.lead">An infinite board that you move with the wheel, the space bar or two fingers, and zoom at the pointer.</p>
             <ul class="details">
-              <li><strong>Sticky notes</strong> in six colours, drawn as paper cards with rounded corners. The colour and size you last chose are remembered on your device, and the administrator sets the size of new notes.</li>
-              <li><strong>Shapes and text.</strong> Rectangles, ellipses and diamonds in fifteen colours, with backgrounds you can see through, and free text in three sizes.</li>
-              <li><strong>A pen and a highlighter.</strong> Writing on a sticky note stays on the note and moves with it. An <strong>eraser</strong> (key E) rubs out only the parts of strokes it passes over.</li>
-              <li><strong>Arrows that stay attached.</strong> They dock to the sides of elements and run straight, at right angles or in a curve, with six kinds of heads, dashed or dotted, and a text label in the middle. A click on a docking point adds the next element with its arrow; with the keyboard, Alt+Shift and an arrow key makes a connected copy.</li>
-              <li><strong>Images and videos.</strong> Paste or drop PNG, JPEG, GIF, WebP and SVG images. Upload your own MP4 and WebM videos, or paste a YouTube or Vimeo link and the video shows its title and picture; nothing is loaded from the provider until somebody presses play, and <em>Play for everybody</em> keeps the whole board in step.</li>
-              <li><strong>Emoji and icons.</strong> Every emoji, drawn the same on every device, and more than 7,000 Material Design Icons in the fifteen colours. Type a colon and a name, such as <code>:rocket</code>, to place an emoji at the pointer.</li>
-              <li><strong>Order without effort.</strong> Snapping to the grid and to other elements with quiet guide lines, align and space evenly, group (Ctrl/⌘ G), rotate in steps of 15°, lock elements in place, and drag what you no longer need into the bin.</li>
-              <li><strong>Copy and paste between boards</strong>, images included, and undo and redo of your own steps only.</li>
-              <li><strong>Find your way on big boards.</strong> A minimap, and <em>Show everything</em> (Shift+1) to bring every element back into view.</li>
+              <li data-t="canvas.item1"><strong>Sticky notes</strong> in six colours, drawn as paper cards with rounded corners. The colour and size you last chose are remembered on your device, and the administrator sets the size of new notes.</li>
+              <li data-t="canvas.item2"><strong>Shapes and text.</strong> Rectangles, ellipses and diamonds in fifteen colours, with backgrounds you can see through, and free text in three sizes.</li>
+              <li data-t="canvas.item3"><strong>A pen and a highlighter.</strong> Writing on a sticky note stays on the note and moves with it. An <strong>eraser</strong> (key E) rubs out only the parts of strokes it passes over.</li>
+              <li data-t="canvas.item4"><strong>Arrows that stay attached.</strong> They dock to the sides of elements and run straight, at right angles or in a curve, with six kinds of heads, dashed or dotted, and a text label in the middle. A click on a docking point adds the next element with its arrow; with the keyboard, Alt+Shift and an arrow key makes a connected copy.</li>
+              <li data-t="canvas.item5"><strong>Images and videos.</strong> Paste or drop PNG, JPEG, GIF, WebP and SVG images. Upload your own MP4 and WebM videos, or paste a YouTube or Vimeo link and the video shows its title and picture; nothing is loaded from the provider until somebody presses play, and <em>Play for everybody</em> keeps the whole board in step.</li>
+              <li data-t="canvas.item6"><strong>Emoji and icons.</strong> Every emoji, drawn the same on every device, and more than 7,000 Material Design Icons in the fifteen colours. Type a colon and a name, such as <code>:rocket</code>, to place an emoji at the pointer.</li>
+              <li data-t="canvas.item7"><strong>Order without effort.</strong> Snapping to the grid and to other elements with quiet guide lines, align and space evenly, group (Ctrl/⌘ G), rotate in steps of 15°, lock elements in place, and drag what you no longer need into the bin.</li>
+              <li data-t="canvas.item8"><strong>Copy and paste between boards</strong>, images included, and undo and redo of your own steps only.</li>
+              <li data-t="canvas.item9"><strong>Find your way on big boards.</strong> A minimap, and <em>Show everything</em> (Shift+1) to bring every element back into view.</li>
             </ul>
           </div>
           <figure class="feature-shot">
             <img class="shot surface" src="assets/app-board-wide.png" width="2400" height="1440" loading="lazy"
-              alt="A sprint planning board: sticky notes, a rectangle, a diamond and an ellipse connected by arrows, a hand-drawn underline below the title and the pointers of two other people." />
+              data-t-alt="canvas.alt1" alt="A sprint planning board: sticky notes, a rectangle, a diamond and an ellipse connected by arrows, a hand-drawn underline below the title and the pointers of two other people." />
             <img class="shot surface" src="assets/app-picker.png" width="2400" height="1440" loading="lazy"
-              alt="The picker for emoji and icons open above the toolbar: a search field, categories, a grid of emoji and a choice of skin tone." />
+              data-t-alt="canvas.alt2" alt="The picker for emoji and icons open above the toolbar: a search field, categories, a grid of emoji and a choice of skin tone." />
           </figure>
         </article>
 
         <article class="feature flip" aria-labelledby="workshop-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="workshop-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z"/></svg>Tools for workshops</h3>
-            <p class="feature-lead">What a facilitator needs to run a session on the board, without a second tool.</p>
+            <h3 class="feature-title" id="workshop-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M19.03,7.39L20.45,5.97C20,5.46 19.55,5 19.04,4.56L17.62,6C16.07,4.74 14.12,4 12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22C17,22 21,17.97 21,13C21,10.88 20.26,8.93 19.03,7.39M11,14H13V8H11M15,1H9V3H15V1Z"/></svg><span data-t="workshop.title">Tools for workshops</span></h3>
+            <p class="feature-lead" data-t="workshop.lead">What a facilitator needs to run a session on the board, without a second tool.</p>
             <ul class="details">
-              <li><strong>Tables</strong> with named columns and, if you like, rows. Drop sticky notes into a cell and they line up in reading order; rows grow as notes arrive, each column counts its notes, and the table moves with everything in it.</li>
-              <li><strong>Mind maps</strong> (key M) that grow to the right, left, up and down, with one colour per branch. Tab, Enter and the arrow keys build and walk the map, a branch folds away, and "+" buttons on each topic work with mouse, trackpad and finger.</li>
-              <li><strong>Timers.</strong> Countdowns and stopwatches as elements, several at once, and one timer for the whole board that the facilitator starts from the board menu. Everybody sees the same time; the end sound can be muted.</li>
-              <li><strong>A parking lot.</strong> People park their pointer in it when they are done, and it counts them against everybody on the board: "2 of 3 done".</li>
-              <li><strong>To-do lists</strong> that several people tick and write at once without overwriting each other, with progress and a switch to hide what is done.</li>
-              <li><strong>Note pads and stacks.</strong> Tear new notes off a pad of one colour. Drop a note onto another to stack them; a stack moves as one and can be spread out in a row or a grid.</li>
-              <li><strong>Reactions and comments.</strong> Six quick reactions or any emoji on a sticky note, and comments on any element, which viewers may write too.</li>
-              <li><strong>Live reactions.</strong> 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise through the middle of every screen for a moment, as in a video call, with the sender's name; nothing is stored.</li>
-              <li><strong>Breakout rooms.</strong> Split everybody into named rooms on the board, by hand or shuffled, with an optional time on the board timer, and bring them all back together.</li>
-              <li><strong>Templates.</strong> Publish a board as a template for everybody on your server, rate templates, and start new boards from them.</li>
+              <li data-t="workshop.item1"><strong>Tables</strong> with named columns and, if you like, rows. Drop sticky notes into a cell and they line up in reading order; rows grow as notes arrive, each column counts its notes, and the table moves with everything in it.</li>
+              <li data-t="workshop.item2"><strong>Mind maps</strong> (key M) that grow to the right, left, up and down, with one colour per branch. Tab, Enter and the arrow keys build and walk the map, a branch folds away, and "+" buttons on each topic work with mouse, trackpad and finger.</li>
+              <li data-t="workshop.item3"><strong>Timers.</strong> Countdowns and stopwatches as elements, several at once, and one timer for the whole board that the facilitator starts from the board menu. Everybody sees the same time; the end sound can be muted.</li>
+              <li data-t="workshop.item4"><strong>A parking lot.</strong> People park their pointer in it when they are done, and it counts them against everybody on the board: "2 of 3 done".</li>
+              <li data-t="workshop.item5"><strong>To-do lists</strong> that several people tick and write at once without overwriting each other, with progress and a switch to hide what is done.</li>
+              <li data-t="workshop.item6"><strong>Note pads and stacks.</strong> Tear new notes off a pad of one colour. Drop a note onto another to stack them; a stack moves as one and can be spread out in a row or a grid.</li>
+              <li data-t="workshop.item7"><strong>Reactions and comments.</strong> Six quick reactions or any emoji on a sticky note, and comments on any element, which viewers may write too.</li>
+              <li data-t="workshop.item8"><strong>Live reactions.</strong> 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise through the middle of every screen for a moment, as in a video call, with the sender's name; nothing is stored.</li>
+              <li data-t="workshop.breakout"><strong>Breakout rooms.</strong> Split everybody into named rooms on the board, by hand or shuffled, with an optional time on the board timer, and bring them all back together.</li>
+              <li data-t="workshop.item9"><strong>Templates.</strong> Publish a board as a template for everybody on your server, rate templates, and start new boards from them.</li>
             </ul>
           </div>
           <figure class="feature-shot">
             <img class="shot surface" src="assets/app-table.png" width="2400" height="1440" loading="lazy"
-              alt="A table with the columns To do, Doing and Done, each counting its sticky notes, with eight notes sorted into the columns." />
+              data-t-alt="workshop.alt1" alt="A table with the columns To do, Doing and Done, each counting its sticky notes, with eight notes sorted into the columns." />
             <img class="shot surface" src="assets/app-comments.png" width="2400" height="1440" loading="lazy"
-              alt="A sticky note selected on the workshop board, with the bar at the selection and the comments panel open at the right, showing a question from Grace Hopper and a field to answer." />
+              data-t-alt="workshop.alt2" alt="A sticky note selected on the workshop board, with the bar at the selection and the comments panel open at the right, showing a question from Grace Hopper and a field to answer." />
           </figure>
         </article>
 
         <article class="feature" aria-labelledby="guests-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="guests-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3,11H5V13H3V11M11,5H13V9H11V5M9,11H13V15H11V13H9V11M15,11H17V13H19V11H21V13H19V15H21V19H19V21H17V19H13V21H11V17H15V15H17V13H15V11M19,19V15H17V19H19M15,3H21V9H15V3M17,5V7H19V5H17M3,3H9V9H3V3M5,5V7H7V5H5M3,15H9V21H3V15M5,17V19H7V17H5Z"/></svg>Guests without an account</h3>
-            <p class="feature-lead">People without an account join a whole board through a link, or send sticky notes by QR code.</p>
+            <h3 class="feature-title" id="guests-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3,11H5V13H3V11M11,5H13V9H11V5M9,11H13V15H11V13H9V11M15,11H17V13H19V11H21V13H19V15H21V19H19V21H17V19H13V21H11V17H15V15H17V13H15V11M19,19V15H17V19H19M15,3H21V9H15V3M17,5V7H19V5H17M3,3H9V9H3V3M5,5V7H7V5H5M3,15H9V21H3V15M5,17V19H7V17H5Z"/></svg><span data-t="guests.title">Guests without an account</span></h3>
+            <p class="feature-lead" data-t="guests.lead">People without an account join a whole board through a link, or send sticky notes by QR code.</p>
             <ul class="details">
-              <li><strong>Guest links.</strong> Once an administrator switches them on, a board's owner hands out one link to view and one to edit, for a day, a week, a month or until revoked. Whoever opens it joins under a name of their choice and works on the board like everybody else, marked as a guest.</li>
-              <li><strong>Guests stay guests.</strong> They never become members, see no email addresses, and cannot react, comment, upload, export or open the time machine. The owner sees who came through each link, removes single guests, and revoking a link sends all of its guests off at once.</li>
-              <li><strong>The note inbox</strong> (key Q). Open it for 30 minutes, two hours or a day and it shows a QR code. Whoever scans it gets a stack of sticky notes on their phone, may give a name, and sends notes that land in the grid of the inbox for everybody on the board.</li>
-              <li><strong>Calm by design.</strong> Inbox guests see nothing else of the board, closing the inbox ends its link at once, and limits per phone, per network and per opening keep it calm.</li>
+              <li data-t="guests.links"><strong>Guest links.</strong> Once an administrator switches them on, a board's owner hands out one link to view and one to edit, for a day, a week, a month or until revoked. Whoever opens it joins under a name of their choice and works on the board like everybody else, marked as a guest.</li>
+              <li data-t="guests.stay"><strong>Guests stay guests.</strong> They never become members, see no email addresses, and cannot react, comment, upload, export or open the time machine. The owner sees who came through each link, removes single guests, and revoking a link sends all of its guests off at once.</li>
+              <li data-t="guests.inbox"><strong>The note inbox</strong> (key Q). Open it for 30 minutes, two hours or a day and it shows a QR code. Whoever scans it gets a stack of sticky notes on their phone, may give a name, and sends notes that land in the grid of the inbox for everybody on the board.</li>
+              <li data-t="guests.calm"><strong>Calm by design.</strong> Inbox guests see nothing else of the board, closing the inbox ends its link at once, and limits per phone, per network and per opening keep it calm.</li>
             </ul>
           </div>
           <figure class="feature-shot pair">
             <img class="shot surface" src="assets/app-guest-links.png" width="2400" height="1440" loading="lazy"
-              alt="The guest links of a board in its settings: how long a new link works, a link with which guests can edit until December 19, the guests Sam and Kim who came through it with buttons to remove them, a button to revoke the link and one to create a link to view." />
+              data-t-alt="guests.altLinks" alt="The guest links of a board in its settings: how long a new link works, a link with which guests can edit until December 19, the guests Sam and Kim who came through it with buttons to remove them, a button to revoke the link and one to create a link to view." />
             <img class="shot surface" src="assets/app-inbox.png" width="2400" height="1440" loading="lazy"
-              alt="A note inbox on a board: the question What should the launch party have?, a QR code, the time left, buttons to copy the link and to close it, and five sticky notes sent by guests named Sam, Robin and Kim." />
+              data-t-alt="guests.alt1" alt="A note inbox on a board: the question What should the launch party have?, a QR code, the time left, buttons to copy the link and to close it, and five sticky notes sent by guests named Sam, Robin and Kim." />
             <img class="shot surface phone" src="assets/app-guest-phone.png" width="780" height="1440" loading="lazy"
-              alt="The guest page on a phone: the board name, the question and a yellow sticky note with the text A karaoke corner, ready to send." />
+              data-t-alt="guests.alt2" alt="The guest page on a phone: the board name, the question and a yellow sticky note with the text A karaoke corner, ready to send." />
           </figure>
         </article>
 
         <article class="feature flip" aria-labelledby="together-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="together-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,5A3.5,3.5 0 0,0 8.5,8.5A3.5,3.5 0 0,0 12,12A3.5,3.5 0 0,0 15.5,8.5A3.5,3.5 0 0,0 12,5M12,7A1.5,1.5 0 0,1 13.5,8.5A1.5,1.5 0 0,1 12,10A1.5,1.5 0 0,1 10.5,8.5A1.5,1.5 0 0,1 12,7M5.5,8A2.5,2.5 0 0,0 3,10.5C3,11.44 3.53,12.25 4.29,12.68C4.65,12.88 5.06,13 5.5,13C5.94,13 6.35,12.88 6.71,12.68C7.08,12.47 7.39,12.17 7.62,11.81C6.89,10.86 6.5,9.7 6.5,8.5C6.5,8.41 6.5,8.31 6.5,8.22C6.2,8.08 5.86,8 5.5,8M18.5,8C18.14,8 17.8,8.08 17.5,8.22C17.5,8.31 17.5,8.41 17.5,8.5C17.5,9.7 17.11,10.86 16.38,11.81C16.5,12 16.63,12.15 16.78,12.3C16.94,12.45 17.1,12.58 17.29,12.68C17.65,12.88 18.06,13 18.5,13C18.94,13 19.35,12.88 19.71,12.68C20.47,12.25 21,11.44 21,10.5A2.5,2.5 0 0,0 18.5,8M12,14C9.66,14 5,15.17 5,17.5V19H19V17.5C19,15.17 14.34,14 12,14M4.71,14.55C2.78,14.78 0,15.76 0,17.5V19H3V17.07C3,16.06 3.69,15.22 4.71,14.55M19.29,14.55C20.31,15.22 21,16.06 21,17.07V19H24V17.5C24,15.76 21.22,14.78 19.29,14.55M12,16C13.53,16 15.24,16.5 16.23,17H7.77C8.76,16.5 10.47,16 12,16Z"/></svg>Working together</h3>
-            <p class="feature-lead">Everybody on a board sees every change, the pointers and the selections of the others at once.</p>
+            <h3 class="feature-title" id="together-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,5A3.5,3.5 0 0,0 8.5,8.5A3.5,3.5 0 0,0 12,12A3.5,3.5 0 0,0 15.5,8.5A3.5,3.5 0 0,0 12,5M12,7A1.5,1.5 0 0,1 13.5,8.5A1.5,1.5 0 0,1 12,10A1.5,1.5 0 0,1 10.5,8.5A1.5,1.5 0 0,1 12,7M5.5,8A2.5,2.5 0 0,0 3,10.5C3,11.44 3.53,12.25 4.29,12.68C4.65,12.88 5.06,13 5.5,13C5.94,13 6.35,12.88 6.71,12.68C7.08,12.47 7.39,12.17 7.62,11.81C6.89,10.86 6.5,9.7 6.5,8.5C6.5,8.41 6.5,8.31 6.5,8.22C6.2,8.08 5.86,8 5.5,8M18.5,8C18.14,8 17.8,8.08 17.5,8.22C17.5,8.31 17.5,8.41 17.5,8.5C17.5,9.7 17.11,10.86 16.38,11.81C16.5,12 16.63,12.15 16.78,12.3C16.94,12.45 17.1,12.58 17.29,12.68C17.65,12.88 18.06,13 18.5,13C18.94,13 19.35,12.88 19.71,12.68C20.47,12.25 21,11.44 21,10.5A2.5,2.5 0 0,0 18.5,8M12,14C9.66,14 5,15.17 5,17.5V19H19V17.5C19,15.17 14.34,14 12,14M4.71,14.55C2.78,14.78 0,15.76 0,17.5V19H3V17.07C3,16.06 3.69,15.22 4.71,14.55M19.29,14.55C20.31,15.22 21,16.06 21,17.07V19H24V17.5C24,15.76 21.22,14.78 19.29,14.55M12,16C13.53,16 15.24,16.5 16.23,17H7.77C8.76,16.5 10.47,16 12,16Z"/></svg><span data-t="together.title">Working together</span></h3>
+            <p class="feature-lead" data-t="together.lead">Everybody on a board sees every change, the pointers and the selections of the others at once.</p>
             <ul class="details">
-              <li><strong>Live, even while typing.</strong> Two people typing in the same text at the same moment are merged, not overwritten. A lost connection is shown, work goes on, and it arrives when the connection is back.</li>
-              <li><strong>Follow someone.</strong> Click a person's picture and your view follows theirs, framed in their colour. Owners and editors can also bring one person or everybody to their own view, and whoever is brought can go back to where they were.</li>
-              <li><strong>Show it to everyone.</strong> Highlight an element, and everybody else on the board gets a note with your name and jumps there with one press; the element glows with your name.</li>
-              <li><strong>Chat beside the board.</strong> The chat button next to the people opens a panel from the side, for everybody on the board, viewers and guests included. Messages stay with the board, and the button counts what came while it was closed.</li>
-              <li><strong>The time machine.</strong> Every change becomes a step, kept for 90 days. Play the board back at one, four or sixteen times the speed, see who made each step, and restore an earlier state as one change that undo can take back. Owners and administrators can switch it off.</li>
-              <li><strong>Roles and invitations.</strong> Each board has owners, editors and viewers; several owners share the same rights, and a board always keeps at least one. Add people by email address, with suggestions from the people on your server, or hand out an invite link per role that you can revoke. With a mail server configured, people hear by email when they are added.</li>
+              <li data-t="together.item1"><strong>Live, even while typing.</strong> Two people typing in the same text at the same moment are merged, not overwritten. A lost connection is shown, work goes on, and it arrives when the connection is back.</li>
+              <li data-t="together.item2"><strong>Follow someone.</strong> Click a person's picture and your view follows theirs, framed in their colour. Owners and editors can also bring one person or everybody to their own view, and whoever is brought can go back to where they were.</li>
+              <li data-t="together.show"><strong>Show it to everyone.</strong> Highlight an element, and everybody else on the board gets a note with your name and jumps there with one press; the element glows with your name.</li>
+              <li data-t="together.chat"><strong>Chat beside the board.</strong> The chat button next to the people opens a panel from the side, for everybody on the board, viewers and guests included. Messages stay with the board, and the button counts what came while it was closed.</li>
+              <li data-t="together.item3"><strong>The time machine.</strong> Every change becomes a step, kept for 90 days. Play the board back at one, four or sixteen times the speed, see who made each step, and restore an earlier state as one change that undo can take back. Owners and administrators can switch it off.</li>
+              <li data-t="together.item4"><strong>Roles and invitations.</strong> Each board has owners, editors and viewers; several owners share the same rights, and a board always keeps at least one. Add people by email address, with suggestions from the people on your server, or hand out an invite link per role that you can revoke. With a mail server configured, people hear by email when they are added.</li>
             </ul>
           </div>
           <figure class="feature-shot">
             <img class="shot surface" src="assets/app-sharing.png" width="2400" height="1440" loading="lazy"
-              alt="The settings dialog of a board over the dimmed overview: the name, three people with their roles, a field to add a person and an invite link for editors with buttons to copy and to revoke it." />
+              data-t-alt="together.alt1" alt="The settings dialog of a board over the dimmed overview: the name, three people with their roles, a field to add a person and an invite link for editors with buttons to copy and to revoke it." />
           </figure>
         </article>
 
         <article class="feature" aria-labelledby="boards-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="boards-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20,18H4V8H20M20,6H12L10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6Z"/></svg>Your boards</h3>
-            <p class="feature-lead">The overview shows your boards as tiles, each with a picture of what is on it.</p>
+            <h3 class="feature-title" id="boards-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20,18H4V8H20M20,6H12L10,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V8C22,6.89 21.1,6 20,6Z"/></svg><span data-t="boards.title">Your boards</span></h3>
+            <p class="feature-lead" data-t="boards.lead">The overview shows your boards as tiles, each with a picture of what is on it.</p>
             <ul class="details">
-              <li><strong>Folders in folders,</strong> up to eight levels deep. Drag a board onto a folder to file it. <em>Recent</em>, <em>Shared with me</em> and a search box find the rest.</li>
-              <li><strong>Shared folders.</strong> Share a folder by email address or with an invite link per role, and the people become members of every board you own in it, at any depth. Editors of a shared folder create boards and folders in it and arrange what is inside; viewers see it read only.</li>
-              <li><strong>A trash instead of a mistake.</strong> A deleted board waits 30 days and comes back with everything it had.</li>
-              <li><strong>In and out.</strong> Export a board as a PNG, as a PDF that fits the board or prints on A4, A3 or Letter, or as a Boardcraft file with its images, which any Boardcraft server can import again.</li>
+              <li data-t="boards.item1"><strong>Folders in folders,</strong> up to eight levels deep. Drag a board onto a folder to file it. <em>Recent</em>, <em>Shared with me</em> and a search box find the rest.</li>
+              <li data-t="boards.item2"><strong>Shared folders.</strong> Share a folder by email address or with an invite link per role, and the people become members of every board you own in it, at any depth. Editors of a shared folder create boards and folders in it and arrange what is inside; viewers see it read only.</li>
+              <li data-t="boards.item3"><strong>A trash instead of a mistake.</strong> A deleted board waits 30 days and comes back with everything it had.</li>
+              <li data-t="boards.item4"><strong>In and out.</strong> Export a board as a PNG, as a PDF that fits the board or prints on A4, A3 or Letter, or as a Boardcraft file with its images, which any Boardcraft server can import again.</li>
             </ul>
           </div>
           <figure class="feature-shot pair">
             <img class="shot surface" src="assets/app-boards-wide.png" width="2400" height="1440" loading="lazy"
-              alt="The overview of boards in a desktop browser: a floating sidebar, two folders and the boards as tiles with a preview." />
+              data-t-alt="boards.alt1" alt="The overview of boards in a desktop browser: a floating sidebar, two folders and the boards as tiles with a preview." />
             <img class="shot surface phone" src="assets/app-boards-phone.png" width="780" height="1440" loading="lazy"
-              alt="The same overview on a phone-sized screen, with the glass look turned off." />
+              data-t-alt="boards.alt2" alt="The same overview on a phone-sized screen, with the glass look turned off." />
           </figure>
         </article>
 
         <article class="feature flip" aria-labelledby="look-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="look-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2C17.5,2 22,6 22,11A6,6 0 0,1 16,17H14.2C13.9,17 13.7,17.2 13.7,17.5C13.7,17.6 13.8,17.7 13.8,17.8C14.2,18.3 14.4,18.9 14.4,19.5C14.5,20.9 13.4,22 12,22M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C12.3,20 12.5,19.8 12.5,19.5C12.5,19.3 12.4,19.2 12.4,19.1C12,18.6 11.8,18.1 11.8,17.5C11.8,16.1 12.9,15 14.3,15H16A4,4 0 0,0 20,11C20,7.1 16.4,4 12,4M6.5,10C7.3,10 8,10.7 8,11.5C8,12.3 7.3,13 6.5,13C5.7,13 5,12.3 5,11.5C5,10.7 5.7,10 6.5,10M9.5,6C10.3,6 11,6.7 11,7.5C11,8.3 10.3,9 9.5,9C8.7,9 8,8.3 8,7.5C8,6.7 8.7,6 9.5,6M14.5,6C15.3,6 16,6.7 16,7.5C16,8.3 15.3,9 14.5,9C13.7,9 13,8.3 13,7.5C13,6.7 13.7,6 14.5,6M17.5,10C18.3,10 19,10.7 19,11.5C19,12.3 18.3,13 17.5,13C16.7,13 16,12.3 16,11.5C16,10.7 16.7,10 17.5,10Z"/></svg>Your look, your language, your device</h3>
-            <p class="feature-lead">A drafting board behind every page and floating surfaces in a glass look that you can switch off.</p>
+            <h3 class="feature-title" id="look-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,22A10,10 0 0,1 2,12A10,10 0 0,1 12,2C17.5,2 22,6 22,11A6,6 0 0,1 16,17H14.2C13.9,17 13.7,17.2 13.7,17.5C13.7,17.6 13.8,17.7 13.8,17.8C14.2,18.3 14.4,18.9 14.4,19.5C14.5,20.9 13.4,22 12,22M12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20C12.3,20 12.5,19.8 12.5,19.5C12.5,19.3 12.4,19.2 12.4,19.1C12,18.6 11.8,18.1 11.8,17.5C11.8,16.1 12.9,15 14.3,15H16A4,4 0 0,0 20,11C20,7.1 16.4,4 12,4M6.5,10C7.3,10 8,10.7 8,11.5C8,12.3 7.3,13 6.5,13C5.7,13 5,12.3 5,11.5C5,10.7 5.7,10 6.5,10M9.5,6C10.3,6 11,6.7 11,7.5C11,8.3 10.3,9 9.5,9C8.7,9 8,8.3 8,7.5C8,6.7 8.7,6 9.5,6M14.5,6C15.3,6 16,6.7 16,7.5C16,8.3 15.3,9 14.5,9C13.7,9 13,8.3 13,7.5C13,6.7 13.7,6 14.5,6M17.5,10C18.3,10 19,10.7 19,11.5C19,12.3 18.3,13 17.5,13C16.7,13 16,12.3 16,11.5C16,10.7 16.7,10 17.5,10Z"/></svg><span data-t="look.title">Your look, your language, your device</span></h3>
+            <p class="feature-lead" data-t="look.lead">A drafting board behind every page and floating surfaces in a glass look that you can switch off.</p>
             <ul class="details">
-              <li><strong>Light or dark.</strong> Choose light, dark or the system's choice. Boards stay light paper either way, so that sticky notes keep their colours.</li>
-              <li><strong>Eight languages.</strong> English, German, French, Spanish, Italian, Dutch, Polish and Portuguese, chosen per account. Every screen is translated, the board and its tools included, and so are the emails.</li>
-              <li><strong>Your toolbar.</strong> Choose which tools it shows and in which order, dock it to any edge of the window or place it anywhere on the screen, and fold it into two rows or columns with one button. The choice follows you to every device.</li>
-              <li><strong>Fingers and pencils.</strong> Everything works with fingers alone on phones and tablets. An Apple Pencil draws with pressure, a resting hand is ignored, the finger moves the view, and the pencil's eraser end erases.</li>
-              <li><strong>Readable and considerate.</strong> Text keeps a contrast of at least 4.5:1, everything works with a keyboard alone, and the app follows your system's wish for less motion and less transparency.</li>
-              <li><strong>Always current.</strong> When a newer version is deployed, the app says so and switches with one button, without losing work.</li>
+              <li data-t="look.item1"><strong>Light or dark.</strong> Choose light, dark or the system's choice. Boards stay light paper either way, so that sticky notes keep their colours.</li>
+              <li data-t="look.item2"><strong>Eight languages.</strong> English, German, French, Spanish, Italian, Dutch, Polish and Portuguese, chosen per account. Every screen is translated, the board and its tools included, and so are the emails.</li>
+              <li data-t="look.item3"><strong>Your toolbar.</strong> Choose which tools it shows and in which order, dock it to any edge of the window or place it anywhere on the screen, and fold it into two rows or columns with one button. The choice follows you to every device.</li>
+              <li data-t="look.item4"><strong>Fingers and pencils.</strong> Everything works with fingers alone on phones and tablets. An Apple Pencil draws with pressure, a resting hand is ignored, the finger moves the view, and the pencil's eraser end erases.</li>
+              <li data-t="look.item5"><strong>Readable and considerate.</strong> Text keeps a contrast of at least 4.5:1, everything works with a keyboard alone, and the app follows your system's wish for less motion and less transparency.</li>
+              <li data-t="look.item6"><strong>Always current.</strong> When a newer version is deployed, the app says so and switches with one button, without losing work.</li>
             </ul>
           </div>
           <figure class="feature-shot">
             <img class="shot surface" src="assets/app-boards-dark.png" width="2400" height="1440" loading="lazy"
-              alt="The overview of boards in the dark scheme and in German: Alle Boards, Zuletzt geöffnet, Mit mir geteilt, Papierkorb, Vorlagen and Einstellungen in the sidebar, the board tiles still light." />
+              data-t-alt="look.alt1" alt="The overview of boards in the dark scheme and in German: Alle Boards, Zuletzt geöffnet, Mit mir geteilt, Papierkorb, Vorlagen and Einstellungen in the sidebar, the board tiles still light." />
             <img class="shot surface" src="assets/app-settings.png" width="2400" height="1440" loading="lazy"
-              alt="The settings page at the sections Appearance and Toolbar: the choice of colour scheme, the glass look, and the tools of the toolbar with switches and buttons to reorder them." />
+              data-t-alt="look.alt2" alt="The settings page at the sections Appearance and Toolbar: the choice of colour scheme, the glass look, and the tools of the toolbar with switches and buttons to reorder them." />
           </figure>
         </article>
 
         <article class="feature" aria-labelledby="assistants-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="assistants-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z"/></svg>AI assistants on your boards</h3>
-            <p class="feature-lead">Boardcraft has its own MCP server, so that Claude and other assistants can read and edit boards for you.</p>
+            <h3 class="feature-title" id="assistants-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z"/></svg><span data-t="assistants.title">AI assistants on your boards</span></h3>
+            <p class="feature-lead" data-t="assistants.lead">Boardcraft has its own MCP server, so that Claude and other assistants can read and edit boards for you.</p>
             <ul class="details">
-              <li><strong>Connect by signing in.</strong> Add the address from your settings as a custom connector in Claude. You sign in to Boardcraft as usual and agree on a consent page to what the assistant may do: read only, or read and edit.</li>
-              <li><strong>With your rights, nothing more.</strong> An assistant sees only the boards you can open and edits only where you may edit. Locked elements stay locked, and its edits reach everybody on the board live, like your own.</li>
-              <li><strong>What it can do.</strong> List and search your boards, read a board as a summary of its elements, create notes, texts, shapes and labelled arrows, change, group and delete elements, and arrange them in a row, column or grid.</li>
-              <li><strong>Tokens for the rest.</strong> For assistants that cannot sign in, create a personal access token with a scope and an expiry. Connected apps and tokens are listed in your settings and can be ended at any time; administrators can switch assistants off for the whole server.</li>
+              <li data-t="assistants.item1"><strong>Connect by signing in.</strong> Add the address from your settings as a custom connector in Claude. You sign in to Boardcraft as usual and agree on a consent page to what the assistant may do: read only, or read and edit.</li>
+              <li data-t="assistants.item2"><strong>With your rights, nothing more.</strong> An assistant sees only the boards you can open and edits only where you may edit. Locked elements stay locked, and its edits reach everybody on the board live, like your own.</li>
+              <li data-t="assistants.item3"><strong>What it can do.</strong> List and search your boards, read a board as a summary of its elements, create notes, texts, shapes and labelled arrows, change, group and delete elements, and arrange them in a row, column or grid.</li>
+              <li data-t="assistants.item4"><strong>Tokens for the rest.</strong> For assistants that cannot sign in, create a personal access token with a scope and an expiry. Connected apps and tokens are listed in your settings and can be ended at any time; administrators can switch assistants off for the whole server.</li>
             </ul>
           </div>
           <figure class="feature-shot">
             <img class="shot surface" src="assets/app-connect.png" width="2400" height="1440" loading="lazy"
-              alt="The consent page: Claude wants to use your boards. It may see the boards you can open and everything on them, and create, change, move and delete elements on boards you may edit. Buttons Allow and Deny." />
+              data-t-alt="assistants.alt1" alt="The consent page: Claude wants to use your boards. It may see the boards you can open and everything on them, and create, change, move and delete elements on boards you may edit. Buttons Allow and Deny." />
             <img class="shot surface" src="assets/app-assistants.png" width="2400" height="1440" loading="lazy"
-              alt="The section Assistants in the settings: the address of the MCP server with a copy button, Claude as a connected app with read and edit access, an access token for a weekly report script, and a form for a new token." />
+              data-t-alt="assistants.alt2" alt="The section Assistants in the settings: the address of the MCP server with a copy button, Claude as a connected app with read and edit access, an access token for a weekly report script, and a form for a new token." />
           </figure>
         </article>
 
         <article class="feature flip" aria-labelledby="accounts-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="accounts-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,3.18L19,6.3V11.22C19,12.92 18.5,14.65 17.65,16.17C16,14.94 13.26,14.5 12,14.5C10.74,14.5 8,14.94 6.35,16.17C5.5,14.65 5,12.92 5,11.22V6.3L12,3.18M12,6A3.5,3.5 0 0,0 8.5,9.5A3.5,3.5 0 0,0 12,13A3.5,3.5 0 0,0 15.5,9.5A3.5,3.5 0 0,0 12,6M12,8A1.5,1.5 0 0,1 13.5,9.5A1.5,1.5 0 0,1 12,11A1.5,1.5 0 0,1 10.5,9.5A1.5,1.5 0 0,1 12,8M12,16.5C13.57,16.5 15.64,17.11 16.53,17.84C15.29,19.38 13.7,20.55 12,21C10.3,20.55 8.71,19.38 7.47,17.84C8.37,17.11 10.43,16.5 12,16.5Z"/></svg>Accounts and administration</h3>
-            <p class="feature-lead">Every access requires a login. The first account becomes the administrator.</p>
+            <h3 class="feature-title" id="accounts-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,3.18L19,6.3V11.22C19,12.92 18.5,14.65 17.65,16.17C16,14.94 13.26,14.5 12,14.5C10.74,14.5 8,14.94 6.35,16.17C5.5,14.65 5,12.92 5,11.22V6.3L12,3.18M12,6A3.5,3.5 0 0,0 8.5,9.5A3.5,3.5 0 0,0 12,13A3.5,3.5 0 0,0 15.5,9.5A3.5,3.5 0 0,0 12,6M12,8A1.5,1.5 0 0,1 13.5,9.5A1.5,1.5 0 0,1 12,11A1.5,1.5 0 0,1 10.5,9.5A1.5,1.5 0 0,1 12,8M12,16.5C13.57,16.5 15.64,17.11 16.53,17.84C15.29,19.38 13.7,20.55 12,21C10.3,20.55 8.71,19.38 7.47,17.84C8.37,17.11 10.43,16.5 12,16.5Z"/></svg><span data-t="accounts.title">Accounts and administration</span></h3>
+            <p class="feature-lead" data-t="accounts.lead">Every access requires a login. The first account becomes the administrator.</p>
             <ul class="details">
-              <li><strong>Passkeys first.</strong> Register with a passkey and sign in with a fingerprint, a face or a device PIN, or with a password. Single sign-on through any OpenID Connect provider is optional.</li>
-              <li><strong>Your account.</strong> A profile picture, cropped to a square, in place of your initials. Change your name and email address, or delete your account; boards you shared go to their next member.</li>
-              <li><strong>Administration.</strong> Find, sort, filter and page through accounts, open a page per account with its boards, sessions and recent sign-ins, edit accounts, sign someone out everywhere, and disable, enable or delete several accounts at once.</li>
-              <li><strong>Inviting people.</strong> Create an account for somebody with a name, an address and a language, even with registration closed; they choose their password through a link sent by email, or one you pass on.</li>
-              <li><strong>Settings for the server.</strong> Open or close registration, the size of new sticky notes, whether guest links, videos, board history and assistants are allowed, and how large an uploaded video may be. A log records what administrators did.</li>
+              <li data-t="accounts.item1"><strong>Passkeys first.</strong> Register with a passkey and sign in with a fingerprint, a face or a device PIN, or with a password. Single sign-on through any OpenID Connect provider is optional.</li>
+              <li data-t="accounts.item2"><strong>Your account.</strong> A profile picture, cropped to a square, in place of your initials. Change your name and email address, or delete your account; boards you shared go to their next member.</li>
+              <li data-t="accounts.item3"><strong>Administration.</strong> Find, sort, filter and page through accounts, open a page per account with its boards, sessions and recent sign-ins, edit accounts, sign someone out everywhere, and disable, enable or delete several accounts at once.</li>
+              <li data-t="accounts.item4"><strong>Inviting people.</strong> Create an account for somebody with a name, an address and a language, even with registration closed; they choose their password through a link sent by email, or one you pass on.</li>
+              <li data-t="accounts.item5"><strong>Settings for the server.</strong> Open or close registration, the size of new sticky notes, whether guest links, videos, board history and assistants are allowed, and how large an uploaded video may be. A log records what administrators did.</li>
             </ul>
           </div>
           <figure class="feature-shot">
             <img class="shot surface" src="assets/app-sign-in.png" width="2400" height="1440" loading="lazy"
-              alt="The sign-in page: the Boardcraft logo above a floating card with fields for email address and password, a button for passkeys and a link to register." />
+              data-t-alt="accounts.alt1" alt="The sign-in page: the Boardcraft logo above a floating card with fields for email address and password, a button for passkeys and a link to register." />
           </figure>
         </article>
 
         <article class="feature" aria-labelledby="server-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="server-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.6V9.4C2 10.3 2.5 11 3.2 11H20.9C21.5 11 22.1 10.3 22.1 9.4V4.6C22 3.7 21.5 3 20.8 3H3.2C2.5 3 2 3.7 2 4.6M10 8V6H9V8H10M5 8H7V6H5V8M20 9H4V5H20V9M2 14.6V19.4C2 20.3 2.5 21 3.2 21H20.9C21.5 21 22.1 20.3 22.1 19.4V14.6C22.1 13.7 21.6 13 20.9 13H3.2C2.5 13 2 13.7 2 14.6M10 18V16H9V18H10M5 18H7V16H5V18M20 19H4V15H20V19Z"/></svg>Made to run yourself</h3>
-            <p class="feature-lead">Two small containers and a PostgreSQL database, on any server with Docker.</p>
+            <h3 class="feature-title" id="server-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.6V9.4C2 10.3 2.5 11 3.2 11H20.9C21.5 11 22.1 10.3 22.1 9.4V4.6C22 3.7 21.5 3 20.8 3H3.2C2.5 3 2 3.7 2 4.6M10 8V6H9V8H10M5 8H7V6H5V8M20 9H4V5H20V9M2 14.6V19.4C2 20.3 2.5 21 3.2 21H20.9C21.5 21 22.1 20.3 22.1 19.4V14.6C22.1 13.7 21.6 13 20.9 13H3.2C2.5 13 2 13.7 2 14.6M10 18V16H9V18H10M5 18H7V16H5V18M20 19H4V15H20V19Z"/></svg><span data-t="server.title">Made to run yourself</span></h3>
+            <p class="feature-lead" data-t="server.lead">Two small containers and a PostgreSQL database, on any server with Docker.</p>
             <ul class="details">
-              <li><strong>Two images</strong> on the GitHub Container Registry, for amd64 and arm64. They run as a non-root user and report their health; the database schema is created and updated when the server starts.</li>
-              <li><strong>Set up and update by script.</strong> <code>install.sh</code> asks what it needs and starts Boardcraft; <code>update.sh</code> fetches the new version and asks only about new settings.</li>
-              <li><strong>Backup and restore.</strong> <code>backup.sh</code> writes the database and the uploaded images into one archive while Boardcraft runs, also from a timer; <code>restore.sh</code> puts it back, on the same or a new server.</li>
-              <li><strong>Your files, your place.</strong> Images are kept in a folder next to the database or in any S3-compatible object store.</li>
-              <li><strong>Nothing phones home.</strong> Typeface, icons and emoji ship with the app. It makes no request to any other service, and neither does this page.</li>
+              <li data-t="server.item1"><strong>Two images</strong> on the GitHub Container Registry, for amd64 and arm64. They run as a non-root user and report their health; the database schema is created and updated when the server starts.</li>
+              <li data-t="server.item2"><strong>Set up and update by script.</strong> <code>install.sh</code> asks what it needs and starts Boardcraft; <code>update.sh</code> fetches the new version and asks only about new settings.</li>
+              <li data-t="server.item3"><strong>Backup and restore.</strong> <code>backup.sh</code> writes the database and the uploaded images into one archive while Boardcraft runs, also from a timer; <code>restore.sh</code> puts it back, on the same or a new server.</li>
+              <li data-t="server.item4"><strong>Your files, your place.</strong> Images are kept in a folder next to the database or in any S3-compatible object store.</li>
+              <li data-t="server.item5"><strong>Nothing phones home.</strong> Typeface, icons and emoji ship with the app. It makes no request to any other service, and neither does this page.</li>
             </ul>
           </div>
           <figure class="feature-shot">
-            <div class="terminal surface" role="img" aria-label="A terminal with the two commands that install Boardcraft on a server">
+            <div class="terminal surface" role="img" data-t-aria-label="server.terminal" aria-label="A terminal with the two commands that install Boardcraft on a server">
               <pre><code><span class="prompt">$</span> curl -fsSLO https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/install.sh
 <span class="prompt">$</span> sh install.sh</code></pre>
             </div>
@@ -343,49 +357,49 @@
 
       <section id="roadmap" aria-labelledby="roadmap-title">
         <div class="section-head">
-          <p class="eyebrow">Roadmap</p>
-          <h2 id="roadmap-title">Where it stands, and what comes next</h2>
-          <p>
+          <p class="eyebrow" data-t="roadmap.eyebrow">Roadmap</p>
+          <h2 id="roadmap-title" data-t="roadmap.title">Where it stands, and what comes next</h2>
+          <p data-t="roadmap.intro">
             The first plan had five steps, and all five are built. Since then Boardcraft keeps growing; what is
             open is kept as <a href="https://github.com/marc2016/Boardcraft/issues">issues on GitHub</a>.
           </p>
         </div>
         <ol class="steps">
           <li class="surface done">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3>The first plan</h3><span class="chip">Done</span></div>
-            <p>Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3 data-t="roadmap.heading1">The first plan</h3><span data-t="roadmap.chip1" class="chip">Done</span></div>
+            <p data-t="roadmap.text1">Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard.</p>
           </li>
           <li class="surface done">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3>Release 0.1.0</h3><span class="chip">Done</span></div>
-            <p>The first release, with a changelog, release notes on GitHub, published images and the MIT License.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3 data-t="roadmap.heading2">Release 0.1.0</h3><span data-t="roadmap.chip2" class="chip">Done</span></div>
+            <p data-t="roadmap.text2">The first release, with a changelog, release notes on GitHub, published images and the MIT License.</p>
           </li>
           <li class="surface done">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3>Release 0.2.0</h3><span class="chip">Done</span></div>
-            <p>Groups, rotation, the eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, the dark scheme, eight languages throughout, an MCP server for AI assistants, richer administration, backup and restore, guests through a link, uploading your own videos, and a chat on every board.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3 data-t="roadmap.heading3">Release 0.2.0</h3><span data-t="roadmap.chip3" class="chip">Done</span></div>
+            <p data-t="roadmap.text3">Groups, rotation, the eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, the dark scheme, eight languages throughout, an MCP server for AI assistants, richer administration, backup and restore, guests through a link, uploading your own videos, and a chat on every board.</p>
           </li>
           <li class="surface">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3>More for assistants</h3><span class="chip">Planned</span></div>
-            <p>An assistant panel on the board, MCP resources and prompts, and edits marked as made by an assistant in the board history.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3 data-t="roadmap.heading4">More for assistants</h3><span data-t="roadmap.chip4" class="chip">Planned</span></div>
+            <p data-t="roadmap.text4">An assistant panel on the board, MCP resources and prompts, and edits marked as made by an assistant in the board history.</p>
           </li>
           <li class="surface">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3>Planned</h3><span class="chip">Planned</span></div>
-            <p>Running several server instances side by side.</p>
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3 data-t="roadmap.heading5">Planned</h3><span data-t="roadmap.chip5" class="chip">Planned</span></div>
+            <p data-t="roadmap.text5">Running several server instances side by side.</p>
           </li>
         </ol>
       </section>
 
       <section id="run" aria-labelledby="run-title">
         <div class="section-head">
-          <p class="eyebrow">Run it</p>
-          <h2 id="run-title">Start Boardcraft on your machine</h2>
-          <p>You need Git and Docker. This builds the two images from the source and starts them together with a database.</p>
+          <p class="eyebrow" data-t="run.eyebrow">Run it</p>
+          <h2 id="run-title" data-t="run.title">Start Boardcraft on your machine</h2>
+          <p data-t="run.intro">You need Git and Docker. This builds the two images from the source and starts them together with a database.</p>
         </div>
         <div class="run surface">
-          <pre tabindex="0" aria-label="Commands to start Boardcraft"><code>git clone https://github.com/marc2016/Boardcraft.git
+          <pre tabindex="0" data-t-aria-label="run.label" aria-label="Commands to start Boardcraft"><code>git clone https://github.com/marc2016/Boardcraft.git
 cd Boardcraft
 docker compose --profile app up --build</code></pre>
-          <p>Then open <code>http://localhost:8080</code> and register. The first account becomes the administrator.</p>
-          <p class="muted">
+          <p data-t="run.text1">Then open <code>http://localhost:8080</code> and register. The first account becomes the administrator.</p>
+          <p class="muted" data-t="run.text2">
             On a server, <code>install.sh</code> sets Boardcraft up from the published images with a PostgreSQL
             database, and <code>update.sh</code> keeps it current. Both, and backup and restore, are described in
             the <a href="https://github.com/marc2016/Boardcraft#running-a-published-image">README</a>. What changed
@@ -398,21 +412,21 @@ docker compose --profile app up --build</code></pre>
         <div class="open-card surface">
           <svg class="icon big" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6,2A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2H6M6,4H13V9H18V20H6V4M8,12V14H16V12H8M8,16V18H13V16H8Z"/></svg>
           <div>
-            <h2 id="open-title">Specified before it is built</h2>
-            <p>
+            <h2 id="open-title" data-t="open.title">Specified before it is built</h2>
+            <p data-t="open.text">
               Every feature starts as a written proposal with requirements, a design and a task list, linked to its
               issue. They live in the repository next to the code, so you can read what is planned and why.
             </p>
-            <a class="button outline" href="https://github.com/marc2016/Boardcraft/tree/main/openspec"><span>Read the specifications</span><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"/></svg></a>
+            <a class="button outline" href="https://github.com/marc2016/Boardcraft/tree/main/openspec"><span data-t="open.button">Read the specifications</span><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4,11V13H16L10.5,18.5L11.92,19.92L19.84,12L11.92,4.08L10.5,5.5L16,11H4Z"/></svg></a>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="site-footer">
-      <a class="logo" href="#top" aria-label="Boardcraft, to the top of the page"><svg class="mark" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M14 6h10a8.5 8.5 0 0 1 0 17H14a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z" fill-opacity="0.5"/><path d="M14 25h15a8.5 8.5 0 0 1 0 17H14a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z"/></svg><span>Boardcraft</span></a>
-      <p>In early development. Open source under the MIT License, <a href="https://github.com/marc2016/Boardcraft">source on GitHub</a>.</p>
-      <p class="muted">Typeface: Inter, under the SIL Open Font License. Icons: Material Design Icons, under the Apache License 2.0. Emoji in the pictures: Twemoji, under CC-BY 4.0.</p>
+      <a class="logo" href="#top" data-t-aria-label="page.toTop" aria-label="Boardcraft, to the top of the page"><svg class="mark" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M14 6h10a8.5 8.5 0 0 1 0 17H14a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z" fill-opacity="0.5"/><path d="M14 25h15a8.5 8.5 0 0 1 0 17H14a4 4 0 0 1-4-4v-9a4 4 0 0 1 4-4z"/></svg><span>Boardcraft</span></a>
+      <p data-t="footer.text1">In early development. Open source under the MIT License, <a href="https://github.com/marc2016/Boardcraft">source on GitHub</a>.</p>
+      <p class="muted" data-t="footer.text2">Typeface: Inter, under the SIL Open Font License. Icons: Material Design Icons, under the Apache License 2.0. Emoji in the pictures: Twemoji, under CC-BY 4.0.</p>
     </footer>
 
     <script src="site.js"></script>

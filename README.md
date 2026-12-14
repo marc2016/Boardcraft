@@ -1027,12 +1027,26 @@ page), go to `Package settings` and change the visibility to public.
 ## Website
 
 The product website lives in [`website/`](website/) as plain HTML, CSS and a few lines
-of JavaScript; there is no build step. It uses the same design language as the app and
-makes no request to any other service. To look at it locally:
+of JavaScript. It uses the same design language as the app and makes no request to any
+other service. It speaks the eight languages of the app: `website/index.html` is the
+English page, and every text on it carries a key (`data-t="…"` for the content of an
+element, `data-t-alt="…"` and the like for an attribute). The other languages are in
+[`website/i18n/`](website/i18n/), one file per language, and
+[`scripts/build-website.mjs`](scripts/build-website.mjs) writes the English page and
+one folder per other language, such as `de/`, into `_site/`. A first-time visitor of
+the English page is sent on to the browser's language; the language menu in the header
+switches and remembers the choice.
 
 ```bash
-python3 -m http.server 4180 --directory website   # http://localhost:4180
+node scripts/build-website.mjs                         # build all languages into _site/
+python3 -m http.server 4180 --directory _site          # http://localhost:4180
 ```
+
+`website/i18n/en.json` holds the English texts the translations were made from. When
+you add or change a text on the page, give it a key, put its translation into every
+language file, and run `node scripts/build-website.mjs --update-english`.
+`node scripts/build-website.mjs --check`, which CI runs, fails as long as a language
+misses a text or an English text changed without its translations.
 
 Every push to `main` that changes `website/` publishes it to GitHub Pages at
 <https://marc2016.github.io/Boardcraft/>. This needs the repository setting

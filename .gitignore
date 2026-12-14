@@ -1,6 +1,7 @@
 # Build output
 target/
 dist/
+_site/
 node_modules/
 
 # Local settings, data and logs
