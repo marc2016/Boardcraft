@@ -70,9 +70,9 @@ shows the same with more pictures and short videos of the app at work.
   and `Alt`+`Shift`+arrow key makes a connected copy.
 - **Images** by pasting, dropping or choosing files (PNG, JPEG, GIF, WebP and SVG up
   to 10 MB; SVG is cleaned on the server).
-- **Videos** from YouTube or Vimeo by pasting a link. The board shows title and
-  picture, fetched once by the server; nothing is loaded from the provider until
-  somebody presses play, and _Play for everybody_ keeps the board in step.
+- **Videos.** Upload MP4 and WebM files, or paste a YouTube or Vimeo link: the board
+  shows title and picture, fetched once by the server, and nothing is loaded from the
+  provider until somebody presses play. _Play for everybody_ keeps the board in step.
 - **Emoji and icons.** Every emoji, drawn the same on every device, and more than
   7,000 Material Design Icons in the fifteen colours. Type `:` and a name on the
   board to place an emoji at the pointer.
@@ -101,14 +101,17 @@ shows the same with more pictures and short videos of the app at work.
   stack them; a stack moves as one, can be spread out in a row or a grid, and gives
   its top note.
 - **Reactions, live reactions and comments.** Six quick reactions or any emoji on a
-  sticky note; 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise on every
-  screen for a moment, without being stored; comments on any element, which viewers
+  sticky note; 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise through the
+  middle of every screen for a moment, without being stored; comments on any element, which viewers
   may write too.
 - **A note inbox for guests** (`Q`). Opened for 30 minutes, 2 hours or a day, it shows
   a QR code; whoever scans it gets sticky notes on their phone, may give a name, and
   sends notes that land in the inbox for everybody. Guests see nothing else of the
   board. The server takes at most 10 notes a minute from one phone, 30 from one
   network address and 300 per opening, each up to 500 characters.
+- **Breakout rooms.** Owners and editors split everybody into named rooms on the
+  board, by hand or shuffled, with an optional time on the board timer, and bring
+  them back together.
 - **Templates** that a board's owner publishes for everybody on the server, with
   ratings and search.
 
@@ -118,7 +121,14 @@ shows the same with more pictures and short videos of the app at work.
   the others at once. Two people typing in the same text are merged, not
   overwritten. A lost connection is shown, and work done meanwhile arrives when it is
   back.
-- **Follow someone** by clicking their picture: your view follows theirs.
+- **Follow someone** by clicking their picture: your view follows theirs. Owners and
+  editors bring one person or everybody to their own view ("Bring everyone to me"),
+  and whoever is brought can go back to where they were.
+- **Show it to everyone.** Highlight an element, and everybody else gets a note with
+  your name and jumps there with one press.
+- **A chat on every board.** The chat button next to the people opens a panel from
+  the side for everybody on the board, viewers and guests too. Messages stay with the
+  board, and the button counts what is new.
 - **The time machine.** Every change is a step, kept for 90 days. Play a board back at
   1×, 4× or 16×, see who made each step, and restore an earlier state as one change
   that undo can take back. Owners switch it off per board, administrators for the
@@ -127,6 +137,10 @@ shows the same with more pictures and short videos of the app at work.
   with suggestions from the server's accounts, or hand out an invite link per role
   that can be revoked. With a mail server, people hear by email when they are added.
   An owner can make other members owners too.
+- **Guest links.** Once an administrator switches them on, the owner hands out a link
+  to view and one to edit. Whoever opens it joins under a name of their choice,
+  without an account, and is marked as a guest; guests never become members. See
+  [Sharing a board](#sharing-a-board).
 
 ### AI assistants
 
@@ -150,9 +164,6 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 - **In and out.** Export a board as a PNG, as a PDF (fit to the board, A4, A3 or
   Letter), or as a Boardcraft file with its images that any Boardcraft server imports
   again.
-- **Import from Miro.** Paste the link of a Miro board, connect Miro or paste a Miro
-  token, and get a new board with its sticky notes, shapes, text, arrows, pictures,
-  frames, cards and YouTube or Vimeo videos; the rest is listed as left out.
 
 ### Accounts and administration
 
@@ -168,8 +179,8 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 - **Inviting people.** Administrators create accounts with a name, an address and a
   language, also with registration closed; the person chooses a password through a
   link that works once for 7 days.
-- **Server settings** for the size of new notes, videos, board history and
-  assistants, and a log of what administrators did.
+- **Server settings** for the size of new notes, guest links, videos and the size of
+  uploaded videos, board history and assistants, and a log of what administrators did.
 
 ### Look, languages and devices
 
@@ -179,7 +190,8 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 - **Eight languages:** English, German, French, Spanish, Italian, Dutch, Polish and
   Portuguese, chosen per account: every screen, the board included, and the emails.
 - **Your toolbar.** Choose which tools it shows and in which order, dock it to any
-  edge, and fold it into two rows or columns with one button. The choice follows the
+  edge or place it anywhere on the screen, and fold it into two rows or columns with
+  one button. The choice follows the
   account.
 - **Phones, tablets and pencils.** Everything works with fingers alone: double-tap to
   edit text, hold a finger for menus, pinch to zoom. An Apple Pencil draws with
@@ -211,6 +223,8 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 | Tables | Guests by QR code |
 | --- | --- |
 | <img src="website/assets/app-table.png" alt="A table with the columns To do, Doing and Done and eight sticky notes sorted into them"> | <img src="website/assets/app-inbox.png" alt="A note inbox with a QR code and five sticky notes sent by guests"> |
+| **Guest links** | **Sharing a board** |
+| <img src="website/assets/app-guest-links.png" alt="The guest links of a board: a link to edit until December 19 and the guests Sam and Kim who came through it"> | <img src="website/assets/app-sharing.png" alt="The settings dialog of a board with three people, their roles and an invite link"> |
 | **Comments** | **Emoji and icons** |
 | <img src="website/assets/app-comments.png" alt="A sticky note selected, with the comments panel open at the right"> | <img src="website/assets/app-picker.png" alt="The picker for emoji and icons open above the toolbar"> |
 | **An assistant asks to connect** | **Assistants in the settings** |
@@ -220,10 +234,11 @@ stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 
 ### Working on a board
 
-Tools sit in a bar that snaps to any edge of the window. The sticky note and the
-shape tool open a small flyout to choose from, and a bar at the selection offers
-colour, duplicate, order, lock, comments and delete. Shift-click, ⌘-click on a Mac or
-Ctrl-click on Windows and Linux adds an element to the selection or takes it out.
+Tools sit in a bar that snaps to any edge of the window or stays where you put it.
+The sticky note and the shape tool open a small flyout to choose from, and a bar at
+the selection offers colour, duplicate, order, lock, comments and delete.
+Shift-click, ⌘-click on a Mac or Ctrl-click on Windows and Linux adds an element to
+the selection or takes it out.
 Viewers see everything and can move around, but not change the board.
 
 <p>
@@ -806,6 +821,10 @@ let large uploads through (for nginx `client_max_body_size 0;`); the frontend
 container already does.
 
 ### Import from Miro
+
+The import is hidden in the app for now, because connecting Miro does not work yet
+([#282](https://github.com/marc2016/Boardcraft/issues/282)); what follows describes it
+for when it comes back.
 
 People import a Miro board from the overview ("Import from Miro"). The server reads
 the board through Miro's REST API (`api.miro.com`, outgoing HTTPS through the proxy of

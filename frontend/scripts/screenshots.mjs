@@ -113,6 +113,25 @@ const shots = [
     boardSettings: 'Sprint planning',
   },
   {
+    file: `${website}app-guest-links.png`,
+    viewport: { width: 1200, height: 720 },
+    path: '/',
+    boardSettings: 'Sprint planning',
+    guestLinks: true,
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Remove Kim' }).waitFor()
+      await page
+        .getByRole('heading', { name: 'Guest links', exact: true })
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: 'start' })
+          // A little room above the heading, inside the dialog that scrolls.
+          let box = heading.parentElement
+          while (box && box.scrollTop === 0) box = box.parentElement
+          if (box) box.scrollTop -= 28
+        })
+    },
+  },
+  {
     file: `${website}app-sign-in.png`,
     viewport: { width: 1200, height: 720 },
     path: '/sign-in',
@@ -612,6 +631,31 @@ const detailsOf = (found) => ({
   ],
 })
 
+/** The guest links of the sprint board and who joined through them (#13). */
+const guestLinks = [
+  {
+    id: 'gl-editor',
+    role: 'editor',
+    url: 'https://boards.example.com/guest/Vq7Lm2xR9cT4nK8pW1zB6dH3sF5yA0eJ',
+    createdAt: '2026-12-12T09:00:00Z',
+    endsAt: '2026-12-19T09:00:00Z',
+    guests: [
+      {
+        id: 'guest-sam',
+        name: 'Sam',
+        joinedAt: '2026-12-12T09:14:00Z',
+        lastSeenAt: '2026-12-13T15:42:00Z',
+      },
+      {
+        id: 'guest-kim',
+        name: 'Kim',
+        joinedAt: '2026-12-12T10:02:00Z',
+        lastSeenAt: '2026-12-13T16:05:00Z',
+      },
+    ],
+  },
+]
+
 /** The preview pictures the app uploaded, by board. */
 const previews = new Map()
 
@@ -699,12 +743,34 @@ async function mock(page, shot = {}, live = {}) {
       },
     )
   }
-  await page.route(/\/api\/boards(\/.*)?$/, (route) => {
+  // The overview asks for its folders and for its boards a page at a time (#26).
+  await page.route(/\/api\/folders(\?.*)?$/, (route) =>
+    route.fulfill({
+      json: {
+        folders: overview.folders.map((folder) => ({
+          parentId: null,
+          ...folder,
+        })),
+        boards: overview.boards.length,
+      },
+    }),
+  )
+  await page.route(/\/api\/boards(\/[^?]*)?(\?.*)?$/, (route) => {
     const request = route.request()
-    const [, , , id, part] = new URL(request.url()).pathname.split('/')
+    const url = new URL(request.url())
+    const [, , , id, part] = url.pathname.split('/')
     const found = overview.boards.find((candidate) => candidate.id === id)
-    if (id === undefined) {
-      return route.fulfill({ json: overview })
+    if (id === undefined || id === '') {
+      if (!url.searchParams.has('view')) {
+        return route.fulfill({ json: overview })
+      }
+      const folder = url.searchParams.get('folder')
+      const boards = overview.boards.filter((candidate) =>
+        url.searchParams.get('view') === 'folder'
+          ? candidate.folderId === folder
+          : true,
+      )
+      return route.fulfill({ json: { boards, total: boards.length } })
     }
     if (part === 'preview') {
       if (request.method() === 'PUT') {
@@ -718,6 +784,12 @@ async function mock(page, shot = {}, live = {}) {
     }
     if (part === 'history') {
       return route.fallback()
+    }
+    if (part === 'guest-links') {
+      // Guest links switched on, with a link to edit and the two guests who came by it.
+      return route.fulfill({
+        json: { available: shot.guestLinks === true, links: guestLinks },
+      })
     }
     if (part === 'opened') {
       return route.fulfill({ status: 204 })
