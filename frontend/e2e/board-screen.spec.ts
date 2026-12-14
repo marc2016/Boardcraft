@@ -1368,6 +1368,43 @@ test.describe('drawing on the board', () => {
     await expect(level).toHaveAccessibleName(/^Zoom 100 %/)
   })
 
+  test('dragging with the right button moves the view, a right click opens the menu', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has('b-sprint', note('n1'))
+    await openBoard(page)
+    const before = await centreOf(element(page, 'n1'))
+
+    // Pressed on the note, the right button moves the view and not the note.
+    await page.mouse.move(before.x, before.y)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(before.x + 60, before.y + 40, { steps: 5 })
+    await expect(canvas(page)).toHaveCSS('cursor', 'grabbing')
+    await page.mouse.move(before.x + 120, before.y + 80, { steps: 5 })
+    await page.mouse.up({ button: 'right' })
+    const after = await centreOf(element(page, 'n1'))
+    expect(after.x).toBeCloseTo(before.x + 120, 0)
+    expect(after.y).toBeCloseTo(before.y + 80, 0)
+    expect(boardServer.elements('b-sprint')[0].data).toMatchObject({
+      x: 0,
+      y: 0,
+    })
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(canvas(page)).not.toHaveCSS('cursor', 'grabbing')
+
+    // A click with a shaky hand still opens the menu, and the view stays.
+    await page.mouse.move(after.x, after.y)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(after.x + 2, after.y + 1)
+    await page.mouse.up({ button: 'right' })
+    await expect(page.getByRole('menu')).toBeVisible()
+    await expect(
+      page.getByRole('menuitem', { name: 'Duplicate' }),
+    ).toBeVisible()
+    expect(await centreOf(element(page, 'n1'))).toEqual(after)
+  })
+
   test('resizing selects no text on the board, while the text of an element being edited can be selected', async ({
     page,
     boardServer,
