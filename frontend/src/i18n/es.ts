@@ -510,6 +510,39 @@ export const messages: Messages = {
       plural('es', count, { one: '# valoración', other: '# valoraciones' }),
   },
   admin: {
+    cockpit: {
+      title: 'Servidor',
+      description:
+        'Cómo están ahora las instancias del servidor. Solo cifras: no se nombra a nadie.',
+      people: 'Personas en línea',
+      boards: 'Tableros abiertos',
+      connections: 'Conexiones',
+      accounts: 'Cuentas registradas',
+      guests: (count) =>
+        plural('es', count, {
+          one: 'de ellas 1 invitado',
+          other: 'de ellas # invitados',
+        }),
+      tabs: 'Pestañas abiertas en tableros',
+      lastHour: 'Personas en línea en la última hora',
+      noHistory: 'El historial se llena una vez por minuto.',
+      chart: (now, max) =>
+        `Personas en línea en la última hora: ${now} ahora, ${max} como máximo`,
+      chartAt: (time, people) => `${time}: ${people} en línea`,
+      instances: 'Instancias',
+      running: 'En marcha',
+      unreachable: 'No responde',
+      answered: 'Ha respondido a esta página',
+      version: 'Versión',
+      since: 'En marcha desde',
+      lastReport: 'Último aviso',
+      memory: 'Memoria',
+      database: 'Conexiones a la base de datos',
+      of: (used, max) => `${used} de ${max}`,
+      noLimit: 'sin límite',
+      updated: (time) => `Actualizado a las ${time}`,
+      loading: 'Cargando las cifras…',
+    },
     registration: {
       title: 'Registro',
       description: 'Quién puede crear una cuenta en esta instancia.',

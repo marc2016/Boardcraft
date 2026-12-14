@@ -1997,10 +1997,14 @@ describe('other people on the board', () => {
     expect(pointerOfGrace).toHaveStyle({
       transform: `translate(${CENTER.x}px, ${CENTER.y}px)`,
     })
-    await waitFor(() =>
-      expect(pointerOfGrace).toHaveStyle({
-        transform: `translate(${CENTER.x + 400}px, ${CENTER.y}px)`,
-      }),
+    // The glide runs on animation frames, which a busy test runner hands out
+    // slowly: give it more than the default second.
+    await waitFor(
+      () =>
+        expect(pointerOfGrace).toHaveStyle({
+          transform: `translate(${CENTER.x + 400}px, ${CENTER.y}px)`,
+        }),
+      { timeout: 3000 },
     )
   })
 

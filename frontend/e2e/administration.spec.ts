@@ -225,6 +225,36 @@ test.describe('accounts in the administration', () => {
     ).toBeVisible()
   })
 
+  test('shows the load of the server instances and refreshes it', async ({
+    page,
+  }) => {
+    await mockAdministration(page)
+    await page.goto('/admin')
+    const cockpit = page.getByRole('region', { name: 'Server' })
+    const totals = cockpit.getByRole('definition').first()
+    await expect(totals).toHaveText('12')
+    await expect(cockpit).toContainText('of them 3 guests')
+    await expect(cockpit).toContainText('230')
+    await expect(
+      cockpit.getByRole('img', { name: /People online in the last hour/ }),
+    ).toBeVisible()
+    const running = cockpit.getByRole('listitem', { name: 'boardcraft-web-1' })
+    await expect(running).toContainText('Running')
+    await expect(running).toContainText('Answered this page')
+    await expect(
+      running.getByRole('meter', { name: 'Memory' }),
+    ).toHaveAttribute('aria-valuetext', '300 MB of 1 GB')
+    await expect(
+      running.getByRole('meter', { name: 'Database connections' }),
+    ).toHaveAttribute('aria-valuetext', '2 of 10')
+    const stopped = cockpit.getByRole('listitem', { name: 'boardcraft-web-2' })
+    await expect(stopped).toContainText('Not reachable')
+    await expect(stopped).toContainText('Last report')
+
+    // Without reloading, the next figures come within a few seconds.
+    await expect(totals).toHaveText('13', { timeout: 8000 })
+  })
+
   test('shows the log of what administrators did, newest first', async ({
     page,
   }) => {
@@ -412,6 +442,19 @@ test.describe('accounts in the administration', () => {
 
   test.describe('on a narrow screen', () => {
     test.use({ viewport: { width: 390, height: 800 } })
+
+    test('the server cockpit fits the screen', async ({ page }) => {
+      await mockAdministration(page)
+      await page.goto('/admin')
+      const cockpit = page.getByRole('region', { name: 'Server' })
+      await expect(
+        cockpit.getByRole('listitem', { name: 'boardcraft-web-1' }),
+      ).toBeVisible()
+      const width = await page.evaluate(
+        () => document.documentElement.scrollWidth,
+      )
+      expect(width).toBeLessThanOrEqual(390)
+    })
 
     test('the delete dialog fits the screen', async ({ page }) => {
       await mockAdministration(page)

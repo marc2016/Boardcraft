@@ -43,6 +43,31 @@ const LINK = {
   expiresAt: '2026-12-12T10:00:00Z',
 }
 
+const COCKPIT = {
+  now: '2026-12-14T10:00:00Z',
+  answeredBy: 'i-1',
+  totals: { people: 2, guests: 0, connections: 3, boards: 1, accounts: 2 },
+  instances: [
+    {
+      id: 'i-1',
+      name: 'web-1',
+      version: '0.2.0',
+      startedAt: '2026-12-14T08:00:00Z',
+      lastSeen: '2026-12-14T10:00:00Z',
+      reachable: true,
+      connections: 3,
+      people: 2,
+      guests: 0,
+      boards: 1,
+      heapUsed: 200 * 1024 * 1024,
+      heapMax: 512 * 1024 * 1024,
+      poolActive: 1,
+      poolMax: 10,
+    },
+  ],
+  history: [],
+}
+
 /** The answer of the server for one page holding these accounts. */
 function pageOf(rows: readonly unknown[]) {
   return { accounts: rows, total: rows.length, all: rows.length }
@@ -52,6 +77,7 @@ beforeEach(() => {
   server.signedIn(GRACE, { oidc: { name: 'Example Corp' } })
   server.on('GET', '/api/admin/accounts', pageOf(ROWS))
   server.on('GET', '/api/admin/settings', { registrationOpen: true })
+  server.on('GET', '/api/admin/cockpit', COCKPIT)
 })
 
 /** Ada with the administrator role, for tests in which she acts on Grace. */
@@ -82,6 +108,28 @@ describe('administration page', () => {
       screen.queryByRole('heading', { name: 'Administration' }),
     ).not.toBeInTheDocument()
     expect(server.requests('GET', '/api/admin/accounts')).toHaveLength(0)
+  })
+
+  it('shows the load of the server, counts only', async () => {
+    renderAppAt('/admin')
+
+    const cockpit = await screen.findByRole('region', { name: 'Server' })
+    const instance = await within(cockpit).findByRole('listitem', {
+      name: 'web-1',
+    })
+    expect(within(instance).getByText('Running')).toBeInTheDocument()
+    expect(
+      within(instance).getByRole('meter', { name: 'Memory' }),
+    ).toHaveAttribute('aria-valuetext', '200 MB of 512 MB')
+    expect(
+      within(cockpit).getByText('The history fills up once a minute.'),
+    ).toBeInTheDocument()
+    expect(
+      within(cockpit).getByText('Browser tabs on boards'),
+    ).toBeInTheDocument()
+    expect(server.requests('GET', '/api/admin/cockpit').length).toBeGreaterThan(
+      0,
+    )
   })
 
   it('lists every account with its details', async () => {

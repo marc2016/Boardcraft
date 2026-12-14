@@ -300,6 +300,33 @@ public class BoardRooms {
         }
     }
 
+    /** How busy this instance is: counts only, nobody named. */
+    public record Load(int connections, int people, int guests, int boards) {
+    }
+
+    /** The open connections, the distinct people on them (guests among them) and the boards open. */
+    public Load load() {
+        int connections = 0;
+        int boards = 0;
+        Set<UUID> people = new HashSet<>();
+        Set<UUID> guests = new HashSet<>();
+        for (Room room : this.rooms.values()) {
+            List<Connection> open = List.copyOf(room.connections);
+            if (open.isEmpty()) {
+                continue;
+            }
+            boards++;
+            connections += open.size();
+            for (Connection connection : open) {
+                people.add(connection.person());
+                if (connection.guest()) {
+                    guests.add(connection.guestId);
+                }
+            }
+        }
+        return new Load(connections, people.size(), guests.size(), boards);
+    }
+
     // ---- Coming and going ---------------------------------------------------------
 
     /**
