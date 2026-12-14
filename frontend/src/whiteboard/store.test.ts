@@ -128,7 +128,8 @@ describe('steps', () => {
     )
     store.run(() => store.removeWithLines(['b']))
     const left = store.get('l') as LineElement
-    expect(left.data.to).toEqual({ x: 350, y: 0 })
+    // Docked at the top of b, beside a: it was drawn at the side facing a.
+    expect(left.data.to).toEqual({ x: 300, y: 50 })
     expect(left.data.from).toEqual({ x: 0, y: 0, element: 'a', side: 'right' })
   })
 

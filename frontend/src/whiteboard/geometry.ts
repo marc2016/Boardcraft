@@ -18,6 +18,7 @@ import {
   type LineElement,
   type TextBoxElement,
   type LineEnd,
+  type LineRoute,
   type Side,
 } from './model'
 import { getStroke } from 'perfect-freehand'
@@ -481,15 +482,92 @@ function routeEnd(
   return { point: outlinePoint(element, otherAim, scene), box }
 }
 
+/**
+ * Whether `toward` lies behind a side of the element: past the line through
+ * that side towards the inside, or with `wholly`, past the element's opposite
+ * side as well.
+ */
+export function isBehindSide(
+  element: AttachableElement,
+  side: Side,
+  toward: Point,
+  scene: Scene,
+  wholly = false,
+): boolean {
+  const box = frameOf(element, scene)
+  const aim = intoFrame(element, toward, scene)
+  switch (side) {
+    case 'top':
+      return aim.y > box.y + (wholly ? box.h : 0)
+    case 'right':
+      return aim.x < box.x + (wholly ? 0 : box.w)
+    case 'bottom':
+      return aim.y < box.y + (wholly ? 0 : box.h)
+    case 'left':
+      return aim.x > box.x + (wholly ? box.w : 0)
+  }
+}
+
+/**
+ * The side a docked end is drawn at: the side it is docked at, or, while that
+ * side turns away from the other end so that the line would cross its own
+ * element, the side that faces the other end. A straight line crosses as soon
+ * as the other end lies behind the side; elbow and curved lines leave the side
+ * first and only cross or loop around once it lies behind the whole element.
+ * The end stays docked at its side and goes back to it once the other end is
+ * in front of it again.
+ */
+export function shownSide(
+  element: AttachableElement,
+  side: Side,
+  toward: Point,
+  route: LineRoute,
+  scene: Scene,
+): Side {
+  return isBehindSide(element, side, toward, scene, route !== 'straight')
+    ? facingSide(element, toward, scene)
+    : side
+}
+
+/** The end as it is drawn: a docked end at the side it is shown at. */
+function shownEnd(
+  end: LineEnd,
+  element: AttachableElement | undefined,
+  otherAim: Point,
+  route: LineRoute,
+  scene: Scene,
+): LineEnd {
+  if (element === undefined || end.side === undefined) {
+    return end
+  }
+  const side = shownSide(element, end.side, otherAim, route, scene)
+  return side === end.side ? end : { ...end, side }
+}
+
 /** The ends of a line as the route between them needs them. */
 export function routeEnds(
   line: LineElement,
   scene: Scene,
 ): [RouteEnd, RouteEnd] {
-  const { from, to } = line.data
-  const fromElement = attached(from, scene)
-  const toElement = attached(to, scene)
-  const elbow = routeOf(line) === 'elbow'
+  const fromElement = attached(line.data.from, scene)
+  const toElement = attached(line.data.to, scene)
+  const route = routeOf(line)
+  const elbow = route === 'elbow'
+  // A docked end whose side turns away from the other end moves to the side facing it.
+  const from = shownEnd(
+    line.data.from,
+    fromElement,
+    aimOf(line.data.to, toElement, scene),
+    route,
+    scene,
+  )
+  const to = shownEnd(
+    line.data.to,
+    toElement,
+    aimOf(line.data.from, fromElement, scene),
+    route,
+    scene,
+  )
   const fromAim = aimOf(from, fromElement, scene)
   const toAim = aimOf(to, toElement, scene)
   return [

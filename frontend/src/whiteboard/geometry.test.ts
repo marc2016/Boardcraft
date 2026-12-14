@@ -44,6 +44,7 @@ import {
   type Point,
   type RouteEnd,
   type Scene,
+  withRotation,
 } from './geometry'
 import { inOrder, withColor, type BoardElement } from './model'
 
@@ -232,15 +233,60 @@ describe('docked lines', () => {
     to: { x: 0, y: 0, element: 'b', side: 'left' },
   })
 
-  it('stay at the middle of their side wherever the elements go', () => {
-    expect(lineEnds(docked, sceneOf(a, b))).toEqual([
+  it('stay at the middle of their side while it faces the other end', () => {
+    const above = moved(b, 0, -400)
+    expect(lineEnds(docked, sceneOf(a, above))).toEqual([
       { x: 50, y: 0 },
-      { x: 300, y: 50 },
+      { x: 300, y: -350 },
     ])
-    expect(lineEnds(docked, sceneOf(a, moved(b, 0, -400)))[0]).toEqual({
+    expect(lineEnds(docked, sceneOf(a, moved(above, 0, -100)))[0]).toEqual({
       x: 50,
       y: 0,
     })
+  })
+
+  it('switch to the side facing the other end instead of crossing their element', () => {
+    // b beside a: a straight line from the top of a would cut through a.
+    expect(lineEnds(docked, sceneOf(a, b))).toEqual([
+      { x: 100, y: 50 },
+      { x: 300, y: 50 },
+    ])
+    // b left of a: the left side of b turns away from a as well.
+    expect(lineEnds(docked, sceneOf(a, moved(b, -600, 0)))).toEqual([
+      { x: 0, y: 50 },
+      { x: -200, y: 50 },
+    ])
+    // The line keeps its sides and shows them again once they face each other.
+    expect(docked.data.from.side).toBe('top')
+    expect(docked.data.to.side).toBe('left')
+  })
+
+  it('keep their side while an elbow or curved line can leave it without crossing', () => {
+    for (const route of ['elbow', 'curved'] as const) {
+      const routed = { ...docked, data: { ...docked.data, route } }
+      // b beside a: the line leaves the top and turns towards b.
+      expect(lineEnds(routed, sceneOf(a, b))).toEqual([
+        { x: 50, y: 0 },
+        { x: 300, y: 50 },
+      ])
+      // b below a: leaving the top would loop around a, so it leaves the bottom.
+      expect(lineEnds(routed, sceneOf(a, moved(b, -300, 300)))[0]).toEqual({
+        x: 50,
+        y: 100,
+      })
+    }
+  })
+
+  it('switch sides on a turned element in its own frame', () => {
+    const turned = withRotation(a, 90)
+    // Turned a quarter, the top of a faces right, towards b: no switch.
+    const [from] = lineEnds(docked, sceneOf(turned, b))
+    expect(from.x).toBeCloseTo(100)
+    expect(from.y).toBeCloseTo(50)
+    // b below: the turned top faces away, the side facing b is shown.
+    const [under] = lineEnds(docked, sceneOf(turned, moved(b, -300, 400)))
+    expect(under.x).toBeCloseTo(50)
+    expect(under.y).toBeCloseTo(100)
   })
 
   it('follow a resize to the new middle of their side', () => {
@@ -258,11 +304,11 @@ describe('docked lines', () => {
       from: { x: 0, y: 0, element: 'a' },
       to: { x: 0, y: 0, element: 'b', side: 'bottom' },
     })
-    const [from, to] = lineEnds(half, sceneOf(a, moved(b, 0, 50)))
-    expect(to).toEqual({ x: 350, y: 150 })
-    // Aimed at (350, 150) from the centre (50, 50): the right side, a third of the way down.
+    const [from, to] = lineEnds(half, sceneOf(a, moved(b, 0, -200)))
+    expect(to).toEqual({ x: 350, y: -100 })
+    // Aimed at (350, -100) from the centre (50, 50): the right side, a quarter of the way down.
     expect(from.x).toBe(100)
-    expect(from.y).toBeCloseTo(50 + 50 / 3)
+    expect(from.y).toBeCloseTo(25)
   })
 
   it('without a form are straight, with loose ends as before', () => {
