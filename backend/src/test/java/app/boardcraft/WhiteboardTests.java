@@ -231,7 +231,8 @@ class WhiteboardTests extends IntegrationTest {
         assertThat(JsonPath.<List<Boolean>>read(ada.socket(fromTemplate).next("init"), locked)).containsExactly(true);
 
         Socket again = ada.socket(board);
-        again.put(note(note, 1, "Agenda"));
+        again.put(Map.of("id", note, "type", "note", "z", 1, "data", Map.of("x", 0, "y", 0, "w", 160, "h", 160,
+                "color", "yellow", "text", "Agenda")));
         again.next("elements");
         again.close();
         assertThat(JsonPath.<List<Object>>read(ada.socket(board).next("init"), locked)).isEmpty();
