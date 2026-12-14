@@ -375,11 +375,13 @@ function Screen({
     }
   }, [status, boardId, onGone, guest])
 
-  // The first look at a board shows everything that is on it.
+  // The first look at a board shows everything that is on it; during a
+  // breakout, the person's own room (#293), as on a reload or a late join.
   useEffect(() => {
     if (loaded && !shownOnce.current) {
       shownOnce.current = true
       showEverything(store)
+      store.backToRoom()
     }
   }, [loaded, store])
 

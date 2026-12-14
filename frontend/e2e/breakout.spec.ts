@@ -139,6 +139,14 @@ test.describe('rooms and breakouts', () => {
     await expect.poll(() => inWindow(other, second)).toBe(true)
     await expect(bar(page)).toContainText('Breakout running')
 
+    // After a reload she is taken to her room again, not shown everything (#293).
+    const width = async () => (await boxOf(element(other, second))).width
+    const shown = await width()
+    await other.reload()
+    await expect(bar(other)).toContainText('You’re in Room 2')
+    await expect.poll(width).toBeGreaterThan(shown * 0.9)
+    await expect.poll(() => inWindow(other, second)).toBe(true)
+
     // She looks elsewhere and comes back.
     await other.mouse.move(640, 400)
     await other.mouse.wheel(2000, 0)
