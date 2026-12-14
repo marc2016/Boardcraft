@@ -2324,10 +2324,7 @@ export class BoardStore {
    * in the history; every role may do it.
    */
   react(element: string, emoji: Reaction, on: boolean) {
-    // Reactions and parking belong to accounts; guests have none.
-    if (this.isGuest) {
-      return
-    }
+    // Guests react, too (#308).
     if (
       this.me === null ||
       this.elements.get(element)?.type !== 'note' ||

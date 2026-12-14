@@ -92,7 +92,26 @@ interface WireInbox {
 interface WireReaction {
   element: string
   emoji: string
-  people: Reactor[]
+  people: WireReactor[]
+}
+
+/** Somebody who gave a reaction as the server sends them: a guest has no account, but an id of its own (#308). */
+interface WireReactor {
+  accountId: string | null
+  guestId?: string
+  name: string
+  guest?: boolean
+}
+
+/** A guest who reacted is known by the same made-up account id as the guest on the board. */
+function reactorOf(wire: WireReactor): Reactor {
+  return {
+    accountId:
+      wire.guest === true || wire.accountId === null
+        ? `guest:${wire.guestId}`
+        : wire.accountId,
+    name: wire.name,
+  }
 }
 
 /** A person as the server sends them: a guest has no account, but an id of its own. */
@@ -1031,7 +1050,13 @@ export class BoardSync implements ChangeListener {
         store.resetReactions(
           (message.reactions ?? []).flatMap((reaction) =>
             isReaction(reaction.emoji)
-              ? [{ ...reaction, emoji: reaction.emoji }]
+              ? [
+                  {
+                    element: reaction.element,
+                    emoji: reaction.emoji,
+                    people: reaction.people.map(reactorOf),
+                  },
+                ]
               : [],
           ),
         )
@@ -1167,7 +1192,7 @@ export class BoardSync implements ChangeListener {
             store.applyReactions(
               reaction.element,
               reaction.emoji,
-              reaction.people,
+              reaction.people.map(reactorOf),
               this.pendingReactions.get(
                 reactionKey(reaction.element, reaction.emoji),
               )?.on,

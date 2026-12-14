@@ -679,6 +679,40 @@ describe('reactions', () => {
     expect(ada.store.reactionsOf('a')[0].people).toHaveLength(2)
   })
 
+  it('of a guest are marked as their own and named for everybody', () => {
+    server.has(note('a'))
+    const ada = join('Ada')
+    server.next = { accountId: 'guest:g1', name: 'Kim' }
+    const kim = new BoardStore()
+    const kimsSync = new BoardSync(kim, {
+      url: 'ws://test/ws/guest/t',
+      createSocket: server.connect,
+    })
+    kimsSync.start()
+    server.accept()
+    expect(kim.isGuest).toBe(true)
+
+    kim.react('a', 'heart', true)
+    expect(kim.hasReacted('a', 'heart')).toBe(true)
+    expect(kim.reactionsOf('a')[0].people).toEqual([
+      { accountId: 'guest:g1', name: 'Kim' },
+    ])
+    expect(kimsSync.settled).toBe(true)
+    expect(ada.store.reactionsOf('a')[0]).toMatchObject({
+      mine: false,
+      people: [{ accountId: 'guest:g1', name: 'Kim' }],
+    })
+
+    // Another guest's reaction is not the guest's own.
+    server.react('a', 'heart', { accountId: 'guest:g2', name: 'Lou' })
+    expect(kim.reactionsOf('a')[0].people).toHaveLength(2)
+    expect(kim.hasReacted('a', 'heart')).toBe(true)
+    kim.react('a', 'heart', false)
+    expect(ada.store.reactionsOf('a')[0].people).toEqual([
+      { accountId: 'guest:g2', name: 'Lou' },
+    ])
+  })
+
   it('are sent again after a lost connection', () => {
     server.has(note('a'))
     const ada = join('Ada')
