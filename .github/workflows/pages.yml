@@ -1,6 +1,8 @@
 name: Website
 
-# Publishes the product website in website/ to GitHub Pages.
+# Publishes the product website in website/ to GitHub Pages, in every language of
+# the app: scripts/build-website.mjs writes the English page and one folder per
+# other language into _site/.
 # Requires the repository setting Settings → Pages → Source: "GitHub Actions".
 
 on:
@@ -8,6 +10,7 @@ on:
     branches: [main]
     paths:
       - 'website/**'
+      - 'scripts/build-website.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -29,9 +32,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/configure-pages@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Build the website in all languages
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: node scripts/build-website.mjs --out _site --base-url "$BASE_URL"
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: website
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

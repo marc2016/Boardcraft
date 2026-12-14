@@ -97,6 +97,10 @@ every change:
   that returns one of several fixed strings needs the return type `: string`.
 - **Address people informally** in every language (du, tu, tú, tu, je, ty, tu), and keep
   the terms listed at the top of each language file.
+- **The website** in `website/` speaks the same eight languages: a new or changed text on
+  `website/index.html` gets a `data-t` key, its translation in every file of
+  `website/i18n/`, and then `node scripts/build-website.mjs --update-english`; CI runs
+  `node scripts/build-website.mjs --check`.
 - **Emails** take their texts from `backend/src/main/resources/mail/mails_<lang>.properties`
   in the recipient's language; add a new key to every file.
 - Tests run in English; check a new screen in German too, where long words show

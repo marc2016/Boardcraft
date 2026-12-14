@@ -8,6 +8,19 @@
   font-display: swap;
   font-weight: 100 900;
   src: url('assets/inter-latin-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308,
+    U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Letters such as ą, ł and ż for Polish, loaded only by a page that uses them. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('assets/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 :root {
@@ -336,6 +349,63 @@ pre {
 
 .glass-toggle[aria-checked='true'] .thumb {
   transform: translateX(16px);
+}
+
+/* The language menu works without the script: a details element with links. */
+.languages {
+  position: relative;
+}
+
+.languages summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--foreground);
+  font-size: 0.9rem;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.languages summary::-webkit-details-marker {
+  display: none;
+}
+
+.languages summary:hover,
+.languages[open] summary {
+  background: var(--accent);
+}
+
+.languages ul {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1;
+  min-width: 168px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+
+.languages a {
+  display: block;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--foreground);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.languages a:hover {
+  background: var(--accent);
+}
+
+.languages a[aria-current='page'] {
+  color: var(--primary);
+  font-weight: 600;
 }
 
 /* ---- Sections ------------------------------------------------------------ */
@@ -786,7 +856,52 @@ h3 {
   font-size: 0.85rem;
 }
 
+/* A laptop screen with little height: tighter hero, so that the longer texts of
+   other languages still leave the buttons on the first screen. */
+@media (min-width: 1024px) and (min-height: 560px) and (max-height: 760px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+  }
+
+  .hero h1 {
+    margin: 14px 0 12px;
+  }
+
+  .hero .lead {
+    font-size: 1rem;
+  }
+
+  .actions {
+    gap: 8px;
+    margin-top: 18px;
+  }
+
+  .actions .button {
+    padding: 9px 13px;
+    font-size: 0.9rem;
+  }
+}
+
 /* ---- Narrow screens ----------------------------------------------------------- */
+
+/* Longer words in other languages: the switch loses its label first, then the
+   sections leave the bar before it gets crowded. */
+@media (max-width: 1080px) {
+  .glass-toggle-label {
+    display: none;
+  }
+}
+
+@media (max-width: 960px) {
+  .bar nav {
+    display: none;
+  }
+
+  .bar-end {
+    margin-left: auto;
+  }
+}
 
 @media (max-width: 860px) {
   .feature,

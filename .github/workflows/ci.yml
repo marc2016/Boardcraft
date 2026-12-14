@@ -116,6 +116,10 @@ jobs:
         run: scripts/backup-test.sh
       - name: Test the release notes script
         run: scripts/release-notes.test.sh
+      - name: Check the website's translations
+        run: |
+          node --test scripts/build-website.test.mjs
+          node scripts/build-website.mjs --check
       # No images are published for a version tag without notes.
       - name: Check the release notes of the tag
         if: github.ref_type == 'tag'
