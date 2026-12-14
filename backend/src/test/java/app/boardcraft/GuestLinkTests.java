@@ -123,7 +123,6 @@ class GuestLinkTests extends IntegrationTest {
         Socket kimsTab = kim.guestSocket(guestToken(ada, board, "editor"));
         kimsTab.next("init");
         for (Map.Entry<String, Map<String, Object>> message : Map.<String, Map<String, Object>>of(
-                "react", Map.of("element", note, "emoji", "👍", "on", true),
                 "comment", Map.of("element", note, "id", UUID.randomUUID().toString(), "text", "Hi"),
                 "park", Map.of("element", note),
                 "inbox", Map.of("element", note, "open", 30),
@@ -133,7 +132,6 @@ class GuestLinkTests extends IntegrationTest {
             assertThat(JsonPath.<String>read(kimsTab.next("refused"), "$.code")).as(message.getKey())
                 .isEqualTo("forbidden");
         }
-        assertThat(adasTab.receives("reactions", A_MOMENT)).isFalse();
         assertThat(adasTab.receives("comments", A_MOMENT)).isFalse();
 
         // The signed-in API stays closed to a guest's browser.
@@ -143,6 +141,70 @@ class GuestLinkTests extends IntegrationTest {
         assertThat(kim.socketStatus(board, Socket.OWN_ORIGIN)).isEqualTo(401);
         assertThat(kim.postBytes("/api/boards/" + board + "/images", Images.png(10, 10), "image/png").status())
             .isEqualTo(401);
+    }
+
+    @Test
+    void guestsOfBothLinksReactToNotesAndTheirReactionsStay() {
+        Browser ada = signedIn("ada@example.com");
+        switchOn(ada);
+        String board = createBoard(ada, "Workshop");
+        Socket adasTab = ada.socket(board);
+        adasTab.next("init");
+        String note = UUID.randomUUID().toString();
+        adasTab.put(note(note));
+        adasTab.next("elements");
+        adasTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
+        adasTab.next("reactions");
+
+        Browser kim = guest(ada, board, "viewer", "Kim");
+        Socket kimsTab = kim.guestSocket(guestToken(ada, board, "viewer"));
+        String kimsId = JsonPath.read(kimsTab.next("init"), "$.you.guestId");
+        Browser lou = guest(ada, board, "editor", "Lou");
+        Socket lousTab = lou.guestSocket(guestToken(ada, board, "editor"));
+        String lousId = JsonPath.read(lousTab.next("init"), "$.you.guestId");
+
+        // One after the other, so that the order of the people is known.
+        kimsTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
+        for (Socket tab : List.of(adasTab, kimsTab, lousTab)) {
+            tab.next("reactions");
+        }
+        lousTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
+        for (Socket tab : List.of(adasTab, kimsTab, lousTab)) {
+            String both = tab.next("reactions");
+            assertThat(JsonPath.<List<String>>read(both, "$.reactions[0].people[*].name"))
+                .containsExactly("Name of ada@example.com", "Kim", "Lou");
+            assertThat(JsonPath.<List<Object>>read(both, "$.reactions[0].people[*].accountId"))
+                .containsExactly(idOf("ada@example.com"), null, null);
+            assertThat(JsonPath.<List<String>>read(both, "$.reactions[0].people[*].guestId"))
+                .containsExactly(kimsId, lousId);
+        }
+        lousTab.send("react", Map.of("element", note, "emoji", "👋", "on", true));
+        for (Socket tab : List.of(adasTab, kimsTab, lousTab)) {
+            assertThat(JsonPath.<String>read(tab.next("reactions"), "$.reactions[0].emoji")).isEqualTo("👋");
+        }
+
+        // The same reaction again counts once; taking it back takes only the guest's own.
+        kimsTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
+        assertThat(JsonPath.<List<String>>read(kimsTab.next("reactions"), "$.reactions[0].people[*].name"))
+            .hasSize(3);
+        assertThat(adasTab.receives("reactions", A_MOMENT)).isFalse();
+        kimsTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", false));
+        assertThat(JsonPath.<List<String>>read(adasTab.next("reactions"), "$.reactions[0].people[*].name"))
+            .containsExactly("Name of ada@example.com", "Lou");
+        kimsTab.send("react", Map.of("element", note, "emoji", "heart", "on", true));
+        adasTab.next("reactions");
+
+        // A guest who is removed, and a link that ends, leave the reactions with their names.
+        Browser.Response links = ada.get("/api/boards/" + board + "/guest-links");
+        String kimsGuest = links.<List<String>>read("$.links[?(@.role == 'viewer')].guests[0].id").get(0);
+        assertThat(ada.delete("/api/boards/" + board + "/guests/" + kimsGuest).status()).isEqualTo(204);
+        String editLink = links.<List<String>>read("$.links[?(@.role == 'editor')].id").get(0);
+        assertThat(ada.delete("/api/boards/" + board + "/guest-links/" + editLink).status()).isEqualTo(204);
+        String init = ada.socket(board).next("init");
+        assertThat(JsonPath.<List<String>>read(init, "$.reactions[*].emoji")).containsExactly("thumbs-up", "👋",
+                "heart");
+        assertThat(JsonPath.<List<String>>read(init, "$.reactions[*].people[*].name"))
+            .containsExactly("Name of ada@example.com", "Lou", "Lou", "Kim");
     }
 
     @Test

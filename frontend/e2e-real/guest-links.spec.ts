@@ -116,6 +116,22 @@ test('a guest without an account joins through a link, edits live and is taken o
   await owner.keyboard.type('From Ada')
   await owner.keyboard.press('Escape')
   await expect(notes(guest)).toContainText('From Ada')
+
+  // The guest reacts to the note, and the owner sees it with the guest's name (#308).
+  await notes(guest).first().tap()
+  await guest
+    .getByRole('toolbar', { name: 'Selection' })
+    .getByRole('button', { name: 'React' })
+    .tap()
+  await guest.getByRole('menuitem', { name: 'Thumbs up' }).tap()
+  await expect(guest.locator('[data-slot="reaction"]')).toHaveAttribute(
+    'aria-label',
+    'Thumbs up: 1, You',
+  )
+  await expect(owner.locator('[data-slot="reaction"]')).toHaveAttribute(
+    'aria-label',
+    'Thumbs up: 1, Kim',
+  )
   await owner.screenshot({
     path: process.env.SHOTS ? `${process.env.SHOTS}/owner.png` : undefined,
   })

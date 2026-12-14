@@ -196,9 +196,7 @@ export function SelectionBar() {
         data-slot="selection-bar"
         style={{ left, top }}
       >
-        {note !== null && !store.isGuest && (
-          <ReactMenu store={store} note={note.id} />
-        )}
+        {note !== null && <ReactMenu store={store} note={note.id} />}
         {commentable !== null && (
           <CommentsButton store={store} element={commentable.id} />
         )}
