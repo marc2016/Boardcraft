@@ -573,6 +573,7 @@ public class BoardRooms {
             throw new Refused("videos_off");
         }
         incoming = keepTodoEntries(room, incoming);
+        requireUnlocked(room, incoming);
         List<UUID> unsettled = unsettledTimers(room, incoming);
         List<UUID> stoppedVideos = unsettledVideos(room, incoming);
         List<Element> stored = this.elements.put(room.boardId, accountId, sender != null ? sender.guestName() : null,
@@ -602,6 +603,27 @@ public class BoardRooms {
             sendToAll(room, parking(by, null, lots));
         }
         return stored;
+    }
+
+    /**
+     * Refuses the whole change when it would change a locked element in a way
+     * that a lock stops; see {@link LockCheck}. Then nothing of it is stored,
+     * and the browser takes the board as it is.
+     */
+    private void requireUnlocked(Room room, List<Incoming> incoming) {
+        List<UUID> changing = incoming.stream().map(Incoming::id).filter(room.live::contains).distinct().toList();
+        Map<UUID, Element> locked = new HashMap<>();
+        for (Element element : this.elements.liveOf(room.boardId, changing)) {
+            if (LockCheck.locked(element)) {
+                locked.put(element.id(), element);
+            }
+        }
+        for (Incoming element : incoming) {
+            Element stored = locked.get(element.id());
+            if (stored != null && !LockCheck.allowed(stored, element)) {
+                throw new Refused("locked");
+            }
+        }
     }
 
     /**
@@ -686,6 +708,10 @@ public class BoardRooms {
                 }
                 changed(room, connection, seq, List.of());
                 return;
+            }
+            // A locked list can still be ticked, but not written.
+            if (LockCheck.locked(stored) && !"done".equals(message.path("op").path("op").asString(null))) {
+                throw new Refused("locked");
             }
             ObjectNode data = TodoChanges.apply(stored.data(), message.get("op"));
             if (data == null) {
@@ -1841,6 +1867,11 @@ public class BoardRooms {
 
     /** Deletes elements and tells everybody. The room's lock is held. */
     private List<Element> remove(Room room, UUID accountId, String by, Long seq, Connection sender, List<UUID> ids) {
+        if (this.elements.liveOf(room.boardId, ids.stream().filter(room.live::contains).toList())
+            .stream()
+            .anyMatch(LockCheck::locked)) {
+            throw new Refused("locked");
+        }
         List<Element> tombstones = this.elements.delete(room.boardId, accountId,
                 sender != null ? sender.guestName() : null, ids);
         tombstones.forEach((element) -> room.live.remove(element.id()));

@@ -532,6 +532,23 @@ version in `.env` and restarts the containers that changed. The database is kept
 sh update.sh
 ```
 
+In a terminal it shows a menu; Enter updates:
+
+```
+  1) Update now
+  2) Switch to another version
+  3) Back up now
+  4) Restore a backup
+  5) Show the status
+  6) Show the logs
+  7) Switch automatic updates on (now: off)
+  0) Quit
+```
+
+After each choice the menu comes back. `sh update.sh --update` updates without the
+menu. Before anything else the script fetches the newest `update.sh`; when the one in
+the folder is older, it is replaced and the new one does the run.
+
 For `.env` it compares your settings with the current template and asks about each
 difference: a new setting (with its description, offering the template's value; an
 optional one can be left out and is then added as a comment), a setting that is only
@@ -550,6 +567,16 @@ repository:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/marc2016/Boardcraft/main/deploy/update.sh | sh
 ```
+
+**Automatic updates.** Choice 7 adds a line to your crontab (`crontab -e` shows it)
+that runs `sh update.sh --auto` in the folder every night, at 04:00 unless you name
+another time; choosing 7 again removes it. An automatic update asks nothing and never
+changes `.env`: settings to look at are named in `update.log`, where each run is
+written. When an image or `compose.yaml` changed, it first makes a backup into
+`backups/auto`, keeping the newest 7 there, and leaves the containers alone if the
+backup fails; when nothing changed, it does nothing. With `latest` in `.env` this
+brings each new release, with a fixed version only new builds of it. Without `crontab`
+let a timer of your own run `cd <folder> && sh update.sh --auto`.
 
 If your folder is older than the script, fetch it once:
 
