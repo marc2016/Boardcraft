@@ -4,6 +4,7 @@
  * parked people mean for the person looking at the board.
  */
 
+import { currentMessages } from '@/i18n'
 import { type Box } from './geometry'
 import {
   ICON_COLORS,
@@ -130,10 +131,10 @@ export function parkedView(store: BoardStore, lot: string): ParkedView[] {
     .sort((a, b) => rank(a) - rank(b))
 }
 
-/** The count of a lot as words: "4 of 7 done". */
+/** The count of a lot as words in the chosen language: "4 of 7 done". */
 export function countText(store: BoardStore, lot: string): string {
   const { done, total } = store.lotCount(lot)
-  return `${done} of ${total} done`
+  return currentMessages().board.parking.count(done, total)
 }
 
 /** Parks the person in the lot, or takes them out if they are parked there. */

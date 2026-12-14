@@ -162,3 +162,14 @@ Parked cursors SHALL lie in a dashed bay inside the card, which SHALL say "Nobod
 #### Scenario: Own cursor
 - **WHEN** Anna is parked in a lot
 - **THEN** her cursor "You" shows whole, with its mark, inside the bay, and the lot offers "Unpark me" as a secondary button
+
+### Requirement: Count in the person's language
+The count of a lot SHALL be written in the language the person has chosen for the app, with the form of the words that the numbers call for in that language.
+
+#### Scenario: German
+- **WHEN** a person who uses the app in German sees a lot in which one of three people is parked
+- **THEN** the lot shows "1 von 3 fertig"
+
+#### Scenario: French plural
+- **WHEN** a person who uses the app in French sees a lot in which two of three people are parked
+- **THEN** the lot shows "2 sur 3 ont terminé"

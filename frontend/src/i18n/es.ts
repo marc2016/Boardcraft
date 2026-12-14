@@ -1454,6 +1454,11 @@ export const messages: Messages = {
       lot: 'aparcamiento',
       parkedIn: (lot) => `Aparcado en ${lot}`,
       nobody: 'Aún no ha aparcado nadie',
+      count: (done, total) =>
+        plural('es', done, {
+          one: `# de ${total} ha terminado`,
+          other: `# de ${total} han terminado`,
+        }),
       parkMe: 'Aparcarme',
       unparkMe: 'Sacarme',
       youUnpark: 'Tú, aparcado: salir',
