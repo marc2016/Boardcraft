@@ -163,11 +163,13 @@ class GuestLinkTests extends IntegrationTest {
         Socket lousTab = lou.guestSocket(guestToken(ada, board, "editor"));
         String lousId = JsonPath.read(lousTab.next("init"), "$.you.guestId");
 
+        // One after the other, so that the order of the people is known.
         kimsTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
-        lousTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
-        lousTab.send("react", Map.of("element", note, "emoji", "👋", "on", true));
         for (Socket tab : List.of(adasTab, kimsTab, lousTab)) {
             tab.next("reactions");
+        }
+        lousTab.send("react", Map.of("element", note, "emoji", "thumbs-up", "on", true));
+        for (Socket tab : List.of(adasTab, kimsTab, lousTab)) {
             String both = tab.next("reactions");
             assertThat(JsonPath.<List<String>>read(both, "$.reactions[0].people[*].name"))
                 .containsExactly("Name of ada@example.com", "Kim", "Lou");
@@ -175,6 +177,9 @@ class GuestLinkTests extends IntegrationTest {
                 .containsExactly(idOf("ada@example.com"), null, null);
             assertThat(JsonPath.<List<String>>read(both, "$.reactions[0].people[*].guestId"))
                 .containsExactly(kimsId, lousId);
+        }
+        lousTab.send("react", Map.of("element", note, "emoji", "👋", "on", true));
+        for (Socket tab : List.of(adasTab, kimsTab, lousTab)) {
             assertThat(JsonPath.<String>read(tab.next("reactions"), "$.reactions[0].emoji")).isEqualTo("👋");
         }
 
