@@ -37,3 +37,42 @@ export function initials(name: string): string {
 export function formatDate(instant: string): string {
   return dateFormat({ dateStyle: 'medium' }).format(new Date(instant))
 }
+
+/** A count in the language shown, such as 1,234. */
+export function formatNumber(value: number): string {
+  return numberFormat().format(value)
+}
+
+const NUMBER_FORMATS = new Map<string, Intl.NumberFormat>()
+
+function numberFormat(options: Intl.NumberFormatOptions = {}) {
+  const language = currentLanguage()
+  const key = `${language} ${JSON.stringify(options)}`
+  let format = NUMBER_FORMATS.get(key)
+  if (!format) {
+    format = new Intl.NumberFormat(language, options)
+    NUMBER_FORMATS.set(key, format)
+  }
+  return format
+}
+
+/** An amount of memory in bytes, as MB below a gigabyte and as GB above. */
+export function formatBytes(bytes: number): string {
+  const megabytes = bytes / 1024 / 1024
+  return megabytes < 1024
+    ? numberFormat({
+        style: 'unit',
+        unit: 'megabyte',
+        maximumFractionDigits: 0,
+      }).format(megabytes)
+    : numberFormat({
+        style: 'unit',
+        unit: 'gigabyte',
+        maximumFractionDigits: 1,
+      }).format(megabytes / 1024)
+}
+
+/** The time of day of a point in time from the server, such as 14:05. */
+export function formatTime(instant: string): string {
+  return dateFormat({ timeStyle: 'short' }).format(new Date(instant))
+}

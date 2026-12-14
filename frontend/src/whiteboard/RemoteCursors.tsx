@@ -92,9 +92,12 @@ function RemoteCursor({
       show(to)
       return
     }
-    const began = performance.now()
+    // Timed from the first frame, on the clock of the frames: in jsdom
+    // performance.now() runs on another clock than the frames' time (#276).
+    let began: number | null = null
     let frame = 0
     const step = (time: number) => {
+      began ??= time
       const t = Math.min((time - began) / GLIDE_MS, 1)
       const eased = 1 - (1 - t) ** 3
       show({

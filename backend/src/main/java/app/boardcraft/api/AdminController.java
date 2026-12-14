@@ -1,5 +1,6 @@
 package app.boardcraft.api;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +34,7 @@ import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
 import app.boardcraft.boards.GuestLinks;
+import app.boardcraft.instances.ServerInstances;
 import app.boardcraft.miro.MiroAuthorization;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.security.Passkeys;
@@ -77,7 +79,20 @@ class AdminController {
             Integer videoUploadMb) {
     }
 
+    /** The figures across the reachable instances, and the registered accounts for comparison. */
+    record Totals(int people, int guests, int connections, int boards, int accounts) {
+    }
+
+    /** The cockpit: every instance, the totals and the history of the last hour. */
+    record Cockpit(Instant now, UUID answeredBy, Totals totals, List<ServerInstances.Instance> instances,
+            List<ServerInstances.Sample> history) {
+    }
+
     private final AccountRepository accounts;
+
+    private final ServerInstances instances;
+
+    private final Clock clock;
 
     private final AccountService accountService;
 
@@ -103,7 +118,9 @@ class AdminController {
 
     AdminController(GuestLinks guestLinks, AccountSearch search, AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
-            BoardHistory history, MiroAuthorization miro) {
+            BoardHistory history, MiroAuthorization miro, ServerInstances instances, Clock clock) {
+        this.instances = instances;
+        this.clock = clock;
         this.miro = miro;
         this.search = search;
         this.guestLinks = guestLinks;
@@ -262,6 +279,20 @@ class AdminController {
         this.removal.delete(principal.id(), accountId, choice);
         this.log.record(principal.id(), Action.DELETED, account,
                 owned == 0 ? Map.of() : Map.of("boards", owned, "choice", boards));
+    }
+
+    /** How the server instances are doing (#95); counts only, nobody named. */
+    @GetMapping("/cockpit")
+    Cockpit cockpit() {
+        // The answering instance reports first, so that its figures are fresh.
+        this.instances.beat();
+        List<ServerInstances.Instance> all = this.instances.all();
+        List<ServerInstances.Instance> reachable = all.stream().filter(ServerInstances.Instance::reachable).toList();
+        Totals totals = new Totals(reachable.stream().mapToInt(ServerInstances.Instance::people).sum(),
+                reachable.stream().mapToInt(ServerInstances.Instance::guests).sum(),
+                reachable.stream().mapToInt(ServerInstances.Instance::connections).sum(),
+                reachable.stream().mapToInt(ServerInstances.Instance::boards).sum(), this.accounts.count());
+        return new Cockpit(this.clock.instant(), this.instances.id(), totals, all, this.instances.history());
     }
 
     /** The log of what administrators did, newest first, a page at a time. */

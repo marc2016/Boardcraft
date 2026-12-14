@@ -502,6 +502,39 @@ export const messages: Messages = {
       plural('nl', count, { one: '# beoordeling', other: '# beoordelingen' }),
   },
   admin: {
+    cockpit: {
+      title: 'Server',
+      description:
+        'Hoe het nu met de serverinstanties gaat. Alleen aantallen: niemand wordt genoemd.',
+      people: 'Mensen online',
+      boards: 'Open boards',
+      connections: 'Verbindingen',
+      accounts: 'Geregistreerde accounts',
+      guests: (count) =>
+        plural('nl', count, {
+          one: 'waarvan 1 gast',
+          other: 'waarvan # gasten',
+        }),
+      tabs: 'Browsertabbladen op boards',
+      lastHour: 'Mensen online in het afgelopen uur',
+      noHistory: 'De geschiedenis vult zich eens per minuut.',
+      chart: (now, max) =>
+        `Mensen online in het afgelopen uur: nu ${now}, hoogstens ${max}`,
+      chartAt: (time, people) => `${time}: ${people} online`,
+      instances: 'Instanties',
+      running: 'Actief',
+      unreachable: 'Niet bereikbaar',
+      answered: 'Heeft deze pagina beantwoord',
+      version: 'Versie',
+      since: 'Actief sinds',
+      lastReport: 'Laatste melding',
+      memory: 'Geheugen',
+      database: 'Databaseverbindingen',
+      of: (used, max) => `${used} van ${max}`,
+      noLimit: 'geen grens',
+      updated: (time) => `Bijgewerkt om ${time}`,
+      loading: 'De aantallen worden geladen…',
+    },
     registration: {
       title: 'Registratie',
       description: 'Wie een account kan maken op deze instantie.',
