@@ -47,7 +47,14 @@ final class TodoChanges {
         ArrayNode list = result.putArray("entries");
         entries.forEach(list::add);
         // The whole list is checked again, so that a change can never break its limits.
-        return ElementCheck.todo(result);
+        ObjectNode clean = ElementCheck.todo(result);
+        // What every element may carry, such as its lock or its group, was checked when it was stored, and stays.
+        data.properties().forEach((field) -> {
+            if (!clean.has(field.getKey())) {
+                clean.set(field.getKey(), field.getValue().deepCopy());
+            }
+        });
+        return clean;
     }
 
     /** A new entry after the one named, or first for none. An id that is there already changes nothing: a retry. */
