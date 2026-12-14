@@ -501,6 +501,39 @@ export const en = {
       plural('en', count, { one: '# rating', other: '# ratings' }),
   },
   admin: {
+    cockpit: {
+      title: 'Server',
+      description:
+        'How the server instances are doing right now. Counts only: nobody is named.',
+      people: 'People online',
+      boards: 'Open boards',
+      connections: 'Connections',
+      accounts: 'Registered accounts',
+      guests: (count: number) =>
+        plural('en', count, {
+          one: 'of them 1 guest',
+          other: 'of them # guests',
+        }),
+      tabs: 'Browser tabs on boards',
+      lastHour: 'People online in the last hour',
+      noHistory: 'The history fills up once a minute.',
+      chart: (now: string, max: string) =>
+        `People online in the last hour: ${now} now, at most ${max}`,
+      chartAt: (time: string, people: string) => `${time}: ${people} online`,
+      instances: 'Instances',
+      running: 'Running',
+      unreachable: 'Not reachable',
+      answered: 'Answered this page',
+      version: 'Version',
+      since: 'Running since',
+      lastReport: 'Last report',
+      memory: 'Memory',
+      database: 'Database connections',
+      of: (used: string, max: string) => `${used} of ${max}`,
+      noLimit: 'no limit',
+      updated: (time: string) => `Updated ${time}`,
+      loading: 'Loading the figures…',
+    },
     registration: {
       title: 'Registration',
       description: 'Who can create an account on this instance.',

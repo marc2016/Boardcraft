@@ -44,6 +44,11 @@ public class AccountRepository {
             .optional();
     }
 
+    /** How many accounts there are. */
+    public int count() {
+        return this.jdbc.sql("SELECT count(*) FROM accounts").query(Integer.class).single();
+    }
+
     public List<Account> findAll() {
         return this.jdbc.sql("SELECT " + COLUMNS + " FROM accounts ORDER BY created_at, email")
             .query(AccountRepository::map)

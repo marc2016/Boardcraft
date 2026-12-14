@@ -527,6 +527,55 @@ export function fetchAccountDetails(accountId: string, signal?: AbortSignal) {
   )
 }
 
+/** One server instance as the cockpit shows it: counts only, nobody named. */
+export interface ServerInstance {
+  id: string
+  name: string
+  version: string
+  startedAt: string
+  lastSeen: string
+  /** False once it has not reported for 30 seconds. */
+  reachable: boolean
+  connections: number
+  people: number
+  guests: number
+  boards: number
+  heapUsed: number
+  /** -1 when the JVM sets no maximum. */
+  heapMax: number
+  poolActive: number | null
+  poolMax: number | null
+}
+
+/** The load of all instances together in one minute. */
+export interface LoadSample {
+  at: string
+  connections: number
+  people: number
+  boards: number
+}
+
+/** How the server instances are doing (#95). */
+export interface Cockpit {
+  now: string
+  /** The instance that answered. */
+  answeredBy: string
+  totals: {
+    people: number
+    guests: number
+    connections: number
+    boards: number
+    accounts: number
+  }
+  instances: ServerInstance[]
+  /** The last hour, a minute at a time, the oldest first. */
+  history: LoadSample[]
+}
+
+export function fetchCockpit(signal?: AbortSignal) {
+  return request<Cockpit>('GET', '/api/admin/cockpit', { signal })
+}
+
 /** One thing an administrator did. Names are as they were at the time. */
 export interface AdminLogEntry {
   id: number

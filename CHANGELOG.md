@@ -6,6 +6,13 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+### Administration
+
+- The administration page opens with a server cockpit: people online, open
+  boards, live connections and registered accounts, a chart of the last hour and
+  one card per server instance with its version, running time, memory and
+  database connections. It refreshes every 5 seconds and shows counts only.
+
 ## [0.2.0]
 
 Everything since the first release, among it the MCP server for AI assistants and

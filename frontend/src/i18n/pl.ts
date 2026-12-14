@@ -513,6 +513,41 @@ export const messages: Messages = {
       }),
   },
   admin: {
+    cockpit: {
+      title: 'Serwer',
+      description:
+        'Jak teraz mają się instancje serwera. Tylko liczby: nikt nie jest wymieniony.',
+      people: 'Osoby online',
+      boards: 'Otwarte tablice',
+      connections: 'Połączenia',
+      accounts: 'Zarejestrowane konta',
+      guests: (count) =>
+        plural('pl', count, {
+          one: 'w tym 1 gość',
+          few: 'w tym # gości',
+          many: 'w tym # gości',
+          other: 'w tym # gościa',
+        }),
+      tabs: 'Karty przeglądarki na tablicach',
+      lastHour: 'Osoby online w ostatniej godzinie',
+      noHistory: 'Historia uzupełnia się co minutę.',
+      chart: (now, max) =>
+        `Osoby online w ostatniej godzinie: teraz ${now}, najwięcej ${max}`,
+      chartAt: (time, people) => `${time}: ${people} online`,
+      instances: 'Instancje',
+      running: 'Działa',
+      unreachable: 'Nieosiągalna',
+      answered: 'Odpowiedziała na tę stronę',
+      version: 'Wersja',
+      since: 'Działa od',
+      lastReport: 'Ostatni sygnał',
+      memory: 'Pamięć',
+      database: 'Połączenia z bazą danych',
+      of: (used, max) => `${used} z ${max}`,
+      noLimit: 'bez limitu',
+      updated: (time) => `Zaktualizowano o ${time}`,
+      loading: 'Wczytywanie liczb…',
+    },
     registration: {
       title: 'Rejestracja',
       description: 'Kto może założyć konto na tej instancji.',

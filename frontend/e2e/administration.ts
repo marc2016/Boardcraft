@@ -92,6 +92,11 @@ export async function mockAdministration(
     ],
   ])
 
+  let cockpitCalls = 0
+  await page.route('**/api/admin/cockpit', (route) => {
+    cockpitCalls++
+    return route.fulfill({ json: cockpitFor(cockpitCalls) })
+  })
   let settings = { registrationOpen: true, noteSize: 144 }
   await page.route(/\/api\/admin\/log(\?.*)?$/, (route) =>
     route.fulfill({
@@ -325,4 +330,65 @@ export async function chooseAccountAction(
 ) {
   await page.getByRole('button', { name: `More actions for ${name}` }).click()
   await page.getByRole('menuitem', { name: entry }).click()
+}
+
+/**
+ * What the cockpit answers on the n-th request: this instance and one that stopped
+ * reporting; from the second request on, one more person is online.
+ */
+export function cockpitFor(call: number) {
+  const more = call > 1 ? 1 : 0
+  return {
+    now: '2026-12-14T10:00:00Z',
+    answeredBy: 'i-web-1',
+    totals: {
+      people: 12 + more,
+      guests: 3,
+      connections: 15 + more,
+      boards: 4,
+      accounts: 230,
+    },
+    instances: [
+      {
+        id: 'i-web-1',
+        name: 'boardcraft-web-1',
+        version: '0.2.0',
+        startedAt: '2026-12-13T08:00:00Z',
+        lastSeen: '2026-12-14T10:00:00Z',
+        reachable: true,
+        connections: 15 + more,
+        people: 12 + more,
+        guests: 3,
+        boards: 4,
+        heapUsed: 300 * 1024 * 1024,
+        heapMax: 1024 * 1024 * 1024,
+        poolActive: 2,
+        poolMax: 10,
+      },
+      {
+        id: 'i-web-2',
+        name: 'boardcraft-web-2',
+        version: '0.1.0',
+        startedAt: '2026-12-12T08:00:00Z',
+        lastSeen: '2026-12-14T09:58:00Z',
+        reachable: false,
+        connections: 0,
+        people: 0,
+        guests: 0,
+        boards: 0,
+        heapUsed: 0,
+        heapMax: -1,
+        poolActive: null,
+        poolMax: null,
+      },
+    ],
+    history: Array.from({ length: 30 }, (_, index) => ({
+      at: new Date(
+        Date.parse('2026-12-14T09:30:00Z') + index * 60_000,
+      ).toISOString(),
+      connections: 10 + (index % 7),
+      people: 8 + (index % 5),
+      boards: 3,
+    })),
+  }
 }

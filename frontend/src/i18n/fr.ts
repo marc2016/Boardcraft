@@ -513,6 +513,36 @@ export const messages: Messages = {
       plural('fr', count, { one: '# note', other: '# notes' }),
   },
   admin: {
+    cockpit: {
+      title: 'Serveur',
+      description:
+        'L’état actuel des instances du serveur. Des chiffres seulement : personne n’est nommé.',
+      people: 'Personnes en ligne',
+      boards: 'Boards ouverts',
+      connections: 'Connexions',
+      accounts: 'Comptes inscrits',
+      guests: (count) =>
+        plural('fr', count, { one: 'dont # invité', other: 'dont # invités' }),
+      tabs: 'Onglets ouverts sur des boards',
+      lastHour: 'Personnes en ligne la dernière heure',
+      noHistory: 'L’historique se remplit une fois par minute.',
+      chart: (now, max) =>
+        `Personnes en ligne la dernière heure : ${now} maintenant, ${max} au plus`,
+      chartAt: (time, people) => `${time} : ${people} en ligne`,
+      instances: 'Instances',
+      running: 'En marche',
+      unreachable: 'Injoignable',
+      answered: 'A répondu à cette page',
+      version: 'Version',
+      since: 'En marche depuis',
+      lastReport: 'Dernier signal',
+      memory: 'Mémoire',
+      database: 'Connexions à la base de données',
+      of: (used, max) => `${used} sur ${max}`,
+      noLimit: 'sans limite',
+      updated: (time) => `Mis à jour à ${time}`,
+      loading: 'Chargement des chiffres…',
+    },
     registration: {
       title: 'Inscription',
       description: 'Qui peut créer un compte sur cette instance.',

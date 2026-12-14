@@ -58,6 +58,7 @@ import {
 import { signInWays } from './accountWays'
 import { AccountLink, Badge } from './adminParts'
 import { AddAccountDialog } from './AddAccountDialog'
+import { AdminCockpitSection } from './AdminCockpitSection'
 import { AdminLogSection } from './AdminLogSection'
 import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
@@ -76,6 +77,7 @@ export default function AdminPage() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
       <h1 className="text-2xl font-semibold tracking-tight">{t.nav.admin}</h1>
+      <AdminCockpitSection />
       <RegistrationSection />
       <StickyNotesSection />
       <VideosSection />
