@@ -24,6 +24,7 @@ import { groupSelection, ungroupSelection } from './groups'
 import type { TreeKey } from './mindmap'
 import { isEditable } from './model'
 import { tearOffBeside } from './pads'
+import { formatKey } from './textFormatActions'
 import type { BoardStore, Tool } from './store'
 
 export const TOOL_KEYS: Record<string, Tool> = {
@@ -71,6 +72,9 @@ export function useBoardKeys(store: BoardStore) {
       }
       const key = event.key.toLowerCase()
       if (event.ctrlKey || event.metaKey) {
+        if (formatKey(store, event)) {
+          return
+        }
         if (key === 'z') {
           event.preventDefault()
           if (event.shiftKey) {

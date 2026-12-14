@@ -1865,6 +1865,36 @@ export const en = {
     },
     log: (on: boolean): string => (on ? 'Miro import on' : 'Miro import off'),
   },
+  textFormat: {
+    title: 'Text format',
+    style: 'Style',
+    bold: 'Bold',
+    italic: 'Italic',
+    underline: 'Underline',
+    strike: 'Strikethrough',
+    align: 'Horizontal alignment',
+    left: 'Align left',
+    center: 'Centre',
+    right: 'Align right',
+    valign: 'Vertical alignment',
+    top: 'Top',
+    middle: 'Middle',
+    bottom: 'Bottom',
+    font: 'Font',
+    fonts: {
+      sans: 'Sans-serif',
+      serif: 'Serif',
+      mono: 'Monospace',
+      hand: 'Handwriting',
+    },
+    size: 'Size',
+    sizes: {
+      s: 'Small',
+      m: 'Medium',
+      l: 'Large',
+      xl: 'Extra large',
+    },
+  },
 }
 
 export type Messages = typeof en

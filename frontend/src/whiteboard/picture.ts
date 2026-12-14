@@ -8,28 +8,127 @@
 import { createElement } from 'react'
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import interItalicLatinExtended from '@fontsource-variable/inter/files/inter-latin-ext-wght-italic.woff2?url'
+import interItalicLatin from '@fontsource-variable/inter/files/inter-latin-wght-italic.woff2?url'
 import latinExtended from '@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2?url'
 import latin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url'
+import serifLatinExtended from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-ext-wght-normal.woff2?url'
+import serifLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-normal.woff2?url'
+import serifItalicLatinExtended from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-ext-wght-italic.woff2?url'
+import serifItalicLatin from '@fontsource-variable/source-serif-4/files/source-serif-4-latin-wght-italic.woff2?url'
+import monoLatinExtended from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-normal.woff2?url'
+import monoLatin from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url'
+import monoItalicLatinExtended from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-ext-wght-italic.woff2?url'
+import monoItalicLatin from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-italic.woff2?url'
+import handLatinExtended from '@fontsource-variable/caveat/files/caveat-latin-ext-wght-normal.woff2?url'
+import handLatin from '@fontsource-variable/caveat/files/caveat-latin-wght-normal.woff2?url'
 
 import { BoardPicture } from './BoardPicture'
 import { loadEmoji } from './emoji'
 import { loadIcons } from './icons'
 import { boundsOf, union, type Box } from './geometry'
 import { imageUrl } from './model'
+import { formatOf, type TextFont } from './textFormat'
 import type { BoardStore } from './store'
 
-const TYPEFACES = [
-  {
-    url: latinExtended,
-    range:
-      'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF',
-  },
-  {
-    url: latin,
-    range:
-      'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
-  },
-]
+const LATIN_EXTENDED =
+  'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF'
+const LATIN =
+  'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD'
+
+/** A typeface file the pictures can embed: one family in one style, for one range of characters. */
+interface Typeface {
+  family: string
+  italic: boolean
+  url: string
+  range: string
+}
+
+/** The files of each font of the app, upright and, where the font has one, italic. */
+const TYPEFACES: Record<TextFont, readonly Typeface[]> = {
+  sans: [
+    {
+      family: 'Inter Variable',
+      italic: false,
+      url: latinExtended,
+      range: LATIN_EXTENDED,
+    },
+    { family: 'Inter Variable', italic: false, url: latin, range: LATIN },
+    {
+      family: 'Inter Variable',
+      italic: true,
+      url: interItalicLatinExtended,
+      range: LATIN_EXTENDED,
+    },
+    {
+      family: 'Inter Variable',
+      italic: true,
+      url: interItalicLatin,
+      range: LATIN,
+    },
+  ],
+  serif: [
+    {
+      family: 'Source Serif 4 Variable',
+      italic: false,
+      url: serifLatinExtended,
+      range: LATIN_EXTENDED,
+    },
+    {
+      family: 'Source Serif 4 Variable',
+      italic: false,
+      url: serifLatin,
+      range: LATIN,
+    },
+    {
+      family: 'Source Serif 4 Variable',
+      italic: true,
+      url: serifItalicLatinExtended,
+      range: LATIN_EXTENDED,
+    },
+    {
+      family: 'Source Serif 4 Variable',
+      italic: true,
+      url: serifItalicLatin,
+      range: LATIN,
+    },
+  ],
+  mono: [
+    {
+      family: 'JetBrains Mono Variable',
+      italic: false,
+      url: monoLatinExtended,
+      range: LATIN_EXTENDED,
+    },
+    {
+      family: 'JetBrains Mono Variable',
+      italic: false,
+      url: monoLatin,
+      range: LATIN,
+    },
+    {
+      family: 'JetBrains Mono Variable',
+      italic: true,
+      url: monoItalicLatinExtended,
+      range: LATIN_EXTENDED,
+    },
+    {
+      family: 'JetBrains Mono Variable',
+      italic: true,
+      url: monoItalicLatin,
+      range: LATIN,
+    },
+  ],
+  hand: [
+    {
+      family: 'Caveat Variable',
+      italic: false,
+      url: handLatinExtended,
+      range: LATIN_EXTENDED,
+    },
+    { family: 'Caveat Variable', italic: false, url: handLatin, range: LATIN },
+  ],
+}
 
 export const PREVIEW_WIDTH = 640
 export const PREVIEW_HEIGHT = 400
@@ -38,7 +137,8 @@ const PREVIEW_LIMIT = 512 * 1024
 /** Browsers refuse canvases beyond a size; this is well inside it. */
 const MAX_SIDE = 8_000
 
-let typeface: Promise<string> | undefined
+/** The style rule of each typeface file, by its address, once it has been loaded. */
+const rules = new Map<string, Promise<string>>()
 
 function asDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -60,11 +160,12 @@ function dataUrl(type: string, bytes: ArrayBuffer): string {
   return `data:${type};base64,${btoa(binary)}`
 }
 
-/** The style rules that carry the app's typeface inside a picture. Without them the picture falls back on the system's. */
-export function embeddedTypeface(): Promise<string> {
-  typeface ??= Promise.all(
-    TYPEFACES.map(async ({ url, range }) => {
-      const response = await fetch(url)
+/** The style rule that carries one typeface file inside a picture, or nothing if it cannot be loaded. */
+function embedded(face: Typeface): Promise<string> {
+  let rule = rules.get(face.url)
+  if (rule === undefined) {
+    rule = (async () => {
+      const response = await fetch(face.url)
       if (!response.ok) {
         throw new Error('The typeface could not be loaded.')
       }
@@ -72,16 +173,38 @@ export function embeddedTypeface(): Promise<string> {
         /^data:[^;,]*/,
         'data:font/woff2',
       )
-      return `@font-face{font-family:'Inter Variable';font-style:normal;font-weight:100 900;src:url(${data}) format('woff2-variations');unicode-range:${range}}`
-    }),
-  ).then(
-    (rules) => rules.join(''),
-    () => {
-      typeface = undefined
+      return `@font-face{font-family:'${face.family}';font-style:${face.italic ? 'italic' : 'normal'};font-weight:100 900;src:url(${data}) format('woff2-variations');unicode-range:${face.range}}`
+    })().catch(() => {
+      rules.delete(face.url)
       return ''
-    },
+    })
+    rules.set(face.url, rule)
+  }
+  return rule
+}
+
+/**
+ * The style rules that carry the app's typefaces inside a picture. Without them
+ * the picture falls back on the system's. The app's typeface is always there;
+ * the other fonts, and italics, only when shapes on the board use them.
+ */
+export async function embeddedTypeface(store?: BoardStore): Promise<string> {
+  const used = new Set<string>(['sans'])
+  for (const element of store?.all() ?? []) {
+    if (element.type === 'shape') {
+      const format = formatOf(element.data)
+      used.add(format.font)
+      if (format.italic) {
+        used.add(`${format.font} italic`)
+      }
+    }
+  }
+  const faces = (Object.keys(TYPEFACES) as TextFont[]).flatMap((font) =>
+    TYPEFACES[font].filter(
+      (face) => used.has(font) && (!face.italic || used.has(`${font} italic`)),
+    ),
   )
-  return typeface
+  return (await Promise.all(faces.map(embedded))).join('')
 }
 
 /** The drawings of the icons on the board, which a picture holds inline. */
@@ -247,7 +370,7 @@ export function fileName(boardName: string): string {
 /** Downloads the board as a PNG named after it. */
 export async function exportBoard(store: BoardStore): Promise<void> {
   const [styles, images] = await Promise.all([
-    embeddedTypeface(),
+    embeddedTypeface(store),
     embeddedImages(store),
     iconsOf(store),
     emojiOf(store),
@@ -278,7 +401,7 @@ export async function exportBoard(store: BoardStore): Promise<void> {
 /** The preview picture for the overview, or null if it came out larger than the server takes. */
 export async function previewOf(store: BoardStore): Promise<Blob | null> {
   const [styles, images] = await Promise.all([
-    embeddedTypeface(),
+    embeddedTypeface(store),
     embeddedImages(store),
     iconsOf(store),
     emojiOf(store),

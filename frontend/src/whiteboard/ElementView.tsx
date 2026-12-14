@@ -16,6 +16,7 @@ import {
   strokeOutline,
   strokePath,
   textLayout,
+  textPlacement,
   type TextLayout,
   labelOnPath,
   LINE_LABEL_BACKGROUND,
@@ -89,7 +90,8 @@ import {
   tableLayout,
   type TableLayout,
 } from './tableLayout'
-import { FONT_FAMILY, LINE_HEIGHT } from './text'
+import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
+import { useFace } from './fonts'
 import { TimerBody } from './TimerView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
 
@@ -230,30 +232,77 @@ function Lines({
   centered: boolean
   color: string
 }) {
-  const { lines, fontSize, box } = layout
+  const { lines, fontSize, face, format } = layout
+  useFace(face)
   const lineHeight = fontSize * LINE_HEIGHT
-  const top = centered ? box.y + (box.h - lines.length * lineHeight) / 2 : box.y
-  const x = centered ? box.x + box.w / 2 : box.x
+  const { x, top, anchor } = textPlacement(layout, centered)
+  const baseline = (index: number) =>
+    top + index * lineHeight + fontSize * BASELINE
+  // Underline and strikethrough are drawn by hand: Safari draws text-decoration on SVG text unreliably.
+  const rules: { y: number; from: number; to: number }[] = []
+  if (format !== undefined && (format.underline || format.strike)) {
+    lines.forEach((line, index) => {
+      const width = textWidth(line, fontSize, face)
+      if (width === 0) {
+        return
+      }
+      const from =
+        anchor === 'start' ? x : anchor === 'end' ? x - width : x - width / 2
+      if (format.underline) {
+        rules.push({
+          y: baseline(index) + fontSize * UNDERLINE_OFFSET,
+          from,
+          to: from + width,
+        })
+      }
+      if (format.strike) {
+        rules.push({
+          y: baseline(index) - fontSize * STRIKE_OFFSET,
+          from,
+          to: from + width,
+        })
+      }
+    })
+  }
   return (
-    <text
-      fontFamily={FONT_FAMILY}
-      fontSize={fontSize}
-      fill={color}
-      textAnchor={centered ? 'middle' : 'start'}
-      style={{ whiteSpace: 'pre' }}
-    >
-      {lines.map((line, index) => (
-        <tspan
+    <>
+      <text
+        fontFamily={face.family}
+        fontSize={fontSize}
+        fontWeight={face.weight !== 400 ? face.weight : undefined}
+        fontStyle={face.italic ? 'italic' : undefined}
+        fill={color}
+        textAnchor={anchor}
+        style={{ whiteSpace: 'pre' }}
+      >
+        {lines.map((line, index) => (
+          <tspan key={index} x={x} y={baseline(index)}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+      {rules.map((rule, index) => (
+        <line
           key={index}
-          x={x}
-          y={top + index * lineHeight + fontSize * BASELINE}
-        >
-          {line}
-        </tspan>
+          data-slot="text-rule"
+          x1={rule.from}
+          y1={rule.y}
+          x2={rule.to}
+          y2={rule.y}
+          stroke={color}
+          strokeWidth={Math.max(
+            1,
+            fontSize * (face.weight > 400 ? 0.09 : 0.065),
+          )}
+        />
       ))}
-    </text>
+    </>
   )
 }
+
+/** How far below the baseline an underline lies, and how far above it a strikethrough, in font sizes. */
+const UNDERLINE_OFFSET = 0.14
+const STRIKE_OFFSET = 0.3
 
 /** Corner radius of the boxes of the centre and of main topics. */
 const TOPIC_RADIUS = 10

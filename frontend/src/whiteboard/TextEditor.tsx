@@ -11,6 +11,7 @@ import {
   LINE_LABEL_PADDING,
   LINE_LABEL_SIZE,
   textLayout,
+  textPlacement,
   centerOf,
   frameOf,
   rotationOf,
@@ -36,6 +37,7 @@ import { INBOX_LABEL_SIZE, inboxLabelBox } from './inbox'
 import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
 import { caretAfter } from './textMerge'
+import { formatKey } from './textFormatActions'
 import { nextPart, typePartName } from './tables'
 import { ROOM_NAME_MAX, ROOM_NAME_SIZE, roomNameBox } from './roomLayout'
 import {
@@ -134,10 +136,12 @@ function Field({
     element.type === 'topic'
       ? trailingSpaceWidth(element.data.text, layout.fontSize)
       : 0
+  const placement = textPlacement(layout, centered)
   const origin = store.toScreen({
     x: layout.box.x - slack,
-    y: centered ? layout.box.y + (layout.box.h - height) / 2 : layout.box.y,
+    y: placement.top,
   })
+  const { face, format } = layout
   // A turned element is typed in a field turned the same way around its centre.
   const degrees = rotationOf(element)
   const pivot = store.toScreen(centerOf(frameOf(element, store.scene)))
@@ -157,6 +161,10 @@ function Field({
       onSelect={remember}
       onBlur={() => store.stopEditing()}
       onKeyDown={(event) => {
+        // Ctrl/Cmd+B, I and U format the whole text of a shape, without leaving it.
+        if (element.type === 'shape' && formatKey(store, event)) {
+          return
+        }
         if (event.key === 'Escape') {
           event.preventDefault()
           event.stopPropagation()
@@ -193,10 +201,26 @@ function Field({
         width: (layout.box.w + 2 * slack) * zoom,
         // One line more than there is, so that a line just begun has room.
         height: (height + layout.fontSize * LINE_HEIGHT) * zoom,
-        fontFamily: FONT_FAMILY,
+        fontFamily: face.family,
+        fontWeight: face.weight,
+        fontStyle: face.italic ? 'italic' : 'normal',
+        textDecorationLine:
+          format === undefined
+            ? undefined
+            : [
+                format.underline ? 'underline' : '',
+                format.strike ? 'line-through' : '',
+              ]
+                .join(' ')
+                .trim() || undefined,
         fontSize: layout.fontSize * zoom,
         lineHeight: LINE_HEIGHT,
-        textAlign: centered ? 'center' : 'left',
+        textAlign:
+          placement.anchor === 'start'
+            ? 'left'
+            : placement.anchor === 'end'
+              ? 'right'
+              : 'center',
         color:
           element.type === 'text'
             ? INK_COLORS[element.data.color].stroke
