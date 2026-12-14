@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useContext, useEffect, useSyncExternalStore } from 'react'
 
 import {
   fetchToolbarLayout,
@@ -6,6 +6,7 @@ import {
   saveToolbarLayout,
 } from '@/lib/api'
 
+import { BoardContext } from './BoardContext'
 import type { ToolbarLayout } from './toolbarLayout'
 
 /** Kept on the device as well, so that the bar looks right before the server answers. */
@@ -71,19 +72,31 @@ export function forgetToolbarLayout() {
   loading = null
 }
 
-/** The person's toolbar, and ways to change it; saved with the account. */
+/**
+ * The person's toolbar, and ways to change it; saved with the account. A guest
+ * (#13) has no account: their toolbar is kept on the device only (#294).
+ */
 export function useToolbarLayout() {
   const layout = useSyncExternalStore(subscribe, snapshot)
-  useEffect(load, [])
+  const guest = useContext(BoardContext)?.guestToken !== undefined
+  useEffect(() => {
+    if (!guest) {
+      load()
+    }
+  }, [guest])
   return {
     layout,
     save: async (next: ToolbarLayout) => {
       set(next)
-      set(await saveToolbarLayout(next))
+      if (!guest) {
+        set(await saveToolbarLayout(next))
+      }
     },
     reset: async () => {
       set(null)
-      await resetToolbarLayout()
+      if (!guest) {
+        await resetToolbarLayout()
+      }
     },
   }
 }
