@@ -16,6 +16,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,19 +28,23 @@ import org.springframework.web.bind.annotation.RestController;
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.GuestJoinLimits;
 import app.boardcraft.boards.GuestLinks;
+import app.boardcraft.boards.GuestLinks.AccountJoined;
 import app.boardcraft.boards.GuestLinks.Joined;
 import app.boardcraft.boards.GuestLinks.Link;
 import app.boardcraft.boards.GuestLinks.Visitor;
+import app.boardcraft.boards.Role;
 import app.boardcraft.config.BoardcraftSettings;
 import app.boardcraft.images.BoardImages;
 import app.boardcraft.images.BoardImages.Delivery;
 import app.boardcraft.images.BoardVideos;
+import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.web.ApiException;
 
 /**
- * Guest links, for people without an account (#13). Nobody here is signed in:
- * a guest is known by the cookie of the link only, and this controller and the
- * guest socket are the only places that read it. Before joining, a link tells
+ * Guest links, for people without an account (#13). A guest is known by the
+ * cookie of the link only, and this controller and the guest socket are the
+ * only places that read it. A signed-in person may instead join with the
+ * account and becomes a member (#307). Before joining, a link tells
  * nothing but the board's name and the link's role.
  */
 @RestController
@@ -47,7 +52,14 @@ import app.boardcraft.web.ApiException;
 class GuestBoardController {
 
     /** What the page of a link shows before joining. */
-    record LinkView(String boardName, String role, Instant endsAt, String guestName) {
+    record LinkView(String boardName, String role, Instant endsAt, String guestName, Account account) {
+    }
+
+    /** The signed-in person who opens a link, so that the page can offer to join with the account. */
+    record Account(String name, String currentRole) {
+    }
+
+    record AccountJoinedView(String boardId, String role) {
     }
 
     record JoinRequest(String name) {
@@ -84,10 +96,37 @@ class GuestBoardController {
     }
 
     @GetMapping
-    LinkView describe(@PathVariable String token, HttpServletRequest request) {
+    LinkView describe(@AuthenticationPrincipal AccountPrincipal principal, @PathVariable String token,
+            HttpServletRequest request) {
         Link link = this.links.require(token);
         String guestName = this.links.visitor(token, cookie(request, link.cookie())).map(Visitor::name).orElse(null);
-        return new LinkView(link.boardName(), link.role().key(), link.endsAt(), guestName);
+        Account account = null;
+        if (principal != null) {
+            String name = this.jdbc.sql("SELECT display_name FROM accounts WHERE id = ?")
+                .param(principal.id())
+                .query(String.class)
+                .optional()
+                .orElse(null);
+            if (name != null) {
+                account = new Account(name, this.links.memberRole(link, principal.id()).map(Role::key).orElse(null));
+            }
+        }
+        return new LinkView(link.boardName(), link.role().key(), link.endsAt(), guestName, account);
+    }
+
+    /**
+     * Joins with the account instead of as a guest (#307): the person becomes a
+     * member with the link's role. Only for signed-in people; the security
+     * configuration asks for a session here.
+     */
+    @PostMapping("/join-account")
+    AccountJoinedView joinWithAccount(@AuthenticationPrincipal AccountPrincipal principal,
+            @PathVariable String token) {
+        if (principal == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "not_signed_in", "You are not signed in.");
+        }
+        AccountJoined joined = this.links.joinWithAccount(token, principal.id());
+        return new AccountJoinedView(joined.boardId().toString(), joined.role().key());
     }
 
     @PostMapping("/join")

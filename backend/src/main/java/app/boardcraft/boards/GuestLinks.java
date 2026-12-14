@@ -104,6 +104,8 @@ public class GuestLinks {
 
     private final BoardAccess access;
 
+    private final BoardMembers members;
+
     private final InstanceSettings instanceSettings;
 
     private final BoardcraftSettings settings;
@@ -114,10 +116,11 @@ public class GuestLinks {
 
     private final SecureRandom random = new SecureRandom();
 
-    GuestLinks(JdbcClient jdbc, BoardAccess access, InstanceSettings instanceSettings, BoardcraftSettings settings,
-            ApplicationEventPublisher events, Clock clock) {
+    GuestLinks(JdbcClient jdbc, BoardAccess access, BoardMembers members, InstanceSettings instanceSettings,
+            BoardcraftSettings settings, ApplicationEventPublisher events, Clock clock) {
         this.jdbc = jdbc;
         this.access = access;
+        this.members = members;
         this.instanceSettings = instanceSettings;
         this.settings = settings;
         this.events = events;
@@ -262,6 +265,31 @@ public class GuestLinks {
             .update();
         Duration lifetime = link.endsAt() == null ? OPEN_ENDED_COOKIE : Duration.between(now, link.endsAt());
         return new Joined(new Visitor(guestId, trimmed, link), guestId + "." + secret, lifetime);
+    }
+
+    // ---- For people with an account (#307) -----------------------------------------
+
+    /** The role a signed-in person already has on the board of a link that works, if any. */
+    public Optional<Role> memberRole(Link link, UUID accountId) {
+        return this.members.roleOf(link.boardId(), accountId);
+    }
+
+    /**
+     * Makes a signed-in person a member of the board with the role of the link,
+     * while the link works, as an invite link does: a role they already have is
+     * never lowered. The membership stays when the link ends; the owner removes it
+     * in the list of members.
+     * @return the board and the person's role on it now
+     */
+    @Transactional
+    public AccountJoined joinWithAccount(String token, UUID accountId) {
+        Link link = require(token);
+        Role role = this.members.join(link.boardId(), accountId, link.role());
+        return new AccountJoined(link.boardId(), role);
+    }
+
+    /** A person with an account who joined through a guest link. */
+    public record AccountJoined(UUID boardId, Role role) {
     }
 
     /** The guest a cookie stands for, on a link that works; the guest was seen now. */

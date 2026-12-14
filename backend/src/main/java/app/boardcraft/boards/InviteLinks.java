@@ -105,22 +105,8 @@ public class InviteLinks {
     @Transactional
     public Joined accept(String token, UUID accountId) {
         Invitation invitation = describe(token, accountId);
-        Role current = invitation.currentRole();
-        if (current == null) {
-            this.members.insert(invitation.boardId(), accountId, invitation.role());
-            return new Joined(invitation.boardId(), invitation.role());
-        }
-        if (this.members.throughFolder(invitation.boardId(), accountId)) {
-            // Joining on the board itself makes the membership independent of the folder.
-            Role role = current.atLeast(invitation.role()) ? current : invitation.role();
-            this.members.makeDirect(invitation.boardId(), accountId, role);
-            return new Joined(invitation.boardId(), role);
-        }
-        if (!current.atLeast(invitation.role())) {
-            this.members.setRole(invitation.boardId(), accountId, invitation.role());
-            return new Joined(invitation.boardId(), invitation.role());
-        }
-        return new Joined(invitation.boardId(), current);
+        Role role = this.members.join(invitation.boardId(), accountId, invitation.role());
+        return new Joined(invitation.boardId(), role);
     }
 
     private Optional<Invitation> find(String token, UUID accountId) {

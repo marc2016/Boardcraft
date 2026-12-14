@@ -1578,6 +1578,8 @@ export interface GuestLinkInfo {
   endsAt: string | null
   /** The name this browser joined under, if it did. */
   guestName: string | null
+  /** The signed-in person who opens the link, who may join with the account instead (#307). */
+  account: { name: string; currentRole: Role | null } | null
 }
 
 /** What a guest's browser needs to open the board. */
@@ -1603,6 +1605,14 @@ export function joinAsGuest(token: string, name: string) {
   return request<GuestBoard>('POST', `${guestPath(token)}/join`, {
     body: { name },
   })
+}
+
+/** Joins with the account instead of as a guest: the person becomes a member with the link's role. */
+export function joinGuestLinkWithAccount(token: string) {
+  return request<{ boardId: string; role: Role }>(
+    'POST',
+    `${guestPath(token)}/join-account`,
+  )
 }
 
 export function fetchGuestBoard(token: string, signal?: AbortSignal) {

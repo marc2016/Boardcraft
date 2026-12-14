@@ -35,6 +35,9 @@ class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(HttpSecurity http, AccountSecurityContextRepository contexts,
             CsrfTokenRepository csrfTokens, OidcSignIn oidc) throws Exception {
         http.authorizeHttpRequests((requests) -> requests
+            // Joining a guest link with the account (#307) needs one; the rest of a guest link does not.
+            .requestMatchers("/api/guest/boards/*/join-account")
+            .authenticated()
             .requestMatchers("/api/info", "/api/session", "/api/auth/**", "/api/guest/**", "/ws/guest/**")
             .permitAll()
             .requestMatchers("/api/admin/**")
