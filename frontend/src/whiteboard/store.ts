@@ -260,12 +260,16 @@ export interface ChangeListener {
   chatOpened?(): void
 }
 
-/** The part of the board a person sees: its middle and its size, in board units. */
+/**
+ * The part of the board a person sees: its middle and its size, in board units,
+ * and the zoom they see it at (left out by older versions of the app).
+ */
 export interface SharedView {
   x: number
   y: number
   w: number
   h: number
+  zoom?: number
 }
 
 const NO_COMMENTS: readonly BoardComment[] = []
@@ -1867,7 +1871,13 @@ export class BoardStore {
     const w = window.innerWidth / this.view.zoom
     const h = window.innerHeight / this.view.zoom
     const corner = this.toBoard({ x: 0, y: 0 })
-    return { x: corner.x + w / 2, y: corner.y + h / 2, w, h }
+    return {
+      x: corner.x + w / 2,
+      y: corner.y + h / 2,
+      w,
+      h,
+      zoom: this.view.zoom,
+    }
   }
 
   /** Starts following the view of the person on connection `id`. */
@@ -2171,13 +2181,18 @@ export class BoardStore {
     this.notify()
   }
 
-  /** Shows what someone else sees: the same middle, zoomed so that all of it fits. */
+  /**
+   * Shows what someone else sees: the same middle at the same zoom, so that a
+   * smaller screen shows less around it instead of zooming far out (#312). A
+   * view without its zoom is zoomed so that all of it fits.
+   */
   private showView(view: SharedView) {
     const zoom = Math.min(
       MAX_ZOOM,
       Math.max(
         MIN_ZOOM,
-        Math.min(window.innerWidth / view.w, window.innerHeight / view.h),
+        view.zoom ??
+          Math.min(window.innerWidth / view.w, window.innerHeight / view.h),
       ),
     )
     this.setView(

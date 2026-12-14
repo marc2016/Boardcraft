@@ -1968,12 +1968,22 @@ public class BoardRooms {
         if (values[2] <= 0 || values[3] <= 0 || values[2] > MAX_VIEW_SIDE || values[3] > MAX_VIEW_SIDE) {
             return;
         }
-        sendToOthers(room, connection, message("view").put("id", connection.id)
+        ObjectNode shared = message("view").put("id", connection.id)
             .put("x", values[0])
             .put("y", values[1])
             .put("w", values[2])
-            .put("h", values[3]));
+            .put("h", values[3]);
+        // The zoom lets a follower see the same part at the same size, whatever their screen.
+        JsonNode zoom = message.get("zoom");
+        if (zoom != null && zoom.isNumber() && Double.isFinite(zoom.doubleValue()) && zoom.doubleValue() > 0
+                && zoom.doubleValue() <= MAX_VIEW_ZOOM) {
+            shared.put("zoom", zoom.doubleValue());
+        }
+        sendToOthers(room, connection, shared);
     }
+
+    /** The largest zoom passed on with a shared view: far beyond any zoom the web app allows. */
+    private static final double MAX_VIEW_ZOOM = 1000;
 
     /** Tells a person that someone started or stopped following their view. */
     private void follow(Room room, Connection connection, JsonNode message) {
