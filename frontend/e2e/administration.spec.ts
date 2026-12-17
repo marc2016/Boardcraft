@@ -12,7 +12,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
 
     await expect(accountRow(page, 'Grace Hopper')).toBeVisible()
     await expect(
@@ -41,7 +41,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     const search = page.getByRole('search', { name: 'Find accounts' })
     const names = page
       .getByRole('table')
@@ -82,7 +82,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     await chooseAccountAction(page, 'Linus Torvalds', 'Edit account…')
     const dialog = page.getByRole('dialog', {
       name: /^Edit the account of Linus/,
@@ -127,7 +127,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
 
     await page.getByRole('button', { name: 'Add account…' }).click()
     const dialog = page.getByRole('dialog', { name: 'Add an account' })
@@ -149,7 +149,7 @@ test.describe('accounts in the administration', () => {
 
   test('pages through many accounts the server finds', async ({ page }) => {
     await mockAdministration(page, { more: 60 })
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     const names = page
       .getByRole('table')
       .getByRole('rowheader')
@@ -180,7 +180,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
 
     await accountRow(page, 'Grace Hopper')
       .getByRole('link', { name: 'Grace Hopper' })
@@ -206,9 +206,14 @@ test.describe('accounts in the administration', () => {
 
     await page
       .getByRole('main')
-      .getByRole('link', { name: 'Administration' })
+      .getByRole('link', { name: 'Back to the accounts' })
       .click()
-    await expect(page).toHaveURL(/\/admin$/)
+    await expect(page).toHaveURL(/\/admin\/accounts$/)
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Sections of the administration' })
+        .getByRole('link', { name: 'Accounts' }),
+    ).toHaveAttribute('aria-current', 'page')
   })
 
   test('shows the page for an unknown address for an unknown account', async ({
@@ -259,7 +264,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/log')
     const log = page
       .getByRole('region', { name: 'Log' })
       .getByRole('list', { name: 'Log entries' })
@@ -273,7 +278,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/settings')
     const size = page.getByRole('spinbutton', {
       name: 'Size of new sticky notes',
     })
@@ -296,7 +301,7 @@ test.describe('accounts in the administration', () => {
 
   test('disables an account and enables it again', async ({ page }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
 
     await chooseAccountAction(page, 'Grace Hopper', 'Disable account')
 
@@ -320,7 +325,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     await page
       .getByRole('button', { name: 'More actions for Grace Hopper' })
       .focus()
@@ -341,7 +346,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     const bar = page.getByRole('toolbar', { name: 'Selected accounts' })
 
     // Not the own account.
@@ -394,7 +399,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
 
     await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
 
@@ -421,7 +426,7 @@ test.describe('accounts in the administration', () => {
     page,
   }) => {
     const { changes } = await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
 
     await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
     await page.getByRole('radio', { name: 'Delete the boards' }).check()
@@ -458,7 +463,7 @@ test.describe('accounts in the administration', () => {
 
     test('the delete dialog fits the screen', async ({ page }) => {
       await mockAdministration(page)
-      await page.goto('/admin')
+      await page.goto('/admin/accounts')
       await accountRow(page, 'Grace Hopper')
         .getByRole('button', { name: 'More actions for Grace Hopper' })
         .scrollIntoViewIfNeeded()

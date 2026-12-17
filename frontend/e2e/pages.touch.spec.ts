@@ -49,7 +49,7 @@ test.describe('administration', () => {
   test.use({ account: 'administrator' })
   test('fits the window', async ({ page }) => {
     await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     await expect(accountRow(page, 'Grace Hopper')).toBeVisible()
     await page
       .getByRole('button', { name: 'More actions for Grace Hopper' })
@@ -57,7 +57,9 @@ test.describe('administration', () => {
     await expect(page.getByRole('menuitem')).toHaveCount(5)
     await settled(page)
     for (const item of await page.getByRole('menuitem').all()) {
-      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+      // At a fractional position the box comes out a rounding error (about
+      // 0.00003 px) short of 44; a hundredth of a pixel covers that.
+      expect((await item.boundingBox())!.height).toBeGreaterThanOrEqual(43.99)
     }
     await page.keyboard.press('Escape')
     await expectNoSidewaysScroll(page)

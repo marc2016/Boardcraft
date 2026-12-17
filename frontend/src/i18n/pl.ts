@@ -517,6 +517,15 @@ export const messages: Messages = {
       }),
   },
   admin: {
+    sections: {
+      label: 'Sekcje administracji',
+      overview: 'Przegląd',
+      accounts: 'Konta',
+      settings: 'Ustawienia',
+      features: 'Funkcje',
+      log: 'Dziennik',
+      backToAccounts: 'Wróć do kont',
+    },
     cockpit: {
       title: 'Serwer',
       description:

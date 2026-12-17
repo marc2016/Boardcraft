@@ -110,6 +110,61 @@ describe('administration page', () => {
     expect(server.requests('GET', '/api/admin/accounts')).toHaveLength(0)
   })
 
+  it('splits the administration into sections, each with its own address', async () => {
+    await renderAppAt('/admin')
+
+    const sections = screen.getByRole('navigation', {
+      name: 'Sections of the administration',
+    })
+    expect(
+      within(sections)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(['Overview', 'Accounts', 'Settings', 'Features', 'Log'])
+    expect(
+      within(sections).getByRole('link', { name: 'Overview' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      await screen.findByRole('region', { name: 'Server' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'Accounts' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      within(sections).getByRole('link', { name: 'Accounts' }),
+    )
+
+    expect(
+      within(sections).getByRole('link', { name: 'Accounts' }),
+    ).toHaveAttribute('aria-current', 'page')
+    expect(
+      await screen.findByRole('region', { name: 'Accounts' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('region', { name: 'Server' }),
+    ).not.toBeInTheDocument()
+
+    await userEvent.click(
+      within(sections).getByRole('link', { name: 'Settings' }),
+    )
+
+    expect(
+      await screen.findByRole('region', { name: 'Registration' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: 'Sticky notes' }),
+    ).toBeInTheDocument()
+  })
+
+  it('shows "Page not found" for an unknown section', async () => {
+    await renderAppAt('/admin/nothing')
+
+    expect(
+      screen.getByRole('heading', { name: 'Page not found' }),
+    ).toBeInTheDocument()
+  })
+
   it('shows the load of the server, counts only', async () => {
     renderAppAt('/admin')
 
@@ -133,7 +188,7 @@ describe('administration page', () => {
   })
 
   it('lists every account with its details', async () => {
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     expect(
       await screen.findByRole('columnheader', { name: 'Last sign-in' }),
@@ -169,7 +224,7 @@ describe('administration page', () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     server.on('POST', `/api/admin/accounts/${ADA.id}/password-reset-link`, LINK)
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     await userEvent.click(
       await screen.findByRole('button', {
@@ -218,7 +273,7 @@ describe('administration page', () => {
   })
 
   it('offers nothing but the reset link for the own account', async () => {
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     expect(
       await screen.findByRole('button', {
@@ -241,7 +296,7 @@ describe('administration page', () => {
       rows = [ROWS[0], changed]
       return changed
     })
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     await chooseAction('Ada Lovelace', 'Disable account')
 
@@ -277,7 +332,7 @@ describe('administration page', () => {
       rows = [ROWS[0], changed]
       return changed
     })
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     await chooseAction('Ada Lovelace', 'Make administrator')
 
@@ -305,7 +360,7 @@ describe('administration page', () => {
     server.on('PUT', `/api/admin/accounts/${ADA.id}/disabled`, () =>
       refusal(409, 'own_account', 'No.'),
     )
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     await chooseAction('Ada Lovelace', 'Disable account')
 
@@ -323,7 +378,7 @@ describe('administration page', () => {
     server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () => {
       rows = [ROWS[0]]
     })
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     await chooseAction('Ada Lovelace', 'Delete account…')
 
@@ -358,7 +413,7 @@ describe('administration page', () => {
   it('deletes the boards with the account when that is chosen', async () => {
     const gone = `/api/admin/accounts/${ADA.id}?boards=delete`
     server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () => undefined)
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
     await chooseAction('Ada Lovelace', 'Delete account…')
     const dialog = within(await screen.findByRole('dialog'))
 
@@ -376,7 +431,7 @@ describe('administration page', () => {
     server.signedIn(ADA_AS_ADMIN, { oidc: { name: 'Example Corp' } })
     const plain = `/api/admin/accounts/${GRACE.id}`
     server.on('DELETE', plain, () => undefined)
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     await chooseAction('Grace Hopper', 'Delete account…')
     let dialog = within(await screen.findByRole('dialog'))
@@ -402,7 +457,7 @@ describe('administration page', () => {
     server.on('DELETE', `/api/admin/accounts/${ADA.id}`, () =>
       refusal(503, 'unreachable'),
     )
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
     await chooseAction('Ada Lovelace', 'Delete account…')
     const dialog = within(await screen.findByRole('dialog'))
 
@@ -424,7 +479,7 @@ describe('administration page', () => {
       }
       return settings
     })
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/settings')
     const control = screen.getByRole('switch', { name: 'Open registration' })
     await waitFor(() => expect(control).toBeChecked())
 
@@ -444,8 +499,11 @@ describe('administration page', () => {
   })
 
   it('hides the switch for the import from Miro for now', async () => {
-    await renderAppAt('/admin')
-    await screen.findByRole('switch', { name: 'Open registration' })
+    await renderAppAt('/admin/features')
+    await screen.findByRole('region', { name: 'Assistants (MCP)' })
+    await waitFor(() =>
+      expect(server.requests('GET', '/api/admin/settings')).not.toHaveLength(0),
+    )
 
     expect(
       screen.queryByRole('switch', { name: 'Allow importing from Miro' }),
@@ -464,7 +522,7 @@ describe('administration page', () => {
       miroConnect: false,
       ...(call.body as object),
     }))
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/features')
     const control = screen.getByRole('switch', {
       name: 'Allow importing from Miro',
     })
@@ -480,7 +538,7 @@ describe('administration page', () => {
   })
 
   it('hides the disposable email domains for a server without them', async () => {
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/settings')
     await screen.findByRole('switch', { name: 'Open registration' })
 
     expect(
@@ -500,7 +558,7 @@ describe('administration page', () => {
       listedEmailDomains: 11752,
       ...(call.body as object),
     }))
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/settings')
     const blocked = await screen.findByRole('textbox', {
       name: 'Also block these domains',
     })
@@ -532,7 +590,7 @@ describe('administration page', () => {
 
   it('says so when a change could not be saved, and keeps the state', async () => {
     server.on('PUT', '/api/admin/settings', () => refusal(503, 'unreachable'))
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/settings')
     const control = screen.getByRole('switch', { name: 'Open registration' })
     await waitFor(() => expect(control).toBeChecked())
 
@@ -554,7 +612,7 @@ describe('administration page on a narrow screen', () => {
     )
     server.signedIn(ADA_AS_ADMIN)
 
-    await renderAppAt('/admin')
+    await renderAppAt('/admin/accounts')
 
     const list = await screen.findByRole('list', { name: 'Accounts' })
     expect(screen.queryByRole('table')).not.toBeInTheDocument()

@@ -505,6 +505,15 @@ export const en = {
       plural('en', count, { one: '# rating', other: '# ratings' }),
   },
   admin: {
+    sections: {
+      label: 'Sections of the administration',
+      overview: 'Overview',
+      accounts: 'Accounts',
+      settings: 'Settings',
+      features: 'Features',
+      log: 'Log',
+      backToAccounts: 'Back to the accounts',
+    },
     cockpit: {
       title: 'Server',
       description:

@@ -286,6 +286,11 @@ test.describe('administration entry', () => {
       await expect(
         page.getByRole('heading', { level: 1, name: 'Administration' }),
       ).toBeVisible()
+      await page
+        .getByRole('navigation', { name: 'Sections of the administration' })
+        .getByRole('link', { name: 'Settings' })
+        .click()
+      await expect(page).toHaveURL('/admin/settings')
       await expect(
         page.getByRole('switch', { name: 'Open registration' }),
       ).toBeChecked()
