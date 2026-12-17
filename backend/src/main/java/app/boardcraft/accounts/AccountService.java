@@ -69,6 +69,8 @@ public class AccountService {
 
     private final Mailer mailer;
 
+    private final DisposableEmailDomains disposable;
+
     private final PasswordEncoder passwordEncoder;
 
     private final BoardcraftSettings settings;
@@ -81,7 +83,8 @@ public class AccountService {
     private final String placeholderHash;
 
     AccountService(AccountRepository accounts, AccountTokens tokens, AccountSessions sessions, SignInLimiter limiter,
-            InstanceSettings instanceSettings, Mailer mailer, PasswordEncoder passwordEncoder,
+            InstanceSettings instanceSettings, Mailer mailer, DisposableEmailDomains disposable,
+            PasswordEncoder passwordEncoder,
             BoardcraftSettings settings, JdbcClient jdbc, Clock clock) {
         this.accounts = accounts;
         this.tokens = tokens;
@@ -89,6 +92,7 @@ public class AccountService {
         this.limiter = limiter;
         this.instanceSettings = instanceSettings;
         this.mailer = mailer;
+        this.disposable = disposable;
         this.passwordEncoder = passwordEncoder;
         this.settings = settings;
         this.jdbc = jdbc;
@@ -163,6 +167,7 @@ public class AccountService {
     private PendingRegistration checkRegistration(String email, String displayName, boolean withPassword,
             String password, String language) {
         String address = checkedEmail(email);
+        requireNotDisposable(address);
         String name = checkedName(displayName);
         if (withPassword) {
             PasswordPolicy.check(password);
@@ -300,6 +305,7 @@ public class AccountService {
     @Transactional
     public Invitation invite(String email, String displayName, String language, String invitedBy) {
         String address = checkedEmail(email);
+        requireNotDisposable(address);
         String name = checkedName(displayName);
         requireUnused(address);
         Instant now = this.clock.instant();
@@ -405,6 +411,7 @@ public class AccountService {
         String address = email == null ? account.email() : checkedEmail(email);
         boolean newAddress = !address.equals(account.email());
         if (newAddress && !address.equalsIgnoreCase(account.email())) {
+            requireNotDisposable(address);
             requireUnused(address);
         }
         if (newAddress || (confirm && !account.emailConfirmed())) {
@@ -466,6 +473,7 @@ public class AccountService {
             return false;
         }
         if (!address.equalsIgnoreCase(account.email())) {
+            requireNotDisposable(address);
             requireUnused(address);
         }
         if (this.mailer.enabled()) {
@@ -601,6 +609,14 @@ public class AccountService {
     private void requireUnused(String email) {
         if (this.accounts.findByEmail(email).isPresent()) {
             throw emailInUse();
+        }
+    }
+
+    /** Refuses a new address at a disposable email domain; accounts that have one keep it. */
+    private void requireNotDisposable(String address) {
+        if (this.disposable.blocked(address)) {
+            throw ApiException.badRequest("disposable_email",
+                    "Addresses of disposable email services cannot be used. Enter a regular email address.");
         }
     }
 

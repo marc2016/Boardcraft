@@ -403,7 +403,7 @@ When an administrator deletes an account, each board the account owns together w
 - **THEN** that board still exists, and the other owner is its only owner
 
 ### Requirement: Sections of the administration
-The administration SHALL be split into the sections Overview (the server cockpit), Accounts, Settings (registration, size of new sticky notes, videos, board history), Features (assistants, guest links, import from Miro) and Log. A row of tabs under the heading SHALL lead to each section and mark the current one. Each section SHALL have its own address: `/admin` for the overview and `/admin/accounts`, `/admin/settings`, `/admin/features` and `/admin/log` for the others.
+The administration SHALL be split into the sections Overview (the server cockpit), Accounts, Settings (registration, disposable email domains, size of new sticky notes, videos, board history), Features (assistants, guest links, import from Miro) and Log. A row of tabs under the heading SHALL lead to each section and mark the current one. Each section SHALL have its own address: `/admin` for the overview and `/admin/accounts`, `/admin/settings`, `/admin/features` and `/admin/log` for the others.
 
 #### Scenario: Opening the administration
 - **WHEN** an administrator opens `/admin`
@@ -435,3 +435,22 @@ The administration and the page of one account SHALL use the whole width beside 
 #### Scenario: Wide screen
 - **WHEN** an administrator opens the accounts on a wide screen
 - **THEN** the table of accounts spans the width of the page
+
+### Requirement: Managing disposable email domains
+Administrators SHALL see how many domains the list of disposable email domains holds, and SHALL be able to add own domains to the pool and to allow domains that are wrongly listed, one domain per line. The more specific entry SHALL win. Invalid domains SHALL be refused without changing anything, and every change SHALL be recorded in the log of administrator actions.
+
+#### Scenario: Adding a domain
+- **WHEN** an administrator adds a domain to the blocked domains
+- **THEN** new addresses at that domain and its subdomains are refused
+
+#### Scenario: Allowing a listed domain
+- **WHEN** an administrator allows a domain that is on the list
+- **THEN** people can register with addresses at that domain again
+
+#### Scenario: Invalid entry
+- **WHEN** an administrator saves an entry that is not a domain
+- **THEN** the change is refused with a hint and the domains stay as they were
+
+#### Scenario: Creating an account with a throwaway address
+- **WHEN** an administrator creates an account or changes the address of one to an address in the pool
+- **THEN** the change is refused

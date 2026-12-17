@@ -4,6 +4,7 @@ import {
   mdiAccountGroupOutline,
   mdiCardMultipleOutline,
   mdiNotePlusOutline,
+  mdiPlusCircleOutline,
   mdiCommentOutline,
   mdiViewGridOutline,
   mdiAccountMultipleRemoveOutline,
@@ -32,6 +33,8 @@ import {
 } from '@mdi/js'
 
 import { selectedPad, tearOffBeside } from './pads'
+import { selectedPool, takeDotBeside } from './dots'
+import { DotPoolSettings } from './DotPoolSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -238,7 +241,8 @@ export function SelectionBar() {
     (element) =>
       element.type === 'icon' ||
       element.type === 'timer' ||
-      element.type === 'table',
+      element.type === 'table' ||
+      element.type === 'dot',
   )
   const timer =
     open.length === 1 && selected.length === 1 && open[0].type === 'timer'
@@ -249,6 +253,7 @@ export function SelectionBar() {
     videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
   const pad = store.canEdit ? selectedPad(store) : undefined
+  const pool = store.canEdit ? selectedPool(store) : undefined
 
   return (
     <Island
@@ -394,6 +399,16 @@ export function SelectionBar() {
           name={t.board.menu.tearOff}
           onClick={() => tearOffBeside(store)}
         />
+      )}
+      {pool !== undefined && (
+        <>
+          {!isLocked(pool) && <DotPoolSettings pool={pool} />}
+          <IconButton
+            icon={mdiPlusCircleOutline}
+            name={t.board.menu.takeDot}
+            onClick={() => takeDotBeside(store)}
+          />
+        </>
       )}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />

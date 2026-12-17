@@ -144,6 +144,10 @@ export const messages: Messages = {
         'El correo electrónico o la contraseña no son correctos.',
       email_in_use: 'Ya existe una cuenta con este correo electrónico.',
       invalid_email: 'Escribe un correo electrónico válido.',
+      disposable_email:
+        'No se pueden usar direcciones de servicios de correo desechable. Escribe un correo electrónico habitual.',
+      invalid_email_domain:
+        'Escribe un dominio por línea, como example.com, y 1000 como máximo.',
       password_too_short: 'La contraseña necesita al menos 10 caracteres.',
       registration_closed: 'El registro está cerrado en esta instancia.',
       email_unconfirmed:
@@ -566,6 +570,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `El lado de una nota nueva en unidades del tablero, de ${min} a ${max} en pasos de ${step}, la cuadrícula del tablero. Se aplica a las notas nuevas la próxima vez que se abre un tablero; las notas que ya están mantienen su tamaño. Quien haya cambiado el tamaño de una nota obtiene ese tamaño para las notas nuevas en su dispositivo.`,
     },
+    disposableEmails: {
+      title: 'Correos electrónicos desechables',
+      description:
+        'Los buzones desechables no se pueden usar para cuentas nuevas.',
+      listed: (count: number) =>
+        plural('es', count, {
+          one: 'La lista de dominios desechables conocidos tiene # dominio y se actualiza a diario.',
+          other:
+            'La lista de dominios desechables conocidos tiene # dominios y se actualiza a diario.',
+        }),
+      blocked: 'Bloquear también estos dominios',
+      blockedHint:
+        'Un dominio por línea. También se bloquean sus subdominios. Las cuentas existentes conservan su dirección.',
+      allowed: 'Permitir estos dominios',
+      allowedHint:
+        'Un dominio por línea, para dominios que están en la lista por error. Tienen prioridad sobre la lista.',
+    },
     videos: {
       title: 'Vídeos',
       description: 'Vídeos de YouTube y Vimeo en los tableros.',
@@ -738,6 +759,8 @@ export const messages: Messages = {
         on ? 'activó los asistentes' : 'desactivó los asistentes',
       noteSize: (size) =>
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
+      blockedEmailDomains: 'cambió los dominios de correo bloqueados',
+      allowedEmailDomains: 'cambió los dominios de correo permitidos',
       videoUploadMb: (megabytes: string) =>
         `fijó el archivo de vídeo más grande en ${megabytes} MB`,
       changed: (key) => `cambió ${key}`,
@@ -1155,6 +1178,7 @@ export const messages: Messages = {
       parking: 'Aparcamiento',
       inbox: 'Buzón de notas',
       pad: 'Bloc de notas',
+      dotpool: 'Reserva de puntos',
       table: 'Tabla',
       mindmap: 'Mapa mental',
       room: 'Sala',
@@ -1308,6 +1332,10 @@ export const messages: Messages = {
       parking: (color) => `Aparcamiento (${color.toLowerCase()})`,
       inbox: (color) => `Buzón de notas (${color.toLowerCase()})`,
       pad: (color) => `Bloc de notas (${color.toLowerCase()})`,
+      dotPool: (colors, named) =>
+        `Reserva de puntos (${colors.toLowerCase()}), ${named ? 'con nombres' : 'anónima'}`,
+      dot: (color, name) =>
+        `Punto (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Sala (${color.toLowerCase()}) «${name}»`,
       todo: (color, progress) =>
         `Lista de tareas (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} hechas`}`,
@@ -1354,6 +1382,7 @@ export const messages: Messages = {
       rotate: 'Girar 90°',
       straighten: 'Enderezar',
       tearOff: 'Arrancar una nota',
+      takeDot: 'Tomar un punto',
       stack: 'Apilar',
       takeTop: 'Tomar la nota de arriba',
       spreadRow: 'Repartir en una fila',
@@ -1384,6 +1413,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Comentarios' : `Comentarios (${count})`,
       playTogether: 'Reproducir para todos',
+      dotPool: 'Ajustes de la reserva',
+      dotColours: 'Colores de los puntos',
+      dotColoursHint: 'Hasta seis.',
+      dotNames: 'Mostrar nombres en los puntos',
+      dotNamesOn: 'Cada punto muestra quién lo ha puesto.',
+      dotNamesOff: 'Nadie ve quién ha puesto cada punto.',
       textSize: 'Tamaño del texto',
       showDone: 'Mostrar hechas',
       hideDone: 'Ocultar hechas',

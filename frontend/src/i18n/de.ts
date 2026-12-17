@@ -143,6 +143,10 @@ export const messages: Messages = {
       invalid_credentials: 'Die E-Mail-Adresse oder das Passwort stimmt nicht.',
       email_in_use: 'Es gibt schon ein Konto mit dieser E-Mail-Adresse.',
       invalid_email: 'Gib eine gültige E-Mail-Adresse ein.',
+      disposable_email:
+        'Adressen von Wegwerf-E-Mail-Diensten können nicht verwendet werden. Gib eine reguläre E-Mail-Adresse ein.',
+      invalid_email_domain:
+        'Gib eine Domain pro Zeile ein, etwa example.com, und höchstens 1.000.',
       password_too_short: 'Das Passwort braucht mindestens 10 Zeichen.',
       registration_closed:
         'Auf dieser Instanz ist die Registrierung geschlossen.',
@@ -565,6 +569,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `Die Seitenlänge einer neuen Notiz in Board-Einheiten, von ${min} bis ${max} in Schritten von ${step}, dem Raster des Boards. Sie gilt für neue Notizen, sobald ein Board das nächste Mal geöffnet wird; Notizen auf einem Board behalten ihre Größe. Wer eine Notiz in der Größe verändert hat, bekommt stattdessen diese Größe für neue Notizen auf dem eigenen Gerät.`,
     },
+    disposableEmails: {
+      title: 'Wegwerf-E-Mail-Adressen',
+      description:
+        'Wegwerf-Postfächer können für neue Konten nicht verwendet werden.',
+      listed: (count: number) =>
+        plural('de', count, {
+          one: 'Die Liste bekannter Wegwerf-Domains umfasst # Domain und wird täglich aktualisiert.',
+          other:
+            'Die Liste bekannter Wegwerf-Domains umfasst # Domains und wird täglich aktualisiert.',
+        }),
+      blocked: 'Diese Domains zusätzlich sperren',
+      blockedHint:
+        'Eine Domain pro Zeile. Ihre Subdomains werden mitgesperrt. Bestehende Konten behalten ihre Adresse.',
+      allowed: 'Diese Domains erlauben',
+      allowedHint:
+        'Eine Domain pro Zeile, für Domains, die zu Unrecht auf der Liste stehen. Sie haben Vorrang vor der Liste.',
+    },
     videos: {
       title: 'Videos',
       description: 'Videos von YouTube und Vimeo auf Boards.',
@@ -735,6 +756,8 @@ export const messages: Messages = {
       assistants: (on) =>
         on ? 'hat Assistenten eingeschaltet' : 'hat Assistenten ausgeschaltet',
       noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
+      blockedEmailDomains: 'hat die gesperrten E-Mail-Domains geändert',
+      allowedEmailDomains: 'hat die erlaubten E-Mail-Domains geändert',
       videoUploadMb: (megabytes: string) =>
         `hat die größte Videodatei auf ${megabytes} MB gesetzt`,
       changed: (key) => `hat ${key} geändert`,
@@ -1152,6 +1175,7 @@ export const messages: Messages = {
       parking: 'Parkplatz',
       inbox: 'Notizen-Eingang',
       pad: 'Notizblock',
+      dotpool: 'Punkte-Pool',
       table: 'Tabelle',
       mindmap: 'Mindmap',
       room: 'Raum',
@@ -1304,6 +1328,10 @@ export const messages: Messages = {
       parking: (color) => `Parkplatz in ${color}`,
       inbox: (color) => `Notizen-Eingang in ${color}`,
       pad: (color) => `Notizblock in ${color}`,
+      dotPool: (colors, named) =>
+        `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
+      dot: (color, name) =>
+        `Punkt in ${color}${name === undefined ? '' : ` von ${name}`}`,
       room: (color, name) => `Raum in ${color} „${name}“`,
       todo: (color, progress) =>
         `To-do-Liste in ${color}${progress === '' ? '' : `, ${progress} erledigt`}`,
@@ -1354,6 +1382,7 @@ export const messages: Messages = {
       rotate: 'Um 90° drehen',
       straighten: 'Gerade ausrichten',
       tearOff: 'Haftnotiz abreißen',
+      takeDot: 'Punkt nehmen',
       stack: 'Stapeln',
       takeTop: 'Oberste Haftnotiz nehmen',
       spreadRow: 'In einer Reihe ausbreiten',
@@ -1384,6 +1413,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Kommentare' : `Kommentare (${count})`,
       playTogether: 'Für alle abspielen',
+      dotPool: 'Einstellungen des Punkte-Pools',
+      dotColours: 'Farben der Punkte',
+      dotColoursHint: 'Bis zu sechs.',
+      dotNames: 'Namen an den Punkten zeigen',
+      dotNamesOn: 'Jeder Punkt zeigt, wer ihn gesetzt hat.',
+      dotNamesOff: 'Niemand sieht, wer welchen Punkt gesetzt hat.',
       textSize: 'Textgröße',
       showDone: 'Erledigte zeigen',
       hideDone: 'Erledigte ausblenden',

@@ -722,6 +722,12 @@ export interface InstanceSettings {
   miroImport?: boolean
   /** Whether a Miro app is configured, so that people can connect Miro; never changed here. */
   miroConnect?: boolean
+  /** Disposable email domains an administrator added to the list; missing from a server before it. */
+  blockedEmailDomains?: string[]
+  /** Domains allowed although the list calls them disposable; missing from a server before it. */
+  allowedEmailDomains?: string[]
+  /** How many domains the list of disposable email domains holds; never changed here. */
+  listedEmailDomains?: number
 }
 
 export function fetchInstanceSettings(signal?: AbortSignal) {

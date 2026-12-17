@@ -76,6 +76,25 @@ export const ICON_COLORS: Record<ShapeColor, string> = Object.fromEntries(
   ]),
 ) as Record<ShapeColor, string>
 
+/** The colours of icons, in the order of the shape palette: the neutrals first, then around the circle. */
+export const ICON_FIELDS: readonly ShapeColor[] = [
+  'white',
+  'grey',
+  'ink',
+  'red',
+  'orange',
+  'yellow',
+  'brown',
+  'lime',
+  'green',
+  'teal',
+  'cyan',
+  'blue',
+  'purple',
+  'magenta',
+  'pink',
+]
+
 /** What the palette of shapes lies on: white, or nearly so behind glass. */
 const PALETTE_BACKGROUND = '#ffffff'
 /** The pale edge of the field without fill. */
@@ -417,6 +436,32 @@ export interface PadData extends Lockable {
 }
 
 /**
+ * A dot pool for dot voting: a tray with a pile of dots for each of its
+ * colours. A drag on a pile pulls out a new dot of that colour; the pool
+ * itself stays. With `named`, its dots carry the name of the person who
+ * pulled them; without, they are anonymous. See `dots.ts`.
+ */
+export interface DotPoolData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One to six distinct colours, one column each, in this order. */
+  colors: ShapeColor[]
+  named?: boolean
+}
+
+/** A voting dot: a small round dot in one colour, with the name of who placed it when its pool was named. */
+export interface DotData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  color: ShapeColor
+  name?: string
+}
+
+/**
  * A room: a named frame that marks an area of the board, which a group works in
  * during a breakout (#270). It lies below every other element; what lies in it,
  * by its middle, moves with it. Who is in which room is not part of it: the
@@ -628,6 +673,8 @@ export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
 export type InboxElement = Common & { type: 'inbox'; data: InboxData }
 export type PadElement = Common & { type: 'pad'; data: PadData }
+export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
+export type DotElement = Common & { type: 'dot'; data: DotData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
@@ -646,6 +693,8 @@ export type BoardElement =
   | TodoElement
   | InboxElement
   | PadElement
+  | DotPoolElement
+  | DotElement
   | TableElement
   | RoomElement
 export type ElementType = BoardElement['type']
@@ -840,9 +889,13 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'timer' ||
         type === 'topic' ||
         type === 'table' ||
-        type === 'room'
+        type === 'room' ||
+        type === 'dot'
       ? Object.keys(SHAPE_COLORS)
-      : type === 'image' || type === 'emoji' || type === 'video'
+      : type === 'image' ||
+          type === 'emoji' ||
+          type === 'video' ||
+          type === 'dotpool'
         ? []
         : Object.keys(INK_COLORS)
 }

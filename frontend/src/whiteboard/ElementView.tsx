@@ -1,5 +1,7 @@
 import {
+  mdiAccountOutline,
   mdiHelpBoxOutline,
+  mdiIncognito,
   mdiImageOutline,
   mdiParking,
   mdiPlus,
@@ -52,6 +54,9 @@ import {
   type ParkingElement,
   type RoomElement,
   type PadElement,
+  type DotElement,
+  type DotPoolElement,
+  paletteEdge,
   type TableElement,
   type ShapeColor,
   type TextBoxElement,
@@ -76,7 +81,9 @@ import {
   roomNameBox,
 } from './roomLayout'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
-import { overWhite, rgbOf } from './contrast'
+import { contrast, overWhite, rgbOf } from './contrast'
+import { pilesOf, poolStripHeight } from './dots'
+import { initials } from '@/lib/format'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
 import {
   COLUMN_WIDTH,
@@ -835,6 +842,22 @@ export const ElementView = memo(function ElementView({
           <PadBody element={element} />
         </g>
       )
+    case 'dotpool':
+      return (
+        <g data-element={elementId} data-type="dotpool">
+          <DotPoolBody element={element} />
+        </g>
+      )
+    case 'dot':
+      return (
+        <g
+          data-element={elementId}
+          data-type="dot"
+          data-named={element.data.name === undefined ? undefined : ''}
+        >
+          <DotBody element={element} />
+        </g>
+      )
     case 'inbox':
       return (
         <g data-element={elementId} data-type="inbox">
@@ -1427,6 +1450,172 @@ function PadBody({ element }: { element: PadElement }) {
       >
         <path d={mdiPlus} fill="rgb(17 24 39 / 0.2)" />
       </svg>
+    </>
+  )
+}
+
+/** The edge of a dot pool's tray and the lines in it. */
+const POOL_EDGE = 'rgb(17 24 39 / 0.18)'
+
+/**
+ * A dot pool: a light tray with a strip on top, which holds grip dots and a
+ * mark for named (a person) or anonymous (a mask), and below it a pile of
+ * three dots for each colour, the columns parted by faint lines.
+ */
+function DotPoolBody({ element }: { element: DotPoolElement }) {
+  const { x, y, w, h, colors } = element.data
+  const strip = poolStripHeight(element)
+  const r = Math.min(12, w / 8, h / 8)
+  const grip = Math.min(strip / 2, 3)
+  const mark = Math.min(strip - 4, 16)
+  const column = w / colors.length
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={r}
+        fill="rgb(17 24 39 / 0.12)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={r}
+        fill="#f8fafc"
+        stroke={POOL_EDGE}
+        strokeWidth={1}
+      />
+      <path
+        d={`M${x} ${y + strip} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + strip} Z`}
+        fill="rgb(17 24 39 / 0.06)"
+        data-pool-strip=""
+      />
+      <line
+        x1={x}
+        y1={y + strip}
+        x2={x + w}
+        y2={y + strip}
+        stroke={POOL_EDGE}
+        strokeWidth={1}
+      />
+      <g fill="rgb(17 24 39 / 0.28)">
+        {[-1, 0, 1].map((step) => (
+          <circle
+            key={step}
+            cx={x + w / 2 + step * grip * 3}
+            cy={y + strip / 2}
+            r={grip / 2}
+          />
+        ))}
+      </g>
+      {mark > 4 && (
+        <svg
+          data-pool-mark={element.data.named === true ? 'named' : 'anonymous'}
+          x={x + w - mark - Math.max(4, r / 2)}
+          y={y + strip / 2 - mark / 2}
+          width={mark}
+          height={mark}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path
+            d={element.data.named === true ? mdiAccountOutline : mdiIncognito}
+            fill="rgb(17 24 39 / 0.45)"
+          />
+        </svg>
+      )}
+      {colors.slice(1).map((color, index) => (
+        <line
+          key={color}
+          x1={x + column * (index + 1)}
+          y1={y + strip + 6}
+          x2={x + column * (index + 1)}
+          y2={y + h - 6}
+          stroke={POOL_EDGE}
+          strokeWidth={1}
+          strokeDasharray="3 4"
+        />
+      ))}
+      {pilesOf(element).map((pile) => (
+        <g key={pile.color} data-pool-pile={pile.color}>
+          {pile.dots.map((dot, index) => (
+            <g key={index}>
+              <circle
+                cx={dot.x}
+                cy={dot.y + Math.max(1, dot.r / 8)}
+                r={dot.r}
+                fill="rgb(17 24 39 / 0.15)"
+              />
+              <circle
+                cx={dot.x}
+                cy={dot.y}
+                r={dot.r}
+                fill={ICON_COLORS[pile.color]}
+                stroke={paletteEdge(pile.color)}
+                strokeWidth={1}
+              />
+            </g>
+          ))}
+        </g>
+      ))}
+    </>
+  )
+}
+
+/** Dark or white, whichever reads better on a dot of this colour. */
+function dotTextColor(fill: string): string {
+  const background = rgbOf(fill)
+  return contrast(rgbOf('#ffffff'), background) >
+    contrast(rgbOf(TEXT_COLOR), background)
+    ? '#ffffff'
+    : TEXT_COLOR
+}
+
+/** A voting dot: a round dot in its colour, with the initials of who placed it when it is named. */
+function DotBody({ element }: { element: DotElement }) {
+  const { x, y, w, h, color, name } = element.data
+  const r = Math.min(w, h) / 2
+  const cx = x + w / 2
+  const cy = y + h / 2
+  const fill = ICON_COLORS[color]
+  return (
+    <>
+      {name !== undefined && <title>{name}</title>}
+      <circle
+        className="note-shadow"
+        cx={cx}
+        cy={cy + Math.max(1, r / 8)}
+        r={r}
+        fill="rgb(17 24 39 / 0.18)"
+      />
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r - 0.5}
+        fill={fill}
+        stroke={paletteEdge(color)}
+        strokeWidth={1}
+      />
+      {name !== undefined && (
+        <text
+          x={cx}
+          y={cy}
+          textAnchor="middle"
+          dominantBaseline="central"
+          fontFamily={FONT_FAMILY}
+          fontSize={r * 0.8}
+          fontWeight={600}
+          fill={dotTextColor(fill)}
+          style={{ userSelect: 'none' }}
+        >
+          {initials(name)}
+        </text>
+      )}
     </>
   )
 }

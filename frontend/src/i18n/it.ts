@@ -142,6 +142,10 @@ export const messages: Messages = {
       invalid_credentials: 'L’indirizzo email o la password non sono corretti.',
       email_in_use: 'Esiste già un account con questo indirizzo email.',
       invalid_email: 'Inserisci un indirizzo email valido.',
+      disposable_email:
+        'Gli indirizzi dei servizi di email usa e getta non si possono usare. Inserisci un indirizzo email normale.',
+      invalid_email_domain:
+        'Inserisci un dominio per riga, come example.com, e al massimo 1.000.',
       password_too_short: 'La password deve avere almeno 10 caratteri.',
       registration_closed: 'Le registrazioni sono chiuse su questa istanza.',
       email_unconfirmed:
@@ -565,6 +569,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `Il lato di una nuova nota in unità della lavagna, da ${min} a ${max} a passi di ${step}, la griglia della lavagna. Vale per le nuove note alla prossima apertura di una lavagna; le note già presenti mantengono la loro dimensione. Chi ha ridimensionato una nota ottiene invece quella dimensione per le nuove note sul proprio dispositivo.`,
     },
+    disposableEmails: {
+      title: 'Indirizzi email usa e getta',
+      description:
+        'Le caselle usa e getta non si possono usare per i nuovi account.',
+      listed: (count: number) =>
+        plural('it', count, {
+          one: "L'elenco dei domini usa e getta noti contiene # dominio e viene aggiornato ogni giorno.",
+          other:
+            "L'elenco dei domini usa e getta noti contiene # domini e viene aggiornato ogni giorno.",
+        }),
+      blocked: 'Blocca anche questi domini',
+      blockedHint:
+        'Un dominio per riga. Vengono bloccati anche i sottodomini. Gli account esistenti mantengono il loro indirizzo.',
+      allowed: 'Consenti questi domini',
+      allowedHint:
+        "Un dominio per riga, per i domini finiti nell'elenco per errore. Hanno la precedenza sull'elenco.",
+    },
     videos: {
       title: 'Video',
       description: 'Video da YouTube e Vimeo sulle lavagne.',
@@ -736,6 +757,8 @@ export const messages: Messages = {
         on ? 'ha attivato gli assistenti' : 'ha disattivato gli assistenti',
       noteSize: (size) =>
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
+      blockedEmailDomains: 'ha modificato i domini email bloccati',
+      allowedEmailDomains: 'ha modificato i domini email consentiti',
       videoUploadMb: (megabytes: string) =>
         `ha impostato il file video più grande a ${megabytes} MB`,
       changed: (key) => `ha cambiato ${key}`,
@@ -1160,6 +1183,7 @@ export const messages: Messages = {
       parking: 'Parcheggio',
       inbox: 'Casella delle note',
       pad: 'Blocchetto di note',
+      dotpool: 'Riserva di bollini',
       table: 'Tabella',
       mindmap: 'Mappa mentale',
       room: 'Stanza',
@@ -1317,6 +1341,10 @@ export const messages: Messages = {
       parking: (color) => `Parcheggio (${color.toLowerCase()})`,
       inbox: (color) => `Casella delle note (${color.toLowerCase()})`,
       pad: (color) => `Blocchetto di note (${color.toLowerCase()})`,
+      dotPool: (colors, named) =>
+        `Riserva di bollini (${colors.toLowerCase()}), ${named ? 'con nomi' : 'anonima'}`,
+      dot: (color, name) =>
+        `Bollino (${color.toLowerCase()})${name === undefined ? '' : ` di ${name}`}`,
       room: (color, name) => `Stanza (${color.toLowerCase()}) «${name}»`,
       todo: (color, progress) =>
         `Lista di cose da fare (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} fatte`}`,
@@ -1366,6 +1394,7 @@ export const messages: Messages = {
       rotate: 'Ruota di 90°',
       straighten: 'Raddrizza',
       tearOff: 'Stacca una nota',
+      takeDot: 'Prendi un bollino',
       stack: 'Impila',
       takeTop: 'Prendi la nota in cima',
       spreadRow: 'Distribuisci in fila',
@@ -1395,6 +1424,12 @@ export const messages: Messages = {
       iconColour: 'Colore dell’icona',
       comments: (count) => (count === 0 ? 'Commenti' : `Commenti (${count})`),
       playTogether: 'Riproduci per tutti',
+      dotPool: 'Impostazioni della riserva',
+      dotColours: 'Colori dei bollini',
+      dotColoursHint: 'Fino a sei.',
+      dotNames: 'Mostra i nomi sui bollini',
+      dotNamesOn: 'Ogni bollino mostra chi l’ha messo.',
+      dotNamesOff: 'Nessuno vede chi ha messo quale bollino.',
       textSize: 'Dimensione del testo',
       showDone: 'Mostra fatte',
       hideDone: 'Nascondi fatte',

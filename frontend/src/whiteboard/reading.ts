@@ -4,6 +4,7 @@
  */
 
 import { currentMessages } from '@/i18n'
+import { formatList } from '@/lib/format'
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
@@ -175,6 +176,13 @@ function name(element: BoardElement, longest: number): string {
       )
     case 'pad':
       return words.pad(COLOR_NAMES[element.data.color])
+    case 'dotpool':
+      return words.dotPool(
+        formatList(element.data.colors.map((color) => COLOR_NAMES[color])),
+        element.data.named === true,
+      )
+    case 'dot':
+      return words.dot(COLOR_NAMES[element.data.color], element.data.name)
     case 'table':
       return tableName(element)
     case 'room':

@@ -8,31 +8,14 @@ import { useBoard } from './BoardContext'
 import {
   COLOR_NAMES,
   ICON_COLORS,
+  ICON_FIELDS,
   paletteEdge,
+  type DotElement,
   type IconElement,
   type ShapeColor,
   type TableElement,
   type TimerElement,
 } from './model'
-
-/** The colours of icons, in the order of the shape palette: the neutrals first, then around the circle. */
-const ICON_FIELDS: readonly ShapeColor[] = [
-  'white',
-  'grey',
-  'ink',
-  'red',
-  'orange',
-  'yellow',
-  'brown',
-  'lime',
-  'green',
-  'teal',
-  'cyan',
-  'blue',
-  'purple',
-  'magenta',
-  'pink',
-]
 
 /**
  * The fifteen colours of icons as fields to choose from, each in the colour an
@@ -99,10 +82,13 @@ export function IconPalette() {
   const icons = store
     .selected()
     .filter(
-      (element): element is IconElement | TimerElement | TableElement =>
+      (
+        element,
+      ): element is IconElement | TimerElement | TableElement | DotElement =>
         element.type === 'icon' ||
         element.type === 'timer' ||
-        element.type === 'table',
+        element.type === 'table' ||
+        element.type === 'dot',
     )
   const first = icons[0]?.data.color
   const shared =

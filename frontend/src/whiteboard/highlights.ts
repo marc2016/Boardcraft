@@ -124,6 +124,8 @@ const NAMES = {
   todo: 'todo',
   inbox: 'inbox',
   pad: 'pad',
+  dotpool: 'dotpool',
+  dot: 'dotpool',
   table: 'table',
   room: 'room',
 } as const satisfies Record<ElementType, string>

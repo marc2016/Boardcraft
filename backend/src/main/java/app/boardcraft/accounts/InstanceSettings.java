@@ -1,5 +1,7 @@
 package app.boardcraft.accounts;
 
+import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,6 +25,10 @@ public class InstanceSettings {
     private static final String MIRO_IMPORT = "miro_import";
 
     private static final String VIDEO_UPLOAD_MB = "video_upload_mb";
+
+    private static final String BLOCKED_EMAIL_DOMAINS = "blocked_email_domains";
+
+    private static final String ALLOWED_EMAIL_DOMAINS = "allowed_email_domains";
 
     /** The largest uploaded video, in megabytes, until an administrator changes it. */
     public static final int DEFAULT_VIDEO_UPLOAD_MB = 200;
@@ -105,6 +111,42 @@ public class InstanceSettings {
 
     public void setMiroImport(boolean on) {
         setFlag(MIRO_IMPORT, on);
+    }
+
+    /** Disposable email domains an administrator added to the bundled list. */
+    public List<String> blockedEmailDomains() {
+        return domains(BLOCKED_EMAIL_DOMAINS);
+    }
+
+    /** Sets the added domains; they must be {@linkplain DisposableEmailDomains#checkedDomains checked}. */
+    public void setBlockedEmailDomains(List<String> domains) {
+        setText(BLOCKED_EMAIL_DOMAINS, String.join("\n", domains));
+    }
+
+    /** Email domains an administrator allowed although the list calls them disposable. */
+    public List<String> allowedEmailDomains() {
+        return domains(ALLOWED_EMAIL_DOMAINS);
+    }
+
+    /** Sets the allowed domains; they must be {@linkplain DisposableEmailDomains#checkedDomains checked}. */
+    public void setAllowedEmailDomains(List<String> domains) {
+        setText(ALLOWED_EMAIL_DOMAINS, String.join("\n", domains));
+    }
+
+    private List<String> domains(String key) {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(key)
+            .query(String.class)
+            .optional()
+            .map((value) -> Arrays.stream(value.split("\n")).filter((line) -> !line.isBlank()).toList())
+            .orElse(List.of());
+    }
+
+    private void setText(String key, String value) {
+        this.jdbc.sql("""
+                INSERT INTO instance_settings (key, value) VALUES (?, ?)
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+                """).params(key, value).update();
     }
 
     /** A setting that is on unless it was switched off. */

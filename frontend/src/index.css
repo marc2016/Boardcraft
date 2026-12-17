@@ -755,3 +755,12 @@
     animation-name: highlight-notice-fade;
   }
 }
+
+/* For editors with the select tool, the piles of a dot pool give dots and its strip moves it. */
+[data-board-canvas][data-can-edit][data-tool='select'] [data-type='dotpool'] {
+  cursor: grab;
+
+  & [data-pool-strip] {
+    cursor: move;
+  }
+}
