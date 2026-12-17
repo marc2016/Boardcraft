@@ -1,4 +1,11 @@
-import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
 import {
   mdiAccountPlusOutline,
   mdiCheck,
@@ -39,6 +46,7 @@ import {
   type AccountPage,
   type AccountQuery,
   type AccountRow,
+  type InstanceSettings,
   type OwnedBoardsChoice,
   type ResetLink,
 } from '@/lib/api'
@@ -79,6 +87,7 @@ export default function AdminPage() {
       <h1 className="text-2xl font-semibold tracking-tight">{t.nav.admin}</h1>
       <AdminCockpitSection />
       <RegistrationSection />
+      <DisposableEmailsSection />
       <StickyNotesSection />
       <VideosSection />
       <BoardHistorySection />
@@ -238,6 +247,156 @@ function StickyNotesSection() {
             {t.common.save}
           </Button>
           {saved && value === stored && (
+            <span role="status" className="text-sm text-muted-foreground">
+              {t.common.saved}
+            </span>
+          )}
+        </div>
+      </form>
+    </SettingsSection>
+  )
+}
+
+/** The domains of a text field, one per line; blank lines left out. */
+function domainLines(text: string): string[] {
+  return text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+/** Disposable email domains that new addresses may not use, and the exceptions. */
+function DisposableEmailsSection() {
+  const t = useT()
+  const m = t.admin.disposableEmails
+  const { pending, error, setError, run } = useAction()
+  // Null for a server that does not block disposable addresses.
+  const [stored, setStored] = useState<{
+    blocked: string
+    allowed: string
+  } | null>(null)
+  const [listed, setListed] = useState<number | null>(null)
+  const [blocked, setBlocked] = useState('')
+  const [allowed, setAllowed] = useState('')
+  const [saved, setSaved] = useState(false)
+
+  const show = useCallback((settings: InstanceSettings) => {
+    if (
+      settings.blockedEmailDomains === undefined ||
+      settings.allowedEmailDomains === undefined
+    ) {
+      return
+    }
+    const next = {
+      blocked: settings.blockedEmailDomains.join('\n'),
+      allowed: settings.allowedEmailDomains.join('\n'),
+    }
+    setStored(next)
+    setBlocked(next.blocked)
+    setAllowed(next.allowed)
+    setListed(settings.listedEmailDomains ?? null)
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then(show)
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError, show])
+
+  if (stored === null) {
+    return null
+  }
+  const unchanged = blocked === stored.blocked && allowed === stored.allowed
+
+  function save(event: React.FormEvent) {
+    event.preventDefault()
+    void run(async () => {
+      const settings = await updateInstanceSettings({
+        blockedEmailDomains: domainLines(blocked),
+        allowedEmailDomains: domainLines(allowed),
+      })
+      show(settings)
+      setSaved(true)
+    })
+  }
+
+  const field =
+    'w-full rounded-md border border-input bg-field px-3 py-2 font-mono text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-ring disabled:cursor-not-allowed disabled:opacity-50'
+
+  return (
+    <SettingsSection title={m.title} description={m.description}>
+      <form className="grid gap-4" onSubmit={save}>
+        {error && <Alert variant="destructive">{error}</Alert>}
+        {listed !== null && (
+          <p className="text-sm text-muted-foreground">{m.listed(listed)}</p>
+        )}
+        <div className="grid gap-1">
+          <label
+            htmlFor="blocked-email-domains"
+            className="text-sm font-medium"
+          >
+            {m.blocked}
+          </label>
+          <p
+            id="blocked-email-domains-description"
+            className="text-sm text-muted-foreground"
+          >
+            {m.blockedHint}
+          </p>
+          <textarea
+            id="blocked-email-domains"
+            rows={4}
+            value={blocked}
+            disabled={pending}
+            spellCheck={false}
+            placeholder="example.com"
+            aria-describedby="blocked-email-domains-description"
+            className={field}
+            onChange={(event) => {
+              setBlocked(event.target.value)
+              setSaved(false)
+            }}
+          />
+        </div>
+        <div className="grid gap-1">
+          <label
+            htmlFor="allowed-email-domains"
+            className="text-sm font-medium"
+          >
+            {m.allowed}
+          </label>
+          <p
+            id="allowed-email-domains-description"
+            className="text-sm text-muted-foreground"
+          >
+            {m.allowedHint}
+          </p>
+          <textarea
+            id="allowed-email-domains"
+            rows={4}
+            value={allowed}
+            disabled={pending}
+            spellCheck={false}
+            placeholder="example.org"
+            aria-describedby="allowed-email-domains-description"
+            className={field}
+            onChange={(event) => {
+              setAllowed(event.target.value)
+              setSaved(false)
+            }}
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Button type="submit" disabled={pending || unchanged}>
+            {t.common.save}
+          </Button>
+          {saved && unchanged && (
             <span role="status" className="text-sm text-muted-foreground">
               {t.common.saved}
             </span>

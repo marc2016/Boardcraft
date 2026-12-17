@@ -8,6 +8,10 @@ is made is described in the [README](README.md#releasing).
 
 ### Administration
 
+- Addresses of disposable email services can no longer be used to register or be
+  set later. The list of these domains comes with Boardcraft and is refreshed daily;
+  administrators block more domains and allow wrongly listed ones under
+  _Administration → Disposable email addresses_. Existing accounts keep their address.
 - The administration page opens with a server cockpit: people online, open
   boards, live connections and registered accounts, a chart of the last hour and
   one card per server instance with its version, running time, memory and

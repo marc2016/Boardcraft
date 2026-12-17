@@ -142,6 +142,10 @@ export const messages: Messages = {
       invalid_credentials: 'L’indirizzo email o la password non sono corretti.',
       email_in_use: 'Esiste già un account con questo indirizzo email.',
       invalid_email: 'Inserisci un indirizzo email valido.',
+      disposable_email:
+        'Gli indirizzi dei servizi di email usa e getta non si possono usare. Inserisci un indirizzo email normale.',
+      invalid_email_domain:
+        'Inserisci un dominio per riga, come example.com, e al massimo 1.000.',
       password_too_short: 'La password deve avere almeno 10 caratteri.',
       registration_closed: 'Le registrazioni sono chiuse su questa istanza.',
       email_unconfirmed:
@@ -556,6 +560,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `Il lato di una nuova nota in unità della lavagna, da ${min} a ${max} a passi di ${step}, la griglia della lavagna. Vale per le nuove note alla prossima apertura di una lavagna; le note già presenti mantengono la loro dimensione. Chi ha ridimensionato una nota ottiene invece quella dimensione per le nuove note sul proprio dispositivo.`,
     },
+    disposableEmails: {
+      title: 'Indirizzi email usa e getta',
+      description:
+        'Le caselle usa e getta non si possono usare per i nuovi account.',
+      listed: (count: number) =>
+        plural('it', count, {
+          one: "L'elenco dei domini usa e getta noti contiene # dominio e viene aggiornato ogni giorno.",
+          other:
+            "L'elenco dei domini usa e getta noti contiene # domini e viene aggiornato ogni giorno.",
+        }),
+      blocked: 'Blocca anche questi domini',
+      blockedHint:
+        'Un dominio per riga. Vengono bloccati anche i sottodomini. Gli account esistenti mantengono il loro indirizzo.',
+      allowed: 'Consenti questi domini',
+      allowedHint:
+        "Un dominio per riga, per i domini finiti nell'elenco per errore. Hanno la precedenza sull'elenco.",
+    },
     videos: {
       title: 'Video',
       description: 'Video da YouTube e Vimeo sulle lavagne.',
@@ -727,6 +748,8 @@ export const messages: Messages = {
         on ? 'ha attivato gli assistenti' : 'ha disattivato gli assistenti',
       noteSize: (size) =>
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
+      blockedEmailDomains: 'ha modificato i domini email bloccati',
+      allowedEmailDomains: 'ha modificato i domini email consentiti',
       videoUploadMb: (megabytes: string) =>
         `ha impostato il file video più grande a ${megabytes} MB`,
       changed: (key) => `ha cambiato ${key}`,

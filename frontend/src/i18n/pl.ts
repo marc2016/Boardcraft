@@ -142,6 +142,10 @@ export const messages: Messages = {
       invalid_credentials: 'Adres e-mail lub hasło są nieprawidłowe.',
       email_in_use: 'Konto z tym adresem e-mail już istnieje.',
       invalid_email: 'Wpisz prawidłowy adres e-mail.',
+      disposable_email:
+        'Nie można używać adresów z jednorazowych skrzynek e-mail. Wpisz zwykły adres e-mail.',
+      invalid_email_domain:
+        'Wpisz jedną domenę w wierszu, np. example.com, najwyżej 1000.',
       password_too_short: 'Hasło musi mieć co najmniej 10 znaków.',
       registration_closed: 'Rejestracja na tej instancji jest zamknięta.',
       email_unconfirmed:
@@ -562,6 +566,25 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `Bok nowej karteczki w jednostkach tablicy, od ${min} do ${max} co ${step}, zgodnie z siatką tablicy. Dotyczy nowych karteczek od następnego otwarcia tablicy; karteczki już na tablicy zachowują swój rozmiar. Kto zmienił rozmiar karteczki, dostaje zamiast tego ten rozmiar dla nowych karteczek na swoim urządzeniu.`,
     },
+    disposableEmails: {
+      title: 'Jednorazowe adresy e-mail',
+      description:
+        'Jednorazowych skrzynek nie można używać do zakładania kont.',
+      listed: (count: number) =>
+        plural('pl', count, {
+          one: 'Lista znanych domen jednorazowych zawiera # domenę i jest codziennie aktualizowana.',
+          few: 'Lista znanych domen jednorazowych zawiera # domeny i jest codziennie aktualizowana.',
+          many: 'Lista znanych domen jednorazowych zawiera # domen i jest codziennie aktualizowana.',
+          other:
+            'Lista znanych domen jednorazowych zawiera # domeny i jest codziennie aktualizowana.',
+        }),
+      blocked: 'Blokuj też te domeny',
+      blockedHint:
+        'Jedna domena w wierszu. Ich subdomeny też są blokowane. Istniejące konta zachowują swój adres.',
+      allowed: 'Zezwalaj na te domeny',
+      allowedHint:
+        'Jedna domena w wierszu, dla domen, które niesłusznie są na liście. Mają pierwszeństwo przed listą.',
+    },
     videos: {
       title: 'Filmy',
       description: 'Filmy z YouTube i Vimeo na tablicach.',
@@ -737,6 +760,8 @@ export const messages: Messages = {
       assistants: (on) =>
         on ? 'włączył(a) asystentów' : 'wyłączył(a) asystentów',
       noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
+      blockedEmailDomains: 'zmienił(a) zablokowane domeny e-mail',
+      allowedEmailDomains: 'zmienił(a) dozwolone domeny e-mail',
       videoUploadMb: (megabytes: string) =>
         `ustawił(a) największy plik wideo na ${megabytes} MB`,
       changed: (key) => `zmienił(a): ${key}`,

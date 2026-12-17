@@ -142,6 +142,10 @@ export const messages: Messages = {
       invalid_credentials: 'Het e-mailadres of het wachtwoord klopt niet.',
       email_in_use: 'Er bestaat al een account met dit e-mailadres.',
       invalid_email: 'Vul een geldig e-mailadres in.',
+      disposable_email:
+        'Adressen van wegwerp-e-maildiensten kun je niet gebruiken. Vul een gewoon e-mailadres in.',
+      invalid_email_domain:
+        'Vul één domein per regel in, zoals example.com, en hoogstens 1000.',
       password_too_short: 'Het wachtwoord moet minstens 10 tekens hebben.',
       registration_closed: 'Registreren is gesloten op deze instantie.',
       email_unconfirmed:
@@ -549,6 +553,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `De zijde van een nieuw briefje in bordeenheden, van ${min} tot ${max} in stappen van ${step}, het raster van het bord. Het geldt voor nieuwe briefjes zodra een bord de volgende keer wordt geopend; briefjes die al op een bord staan, houden hun grootte. Wie een briefje van grootte heeft veranderd, krijgt die grootte voor nieuwe briefjes op het eigen apparaat.`,
     },
+    disposableEmails: {
+      title: 'Wegwerp-e-mailadressen',
+      description:
+        'Wegwerpmailboxen kun je niet gebruiken voor nieuwe accounts.',
+      listed: (count: number) =>
+        plural('nl', count, {
+          one: 'De lijst met bekende wegwerpdomeinen bevat # domein en wordt dagelijks bijgewerkt.',
+          other:
+            'De lijst met bekende wegwerpdomeinen bevat # domeinen en wordt dagelijks bijgewerkt.',
+        }),
+      blocked: 'Deze domeinen ook blokkeren',
+      blockedHint:
+        'Eén domein per regel. Hun subdomeinen worden ook geblokkeerd. Bestaande accounts houden hun adres.',
+      allowed: 'Deze domeinen toestaan',
+      allowedHint:
+        'Eén domein per regel, voor domeinen die ten onrechte op de lijst staan. Ze gaan voor de lijst.',
+    },
     videos: {
       title: 'Video’s',
       description: 'Video’s van YouTube en Vimeo op borden.',
@@ -720,6 +741,8 @@ export const messages: Messages = {
         on ? 'heeft assistenten aangezet' : 'heeft assistenten uitgezet',
       noteSize: (size) =>
         `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
+      blockedEmailDomains: 'heeft de geblokkeerde e-maildomeinen gewijzigd',
+      allowedEmailDomains: 'heeft de toegestane e-maildomeinen gewijzigd',
       videoUploadMb: (megabytes: string) =>
         `heeft het grootste videobestand op ${megabytes} MB gezet`,
       changed: (key) => `heeft ${key} gewijzigd`,

@@ -79,6 +79,10 @@ function describeAction(t: Messages, entry: AdminLogEntry): string {
               return log.noteSize(String(value))
             case 'videoUploadMb':
               return log.videoUploadMb(String(value))
+            case 'blockedEmailDomains':
+              return log.blockedEmailDomains
+            case 'allowedEmailDomains':
+              return log.allowedEmailDomains
             default:
               return log.changed(key)
           }

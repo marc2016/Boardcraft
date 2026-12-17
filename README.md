@@ -752,6 +752,14 @@ passes it on.
 An empty value counts as not set. If the settings are incomplete or cannot be used,
 the server does not start and names the setting.
 
+**Disposable email addresses.** Addresses of throwaway email services cannot be used to
+register, nor set later. The list of these domains comes with Boardcraft, from
+[disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains),
+and the server fetches a fresh copy once a day. Set `BOARDCRAFT_DISPOSABLE_EMAILS_SOURCE`
+to another address of such a list, or to an empty value to keep the list that came with
+the release. Administrators block further domains and allow wrongly listed ones under
+_Administration → Disposable email addresses_.
+
 **Behind a reverse proxy.** Boardcraft limits failed sign-ins per email address and
 per client address. It takes the client address from the `X-Forwarded-For` header,
 but only from proxies with a private address (`10.x`, `172.16`–`172.31`, `192.168.x`,

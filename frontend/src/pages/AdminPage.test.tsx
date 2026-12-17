@@ -479,6 +479,57 @@ describe('administration page', () => {
     })
   })
 
+  it('hides the disposable email domains for a server without them', async () => {
+    await renderAppAt('/admin')
+    await screen.findByRole('switch', { name: 'Open registration' })
+
+    expect(
+      screen.queryByRole('textbox', { name: 'Also block these domains' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('saves the blocked and allowed email domains, one per line', async () => {
+    server.on('GET', '/api/admin/settings', {
+      registrationOpen: true,
+      blockedEmailDomains: ['spam.example'],
+      allowedEmailDomains: [],
+      listedEmailDomains: 11752,
+    })
+    server.on('PUT', '/api/admin/settings', (call: Call) => ({
+      registrationOpen: true,
+      listedEmailDomains: 11752,
+      ...(call.body as object),
+    }))
+    await renderAppAt('/admin')
+    const blocked = await screen.findByRole('textbox', {
+      name: 'Also block these domains',
+    })
+    expect(blocked).toHaveValue('spam.example')
+    expect(
+      screen.getByText(/holds 11,752 domains and is updated daily/),
+    ).toBeInTheDocument()
+    const save = within(
+      screen.getByRole('region', { name: 'Disposable email addresses' }),
+    ).getByRole('button', { name: 'Save' })
+    expect(save).toBeDisabled()
+
+    await userEvent.type(blocked, '\n  junk.example  \n')
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Allow these domains' }),
+      'mailinator.com',
+    )
+    await userEvent.click(save)
+
+    await waitFor(() =>
+      expect(server.requests('PUT', '/api/admin/settings')[0].body).toEqual({
+        blockedEmailDomains: ['spam.example', 'junk.example'],
+        allowedEmailDomains: ['mailinator.com'],
+      }),
+    )
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(blocked).toHaveValue('spam.example\njunk.example')
+  })
+
   it('says so when a change could not be saved, and keeps the state', async () => {
     server.on('PUT', '/api/admin/settings', () => refusal(503, 'unreachable'))
     await renderAppAt('/admin')
