@@ -513,6 +513,15 @@ export const messages: Messages = {
       plural('fr', count, { one: '# note', other: '# notes' }),
   },
   admin: {
+    sections: {
+      label: 'Sections de l’administration',
+      overview: 'Vue d’ensemble',
+      accounts: 'Comptes',
+      settings: 'Paramètres',
+      features: 'Fonctionnalités',
+      log: 'Journal',
+      backToAccounts: 'Retour aux comptes',
+    },
     cockpit: {
       title: 'Serveur',
       description:

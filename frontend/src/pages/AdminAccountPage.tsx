@@ -66,13 +66,13 @@ export default function AdminAccountPage() {
   const account = details?.account
   const words = t.admin.account
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
+    <div className="flex w-full flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
       <Link
-        to="/admin"
+        to="/admin/accounts"
         className="flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground underline-offset-4 hover:underline focus-ring"
       >
         <Icon path={mdiArrowLeft} className="size-4" />
-        {t.nav.admin}
+        {t.admin.sections.backToAccounts}
       </Link>
       {error && <Alert variant="destructive">{error}</Alert>}
       {account && details && (

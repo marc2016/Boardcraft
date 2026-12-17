@@ -502,6 +502,15 @@ export const messages: Messages = {
       plural('nl', count, { one: '# beoordeling', other: '# beoordelingen' }),
   },
   admin: {
+    sections: {
+      label: 'Onderdelen van het beheer',
+      overview: 'Overzicht',
+      accounts: 'Accounts',
+      settings: 'Instellingen',
+      features: 'Functies',
+      log: 'Logboek',
+      backToAccounts: 'Terug naar de accounts',
+    },
     cockpit: {
       title: 'Server',
       description:

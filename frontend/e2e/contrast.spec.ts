@@ -366,7 +366,7 @@ for (const screen of screens) {
           page,
         }) => {
           await mockAdministration(page)
-          await page.goto('/admin')
+          await page.goto('/admin/accounts')
           await chooseAccountAction(page, 'Grace Hopper', 'Disable account')
           await expect(
             accountRow(page, 'Grace Hopper').getByText('Disabled'),
@@ -389,7 +389,7 @@ for (const screen of screens) {
           page,
         }) => {
           await mockAdministration(page)
-          await page.goto('/admin')
+          await page.goto('/admin/accounts')
           await look.prepare(page)
           await chooseAccountAction(page, 'Grace Hopper', 'Delete account…')
           await expect(

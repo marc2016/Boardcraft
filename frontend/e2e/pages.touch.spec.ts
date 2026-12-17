@@ -49,7 +49,7 @@ test.describe('administration', () => {
   test.use({ account: 'administrator' })
   test('fits the window', async ({ page }) => {
     await mockAdministration(page)
-    await page.goto('/admin')
+    await page.goto('/admin/accounts')
     await expect(accountRow(page, 'Grace Hopper')).toBeVisible()
     await page
       .getByRole('button', { name: 'More actions for Grace Hopper' })

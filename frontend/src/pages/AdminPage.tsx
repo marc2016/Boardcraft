@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
+import { useParams } from 'react-router'
 import {
   mdiAccountPlusOutline,
   mdiCheck,
@@ -60,33 +61,48 @@ import { AccountLink, Badge } from './adminParts'
 import { AddAccountDialog } from './AddAccountDialog'
 import { AdminCockpitSection } from './AdminCockpitSection'
 import { AdminLogSection } from './AdminLogSection'
+import { adminSectionOf } from './adminSections'
+import { AdminSectionNav } from './AdminSectionNav'
 import { EditAccountDialog } from './EditAccountDialog'
 import NotFoundPage from './NotFoundPage'
 import { SettingsSection } from './settings/SettingsSection'
 import { useT } from '@/i18n/LanguageContext'
 import { miroImportShown } from '@/boards/miroImport'
 
-/** For administrators. Everybody else sees the same page as for an unknown address. */
+/**
+ * For administrators: one section at a time, chosen by the address. Everybody
+ * else, and an unknown section, sees the same page as for an unknown address.
+ */
 export default function AdminPage() {
   const account = useAccount()
   const t = useT()
+  const section = adminSectionOf(useParams().section)
 
-  if (!account.admin) {
+  if (!account.admin || section === null) {
     return <NotFoundPage />
   }
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
+    <div className="flex w-full flex-col gap-6 px-1 py-4 md:px-6 md:py-8">
       <h1 className="text-2xl font-semibold tracking-tight">{t.nav.admin}</h1>
-      <AdminCockpitSection />
-      <RegistrationSection />
-      <StickyNotesSection />
-      <VideosSection />
-      <BoardHistorySection />
-      <AssistantsSwitchSection />
-      <GuestLinksSwitchSection />
-      {miroImportShown() && <MiroImportSwitchSection />}
-      <AccountsSection />
-      <AdminLogSection />
+      <AdminSectionNav current={section} />
+      {section === 'overview' && <AdminCockpitSection />}
+      {section === 'accounts' && <AccountsSection />}
+      {section === 'settings' && (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <RegistrationSection />
+          <StickyNotesSection />
+          <VideosSection />
+          <BoardHistorySection />
+        </div>
+      )}
+      {section === 'features' && (
+        <div className="grid items-start gap-6 xl:grid-cols-2">
+          <AssistantsSwitchSection />
+          <GuestLinksSwitchSection />
+          {miroImportShown() && <MiroImportSwitchSection />}
+        </div>
+      )}
+      {section === 'log' && <AdminLogSection />}
     </div>
   )
 }

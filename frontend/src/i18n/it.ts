@@ -509,6 +509,15 @@ export const messages: Messages = {
     ratings: (count) => plural('it', count, { one: '# voto', other: '# voti' }),
   },
   admin: {
+    sections: {
+      label: 'Sezioni dell’amministrazione',
+      overview: 'Panoramica',
+      accounts: 'Account',
+      settings: 'Impostazioni',
+      features: 'Funzionalità',
+      log: 'Registro',
+      backToAccounts: 'Torna agli account',
+    },
     cockpit: {
       title: 'Server',
       description:

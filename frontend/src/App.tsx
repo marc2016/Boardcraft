@@ -82,6 +82,7 @@ export default function App() {
                 <Route path="/connect/:requestId" element={<ConnectPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/admin" element={<AdminPage />} />
+                <Route path="/admin/:section" element={<AdminPage />} />
                 <Route
                   path="/admin/accounts/:accountId"
                   element={<AdminAccountPage />}
