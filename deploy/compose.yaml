@@ -64,6 +64,8 @@ services:
       BOARDCRAFT_SMTP_PASSWORD: ${BOARDCRAFT_SMTP_PASSWORD:-}
       BOARDCRAFT_SMTP_SECURITY: ${BOARDCRAFT_SMTP_SECURITY:-}
       BOARDCRAFT_MAIL_FROM: ${BOARDCRAFT_MAIL_FROM:-}
+      # Where the list of disposable email domains is fetched daily; empty switches that off.
+      BOARDCRAFT_DISPOSABLE_EMAILS_SOURCE: ${BOARDCRAFT_DISPOSABLE_EMAILS_SOURCE-https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf}
       # Uploaded images and videos: in ./files next to this file unless BOARDCRAFT_FILES_DIR is
       # set to an empty value in .env, for example to use an S3 store instead.
       BOARDCRAFT_FILES_DIR: ${BOARDCRAFT_FILES_DIR-/var/lib/boardcraft/files}

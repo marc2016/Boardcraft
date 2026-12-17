@@ -30,6 +30,7 @@ import app.boardcraft.accounts.AccountSignIns;
 import app.boardcraft.accounts.AccountService.ResetLink;
 import app.boardcraft.accounts.AdminLog;
 import app.boardcraft.accounts.AdminLog.Action;
+import app.boardcraft.accounts.DisposableEmailDomains;
 import app.boardcraft.accounts.InstanceSettings;
 import app.boardcraft.boards.AccountRemoval;
 import app.boardcraft.boards.AccountRemoval.OwnedBoards;
@@ -76,7 +77,8 @@ class AdminController {
     /** The settings of the instance; a field left out of a change stays as it is. */
     record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
             Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks,
-            Integer videoUploadMb) {
+            Integer videoUploadMb, List<String> blockedEmailDomains, List<String> allowedEmailDomains,
+            Integer listedEmailDomains) {
     }
 
     /** The figures across the reachable instances, and the registered accounts for comparison. */
@@ -116,9 +118,13 @@ class AdminController {
 
     private final MiroAuthorization miro;
 
+    private final DisposableEmailDomains disposableEmails;
+
     AdminController(GuestLinks guestLinks, AccountSearch search, AccountSignIns signIns, Passkeys passkeys, AccountRepository accounts, AccountService accountService,
             InstanceSettings instanceSettings, AccountRemoval removal, AdminLog log, AccountSessions sessions,
-            BoardHistory history, MiroAuthorization miro, ServerInstances instances, Clock clock) {
+            BoardHistory history, MiroAuthorization miro, ServerInstances instances,
+            DisposableEmailDomains disposableEmails, Clock clock) {
+        this.disposableEmails = disposableEmails;
         this.instances = instances;
         this.clock = clock;
         this.miro = miro;
@@ -307,7 +313,9 @@ class AdminController {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
                 this.instanceSettings.videosEnabled(), this.history.onForInstance(),
                 this.instanceSettings.mcpEnabled(), this.instanceSettings.miroImport(), this.miro.configured(),
-                this.guestLinks.available(), this.instanceSettings.videoUploadMb());
+                this.guestLinks.available(), this.instanceSettings.videoUploadMb(),
+                this.instanceSettings.blockedEmailDomains(), this.instanceSettings.allowedEmailDomains(),
+                this.disposableEmails.listedCount());
     }
 
     @PutMapping("/settings")
@@ -322,6 +330,8 @@ class AdminController {
             throw ApiException.badRequest("invalid_video_limit",
                     "The largest video file must be from 0 to %d MB.".formatted(InstanceSettings.MAX_VIDEO_UPLOAD_MB));
         }
+        List<String> blockedDomains = checkedDomains(settings.blockedEmailDomains());
+        List<String> allowedDomains = checkedDomains(settings.allowedEmailDomains());
         Map<String, Object> changed = new LinkedHashMap<>();
         if (settings.registrationOpen() != null
                 && settings.registrationOpen() != this.instanceSettings.registrationOpen()) {
@@ -356,10 +366,29 @@ class AdminController {
             this.instanceSettings.setVideoUploadMb(settings.videoUploadMb());
             changed.put("videoUploadMb", settings.videoUploadMb());
         }
+        if (blockedDomains != null && !blockedDomains.equals(this.instanceSettings.blockedEmailDomains())) {
+            this.instanceSettings.setBlockedEmailDomains(blockedDomains);
+            changed.put("blockedEmailDomains", blockedDomains);
+        }
+        if (allowedDomains != null && !allowedDomains.equals(this.instanceSettings.allowedEmailDomains())) {
+            this.instanceSettings.setAllowedEmailDomains(allowedDomains);
+            changed.put("allowedEmailDomains", allowedDomains);
+        }
         if (!changed.isEmpty()) {
             this.log.record(principal.id(), Action.SETTINGS, null, changed);
         }
         return settings();
+    }
+
+    /** The domains of a change, checked, or null when the change leaves them out. */
+    private static List<String> checkedDomains(List<String> entries) {
+        if (entries == null) {
+            return null;
+        }
+        return DisposableEmailDomains.checkedDomains(entries)
+            .orElseThrow(() -> ApiException.badRequest("invalid_email_domain",
+                    "Enter one domain per line, such as example.com, and at most %d."
+                        .formatted(DisposableEmailDomains.MAX_OWN_DOMAINS)));
     }
 
     private AccountRow row(Account account) {

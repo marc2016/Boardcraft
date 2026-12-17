@@ -142,6 +142,10 @@ export const messages: Messages = {
       invalid_credentials: 'L’adresse e-mail ou le mot de passe est incorrect.',
       email_in_use: 'Un compte existe déjà avec cette adresse e-mail.',
       invalid_email: 'Saisis une adresse e-mail valide.',
+      disposable_email:
+        "Les adresses de services d'e-mail jetables ne sont pas acceptées. Saisis une adresse e-mail habituelle.",
+      invalid_email_domain:
+        'Saisis un domaine par ligne, comme example.com, et 1 000 au plus.',
       password_too_short:
         'Le mot de passe doit comporter au moins 10 caractères.',
       registration_closed: 'Les inscriptions sont fermées sur cette instance.',
@@ -557,6 +561,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `Le côté d’une nouvelle note en unités du tableau, de ${min} à ${max} par pas de ${step}, la grille du tableau. Elle s’applique aux nouvelles notes à la prochaine ouverture d’un tableau ; les notes déjà présentes gardent leur taille. Une personne qui a redimensionné une note obtient plutôt cette taille pour les nouvelles notes sur son appareil.`,
     },
+    disposableEmails: {
+      title: 'Adresses e-mail jetables',
+      description:
+        'Les boîtes mail jetables ne peuvent pas servir à créer un compte.',
+      listed: (count: number) =>
+        plural('fr', count, {
+          one: 'La liste des domaines jetables connus compte # domaine et est mise à jour chaque jour.',
+          other:
+            'La liste des domaines jetables connus compte # domaines et est mise à jour chaque jour.',
+        }),
+      blocked: 'Bloquer aussi ces domaines',
+      blockedHint:
+        'Un domaine par ligne. Leurs sous-domaines sont aussi bloqués. Les comptes existants gardent leur adresse.',
+      allowed: 'Autoriser ces domaines',
+      allowedHint:
+        "Un domaine par ligne, pour les domaines qui figurent à tort sur la liste. Ils l'emportent sur la liste.",
+    },
     videos: {
       title: 'Vidéos',
       description: 'Des vidéos de YouTube et Vimeo sur les tableaux.',
@@ -727,6 +748,8 @@ export const messages: Messages = {
         on ? 'a activé les assistants' : 'a désactivé les assistants',
       noteSize: (size) =>
         `a fixé la taille des nouvelles notes adhésives à ${size}`,
+      blockedEmailDomains: 'a modifié les domaines e-mail bloqués',
+      allowedEmailDomains: 'a modifié les domaines e-mail autorisés',
       videoUploadMb: (megabytes: string) =>
         `a fixé le plus grand fichier vidéo à ${megabytes} Mo`,
       changed: (key) => `a modifié ${key}`,

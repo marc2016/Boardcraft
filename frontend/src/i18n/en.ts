@@ -141,6 +141,10 @@ export const en = {
       invalid_credentials: 'The email address or the password is wrong.',
       email_in_use: 'An account with this email address already exists.',
       invalid_email: 'Enter a valid email address.',
+      disposable_email:
+        'Addresses of disposable email services cannot be used. Enter a regular email address.',
+      invalid_email_domain:
+        'Enter one domain per line, such as example.com, and at most 1,000.',
       password_too_short: 'The password needs at least 10 characters.',
       registration_closed: 'Registration is closed on this instance.',
       email_unconfirmed:
@@ -548,6 +552,22 @@ export const en = {
       hint: (min: number, max: number, step: number) =>
         `The side of a new note in board units, from ${min} to ${max} in steps of ${step}, the grid of the board. It applies to new notes the next time a board is opened; notes already on a board keep their size. A person who resized a note gets that size for new notes on their device instead.`,
     },
+    disposableEmails: {
+      title: 'Disposable email addresses',
+      description: 'Throwaway mailboxes cannot be used for new accounts.',
+      listed: (count: number) =>
+        plural('en', count, {
+          one: 'The list of known disposable domains holds # domain and is updated daily.',
+          other:
+            'The list of known disposable domains holds # domains and is updated daily.',
+        }),
+      blocked: 'Also block these domains',
+      blockedHint:
+        'One domain per line. Their subdomains are blocked too. Existing accounts keep their address.',
+      allowed: 'Allow these domains',
+      allowedHint:
+        'One domain per line, for domains that are wrongly on the list. They win over the list.',
+    },
     videos: {
       title: 'Videos',
       description: 'Videos from YouTube and Vimeo on boards.',
@@ -715,6 +735,8 @@ export const en = {
       assistants: (on: boolean): string =>
         on ? 'switched assistants on' : 'switched assistants off',
       noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
+      blockedEmailDomains: 'changed the blocked email domains',
+      allowedEmailDomains: 'changed the allowed email domains',
       videoUploadMb: (megabytes: string) =>
         `set the largest video file to ${megabytes} MB`,
       changed: (key: string) => `changed ${key}`,

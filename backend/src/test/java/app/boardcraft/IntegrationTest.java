@@ -22,7 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 // Uploaded files go to a folder of their own for each run; see ImageTests for the S3 store.
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "boardcraft.files-dir=${java.io.tmpdir}/boardcraft-test-files-${random.uuid}")
+        properties = { "boardcraft.files-dir=${java.io.tmpdir}/boardcraft-test-files-${random.uuid}",
+                // Tests use the bundled list of disposable email domains, never a fresh copy from the network.
+                "boardcraft.disposable-emails.source=" })
 @Import(TestcontainersConfiguration.class)
 abstract class IntegrationTest {
 

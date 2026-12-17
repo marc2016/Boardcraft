@@ -144,6 +144,10 @@ export const messages: Messages = {
         'El correo electrónico o la contraseña no son correctos.',
       email_in_use: 'Ya existe una cuenta con este correo electrónico.',
       invalid_email: 'Escribe un correo electrónico válido.',
+      disposable_email:
+        'No se pueden usar direcciones de servicios de correo desechable. Escribe un correo electrónico habitual.',
+      invalid_email_domain:
+        'Escribe un dominio por línea, como example.com, y 1000 como máximo.',
       password_too_short: 'La contraseña necesita al menos 10 caracteres.',
       registration_closed: 'El registro está cerrado en esta instancia.',
       email_unconfirmed:
@@ -557,6 +561,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `El lado de una nota nueva en unidades del tablero, de ${min} a ${max} en pasos de ${step}, la cuadrícula del tablero. Se aplica a las notas nuevas la próxima vez que se abre un tablero; las notas que ya están mantienen su tamaño. Quien haya cambiado el tamaño de una nota obtiene ese tamaño para las notas nuevas en su dispositivo.`,
     },
+    disposableEmails: {
+      title: 'Correos electrónicos desechables',
+      description:
+        'Los buzones desechables no se pueden usar para cuentas nuevas.',
+      listed: (count: number) =>
+        plural('es', count, {
+          one: 'La lista de dominios desechables conocidos tiene # dominio y se actualiza a diario.',
+          other:
+            'La lista de dominios desechables conocidos tiene # dominios y se actualiza a diario.',
+        }),
+      blocked: 'Bloquear también estos dominios',
+      blockedHint:
+        'Un dominio por línea. También se bloquean sus subdominios. Las cuentas existentes conservan su dirección.',
+      allowed: 'Permitir estos dominios',
+      allowedHint:
+        'Un dominio por línea, para dominios que están en la lista por error. Tienen prioridad sobre la lista.',
+    },
     videos: {
       title: 'Vídeos',
       description: 'Vídeos de YouTube y Vimeo en los tableros.',
@@ -729,6 +750,8 @@ export const messages: Messages = {
         on ? 'activó los asistentes' : 'desactivó los asistentes',
       noteSize: (size) =>
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
+      blockedEmailDomains: 'cambió los dominios de correo bloqueados',
+      allowedEmailDomains: 'cambió los dominios de correo permitidos',
       videoUploadMb: (megabytes: string) =>
         `fijó el archivo de vídeo más grande en ${megabytes} MB`,
       changed: (key) => `cambió ${key}`,

@@ -143,6 +143,10 @@ export const messages: Messages = {
         'O endereço de e-mail ou a palavra-passe estão errados.',
       email_in_use: 'Já existe uma conta com este endereço de e-mail.',
       invalid_email: 'Escreve um endereço de e-mail válido.',
+      disposable_email:
+        'Não podes usar endereços de serviços de e-mail descartável. Escreve um endereço de e-mail normal.',
+      invalid_email_domain:
+        'Escreve um domínio por linha, como example.com, e no máximo 1000.',
       password_too_short:
         'A palavra-passe precisa de pelo menos 10 caracteres.',
       registration_closed: 'O registo está fechado nesta instância.',
@@ -552,6 +556,23 @@ export const messages: Messages = {
       hint: (min, max, step) =>
         `O lado de uma nota nova em unidades do quadro, de ${min} a ${max} em passos de ${step}, a grelha do quadro. Aplica-se às notas novas na próxima vez que um quadro é aberto; as notas que já lá estão mantêm o tamanho. Quem redimensionou uma nota recebe antes esse tamanho para as notas novas no seu dispositivo.`,
     },
+    disposableEmails: {
+      title: 'Endereços de e-mail descartáveis',
+      description:
+        'Caixas de correio descartáveis não podem ser usadas em contas novas.',
+      listed: (count: number) =>
+        plural('pt', count, {
+          one: 'A lista de domínios descartáveis conhecidos tem # domínio e é atualizada diariamente.',
+          other:
+            'A lista de domínios descartáveis conhecidos tem # domínios e é atualizada diariamente.',
+        }),
+      blocked: 'Bloquear também estes domínios',
+      blockedHint:
+        'Um domínio por linha. Os subdomínios também são bloqueados. As contas existentes mantêm o endereço.',
+      allowed: 'Permitir estes domínios',
+      allowedHint:
+        'Um domínio por linha, para domínios que estão na lista por engano. Têm prioridade sobre a lista.',
+    },
     videos: {
       title: 'Vídeos',
       description: 'Vídeos do YouTube e do Vimeo nos quadros.',
@@ -722,6 +743,8 @@ export const messages: Messages = {
         on ? 'ligou os assistentes' : 'desligou os assistentes',
       noteSize: (size) =>
         `definiu o tamanho das notas adesivas novas para ${size}`,
+      blockedEmailDomains: 'alterou os domínios de e-mail bloqueados',
+      allowedEmailDomains: 'alterou os domínios de e-mail permitidos',
       videoUploadMb: (megabytes: string) =>
         `definiu o maior ficheiro de vídeo como ${megabytes} MB`,
       changed: (key) => `alterou ${key}`,
