@@ -1,4 +1,11 @@
-import { centreOf, drag, element, openBoard, withoutSnapping } from './board'
+import {
+  boxOf,
+  centreOf,
+  drag,
+  element,
+  openBoard,
+  withoutSnapping,
+} from './board'
 import { note, type BoardServer, type StoredElement } from './boardServer'
 import { ada, expect, test } from './fixtures'
 
@@ -39,7 +46,7 @@ test('dots are pulled out of a pool onto notes, anonymously or with names', asyn
   )
   await openBoard(page)
 
-  const box = (await element(page, 'p').boundingBox())!
+  const box = await boxOf(element(page, 'p'))
   const column = box.width / 3
   const pile = (index: number) => ({
     x: box.x + column * (index + 0.5),
@@ -62,7 +69,12 @@ test('dots are pulled out of a pool onto notes, anonymously or with names', asyn
   await expect.poll(() => dots(boardServer).length).toBe(3)
 
   // Named: each new dot carries the name and shows the initials.
-  await page.mouse.click(box.x + box.width / 2, box.y + 8)
+  // A click on a pile selects the pool without taking a dot.
+  await page.mouse.click(10, 300)
+  await page.mouse.click(pile(0).x, pile(0).y)
+  await expect(
+    page.getByRole('button', { name: 'Dot pool settings' }),
+  ).toBeVisible()
   await page.getByRole('button', { name: 'Dot pool settings' }).click()
   await page.getByRole('switch', { name: 'Show names on dots' }).click()
   await expect
@@ -97,7 +109,7 @@ test('the settings of a pool in German', async ({ page, boardServer }) => {
   )
   boardServer.has(BOARD, pool('p', { x: -88, y: 40 }))
   await openBoard(page)
-  const box = (await element(page, 'p').boundingBox())!
+  const box = await boxOf(element(page, 'p'))
   await page.mouse.click(box.x + box.width / 2, box.y + 8)
   await page
     .getByRole('button', { name: 'Einstellungen des Punkte-Pools' })
