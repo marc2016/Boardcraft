@@ -68,6 +68,8 @@ test.describe('layout of the board screen', () => {
   test('the canvas fills the window and the islands float in its corners', async ({
     page,
   }) => {
+    // Wide enough for the island with undo and zoom to share the bottom with the toolbar.
+    await page.setViewportSize({ width: 1480, height: 900 })
     await openBoard(page)
     const { width, height } = page.viewportSize()!
 
@@ -1970,11 +1972,11 @@ test.describe('board screen on a window of medium width', () => {
   test('the island with undo and zoom shares the bottom only where the toolbar leaves room', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1432, height: 800 })
+    await page.setViewportSize({ width: 1476, height: 800 })
     await openBoard(page)
     await expect(history(page)).toHaveAttribute('data-place', 'bottom')
     await expectApart(page, 4)
-    await page.setViewportSize({ width: 1431, height: 800 })
+    await page.setViewportSize({ width: 1475, height: 800 })
     await expect(history(page)).toHaveAttribute('data-place', 'top')
     await expectApart(page, 4)
   })
