@@ -12,6 +12,9 @@ is made is described in the [README](README.md#releasing).
   boards, live connections and registered accounts, a chart of the last hour and
   one card per server instance with its version, running time, memory and
   database connections. It refreshes every 5 seconds and shows counts only.
+- The administration is split into sections with their own addresses: Overview
+  (the cockpit), Accounts, Settings, Features and Log, reached through tabs under the
+  heading. It now uses the whole width of the window.
 
 ### Running it
 
