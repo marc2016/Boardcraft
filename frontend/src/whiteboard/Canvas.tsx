@@ -35,6 +35,14 @@ import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
 import {
+  columnColorAt,
+  HIDE_POINTER_AFTER,
+  isAnonymousPool,
+  onPoolStrip,
+  placePool,
+  pulledDot,
+} from './dots'
+import {
   addColumn,
   addRow,
   canAddColumn,
@@ -126,6 +134,8 @@ import {
   TEXT_COLOR,
   type BoardElement,
   type PadElement,
+  type DotPoolElement,
+  type ShapeColor,
   type TableElement,
   type AttachableElement,
   type BoxElement,
@@ -240,6 +250,8 @@ type Gesture =
       collapse: readonly string[] | null
       /** Pressed on the sheet of a pad: a drag tears off a new note and moves that, not the pad. */
       tear?: PadElement
+      /** Pressed on a pile of a dot pool: a drag pulls out a new dot of that colour and moves that, not the pool. */
+      pull?: { pool: DotPoolElement; color: ShapeColor }
       /** What the moved rooms carry, as it was when the drag began: it moves with them. */
       carried?: BoardElement[]
     }
@@ -1134,6 +1146,17 @@ export function Canvas() {
     setGhost(null)
   }
 
+  /** Whether the pointer is hidden for an anonymous pull until it is let go. */
+  const pullHidesPointer = useRef(false)
+
+  /** After an anonymous pull, the others see the pointer again a moment later. */
+  function showPointerSoon() {
+    if (pullHidesPointer.current) {
+      pullHidesPointer.current = false
+      sync?.hidePointer(Date.now() + HIDE_POINTER_AFTER)
+    }
+  }
+
   // When the view moves under a resting pointer, the pointer is somewhere else on the board.
   // The others see it there at once, instead of with a jump at the next move.
   const pointerStays = useCallback(
@@ -1550,6 +1573,33 @@ export function Canvas() {
         tear: hit,
       }
     }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'dotpool' &&
+      rotationOf(hit) === 0 &&
+      !onPoolStrip(hit, point)
+    ) {
+      // A pile of a dot pool, locked or not: a click selects the pool, a drag pulls out a dot.
+      if (!store.selection.includes(hit.id)) {
+        store.select(pickFor(store, hit.id, false))
+      }
+      if (isAnonymousPool(hit)) {
+        // Nobody sees who goes for which dot.
+        sync?.hidePointer(Number.POSITIVE_INFINITY)
+        pullHidesPointer.current = true
+      }
+      return {
+        kind: 'move',
+        startScreen: screen,
+        start: point,
+        originals: null,
+        startBox: null,
+        targets: [],
+        collapse: store.selection.length > 1 ? [hit.id] : null,
+        pull: { pool: hit, color: columnColorAt(hit, point) },
+      }
+    }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
       store.select(pickFor(store, hit.id, false))
@@ -1731,6 +1781,7 @@ export function Canvas() {
           break
         case 'note':
         case 'pad':
+        case 'dotpool':
         case 'table':
         case 'text':
         case 'icon':
@@ -1804,6 +1855,10 @@ export function Canvas() {
     const screen = at(event)
     const point = store.toBoard(screen)
     showStylusHover(event, point)
+    if (gesture.current === null) {
+      // A pull that ended another way than by letting go.
+      showPointerSoon()
+    }
     // The others see one pointer: with two fingers on the screen it follows the
     // first one, instead of jumping between both.
     if (event.isPrimary) {
@@ -1881,6 +1936,19 @@ export function Canvas() {
             store.set(note)
             store.select([note.id])
             current.originals = [note]
+          } else if (current.pull !== undefined) {
+            // Pulled out of the pool: the new dot is what moves, in the same step as its making.
+            store.begin()
+            const dot = pulledDot(
+              current.pull.pool,
+              current.pull.color,
+              current.start,
+              store.me?.name,
+              store.top(),
+            )
+            store.set(dot)
+            store.select([dot.id])
+            current.originals = [dot]
           } else {
             // The ink of a moved note goes with the note, not on its own.
             // Locked elements of the selection stay where they are.
@@ -2213,6 +2281,7 @@ export function Canvas() {
     setMarquee(null)
     setLifted(NONE)
     setBinShown(false)
+    showPointerSoon()
     setOverBin(false)
     setCellDrop(null)
     setGuides([])
@@ -2378,6 +2447,8 @@ export function Canvas() {
             placeInbox(store, point, snap)
           } else if (store.tool === 'pad') {
             placePad(store, point, snap)
+          } else if (store.tool === 'dotpool') {
+            placePool(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
           } else if (store.tool === 'todo') {

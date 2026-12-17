@@ -384,6 +384,14 @@ class WhiteboardTests extends IntegrationTest {
         assertThat(adasSecondTab.next("cursor")).isNotNull();
         assertThat(gracesTab.receives("cursor", A_MOMENT)).isFalse();
 
+        // A hidden pointer, while somebody takes an anonymous voting dot, is passed on without a place.
+        gracesTab.send("cursor", Map.of("hidden", true));
+        String hidden = adasTab.next("cursor");
+        assertThat(JsonPath.<String>read(hidden, "$.id")).isEqualTo(gracesId);
+        assertThat(JsonPath.<Boolean>read(hidden, "$.hidden")).isTrue();
+        assertThat(hidden).doesNotContain("\"x\"");
+        assertThat(adasSecondTab.next("cursor")).isNotNull();
+
         String selected = UUID.randomUUID().toString();
         gracesTab.send("selection", Map.of("ids", List.of(selected)));
         String selection = adasTab.next("selection");

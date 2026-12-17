@@ -10,6 +10,10 @@ import type {
   NoteData,
   NoteElement,
   PadData,
+  DotData,
+  DotElement,
+  DotPoolData,
+  DotPoolElement,
   TableData,
   TableElement,
   PadElement,
@@ -308,5 +312,30 @@ export function table(
       color: 'blue',
       ...data,
     },
+  }
+}
+
+/** A dot pool: an anonymous blue square of 120 at the origin unless the test says otherwise. */
+export function dotPool(
+  id: string,
+  data: Partial<DotPoolData> = {},
+): DotPoolElement {
+  return {
+    id,
+    type: 'dotpool',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 120, h: 120, colors: ['blue'], ...data },
+  }
+}
+
+/** A voting dot: an anonymous blue dot of 36 at the origin unless the test says otherwise. */
+export function dot(id: string, data: Partial<DotData> = {}): DotElement {
+  return {
+    id,
+    type: 'dot',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 36, h: 36, color: 'blue', ...data },
   }
 }

@@ -28,5 +28,5 @@ None. The toolbar entry and its key are part of the new capability.
 ## Impact
 
 - Frontend `frontend/src/whiteboard/`: element types `dotpool` and `dot` in `model.ts`; a new module `dots.ts`; drawing in `ElementView.tsx`; the pull gesture in `Canvas.tsx` next to the tear of a note pad; the settings in the selection bar; the toolbar entry; hiding the pointer in `sync.ts` and anonymous dots out of the shared selection in the store; texts in all eight languages.
-- Backend: `ElementCheck` learns `dotpool` and `dot`; `BoardFiles` and the MCP tools know the types; the board socket accepts a hidden pointer and records changes of anonymous dots in the history without a person. No database migration.
-- Tests: unit tests for the pool layout and the actions, `ElementCheckTests`, a socket test for the anonymous history, component tests for pulling dots and the settings.
+- Backend: `ElementCheck` learns `dotpool` and `dot`; `BoardFiles` and the MCP tools know the types (an assistant can move them, not make them); the board socket accepts a hidden pointer and records changes of anonymous dots in the history without a person. No database migration.
+- Tests: `ElementCheckTests`, socket tests for the hidden pointer and the anonymous history, component tests for pulling dots and the settings, and an end-to-end test.

@@ -1172,6 +1172,7 @@ export const messages: Messages = {
       parking: 'Parking',
       inbox: 'Skrzynka na karteczki',
       pad: 'Bloczek karteczek',
+      dotpool: 'Pula kropek',
       table: 'Tabela',
       mindmap: 'Mapa myśli',
       room: 'Pokój',
@@ -1344,6 +1345,10 @@ export const messages: Messages = {
       parking: (color) => `Parking (${color.toLowerCase()})`,
       inbox: (color) => `Skrzynka na karteczki (${color.toLowerCase()})`,
       pad: (color) => `Bloczek karteczek (${color.toLowerCase()})`,
+      dotPool: (colors, named) =>
+        `Pula kropek (${colors.toLowerCase()}), ${named ? 'z imionami' : 'anonimowa'}`,
+      dot: (color, name) =>
+        `Kropka (${color.toLowerCase()})${name === undefined ? '' : `: ${name}`}`,
       room: (color, name) => `Pokój (${color.toLowerCase()}) „${name}”`,
       todo: (color, progress) =>
         `Lista zadań (${color.toLowerCase()})${progress === '' ? '' : `, zrobione ${progress}`}`,
@@ -1396,6 +1401,7 @@ export const messages: Messages = {
       rotate: 'Obróć o 90°',
       straighten: 'Wyprostuj',
       tearOff: 'Oderwij karteczkę',
+      takeDot: 'Weź kropkę',
       stack: 'Ułóż w stos',
       takeTop: 'Weź górną karteczkę',
       spreadRow: 'Rozłóż w rzędzie',
@@ -1426,6 +1432,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Komentarze' : `Komentarze (${count})`,
       playTogether: 'Odtwórz dla wszystkich',
+      dotPool: 'Ustawienia puli kropek',
+      dotColours: 'Kolory kropek',
+      dotColoursHint: 'Do sześciu.',
+      dotNames: 'Pokaż imiona na kropkach',
+      dotNamesOn: 'Każda kropka pokazuje, kto ją postawił.',
+      dotNamesOff: 'Nikt nie widzi, kto postawił którą kropkę.',
       textSize: 'Rozmiar tekstu',
       showDone: 'Pokaż zrobione',
       hideDone: 'Ukryj zrobione',

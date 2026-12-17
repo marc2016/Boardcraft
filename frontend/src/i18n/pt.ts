@@ -1134,6 +1134,7 @@ export const messages: Messages = {
       parking: 'Parque',
       inbox: 'Caixa de notas',
       pad: 'Bloco de notas',
+      dotpool: 'Reserva de pontos',
       table: 'Tabela',
       mindmap: 'Mapa mental',
       room: 'Sala',
@@ -1286,6 +1287,10 @@ export const messages: Messages = {
       parking: (color) => `Parque (${color.toLowerCase()})`,
       inbox: (color) => `Caixa de notas (${color.toLowerCase()})`,
       pad: (color) => `Bloco de notas (${color.toLowerCase()})`,
+      dotPool: (colors, named) =>
+        `Reserva de pontos (${colors.toLowerCase()}), ${named ? 'com nomes' : 'anónima'}`,
+      dot: (color, name) =>
+        `Ponto (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Sala (${color.toLowerCase()}) «${name}»`,
       todo: (color, progress) =>
         `Lista de tarefas (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} feitas`}`,
@@ -1332,6 +1337,7 @@ export const messages: Messages = {
       rotate: 'Rodar 90°',
       straighten: 'Endireitar',
       tearOff: 'Destacar uma nota',
+      takeDot: 'Tirar um ponto',
       stack: 'Empilhar',
       takeTop: 'Tirar a nota de cima',
       spreadRow: 'Espalhar numa fila',
@@ -1362,6 +1368,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Comentários' : `Comentários (${count})`,
       playTogether: 'Reproduzir para todos',
+      dotPool: 'Definições da reserva',
+      dotColours: 'Cores dos pontos',
+      dotColoursHint: 'Até seis.',
+      dotNames: 'Mostrar nomes nos pontos',
+      dotNamesOn: 'Cada ponto mostra quem o colocou.',
+      dotNamesOff: 'Ninguém vê quem colocou cada ponto.',
       textSize: 'Tamanho do texto',
       showDone: 'Mostrar feitas',
       hideDone: 'Ocultar feitas',

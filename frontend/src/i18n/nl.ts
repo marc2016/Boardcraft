@@ -1135,6 +1135,7 @@ export const messages: Messages = {
       parking: 'Parkeerplaats',
       inbox: 'Briefjesbus',
       pad: 'Notitieblok',
+      dotpool: 'Stippenbak',
       table: 'Tabel',
       mindmap: 'Mindmap',
       room: 'Ruimte',
@@ -1291,6 +1292,10 @@ export const messages: Messages = {
       parking: (color) => `Parkeerplaats (${color.toLowerCase()})`,
       inbox: (color) => `Briefjesbus (${color.toLowerCase()})`,
       pad: (color) => `Notitieblok (${color.toLowerCase()})`,
+      dotPool: (colors, named) =>
+        `Stippenbak (${colors.toLowerCase()}), ${named ? 'met namen' : 'anoniem'}`,
+      dot: (color, name) =>
+        `Stip (${color.toLowerCase()})${name === undefined ? '' : ` van ${name}`}`,
       room: (color, name) => `Ruimte (${color.toLowerCase()}) ‘${name}’`,
       todo: (color, progress) =>
         `Takenlijst (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} klaar`}`,
@@ -1341,6 +1346,7 @@ export const messages: Messages = {
       rotate: '90° draaien',
       straighten: 'Rechtzetten',
       tearOff: 'Briefje afscheuren',
+      takeDot: 'Stip pakken',
       stack: 'Stapelen',
       takeTop: 'Bovenste briefje pakken',
       spreadRow: 'In een rij uitspreiden',
@@ -1371,6 +1377,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Opmerkingen' : `Opmerkingen (${count})`,
       playTogether: 'Voor iedereen afspelen',
+      dotPool: 'Instellingen van de stippenbak',
+      dotColours: 'Kleuren van de stippen',
+      dotColoursHint: 'Maximaal zes.',
+      dotNames: 'Namen op de stippen tonen',
+      dotNamesOn: 'Elke stip toont wie hem heeft gezet.',
+      dotNamesOff: 'Niemand ziet wie welke stip heeft gezet.',
       textSize: 'Tekstgrootte',
       showDone: 'Afgeronde tonen',
       hideDone: 'Afgeronde verbergen',

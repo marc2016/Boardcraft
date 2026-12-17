@@ -81,6 +81,8 @@ interface Room {
   moves: number
   /** Every pointer position that was passed on, oldest first. */
   cursors: { x: number; y: number }[]
+  /** How often a pointer was hidden. */
+  hiddenCursors: number
 }
 
 /** A breakout as the real server sends it. */
@@ -141,6 +143,7 @@ export class BoardServer {
         stored: 0,
         moves: 0,
         cursors: [],
+        hiddenCursors: 0,
       }
       this.rooms.set(boardId, room)
     }
@@ -234,6 +237,11 @@ export class BoardServer {
   /** The pointer positions sent on a board, oldest first. */
   cursors(boardId: string) {
     return this.room(boardId).cursors
+  }
+
+  /** How often a pointer on the board was hidden from the others. */
+  hiddenCursors(boardId: string) {
+    return this.room(boardId).hiddenCursors
   }
 
   /** How many connections to a board are open. */
@@ -636,6 +644,11 @@ export class BoardServer {
         }
         break
       case 'cursor':
+        if (message.hidden === true) {
+          room.hiddenCursors++
+          broadcast(room, { type: 'cursor', id: by, hidden: true }, from)
+          break
+        }
         room.cursors.push({ x: Number(message.x), y: Number(message.y) })
         broadcast(
           room,

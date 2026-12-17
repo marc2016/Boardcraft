@@ -45,6 +45,7 @@ import type {
   SharedView,
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
+import { isAnonymousDot } from './dots'
 import type { TodoOp } from './todo'
 import type { Playback } from './playback'
 
@@ -192,7 +193,8 @@ type ServerMessage =
   | { type: 'move'; by: string; elements: Omit<WireElement, 'version'>[] }
   | ({ type: 'joined' } & WirePerson)
   | { type: 'left'; id: string }
-  | { type: 'cursor'; id: string; x: number; y: number }
+  | { type: 'cursor'; id: string; x: number; y: number; hidden?: undefined }
+  | { type: 'cursor'; id: string; hidden: true }
   | {
       type: 'view'
       id: string
@@ -350,6 +352,8 @@ export class BoardSync implements ChangeListener {
   private cursorTimer: ReturnType<typeof setTimeout> | undefined
   private cursor: Point | null = null
   private cursorSentAt = 0
+  /** Until when the pointer is hidden from the others, as `Date.now()` counts; 0 when it is not. */
+  private pointerHiddenUntil = 0
   private viewTimer: ReturnType<typeof setTimeout> | undefined
   private view: SharedView | null = null
   private viewSentAt = 0
@@ -740,11 +744,34 @@ export class BoardSync implements ChangeListener {
   }
 
   selected(ids: readonly string[]) {
-    this.sendNow({ type: 'selection', ids })
+    // Who selected an anonymous dot would tell who placed it.
+    this.sendNow({
+      type: 'selection',
+      ids: ids.filter((id) => !isAnonymousDot(this.store.get(id))),
+    })
+  }
+
+  /**
+   * Hides the person's pointer from the others until the time `until` (as
+   * `Date.now()` counts; `Infinity` until told otherwise): they stop seeing it
+   * at once, and see it again with the first move after that time.
+   */
+  hidePointer(until: number) {
+    const hidden = Date.now() < this.pointerHiddenUntil
+    this.pointerHiddenUntil = until
+    if (!hidden && Date.now() < until) {
+      clearTimeout(this.cursorTimer)
+      this.cursorTimer = undefined
+      this.cursor = null
+      this.sendNow({ type: 'cursor', hidden: true })
+    }
   }
 
   /** Where the person's pointer is on the board. Sent at most 20 times a second. */
   pointerAt(point: Point) {
+    if (Date.now() < this.pointerHiddenUntil) {
+      return
+    }
     this.cursor = point
     const wait = this.cursorSentAt + SEND_EVERY - Date.now()
     if (wait <= 0) {
@@ -1321,6 +1348,10 @@ export class BoardSync implements ChangeListener {
         store.personLeft(message.id)
         break
       case 'cursor':
+        if (message.hidden === true) {
+          store.cursorHidden(message.id)
+          break
+        }
         store.cursorMoved(
           message.id,
           { x: message.x, y: message.y },
