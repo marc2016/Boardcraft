@@ -100,6 +100,7 @@ export type Tool =
   | 'hand'
   | 'note'
   | 'pad'
+  | 'dotpool'
   | 'table'
   | 'shape'
   | 'text'
@@ -2311,6 +2312,17 @@ export class BoardStore {
     const selections = new Map(this.remoteSelections)
     selections.delete(id)
     this.remoteSelections = selections
+    this.notify()
+  }
+
+  /** Somebody hid their pointer, while they take an anonymous dot. */
+  cursorHidden(id: string) {
+    if (!this.cursors.has(id)) {
+      return
+    }
+    const cursors = new Map(this.cursors)
+    cursors.delete(id)
+    this.cursors = cursors
     this.notify()
   }
 

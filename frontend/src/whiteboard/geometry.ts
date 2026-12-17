@@ -286,6 +286,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'shape':
     case 'icon':
     case 'emoji':
+    case 'dot':
     case 'image':
     case 'video':
     case 'timer':
@@ -293,6 +294,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'parking':
     case 'inbox':
     case 'pad':
+    case 'dotpool':
     case 'table':
     case 'room':
       return {
@@ -952,6 +954,7 @@ export function hits(
     case 'text':
     case 'icon':
     case 'emoji':
+    case 'dot':
     case 'image':
     case 'video':
     case 'timer':
@@ -959,6 +962,7 @@ export function hits(
     case 'parking':
     case 'inbox':
     case 'pad':
+    case 'dotpool':
     case 'table':
     case 'todo':
       return contains(
@@ -1038,6 +1042,7 @@ export function moved<T extends BoardElement>(
     case 'text':
     case 'icon':
     case 'emoji':
+    case 'dot':
     case 'image':
     case 'video':
     case 'timer':
@@ -1045,6 +1050,7 @@ export function moved<T extends BoardElement>(
     case 'parking':
     case 'inbox':
     case 'pad':
+    case 'dotpool':
     case 'table':
     case 'todo':
     case 'room':
@@ -1170,6 +1176,7 @@ export function resized<T extends BoardElement>(
   switch (element.type) {
     case 'note':
     case 'pad':
+    case 'dotpool':
     case 'shape':
     case 'image':
       return {
@@ -1273,6 +1280,7 @@ export function resized<T extends BoardElement>(
         },
       }
     case 'icon':
+    case 'dot':
     case 'emoji': {
       // Always square. Alone it follows the larger factor, so that a side
       // handle works too; among others it keeps its centre in its place in the

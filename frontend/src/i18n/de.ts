@@ -1143,6 +1143,7 @@ export const messages: Messages = {
       parking: 'Parkplatz',
       inbox: 'Notizen-Eingang',
       pad: 'Notizblock',
+      dotpool: 'Punkte-Pool',
       table: 'Tabelle',
       mindmap: 'Mindmap',
       room: 'Raum',
@@ -1295,6 +1296,10 @@ export const messages: Messages = {
       parking: (color) => `Parkplatz in ${color}`,
       inbox: (color) => `Notizen-Eingang in ${color}`,
       pad: (color) => `Notizblock in ${color}`,
+      dotPool: (colors, named) =>
+        `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
+      dot: (color, name) =>
+        `Punkt in ${color}${name === undefined ? '' : ` von ${name}`}`,
       room: (color, name) => `Raum in ${color} „${name}“`,
       todo: (color, progress) =>
         `To-do-Liste in ${color}${progress === '' ? '' : `, ${progress} erledigt`}`,
@@ -1345,6 +1350,7 @@ export const messages: Messages = {
       rotate: 'Um 90° drehen',
       straighten: 'Gerade ausrichten',
       tearOff: 'Haftnotiz abreißen',
+      takeDot: 'Punkt nehmen',
       stack: 'Stapeln',
       takeTop: 'Oberste Haftnotiz nehmen',
       spreadRow: 'In einer Reihe ausbreiten',
@@ -1375,6 +1381,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Kommentare' : `Kommentare (${count})`,
       playTogether: 'Für alle abspielen',
+      dotPool: 'Einstellungen des Punkte-Pools',
+      dotColours: 'Farben der Punkte',
+      dotColoursHint: 'Bis zu sechs.',
+      dotNames: 'Namen an den Punkten zeigen',
+      dotNamesOn: 'Jeder Punkt zeigt, wer ihn gesetzt hat.',
+      dotNamesOff: 'Niemand sieht, wer welchen Punkt gesetzt hat.',
       textSize: 'Textgröße',
       showDone: 'Erledigte zeigen',
       hideDone: 'Erledigte ausblenden',

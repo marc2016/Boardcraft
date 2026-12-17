@@ -177,6 +177,8 @@ public final class ElementCheck {
             case "todo" -> todo(data);
             case "inbox" -> inbox(data);
             case "pad" -> pad(data);
+            case "dotpool" -> dotPool(data);
+            case "dot" -> dot(data);
             case "table" -> table(data);
             case "room" -> room(data);
             default -> throw invalid();
@@ -316,6 +318,63 @@ public final class ElementCheck {
         ObjectNode clean = box(data);
         clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
         return clean;
+    }
+
+    /** The most colours a dot pool offers. */
+    static final int MAX_POOL_COLOURS = 6;
+
+    /** The longest name a voting dot carries. */
+    static final int MAX_DOT_NAME = 80;
+
+    /**
+     * A dot pool: a box with one to six distinct shape colours, from which voting
+     * dots are pulled, and whether its dots carry names (kept only when true).
+     */
+    private static ObjectNode dotPool(JsonNode data) {
+        ObjectNode clean = box(data);
+        JsonNode colours = data.get("colors");
+        if (colours == null || !colours.isArray() || colours.isEmpty() || colours.size() > MAX_POOL_COLOURS) {
+            throw invalid();
+        }
+        Set<String> seen = new HashSet<>();
+        ArrayNode list = clean.putArray("colors");
+        for (JsonNode colour : colours) {
+            String value = oneOf(colour, SHAPE_COLOURS);
+            if (!seen.add(value)) {
+                throw invalid();
+            }
+            list.add(value);
+        }
+        JsonNode named = data.get("named");
+        if (named != null && named.isBoolean() && named.booleanValue()) {
+            clean.put("named", true);
+        }
+        return clean;
+    }
+
+    /** A voting dot: always round, in a shape colour, with the name of who placed it when its pool was named. */
+    private static ObjectNode dot(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        double side = size(data.get("w"));
+        size(data.get("h"));
+        clean.put("w", side);
+        clean.put("h", side);
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        JsonNode name = data.get("name");
+        if (name != null) {
+            String value = oneLine(string(name, MAX_DOT_NAME));
+            if (!value.isBlank()) {
+                clean.put("name", value);
+            }
+        }
+        return clean;
+    }
+
+    /** Whether a checked element is a voting dot without a name, whose placing tells nobody who placed it. */
+    static boolean anonymousDot(String type, JsonNode data) {
+        return type.equals("dot") && data != null && !data.has("name");
     }
 
     private static ObjectNode shape(JsonNode data) {

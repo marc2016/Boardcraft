@@ -576,8 +576,11 @@ public class BoardRooms {
         requireUnlocked(room, incoming);
         List<UUID> unsettled = unsettledTimers(room, incoming);
         List<UUID> stoppedVideos = unsettledVideos(room, incoming);
-        List<Element> stored = this.elements.put(room.boardId, accountId, sender != null ? sender.guestName() : null,
-                incoming);
+        // Placing, moving or changing only anonymous voting dots names nobody in the history.
+        boolean anonymous = incoming.stream()
+            .allMatch((element) -> ElementCheck.anonymousDot(element.type(), element.data()));
+        List<Element> stored = this.elements.put(room.boardId, anonymous ? null : accountId,
+                sender != null && !anonymous ? sender.guestName() : null, incoming);
         copyReactions(room, incoming, stored);
         stored.forEach((element) -> room.live.add(element.id()));
         changed(room, accountId, by, seq, sender, stored);
@@ -1870,13 +1873,15 @@ public class BoardRooms {
 
     /** Deletes elements and tells everybody. The room's lock is held. */
     private List<Element> remove(Room room, UUID accountId, String by, Long seq, Connection sender, List<UUID> ids) {
-        if (this.elements.liveOf(room.boardId, ids.stream().filter(room.live::contains).toList())
-            .stream()
-            .anyMatch(LockCheck::locked)) {
+        List<Element> going = this.elements.liveOf(room.boardId, ids.stream().filter(room.live::contains).toList());
+        if (going.stream().anyMatch(LockCheck::locked)) {
             throw new Refused("locked");
         }
-        List<Element> tombstones = this.elements.delete(room.boardId, accountId,
-                sender != null ? sender.guestName() : null, ids);
+        // Taking away only anonymous voting dots names nobody in the history.
+        boolean anonymous = !going.isEmpty()
+                && going.stream().allMatch((element) -> ElementCheck.anonymousDot(element.type(), element.data()));
+        List<Element> tombstones = this.elements.delete(room.boardId, anonymous ? null : accountId,
+                sender != null && !anonymous ? sender.guestName() : null, ids);
         tombstones.forEach((element) -> room.live.remove(element.id()));
         // A timer brought back by "Undo" shows its set time; browsers drop the run of what is gone.
         List<UUID> stopped = tombstones.stream()
@@ -1941,6 +1946,12 @@ public class BoardRooms {
     }
 
     private void cursor(Room room, Connection connection, JsonNode message) {
+        JsonNode hidden = message.get("hidden");
+        if (hidden != null && hidden.isBoolean() && hidden.booleanValue()) {
+            // The pointer is hidden for a while, such as while the person takes an anonymous voting dot.
+            sendToOthers(room, connection, message("cursor").put("id", connection.id).put("hidden", true));
+            return;
+        }
         JsonNode x = message.get("x");
         JsonNode y = message.get("y");
         if (x == null || y == null || !x.isNumber() || !y.isNumber() || !Double.isFinite(x.doubleValue())

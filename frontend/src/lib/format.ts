@@ -76,3 +76,11 @@ export function formatBytes(bytes: number): string {
 export function formatTime(instant: string): string {
   return dateFormat({ timeStyle: 'short' }).format(new Date(instant))
 }
+
+/** Several words as a list in the language shown, such as "blue, green and red". */
+export function formatList(words: readonly string[]): string {
+  return new Intl.ListFormat(currentLanguage(), {
+    style: 'long',
+    type: 'conjunction',
+  }).format(words)
+}

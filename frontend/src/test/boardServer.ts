@@ -883,7 +883,9 @@ export class FakeBoardServer {
         break
       case 'cursor':
         this.broadcast(
-          { type: 'cursor', id: by, x: message.x, y: message.y },
+          message.hidden === true
+            ? { type: 'cursor', id: by, hidden: true }
+            : { type: 'cursor', id: by, x: message.x, y: message.y },
           from,
         )
         break

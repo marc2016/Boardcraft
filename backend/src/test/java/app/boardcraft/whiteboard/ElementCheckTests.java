@@ -663,6 +663,38 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsADotPoolWithItsColoursAndWhetherItIsNamed() {
+        ObjectNode data = check("dotpool",
+                "{'x':10,'y':20,'w':144,'h':144,'colors':['blue','pink'],'named':true,'text':'hi','locked':true}")
+            .data();
+        assertThat(data.get("colors").size()).isEqualTo(2);
+        assertThat(data.get("colors").get(1).stringValue()).isEqualTo("pink");
+        assertThat(data.get("named").booleanValue()).isTrue();
+        assertThat(data.get("locked").booleanValue()).isTrue();
+        assertThat(data.has("text")).isFalse();
+        assertThat(check("dotpool", "{'x':0,'y':0,'w':144,'h':144,'colors':['red'],'named':false}").data()
+            .has("named")).isFalse();
+        refused("dotpool", "{'x':0,'y':0,'w':144,'h':144,'colors':[]}");
+        refused("dotpool", "{'x':0,'y':0,'w':144,'h':144}");
+        refused("dotpool", "{'x':0,'y':0,'w':144,'h':144,'colors':['blue','blue']}");
+        refused("dotpool", "{'x':0,'y':0,'w':144,'h':144,'colors':['beige']}");
+        refused("dotpool",
+                "{'x':0,'y':0,'w':144,'h':144,'colors':['red','orange','yellow','green','blue','purple','pink']}");
+    }
+
+    @Test
+    void keepsAVotingDotRoundWithAnOptionalName() {
+        ObjectNode named = check("dot", "{'x':10,'y':20,'w':36,'h':50,'color':'green','name':'Ada Lovelace'}").data();
+        assertThat(named.get("h").doubleValue()).isEqualTo(36);
+        assertThat(named.get("name").stringValue()).isEqualTo("Ada Lovelace");
+        ObjectNode anonymous = check("dot", "{'x':10,'y':20,'w':36,'h':36,'color':'green','name':'  '}").data();
+        assertThat(anonymous.has("name")).isFalse();
+        refused("dot", "{'x':0,'y':0,'w':36,'h':36,'color':'teal2'}");
+        refused("dot", "{'x':0,'y':0,'w':36,'h':36,'color':'red','name':'" + "a".repeat(81) + "'}");
+        refused("dot", "{'x':0,'y':0,'w':36,'h':36,'color':'red','name':'two\\nlines'}");
+    }
+
+    @Test
     void keepsANotePadInANoteColourWithoutText() {
         String group = "6f1c2a3e-1b2c-4d5e-8f90-123456789abc";
         ObjectNode data = check("pad",

@@ -30,9 +30,11 @@ import {
   mdiSelectAll,
   mdiSelectionMultiple,
   mdiTagTextOutline,
+  mdiPlusCircleOutline,
 } from '@mdi/js'
 
 import { selectedPad, tearOffBeside } from './pads'
+import { selectedPool, takeDotBeside } from './dots'
 import { Icon } from '@/components/Icon'
 import {
   DropdownMenu,
@@ -327,6 +329,17 @@ function SelectionItems({ apple, count }: { apple: boolean; count: number }) {
           <DropdownMenuSeparator />
           <Item icon={mdiNotePlusOutline} onSelect={() => tearOffBeside(store)}>
             {t.board.menu.tearOff}
+          </Item>
+        </>
+      )}
+      {store.canEdit && selectedPool(store) !== undefined && (
+        <>
+          <DropdownMenuSeparator />
+          <Item
+            icon={mdiPlusCircleOutline}
+            onSelect={() => takeDotBeside(store)}
+          >
+            {t.board.menu.takeDot}
           </Item>
         </>
       )}

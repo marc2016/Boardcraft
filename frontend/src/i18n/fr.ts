@@ -1143,6 +1143,7 @@ export const messages: Messages = {
       parking: 'Parking',
       inbox: 'Boîte à notes',
       pad: 'Bloc-notes',
+      dotpool: 'Réserve de gommettes',
       table: 'Tableau à colonnes',
       mindmap: 'Carte mentale',
       room: 'Salle',
@@ -1292,6 +1293,10 @@ export const messages: Messages = {
       parking: (color) => `Parking (${color.toLowerCase()})`,
       inbox: (color) => `Boîte à notes (${color.toLowerCase()})`,
       pad: (color) => `Bloc-notes (${color.toLowerCase()})`,
+      dotPool: (colors, named) =>
+        `Réserve de gommettes (${colors.toLowerCase()}), ${named ? 'avec noms' : 'anonyme'}`,
+      dot: (color, name) =>
+        `Gommette (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Salle (${color.toLowerCase()}) « ${name} »`,
       todo: (color, progress) =>
         `Liste de tâches (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} faites`}`,
@@ -1342,6 +1347,7 @@ export const messages: Messages = {
       rotate: 'Pivoter de 90°',
       straighten: 'Redresser',
       tearOff: 'Détacher une note',
+      takeDot: 'Prendre une gommette',
       stack: 'Empiler',
       takeTop: 'Prendre la note du dessus',
       spreadRow: 'Étaler en ligne',
@@ -1372,6 +1378,12 @@ export const messages: Messages = {
       comments: (count) =>
         count === 0 ? 'Commentaires' : `Commentaires (${count})`,
       playTogether: 'Lire pour tout le monde',
+      dotPool: 'Réglages de la réserve',
+      dotColours: 'Couleurs des gommettes',
+      dotColoursHint: 'Jusqu’à six.',
+      dotNames: 'Afficher les noms sur les gommettes',
+      dotNamesOn: 'Chaque gommette montre qui l’a posée.',
+      dotNamesOff: 'Personne ne voit qui a posé quelle gommette.',
       textSize: 'Taille du texte',
       showDone: 'Afficher les tâches faites',
       hideDone: 'Masquer les tâches faites',

@@ -1125,6 +1125,7 @@ export const en = {
       parking: 'Parking lot',
       inbox: 'Note inbox',
       pad: 'Note pad',
+      dotpool: 'Dot pool',
       table: 'Table',
       mindmap: 'Mind map',
       room: 'Room',
@@ -1276,6 +1277,10 @@ export const en = {
       parking: (color: string) => `${color} parking lot`,
       inbox: (color: string) => `${color} note inbox`,
       pad: (color: string) => `${color} note pad`,
+      dotPool: (colors: string, named: boolean): string =>
+        `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
+      dot: (color: string, name?: string) =>
+        `${color} dot${name === undefined ? '' : ` from ${name}`}`,
       room: (color: string, name: string) => `${color} room “${name}”`,
       todo: (color: string, progress: string) =>
         `${color} to-do list${progress === '' ? '' : `, ${progress} done`}`,
@@ -1325,6 +1330,7 @@ export const en = {
       rotate: 'Rotate 90°',
       straighten: 'Straighten',
       tearOff: 'Tear off a note',
+      takeDot: 'Take a dot',
       stack: 'Stack',
       takeTop: 'Take top note',
       spreadRow: 'Spread into a row',
@@ -1355,6 +1361,12 @@ export const en = {
       comments: (count: number) =>
         count === 0 ? 'Comments' : `Comments (${count})`,
       playTogether: 'Play for everybody',
+      dotPool: 'Dot pool settings',
+      dotColours: 'Colours of the dots',
+      dotColoursHint: 'Up to six.',
+      dotNames: 'Show names on dots',
+      dotNamesOn: 'Each dot shows who placed it.',
+      dotNamesOff: 'Nobody sees who placed which dot.',
       textSize: 'Text size',
       showDone: 'Show done',
       hideDone: 'Hide done',

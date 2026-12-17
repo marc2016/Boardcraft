@@ -210,6 +210,37 @@ class HistoryTests extends IntegrationTest {
         assertThat(this.images.purge()).isEqualTo(1);
     }
 
+    @Test
+    void anonymousVotingDotsNameNobody() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Retro");
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        tab.put(dot(this.first, null));
+        tab.next("elements");
+        tab.put(dot(this.second, "Ada"));
+        tab.next("elements");
+        tab.delete(this.first);
+        tab.next("elements");
+
+        Browser.Response page = ada.get("/api/boards/" + board + "/history/steps?from=0&to=3");
+        assertThat(page.<List<Integer>>read("$.steps[*].seq")).containsExactly(1, 2, 3);
+        // Placing and taking away an anonymous dot is recorded without a person; a named dot is not.
+        assertThat(page.<String>read("$.steps[0].by")).isNull();
+        assertThat(page.<String>read("$.steps[0].guest")).isNull();
+        assertThat(page.<String>read("$.steps[1].by")).isEqualTo(idOf("ada@example.com"));
+        assertThat(page.<String>read("$.steps[2].by")).isNull();
+    }
+
+    private static Map<String, Object> dot(String id, String name) {
+        Map<String, Object> data = new java.util.HashMap<>(
+                Map.of("x", 100, "y", 80, "w", 36, "h", 36, "color", "blue"));
+        if (name != null) {
+            data.put("name", name);
+        }
+        return Map.of("id", id, "type", "dot", "z", 1, "data", data);
+    }
+
     private static Map<String, Object> note(String id, String text) {
         return Map.of("id", id, "type", "note", "z", 1, "data",
                 Map.of("x", 100, "y", 80, "w", 160, "h", 160, "color", "yellow", "text", text));
