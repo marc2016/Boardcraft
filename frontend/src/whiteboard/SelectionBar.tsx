@@ -35,6 +35,8 @@ import {
 import { selectedPad, tearOffBeside } from './pads'
 import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
+import { selectedMeter } from './mood'
+import { MoodSettings } from './MoodSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -254,6 +256,7 @@ export function SelectionBar() {
   const lot = selectedLot(store)
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
+  const meter = store.canEdit ? selectedMeter(store) : undefined
 
   return (
     <Island
@@ -410,6 +413,7 @@ export function SelectionBar() {
           />
         </>
       )}
+      {meter !== undefined && <MoodSettings meter={meter} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

@@ -1167,6 +1167,7 @@ export const messages: Messages = {
       inbox: 'Caixa de notas',
       pad: 'Bloco de notas',
       dotpool: 'Reserva de pontos',
+      mood: 'Barómetro de humor',
       table: 'Tabela',
       mindmap: 'Mapa mental',
       room: 'Sala',
@@ -1319,6 +1320,8 @@ export const messages: Messages = {
       parking: (color) => `Parque (${color.toLowerCase()})`,
       inbox: (color) => `Caixa de notas (${color.toLowerCase()})`,
       pad: (color) => `Bloco de notas (${color.toLowerCase()})`,
+      mood: (count, average, named) =>
+        `Barómetro de humor, ${named ? 'com nomes' : 'anónimo'}, ${plural('pt', count, { one: '1 resposta', other: '# respostas' })}${average === null ? '' : `, média ${average} de 100`}`,
       dotPool: (colors, named) =>
         `Reserva de pontos (${colors.toLowerCase()}), ${named ? 'com nomes' : 'anónima'}`,
       dot: (color, name) =>
@@ -1406,6 +1409,16 @@ export const messages: Messages = {
       dotNames: 'Mostrar nomes nos pontos',
       dotNamesOn: 'Cada ponto mostra quem o colocou.',
       dotNamesOff: 'Ninguém vê quem colocou cada ponto.',
+      moodSettings: 'Definições do barómetro de humor',
+      moodMine: 'O teu cursor',
+      moodNotYet: 'Ainda não colocado',
+      moodOf: 'de 100',
+      moodUnset: 'Retirar o meu cursor',
+      moodClear: 'Retirar todos os cursores',
+      moodNames: 'Mostrar nomes nos cursores',
+      moodNamesOn: 'Cada cursor mostra de quem é.',
+      moodNamesOff: 'Ninguém vê de quem é cada cursor.',
+      moodHint: 'Carrega na escala para colocar o teu cursor',
       textSize: 'Tamanho do texto',
       showDone: 'Mostrar feitas',
       hideDone: 'Ocultar feitas',

@@ -46,6 +46,7 @@ import type {
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
 import { isAnonymousDot } from './dots'
+import { isAnonymousMood, type MoodOp } from './mood'
 import type { TodoOp } from './todo'
 import type { Playback } from './playback'
 
@@ -133,6 +134,8 @@ type ServerMessage =
   | {
       type: 'init'
       you: WirePerson
+      /** The person's voter value for mood meters; missing from a server before them. */
+      voter?: string
       role: Role
       board: { name: string; background: Background }
       elements: WireElement[]
@@ -655,6 +658,16 @@ export class BoardSync implements ChangeListener {
     this.reportSettled()
   }
 
+  /**
+   * The person set or took back their slider on a mood meter. What waits for
+   * its turn goes first, so that the change never overtakes the meter.
+   */
+  changedMood(element: string, op: MoodOp) {
+    this.flush()
+    this.enqueue({ type: 'mood', element, op }, [element], [])
+    this.reportSettled()
+  }
+
   /** Sends what was typed into entries of lists. Every other change of entries waits behind it. */
   private flushTyped() {
     clearTimeout(this.typedTimer)
@@ -744,10 +757,13 @@ export class BoardSync implements ChangeListener {
   }
 
   selected(ids: readonly string[]) {
-    // Who selected an anonymous dot would tell who placed it.
+    // Who selected an anonymous dot would tell who placed it, and so for a slider on an anonymous meter.
     this.sendNow({
       type: 'selection',
-      ids: ids.filter((id) => !isAnonymousDot(this.store.get(id))),
+      ids: ids.filter((id) => {
+        const element = this.store.get(id)
+        return !isAnonymousDot(element) && !isAnonymousMood(element)
+      }),
     })
   }
 
@@ -1049,6 +1065,7 @@ export class BoardSync implements ChangeListener {
           }
         }
         store.setRole(message.role)
+        store.setVoter(message.voter ?? null)
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(
           personOf(message.you),

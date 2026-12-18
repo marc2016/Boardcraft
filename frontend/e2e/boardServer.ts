@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto'
+
 import type { Page, WebSocketRoute } from '@playwright/test'
 
-import type { TodoEntry } from '../src/whiteboard/model'
+import type { MoodVote, TodoEntry } from '../src/whiteboard/model'
 import { applyTodoOp, type TodoOp } from '../src/whiteboard/todo'
 
 export type Role = 'owner' | 'editor' | 'viewer'
@@ -284,6 +286,7 @@ export class BoardServer {
       send(connection, {
         type: 'init',
         you: connection.person,
+        voter: voterOf(connection.person),
         role: connection.role,
         board: { name: room.name, background: room.background },
         elements: this.elements(boardId),
@@ -625,6 +628,45 @@ export class BoardServer {
         if (next !== stored) {
           broadcast(room, { type: 'elements', by, elements: [next] }, from)
         }
+        send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
+        break
+      }
+      case 'mood': {
+        // As the real server: the key of the sender's slider follows from their voter value and the meter.
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const stored = room.elements.get(message.element as string)
+        if (stored === undefined || stored.deleted || stored.type !== 'mood') {
+          send(from, { type: 'elements', by, seq: message.seq, elements: [] })
+          return
+        }
+        const key = sha256(`${voterOf(from.person)}:${stored.id}`).slice(0, 32)
+        const op = message.op as { op: string; value?: number }
+        const before = (stored.data?.votes ?? []) as MoodVote[]
+        const others = before.filter((vote) => vote.key !== key)
+        let votes: MoodVote[] = others
+        if (op.op === 'set') {
+          const vote: MoodVote = { key, value: Number(op.value) }
+          if (stored.data?.named === true) {
+            vote.name = String(from.person.name)
+          }
+          const index = before.findIndex((other) => other.key === key)
+          votes =
+            index === -1
+              ? [...before, vote]
+              : before.map((other, at) => (at === index ? vote : other))
+        } else if (op.op === 'clear') {
+          votes = []
+        }
+        const next = {
+          ...stored,
+          data: { ...stored.data, votes },
+          version: stored.version + 1,
+        }
+        room.elements.set(stored.id, next)
+        broadcast(room, { type: 'elements', by, elements: [next] }, from)
         send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
         break
       }
@@ -1301,4 +1343,19 @@ export function room(
       ...data,
     },
   }
+}
+
+function sha256(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex')
+}
+
+/** The voter value of a person for mood meters: the real server derives it from a secret. */
+function voterOf(person: {
+  accountId?: unknown
+  guestId?: unknown
+  id?: unknown
+}): string {
+  return sha256(
+    `voter:${String(person.accountId ?? person.guestId ?? person.id)}`,
+  )
 }

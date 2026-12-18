@@ -461,6 +461,30 @@ export interface DotData extends Lockable {
   name?: string
 }
 
+/** One person's slider on a mood meter: whose (a key only the person can tell), where, and their name on a named meter. */
+export interface MoodVote {
+  /** 32 hex digits, derived by the server from the person and the meter; see `mood.ts`. */
+  key: string
+  /** From 0 (left, sad) to 100 (right, happy). */
+  value: number
+  name?: string
+}
+
+/**
+ * A mood meter (#323): a scale on which everybody has their own slider. With
+ * `named`, sliders carry the name of their person; without, they are
+ * anonymous. The sliders change one at a time, through the `mood` message,
+ * never with the meter as a whole. See `mood.ts`.
+ */
+export interface MoodData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  named?: boolean
+  votes: MoodVote[]
+}
+
 /**
  * A room: a named frame that marks an area of the board, which a group works in
  * during a breakout (#270). It lies below every other element; what lies in it,
@@ -675,6 +699,7 @@ export type InboxElement = Common & { type: 'inbox'; data: InboxData }
 export type PadElement = Common & { type: 'pad'; data: PadData }
 export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
+export type MoodElement = Common & { type: 'mood'; data: MoodData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
@@ -695,6 +720,7 @@ export type BoardElement =
   | PadElement
   | DotPoolElement
   | DotElement
+  | MoodElement
   | TableElement
   | RoomElement
 export type ElementType = BoardElement['type']
@@ -895,7 +921,8 @@ export function colorsFor(type: ElementType): readonly string[] {
       : type === 'image' ||
           type === 'emoji' ||
           type === 'video' ||
-          type === 'dotpool'
+          type === 'dotpool' ||
+          type === 'mood'
         ? []
         : Object.keys(INK_COLORS)
 }

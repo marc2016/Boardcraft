@@ -1207,6 +1207,7 @@ export const messages: Messages = {
       inbox: 'Skrzynka na karteczki',
       pad: 'Bloczek karteczek',
       dotpool: 'Pula kropek',
+      mood: 'Barometr nastroju',
       table: 'Tabela',
       mindmap: 'Mapa myśli',
       room: 'Pokój',
@@ -1379,6 +1380,8 @@ export const messages: Messages = {
       parking: (color) => `Parking (${color.toLowerCase()})`,
       inbox: (color) => `Skrzynka na karteczki (${color.toLowerCase()})`,
       pad: (color) => `Bloczek karteczek (${color.toLowerCase()})`,
+      mood: (count, average, named) =>
+        `Barometr nastroju, ${named ? 'z imionami' : 'anonimowy'}, ${plural('pl', count, { one: '1 odpowiedź', few: '# odpowiedzi', many: '# odpowiedzi', other: '# odpowiedzi' })}${average === null ? '' : `, średnia ${average} ze 100`}`,
       dotPool: (colors, named) =>
         `Pula kropek (${colors.toLowerCase()}), ${named ? 'z imionami' : 'anonimowa'}`,
       dot: (color, name) =>
@@ -1472,6 +1475,16 @@ export const messages: Messages = {
       dotNames: 'Pokaż imiona na kropkach',
       dotNamesOn: 'Każda kropka pokazuje, kto ją postawił.',
       dotNamesOff: 'Nikt nie widzi, kto postawił którą kropkę.',
+      moodSettings: 'Ustawienia barometru nastroju',
+      moodMine: 'Twój suwak',
+      moodNotYet: 'Jeszcze nie ustawiony',
+      moodOf: 'ze 100',
+      moodUnset: 'Cofnij mój suwak',
+      moodClear: 'Cofnij wszystkie suwaki',
+      moodNames: 'Pokaż imiona na suwakach',
+      moodNamesOn: 'Każdy suwak pokazuje, czyj jest.',
+      moodNamesOff: 'Nikt nie widzi, czyj jest który suwak.',
+      moodHint: 'Naciśnij skalę, aby ustawić swój suwak',
       textSize: 'Rozmiar tekstu',
       showDone: 'Pokaż zrobione',
       hideDone: 'Ukryj zrobione',

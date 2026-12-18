@@ -1176,6 +1176,7 @@ export const messages: Messages = {
       inbox: 'Boîte à notes',
       pad: 'Bloc-notes',
       dotpool: 'Réserve de gommettes',
+      mood: 'Baromètre d’humeur',
       table: 'Tableau à colonnes',
       mindmap: 'Carte mentale',
       room: 'Salle',
@@ -1325,6 +1326,8 @@ export const messages: Messages = {
       parking: (color) => `Parking (${color.toLowerCase()})`,
       inbox: (color) => `Boîte à notes (${color.toLowerCase()})`,
       pad: (color) => `Bloc-notes (${color.toLowerCase()})`,
+      mood: (count, average, named) =>
+        `Baromètre d’humeur, ${named ? 'avec noms' : 'anonyme'}, ${plural('fr', count, { one: '1 réponse', other: '# réponses' })}${average === null ? '' : `, moyenne ${average} sur 100`}`,
       dotPool: (colors, named) =>
         `Réserve de gommettes (${colors.toLowerCase()}), ${named ? 'avec noms' : 'anonyme'}`,
       dot: (color, name) =>
@@ -1416,6 +1419,16 @@ export const messages: Messages = {
       dotNames: 'Afficher les noms sur les gommettes',
       dotNamesOn: 'Chaque gommette montre qui l’a posée.',
       dotNamesOff: 'Personne ne voit qui a posé quelle gommette.',
+      moodSettings: 'Réglages du baromètre d’humeur',
+      moodMine: 'Ton curseur',
+      moodNotYet: 'Pas encore placé',
+      moodOf: 'sur 100',
+      moodUnset: 'Retirer mon curseur',
+      moodClear: 'Retirer tous les curseurs',
+      moodNames: 'Afficher les noms sur les curseurs',
+      moodNamesOn: 'Chaque curseur montre à qui il appartient.',
+      moodNamesOff: 'Personne ne voit à qui est chaque curseur.',
+      moodHint: 'Appuie sur l’échelle pour placer ton curseur',
       textSize: 'Taille du texte',
       showDone: 'Afficher les tâches faites',
       hideDone: 'Masquer les tâches faites',

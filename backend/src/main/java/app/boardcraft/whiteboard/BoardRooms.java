@@ -89,7 +89,7 @@ public class BoardRooms {
     /** What a guest may send; everything else is refused. Editing is checked as for members. */
     private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
             "selection", "timer", "video", "todo", "highlight", "ping", "chat", "unchat", "chat_more",
-            "chat_unread", "react");
+            "chat_unread", "react", "mood");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -498,6 +498,7 @@ public class BoardRooms {
                 case "timer" -> timer(room, connection, seq, message);
                 case "video" -> video(room, connection, seq, message);
                 case "todo" -> todo(room, connection, seq, message);
+                case "mood" -> mood(room, connection, seq, message);
                 case "inbox" -> inbox(room, connection, seq, message);
                 case "breakout" -> breakout(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
@@ -573,6 +574,7 @@ public class BoardRooms {
             throw new Refused("videos_off");
         }
         incoming = keepTodoEntries(room, incoming);
+        incoming = keepMoodVotes(room, incoming);
         requireUnlocked(room, incoming);
         List<UUID> unsettled = unsettledTimers(room, incoming);
         List<UUID> stoppedVideos = unsettledVideos(room, incoming);
@@ -722,6 +724,87 @@ public class BoardRooms {
                 return;
             }
             List<Element> changed = this.elements.put(room.boardId, connection.accountId, connection.guestName(),
+                    List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+            changed(room, connection, seq, changed);
+        }
+    }
+
+    /**
+     * A mood meter on the board that is stored again as a whole keeps the
+     * sliders it has: they change only one at a time, through {@code mood}, so
+     * that a move never takes back somebody's answer. A new meter, such as a
+     * copy, starts without sliders; one brought back keeps those sent.
+     */
+    private List<Incoming> keepMoodVotes(Room room, List<Incoming> incoming) {
+        List<Incoming> kept = new ArrayList<>(incoming.size());
+        for (Incoming element : incoming) {
+            if (element.type().equals("mood") && !element.restore()) {
+                ObjectNode data = element.data().deepCopy();
+                Element stored = room.live.contains(element.id()) ? this.elements.find(room.boardId, element.id())
+                        : null;
+                if (stored != null && stored.type().equals("mood")) {
+                    data.set("votes", stored.data().path("votes").deepCopy());
+                }
+                else if (!room.live.contains(element.id())) {
+                    data.putArray("votes");
+                }
+                element = new Incoming(element.id(), element.type(), element.z(), data, false, element.copyOf());
+            }
+            kept.add(element);
+        }
+        return kept;
+    }
+
+    /** The secret the keys of sliders are derived from, read once. */
+    private volatile byte[] moodSecret;
+
+    /** The voter value of the person of a connection: only their own browsers get it. */
+    private String voterOf(Connection connection) {
+        byte[] secret = this.moodSecret;
+        if (secret == null) {
+            secret = this.instanceSettings.moodSecret();
+            this.moodSecret = secret;
+        }
+        return MoodVotes.voter(secret, connection.person());
+    }
+
+    /**
+     * Sets, takes back or clears sliders of a mood meter (#323). Editors may,
+     * guests who may edit too. The key of the sender's slider is computed here,
+     * so nobody moves another person's slider. A locked meter still takes
+     * answers, but is not cleared. On an anonymous meter the history names
+     * nobody.
+     */
+    private void mood(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID elementId;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_mood");
+        }
+        String key = MoodVotes.key(voterOf(connection), elementId);
+        synchronized (room) {
+            Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId) : null;
+            if (stored == null || !stored.type().equals("mood")) {
+                if (stored != null) {
+                    throw new Refused("invalid_mood");
+                }
+                changed(room, connection, seq, List.of());
+                return;
+            }
+            if (LockCheck.locked(stored) && "clear".equals(message.path("op").path("op").asString(null))) {
+                throw new Refused("locked");
+            }
+            ObjectNode data = MoodVotes.apply(stored.data(), message.get("op"), key, connection.name);
+            if (data == null) {
+                send(connection, elementsMessage(connection.id, seq, List.of(stored)));
+                return;
+            }
+            boolean anonymous = ElementCheck.anonymousMood(stored.type(), stored.data());
+            List<Element> changed = this.elements.put(room.boardId, anonymous ? null : connection.accountId,
+                    anonymous ? null : connection.guestName(),
                     List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
             changed(room, connection, seq, changed);
         }
@@ -2284,6 +2367,7 @@ public class BoardRooms {
     private ObjectNode init(Room room, Connection connection, String boardName, String background) {
         ObjectNode init = message("init");
         person(init.putObject("you"), connection);
+        init.put("voter", voterOf(connection));
         init.put("role", connection.role.key());
         init.putObject("board").put("name", boardName).put("background", background);
         ArrayNode list = init.putArray("elements");

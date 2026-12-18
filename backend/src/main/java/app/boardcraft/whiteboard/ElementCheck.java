@@ -179,6 +179,7 @@ public final class ElementCheck {
             case "pad" -> pad(data);
             case "dotpool" -> dotPool(data);
             case "dot" -> dot(data);
+            case "mood" -> mood(data);
             case "table" -> table(data);
             case "room" -> room(data);
             default -> throw invalid();
@@ -370,6 +371,68 @@ public final class ElementCheck {
             }
         }
         return clean;
+    }
+
+    /** The most sliders a mood meter holds. */
+    static final int MAX_MOOD_VOTES = 500;
+
+    /** The highest value of a slider on a mood meter; the lowest is 0. */
+    static final int MAX_MOOD_VALUE = 100;
+
+    /** The key of a slider: 32 hex digits, see {@link MoodKeys}. */
+    private static final java.util.regex.Pattern MOOD_KEY = java.util.regex.Pattern.compile("[0-9a-f]{32}");
+
+    /**
+     * A mood meter: a box, whether its sliders carry names (kept only when
+     * true), and its sliders, each with a key, a whole value from 0 to 100 and
+     * an optional name. A key appears once.
+     */
+    private static ObjectNode mood(JsonNode data) {
+        ObjectNode clean = box(data);
+        JsonNode named = data.get("named");
+        if (named != null && named.isBoolean() && named.booleanValue()) {
+            clean.put("named", true);
+        }
+        JsonNode votes = data.get("votes");
+        ArrayNode list = clean.putArray("votes");
+        if (votes == null) {
+            return clean;
+        }
+        if (!votes.isArray() || votes.size() > MAX_MOOD_VOTES) {
+            throw invalid();
+        }
+        Set<String> seen = new HashSet<>();
+        for (JsonNode vote : votes) {
+            if (!vote.isObject()) {
+                throw invalid();
+            }
+            String key = string(vote.get("key"), 32);
+            if (!MOOD_KEY.matcher(key).matches() || !seen.add(key)) {
+                throw invalid();
+            }
+            ObjectNode entry = list.addObject().put("key", key).put("value", moodValue(vote.get("value")));
+            JsonNode name = vote.get("name");
+            if (name != null) {
+                String value = oneLine(string(name, MAX_DOT_NAME));
+                if (!value.isBlank()) {
+                    entry.put("name", value);
+                }
+            }
+        }
+        return clean;
+    }
+
+    /** A value of a slider: a whole number from 0 to 100. */
+    static int moodValue(JsonNode node) {
+        if (node == null || !node.isIntegralNumber() || node.intValue() < 0 || node.intValue() > MAX_MOOD_VALUE) {
+            throw invalid();
+        }
+        return node.intValue();
+    }
+
+    /** Whether a checked element is a mood meter whose sliders carry no names. */
+    static boolean anonymousMood(String type, JsonNode data) {
+        return type.equals("mood") && data != null && !(data.has("named") && data.get("named").asBoolean(false));
     }
 
     /** Whether a checked element is a voting dot without a name, whose placing tells nobody who placed it. */

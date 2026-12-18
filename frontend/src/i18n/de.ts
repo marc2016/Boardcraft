@@ -1176,6 +1176,7 @@ export const messages: Messages = {
       inbox: 'Notizen-Eingang',
       pad: 'Notizblock',
       dotpool: 'Punkte-Pool',
+      mood: 'Stimmungsbarometer',
       table: 'Tabelle',
       mindmap: 'Mindmap',
       room: 'Raum',
@@ -1328,6 +1329,8 @@ export const messages: Messages = {
       parking: (color) => `Parkplatz in ${color}`,
       inbox: (color) => `Notizen-Eingang in ${color}`,
       pad: (color) => `Notizblock in ${color}`,
+      mood: (count, average, named) =>
+        `Stimmungsbarometer, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Antwort', other: '# Antworten' })}${average === null ? '' : `, Durchschnitt ${average} von 100`}`,
       dotPool: (colors, named) =>
         `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
       dot: (color, name) =>
@@ -1419,6 +1422,16 @@ export const messages: Messages = {
       dotNames: 'Namen an den Punkten zeigen',
       dotNamesOn: 'Jeder Punkt zeigt, wer ihn gesetzt hat.',
       dotNamesOff: 'Niemand sieht, wer welchen Punkt gesetzt hat.',
+      moodSettings: 'Einstellungen des Stimmungsbarometers',
+      moodMine: 'Dein Regler',
+      moodNotYet: 'Noch nicht gesetzt',
+      moodOf: 'von 100',
+      moodUnset: 'Meinen Regler zurücknehmen',
+      moodClear: 'Alle Regler zurücknehmen',
+      moodNames: 'Namen an den Reglern zeigen',
+      moodNamesOn: 'Jeder Regler zeigt, wem er gehört.',
+      moodNamesOff: 'Niemand sieht, wem welcher Regler gehört.',
+      moodHint: 'Tippe auf die Skala, um deinen Regler zu setzen',
       textSize: 'Textgröße',
       showDone: 'Erledigte zeigen',
       hideDone: 'Erledigte ausblenden',

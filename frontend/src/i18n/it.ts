@@ -1184,6 +1184,7 @@ export const messages: Messages = {
       inbox: 'Casella delle note',
       pad: 'Blocchetto di note',
       dotpool: 'Riserva di bollini',
+      mood: 'Barometro dell’umore',
       table: 'Tabella',
       mindmap: 'Mappa mentale',
       room: 'Stanza',
@@ -1341,6 +1342,8 @@ export const messages: Messages = {
       parking: (color) => `Parcheggio (${color.toLowerCase()})`,
       inbox: (color) => `Casella delle note (${color.toLowerCase()})`,
       pad: (color) => `Blocchetto di note (${color.toLowerCase()})`,
+      mood: (count, average, named) =>
+        `Barometro dell’umore, ${named ? 'con nomi' : 'anonimo'}, ${plural('it', count, { one: '1 risposta', other: '# risposte' })}${average === null ? '' : `, media ${average} su 100`}`,
       dotPool: (colors, named) =>
         `Riserva di bollini (${colors.toLowerCase()}), ${named ? 'con nomi' : 'anonima'}`,
       dot: (color, name) =>
@@ -1430,6 +1433,16 @@ export const messages: Messages = {
       dotNames: 'Mostra i nomi sui bollini',
       dotNamesOn: 'Ogni bollino mostra chi l’ha messo.',
       dotNamesOff: 'Nessuno vede chi ha messo quale bollino.',
+      moodSettings: 'Impostazioni del barometro dell’umore',
+      moodMine: 'Il tuo cursore',
+      moodNotYet: 'Non ancora posizionato',
+      moodOf: 'su 100',
+      moodUnset: 'Ritira il mio cursore',
+      moodClear: 'Ritira tutti i cursori',
+      moodNames: 'Mostra i nomi sui cursori',
+      moodNamesOn: 'Ogni cursore mostra di chi è.',
+      moodNamesOff: 'Nessuno vede di chi è ogni cursore.',
+      moodHint: 'Premi la scala per posizionare il tuo cursore',
       textSize: 'Dimensione del testo',
       showDone: 'Mostra fatte',
       hideDone: 'Nascondi fatte',
