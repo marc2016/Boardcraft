@@ -25,13 +25,17 @@ export const ROOM_EDGE = 12
 /** The colour of a new room. */
 export const ROOM_COLOR: ShapeColor = 'blue'
 
-/** Where the name of a room is: the top strip, inside its frame. */
+/** The space the incognito mark of an anonymous area takes before its name. */
+export const AREA_MARK_SPACE = ROOM_NAME_SIZE + 12
+
+/** Where the name of a room is: the top strip, inside its frame, after the mark of an anonymous area. */
 export function roomNameBox(room: RoomElement): Box {
   const { x, y, w } = room.data
+  const mark = room.data.anonymous === true ? AREA_MARK_SPACE : 0
   return {
-    x: x + ROOM_PADDING,
+    x: x + ROOM_PADDING + mark,
     y: y + ROOM_PADDING,
-    w: Math.max(w - 2 * ROOM_PADDING, 40),
+    w: Math.max(w - 2 * ROOM_PADDING - mark, 40),
     h: ROOM_NAME_SIZE,
   }
 }
@@ -42,10 +46,14 @@ export function roomBody(room: RoomElement): Box {
   return { x, y: y + ROOM_HEADER, w, h: Math.max(h - ROOM_HEADER, 0) }
 }
 
-/** The name a room shows: its own, or "Room" when it is blank. */
+/** The name a room shows: its own, or "Room" ("Anonymous area") when it is blank. */
 export function roomName(room: RoomElement): string {
   const name = room.data.label.trim()
-  return name === '' ? currentMessages().board.breakout.room : name
+  if (name !== '') {
+    return name
+  }
+  const t = currentMessages().board
+  return room.data.anonymous === true ? t.tools.anonymous : t.breakout.room
 }
 
 /** The name of the n-th new room: "Room 3". */

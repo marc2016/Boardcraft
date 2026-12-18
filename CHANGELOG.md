@@ -6,6 +6,13 @@ is made is described in the [README](README.md#releasing).
 
 ## [Unreleased]
 
+### Boards
+
+- Anonymous areas: the new tool _Anonymous area_ (key `O`) draws a frame on the
+  board. While someone's pointer is inside it, the others do not see it, nor who
+  selected what lies in it. The area is moved, resized and renamed like a room of a
+  breakout and takes what lies in it along.
+
 ### Administration
 
 - Addresses of disposable email services can no longer be used to register or be

@@ -1160,6 +1160,7 @@ export const en = {
       table: 'Table',
       mindmap: 'Mind map',
       room: 'Room',
+      anonymous: 'Anonymous area',
       image: 'Image',
       video: 'Video',
     },
@@ -1313,6 +1314,8 @@ export const en = {
       dot: (color: string, name?: string) =>
         `${color} dot${name === undefined ? '' : ` from ${name}`}`,
       room: (color: string, name: string) => `${color} room “${name}”`,
+      anonymousArea: (color: string, name: string) =>
+        `${color} anonymous area “${name}”`,
       todo: (color: string, progress: string) =>
         `${color} to-do list${progress === '' ? '' : `, ${progress} done`}`,
       level: (depth: number) => `level ${depth}`,

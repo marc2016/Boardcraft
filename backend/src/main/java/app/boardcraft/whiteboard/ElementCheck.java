@@ -561,7 +561,8 @@ public final class ElementCheck {
     /**
      * A room: a named frame that marks an area of the board, at least
      * {@link #MIN_ROOM_WIDTH} by {@link #MIN_ROOM_HEIGHT}, with a one-line name of
-     * up to {@link #MAX_ROOM_NAME} characters and a shape colour for its tint.
+     * up to {@link #MAX_ROOM_NAME} characters and a shape colour for its tint;
+     * {@code anonymous} when it is an anonymous area rather than a room of a breakout.
      */
     private static ObjectNode room(JsonNode data) {
         ObjectNode clean = box(data);
@@ -571,6 +572,11 @@ public final class ElementCheck {
         // Blank while it is typed; the web app shows a blank name as "Room".
         clean.put("label", oneLine(string(data.get("label"), MAX_ROOM_NAME)));
         clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        // An anonymous area (#322): the web apps hide the pointers and selections of whoever works in it.
+        JsonNode anonymous = data.get("anonymous");
+        if (anonymous != null && anonymous.isBoolean() && anonymous.booleanValue()) {
+            clean.put("anonymous", true);
+        }
         return clean;
     }
 

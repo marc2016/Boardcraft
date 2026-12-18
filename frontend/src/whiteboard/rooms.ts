@@ -40,11 +40,14 @@ export function newRoom(
   }
 }
 
-/** The rooms on the board, in reading order: row by row, from the left. */
+/** The rooms on the board, in reading order: row by row, from the left. Anonymous areas are no rooms of a breakout. */
 export function roomsOnBoard(store: BoardStore): RoomElement[] {
   const rooms = store
     .all()
-    .filter((element): element is RoomElement => element.type === 'room')
+    .filter(
+      (element): element is RoomElement =>
+        element.type === 'room' && element.data.anonymous !== true,
+    )
   const byId = new Map(rooms.map((room) => [room.id, room]))
   return inReadingOrder(rooms.map((room) => [room.id, room.data] as const)).map(
     (id) => byId.get(id)!,
