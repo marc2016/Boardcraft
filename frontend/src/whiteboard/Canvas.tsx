@@ -35,6 +35,7 @@ import { Bin } from './Bin'
 import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
+import { isAnonymousMood, moodValueAt, onMoodStrip, placeMeter } from './mood'
 import {
   columnColorAt,
   HIDE_POINTER_AFTER,
@@ -305,6 +306,8 @@ type Gesture =
       /** Pressed on the marker of a docking point: a click or an end on the empty board makes a connected copy. */
       fromMarker: { element: string; side: Side } | null
     }
+  /** Pressed on the scale of a mood meter: the person's own slider follows until it is let go. */
+  | { kind: 'mood'; id: string; value: number }
   /** Tools that act where the pointer is let go without having been dragged. */
   | { kind: 'click'; startScreen: Point }
   | { kind: 'none' }
@@ -1601,6 +1604,24 @@ export function Canvas() {
         pull: { pool: hit, color: columnColorAt(hit, point) },
       }
     }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'mood' &&
+      rotationOf(hit) === 0 &&
+      !onMoodStrip(hit, point) &&
+      store.moodKey(hit.id) !== null
+    ) {
+      // The scale of a mood meter, locked or not: the person's own slider goes where it is
+      // pressed and follows the pointer. The meter is not selected, which would tell who answers.
+      const value = moodValueAt(hit, point)
+      store.changeMood(hit.id, { op: 'set', value }, false)
+      if (isAnonymousMood(hit)) {
+        sync?.hidePointer(Number.POSITIVE_INFINITY)
+        pullHidesPointer.current = true
+      }
+      return { kind: 'mood', id: hit.id, value }
+    }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
       store.select(pickFor(store, hit.id, false))
@@ -1783,6 +1804,7 @@ export function Canvas() {
         case 'note':
         case 'pad':
         case 'dotpool':
+        case 'mood':
         case 'table':
         case 'text':
         case 'icon':
@@ -2264,6 +2286,17 @@ export function Canvas() {
         })
         break
       }
+      case 'mood': {
+        const meter = store.get(current.id)
+        if (meter?.type === 'mood') {
+          const value = moodValueAt(meter, point)
+          if (value !== current.value) {
+            current.value = value
+            store.changeMood(current.id, { op: 'set', value }, false)
+          }
+        }
+        break
+      }
       case 'click':
       case 'none':
         break
@@ -2461,6 +2494,8 @@ export function Canvas() {
             placePad(store, point, snap)
           } else if (store.tool === 'dotpool') {
             placePool(store, point, snap)
+          } else if (store.tool === 'mood') {
+            placeMeter(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
           } else if (store.tool === 'todo') {
@@ -2497,6 +2532,10 @@ export function Canvas() {
             openMenuAt(event)
           }
         }
+        break
+      case 'mood':
+        // Let go: the slider is placed for everybody.
+        store.changeMood(current.id, { op: 'set', value: current.value })
         break
       case 'none':
         break
@@ -2548,8 +2587,10 @@ export function Canvas() {
     // Safari cancels a stylus when iPadOS takes its touch for itself, such as for
     // handwriting: what was drawn or erased by then stays, as if the stylus had lifted.
     if (
-      event.pointerType === 'pen' &&
-      (gesture.current?.kind === 'pen' || gesture.current?.kind === 'erase')
+      (event.pointerType === 'pen' &&
+        (gesture.current?.kind === 'pen' ||
+          gesture.current?.kind === 'erase')) ||
+      gesture.current?.kind === 'mood'
     ) {
       onPointerUp(event)
       return
@@ -2807,6 +2848,12 @@ export function Canvas() {
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
                       stack={stacks.get(element.id)}
+                      moodKey={
+                        element.type === 'mood'
+                          ? store.moodKey(element.id)
+                          : undefined
+                      }
+                      canVote={element.type === 'mood' && store.canEdit}
                       table={
                         element.type === 'table'
                           ? tableLayout(element, notesOf(element, everything))

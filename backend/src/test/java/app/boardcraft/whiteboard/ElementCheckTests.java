@@ -693,6 +693,27 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAMoodMeterWithItsSliders() {
+        String key = "0123456789abcdef0123456789abcdef";
+        ObjectNode data = check("mood", "{'x':10,'y':20,'w':360,'h':120,'named':true,'text':'hi','votes':[{'key':'"
+                + key + "','value':42,'name':'Ada','extra':1}]}")
+            .data();
+        assertThat(data.get("named").booleanValue()).isTrue();
+        assertThat(data.has("text")).isFalse();
+        assertThat(data.get("votes").get(0).get("value").intValue()).isEqualTo(42);
+        assertThat(data.get("votes").get(0).get("name").stringValue()).isEqualTo("Ada");
+        assertThat(data.get("votes").get(0).has("extra")).isFalse();
+        // Without sliders, a meter has none.
+        assertThat(check("mood", "{'x':0,'y':0,'w':360,'h':120}").data().get("votes").isEmpty()).isTrue();
+        refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':[{'key':'" + key + "','value':140}]}");
+        refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':[{'key':'" + key + "','value':4.5}]}");
+        refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':[{'key':'nothex','value':4}]}");
+        refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':[{'key':'" + key + "','value':1},{'key':'" + key
+                + "','value':2}]}");
+        refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':{}}");
+    }
+
+    @Test
     void keepsAVotingDotRoundWithAnOptionalName() {
         ObjectNode named = check("dot", "{'x':10,'y':20,'w':36,'h':50,'color':'green','name':'Ada Lovelace'}").data();
         assertThat(named.get("h").doubleValue()).isEqualTo(36);

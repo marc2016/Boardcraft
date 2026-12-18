@@ -1,5 +1,7 @@
 import {
   mdiAccountOutline,
+  mdiEmoticonHappyOutline,
+  mdiEmoticonSadOutline,
   mdiHelpBoxOutline,
   mdiIncognito,
   mdiImageOutline,
@@ -56,6 +58,7 @@ import {
   type PadElement,
   type DotElement,
   type DotPoolElement,
+  type MoodElement,
   paletteEdge,
   type TableElement,
   type ShapeColor,
@@ -84,6 +87,14 @@ import {
 import { STACK_EDGE, STACK_EDGES } from './stacks'
 import { contrast, overWhite, rgbOf } from './contrast'
 import { pilesOf, poolStripHeight } from './dots'
+import {
+  knobsOf,
+  moodAverage,
+  moodLayout,
+  moodStripHeight,
+  moodX,
+} from './mood'
+import { currentMessages } from '@/i18n'
 import { initials } from '@/lib/format'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
 import {
@@ -716,8 +727,14 @@ export const ElementView = memo(function ElementView({
   topicColor = 'ink',
   stack,
   table,
+  moodKey = null,
+  canVote = false,
 }: {
   element: BoardElement
+  /** For a mood meter: the key of the person's own slider, to ring it. */
+  moodKey?: string | null
+  /** For a mood meter: whether the person may answer, so that their slider shows before they do. */
+  canVote?: boolean
   /** For a note in a stack: how deep it lies (0 on top) and how many notes the stack holds. */
   stack?: { depth: number; count: number }
   /** The points of a line, from `pathKey`. */
@@ -847,6 +864,16 @@ export const ElementView = memo(function ElementView({
       return (
         <g data-element={elementId} data-type="dotpool">
           <DotPoolBody element={element} />
+        </g>
+      )
+    case 'mood':
+      return (
+        <g
+          data-element={elementId}
+          data-type="mood"
+          data-named={element.data.named === true ? '' : undefined}
+        >
+          <MoodBody element={element} mine={moodKey} canVote={canVote} />
         </g>
       )
     case 'dot':
@@ -1633,6 +1660,204 @@ function DotBody({ element }: { element: DotElement }) {
           {initials(name)}
         </text>
       )}
+    </>
+  )
+}
+
+/** The colours along the scale of a mood meter, from sad to happy. */
+const MOOD_SAD = '#ef4444'
+const MOOD_MIDDLE = '#f5b301'
+const MOOD_HAPPY = '#22a55e'
+/** The ring around the person's own slider: the app's blue. */
+const MOOD_MINE = '#2f5bea'
+
+/**
+ * A mood meter: a tray like a dot pool's, with a strip on top, and below it a
+ * scale from red to green between a sad and a happy face. Sliders are white
+ * knobs on it, the person's own with a blue ring; before they answer, it shows
+ * dashed in the middle. A dark bar marks the average.
+ */
+function MoodBody({
+  element,
+  mine,
+  canVote,
+}: {
+  element: MoodElement
+  mine: string | null
+  canVote: boolean
+}) {
+  const { x, y, w, h } = element.data
+  const strip = moodStripHeight(element)
+  const layout = moodLayout(element)
+  const r = Math.min(12, w / 8, h / 8)
+  const grip = Math.min(strip / 2, 3)
+  const mark = Math.min(strip - 4, 16)
+  const knobs = knobsOf(element, mine, layout)
+  const average = moodAverage(element)
+  const answered = knobs.some((knob) => knob.mine)
+  const gradient = `mood-scale-${element.id}`
+  const words = currentMessages().board.bar
+  const { knob, thickness } = layout
+  return (
+    <>
+      <defs>
+        <linearGradient id={gradient} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor={MOOD_SAD} />
+          <stop offset="0.5" stopColor={MOOD_MIDDLE} />
+          <stop offset="1" stopColor={MOOD_HAPPY} />
+        </linearGradient>
+      </defs>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={r}
+        fill="rgb(17 24 39 / 0.12)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={r}
+        fill="#f8fafc"
+        stroke={POOL_EDGE}
+        strokeWidth={1}
+      />
+      <path
+        d={`M${x} ${y + strip} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + strip} Z`}
+        fill="rgb(17 24 39 / 0.06)"
+        data-mood-strip=""
+      />
+      <line
+        x1={x}
+        y1={y + strip}
+        x2={x + w}
+        y2={y + strip}
+        stroke={POOL_EDGE}
+        strokeWidth={1}
+      />
+      <g fill="rgb(17 24 39 / 0.28)">
+        {[-1, 0, 1].map((step) => (
+          <circle
+            key={step}
+            cx={x + w / 2 + step * grip * 3}
+            cy={y + strip / 2}
+            r={grip / 2}
+          />
+        ))}
+      </g>
+      {mark > 4 && (
+        <svg
+          data-mood-mark={element.data.named === true ? 'named' : 'anonymous'}
+          x={x + w - mark - Math.max(4, r / 2)}
+          y={y + strip / 2 - mark / 2}
+          width={mark}
+          height={mark}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path
+            d={element.data.named === true ? mdiAccountOutline : mdiIncognito}
+            fill="rgb(17 24 39 / 0.45)"
+          />
+        </svg>
+      )}
+      {(
+        [
+          [layout.sad, mdiEmoticonSadOutline, MOOD_SAD],
+          [layout.happy, mdiEmoticonHappyOutline, MOOD_HAPPY],
+        ] as const
+      ).map(([at, icon, color]) => (
+        <svg
+          key={icon}
+          x={at.x - layout.face}
+          y={at.y - layout.face}
+          width={layout.face * 2}
+          height={layout.face * 2}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d={icon} fill={color} />
+        </svg>
+      ))}
+      <rect
+        data-mood-scale=""
+        x={layout.left - thickness / 2}
+        y={layout.y - thickness / 2}
+        width={layout.right - layout.left + thickness}
+        height={thickness}
+        rx={thickness / 2}
+        fill={`url(#${gradient})`}
+      />
+      {average !== null && (
+        <line
+          data-mood-average={average}
+          x1={moodX(layout, average)}
+          x2={moodX(layout, average)}
+          y1={layout.y - knob * 1.6}
+          y2={layout.y + knob * 1.6}
+          stroke={TEXT_COLOR}
+          strokeWidth={Math.max(1.5, knob / 5)}
+          strokeLinecap="round"
+        />
+      )}
+      {canVote && !answered && (
+        <circle
+          data-mood-knob="ghost"
+          cx={moodX(layout, 50)}
+          cy={layout.y}
+          r={knob}
+          fill="rgb(255 255 255 / 0.7)"
+          stroke={MOOD_MINE}
+          strokeWidth={Math.max(1.5, knob / 6)}
+          strokeDasharray={`${knob / 3} ${knob / 4}`}
+        >
+          <title>{words.moodHint}</title>
+        </circle>
+      )}
+      {knobs.map((one) => (
+        <g
+          key={one.key}
+          data-mood-knob={one.mine ? 'mine' : ''}
+          data-value={one.value}
+        >
+          {(one.mine || one.name !== undefined) && (
+            <title>{one.mine ? words.moodMine : one.name}</title>
+          )}
+          <circle
+            cx={one.x}
+            cy={one.y + Math.max(1, knob / 8)}
+            r={knob}
+            fill="rgb(17 24 39 / 0.18)"
+          />
+          <circle
+            cx={one.x}
+            cy={one.y}
+            r={knob - 0.5}
+            fill="#ffffff"
+            stroke={one.mine ? MOOD_MINE : 'rgb(17 24 39 / 0.45)'}
+            strokeWidth={one.mine ? Math.max(2, knob / 5) : 1}
+          />
+          {one.name !== undefined && (
+            <text
+              x={one.x}
+              y={one.y}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontFamily={FONT_FAMILY}
+              fontSize={knob * 0.8}
+              fontWeight={600}
+              fill={TEXT_COLOR}
+              style={{ userSelect: 'none' }}
+            >
+              {initials(one.name)}
+            </text>
+          )}
+        </g>
+      ))}
     </>
   )
 }

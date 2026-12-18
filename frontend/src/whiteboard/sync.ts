@@ -51,6 +51,7 @@ import {
   liesInAnonymousArea,
 } from './anonymousAreas'
 import { isAnonymousDot } from './dots'
+import { isAnonymousMood, type MoodOp } from './mood'
 import type { TodoOp } from './todo'
 import type { Playback } from './playback'
 
@@ -138,6 +139,8 @@ type ServerMessage =
   | {
       type: 'init'
       you: WirePerson
+      /** The person's voter value for mood meters; missing from a server before them. */
+      voter?: string
       role: Role
       board: { name: string; background: Background }
       elements: WireElement[]
@@ -664,6 +667,16 @@ export class BoardSync implements ChangeListener {
     this.reportSettled()
   }
 
+  /**
+   * The person set or took back their slider on a mood meter. What waits for
+   * its turn goes first, so that the change never overtakes the meter.
+   */
+  changedMood(element: string, op: MoodOp) {
+    this.flush()
+    this.enqueue({ type: 'mood', element, op }, [element], [])
+    this.reportSettled()
+  }
+
   /** Sends what was typed into entries of lists. Every other change of entries waits behind it. */
   private flushTyped() {
     clearTimeout(this.typedTimer)
@@ -766,7 +779,7 @@ export class BoardSync implements ChangeListener {
 
   /**
    * The part of a selection the others see. Who selected an anonymous dot would
-   * tell who placed it; what lies in an anonymous area is worked on unseen.
+   * tell who placed it, and so for a slider on an anonymous meter; what lies in an anonymous area is worked on unseen.
    */
   private sharedIds(ids: readonly string[]): string[] {
     const areas = anonymousAreas(this.store.all())
@@ -774,6 +787,7 @@ export class BoardSync implements ChangeListener {
       const element = this.store.get(id)
       return (
         !isAnonymousDot(element) &&
+        !isAnonymousMood(element) &&
         !liesInAnonymousArea(element, areas, this.store.scene)
       )
     })
@@ -1090,6 +1104,7 @@ export class BoardSync implements ChangeListener {
           }
         }
         store.setRole(message.role)
+        store.setVoter(message.voter ?? null)
         store.setBoard(message.board.name, message.board.background)
         store.setPeople(
           personOf(message.you),

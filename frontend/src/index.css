@@ -764,3 +764,12 @@
     cursor: move;
   }
 }
+
+/* For editors with the select tool, the scale of a mood meter takes their slider and its strip moves it. */
+[data-board-canvas][data-can-edit][data-tool='select'] [data-type='mood'] {
+  cursor: pointer;
+
+  & [data-mood-strip] {
+    cursor: move;
+  }
+}

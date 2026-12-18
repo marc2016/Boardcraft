@@ -1157,6 +1157,7 @@ export const en = {
       inbox: 'Note inbox',
       pad: 'Note pad',
       dotpool: 'Dot pool',
+      mood: 'Mood meter',
       table: 'Table',
       mindmap: 'Mind map',
       room: 'Room',
@@ -1309,6 +1310,8 @@ export const en = {
       parking: (color: string) => `${color} parking lot`,
       inbox: (color: string) => `${color} note inbox`,
       pad: (color: string) => `${color} note pad`,
+      mood: (count: number, average: number | null, named: boolean): string =>
+        `Mood meter, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 answer', other: '# answers' })}${average === null ? '' : `, average ${average} of 100`}`,
       dotPool: (colors: string, named: boolean): string =>
         `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
       dot: (color: string, name?: string) =>
@@ -1401,6 +1404,16 @@ export const en = {
       dotNames: 'Show names on dots',
       dotNamesOn: 'Each dot shows who placed it.',
       dotNamesOff: 'Nobody sees who placed which dot.',
+      moodSettings: 'Mood meter settings',
+      moodMine: 'Your slider',
+      moodNotYet: 'Not placed yet',
+      moodOf: 'of 100',
+      moodUnset: 'Take my slider back',
+      moodClear: 'Take all sliders back',
+      moodNames: 'Show names on sliders',
+      moodNamesOn: 'Each slider shows whose it is.',
+      moodNamesOff: 'Nobody sees whose slider is whose.',
+      moodHint: 'Press the scale to place your slider',
       textSize: 'Text size',
       showDone: 'Show done',
       hideDone: 'Hide done',

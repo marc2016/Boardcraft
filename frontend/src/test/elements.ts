@@ -16,6 +16,8 @@ import type {
   RoomData,
   RoomElement,
   DotPoolElement,
+  MoodData,
+  MoodElement,
   TableData,
   TableElement,
   PadElement,
@@ -339,6 +341,17 @@ export function dot(id: string, data: Partial<DotData> = {}): DotElement {
     z: 1,
     version: 1,
     data: { x: 0, y: 0, w: 36, h: 36, color: 'blue', ...data },
+  }
+}
+
+/** A mood meter: an anonymous one of 400 by 120 at the origin without sliders unless the test says otherwise. */
+export function meter(id: string, data: Partial<MoodData> = {}): MoodElement {
+  return {
+    id,
+    type: 'mood',
+    z: 1,
+    version: 1,
+    data: { x: 0, y: 0, w: 400, h: 120, votes: [], ...data },
   }
 }
 

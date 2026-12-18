@@ -1168,6 +1168,7 @@ export const messages: Messages = {
       inbox: 'Briefjesbus',
       pad: 'Notitieblok',
       dotpool: 'Stippenbak',
+      mood: 'Stemmingsmeter',
       table: 'Tabel',
       mindmap: 'Mindmap',
       room: 'Ruimte',
@@ -1325,6 +1326,8 @@ export const messages: Messages = {
       parking: (color) => `Parkeerplaats (${color.toLowerCase()})`,
       inbox: (color) => `Briefjesbus (${color.toLowerCase()})`,
       pad: (color) => `Notitieblok (${color.toLowerCase()})`,
+      mood: (count, average, named) =>
+        `Stemmingsmeter, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 antwoord', other: '# antwoorden' })}${average === null ? '' : `, gemiddeld ${average} van 100`}`,
       dotPool: (colors, named) =>
         `Stippenbak (${colors.toLowerCase()}), ${named ? 'met namen' : 'anoniem'}`,
       dot: (color, name) =>
@@ -1418,6 +1421,16 @@ export const messages: Messages = {
       dotNames: 'Namen op de stippen tonen',
       dotNamesOn: 'Elke stip toont wie hem heeft gezet.',
       dotNamesOff: 'Niemand ziet wie welke stip heeft gezet.',
+      moodSettings: 'Instellingen van de stemmingsmeter',
+      moodMine: 'Jouw schuifje',
+      moodNotYet: 'Nog niet geplaatst',
+      moodOf: 'van 100',
+      moodUnset: 'Mijn schuifje terugnemen',
+      moodClear: 'Alle schuifjes terugnemen',
+      moodNames: 'Namen bij de schuifjes tonen',
+      moodNamesOn: 'Elk schuifje toont van wie het is.',
+      moodNamesOff: 'Niemand ziet van wie welk schuifje is.',
+      moodHint: 'Druk op de schaal om je schuifje te plaatsen',
       textSize: 'Tekstgrootte',
       showDone: 'Afgeronde tonen',
       hideDone: 'Afgeronde verbergen',

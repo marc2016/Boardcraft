@@ -30,6 +30,8 @@ public class InstanceSettings {
 
     private static final String ALLOWED_EMAIL_DOMAINS = "allowed_email_domains";
 
+    private static final String MOOD_SECRET = "mood_secret";
+
     /** The largest uploaded video, in megabytes, until an administrator changes it. */
     public static final int DEFAULT_VIDEO_UPLOAD_MB = 200;
 
@@ -131,6 +133,23 @@ public class InstanceSettings {
     /** Sets the allowed domains; they must be {@linkplain DisposableEmailDomains#checkedDomains checked}. */
     public void setAllowedEmailDomains(List<String> domains) {
         setText(ALLOWED_EMAIL_DOMAINS, String.join("\n", domains));
+    }
+
+    /**
+     * The secret that the keys of sliders on mood meters are derived from: made
+     * at random on first use and kept, so that a person finds their sliders again.
+     */
+    public byte[] moodSecret() {
+        byte[] fresh = new byte[32];
+        new java.security.SecureRandom().nextBytes(fresh);
+        this.jdbc.sql("INSERT INTO instance_settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO NOTHING")
+            .params(MOOD_SECRET, java.util.Base64.getEncoder().encodeToString(fresh))
+            .update();
+        String stored = this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(MOOD_SECRET)
+            .query(String.class)
+            .single();
+        return java.util.Base64.getDecoder().decode(stored);
     }
 
     private List<String> domains(String key) {

@@ -8,6 +8,7 @@ import { formatList } from '@/lib/format'
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
+import { moodAverage } from './mood'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
@@ -183,6 +184,12 @@ function name(element: BoardElement, longest: number): string {
       )
     case 'dot':
       return words.dot(COLOR_NAMES[element.data.color], element.data.name)
+    case 'mood':
+      return words.mood(
+        element.data.votes.length,
+        moodAverage(element),
+        element.data.named === true,
+      )
     case 'table':
       return tableName(element)
     case 'room':

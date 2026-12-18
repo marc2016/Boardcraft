@@ -64,6 +64,7 @@ import {
   type Reactor,
   type ShapeColor,
   type ShapeKind,
+  type MoodVote,
   isLocked,
   onlyTheLock,
 } from './model'
@@ -88,6 +89,7 @@ import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
+import { moodKey, withMoodOp, type MoodOp } from './mood'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -101,6 +103,7 @@ export type Tool =
   | 'note'
   | 'pad'
   | 'dotpool'
+  | 'mood'
   | 'table'
   | 'shape'
   | 'text'
@@ -240,6 +243,8 @@ export interface ChangeListener {
   unparkedAll?(element: string): void
   /** The person changed one entry of a to-do list. */
   changedTodo?(element: string, op: TodoOp): void
+  /** The person set or took back their slider on a mood meter, or took all back. */
+  changedMood?(element: string, op: MoodOp): void
   /**
    * The person changed an element. `created` says that it was not there
    * before this change, so that it can be stored before it is moved.
@@ -390,6 +395,9 @@ export class BoardStore {
   background: Background = 'grid'
   status: Status = 'connecting'
   me: Person | null = null
+  /** The person's voter value from the server, from which the keys of their own sliders on mood meters follow. */
+  voter: string | null = null
+  private moodKeys = new Map<string, string>()
 
   /** Whether this person is on the board through a guest link, without an account. */
   get isGuest(): boolean {
@@ -1739,6 +1747,64 @@ export class BoardStore {
     if (this.editing === id) {
       this.editingPart = part
       this.notify()
+    }
+  }
+
+  /** The key of the person's own slider on a mood meter, once the server told who they are. */
+  moodKey(id: string): string | null {
+    if (this.voter === null) {
+      return null
+    }
+    let key = this.moodKeys.get(id)
+    if (key === undefined) {
+      key = moodKey(this.voter, id)
+      this.moodKeys.set(id, key)
+    }
+    return key
+  }
+
+  setVoter(voter: string | null) {
+    if (voter !== this.voter) {
+      this.voter = voter
+      this.moodKeys.clear()
+      this.notify()
+    }
+  }
+
+  /** The person's own slider on a meter, if they placed it. */
+  ownVote(id: string): MoodVote | undefined {
+    const meter = this.elements.get(id)
+    const key = this.moodKey(id)
+    return meter?.type === 'mood' && key !== null
+      ? meter.data.votes.find((vote) => vote.key === key)
+      : undefined
+  }
+
+  /**
+   * Changes the sliders of a mood meter: shows it at once and has it sent.
+   * Editors may; a locked meter still takes answers, but is not cleared. It
+   * is no step of the history: one's answer is not undone with the board.
+   * With `send` false it is only shown, while the slider is dragged.
+   */
+  changeMood(id: string, op: MoodOp, send = true) {
+    const meter = this.elements.get(id)
+    const key = this.moodKey(id)
+    if (
+      !this.canEdit ||
+      meter?.type !== 'mood' ||
+      key === null ||
+      (op.op === 'clear' && isLocked(meter))
+    ) {
+      return
+    }
+    const votes = withMoodOp(meter.data, op, key, this.me?.name)
+    if (votes !== meter.data.votes) {
+      this.elements.set(id, { ...meter, data: { ...meter.data, votes } })
+      this.ordered = null
+      this.notify()
+    }
+    if (send) {
+      this.listener?.changedMood?.(id, op)
     }
   }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { image, line, note, pen, shape, text } from '@/test/elements'
+import { image, line, meter, note, pen, shape, text } from '@/test/elements'
 
 import type { BoardElement } from './model'
 import { describeElement, describeSelection, readingOrder } from './reading'
@@ -167,6 +167,21 @@ describe('ink on sticky notes in words', () => {
     )
     expect(describeElement(card, sceneOf(card))).toBe(
       'Yellow sticky note “Plan”',
+    )
+  })
+})
+
+describe('the name of a mood meter', () => {
+  it('says how many answered and the average', () => {
+    const votes = [20, 40, 90].map((value, index) => ({
+      key: String(index).repeat(32),
+      value,
+    }))
+    expect(describeElement(meter('m', { votes }), sceneOf())).toBe(
+      'Mood meter, anonymous, 3 answers, average 50 of 100',
+    )
+    expect(describeElement(meter('m', { named: true }), sceneOf())).toBe(
+      'Mood meter, with names, 0 answers',
     )
   })
 })

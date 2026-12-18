@@ -1179,6 +1179,7 @@ export const messages: Messages = {
       inbox: 'Buzón de notas',
       pad: 'Bloc de notas',
       dotpool: 'Reserva de puntos',
+      mood: 'Barómetro de ánimo',
       table: 'Tabla',
       mindmap: 'Mapa mental',
       room: 'Sala',
@@ -1333,6 +1334,8 @@ export const messages: Messages = {
       parking: (color) => `Aparcamiento (${color.toLowerCase()})`,
       inbox: (color) => `Buzón de notas (${color.toLowerCase()})`,
       pad: (color) => `Bloc de notas (${color.toLowerCase()})`,
+      mood: (count, average, named) =>
+        `Barómetro de ánimo, ${named ? 'con nombres' : 'anónimo'}, ${plural('es', count, { one: '1 respuesta', other: '# respuestas' })}${average === null ? '' : `, media ${average} de 100`}`,
       dotPool: (colors, named) =>
         `Reserva de puntos (${colors.toLowerCase()}), ${named ? 'con nombres' : 'anónima'}`,
       dot: (color, name) =>
@@ -1422,6 +1425,16 @@ export const messages: Messages = {
       dotNames: 'Mostrar nombres en los puntos',
       dotNamesOn: 'Cada punto muestra quién lo ha puesto.',
       dotNamesOff: 'Nadie ve quién ha puesto cada punto.',
+      moodSettings: 'Ajustes del barómetro de ánimo',
+      moodMine: 'Tu control',
+      moodNotYet: 'Aún sin colocar',
+      moodOf: 'de 100',
+      moodUnset: 'Quitar mi control',
+      moodClear: 'Quitar todos los controles',
+      moodNames: 'Mostrar nombres en los controles',
+      moodNamesOn: 'Cada control muestra de quién es.',
+      moodNamesOff: 'Nadie ve de quién es cada control.',
+      moodHint: 'Pulsa la escala para colocar tu control',
       textSize: 'Tamaño del texto',
       showDone: 'Mostrar hechas',
       hideDone: 'Ocultar hechas',
