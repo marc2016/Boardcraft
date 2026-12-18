@@ -13,6 +13,8 @@ import type {
   DotData,
   DotElement,
   DotPoolData,
+  RoomData,
+  RoomElement,
   DotPoolElement,
   MoodData,
   MoodElement,
@@ -350,5 +352,28 @@ export function meter(id: string, data: Partial<MoodData> = {}): MoodElement {
     z: 1,
     version: 1,
     data: { x: 0, y: 0, w: 400, h: 120, votes: [], ...data },
+  }
+}
+
+/** An anonymous area (#322): a blank-named blue room of 800 by 600 at the origin, flagged anonymous, unless the test says otherwise. */
+export function anonymousArea(
+  id: string,
+  data: Partial<RoomData> = {},
+): RoomElement {
+  return {
+    id,
+    type: 'room',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 800,
+      h: 600,
+      label: '',
+      color: 'blue',
+      anonymous: true,
+      ...data,
+    },
   }
 }

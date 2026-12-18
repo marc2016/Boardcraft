@@ -499,6 +499,11 @@ export interface RoomData extends Lockable {
   /** One line of up to 40 characters. */
   label: string
   color: ShapeColor
+  /**
+   * An anonymous area (#322) rather than a room of a breakout: the others do not
+   * see the pointer or the selection of whoever works in it. See `anonymousAreas.ts`.
+   */
+  anonymous?: boolean
 }
 
 /** A column or a row of a table. Its id stays with it when it is renamed or others are removed. */

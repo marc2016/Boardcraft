@@ -1183,6 +1183,7 @@ export const messages: Messages = {
       table: 'Tabla',
       mindmap: 'Mapa mental',
       room: 'Sala',
+      anonymous: 'Zona anónima',
       image: 'Imagen',
       video: 'Vídeo',
     },
@@ -1340,6 +1341,8 @@ export const messages: Messages = {
       dot: (color, name) =>
         `Punto (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Sala (${color.toLowerCase()}) «${name}»`,
+      anonymousArea: (color, name) =>
+        `Zona anónima (${color.toLowerCase()}) «${name}»`,
       todo: (color, progress) =>
         `Lista de tareas (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} hechas`}`,
       level: (depth) => `nivel ${depth}`,

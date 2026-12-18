@@ -502,6 +502,16 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsTheFlagOfAnAnonymousArea() {
+        Incoming area = check("room", "{'x':1,'y':2,'w':800,'h':600,'label':'','color':'blue','anonymous':true}");
+
+        assertThat(area.data().toString())
+            .isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":800.0,\"h\":600.0,\"label\":\"\",\"color\":\"blue\",\"anonymous\":true}");
+        assertThat(check("room", "{'x':1,'y':2,'w':800,'h':600,'label':'','color':'blue','anonymous':'yes'}").data().has("anonymous"))
+            .isFalse();
+    }
+
+    @Test
     void refusesARoomThatIsTooSmallOrHasABadNameOrColour() {
         refused("room", "{'x':0,'y':0,'w':399,'h':600,'label':'Room','color':'blue'}");
         refused("room", "{'x':0,'y':0,'w':800,'h':299,'label':'Room','color':'blue'}");

@@ -193,7 +193,9 @@ function name(element: BoardElement, longest: number): string {
     case 'table':
       return tableName(element)
     case 'room':
-      return words.room(COLOR_NAMES[element.data.color], roomName(element))
+      return (
+        element.data.anonymous === true ? words.anonymousArea : words.room
+      )(COLOR_NAMES[element.data.color], roomName(element))
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(

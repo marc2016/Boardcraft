@@ -79,6 +79,7 @@ import {
 } from './parking'
 import {
   ROOM_NAME_SIZE,
+  ROOM_PADDING,
   ROOM_RADIUS,
   roomName,
   roomNameBox,
@@ -1338,6 +1339,7 @@ function RoomBody({
 }) {
   const { x, y, w, h, color } = element.data
   const at = roomNameBox(element)
+  const anonymous = element.data.anonymous === true
   const tint = overWhite(rgbOf(SHAPE_COLORS[color].fill), 0.1)
   const edge =
     color === 'white' ? SHAPE_COLORS.white.stroke : ICON_COLORS[color]
@@ -1353,7 +1355,22 @@ function RoomBody({
         stroke={edge}
         strokeOpacity={0.55}
         strokeWidth={2}
+        // An anonymous area has a dashed frame and the incognito mark before its name.
+        strokeDasharray={anonymous ? '14 10' : undefined}
       />
+      {anonymous && (
+        <svg
+          data-slot="area-mark"
+          x={x + ROOM_PADDING}
+          y={at.y}
+          width={ROOM_NAME_SIZE}
+          height={ROOM_NAME_SIZE}
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
+          <path d={mdiIncognito} fill={edge} />
+        </svg>
+      )}
       <clipPath id={`room-name-${element.id}`}>
         <rect x={at.x} y={at.y - 4} width={at.w} height={at.h + 8} />
       </clipPath>

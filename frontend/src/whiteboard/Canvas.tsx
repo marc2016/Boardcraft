@@ -29,6 +29,7 @@ import {
   placeShape,
   unlocked,
 } from './actions'
+import { newAnonymousArea, placeAnonymousArea } from './anonymousAreas'
 import { useBoard } from './BoardContext'
 import { Bin } from './Bin'
 import { BIN_FINGER_REACH, onBin } from './binArea'
@@ -1815,6 +1816,7 @@ export function Canvas() {
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
+        case 'anonymous':
           gesture.current = {
             kind: 'shape',
             startScreen: screen,
@@ -2205,6 +2207,14 @@ export function Canvas() {
         const corner = snapPoint(point, current.targets, snapOptions(event))
         setGuides(corner.guides)
         const box = boxFrom(current.start, corner.point)
+        if (store.tool === 'anonymous') {
+          // An area is never smaller than a room may be, also while it is drawn.
+          store.set({
+            ...newAnonymousArea(box, store.get(current.id)?.z ?? store.top()),
+            id: current.id,
+          })
+          break
+        }
         store.set({
           ...newShape(
             {
@@ -2401,6 +2411,8 @@ export function Canvas() {
           store.commit()
           store.select([current.id])
           store.setTool('select')
+        } else if (store.tool === 'anonymous') {
+          placeAnonymousArea(store, point)
         } else {
           placeShape(
             store,

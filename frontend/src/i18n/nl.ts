@@ -1172,6 +1172,7 @@ export const messages: Messages = {
       table: 'Tabel',
       mindmap: 'Mindmap',
       room: 'Ruimte',
+      anonymous: 'Anoniem gebied',
       image: 'Afbeelding',
       video: 'Video',
     },
@@ -1332,6 +1333,8 @@ export const messages: Messages = {
       dot: (color, name) =>
         `Stip (${color.toLowerCase()})${name === undefined ? '' : ` van ${name}`}`,
       room: (color, name) => `Ruimte (${color.toLowerCase()}) ‘${name}’`,
+      anonymousArea: (color, name) =>
+        `Anoniem gebied (${color.toLowerCase()}) ‘${name}’`,
       todo: (color, progress) =>
         `Takenlijst (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} klaar`}`,
       level: (depth) => `niveau ${depth}`,

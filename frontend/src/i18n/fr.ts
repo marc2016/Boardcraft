@@ -1180,6 +1180,7 @@ export const messages: Messages = {
       table: 'Tableau à colonnes',
       mindmap: 'Carte mentale',
       room: 'Salle',
+      anonymous: 'Zone anonyme',
       image: 'Image',
       video: 'Vidéo',
     },
@@ -1333,6 +1334,8 @@ export const messages: Messages = {
       dot: (color, name) =>
         `Gommette (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Salle (${color.toLowerCase()}) « ${name} »`,
+      anonymousArea: (color, name) =>
+        `Zone anonyme (${color.toLowerCase()}) « ${name} »`,
       todo: (color, progress) =>
         `Liste de tâches (${color.toLowerCase()})${progress === '' ? '' : `, ${progress} faites`}`,
       level: (depth) => `niveau ${depth}`,

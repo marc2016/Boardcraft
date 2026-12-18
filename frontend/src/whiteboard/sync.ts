@@ -45,6 +45,11 @@ import type {
   SharedView,
 } from './store'
 import type { ElementTimer } from '@/timer/elementTimer'
+import {
+  anonymousAreas,
+  inAnonymousArea,
+  liesInAnonymousArea,
+} from './anonymousAreas'
 import { isAnonymousDot } from './dots'
 import { isAnonymousMood, type MoodOp } from './mood'
 import type { TodoOp } from './todo'
@@ -357,6 +362,10 @@ export class BoardSync implements ChangeListener {
   private cursorSentAt = 0
   /** Until when the pointer is hidden from the others, as `Date.now()` counts; 0 when it is not. */
   private pointerHiddenUntil = 0
+  /** Whether the pointer is in an anonymous area, and hidden from the others for it. */
+  private pointerInArea = false
+  /** The ids of the selection as last shared, to share it again when that changes. */
+  private sharedSelection = ''
   private viewTimer: ReturnType<typeof setTimeout> | undefined
   private view: SharedView | null = null
   private viewSentAt = 0
@@ -754,16 +763,33 @@ export class BoardSync implements ChangeListener {
   committed() {
     this.flushTyped()
     this.flush()
+    // What was moved into an anonymous area, or out of one, is shown selected or no longer.
+    if (
+      this.sharedIds(this.store.selection).join(' ') !== this.sharedSelection
+    ) {
+      this.selected(this.store.selection)
+    }
   }
 
   selected(ids: readonly string[]) {
-    // Who selected an anonymous dot would tell who placed it, and so for a slider on an anonymous meter.
-    this.sendNow({
-      type: 'selection',
-      ids: ids.filter((id) => {
-        const element = this.store.get(id)
-        return !isAnonymousDot(element) && !isAnonymousMood(element)
-      }),
+    const shared = this.sharedIds(ids)
+    this.sharedSelection = shared.join(' ')
+    this.sendNow({ type: 'selection', ids: shared })
+  }
+
+  /**
+   * The part of a selection the others see. Who selected an anonymous dot would
+   * tell who placed it, and so for a slider on an anonymous meter; what lies in an anonymous area is worked on unseen.
+   */
+  private sharedIds(ids: readonly string[]): string[] {
+    const areas = anonymousAreas(this.store.all())
+    return ids.filter((id) => {
+      const element = this.store.get(id)
+      return (
+        !isAnonymousDot(element) &&
+        !isAnonymousMood(element) &&
+        !liesInAnonymousArea(element, areas, this.store.scene)
+      )
     })
   }
 
@@ -775,17 +801,30 @@ export class BoardSync implements ChangeListener {
   hidePointer(until: number) {
     const hidden = Date.now() < this.pointerHiddenUntil
     this.pointerHiddenUntil = until
-    if (!hidden && Date.now() < until) {
-      clearTimeout(this.cursorTimer)
-      this.cursorTimer = undefined
-      this.cursor = null
-      this.sendNow({ type: 'cursor', hidden: true })
+    if (!hidden && !this.pointerInArea && Date.now() < until) {
+      this.sendHidden()
     }
+  }
+
+  /** The others stop seeing the pointer at once. */
+  private sendHidden() {
+    clearTimeout(this.cursorTimer)
+    this.cursorTimer = undefined
+    this.cursor = null
+    this.sendNow({ type: 'cursor', hidden: true })
   }
 
   /** Where the person's pointer is on the board. Sent at most 20 times a second. */
   pointerAt(point: Point) {
-    if (Date.now() < this.pointerHiddenUntil) {
+    // In an anonymous area, the others do not see the pointer, until it leaves it.
+    const inArea = inAnonymousArea(point, anonymousAreas(this.store.all()))
+    if (inArea !== this.pointerInArea) {
+      this.pointerInArea = inArea
+      if (inArea && Date.now() >= this.pointerHiddenUntil) {
+        this.sendHidden()
+      }
+    }
+    if (inArea || Date.now() < this.pointerHiddenUntil) {
       return
     }
     this.cursor = point
@@ -1365,7 +1404,11 @@ export class BoardSync implements ChangeListener {
         store.personLeft(message.id)
         break
       case 'cursor':
-        if (message.hidden === true) {
+        // A pointer in an anonymous area is not shown, also when an older app still sends it.
+        if (
+          message.hidden === true ||
+          inAnonymousArea(message, anonymousAreas(store.all()))
+        ) {
           store.cursorHidden(message.id)
           break
         }
