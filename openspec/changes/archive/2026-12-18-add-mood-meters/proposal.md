@@ -8,7 +8,7 @@ At the start or the end of a workshop, a facilitator often wants to know how the
 
 ## What Changes
 
-- **New element "Mood meter".** A new tool in the toolbar (key `O`) places a meter: a scale from a sad face on the left to a happy face on the right, with a strip on top to hold and move it.
+- **New element "Mood meter".** A new tool in the toolbar (key `U`) places a meter: a scale from a sad face on the left to a happy face on the right, with a strip on top to hold and move it.
 - **Everybody has their own slider.** Everybody who can edit the board sees their own slider on the scale and moves it with a press or a drag on the scale; letting go places it there. Each person has exactly one slider per meter, and only they can move it. The others see each placed slider; sliders that lie close are drawn in rows so that each stays visible. A mark shows the average.
 - **Named or anonymous.** A meter's settings choose whether the sliders show who they belong to (initials, the full name on hover and to screen readers). A new meter is anonymous.
 - **Hidden while answering anonymously.** While someone moves their slider on an anonymous meter, and for a short while after they let go, the others do not see their pointer, and an anonymous meter is never shown to the others as selected by someone. The board's history names nobody for a change of a slider on an anonymous meter.

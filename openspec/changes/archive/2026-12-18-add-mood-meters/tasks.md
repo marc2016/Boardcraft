@@ -9,7 +9,7 @@
 ## 2. Board
 
 - [x] 2.1 Draw meters in `ElementView.tsx`, also in exported pictures
-- [x] 2.2 Tool "Mood meter" with key `O`, placing a meter
+- [x] 2.2 Tool "Mood meter" with key `U`, placing a meter
 - [x] 2.3 Setting one's own slider by a press or drag on the scale
 - [x] 2.4 Settings in the selection bar: own slider, take back, named, take all back
 - [x] 2.5 Hide the pointer while answering on an anonymous meter; anonymous meters out of the shared selection

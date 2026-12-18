@@ -7,7 +7,7 @@ Mood meters on a board, on which everybody moves their own slider to show how th
 ## Requirements
 
 ### Requirement: Placing a mood meter
-An editor SHALL be able to place a mood meter with the tool "Mood meter" (key O). A new meter SHALL be two and a half notes wide, anonymous and without sliders. A meter SHALL show a strip on top with a mark for named or anonymous, and below it a scale from a sad face on the left to a happy face on the right.
+An editor SHALL be able to place a mood meter with the tool "Mood meter" (key U). A new meter SHALL be two and a half notes wide, anonymous and without sliders. A meter SHALL show a strip on top with a mark for named or anonymous, and below it a scale from a sad face on the left to a happy face on the right.
 
 #### Scenario: Placing a meter
 - **WHEN** an editor chooses Mood meter and clicks on the board

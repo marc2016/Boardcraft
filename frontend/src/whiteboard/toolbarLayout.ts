@@ -73,7 +73,7 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = (
       icon: mdiNoteMultipleOutline,
     },
     { item: 'dotpool', shortcut: 'D', icon: mdiChartBubble },
-    { item: 'mood', shortcut: 'O', icon: mdiGauge },
+    { item: 'mood', shortcut: 'U', icon: mdiGauge },
     { item: 'table', shortcut: 'G', icon: mdiTableLarge },
     { item: 'mindmap', shortcut: 'M', icon: mdiGraphOutline },
     { item: 'image', icon: mdiImageOutline },
