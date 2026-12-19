@@ -65,11 +65,11 @@ class AssistantSettingsController {
     }
 
     record AdminView(boolean enabled, boolean boardKeys, boolean forAllBoards, int dailyLimit, boolean encryption,
-            KeyView key, AssistantUsage.Month month, boolean readsImages) {
+            KeyView key, AssistantUsage.Month month, boolean readsImages, boolean keepConversations) {
     }
 
     record AdminChange(Boolean enabled, Boolean boardKeys, Boolean forAllBoards, Integer dailyLimit,
-            Boolean readsImages) {
+            Boolean readsImages, Boolean keepConversations) {
     }
 
     record NewKey(String provider, String key, String address, String model) {
@@ -93,10 +93,13 @@ class AssistantSettingsController {
 
     private final SecretBox box;
 
+    private final AssistantConversations conversations;
+
     private final AdminLog log;
 
     AssistantSettingsController(BoardAccess access, AssistantKeys keys, AssistantUsage usage, AssistantModels models,
-            InstanceSettings instance, SecretBox box, AdminLog log) {
+            InstanceSettings instance, SecretBox box, AdminLog log, AssistantConversations conversations) {
+        this.conversations = conversations;
         this.access = access;
         this.keys = keys;
         this.usage = usage;
@@ -201,7 +204,7 @@ class AssistantSettingsController {
         return new AdminView(this.instance.assistantEnabled(), this.instance.assistantBoardKeys(),
                 this.instance.assistantForAllBoards(), this.instance.assistantDailyLimit(), this.box.available(),
                 this.keys.stored(AssistantKeys.SERVER).map(KeyView::of).orElse(null), this.usage.serverMonth(),
-                this.instance.assistantOwnReadsImages());
+                this.instance.assistantOwnReadsImages(), this.instance.assistantKeepsConversations());
     }
 
     @PutMapping("/api/admin/assistant")
@@ -226,6 +229,15 @@ class AssistantSettingsController {
         if (change.readsImages() != null && change.readsImages() != this.instance.assistantOwnReadsImages()) {
             this.instance.setAssistantOwnReadsImages(change.readsImages());
             changed.put("assistantOwnReadsImages", change.readsImages());
+        }
+        if (change.keepConversations() != null
+                && change.keepConversations() != this.instance.assistantKeepsConversations()) {
+            this.instance.setAssistantKeepsConversations(change.keepConversations());
+            changed.put("assistantKeepConversations", change.keepConversations());
+            if (!change.keepConversations()) {
+                // Switched off means nothing is kept, also not what was kept until now.
+                changed.put("assistantConversationsDeleted", this.conversations.clearAll());
+            }
         }
         if (!changed.isEmpty()) {
             this.log.record(principal.id(), Action.SETTINGS, null, changed);
