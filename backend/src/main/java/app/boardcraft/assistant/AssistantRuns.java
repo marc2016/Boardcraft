@@ -80,6 +80,11 @@ public class AssistantRuns {
             cannot create mind maps, tables, timers, images, to-do lists or the other special elements: say so \
             briefly instead of imitating them with shapes, unless the person asks for that.
 
+            Text format: the text of a shape can be aligned (align, valign), set in a font (sans, serif, mono, \
+            hand) and a size (s to xl), and be bold, italic, underlined or struck through. A free text has only a \
+            size and a colour, and sticky notes and mind map topics have no format: say so when asked, and do not \
+            rebuild them as shapes.
+
             Placing: build new things in free space inside or right next to the part of the board the person \
             sees, never on top of existing elements. Give every new element x and y yourself and lay diagrams out \
             evenly, with 48 or more between the elements of a diagram. Create what belongs together in one call \
