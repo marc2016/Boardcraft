@@ -55,7 +55,7 @@ All changes of one request SHALL be one undo step for the person who asked. Othe
 - **THEN** all nine elements are gone
 
 ### Requirement: A key for a board
-The owners of a board SHALL be able to store an API key for that board in the board settings, with a provider (Anthropic, OpenAI, Mistral, OpenRouter) and a model from that provider's list, and remove it again. The key SHALL be checked with the provider when stored and refused if the provider refuses it. Editors SHALL see whether a key is stored, but not change it.
+The owners of a board SHALL be able to store an API key for that board in the board settings, with a provider (Anthropic, Google Gemini, OpenAI, Mistral, OpenRouter) and a model from that provider's list, and remove it again. The key SHALL be checked with the provider when stored and refused if the provider refuses it. Editors SHALL see whether a key is stored, but not change it.
 
 #### Scenario: Storing a key
 - **WHEN** an owner stores a valid Anthropic key for a board

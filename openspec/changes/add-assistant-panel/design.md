@@ -25,11 +25,11 @@ Non-goals: voice (#329); an assistant across several boards (the panel works on 
 
 | Variant | Board owners can choose | Administrator can choose | Cost of building |
 | --- | --- | --- | --- |
-| **B1. Claude and OpenAI-compatible (recommended)** | Anthropic, OpenAI, Mistral, OpenRouter | the same, plus an own server address (Ollama, vLLM, LM Studio) | two Spring AI modules, one switch in the code |
+| **B1. Claude, Gemini and OpenAI-compatible (chosen)** | Anthropic, Google Gemini, OpenAI, Mistral, OpenRouter | the same, plus an own server address (Ollama, vLLM, LM Studio) | three Spring AI modules, one switch in the code |
 | B2. Only Claude | Anthropic | Anthropic | one module; no self-hosted model |
 | B3. Every provider of Spring AI | Anthropic, OpenAI, Mistral, Google Gemini, DeepSeek, Ollama, Amazon Bedrock | the same | seven modules with their own settings and tests; Bedrock and Gemini need other credentials than one key |
 
-B1 covers almost every service through the OpenAI API and keeps one code path for it. Board owners may not enter an address of their own, because the server would then send requests to any address on behalf of anybody (a way into the server's own network); only the administrator can.
+Marc chose B1 and asked to add Gemini (Dec 19). Gemini uses Spring AI's Google GenAI module with a Gemini API key (Google AI Studio), not Vertex AI credentials. B1 covers almost every other service through the OpenAI API and keeps one code path for it. Board owners may not enter an address of their own, because the server would then send requests to any address on behalf of anybody (a way into the server's own network); only the administrator can.
 
 ### C. Default model and what a request costs
 
@@ -102,4 +102,4 @@ The board settings get a section "AI assistant" for owners: switch for the board
 
 ## Open Questions
 
-- Which providers (variant B): Marc chooses.
+- None. Providers: variant B1 with Gemini, chosen by Marc on Dec 19.
