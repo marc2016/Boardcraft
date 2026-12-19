@@ -25,6 +25,8 @@ import {
 } from '@/lib/api'
 import { describeError, messageForCode } from '@/lib/errors'
 import { cn } from '@/lib/utils'
+import { PanelGrip, PanelResizer } from './PanelControls'
+import { useFloatingPanel } from './useFloatingPanel'
 
 import {
   ASK_LENGTH,
@@ -33,6 +35,7 @@ import {
   mergedSteps,
   privacySeen,
   readConversation,
+  skippedQuestions,
   storeConversation,
   storePrivacySeen,
   FOLLOW_UPS,
@@ -40,6 +43,7 @@ import {
   type AssistantGrant,
   type AssistantKind,
   type SuggestedKind,
+  type AssistantQuestion,
   type AssistantStep,
   type AssistantTurn,
 } from './assistant'
@@ -179,6 +183,8 @@ function Assistant({
   const field = useRef<HTMLTextAreaElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const headingId = useId()
+  const frame = useRef<HTMLDivElement>(null)
+  const floating = useFloatingPanel('assistant', frame)
   const fieldId = useId()
   const busy = turns.at(-1)?.role === 'assistant' && isRunning(turns.at(-1)!)
 
@@ -284,17 +290,27 @@ function Assistant({
     }
   }
 
-  function submit(event?: FormEvent) {
+  /**
+   * Sends a request: what is typed in the field, or the answer to a question
+   * the assistant asked back, which marks that question answered.
+   */
+  function submit(event?: FormEvent, reply?: { text: string; to: string }) {
     event?.preventDefault()
-    send(text.trim())
+    send((reply?.text ?? text).trim(), undefined, reply)
   }
 
   /**
-   * Sends a request: what was typed, or one of the requests to tap with its
-   * `kind`. With `continues` it is the request from before, going on after
-   * the person allowed a board: no new turn of the person then.
+   * Sends a request: what was typed, one of the requests to tap with its
+   * `kind`, or the answer to a question the assistant asked back. With
+   * `continues` it is the request from before, going on after the person
+   * allowed a board: no new turn of the person then.
    */
-  function send(written: string, kind?: AssistantKind, continues = false) {
+  function send(
+    written: string,
+    kind?: AssistantKind,
+    reply?: { text: string; to: string },
+    continues = false,
+  ) {
     if (written === '' || busy || !seen || assistant?.available !== true) {
       return
     }
@@ -310,7 +326,7 @@ function Assistant({
       setPictured((before) => new Map(before).set(`${request}-ask`, urls))
     }
     setFailure(null)
-    if (kind === undefined && !continues) {
+    if (kind === undefined && reply === undefined && !continues) {
       setText('')
     }
     if (!continues) {
@@ -318,7 +334,21 @@ function Assistant({
     }
     setTurns((before) =>
       [
-        ...before,
+        ...skippedQuestions(before).map((turn) =>
+          reply !== undefined &&
+          turn.id === reply.to &&
+          turn.role === 'assistant' &&
+          turn.question !== undefined
+            ? {
+                ...turn,
+                question: {
+                  ...turn.question,
+                  state: 'answered' as const,
+                  answer: written,
+                },
+              }
+            : turn,
+        ),
         ...(continues
           ? []
           : [
@@ -399,6 +429,20 @@ function Assistant({
             ],
           }))
           break
+        case 'question':
+          answer(request, (turn) => ({
+            ...turn,
+            question: {
+              question: event.question,
+              options: event.options,
+              ...(event.recommended !== undefined
+                ? { recommended: event.recommended }
+                : {}),
+              multiple: event.multiple,
+              state: 'open',
+            },
+          }))
+          break
         case 'done':
           ended = true
           answer(request, (turn) => ({
@@ -434,6 +478,7 @@ function Assistant({
         ...(kind !== undefined ? { kind } : {}),
         ...(granted.current.length > 0 ? { grants: granted.current } : {}),
         ...(continues ? { continues: true } : {}),
+        ...(reply !== undefined ? { answering: reply.to } : {}),
         ...(pictures.length > 0
           ? { images: pictures.map((picture) => picture.data) }
           : {}),
@@ -562,7 +607,7 @@ function Assistant({
       grants.some((grant) => grant.state === 'allowed') &&
       turn.asked !== undefined
     ) {
-      send(turn.asked, turn.kind, true)
+      send(turn.asked, turn.kind, undefined, true)
     }
   }
 
@@ -608,6 +653,8 @@ function Assistant({
       aria-hidden={!open}
       inert={!open}
       data-slot="assistant-panel"
+      ref={frame}
+      style={floating.style}
       data-open={open ? '' : undefined}
       className={cn(
         'h-[min(36rem,calc(100dvh-10rem))] w-80 max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 p-3',
@@ -624,10 +671,22 @@ function Assistant({
         }
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id={headingId} className="text-sm font-semibold">
-          {a.title}
-        </h2>
+      <PanelResizer panel={floating} />
+      <div
+        className={cn(
+          'flex items-center justify-between gap-2',
+          floating.enabled &&
+            'cursor-grab touch-none select-none active:cursor-grabbing',
+        )}
+        onPointerDown={floating.enabled ? floating.startMove : undefined}
+        onDoubleClick={floating.box !== null ? floating.reset : undefined}
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <PanelGrip panel={floating} />
+          <h2 id={headingId} className="truncate text-sm font-semibold">
+            {a.title}
+          </h2>
+        </div>
         <div className="flex items-center gap-1">
           {turns.length > 0 && (
             <Button type="button" variant="ghost" size="sm" onClick={clear}>
@@ -819,6 +878,15 @@ function Assistant({
                         <Alert variant="destructive">
                           {messageForCode(turn.code ?? 'failed')}
                         </Alert>
+                      )}
+                      {turn.question !== undefined && (
+                        <QuestionCard
+                          asked={turn.question}
+                          disabled={busy || !seen}
+                          onAnswer={(said) =>
+                            submit(undefined, { text: said, to: turn.id })
+                          }
+                        />
                       )}
                       {turn.confirm !== undefined && (
                         <Confirmation
@@ -1370,6 +1438,150 @@ function Confirmation({
           {a.confirmKeep}
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** A question the assistant asked back, with options to tap and a field for an answer of one's own. */
+function QuestionCard({
+  asked,
+  disabled,
+  onAnswer,
+}: {
+  asked: AssistantQuestion
+  disabled: boolean
+  onAnswer: (answer: string) => void
+}) {
+  const q = useT().assistant.question
+  const [chosen, setChosen] = useState<string[]>([])
+  const [own, setOwn] = useState('')
+  const ownId = useId()
+  if (asked.state !== 'open') {
+    return (
+      <div className="grid gap-1 rounded-md border border-border p-3 text-sm">
+        <p>{asked.question}</p>
+        <p className="text-muted-foreground">
+          {asked.state === 'answered'
+            ? q.answered(asked.answer ?? '')
+            : q.skipped}
+        </p>
+      </div>
+    )
+  }
+  const sendOwn = () => {
+    if (own.trim() !== '') {
+      onAnswer(own.trim())
+    }
+  }
+  return (
+    <div
+      role="group"
+      aria-label={asked.question}
+      data-slot="assistant-question"
+      className="grid gap-2 rounded-md border border-border p-3"
+    >
+      <p className="text-sm font-medium">{asked.question}</p>
+      <div className="grid gap-1.5">
+        {asked.options.map((option, index) => {
+          const recommended = asked.recommended === index
+          const label = (
+            <span className="grid text-left">
+              <span className="flex flex-wrap items-center gap-1.5">
+                {option.label}
+                {recommended && (
+                  <span className="rounded-sm bg-primary/10 px-1 text-[0.6875rem] font-medium text-primary">
+                    {q.recommended}
+                  </span>
+                )}
+              </span>
+              {option.description !== undefined && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  {option.description}
+                </span>
+              )}
+            </span>
+          )
+          return asked.multiple ? (
+            <label
+              key={option.label}
+              className="flex cursor-pointer items-start gap-2 rounded-md border border-border px-2.5 py-1.5 text-sm has-[:checked]:border-primary"
+            >
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                disabled={disabled}
+                checked={chosen.includes(option.label)}
+                onChange={(event) =>
+                  setChosen((now) =>
+                    event.target.checked
+                      ? [...now, option.label]
+                      : now.filter((one) => one !== option.label),
+                  )
+                }
+              />
+              {label}
+            </label>
+          ) : (
+            <Button
+              key={option.label}
+              type="button"
+              variant={recommended ? 'default' : 'outline'}
+              size="sm"
+              className="h-auto justify-start py-1.5 whitespace-normal"
+              disabled={disabled}
+              onClick={() => onAnswer(option.label)}
+            >
+              {label}
+            </Button>
+          )
+        })}
+        {asked.multiple && (
+          <Button
+            type="button"
+            size="sm"
+            className="justify-self-start"
+            disabled={disabled || chosen.length === 0}
+            onClick={() =>
+              onAnswer(
+                asked.options
+                  .map((option) => option.label)
+                  .filter((label) => chosen.includes(label))
+                  .join(', '),
+              )
+            }
+          >
+            {q.choose}
+          </Button>
+        )}
+      </div>
+      <form
+        className="flex gap-1.5"
+        onSubmit={(event) => {
+          event.preventDefault()
+          sendOwn()
+        }}
+      >
+        <label htmlFor={ownId} className="sr-only">
+          {q.own}
+        </label>
+        <input
+          id={ownId}
+          value={own}
+          placeholder={q.own}
+          disabled={disabled}
+          maxLength={ASK_LENGTH}
+          className="h-8 min-w-0 flex-1 rounded-md border border-input bg-transparent px-2 text-sm focus-ring"
+          onChange={(event) => setOwn(event.target.value)}
+        />
+        <Button
+          type="submit"
+          size="sm"
+          variant="outline"
+          disabled={disabled || own.trim() === ''}
+        >
+          {q.send}
+        </Button>
+      </form>
     </div>
   )
 }

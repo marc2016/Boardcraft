@@ -1671,6 +1671,8 @@ export interface AssistantAsk {
   grants?: readonly string[]
   /** Whether this is the request from before, going on after the person allowed a board. */
   continues?: boolean
+  /** The assistant turn whose question this request answers (#359). */
+  answering?: string
 }
 
 /** What the server tells while a request runs. */
@@ -1699,6 +1701,13 @@ export type AssistantEvent =
       name: string
       did: 'created' | 'copied_to'
       token?: string
+    }
+  | {
+      event: 'question'
+      question: string
+      options: { label: string; description?: string }[]
+      recommended?: number
+      multiple: boolean
     }
   | { event: 'done'; request: string; stopped: boolean }
   | { event: 'error'; code: string }

@@ -91,7 +91,7 @@ class BoardAssistantController {
 
     record Request(String request, String text, List<String> selection, View view, List<String> lastChanged,
             List<HistoryTurn> history, String connection, List<String> images, String kind, List<String> grants,
-            Boolean continues) {
+            Boolean continues, String answering) {
     }
 
     record Confirmation(String request, String token, List<String> ids) {
@@ -205,6 +205,10 @@ class BoardAssistantController {
         if (keeping && !continues) {
             ObjectNode said = JSON.createObjectNode().put("id", ask.request() + "-ask").put("role", "user")
                 .put("text", ask.text());
+            if (body.answering() != null && body.answering().length() <= 64) {
+                // The answer to a question the assistant asked back (#359).
+                said.put("answers", body.answering());
+            }
             if (!ask.pictures().isEmpty()) {
                 said.put("pictures", ask.pictures().size());
             }
@@ -256,6 +260,10 @@ class BoardAssistantController {
                         .put("token", this.tokens.token(id, principal.id(), outcome.confirm()));
                     outcome.confirm().forEach((element) -> confirm.withArray("ids").add(element.toString()));
                     stream.send("confirm", confirm);
+                }
+                if (outcome.question() != null) {
+                    answer.set("question", outcome.question().deepCopy());
+                    stream.send("question", outcome.question());
                 }
                 if (outcome.failure() != null) {
                     stream.send("error", JSON.createObjectNode().put("code", outcome.failure().key()));
@@ -342,6 +350,7 @@ class BoardAssistantController {
             return new Conversation(false, List.of());
         }
         List<ObjectNode> turns = this.conversations.turns(id, principal.id());
+        settleQuestions(turns);
         for (ObjectNode turn : turns) {
             // What the next request needs of a turn, not what the panel shows.
             turn.remove("changed");
@@ -372,14 +381,17 @@ class BoardAssistantController {
         List<String> lastChanged = body.lastChanged();
         if (kept != null) {
             lastChanged = new ArrayList<>();
-            List<ObjectNode> said = kept.stream().filter((turn) -> !turn.path("text").asString("").isBlank()).toList();
+            List<ObjectNode> said = kept.stream()
+                .filter((turn) -> !turn.path("text").asString("").isBlank() || turn.has("question"))
+                .toList();
             for (ObjectNode turn : said.subList(Math.max(0, said.size() - MAX_TURNS), said.size())) {
                 boolean person = !"assistant".equals(turn.path("role").asString(""));
                 int pictures = turn.path("pictures").asInt(0);
                 // Pictures are not kept: the model is told that there were some.
-                history.add(new Turn(person, turn.path("text").asString("")
+                history.add(new Turn(person, (turn.path("text").asString("")
                         + (person && pictures > 0 ? "\n[%d %s]".formatted(pictures, pictures == 1 ? "picture" : "pictures")
-                                : "")));
+                                : "")
+                        + asked(turn)).strip()));
             }
             for (ObjectNode turn : kept.reversed()) {
                 if ("assistant".equals(turn.path("role").asString("")) && turn.path("changed").size() > 0) {
@@ -414,6 +426,45 @@ class BoardAssistantController {
             throw ApiException.badRequest("invalid_kind", "The assistant does not know this kind of request.");
         }
         return kind;
+    }
+
+    /** A question the assistant asked back, as the model reads it again among the earlier turns. */
+    static String asked(JsonNode turn) {
+        JsonNode question = turn.path("question");
+        if (!question.isObject()) {
+            return "";
+        }
+        List<String> labels = new ArrayList<>();
+        question.path("options").forEach((option) -> labels.add(option.path("label").asString("")));
+        return "\n[You asked: %s Options: %s]".formatted(question.path("question").asString(""),
+                String.join(" | ", labels));
+    }
+
+    /**
+     * Marks each kept question as answered, by the next request that says it
+     * answers it, or as skipped, by any later request; open otherwise.
+     */
+    static void settleQuestions(List<ObjectNode> turns) {
+        for (int i = 0; i < turns.size(); i++) {
+            JsonNode question = turns.get(i).get("question");
+            if (!(question instanceof ObjectNode asked)) {
+                continue;
+            }
+            asked.put("state", "open");
+            for (int j = i + 1; j < turns.size(); j++) {
+                ObjectNode later = turns.get(j);
+                if (!"user".equals(later.path("role").asString(""))) {
+                    continue;
+                }
+                if (turns.get(i).path("id").asString("").equals(later.path("answers").asString(null))) {
+                    asked.put("state", "answered").put("answer", later.path("text").asString(""));
+                }
+                else {
+                    asked.put("state", "skipped");
+                }
+                break;
+            }
+        }
     }
 
     /** The id of the tab on the board's socket, as the browser names it; the tools check whose it is. */

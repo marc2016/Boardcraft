@@ -314,8 +314,8 @@ public final class MindMapLayout {
             double width = 0;
             lines++;
             for (String word : paragraph.split(" ", -1)) {
-                double wordWidth = widthOf(word, fontSize);
-                double withSpace = width == 0 ? wordWidth : width + widthOf(" ", fontSize) + wordWidth;
+                double wordWidth = TextEstimate.widthOf(word, fontSize);
+                double withSpace = width == 0 ? wordWidth : width + TextEstimate.widthOf(" ", fontSize) + wordWidth;
                 if (width > 0 && withSpace > room) {
                     widest = Math.max(widest, width);
                     lines++;
@@ -336,32 +336,5 @@ public final class MindMapLayout {
         double w = Math.ceil(Math.min(max, Math.max(56, widest + 2 * paddingX + markSpace)));
         double h = Math.ceil(Math.max(1, lines) * fontSize * LINE_HEIGHT + 2 * paddingY);
         return new double[] { w, h };
-    }
-
-    private static double widthOf(String text, double fontSize) {
-        double units = 0;
-        for (int i = 0; i < text.length();) {
-            int c = text.codePointAt(i);
-            i += Character.charCount(c);
-            if (c >= 0x2E80) {
-                units += 1.05;
-            }
-            else if ("iIl.,:;|!'j ".indexOf(c) >= 0) {
-                units += 0.3;
-            }
-            else if ("ftr()[]-\"".indexOf(c) >= 0) {
-                units += 0.4;
-            }
-            else if ("mwMW@%".indexOf(c) >= 0) {
-                units += 0.9;
-            }
-            else if (Character.isUpperCase(c)) {
-                units += 0.7;
-            }
-            else {
-                units += 0.58;
-            }
-        }
-        return units * fontSize;
     }
 }

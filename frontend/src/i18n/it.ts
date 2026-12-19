@@ -2107,6 +2107,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Elimina',
     confirmKeep: 'Tieni',
+    question: {
+      recommended: 'Consigliato',
+      own: 'La tua risposta',
+      send: 'Invia',
+      choose: 'Invia la scelta',
+      answered: (answer) => `La tua risposta: ${answer}`,
+      skipped: 'Saltata: hai chiesto altro.',
+    },
     deleted: (count) =>
       plural('it', count, {
         one: '# elemento è stato eliminato.',
@@ -2352,5 +2360,10 @@ export const messages: Messages = {
       l: 'Grande',
       xl: 'Molto grande',
     },
+  },
+  floatingPanel: {
+    move: 'Sposta il pannello',
+    resize: 'Ridimensiona il pannello',
+    reset: 'Riporta al bordo',
   },
 }

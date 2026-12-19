@@ -2070,6 +2070,14 @@ export const en = {
       }),
     confirmDelete: 'Delete',
     confirmKeep: 'Keep',
+    question: {
+      recommended: 'Recommended',
+      own: 'Your own answer',
+      send: 'Send',
+      choose: 'Send my choice',
+      answered: (answer: string): string => `You answered: ${answer}`,
+      skipped: 'Skipped: you asked something else.',
+    },
     deleted: (count: number): string =>
       plural('en', count, {
         one: '# element was deleted.',
@@ -2311,6 +2319,11 @@ export const en = {
       l: 'Large',
       xl: 'Extra large',
     },
+  },
+  floatingPanel: {
+    move: 'Move panel',
+    resize: 'Resize panel',
+    reset: 'Back to the edge',
   },
 }
 
