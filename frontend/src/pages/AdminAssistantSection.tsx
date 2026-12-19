@@ -53,6 +53,7 @@ export function AdminAssistantSection() {
     { id: 'enabled', label: s.enabled, hint: s.enabledHint },
     { id: 'boardKeys', label: s.boardKeys, hint: s.boardKeysHint },
     { id: 'forAllBoards', label: s.forAllBoards, hint: s.forAllBoardsHint },
+    { id: 'readsImages', label: s.readsImages, hint: s.readsImagesHint },
   ] as const
 
   return (
@@ -63,6 +64,11 @@ export function AdminAssistantSection() {
           <>
             {switches
               .filter(({ id }) => id === 'enabled' || settings.enabled)
+              // Only a server of one's own needs to be told whether its model sees.
+              .filter(
+                ({ id }) =>
+                  id !== 'readsImages' || settings.key?.provider === 'custom',
+              )
               .map(({ id, label, hint }) => (
                 <div
                   key={id}

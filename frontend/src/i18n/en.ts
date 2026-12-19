@@ -239,6 +239,10 @@ export const en = {
         'The request took too long and was stopped. What was done until then stays.',
       failed: 'The assistant could not finish the request. Try again.',
       no_key: 'No API key is stored for the assistant of this board.',
+      no_images:
+        'This model cannot read pictures. Ask without them or choose another model.',
+      bad_image:
+        'A picture could not be read. Attach PNG, JPEG, WebP or GIF pictures of up to 5 MB.',
       assistant_busy: 'A request of yours is still running on this board.',
       invalid_confirmation:
         'This confirmation is not valid any more. Ask again.',
@@ -1861,10 +1865,20 @@ export const en = {
     setUpAction: 'Open board settings',
     gone: 'The assistant is not available on this board any more.',
     privacy: (provider: string) =>
-      `Your requests and the content of this board, with its chat, its comments and the names of the people on it are sent to ${provider}, which answers them.`,
+      `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to ${provider}, which answers them.`,
     privacyOwn: (address: string) =>
-      `Your requests and the content of this board, with its chat, its comments and the names of the people on it are sent to the AI server at ${address}.`,
+      `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to the AI server at ${address}.`,
     privacyOk: 'Understood',
+    attach: 'Attach pictures',
+    removePicture: (number: number) => `Remove picture ${number}`,
+    pictureAlt: (number: number) => `Picture ${number}`,
+    tooManyPictures: 'At most four pictures per request.',
+    pictureUnreadable: 'This picture cannot be read. Try a PNG or JPEG.',
+    pictures: (count: number): string =>
+      plural('en', count, {
+        one: '# picture',
+        other: '# pictures',
+      }),
     steps: {
       timerStarted: (time: string): string =>
         time === '' ? 'Timer started' : `Timer started: ${time}`,
@@ -2048,6 +2062,9 @@ export const en = {
       forAllBoardsHint:
         'Boards without a key of their own use the key below. Switched off, only boards with their own key have the assistant.',
       serverKey: 'Key of the server',
+      readsImages: 'The model reads images',
+      readsImagesHint:
+        'For a server of your own: people can attach pictures and the assistant looks at images on a board. Switch it on only if the model can see.',
       dailyLimit: 'Requests per person and day',
       dailyLimitHint: 'With the server’s key, counted over all boards.',
       month: (requests: string, input: string, output: string) =>

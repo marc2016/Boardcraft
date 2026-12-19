@@ -254,6 +254,10 @@ export const messages: Messages = {
         'El asistente no ha podido terminar la petición. Inténtalo de nuevo.',
       no_key:
         'No hay ninguna clave de API guardada para el asistente de este tablero.',
+      no_images:
+        'Este modelo no puede leer imágenes. Pregunta sin ellas o elige otro modelo.',
+      bad_image:
+        'No se pudo leer una imagen. Adjunta imágenes PNG, JPEG, WebP o GIF de hasta 5 MB.',
       assistant_busy:
         'Todavía hay una petición tuya en marcha en este tablero.',
       invalid_confirmation:
@@ -1888,10 +1892,20 @@ export const messages: Messages = {
     setUpAction: 'Abrir los ajustes del tablero',
     gone: 'El asistente ya no está disponible en este tablero.',
     privacy: (provider) =>
-      `Tus peticiones y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían a ${provider}, que las responde.`,
+      `Tus peticiones, las imágenes que adjuntas y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían a ${provider}, que las responde.`,
     privacyOwn: (address) =>
-      `Tus peticiones y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían al servidor de IA en ${address}.`,
+      `Tus peticiones, las imágenes que adjuntas y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían al servidor de IA en ${address}.`,
     privacyOk: 'Entendido',
+    attach: 'Adjuntar imágenes',
+    removePicture: (number) => `Quitar la imagen ${number}`,
+    pictureAlt: (number) => `Imagen ${number}`,
+    tooManyPictures: 'Como máximo cuatro imágenes por petición.',
+    pictureUnreadable: 'No se puede leer esta imagen. Prueba con PNG o JPEG.',
+    pictures: (count) =>
+      plural('es', count, {
+        one: '# imagen',
+        other: '# imágenes',
+      }),
     steps: {
       timerStarted: (time) =>
         time === ''
@@ -2082,6 +2096,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Los tableros sin clave propia usan la clave de abajo. Desactivado, solo los tableros con clave propia tienen el asistente.',
       serverKey: 'Clave del servidor',
+      readsImages: 'El modelo lee imágenes',
+      readsImagesHint:
+        'Para un servidor propio: se pueden adjuntar imágenes y el asistente mira las imágenes de un tablero. Actívalo solo si el modelo puede ver.',
       dailyLimit: 'Peticiones por persona y día',
       dailyLimitHint:
         'Con la clave del servidor, contadas entre todos los tableros.',

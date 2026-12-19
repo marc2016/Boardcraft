@@ -250,6 +250,10 @@ export const messages: Messages = {
       failed: 'L’assistente non è riuscito a completare la richiesta. Riprova.',
       no_key:
         'Non è salvata alcuna chiave API per l’assistente di questa lavagna.',
+      no_images:
+        'Questo modello non sa leggere le immagini. Chiedi senza immagini o scegli un altro modello.',
+      bad_image:
+        'Non è stato possibile leggere un’immagine. Allega immagini PNG, JPEG, WebP o GIF fino a 5 MB.',
       assistant_busy: 'Una tua richiesta è ancora in corso su questa lavagna.',
       invalid_confirmation:
         'Questa conferma non è più valida. Chiedi di nuovo.',
@@ -1898,10 +1902,21 @@ export const messages: Messages = {
     setUpAction: 'Apri le impostazioni della lavagna',
     gone: 'L’assistente non è più disponibile su questa lavagna.',
     privacy: (provider) =>
-      `Le tue richieste e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati a ${provider}, che risponde.`,
+      `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati a ${provider}, che risponde.`,
     privacyOwn: (address) =>
-      `Le tue richieste e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati al server IA all’indirizzo ${address}.`,
+      `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati al server IA all’indirizzo ${address}.`,
     privacyOk: 'Ho capito',
+    attach: 'Allega immagini',
+    removePicture: (number) => `Rimuovi l’immagine ${number}`,
+    pictureAlt: (number) => `Immagine ${number}`,
+    tooManyPictures: 'Al massimo quattro immagini per richiesta.',
+    pictureUnreadable:
+      'Questa immagine non può essere letta. Prova con PNG o JPEG.',
+    pictures: (count) =>
+      plural('it', count, {
+        one: '# immagine',
+        other: '# immagini',
+      }),
     steps: {
       timerStarted: (time) =>
         time === '' ? 'Timer avviato' : `Timer avviato: ${time}`,
@@ -2090,6 +2105,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Le lavagne senza chiave propria usano la chiave qui sotto. Disattivato, solo le lavagne con una chiave propria hanno l’assistente.',
       serverKey: 'Chiave del server',
+      readsImages: 'Il modello legge le immagini',
+      readsImagesHint:
+        'Per un server tuo: si possono allegare immagini e l’assistente guarda le immagini di una lavagna. Attivalo solo se il modello sa vedere.',
       dailyLimit: 'Richieste per persona al giorno',
       dailyLimitHint: 'Con la chiave del server, contate su tutte le lavagne.',
       month: (requests, input, output) =>

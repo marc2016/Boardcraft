@@ -249,6 +249,10 @@ export const messages: Messages = {
       failed: 'O assistente não conseguiu concluir o pedido. Tenta de novo.',
       no_key:
         'Não está guardada nenhuma chave de API para o assistente deste quadro.',
+      no_images:
+        'Este modelo não consegue ler imagens. Pergunta sem elas ou escolhe outro modelo.',
+      bad_image:
+        'Não foi possível ler uma imagem. Anexa imagens PNG, JPEG, WebP ou GIF até 5 MB.',
       assistant_busy: 'Ainda há um pedido teu a decorrer neste quadro.',
       invalid_confirmation: 'Esta confirmação já não é válida. Pede de novo.',
       delete_refused: 'Não foi possível eliminar os elementos.',
@@ -1866,10 +1870,21 @@ export const messages: Messages = {
     setUpAction: 'Abrir as definições do quadro',
     gone: 'O assistente já não está disponível neste quadro.',
     privacy: (provider) =>
-      `Os teus pedidos e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para ${provider}, que lhes responde.`,
+      `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para ${provider}, que lhes responde.`,
     privacyOwn: (address) =>
-      `Os teus pedidos e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para o servidor de IA em ${address}.`,
+      `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para o servidor de IA em ${address}.`,
     privacyOk: 'Entendido',
+    attach: 'Anexar imagens',
+    removePicture: (number) => `Remover a imagem ${number}`,
+    pictureAlt: (number) => `Imagem ${number}`,
+    tooManyPictures: 'No máximo quatro imagens por pedido.',
+    pictureUnreadable:
+      'Não é possível ler esta imagem. Experimenta PNG ou JPEG.',
+    pictures: (count) =>
+      plural('pt', count, {
+        one: '# imagem',
+        other: '# imagens',
+      }),
     steps: {
       timerStarted: (time) =>
         time === ''
@@ -2060,6 +2075,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Os quadros sem chave própria usam a chave abaixo. Desligado, só os quadros com chave própria têm o assistente.',
       serverKey: 'Chave do servidor',
+      readsImages: 'O modelo lê imagens',
+      readsImagesHint:
+        'Para um servidor próprio: é possível anexar imagens e o assistente vê as imagens de um quadro. Liga só se o modelo conseguir ver.',
       dailyLimit: 'Pedidos por pessoa e por dia',
       dailyLimitHint: 'Com a chave do servidor, contados em todos os quadros.',
       month: (requests, input, output) =>

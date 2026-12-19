@@ -40,6 +40,8 @@ public class InstanceSettings {
 
     private static final String ASSISTANT_DAILY_LIMIT = "assistant_daily_limit";
 
+    private static final String ASSISTANT_OWN_READS_IMAGES = "assistant_own_reads_images";
+
     /** Requests a person may make per day on the server's key, until an administrator changes it. */
     public static final int DEFAULT_ASSISTANT_DAILY_LIMIT = 50;
 
@@ -208,6 +210,23 @@ public class InstanceSettings {
 
     public void setAssistantForAllBoards(boolean on) {
         setFlag(ASSISTANT_FOR_ALL_BOARDS, on);
+    }
+
+    /**
+     * Whether the model of an own server reads images: off unless an administrator said so, because the list of
+     * models of such a server does not tell.
+     */
+    public boolean assistantOwnReadsImages() {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(ASSISTANT_OWN_READS_IMAGES)
+            .query(String.class)
+            .optional()
+            .map(Boolean::parseBoolean)
+            .orElse(false);
+    }
+
+    public void setAssistantOwnReadsImages(boolean on) {
+        setFlag(ASSISTANT_OWN_READS_IMAGES, on);
     }
 
     /** Requests a person may make per day on the server's key. */

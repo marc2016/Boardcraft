@@ -243,6 +243,10 @@ export const messages: Messages = {
         'Prośba trwała zbyt długo i została zatrzymana. To, co zrobiono do tej pory, zostaje.',
       failed: 'Asystent nie mógł dokończyć prośby. Spróbuj ponownie.',
       no_key: 'Dla asystenta tej tablicy nie zapisano klucza API.',
+      no_images:
+        'Ten model nie potrafi czytać obrazów. Zapytaj bez nich albo wybierz inny model.',
+      bad_image:
+        'Nie udało się odczytać obrazu. Załącz obrazy PNG, JPEG, WebP lub GIF do 5 MB.',
       assistant_busy: 'Twoja prośba na tej tablicy jeszcze trwa.',
       invalid_confirmation:
         'To potwierdzenie nie jest już ważne. Poproś jeszcze raz.',
@@ -1956,10 +1960,22 @@ export const messages: Messages = {
     setUpAction: 'Otwórz ustawienia tablicy',
     gone: 'Asystent nie jest już dostępny na tej tablicy.',
     privacy: (provider) =>
-      `Twoje prośby i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
+      `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
     privacyOwn: (address) =>
-      `Twoje prośby i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do serwera AI pod adresem ${address}.`,
+      `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do serwera AI pod adresem ${address}.`,
     privacyOk: 'Rozumiem',
+    attach: 'Załącz obrazy',
+    removePicture: (number) => `Usuń obraz ${number}`,
+    pictureAlt: (number) => `Obraz ${number}`,
+    tooManyPictures: 'Najwyżej cztery obrazy na prośbę.',
+    pictureUnreadable: 'Nie można odczytać tego obrazu. Spróbuj PNG lub JPEG.',
+    pictures: (count) =>
+      plural('pl', count, {
+        one: '# obraz',
+        few: '# obrazy',
+        many: '# obrazów',
+        other: '# obrazu',
+      }),
     steps: {
       timerStarted: (time) =>
         time === '' ? 'Uruchomiono minutnik' : `Uruchomiono minutnik: ${time}`,
@@ -2185,6 +2201,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Tablice bez własnego klucza korzystają z klucza poniżej. Po wyłączeniu asystenta mają tylko tablice z własnym kluczem.',
       serverKey: 'Klucz serwera',
+      readsImages: 'Model czyta obrazy',
+      readsImagesHint:
+        'Dla własnego serwera: można załączać obrazy, a asystent ogląda obrazy na tablicy. Włącz tylko wtedy, gdy model potrafi widzieć.',
       dailyLimit: 'Prośby na osobę dziennie',
       dailyLimitHint:
         'Z kluczem serwera, liczone łącznie na wszystkich tablicach.',
