@@ -2153,6 +2153,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Usuń',
     confirmKeep: 'Zostaw',
+    question: {
+      recommended: 'Polecane',
+      own: 'Twoja własna odpowiedź',
+      send: 'Wyślij',
+      choose: 'Wyślij wybór',
+      answered: (answer) => `Twoja odpowiedź: ${answer}`,
+      skipped: 'Pominięte: padło inne pytanie.',
+    },
     deleted: (count) =>
       plural('pl', count, {
         one: 'Usunięto # element.',
@@ -2401,5 +2409,10 @@ export const messages: Messages = {
       l: 'Duży',
       xl: 'Bardzo duży',
     },
+  },
+  floatingPanel: {
+    move: 'Przesuń panel',
+    resize: 'Zmień rozmiar panelu',
+    reset: 'Wróć do krawędzi',
   },
 }
