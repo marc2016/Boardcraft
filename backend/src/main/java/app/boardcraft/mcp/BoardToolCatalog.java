@@ -70,8 +70,9 @@ public class BoardToolCatalog {
     /** With the tools that only work from the board itself, where the person has a view. */
     private final List<BoardTool> onBoard;
 
-    BoardToolCatalog(BoardTools tools, StructureTools structures, WorkshopTools workshop) {
+    BoardToolCatalog(BoardTools tools, StructureTools structures, WorkshopTools workshop, TidyTools tidy) {
         List<BoardTool> every = new ArrayList<>(tools(tools, structures));
+        every.add(tidyTool(tidy));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
         this.all = every.stream().filter((tool) -> !tool.name().equals("bring_people")).toList();
@@ -402,6 +403,27 @@ public class BoardToolCatalog {
                         """.formatted(BOARD_ID), false, false, structures::changeTodoList));
     }
 
+    private static BoardTool tidyTool(TidyTools tidy) {
+        return tool("tidy_up", "Tidy up a board", """
+                Tidies up a board or some of its elements in one step, so that nothing overlaps: elements that \
+                belong together move as one block (a group, a mind map, a table with its notes, a room or area \
+                with what lies in it, a dot with the note under it); locked blocks stay; arrows follow. Modes: \
+                compact keeps the rough arrangement and aligns it in rows; by_color and by_type sort into \
+                clusters; clusters takes your own clusters, each with a name (it becomes a heading above the \
+                cluster) and the ids of its elements, for sorting by topic: read the board first and decide the \
+                clusters yourself; elements of the scope in no cluster form a last one. The result starts where \
+                the tidied elements were, or right of everything if it would cover other elements. Use it instead \
+                of many update_elements calls when many elements should be reordered.""", """
+                {%s, "mode": {"type": "string", "enum": ["compact", "by_color", "by_type", "clusters"]},
+                 "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"},
+                         "description": "The elements to tidy; leave out for the whole board."},
+                 "clusters": {"type": "array", "maxItems": 30, "items": {"type": "object", "properties": {
+                     "name": {"type": "string"},
+                     "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}}},
+                   "required": ["ids"]}}}
+                """.formatted(BOARD_ID), false, false, tidy::tidyUp);
+    }
+
     private static List<BoardTool> workshopTools(WorkshopTools workshop) {
         return List.of(
                 tool("control_timer", "Control a timer", """
@@ -489,7 +511,7 @@ public class BoardToolCatalog {
     }
 
     /** Fields that most tools need and these do not. */
-    private static final java.util.Set<String> OPTIONAL = java.util.Set.of("arrange_elements.columns",
+    private static final java.util.Set<String> OPTIONAL = java.util.Set.of("arrange_elements.columns", "tidy_up.ids",
             "control_timer.element", "read_comments.elements");
 
     private static BoardTool tool(String name, String title, String description, String properties, boolean readOnly,

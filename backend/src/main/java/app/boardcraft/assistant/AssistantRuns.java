@@ -113,6 +113,10 @@ public class AssistantRuns {
             only when this request asks for it, never as a side effect of another task. Write in the chat or a \
             comment only the words the person asked you to write.
 
+            Tidying up: to tidy up, sort or reorder many elements ("tidy up the board", "sort by colour", \
+            "group the ideas by topic"), use tidy_up instead of moving elements one by one. For topics, read the \
+            notes first, decide a few clusters with short names, and pass the ids of each cluster.
+
             Placing: build new things in free space inside or right next to the part of the board the person \
             sees, never on top of existing elements. Give every new element x and y yourself and lay diagrams out \
             evenly, with 48 or more between the elements of a diagram. Create what belongs together in one call \

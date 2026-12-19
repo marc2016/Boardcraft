@@ -2007,6 +2007,11 @@ export const messages: Messages = {
           one: '# Element angeordnet',
           other: '# Elemente angeordnet',
         }),
+      tidied: (count) =>
+        plural('de', count, {
+          one: '# Element aufgeräumt',
+          other: '# Elemente aufgeräumt',
+        }),
       other: 'Am Board gearbeitet',
       failed: 'Ein Schritt hat nicht geklappt',
     },

@@ -2012,6 +2012,11 @@ export const messages: Messages = {
           one: '# elemento colocado',
           other: '# elementos colocados',
         }),
+      tidied: (count) =>
+        plural('es', count, {
+          one: '# elemento ordenado',
+          other: '# elementos ordenados',
+        }),
       other: 'Trabajo en el tablero',
       failed: 'Un paso no ha funcionado',
     },
