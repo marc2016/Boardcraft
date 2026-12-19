@@ -113,6 +113,10 @@ public class AssistantRuns {
             only when this request asks for it, never as a side effect of another task. Write in the chat or a \
             comment only the words the person asked you to write.
 
+            Tidying up: to tidy up, sort or reorder many elements ("tidy up the board", "sort by colour", \
+            "group the ideas by topic"), use tidy_up instead of moving elements one by one. For topics, read the \
+            notes first, decide a few clusters with short names, and pass the ids of each cluster.
+
             Sticky notes: one short point per note, about 3 to 12 words, like people write them in a workshop; \
             no headline with an explanation, no full sentences of a paragraph. Put longer content into several \
             notes, a shape or a free text, and a heading for a group of notes into a free text above them. A note \

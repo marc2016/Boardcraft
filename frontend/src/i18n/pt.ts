@@ -2022,6 +2022,11 @@ export const messages: Messages = {
           one: '# elemento disposto',
           other: '# elementos dispostos',
         }),
+      tidied: (count) =>
+        plural('pt', count, {
+          one: '# elemento arrumado',
+          other: '# elementos arrumados',
+        }),
       other: 'Trabalho no quadro',
       failed: 'Um passo não funcionou',
     },

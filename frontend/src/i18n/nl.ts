@@ -2033,6 +2033,11 @@ export const messages: Messages = {
           one: '# element geordend',
           other: '# elementen geordend',
         }),
+      tidied: (count) =>
+        plural('nl', count, {
+          one: '# element opgeruimd',
+          other: '# elementen opgeruimd',
+        }),
       other: 'Aan het bord gewerkt',
       failed: 'Een stap is niet gelukt',
     },

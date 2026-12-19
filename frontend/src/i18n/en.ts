@@ -2012,6 +2012,11 @@ export const en = {
           one: 'Arranged # element',
           other: 'Arranged # elements',
         }),
+      tidied: (count: number): string =>
+        plural('en', count, {
+          one: 'Tidied up # element',
+          other: 'Tidied up # elements',
+        }),
       other: 'Worked on the board',
       failed: 'A step did not work',
     },
