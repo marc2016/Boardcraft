@@ -3,6 +3,7 @@ import {
   useEffect,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -15,7 +16,9 @@ import { useT } from '@/i18n/LanguageContext'
 import {
   ApiError,
   askAssistant,
+  clearAssistantConversation,
   confirmAssistantDeletion,
+  fetchAssistantConversation,
   type AssistantEvent,
 } from '@/lib/api'
 import { describeError, messageForCode } from '@/lib/errors'
@@ -48,6 +51,9 @@ import { settleMaps } from './mindmapActions'
 
 /** How long changes of a request may still arrive on the board's connection after the request ended. */
 const LATE_CHANGES = 500
+
+/** Away from the tab for this long, the kept conversation is read again on coming back. */
+const READ_AGAIN_AFTER = 10 * 60_000
 
 /** The button in the people island that opens and closes the assistant. */
 export function AssistantButton() {
@@ -118,9 +124,21 @@ function Assistant({
   const a = t.assistant
   const { store, boardId } = useBoard()
   const assistant = store.assistant
-  const [turns, setTurns] = useState(() => readConversation(boardId))
+  /** Whether the server keeps the conversation; otherwise it lives in this tab. */
+  const kept = assistant?.kept === true
+  const [turns, setTurns] = useState<AssistantTurn[]>(() =>
+    kept ? [] : readConversation(boardId),
+  )
   const [text, setText] = useState('')
-  const [seen, setSeen] = useState(() => privacySeen(boardId))
+  /** Counts the taps on "Understood", so that the note is looked up again. */
+  const [understood, setUnderstood] = useState(0)
+  // What the note says depends on where the conversation is kept, which is known a moment after the board.
+  const seen = useMemo(
+    () => understood >= 0 && privacySeen(boardId, kept),
+    [boardId, kept, understood],
+  )
+  /** Whether "New conversation" waits for its yes, where that deletes what the server keeps. */
+  const [clearing, setClearing] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
   /** The pictures that go with the next request. */
@@ -147,8 +165,48 @@ function Assistant({
   }, [open])
 
   useEffect(() => {
-    storeConversation(boardId, turns)
-  }, [boardId, turns])
+    // Where the server keeps the conversation, the tab keeps no copy of its own.
+    storeConversation(boardId, kept ? [] : turns)
+  }, [boardId, turns, kept])
+
+  // The kept conversation is read when the panel opens, and again when the person
+  // comes back to the tab after a while: it may have gone on elsewhere.
+  useEffect(() => {
+    if (!kept || !open) {
+      return
+    }
+    let controller = new AbortController()
+    let hiddenAt = 0
+    function load() {
+      controller.abort()
+      controller = new AbortController()
+      const signal = controller.signal
+      fetchAssistantConversation<AssistantTurn>(boardId, signal)
+        .then((conversation) => {
+          if (!signal.aborted && running.current === null) {
+            setTurns(conversation.turns)
+          }
+        })
+        .catch((error: unknown) => {
+          if (!signal.aborted) {
+            setFailure(describeError(error))
+          }
+        })
+    }
+    function onVisibility() {
+      if (document.hidden) {
+        hiddenAt = Date.now()
+      } else if (hiddenAt > 0 && Date.now() - hiddenAt > READ_AGAIN_AFTER) {
+        load()
+      }
+    }
+    load()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      controller.abort()
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [boardId, kept, open])
 
   // The newest words stay in sight.
   useLayoutEffect(() => {
@@ -334,9 +392,10 @@ function Assistant({
           w: size.w / store.view.zoom,
           h: size.h / store.view.zoom,
         },
-        lastChanged: lastChanged.current,
-        history,
+        // Where the server keeps the conversation, it knows what was said and changed.
+        ...(kept ? {} : { lastChanged: lastChanged.current, history }),
         connection: store.me?.id,
+        ...(reply !== undefined ? { answering: reply.to } : {}),
         ...(pictures.length > 0
           ? { images: pictures.map((picture) => picture.data) }
           : {}),
@@ -416,10 +475,22 @@ function Assistant({
   }
 
   function clear() {
+    if (kept && !clearing) {
+      // What the server keeps is gone for good, so this asks once.
+      setClearing(true)
+      return
+    }
     running.current?.abort()
     lastChanged.current = []
-    setTurns([])
+    setClearing(false)
     setFailure(null)
+    if (kept) {
+      clearAssistantConversation(boardId)
+        .then(() => setTurns([]))
+        .catch((error: unknown) => setFailure(describeError(error)))
+    } else {
+      setTurns([])
+    }
     field.current?.focus()
   }
 
@@ -588,19 +659,47 @@ function Assistant({
             )}
           </div>
           {failure !== null && <Alert variant="destructive">{failure}</Alert>}
+          {clearing && (
+            <div
+              role="group"
+              data-slot="assistant-clear"
+              className="grid gap-2 rounded-md border border-border p-3"
+            >
+              <p className="text-sm">{a.clearQuestion}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={clear}
+                >
+                  {a.clearYes}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setClearing(false)}
+                >
+                  {t.common.cancel}
+                </Button>
+              </div>
+            </div>
+          )}
           {!seen && (
             <div
               data-slot="assistant-privacy"
               className="grid gap-2 rounded-md border border-border p-3"
             >
               <p className="text-sm">{where}</p>
+              {kept && <p className="text-sm">{a.privacyKept}</p>}
               <Button
                 type="button"
                 size="sm"
                 className="justify-self-start"
                 onClick={() => {
-                  storePrivacySeen(boardId)
-                  setSeen(true)
+                  storePrivacySeen(boardId, kept)
+                  setUnderstood((count) => count + 1)
                   field.current?.focus()
                 }}
               >
@@ -871,6 +970,9 @@ function Confirmation({
   const a = useT().assistant
   if (confirm.state === 'kept') {
     return <p className="text-sm text-muted-foreground">{a.kept}</p>
+  }
+  if (confirm.state === 'expired') {
+    return <p className="text-sm text-muted-foreground">{a.confirmExpired}</p>
   }
   if (confirm.state === 'deleted') {
     return (

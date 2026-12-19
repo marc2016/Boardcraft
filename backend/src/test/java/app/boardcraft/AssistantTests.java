@@ -26,6 +26,9 @@ class AssistantTests extends IntegrationTest {
     @Autowired
     ScriptedModels models;
 
+    @Autowired
+    app.boardcraft.assistant.AssistantConversations conversations;
+
     @BeforeEach
     void noScript() {
         this.models.reset();
@@ -524,7 +527,8 @@ class AssistantTests extends IntegrationTest {
         // A model that went on would change the board: the question ends the request before that.
         this.models.then(Round.call("create_elements", "{\"elements\": [{\"type\": \"note\", \"text\": \"x\"}]}"));
 
-        Answer answer = ask(ada, board, "sort my ideas");
+        String request = UUID.randomUUID().toString();
+        Answer answer = ask(ada, board, Map.of("request", request, "text", "sort my ideas"));
 
         assertThat(answer.events()).containsExactly("question", "done");
         assertThat(answer.<String>read("question", "$.question")).isEqualTo("Which layout?");
@@ -534,6 +538,19 @@ class AssistantTests extends IntegrationTest {
         assertThat(answer.<Integer>read("question", "$.recommended")).isEqualTo(1);
         assertThat(answer.<Boolean>read("question", "$.multiple")).isFalse();
         assertThat(elements(ada, board)).isEmpty();
+
+        // The answer is the next request: the model reads its question before it, and the kept turn says so.
+        this.models.reset();
+        this.models.then((prompt) -> {
+            assertThat(prompt.getInstructions().getLast().getText())
+                .contains("You asked: Which layout? Options: Grid | Mind map | Columns");
+            return Round.say("A mind map it is.");
+        });
+        assertThat(ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "Mind map", "answering",
+                request)).events()).containsExactly("text", "done");
+        Browser.Response kept = ada.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<String>read("$.turns[1].question.state")).isEqualTo("answered");
+        assertThat(kept.<String>read("$.turns[1].question.answer")).isEqualTo("Mind map");
 
         // Too few options are refused; the model is told and may answer in words.
         this.models.reset();
@@ -636,6 +653,136 @@ class AssistantTests extends IntegrationTest {
             String data = this.stream.stream().filter((entry) -> entry[0].equals(event)).findFirst().orElseThrow()[1];
             return JsonPath.read(data, path);
         }
+    }
+
+    // ---- The kept conversation (change assistant-kept-conversation) -------------------
+
+    @Test
+    void theConversationIsKeptForThePersonAloneAndEncrypted() {
+        Browser admin = signedIn("admin@example.com");
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = sharedBoard(ada, "Plan", "bob@example.com", "editor");
+        ada.put(assistantOf(board) + "/key", Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.kept")).isTrue();
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "shape", "text": "Zebra crossing", "x": 0, "y": 0}]}"""));
+        this.models.then(Round.say("One shape for the zebra crossing."));
+        String request = UUID.randomUUID().toString();
+        ask(ada, board, Map.of("request", request, "text", "a shape for the zebra crossing"));
+
+        // Another device of Ada's reads what was said.
+        Browser laptop = browser();
+        assertThat(signIn(laptop, "ada@example.com", PASSWORD).status()).isEqualTo(200);
+        Browser.Response kept = laptop.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<Boolean>read("$.kept")).isTrue();
+        assertThat(kept.<List<String>>read("$.turns[*].role")).containsExactly("user", "assistant");
+        assertThat(kept.<String>read("$.turns[0].text")).isEqualTo("a shape for the zebra crossing");
+        assertThat(kept.<String>read("$.turns[1].id")).isEqualTo(request);
+        assertThat(kept.<String>read("$.turns[1].text")).isEqualTo("One shape for the zebra crossing.");
+        assertThat(kept.<String>read("$.turns[1].state")).isEqualTo("done");
+        assertThat(kept.<String>read("$.turns[1].steps[0].tool")).isEqualTo("create_elements");
+        // Nobody else does: not another member, and the administrator has no way in at all.
+        assertThat(bob.get(assistantOf(board) + "/conversation").<List<Object>>read("$.turns")).isEmpty();
+        assertThat(admin.get(assistantOf(board) + "/conversation").status()).isIn(403, 404);
+        // Nothing of it is readable in the database.
+        List<byte[]> rows = this.jdbc.sql("SELECT body FROM assistant_turns").query(byte[].class).list();
+        assertThat(rows).hasSize(2).allSatisfy((row) -> assertThat(new String(row, java.nio.charset.StandardCharsets.ISO_8859_1))
+            .doesNotContain("ebra"));
+
+        // The next request, from the other device, knows what was said and what was made.
+        this.models.then(Round.say("Blue now."));
+        ask(laptop, board, Map.of("request", UUID.randomUUID().toString(), "text", "make it blue",
+                "history", List.of(Map.of("role", "user", "text", "something the browser made up")),
+                "lastChanged", List.of(UUID.randomUUID().toString())));
+        List<org.springframework.ai.chat.messages.Message> sent = this.models.prompts.getLast().getInstructions();
+        String all = sent.stream().map((message) -> String.valueOf(message.getText())).reduce("", String::concat);
+        assertThat(all).contains("a shape for the zebra crossing").contains("One shape for the zebra crossing.")
+            .doesNotContain("something the browser made up");
+        String made = JsonPath.<List<String>>read(elementsJson(ada, board), "$[*].id").getFirst();
+        assertThat(sent.getLast().getText()).contains("<last_changed>" + made + "</last_changed>");
+
+        // Clearing empties it everywhere.
+        assertThat(laptop.delete(assistantOf(board) + "/conversation").status()).isEqualTo(204);
+        assertThat(ada.get(assistantOf(board) + "/conversation").<List<Object>>read("$.turns")).isEmpty();
+        assertThat(this.jdbc.sql("SELECT count(*) FROM assistant_turns").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void keptTurnsEndWithTimeTheMembershipAndTheSwitch() {
+        Browser admin = signedIn("admin@example.com");
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = sharedBoard(ada, "Plan", "grace@example.com", "viewer");
+        ada.put(assistantOf(board) + "/key", Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
+        // At most forty turns stay.
+        for (int i = 0; i < 22; i++) {
+            this.models.then(Round.say("Answer " + i));
+            ask(grace, board, "Question " + i);
+        }
+        Browser.Response kept = grace.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<List<Object>>read("$.turns")).hasSize(40);
+        assertThat(kept.<String>read("$.turns[0].text")).isEqualTo("Question 2");
+        assertThat(kept.<String>read("$.turns[39].text")).isEqualTo("Answer 21");
+        // The owner of the board sees nothing of it.
+        assertThat(ada.get(assistantOf(board) + "/conversation").<List<Object>>read("$.turns")).isEmpty();
+        this.models.then(Round.say("Hello Ada"));
+        ask(ada, board, "hello");
+
+        // Who is removed from the board loses the conversation with it.
+        ada.delete("/api/boards/" + board + "/members/" + idOf("grace@example.com"));
+        assertThat(this.jdbc.sql("SELECT count(*) FROM assistant_conversations").query(Integer.class).single())
+            .isEqualTo(1);
+
+        // Thirty days after the last turn it goes.
+        this.clock.advance(Duration.ofDays(29));
+        assertThat(this.conversations.purge()).isZero();
+        this.clock.advance(Duration.ofDays(2));
+        assertThat(this.conversations.purge()).isEqualTo(1);
+        this.clock.reset();
+        assertThat(ada.get(assistantOf(board) + "/conversation").<List<Object>>read("$.turns")).isEmpty();
+
+        // Switched off, nothing is kept, and what was kept is deleted.
+        this.models.then(Round.say("Hello again"));
+        ask(ada, board, "hello again");
+        assertThat(ada.put("/api/admin/assistant", Map.of("keepConversations", false)).status()).isEqualTo(403);
+        assertThat(admin.put("/api/admin/assistant", Map.of("keepConversations", false))
+            .<Boolean>read("$.keepConversations")).isFalse();
+        assertThat(this.jdbc.sql("SELECT count(*) FROM assistant_conversations").query(Integer.class).single()).isZero();
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.kept")).isFalse();
+        this.models.then(Round.say("Still here"));
+        ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "and now?",
+                "history", List.of(Map.of("role", "user", "text", "what the tab remembers"))));
+        assertThat(this.jdbc.sql("SELECT count(*) FROM assistant_turns").query(Integer.class).single()).isZero();
+        assertThat(ada.get(assistantOf(board) + "/conversation").<Boolean>read("$.kept")).isFalse();
+        // Then the tab's own memory goes with the request, as before.
+        String all = this.models.prompts.getLast().getInstructions().stream()
+            .map((message) -> String.valueOf(message.getText())).reduce("", String::concat);
+        assertThat(all).contains("what the tab remembers");
+        admin.put("/api/admin/assistant", Map.of("keepConversations", true));
+    }
+
+    @Test
+    void aWaitingDeleteIsKeptWithWhatBecameOfIt() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        List<String> ids = notes(ada, board, 25);
+        this.models.then(Round.call("delete_elements", ids(ids)));
+        String request = UUID.randomUUID().toString();
+        Answer answer = ask(ada, board, Map.of("request", request, "text", "delete everything"));
+
+        // In another tab the question shows as expired: the confirmation belongs to the tab that asked.
+        Browser.Response kept = ada.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<String>read("$.turns[1].confirm.state")).isEqualTo("expired");
+        assertThat(kept.<Integer>read("$.turns[1].confirm.count")).isEqualTo(25);
+        assertThat(kept.body()).doesNotContain("token");
+
+        ada.post(assistantOf(board) + "/confirm", Map.of("request", request, "token",
+                answer.<String>read("confirm", "$.token"), "ids", answer.<List<String>>read("confirm", "$.ids")));
+
+        kept = ada.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<String>read("$.turns[1].confirm.state")).isEqualTo("deleted");
+        assertThat(kept.<Integer>read("$.turns[1].confirm.deleted")).isEqualTo(25);
     }
 
     private Answer ask(Browser browser, String board, String text) {

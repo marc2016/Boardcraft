@@ -1873,6 +1873,12 @@ export const messages: Messages = {
       `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para ${provider}, que lhes responde.`,
     privacyOwn: (address) =>
       `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para o servidor de IA em ${address}.`,
+    privacyKept:
+      'A tua conversa fica guardada para ti durante 30 dias. Só tu a podes ver; podes apagá-la a qualquer momento.',
+    clearQuestion: 'Eliminar esta conversa de vez?',
+    clearYes: 'Eliminar',
+    confirmExpired:
+      'Esta pergunta expirou. Pede de novo se ainda quiseres eliminar.',
     privacyOk: 'Entendido',
     attach: 'Anexar imagens',
     removePicture: (number) => `Remover a imagem ${number}`,
@@ -2083,6 +2089,12 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Os quadros sem chave própria usam a chave abaixo. Desligado, só os quadros com chave própria têm o assistente.',
       serverKey: 'Chave do servidor',
+      keepConversations: 'Guardar as conversas com o assistente',
+      keepConversationsHint:
+        'Guardadas cifradas durante 30 dias, visíveis apenas para a própria pessoa. Desligado, uma conversa termina com o separador do navegador.',
+      keepConversationsOff:
+        'Ao desligar, todas as conversas guardadas são eliminadas.',
+      keepConversationsOffYes: 'Desligar e eliminar',
       readsImages: 'O modelo lê imagens',
       readsImagesHint:
         'Para um servidor próprio: é possível anexar imagens e o assistente vê as imagens de um quadro. Liga só se o modelo conseguir ver.',

@@ -23,3 +23,11 @@ reads its own question and the person's next request as the answer.
 Holding the request open until the person taps would keep a model call, a stream and the
 per-person lock open for minutes; ending it and answering with the next request needs no
 new state on the server and counts as an ordinary request against the limits.
+
+## With kept conversations (#345)
+
+Where the server keeps the conversation, the assistant turn keeps its `question`, and a
+request that answers it carries `answering` (the turn's id), kept as `answers` on the
+person's turn. When the conversation is read, each question is settled from the turns
+after it: answered by the next request that names it, skipped by any other, open
+otherwise. The history the server builds renders the question as in the browser.

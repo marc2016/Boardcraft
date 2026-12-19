@@ -1646,6 +1646,8 @@ export interface AssistantAvailability {
   address: string | null
   /** Whether pictures can go with a request; missing from a server before them. */
   images?: boolean
+  /** Whether the server keeps the person's conversation; missing from a server before that. */
+  kept?: boolean
 }
 
 /** One request to the assistant, with what the person looks at. */
@@ -1656,13 +1658,15 @@ export interface AssistantAsk {
   selection: readonly string[]
   /** The part of the board in sight, in board units, from its top left corner. */
   view: { x: number; y: number; w: number; h: number }
-  /** What the request before changed. */
-  lastChanged: readonly string[]
-  history: readonly { role: 'user' | 'assistant'; text: string }[]
+  /** What the request before changed; left out where the server keeps the conversation and knows. */
+  lastChanged?: readonly string[]
+  history?: readonly { role: 'user' | 'assistant'; text: string }[]
   /** This tab on the board's connection, for what brings people to its view. */
   connection?: string
   /** Pictures that go with the request, in base64. */
   images?: readonly string[]
+  /** The assistant turn whose question this request answers (#359). */
+  answering?: string
 }
 
 /** What the server tells while a request runs. */
@@ -1791,6 +1795,22 @@ export async function askAssistant(
   }
 }
 
+/** The person's own conversation on the board, as the server keeps it. */
+export function fetchAssistantConversation<Turn>(
+  boardId: string,
+  signal?: AbortSignal,
+) {
+  return request<{ kept: boolean; turns: Turn[] }>(
+    'GET',
+    `${assistantPath(boardId)}/conversation`,
+    { signal },
+  )
+}
+
+export function clearAssistantConversation(boardId: string) {
+  return request<void>('DELETE', `${assistantPath(boardId)}/conversation`)
+}
+
 /** Deletes what the assistant asked to delete, after the person said yes. */
 export function confirmAssistantDeletion(
   boardId: string,
@@ -1851,6 +1871,8 @@ export interface ServerAssistantSettings {
   encryption: boolean
   /** Whether the model of an own server reads images. */
   readsImages: boolean
+  /** Whether conversations are kept on the server, each for its person only. */
+  keepConversations: boolean
   key: AssistantKey | null
   month: { requests: number; inputTokens: number; outputTokens: number }
 }
@@ -1918,7 +1940,12 @@ export function changeServerAssistantSettings(
   change: Partial<
     Pick<
       ServerAssistantSettings,
-      'enabled' | 'boardKeys' | 'forAllBoards' | 'dailyLimit' | 'readsImages'
+      | 'enabled'
+      | 'boardKeys'
+      | 'forAllBoards'
+      | 'dailyLimit'
+      | 'readsImages'
+      | 'keepConversations'
     >
   >,
 ) {

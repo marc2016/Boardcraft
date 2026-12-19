@@ -91,10 +91,14 @@ describe('the conversation of a tab', () => {
   })
 
   it('remembers per board that the note on privacy was read', () => {
-    expect(privacySeen('b1')).toBe(false)
-    storePrivacySeen('b1')
-    expect(privacySeen('b1')).toBe(true)
-    expect(privacySeen('b2')).toBe(false)
+    expect(privacySeen('b1', false)).toBe(false)
+    storePrivacySeen('b1', false)
+    expect(privacySeen('b1', false)).toBe(true)
+    expect(privacySeen('b2', false)).toBe(false)
+    // The note says something new once conversations are kept, so it is read once more.
+    expect(privacySeen('b1', true)).toBe(false)
+    storePrivacySeen('b1', true)
+    expect(privacySeen('b1', true)).toBe(true)
   })
 
   it('sends the last turns that have words', () => {

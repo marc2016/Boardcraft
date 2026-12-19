@@ -14,14 +14,18 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 import app.boardcraft.accounts.InstanceSettings;
@@ -68,9 +72,15 @@ class BoardAssistantController {
      * @param setUp whether this person can make it available by storing a key in the board settings
      * @param provider the provider that gets the board's content; null for an own server
      * @param address the address of an own server
+     * @param images whether pictures can go with a request
+     * @param kept whether the server keeps the person's conversation; otherwise it lives in the tab
      */
     record Availability(boolean available, boolean write, boolean setUp, String provider, String address,
-            boolean images) {
+            boolean images, boolean kept) {
+    }
+
+    /** The person's own conversation on the board, as the panel shows it. */
+    record Conversation(boolean kept, List<ObjectNode> turns) {
     }
 
     record View(double x, double y, double w, double h) {
@@ -80,7 +90,7 @@ class BoardAssistantController {
     }
 
     record Request(String request, String text, List<String> selection, View view, List<String> lastChanged,
-            List<HistoryTurn> history, String connection, List<String> images) {
+            List<HistoryTurn> history, String connection, List<String> images, String answering) {
     }
 
     record Confirmation(String request, String token, List<String> ids) {
@@ -103,11 +113,15 @@ class BoardAssistantController {
 
     private final InstanceSettings instance;
 
+    private final AssistantConversations conversations;
+
     /** Who has a request running on which board, on this instance. */
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     BoardAssistantController(BoardAccess access, AssistantAccess assistant, AssistantUsage usage, AssistantRuns runs,
-            DeleteTokens tokens, BoardToolCatalog catalog, InstanceSettings instance) {
+            DeleteTokens tokens, BoardToolCatalog catalog, InstanceSettings instance,
+            AssistantConversations conversations) {
+        this.conversations = conversations;
         this.access = access;
         this.assistant = assistant;
         this.usage = usage;
@@ -122,7 +136,7 @@ class BoardAssistantController {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
         if (!this.assistant.on(id)) {
             // An owner can switch the board's assistant on again, but only where the server offers it.
-            return new Availability(false, false, false, null, null, false);
+            return new Availability(false, false, false, null, null, false, false);
         }
         Optional<Stored> key = this.assistant.stored(id);
         boolean owner = board.role() == Role.OWNER;
@@ -130,7 +144,7 @@ class BoardAssistantController {
                 key.isEmpty() && owner && this.assistant.boardKeys(),
                 key.map((stored) -> stored.provider().label()).orElse(null),
                 key.filter((stored) -> stored.provider() == Provider.CUSTOM).map(Stored::address).orElse(null),
-                key.map((stored) -> sees(stored.provider())).orElse(false));
+                key.map((stored) -> sees(stored.provider())).orElse(false), this.conversations.keeping());
     }
 
     /** Whether the model behind a key is shown pictures: an own server only where the administrator said so. */
@@ -151,7 +165,9 @@ class BoardAssistantController {
         if (!sees && body.images() != null && !body.images().isEmpty()) {
             throw ApiException.conflict("no_images", "The model of this board does not read pictures.");
         }
-        Ask ask = ask(body, sees);
+        boolean keeping = this.conversations.keeping();
+        // Where conversations are kept, what was said before is what the server holds, not what the browser says.
+        Ask ask = ask(body, sees, keeping ? this.conversations.turns(id, principal.id()) : null);
         String slot = principal.id() + "|" + id;
         if (!this.running.add(slot)) {
             throw ApiException.conflict("assistant_busy", "A request of yours is still running on this board.");
@@ -174,10 +190,35 @@ class BoardAssistantController {
             throw ex;
         }
         Stream stream = new Stream(emitter);
+        if (keeping) {
+            ObjectNode said = JSON.createObjectNode().put("id", ask.request() + "-ask").put("role", "user")
+                .put("text", ask.text());
+            if (body.answering() != null && body.answering().length() <= 64) {
+                // The answer to a question the assistant asked back (#359).
+                said.put("answers", body.answering());
+            }
+            if (!ask.pictures().isEmpty()) {
+                said.put("pictures", ask.pictures().size());
+            }
+            this.conversations.append(id, principal.id(), said);
+        }
         Thread.ofVirtual().name("assistant-" + ask.request()).start(() -> {
             Thread beat = Thread.ofVirtual().start(() -> stream.beat());
+            ObjectNode answer = JSON.createObjectNode().put("id", ask.request()).put("role", "assistant");
+            String state = "failed";
             try {
                 Outcome outcome = this.runs.run(board, principal.id(), key, ask, stream);
+                outcome.changed().forEach((element) -> answer.withArray("changed").add(element.toString()));
+                if (!outcome.confirm().isEmpty()) {
+                    answer.putObject("confirm").put("request", ask.request()).put("count", outcome.confirm().size())
+                        .put("state", "open");
+                }
+                if (outcome.failure() != null) {
+                    answer.put("code", outcome.failure().key());
+                }
+                else {
+                    state = outcome.stopped() ? "stopped" : "done";
+                }
                 this.usage.tokens(principal.id(), id, key.ofServer(), outcome.inputTokens(), outcome.outputTokens());
                 if (!outcome.confirm().isEmpty()) {
                     ObjectNode confirm = JSON.createObjectNode().put("count", outcome.confirm().size())
@@ -186,6 +227,7 @@ class BoardAssistantController {
                     stream.send("confirm", confirm);
                 }
                 if (outcome.question() != null) {
+                    answer.set("question", outcome.question().deepCopy());
                     stream.send("question", outcome.question());
                 }
                 if (outcome.failure() != null) {
@@ -199,6 +241,18 @@ class BoardAssistantController {
                 }
             }
             finally {
+                if (keeping) {
+                    try {
+                        if (state.equals("failed") && !answer.has("code")) {
+                            answer.put("code", "failed");
+                        }
+                        answer.put("text", stream.said()).put("state", state).set("steps", stream.steps());
+                        this.conversations.append(id, principal.id(), answer);
+                    }
+                    catch (RuntimeException ex) {
+                        // The board is gone, or the person with it: then nothing is left to keep.
+                    }
+                }
                 this.running.remove(slot);
                 beat.interrupt();
                 stream.close();
@@ -241,17 +295,77 @@ class BoardAssistantController {
         catch (BoardTools.ToolError ex) {
             throw ApiException.conflict("delete_refused", ex.getMessage());
         }
+        if (this.conversations.keeping()) {
+            int count = deleted;
+            String request = bearer.request();
+            this.conversations.change(id, principal.id(),
+                    (turn) -> request.equals(turn.path("confirm").path("request").asString("")), (turn) -> {
+                        ((ObjectNode) turn.get("confirm")).put("state", "deleted").put("deleted", count);
+                        return turn;
+                    });
+        }
         return new Deleted(deleted);
     }
 
-    private static Ask ask(Request body, boolean sees) {
+    /** What the person and the assistant said on this board. Only ever the conversation of the person who asks. */
+    @GetMapping("/conversation")
+    Conversation conversation(@PathVariable UUID id, @AuthenticationPrincipal AccountPrincipal principal) {
+        this.access.require(id, principal.id(), Role.VIEWER);
+        if (!this.conversations.keeping()) {
+            return new Conversation(false, List.of());
+        }
+        List<ObjectNode> turns = this.conversations.turns(id, principal.id());
+        settleQuestions(turns);
+        for (ObjectNode turn : turns) {
+            // What the next request needs of a turn, not what the panel shows.
+            turn.remove("changed");
+            if ("open".equals(turn.path("confirm").path("state").asString(""))) {
+                // The confirmation was for the tab that asked; elsewhere the person asks again.
+                ((ObjectNode) turn.get("confirm")).put("state", "expired");
+            }
+        }
+        return new Conversation(true, turns);
+    }
+
+    @DeleteMapping("/conversation")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void clear(@PathVariable UUID id, @AuthenticationPrincipal AccountPrincipal principal) {
+        this.access.require(id, principal.id(), Role.VIEWER);
+        this.conversations.clear(id, principal.id());
+    }
+
+    private static Ask ask(Request body, boolean sees, List<ObjectNode> kept) {
         String text = body.text() != null ? body.text().strip() : "";
         if (text.isEmpty() || text.length() > MAX_TEXT) {
             throw ApiException.badRequest("invalid_text",
                     "A request to the assistant has 1 to %d characters.".formatted(MAX_TEXT));
         }
         List<Turn> history = new ArrayList<>();
-        if (body.history() != null) {
+        List<String> lastChanged = body.lastChanged();
+        if (kept != null) {
+            lastChanged = new ArrayList<>();
+            List<ObjectNode> said = kept.stream()
+                .filter((turn) -> !turn.path("text").asString("").isBlank() || turn.has("question"))
+                .toList();
+            for (ObjectNode turn : said.subList(Math.max(0, said.size() - MAX_TURNS), said.size())) {
+                boolean person = !"assistant".equals(turn.path("role").asString(""));
+                int pictures = turn.path("pictures").asInt(0);
+                // Pictures are not kept: the model is told that there were some.
+                history.add(new Turn(person, (turn.path("text").asString("")
+                        + (person && pictures > 0 ? "\n[%d %s]".formatted(pictures, pictures == 1 ? "picture" : "pictures")
+                                : "")
+                        + asked(turn)).strip()));
+            }
+            for (ObjectNode turn : kept.reversed()) {
+                if ("assistant".equals(turn.path("role").asString("")) && turn.path("changed").size() > 0) {
+                    for (JsonNode element : turn.path("changed")) {
+                        lastChanged.add(element.asString(""));
+                    }
+                    break;
+                }
+            }
+        }
+        else if (body.history() != null) {
             List<HistoryTurn> turns = body.history();
             for (HistoryTurn turn : turns.subList(Math.max(0, turns.size() - MAX_TURNS), turns.size())) {
                 if (turn != null && turn.text() != null && !turn.text().isBlank()) {
@@ -265,8 +379,47 @@ class BoardAssistantController {
         double[] visible = view != null && view.w() > 0 && view.h() > 0 && Double.isFinite(view.x() + view.y() + view.w() + view.h())
                 ? new double[] { view.x(), view.y(), view.w(), view.h() } : null;
         return new Ask(request(body.request()), text, ids(body.selection(), MAX_IDS), visible,
-                ids(body.lastChanged(), MAX_IDS), history, connection(body.connection()),
+                ids(lastChanged, MAX_IDS), history, connection(body.connection()),
                 Pictures.attached(body.images()), sees);
+    }
+
+    /** A question the assistant asked back, as the model reads it again among the earlier turns. */
+    static String asked(JsonNode turn) {
+        JsonNode question = turn.path("question");
+        if (!question.isObject()) {
+            return "";
+        }
+        List<String> labels = new ArrayList<>();
+        question.path("options").forEach((option) -> labels.add(option.path("label").asString("")));
+        return "\n[You asked: %s Options: %s]".formatted(question.path("question").asString(""),
+                String.join(" | ", labels));
+    }
+
+    /**
+     * Marks each kept question as answered, by the next request that says it
+     * answers it, or as skipped, by any later request; open otherwise.
+     */
+    static void settleQuestions(List<ObjectNode> turns) {
+        for (int i = 0; i < turns.size(); i++) {
+            JsonNode question = turns.get(i).get("question");
+            if (!(question instanceof ObjectNode asked)) {
+                continue;
+            }
+            asked.put("state", "open");
+            for (int j = i + 1; j < turns.size(); j++) {
+                ObjectNode later = turns.get(j);
+                if (!"user".equals(later.path("role").asString(""))) {
+                    continue;
+                }
+                if (turns.get(i).path("id").asString("").equals(later.path("answers").asString(null))) {
+                    asked.put("state", "answered").put("answer", later.path("text").asString(""));
+                }
+                else {
+                    asked.put("state", "skipped");
+                }
+                break;
+            }
+        }
     }
 
     /** The id of the tab on the board's socket, as the browser names it; the tools check whose it is. */
@@ -309,6 +462,19 @@ class BoardAssistantController {
 
         private volatile boolean open = true;
 
+        /** What was said and done, for the kept conversation: also what the browser no longer waited for. */
+        private final StringBuilder said = new StringBuilder();
+
+        private final ArrayNode steps = JSON.createArrayNode();
+
+        synchronized String said() {
+            return this.said.toString();
+        }
+
+        synchronized ArrayNode steps() {
+            return this.steps;
+        }
+
         Stream(SseEmitter emitter) {
             this.emitter = emitter;
             emitter.onCompletion(() -> this.open = false);
@@ -318,6 +484,9 @@ class BoardAssistantController {
 
         @Override
         public boolean text(String delta) {
+            synchronized (this) {
+                this.said.append(delta);
+            }
             return send("text", JSON.createObjectNode().put("delta", delta));
         }
 
@@ -326,6 +495,9 @@ class BoardAssistantController {
             ObjectNode step = JSON.createObjectNode().put("tool", tool).put("count", count).put("failed", failed);
             ObjectNode byKind = step.putObject("kinds");
             kinds.forEach(byKind::put);
+            synchronized (this) {
+                this.steps.addObject().put("tool", tool).put("count", count).put("failed", failed);
+            }
             return send("step", step);
         }
 

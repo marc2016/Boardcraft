@@ -30,8 +30,8 @@ interface Ask {
   text: string
   selection: string[]
   view: { x: number; y: number; w: number; h: number }
-  lastChanged: string[]
-  history: { role: string; text: string }[]
+  lastChanged?: string[]
+  history?: { role: string; text: string }[]
   images?: string[]
 }
 
@@ -164,7 +164,7 @@ test('a request changes the board in one step that undo takes back', async ({
     { role: 'user', text: 'Make a retro with two columns' },
     { role: 'assistant', text: 'Two columns are ready.' },
   ])
-  expect(asked[1].lastChanged.sort()).toEqual(
+  expect(asked[1].lastChanged?.sort()).toEqual(
     [`${asked[0].request}-1`, `${asked[0].request}-2`].sort(),
   )
 
@@ -221,7 +221,7 @@ test('the assistant asks back with options, and an answer is the next request', 
   await card.getByRole('button', { name: /Mind map/ }).click()
   await expect(panel(page).getByText('Done.')).toBeVisible()
   expect(asked[1].text).toBe('Mind map')
-  expect(asked[1].history.at(-1)?.text).toContain(
+  expect(asked[1].history?.at(-1)?.text).toContain(
     'You asked: Which layout? Options: Grid | Mind map',
   )
   await expect(panel(page).getByText('You answered: Mind map')).toBeVisible()
@@ -546,7 +546,7 @@ test('pictures go with a request and are shown with the turn', async ({
   await panel(page).getByRole('button', { name: 'Send' }).click()
   await expect.poll(() => asked.length).toBe(2)
   expect(asked[1].images).toBeUndefined()
-  expect(asked[1].history[0].text).toContain('[4 pictures]')
+  expect(asked[1].history?.[0].text).toContain('[4 pictures]')
 })
 
 test('a model that reads no pictures offers no button for them', async ({
@@ -613,4 +613,75 @@ test('the assistant speaks German', async ({ page }) => {
       ? `${process.env.SHOTS}/assistant-de.png`
       : undefined,
   })
+})
+
+test('a kept conversation is there again in a new tab and can be cleared', async ({
+  page,
+}) => {
+  // The server's memory of the conversation, shared by both tabs.
+  let kept: object[] = []
+  const serve = async (tab: Page) => {
+    const asked = await withAssistant(
+      tab,
+      async (route, ask) => {
+        kept = [
+          ...kept,
+          { id: `${ask.request}-ask`, role: 'user', text: ask.text },
+          {
+            id: ask.request,
+            role: 'assistant',
+            text: 'Three risks stand out.',
+            steps: [],
+            state: 'done',
+          },
+        ]
+        await route.fulfill(
+          stream(
+            ['text', { delta: 'Three risks stand out.' }],
+            ['done', { request: ask.request, stopped: false }],
+          ),
+        )
+      },
+      { kept: true },
+    )
+    await tab.route(`${ASSISTANT}/conversation`, (route) => {
+      if (route.request().method() === 'DELETE') {
+        kept = []
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({ json: { kept: true, turns: kept } })
+    })
+    return asked
+  }
+  const asked = await serve(page)
+  await openBoard(page, BOARD)
+  await button(page).click()
+  // The note says how long the conversation is kept and who sees it.
+  await expect(panel(page)).toContainText(
+    'Your conversation is kept for you for 30 days.',
+  )
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+  await field(page).fill('what are the risks?')
+  await field(page).press('Enter')
+  await expect(turns(page)).toHaveCount(2)
+  // What was said before is the server's to know.
+  expect(asked[0].history).toBeUndefined()
+  expect(asked[0].lastChanged).toBeUndefined()
+
+  // A new tab starts without anything of its own and reads the conversation from the server.
+  await page.evaluate(() => sessionStorage.clear())
+  await openBoard(page, BOARD)
+  await button(page).click()
+  const other = page
+  await expect(turns(other)).toHaveCount(2)
+  await expect(turns(other).nth(0)).toContainText('what are the risks?')
+  await expect(turns(other).nth(1)).toContainText('Three risks stand out.')
+
+  // Clearing asks once, since what the server keeps is gone for good.
+  await panel(other).getByRole('button', { name: 'New conversation' }).click()
+  await expect(panel(other)).toContainText('Delete this conversation for good?')
+  await expect(turns(other)).toHaveCount(2)
+  await panel(other).getByRole('button', { name: 'Delete' }).click()
+  await expect(turns(other)).toHaveCount(0)
+  expect(kept).toEqual([])
 })
