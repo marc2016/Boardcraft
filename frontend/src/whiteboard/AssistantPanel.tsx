@@ -124,7 +124,9 @@ function Assistant({
   /** The pictures that go with the next request. */
   const [attached, setAttached] = useState<AttachedPicture[]>([])
   /** The pictures of the turns of this tab, by turn: shown while the tab lives, kept nowhere. */
-  const shown = useRef(new Map<string, readonly string[]>())
+  const [pictured, setPictured] = useState<
+    ReadonlyMap<string, readonly string[]>
+  >(() => new Map())
   const picker = useRef<HTMLInputElement>(null)
   const seesPictures = assistant?.images === true
   const running = useRef<AbortController | null>(null)
@@ -212,10 +214,8 @@ function Assistant({
     const history = historyOf(turns)
     const pictures = seesPictures ? attached : []
     if (pictures.length > 0) {
-      shown.current.set(
-        `${request}-ask`,
-        pictures.map((picture) => picture.url),
-      )
+      const urls = pictures.map((picture) => picture.url)
+      setPictured((before) => new Map(before).set(`${request}-ask`, urls))
     }
     setFailure(null)
     setText('')
@@ -478,9 +478,9 @@ function Assistant({
                       <span className="sr-only">{a.you}: </span>
                       {turn.text}
                       {(turn.pictures ?? 0) > 0 &&
-                        (shown.current.has(turn.id) ? (
+                        (pictured.has(turn.id) ? (
                           <span className="mt-2 flex flex-wrap gap-1.5">
-                            {shown.current.get(turn.id)!.map((url, at) => (
+                            {pictured.get(turn.id)!.map((url, at) => (
                               <img
                                 key={at}
                                 src={url}
