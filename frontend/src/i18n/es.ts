@@ -1893,6 +1893,16 @@ export const messages: Messages = {
       `Tus peticiones y el contenido de este tablero se envían al servidor de IA en ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      locked: (count) =>
+        plural('es', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('es', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Tablero consultado',
       search: 'Búsqueda en el tablero',
       created: (count) =>

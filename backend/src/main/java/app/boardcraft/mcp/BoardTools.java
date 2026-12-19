@@ -67,6 +67,12 @@ public class BoardTools {
 
     private static final Set<String> WITH_TEXT = Set.of("note", "shape", "text", "topic");
 
+    /** The format of the text in a shape: each part with the value that is stored as no value at all. */
+    private static final Map<String, String> SHAPE_FORMAT = Map.of("align", "center", "valign", "middle", "font",
+            "sans", "textSize", "m");
+
+    private static final List<String> SHAPE_FLAGS = List.of("bold", "italic", "underline", "strike");
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** A tool call that cannot be done; the message goes to the assistant. */
@@ -225,6 +231,7 @@ public class BoardTools {
                     data.put("fill", fill);
                     data.put("fillOpacity", spec.hasNonNull("fillOpacity") ? spec.get("fillOpacity").asInt() : 20);
                     data.put("text", text(spec.get("text"), 10_000, ""));
+                    putFormat(data, spec);
                 }
                 case "text" -> {
                     w = number(spec.get("w"), TEXT_WIDTH);
@@ -241,6 +248,9 @@ public class BoardTools {
             data.put("x", place[0]).put("y", place[1]).put("w", w);
             if (!type.equals("text")) {
                 data.put("h", h);
+            }
+            if (!type.equals("shape")) {
+                noFormat(spec, "Element %d".formatted(i + 1), type);
             }
             putRotation(data, spec.get("rotation"));
             z += 1;
@@ -334,6 +344,10 @@ public class BoardTools {
                 if (change.has("fillOpacity")) {
                     data.put("fillOpacity", change.get("fillOpacity").asInt());
                 }
+                putFormat(data, change);
+            }
+            else {
+                noFormat(change, "Element %s".formatted(element.id()), type);
             }
             if (type.equals("text") && change.has("size")) {
                 data.put("size", text(change.get("size"), 2, ""));
@@ -432,6 +446,42 @@ public class BoardTools {
             throw new ToolError("None of these elements is in a group that can be ungrouped.");
         }
         return changedResult("ungrouped", apply(bearer, board, incoming, List.of()));
+    }
+
+    /**
+     * Locks or unlocks elements and changes nothing else. Elements that are in
+     * the wanted state already are left out and named.
+     */
+    ObjectNode lockElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        JsonNode wanted = args.get("locked");
+        if (wanted == null || !wanted.isBoolean()) {
+            throw new ToolError("Say locked: true to lock or locked: false to unlock.");
+        }
+        boolean lock = wanted.asBoolean();
+        List<Incoming> incoming = new ArrayList<>();
+        List<Element> asWanted = new ArrayList<>();
+        for (Element element : members(board, args.get("ids"))) {
+            if (element.data().path("locked").asBoolean(false) == lock) {
+                asWanted.add(element);
+                continue;
+            }
+            ObjectNode data = element.data().deepCopy();
+            if (lock) {
+                data.put("locked", true);
+            }
+            else {
+                data.remove("locked");
+            }
+            incoming.add(checked(element.id(), element.type(), element.z(), data, 0));
+        }
+        ObjectNode result = changedResult(lock ? "locked" : "unlocked",
+                incoming.isEmpty() ? List.of() : apply(bearer, board, incoming, List.of()));
+        if (!asWanted.isEmpty()) {
+            ArrayNode already = result.putArray(lock ? "alreadyLocked" : "alreadyUnlocked");
+            asWanted.forEach((element) -> already.add(element.id().toString()));
+        }
+        return result;
     }
 
     ObjectNode arrangeElements(Bearer bearer, JsonNode args) {
@@ -534,7 +584,8 @@ public class BoardTools {
 
     private static void unlocked(Element element) {
         if (element.data().path("locked").asBoolean(false)) {
-            throw new ToolError("Element %s is locked. Somebody has to unlock it in the app first.".formatted(element.id()));
+            throw new ToolError(("Element %s is locked. It can be unlocked with lock_elements, but only if the person asked "
+                    + "for it to be unlocked.").formatted(element.id()));
         }
     }
 
@@ -727,6 +778,9 @@ public class BoardTools {
                 node.put("h", Math.round(box[3]));
             }
             copy(data, node, "text", "title", "color", "shape", "size", "rotation", "emoji", "icon", "name", "fill");
+            if (element.type().equals("shape")) {
+                copy(data, node, "align", "valign", "font", "textSize", "bold", "italic", "underline", "strike");
+            }
             if (element.type().equals("todo")) {
                 ArrayNode entries = node.putArray("entries");
                 data.path("entries").forEach((entry) -> entries.addObject()
@@ -782,6 +836,44 @@ public class BoardTools {
         ArrayNode list = result.putArray(key);
         stored.forEach((element) -> list.add(summary(element)));
         return result;
+    }
+
+    /**
+     * Sets the parts of a shape's text format that are named. A part set to its
+     * default goes, so that the shape is stored as one that never had it.
+     */
+    private static void putFormat(ObjectNode data, JsonNode from) {
+        SHAPE_FORMAT.forEach((field, standard) -> {
+            if (from.has(field)) {
+                String value = text(from.get(field), 20);
+                if (value == null || value.equals(standard)) {
+                    data.remove(field);
+                }
+                else {
+                    data.put(field, value);
+                }
+            }
+        });
+        for (String flag : SHAPE_FLAGS) {
+            if (from.has(flag)) {
+                if (from.get(flag).asBoolean(false)) {
+                    data.put(flag, true);
+                }
+                else {
+                    data.remove(flag);
+                }
+            }
+        }
+    }
+
+    /** Only shapes have a text format: says so for any other kind that is given one. */
+    private static void noFormat(JsonNode from, String which, String type) {
+        for (String field : List.of("align", "valign", "font", "textSize", "bold", "italic", "underline", "strike")) {
+            if (from.has(field)) {
+                throw new ToolError(("%s (%s) has no text format: only shapes take %s. A free text has size and "
+                        + "color, a sticky note has color only.").formatted(which, type, field));
+            }
+        }
     }
 
     private static void putRotation(ObjectNode data, JsonNode rotation) {

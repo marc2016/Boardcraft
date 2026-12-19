@@ -1961,6 +1961,20 @@ export const messages: Messages = {
       `Twoje prośby i zawartość tej tablicy są wysyłane do serwera AI pod adresem ${address}.`,
     privacyOk: 'Rozumiem',
     steps: {
+      locked: (count) =>
+        plural('pl', count, {
+          one: 'Zablokowano # element',
+          few: 'Zablokowano # elementy',
+          many: 'Zablokowano # elementów',
+          other: 'Zablokowano # elementu',
+        }),
+      unlocked: (count) =>
+        plural('pl', count, {
+          one: 'Odblokowano # element',
+          few: 'Odblokowano # elementy',
+          many: 'Odblokowano # elementów',
+          other: 'Odblokowano # elementu',
+        }),
       read: 'Przejrzano tablicę',
       search: 'Przeszukano tablicę',
       created: (count) =>

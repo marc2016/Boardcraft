@@ -85,11 +85,15 @@ Every tool call SHALL check the person's role on the board. A board the person i
 - **THEN** the call fails saying the token only allows reading, and nothing changes
 
 ### Requirement: Locked elements stay locked
-The MCP server SHALL NOT change, move, delete, group, ungroup or arrange an element that is locked or belongs to a locked group, and SHALL name it in the error.
+The MCP server SHALL NOT change, move, delete, group, ungroup or arrange an element that is locked or belongs to a locked group, and SHALL name it in the error. Only the tool `lock_elements` SHALL lock and unlock elements, with the scope `boards:write` and the role editor, and it SHALL change nothing else.
 
 #### Scenario: Deleting a locked shape
 - **WHEN** an assistant calls `delete_elements` with a locked shape and a note
 - **THEN** the call fails naming the shape, and neither is deleted
+
+#### Scenario: Unlocking
+- **WHEN** an assistant calls `lock_elements` with `locked: false` for a locked note
+- **THEN** the note is unlocked for everybody on the board, and its text and place are as before
 
 ### Requirement: Limits
 The MCP server SHALL limit each token to 120 calls and 2,000 changed elements per minute and SHALL refuse request bodies over 1 MB. A call over the limit SHALL fail saying when to try again.
@@ -104,3 +108,18 @@ While an administrator has switched the MCP server off, `/mcp` SHALL answer 404 
 #### Scenario: Switched off
 - **WHEN** an administrator switches assistants off and an assistant calls `list_boards` with a valid token
 - **THEN** the request is answered with 404
+
+### Requirement: Format of text in shapes
+`create_elements` and `update_elements` SHALL take the format of a shape's text (`align`, `valign`, `font`, `textSize`, `bold`, `italic`, `underline`, `strike`) with the values the app stores, and `read_board` SHALL return the parts of a shape's format that differ from the default. Setting a part to its default SHALL store the shape without that part.
+
+#### Scenario: Setting and reading
+- **WHEN** an assistant updates a shape with `font: "mono"` and `bold: true` and reads the board
+- **THEN** the shape is returned with `font: "mono"` and `bold: true`
+
+#### Scenario: Back to the default
+- **WHEN** an assistant updates that shape with `bold: false`
+- **THEN** the shape is stored without `bold`
+
+#### Scenario: Not a shape
+- **WHEN** an assistant updates a sticky note with `bold: true`
+- **THEN** the call fails with a message that a note has no text format, and nothing changes

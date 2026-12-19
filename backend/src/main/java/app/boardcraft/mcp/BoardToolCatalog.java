@@ -28,6 +28,10 @@ public class BoardToolCatalog {
             Board coordinates are in board units; x grows to the right, y downwards. A new sticky note is \
             about 144 by 144, a rectangle 176 by 104, free text 260 wide. Leave 24 or more between elements.""";
 
+    private static final String FORMAT = """
+            Only shapes have a text format, one for their whole text: align, valign, font, textSize, bold, italic, \
+            underline and strike. A free text has size and color; sticky notes and mind map topics have none.""";
+
     private static final String COLOURS = """
             Note colours: yellow, orange, pink, purple, blue, green. Text and arrow colours: ink, grey, red, \
             orange, green, blue, purple. Shape colours: white, grey, ink, red, orange, yellow, brown, lime, green, \
@@ -174,7 +178,7 @@ public class BoardToolCatalog {
                         without x and y are placed in free space to the right of what is on the board. Give \
                         elements a ref to connect arrows to them in the same call; arrows can also connect to \
                         ids of existing elements. An arrow end without side docks at the side facing the other \
-                        end. %s %s""".formatted(COORDINATES, COLOURS), """
+                        end. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
                            "properties": {
@@ -188,7 +192,18 @@ public class BoardToolCatalog {
                              "shape": {"type": "string", "enum": ["rectangle", "ellipse", "diamond"]},
                              "fill": {"type": "boolean"},
                              "fillOpacity": {"type": "integer", "enum": [20, 40, 60, 80, 100]},
-                             "size": {"type": "string", "enum": ["s", "m", "l"], "description": "Text size."},
+                             "size": {"type": "string", "enum": ["s", "m", "l"],
+                                      "description": "Size of a free text."},
+                             "align": {"type": "string", "enum": ["left", "center", "right"],
+                                       "description": "Text in a shape, horizontally."},
+                             "valign": {"type": "string", "enum": ["top", "middle", "bottom"],
+                                        "description": "Text in a shape, vertically."},
+                             "font": {"type": "string", "enum": ["sans", "serif", "mono", "hand"],
+                                      "description": "Font of the text in a shape."},
+                             "textSize": {"type": "string", "enum": ["s", "m", "l", "xl"],
+                                          "description": "Size of the text in a shape."},
+                             "bold": {"type": "boolean"}, "italic": {"type": "boolean"},
+                             "underline": {"type": "boolean"}, "strike": {"type": "boolean"},
                              "from": {"$ref": "#/$defs/end"}, "to": {"$ref": "#/$defs/end"},
                              "label": {"type": "string", "description": "Words on an arrow, up to 200 characters."},
                              "heads": {"type": "string", "enum": ["end", "start", "both", "none"]},
@@ -198,8 +213,9 @@ public class BoardToolCatalog {
                         """.formatted(BOARD_ID), false, false, tools::createElements),
                 tool("update_elements", "Change elements", """
                         Changes the given fields of up to 200 elements in one step: text, colour, position, \
-                        size, rotation, shape, text size, and for arrows label, ends, heads, route and dash. \
-                        Locked elements cannot be changed. %s %s""".formatted(COORDINATES, COLOURS), """
+                        size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
+                        heads, route and dash. Locked elements cannot be changed here. \
+                        %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
                            "properties": {
@@ -208,6 +224,16 @@ public class BoardToolCatalog {
                              "w": {"type": "number"}, "h": {"type": "number"}, "rotation": {"type": "number"},
                              "shape": {"type": "string"}, "fill": {"type": "boolean"},
                              "fillOpacity": {"type": "integer"}, "size": {"type": "string"},
+                             "align": {"type": "string", "enum": ["left", "center", "right"],
+                                       "description": "Text in a shape, horizontally."},
+                             "valign": {"type": "string", "enum": ["top", "middle", "bottom"],
+                                        "description": "Text in a shape, vertically."},
+                             "font": {"type": "string", "enum": ["sans", "serif", "mono", "hand"],
+                                      "description": "Font of the text in a shape."},
+                             "textSize": {"type": "string", "enum": ["s", "m", "l", "xl"],
+                                          "description": "Size of the text in a shape."},
+                             "bold": {"type": "boolean"}, "italic": {"type": "boolean"},
+                             "underline": {"type": "boolean"}, "strike": {"type": "boolean"},
                              "label": {"type": "string"}, "from": {"$ref": "#/$defs/end"},
                              "to": {"$ref": "#/$defs/end"}, "heads": {"type": "string"},
                              "route": {"type": "string"}, "dash": {"type": "string"}},
@@ -228,6 +254,13 @@ public class BoardToolCatalog {
                         single elements. Stacks of sticky notes stay.""", """
                         {%s, "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}}}
                         """.formatted(BOARD_ID), false, false, tools::ungroupElements),
+                tool("lock_elements", "Lock or unlock elements", """
+                        Locks elements against changes, or unlocks them, and changes nothing else. Unlock only \
+                        when the person asked for these elements to be unlocked, never just because another \
+                        change was refused.""", """
+                        {%s, "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}},
+                         "locked": {"type": "boolean", "description": "true locks, false unlocks."}}
+                        """.formatted(BOARD_ID), false, false, tools::lockElements),
                 tool("arrange_elements", "Arrange elements", """
                         Lines up elements in the given order in a row, a column or a grid, starting at the top \
                         left of where they are now, with a gap between them (24 if not given).""", """
@@ -247,7 +280,7 @@ public class BoardToolCatalog {
         if (props.has("boardId") && !name.equals("search_elements")) {
             required.add("boardId");
         }
-        for (String field : List.of("elements", "ids", "query")) {
+        for (String field : List.of("elements", "ids", "query", "locked")) {
             if (props.has(field)) {
                 required.add(field);
             }

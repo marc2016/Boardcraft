@@ -1866,6 +1866,16 @@ export const en = {
       `Your requests and the content of this board are sent to the AI server at ${address}.`,
     privacyOk: 'Understood',
     steps: {
+      locked: (count: number): string =>
+        plural('en', count, {
+          one: 'Locked # element',
+          other: 'Locked # elements',
+        }),
+      unlocked: (count: number): string =>
+        plural('en', count, {
+          one: 'Unlocked # element',
+          other: 'Unlocked # elements',
+        }),
       read: 'Looked at the board',
       search: 'Searched the board',
       created: (count: number): string =>

@@ -157,3 +157,33 @@ Link guests SHALL NOT use the assistant. The owners of a board SHALL be able to 
 #### Scenario: A guest
 - **WHEN** a guest who joined by link opens the board
 - **THEN** no Assistant button is shown, and a request from the guest is refused
+
+### Requirement: Formatting text in shapes
+The assistant SHALL be able to set and read the format of the text of shapes: horizontal and vertical alignment, font, size, bold, italic, underlined and struck through, with the choices of the panel "Text format". Asked for a format that a kind of element does not have, the assistant SHALL say so and leave the element as it is.
+
+#### Scenario: Bold headings
+- **WHEN** Ada selects three shapes and sends "make these bold and left-aligned"
+- **THEN** the text of the three shapes is bold and aligned left, as one undo step
+
+#### Scenario: A note
+- **WHEN** Ada selects a sticky note and sends "make this italic"
+- **THEN** the note stays as it is and the assistant says that sticky notes have no text format
+
+### Requirement: Locking and unlocking on request
+For editors and owners the assistant SHALL be able to lock elements and to unlock them, when the request asks for it, as a step of its own that the panel shows and that belongs to the request's undo step. The assistant SHALL NOT unlock an element only because a change it was asked for met a lock; it SHALL say that the element is locked and offer to unlock it.
+
+#### Scenario: Locking
+- **WHEN** Ada selects the agenda and sends "lock this"
+- **THEN** the agenda is locked for everybody and the panel shows "1 element locked"
+
+#### Scenario: Unlocking and changing
+- **WHEN** Ada sends "unlock the title and make it blue"
+- **THEN** the title is unlocked and blue, and one undo makes it black and locked again
+
+#### Scenario: A change that meets a lock
+- **WHEN** Ada sends "make all notes green" and one note is locked
+- **THEN** the other notes turn green, the locked note stays yellow and locked, and the assistant says so
+
+#### Scenario: A viewer
+- **WHEN** a viewer sends "unlock the title"
+- **THEN** nothing changes and the assistant says that the person may only read

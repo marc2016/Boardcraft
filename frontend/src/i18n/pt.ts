@@ -1871,6 +1871,16 @@ export const messages: Messages = {
       `Os teus pedidos e o conteúdo deste quadro são enviados para o servidor de IA em ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      locked: (count) =>
+        plural('pt', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('pt', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Quadro consultado',
       search: 'Pesquisa no quadro',
       created: (count) =>

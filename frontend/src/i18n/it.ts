@@ -1903,6 +1903,16 @@ export const messages: Messages = {
       `Le tue richieste e il contenuto di questa lavagna vengono inviati al server IA all’indirizzo ${address}.`,
     privacyOk: 'Ho capito',
     steps: {
+      locked: (count) =>
+        plural('it', count, {
+          one: '# elemento bloccato',
+          other: '# elementi bloccati',
+        }),
+      unlocked: (count) =>
+        plural('it', count, {
+          one: '# elemento sbloccato',
+          other: '# elementi sbloccati',
+        }),
       read: 'Lavagna consultata',
       search: 'Ricerca nella lavagna',
       created: (count) =>
