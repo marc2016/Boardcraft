@@ -108,6 +108,27 @@ function textArea(element: TextBoxElement): Box {
   }
 }
 
+/** The smallest size the text of a sticky note is set in before the note grows instead. */
+export const NOTE_MIN_FONT_SIZE = 10
+
+/**
+ * The text of a sticky note in the largest size, from the usual one down to the
+ * smallest in steps of a pixel, at which it fits the note; past the smallest it
+ * stays there, and the note grows to fit it.
+ */
+function noteLayout(text: string, box: Box): TextLayout {
+  let fontSize = ELEMENT_FONT_SIZE
+  let lines = wrapText(text, box.w, fontSize)
+  while (
+    fontSize > NOTE_MIN_FONT_SIZE &&
+    linesHeight(lines.length, fontSize) > box.h
+  ) {
+    fontSize -= 1
+    lines = wrapText(text, box.w, fontSize)
+  }
+  return { lines, fontSize, box, face: PLAIN_FACE }
+}
+
 export function textLayout(element: TextBoxElement): TextLayout {
   const box = textArea(element)
   if (element.type === 'shape') {
@@ -116,6 +137,9 @@ export function textLayout(element: TextBoxElement): TextLayout {
     const face = faceOf(format)
     const lines = wrapText(element.data.text, box.w, fontSize, face)
     return { lines, fontSize, box, face, format }
+  }
+  if (element.type === 'note') {
+    return noteLayout(element.data.text, box)
   }
   const fontSize =
     element.type === 'text'
