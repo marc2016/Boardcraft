@@ -118,6 +118,42 @@ class McpTests extends IntegrationTest {
     }
 
     @Test
+    void theTextOfShapesIsFormatted() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Plans");
+        Assistant claude = assistant(personalToken(ada, "Claude", "write"));
+        String created = claude.call("create_elements", Map.of("boardId", board, "elements", List.of(
+                Map.of("type", "shape", "text", "Title", "bold", true, "align", "left", "textSize", "xl"),
+                Map.of("type", "note", "text", "Idea")))).result();
+        String shape = JsonPath.<List<String>>read(created, "$.created[?(@.type == 'shape')].id").getFirst();
+        String note = JsonPath.<List<String>>read(created, "$.created[?(@.type == 'note')].id").getFirst();
+        assertThat(JsonPath.<List<String>>read(created, "$.created[?(@.type == 'shape')].align"))
+            .containsExactly("left");
+
+        assertThat(claude.call("update_elements", Map.of("boardId", board, "elements",
+                List.of(Map.of("id", shape, "font", "mono", "italic", true, "bold", false, "align", "center"))))
+            .failed()).isFalse();
+        String read = claude.call("read_board", Map.of("boardId", board, "types", List.of("shape"))).result();
+        assertThat(JsonPath.<String>read(read, "$.elements[0].font")).isEqualTo("mono");
+        assertThat(JsonPath.<Boolean>read(read, "$.elements[0].italic")).isTrue();
+        assertThat(JsonPath.<String>read(read, "$.elements[0].textSize")).isEqualTo("xl");
+        // Back at the default, a part is stored as if it had never been set.
+        String stored = this.jdbc.sql("SELECT data::text FROM board_elements WHERE id = ?::uuid")
+            .param(shape)
+            .query(String.class)
+            .single();
+        assertThat(stored).doesNotContain("bold").doesNotContain("align").contains("\"italic\"");
+
+        Assistant.Answer wrong = claude.call("update_elements",
+                Map.of("boardId", board, "elements", List.of(Map.of("id", shape, "font", "comic"))));
+        assertThat(wrong.failed()).isTrue();
+        Assistant.Answer onANote = claude.call("update_elements",
+                Map.of("boardId", board, "elements", List.of(Map.of("id", note, "bold", true))));
+        assertThat(onANote.failed()).isTrue();
+        assertThat(onANote.result()).contains("no text format");
+    }
+
+    @Test
     void lockedElementsAndBadValuesChangeNothing() {
         Browser ada = signedIn("ada@example.com");
         String board = createBoard(ada, "Plans");
