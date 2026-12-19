@@ -1952,10 +1952,6 @@ export const messages: Messages = {
     stop: 'Zatrzymaj',
     working: 'Pracuje…',
     stopped: 'Zatrzymano.',
-    intro:
-      'Opisz, czego chcesz na tablicy, na przykład „Przygotuj retro z trzema kolumnami” albo „Posortuj zaznaczone karteczki według tematu”.',
-    introReadOnly:
-      'Zapytaj o tę tablicę, na przykład „Streść karteczki”. Możesz tu tylko czytać, więc asystent niczego nie zmienia.',
     undoHint: 'Cofnięcie wycofuje całą prośbę.',
     setUp:
       'Asystent potrzebuje klucza API. Zapisz go dla tej tablicy w jej ustawieniach.',
@@ -1973,6 +1969,92 @@ export const messages: Messages = {
       'To pytanie wygasło. Poproś ponownie, jeśli nadal chcesz usunąć.',
     showOnBoard: 'Pokaż na tablicy',
     buttonBack: 'Wróć do odpowiedzi asystenta',
+    starters: {
+      greeting: 'Cześć! Co robimy na tej tablicy?',
+      greetingReadOnly:
+        'Zapytaj o tę tablicę, na przykład „Streść karteczki”. Możesz tu tylko czytać, więc asystent niczego nie zmienia.',
+      show: 'Pokaż propozycje',
+      hide: 'Wróć do rozmowy',
+      items: {
+        abilities: {
+          title: 'Co potrafisz?',
+          line: 'Przegląd z przykładami',
+          ask: 'Co potrafisz?',
+        },
+        retro: {
+          title: 'Utwórz retrospektywę',
+          line: 'Trzy kolumny z nagłówkami',
+          ask: 'Utwórz retrospektywę z kolumnami „Poszło dobrze”, „Do poprawy” i „Działania”.',
+        },
+        brainstorm: {
+          title: 'Zbierz pomysły',
+          line: 'Karteczki na twój temat',
+          ask: 'Zbierz dziesięć pomysłów jako karteczki na temat: ',
+        },
+        mindMap: {
+          title: 'Utwórz mapę myśli',
+          line: 'Tematy i gałęzie wokół jednego tematu',
+          ask: 'Utwórz mapę myśli na temat: ',
+        },
+        tidy: {
+          title: 'Uporządkuj tablicę',
+          line: 'Zgrupuj to, co do siebie pasuje',
+          ask: 'Uporządkuj tablicę i zgrupuj to, co do siebie pasuje.',
+        },
+        summaryNote: {
+          title: 'Podsumuj na karteczce',
+          line: 'Wyniki w kilku punktach',
+          ask: 'Podsumuj zawartość tej tablicy w kilku punktach na karteczce obok.',
+        },
+        selectionSort: {
+          title: 'Posortuj zaznaczenie',
+          line: 'Zgrupuj zaznaczone karteczki według tematu',
+          ask: 'Posortuj zaznaczone karteczki według tematu.',
+        },
+        selectionMindMap: {
+          title: 'Mapa myśli z zaznaczenia',
+          line: 'Zaznaczone karteczki jako tematy',
+          ask: 'Utwórz mapę myśli z zaznaczonych karteczek.',
+        },
+      },
+    },
+    abilities: {
+      title: 'Co potrafi asystent',
+      intro: 'Stuknij przykład, aby wstawić go do pola i dopasować.',
+      back: 'Wstecz',
+      parts: {
+        create: {
+          title: 'Tworzenie',
+          text: 'Karteczki, kształty, teksty, tabele, mapy myśli, ramki i całe szablony.',
+          example: 'Utwórz retro z trzema kolumnami.',
+        },
+        format: {
+          title: 'Zmiany i formatowanie',
+          text: 'Kolory, rozmiary, tekst, warstwy, blokady i kopie elementów.',
+          example: 'Pokoloruj na czerwono wszystkie karteczki o kosztach.',
+        },
+        tidy: {
+          title: 'Porządkowanie',
+          text: 'Ustawianie elementów w rzędach i siatkach albo sortowanie całej tablicy według tematu lub koloru.',
+          example: 'Uporządkuj tablicę według kolorów.',
+        },
+        summarise: {
+          title: 'Podsumowania',
+          text: 'Wyniki, otwarte punkty, tematy, głosy i następne kroki, tutaj lub na tablicy.',
+          example: 'Podsumuj wyniki na karteczce.',
+        },
+        questions: {
+          title: 'Odpowiedzi na pytania',
+          text: 'O wszystkim na tablicy, z linkami do elementów, o które chodzi.',
+          example: 'Które pomysły dostały najwięcej kropek?',
+        },
+        workshop: {
+          title: 'Prowadzenie warsztatów',
+          text: 'Minutniki, głosowanie kropkami, pokoje grupowe i barometry nastroju.',
+          example: 'Uruchom minutnik na pięć minut.',
+        },
+      },
+    },
     suggestions: 'Propozycje',
     suggest: {
       summary: {

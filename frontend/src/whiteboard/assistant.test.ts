@@ -10,6 +10,7 @@ import {
   privacySeen,
   readConversation,
   skippedQuestions,
+  startersFor,
   storeConversation,
   storePrivacySeen,
   type AssistantTurn,
@@ -272,5 +273,44 @@ describe('what a request changes on the board', () => {
     store.showAssistant(true)
     store.setAssistant(null)
     expect(store.assistantOpen).toBe(false)
+  })
+})
+
+describe('startersFor', () => {
+  const ids = (board: Parameters<typeof startersFor>[0]) =>
+    startersFor(board).map((starter) => starter.id)
+
+  it('builds on an empty board', () => {
+    expect(ids({ elements: 0, selected: 0, write: true })).toEqual([
+      'abilities',
+      'retro',
+      'brainstorm',
+      'mindMap',
+    ])
+  })
+
+  it('reads and tidies a full board', () => {
+    expect(ids({ elements: 30, selected: 0, write: true })).toEqual([
+      'abilities',
+      'tidy',
+      'summaryNote',
+    ])
+  })
+
+  it('works on the selection', () => {
+    expect(ids({ elements: 30, selected: 3, write: true })).toEqual([
+      'abilities',
+      'selectionSort',
+      'selectionMindMap',
+    ])
+  })
+
+  it('offers viewers only the overview', () => {
+    expect(ids({ elements: 30, selected: 0, write: false })).toEqual([
+      'abilities',
+    ])
+    expect(ids({ elements: 0, selected: 0, write: false })).toEqual([
+      'abilities',
+    ])
   })
 })
