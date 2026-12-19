@@ -1917,6 +1917,32 @@ export const messages: Messages = {
         label: 'Resumir la selección',
         ask: 'Resume los elementos seleccionados.',
       },
+      themes: {
+        label: 'Encontrar los temas',
+        ask: 'Encuentra los temas de este tablero.',
+      },
+      votes: {
+        label: '¿Qué dicen los votos?',
+        ask: '¿Qué dicen los votos de este tablero?',
+      },
+      next_steps: {
+        label: 'Derivar los próximos pasos',
+        ask: 'Deriva los próximos pasos de este tablero.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Crear como lista de tareas',
+        ask: 'Crea una lista de tareas con estos próximos pasos.',
+      },
+      themes: {
+        label: 'Ordenar las notas por tema',
+        ask: 'Ordena las notas según estos temas.',
+      },
+      votes: {
+        label: 'Marcar los ganadores',
+        ask: 'Marca los ganadores en el tablero.',
+      },
     },
     copy: 'Copiar',
     copiedAnswer: 'Respuesta copiada',

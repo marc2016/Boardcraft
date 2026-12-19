@@ -172,7 +172,14 @@ public class AssistantRuns {
      * The requests the panel offers to tap. The person's turn is a short sentence in their language; what shapes
      * the answer is the paragraph here, which goes to the model with that request only.
      */
-    static final Map<String, String> KINDS = Map.of("summary", """
+    /** How far a conclusion may go: said with every request that asks for one. */
+    private static final String CONCLUSIONS = """
+            Rest every point on elements of the board and point to them. Say "the board shows" for what people \
+            wrote and "I conclude" for what you infer, in the language of the answer. Do not invent names of \
+            people, dates, numbers or decisions. If the board is too thin for a conclusion, say what is missing \
+            instead.""";
+
+    public static final Map<String, String> KINDS = Map.of("summary", """
             Summarise the results of this board. Read the whole board first. Start with one sentence on what the \
             board is about. Then the results, grouped as the board groups them (tables, areas, clusters), the most \
             supported first, with the numbers where there are any (reactions, dots, mood meters). Then what is open \
@@ -184,7 +191,37 @@ public class AssistantRuns {
             "selection", """
             Summarise the selected elements only, as for a summary of the board: one sentence on what they are \
             about, then what they say, the most supported first with numbers where there are any, then what is \
-            open. Only what these elements say, no advice.""");
+            open. Only what these elements say, no advice.""",
+            "themes", """
+            Find the themes in the notes of this board, or of the selected elements if any are selected. Read \
+            the whole board first; on a board with more than 1000 notes cover the visible part and say so. Three \
+            to seven themes, each with a name, one sentence and pointers to its notes. List the notes that fit \
+            no theme as such.
+            """ + CONCLUSIONS,
+            "votes", """
+            Say what the votes on this board say: the ranking by dots (count_dots) and by reactions with their \
+            numbers, ties named as ties, and what the mood meters show. If the board has no dots, reactions or \
+            mood meters, say that there are no votes on this board.
+            """ + CONCLUSIONS,
+            "next_steps", """
+            Derive next steps from this board. First the decisions the board shows, then up to ten steps, each \
+            one sentence that starts with a verb and has a pointer to what it follows from, then the open \
+            questions.
+            """ + CONCLUSIONS,
+            "next_steps_list", """
+            Create one to-do list from the next steps of your previous answer: with the title "Next steps" in \
+            the language of the conversation and one entry per step, without pointers or ids in the entries, in \
+            free space next to the content. Create nothing else and invent no steps. Answer in one sentence.""",
+            "themes_sort", """
+            Sort the notes by the themes of your previous answer. Per theme create a heading (a text element) \
+            and line its notes up below it, in free space next to the content, or in place when notes are \
+            selected. Only move notes: do not rewrite, merge or delete any. Leave locked notes and notes in a \
+            table cell, a stack or a group where they are, and say how many you left. Answer in one or two \
+            sentences.""",
+            "votes_mark", """
+            Mark the winners of your previous answer: bring the three notes with the most votes to the front \
+            and put a star emoji element at the top right corner of each. With a tie for the third place mark \
+            all that share it. If there are no votes, change nothing and say so. Answer in one sentence.""");
 
     /** Where the panel learns what happens. A method returns false when the browser is gone. */
     public interface Sink {

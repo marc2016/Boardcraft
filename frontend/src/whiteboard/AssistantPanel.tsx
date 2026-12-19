@@ -38,7 +38,10 @@ import {
   skippedQuestions,
   storeConversation,
   storePrivacySeen,
+  FOLLOW_UPS,
+  followUpOf,
   type AssistantKind,
+  type SuggestedKind,
   type AssistantQuestion,
   type AssistantStep,
   type AssistantTurn,
@@ -548,8 +551,17 @@ function Assistant({
   }
 
   // The requests to tap: about the selection when there is one, otherwise about the board.
-  const suggested: readonly AssistantKind[] =
-    store.selection.length > 0 ? ['selection'] : ['summary', 'open']
+  const suggested: readonly SuggestedKind[] =
+    store.selection.length > 0
+      ? ['selection', 'themes']
+      : [
+          'summary',
+          'open',
+          'themes',
+          // Only where people voted in some way.
+          ...(store.hasVotes ? (['votes'] as const) : []),
+          'next_steps',
+        ]
 
   const where =
     assistant?.provider != null
@@ -713,6 +725,28 @@ function Assistant({
                               {a.putOnBoard}
                             </Button>
                           )}
+                          {assistant.write &&
+                            store.canEdit &&
+                            assistant.available &&
+                            seen &&
+                            // It builds on the answer before it, so only the newest answer offers it.
+                            turn === turns.at(-1) &&
+                            followUpOf(turn.kind) !== null && (
+                              <Button
+                                type="button"
+                                size="sm"
+                                data-slot="assistant-follow-up"
+                                onClick={() => {
+                                  const answered = followUpOf(turn.kind)!
+                                  send(
+                                    a.follow[answered].ask,
+                                    FOLLOW_UPS[answered],
+                                  )
+                                }}
+                              >
+                                {a.follow[followUpOf(turn.kind)!].label}
+                              </Button>
+                            )}
                         </div>
                       )}
                       {turn.state === 'running' && (

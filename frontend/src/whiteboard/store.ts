@@ -2618,6 +2618,22 @@ export class BoardStore {
     this.notify()
   }
 
+  /** Whether people voted on this board in some way: with dots, reactions or the sliders of a mood meter. */
+  get hasVotes(): boolean {
+    for (const emoji of this.reactions.values()) {
+      for (const people of emoji.values()) {
+        if (people.length > 0) {
+          return true
+        }
+      }
+    }
+    return this.everything().some(
+      (element) =>
+        element.type === 'dot' ||
+        (element.type === 'mood' && element.data.votes.length > 0),
+    )
+  }
+
   /** Opens the panel of the assistant, closing the chat and the comments, or closes it. */
   showAssistant(open: boolean) {
     if (this.assistantOpen === open) {
