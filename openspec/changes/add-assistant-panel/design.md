@@ -21,15 +21,15 @@ Non-goals: voice (#329); an assistant across several boards (the panel works on 
 1. **In the backend (chosen).** The server calls the model, gets tool calls back, runs them in process on `BoardTools` and sends the results back, until the model is done. Works without a public address, needs no token for the server itself, and one request can be made one undo step.
 2. **Through the API's MCP connector.** Anthropic's Messages API can call Boardcraft's `/mcp` directly. Less code, but the server must be reachable from Anthropic, it works only with Anthropic, and the server sees only the end result. Not chosen.
 
-### B. Which providers (Marc chooses)
+### B. Which providers
 
 | Variant | Board owners can choose | Administrator can choose | Cost of building |
 | --- | --- | --- | --- |
-| **B1. Claude, Gemini and OpenAI-compatible (plan default)** | Anthropic, Google Gemini, OpenAI, Mistral, OpenRouter | the same, plus an own server address (Ollama, vLLM, LM Studio) | three Spring AI modules behind one interface, built one after the other |
+| **B1. Claude, Gemini and OpenAI-compatible (chosen)** | Anthropic, Google Gemini, OpenAI, Mistral, OpenRouter | the same, plus an own server address (Ollama, vLLM, LM Studio) | three Spring AI modules behind one interface, built one after the other |
 | B2. Claude and Gemini only | Anthropic, Google Gemini | the same | two modules; no OpenAI, no model in the house until a later issue |
 | B3. Only Claude | Anthropic | Anthropic | one module |
 
-B1 is the default: Marc asked for Claude and Gemini by name, and the OpenAI API is what a server in the house speaks, which is the one answer to "board content goes to an outside provider". Gemini is called through Spring AI's Google GenAI module with a Gemini API key (Google AI Studio, API version `v1beta`), not through Google's OpenAI-compatible address: the current Gemini models return a thought signature with each tool call and refuse the next round with an error 400 when it is missing, and the native module carries it. Board owners may not enter an address of their own, because the server would then send requests to any address on behalf of anybody (a way into the server's own network); only the administrator can.
+Marc chose B1 (Dec 19): he asked for Claude and Gemini by name, and the OpenAI API is what a server in the house speaks, which is the one answer to "board content goes to an outside provider". Gemini is called through Spring AI's Google GenAI module with a Gemini API key (Google AI Studio, API version `v1beta`), not through Google's OpenAI-compatible address: the current Gemini models return a thought signature with each tool call and refuse the next round with an error 400 when it is missing, and the native module carries it. Board owners may not enter an address of their own, because the server would then send requests to any address on behalf of anybody (a way into the server's own network); only the administrator can.
 
 The stages in `tasks.md` build Claude first, end to end, then Gemini, then OpenAI-compatible, so that B2 or B3 is simply stopping earlier.
 
@@ -159,4 +159,4 @@ The board settings get a section "AI assistant" for owners: switch for the board
 
 ## Open Questions
 
-- Providers: variant B1 is the plan default; Marc confirms B1, B2 or B3 on a card (asked Dec 19).
+- None. Providers: variant B1, chosen by Marc on Dec 19.
