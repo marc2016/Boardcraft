@@ -1205,6 +1205,253 @@ test('a new board made from a selection is offered to open', async ({
   expect(asked[1].grants).toEqual(['signed-launch'])
 })
 
+// ---- Spoken requests (#329) ---------------------------------------------------------------
+
+/**
+ * A microphone that hums, in place of a real one: the recording, its decoding
+ * and the WAV file are the browser's own. Counts how often it was asked for,
+ * and tells when its track was let go.
+ */
+async function withMicrophone(page: Page, allowed = true) {
+  await page.addInitScript((allowed) => {
+    const tracks: MediaStreamTrack[] = []
+    const state = {
+      asked: 0,
+      // Read from the tracks themselves: whether they were let go.
+      get live() {
+        return tracks.filter((track) => track.readyState === 'live').length
+      },
+    }
+    ;(window as unknown as { microphone: typeof state }).microphone = state
+    // On the prototype: WebKit does not take it on the object itself.
+    MediaDevices.prototype.getUserMedia = () => {
+      state.asked++
+      if (!allowed) {
+        return Promise.reject(new DOMException('Denied', 'NotAllowedError'))
+      }
+      const context = new AudioContext()
+      const hum = context.createOscillator()
+      const out = context.createMediaStreamDestination()
+      hum.connect(out)
+      hum.start()
+      tracks.push(...out.stream.getAudioTracks())
+      return Promise.resolve(out.stream)
+    }
+  }, allowed)
+}
+
+const microphone = (page: Page) =>
+  page.evaluate(() => {
+    const { asked, live } = (
+      window as unknown as { microphone: { asked: number; live: number } }
+    ).microphone
+    return { asked, live }
+  })
+const voice = (page: Page) =>
+  panel(page).locator('[data-slot="assistant-voice"]')
+
+/**
+ * Recording needs an audio context that runs. Without a sound device, as on
+ * the machines that run these tests, Playwright's Firefox never starts one,
+ * and its WebKit now and then freezes the page when one starts. So the tests
+ * that record run in Chromium; what the other two do with a microphone is
+ * tried on real devices (#374).
+ */
+function needsSound(browserName: string) {
+  test.skip(
+    browserName !== 'chromium',
+    'only Chromium runs an audio context reliably without a sound device',
+  )
+}
+
+/** Plays the server that writes down a recording; returns what it was sent. */
+async function hearing(page: Page, text: string) {
+  const heard: { type: string; riff: string; bytes: number; url: string }[] = []
+  await page.route(`${ASSISTANT}/transcription*`, async (route) => {
+    const body = route.request().postDataBuffer() ?? Buffer.alloc(0)
+    heard.push({
+      type: route.request().headers()['content-type'] ?? '',
+      riff:
+        body.subarray(0, 4).toString('latin1') +
+        body.subarray(8, 12).toString('latin1'),
+      bytes: body.length,
+      url: route.request().url(),
+    })
+    await route.fulfill({ json: { text } })
+  })
+  return heard
+}
+
+test('a spoken request is written into the field and sent by hand', async ({
+  page,
+  browserName,
+}) => {
+  needsSound(browserName)
+  await withMicrophone(page)
+  const asked = await withAssistant(
+    page,
+    (route) =>
+      route.fulfill(stream(['text', { delta: 'Done.' }], ['done', {}])),
+    { voice: true },
+  )
+  const heard = await hearing(page, 'Add a note Welcome')
+  await openBoard(page, BOARD)
+  await button(page).click()
+  // Where recordings go is part of the note that is read first.
+  await expect(panel(page)).toContainText(
+    'What you speak is sent as a recording',
+  )
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+
+  await panel(page).getByRole('button', { name: 'Speak your request' }).click()
+  await expect(
+    panel(page).locator('[data-slot="assistant-voice-status"]'),
+  ).toContainText('Recording 0:0', { timeout: 15_000 })
+  await page.waitForTimeout(700)
+  await panel(page).getByRole('button', { name: 'Finish recording' }).click()
+
+  await expect(field(page)).toHaveValue('Add a note Welcome')
+  expect(asked).toHaveLength(0)
+  expect(heard).toHaveLength(1)
+  expect(heard[0].type).toBe('audio/wav')
+  expect(heard[0].riff).toBe('RIFFWAVE')
+  // More than the header, and far less than the two minutes that are allowed.
+  expect(heard[0].bytes).toBeGreaterThan(44 + 3200)
+  expect(heard[0].bytes).toBeLessThan(400_000)
+  expect(heard[0].url).toContain('language=en')
+  // The microphone is let go when the recording ends.
+  expect(await microphone(page)).toEqual({ asked: 1, live: 0 })
+
+  await panel(page).getByRole('button', { name: 'Send', exact: true }).click()
+  await expect(turns(page).last()).toContainText('Done.')
+  expect(asked[0].text).toBe('Add a note Welcome')
+})
+
+test('with “Send right away” a spoken request goes straight to the assistant', async ({
+  page,
+  browserName,
+}) => {
+  needsSound(browserName)
+  await withMicrophone(page)
+  const asked = await withAssistant(
+    page,
+    (route) =>
+      route.fulfill(stream(['text', { delta: 'Done.' }], ['done', {}])),
+    { voice: true },
+  )
+  await hearing(page, 'Sort the notes')
+  await openAssistant(page)
+
+  await voice(page).click()
+  await panel(page).getByLabel('Send right away').check()
+  await page.waitForTimeout(400)
+  await voice(page).click()
+
+  await expect(turns(page).last()).toContainText('Done.')
+  expect(asked.map((ask) => ask.text)).toEqual(['Sort the notes'])
+  await expect(field(page)).toHaveValue('')
+  // Remembered on the device for the next recording.
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem('boardcraft.assistant.voiceSend'),
+    ),
+  ).toBe('yes')
+})
+
+test('a recording can be discarded, and silence or a refused microphone is said', async ({
+  page,
+  browserName,
+}) => {
+  needsSound(browserName)
+  await withMicrophone(page)
+  await withAssistant(page, (route) => route.fulfill(stream(['done', {}])), {
+    voice: true,
+  })
+  const heard = await hearing(page, '')
+  await openAssistant(page)
+
+  await voice(page).click()
+  await panel(page).getByRole('button', { name: 'Discard recording' }).click()
+  await expect(voice(page)).toHaveAttribute('data-state', 'idle')
+  expect(heard).toHaveLength(0)
+  await expect.poll(async () => (await microphone(page)).live).toBe(0)
+
+  await voice(page).click()
+  await page.waitForTimeout(400)
+  await voice(page).click()
+  await expect(panel(page)).toContainText('Nothing was understood')
+  await expect(field(page)).toHaveValue('')
+
+  // Closing the panel while recording lets the microphone go.
+  await voice(page).click()
+  await expect(voice(page)).toHaveAttribute('data-state', 'recording', {
+    timeout: 15_000,
+  })
+  await panel(page).getByRole('button', { name: 'Close assistant' }).click()
+  await expect.poll(async () => (await microphone(page)).live).toBe(0)
+  expect(heard).toHaveLength(1)
+})
+
+test('a refused microphone is said, and no microphone is offered without a speech service', async ({
+  page,
+}) => {
+  await withMicrophone(page, false)
+  await withAssistant(page, (route) => route.fulfill(stream(['done', {}])), {
+    voice: true,
+  })
+  await openAssistant(page)
+  await voice(page).click()
+  await expect(panel(page)).toContainText(
+    'The browser does not let Boardcraft use the microphone',
+  )
+  await expect(voice(page)).toHaveAttribute('data-state', 'idle')
+
+  await page.unroute(ASSISTANT)
+  await withAssistant(page, (route) => route.fulfill(stream(['done', {}])))
+  await page.reload()
+  await button(page).click()
+  await expect(panel(page)).toContainText('Understood')
+  await expect(panel(page)).not.toContainText('What you speak')
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+  await expect(voice(page)).toHaveCount(0)
+})
+
+test.describe('on a phone, speaking', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the recording row fits in German', async ({ page, browserName }) => {
+    needsSound(browserName)
+    await page.route('**/api/session', (route) =>
+      route.fulfill({
+        json: {
+          account: { ...ada, admin: false, language: 'de' },
+          registrationOpen: true,
+          oidc: null,
+          emailDelivery: false,
+          videos: true,
+        },
+      }),
+    )
+    await withMicrophone(page)
+    await withAssistant(page, (route) => route.fulfill(stream(['done', {}])), {
+      voice: true,
+    })
+    await openBoard(page, BOARD)
+    await page.locator('[data-slot="assistant-button"]').click()
+    const german = page.locator('#board-assistant')
+    await german.getByRole('button', { name: 'Verstanden' }).click()
+    await german.locator('[data-slot="assistant-voice"]').click()
+    await expect(
+      german.locator('[data-slot="assistant-voice-status"]'),
+    ).toContainText('Aufnahme 0:0', { timeout: 15_000 })
+    await expect(german.getByLabel('Sofort senden')).toBeVisible()
+    // Nothing is pushed out of the panel to the side.
+    expect(
+      await german.evaluate((node) => node.scrollWidth <= node.clientWidth),
+    ).toBe(true)
+  })
+})
+
 /** The cards of an empty panel (#362). */
 const starters = (page: Page) =>
   panel(page).locator('[data-slot="assistant-starters"] [data-starter]')

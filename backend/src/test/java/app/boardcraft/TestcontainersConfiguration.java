@@ -32,4 +32,11 @@ public class TestcontainersConfiguration {
     ScriptedModels scriptedModels() {
         return new ScriptedModels();
     }
+
+    /** In place of the speech providers. */
+    @Bean
+    @Primary
+    ScriptedTranscriber scriptedTranscriber() {
+        return new ScriptedTranscriber();
+    }
 }

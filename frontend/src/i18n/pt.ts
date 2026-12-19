@@ -249,6 +249,15 @@ export const messages: Messages = {
       failed: 'O assistente não conseguiu concluir o pedido. Tenta de novo.',
       no_key:
         'Não está guardada nenhuma chave de API para o assistente deste quadro.',
+      bad_audio:
+        'Não foi possível usar a gravação. Grava de novo, no máximo dois minutos.',
+      no_voice: 'Os pedidos falados não estão configurados para este quadro.',
+      voice_limit_reached:
+        'Demasiadas gravações em pouco tempo. Tenta de novo daqui a uns minutos.',
+      voice_refused:
+        'O serviço de voz recusa a chave ou o modelo. Um administrador tem de verificar as definições.',
+      voice_failed:
+        'Não foi possível transcrever a gravação. Tenta de novo daqui a pouco.',
       no_images:
         'Este modelo não consegue ler imagens. Pergunta sem elas ou escolhe outro modelo.',
       bad_image:
@@ -1874,6 +1883,18 @@ export const messages: Messages = {
       `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para o servidor de IA em ${address}.`,
     privacyKept:
       'A tua conversa fica guardada para ti durante 30 dias. Só tu a podes ver; podes apagá-la a qualquer momento.',
+    speak: 'Dizer o teu pedido',
+    stopSpeaking: 'Terminar a gravação',
+    cancelSpeaking: 'Descartar a gravação',
+    recording: (time) => `A gravar ${time}`,
+    transcribing: 'A transcrever o que disseste…',
+    nothingHeard:
+      'Não se percebeu nada. Tenta de novo, mais perto do microfone.',
+    noMicrophone:
+      'O navegador não deixa o Boardcraft usar o microfone. Permite-o para esta página nas definições do navegador.',
+    sendRightAway: 'Enviar logo',
+    privacyVoice:
+      'O que dizes é enviado como gravação ao fornecedor que o transcreve. A gravação não fica guardada em lado nenhum neste servidor.',
     clearQuestion: 'Eliminar esta conversa de vez?',
     clearYes: 'Eliminar',
     confirmExpired:
@@ -2262,6 +2283,15 @@ export const messages: Messages = {
       forAllBoards: 'Usar a chave do servidor em todos os quadros',
       forAllBoardsHint:
         'Os quadros sem chave própria usam a chave abaixo. Desligado, só os quadros com chave própria têm o assistente.',
+      speech: 'Serviço de voz',
+      speechHint:
+        'Transcreve os pedidos falados nos quadros cujo fornecedor não aceita voz, como o Claude. Os quadros com Gemini, OpenAI ou Mistral usam a sua própria chave.',
+      speechModelHint:
+        'O modelo que transcreve a voz, por exemplo gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 ou um modelo Gemini.',
+      speechStore: 'Guardar o serviço de voz',
+      speechRemove: 'Remover o serviço de voz',
+      speechStored: (provider, model) =>
+        `A voz é transcrita por ${provider} com o modelo ${model}.`,
       serverKey: 'Chave do servidor',
       keepConversations: 'Guardar as conversas com o assistente',
       keepConversationsHint:

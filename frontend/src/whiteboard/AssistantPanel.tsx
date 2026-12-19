@@ -94,6 +94,8 @@ import { useBoard } from './BoardContext'
 import { leadTo } from './leadTo'
 import { Island } from './Island'
 import { settleMaps } from './mindmapActions'
+import { AssistantVoice } from './AssistantVoice'
+import { canRecord } from './assistantVoice'
 
 /** How long changes of a request may still arrive on the board's connection after the request ended. */
 const LATE_CHANGES = 500
@@ -184,6 +186,8 @@ function Assistant({
   const [turns, setTurns] = useState<AssistantTurn[]>(() =>
     kept ? [] : readConversation(boardId),
   )
+  /** Whether a request can be spoken: the server writes it down and the browser records. */
+  const voice = assistant?.voice === true
   const [text, setText] = useState('')
   /** Whether the cards of an empty panel show over a running conversation. */
   const [starting, setStarting] = useState(false)
@@ -193,8 +197,8 @@ function Assistant({
   const [understood, setUnderstood] = useState(0)
   // What the note says depends on where the conversation is kept, which is known a moment after the board.
   const seen = useMemo(
-    () => understood >= 0 && privacySeen(boardId, kept),
-    [boardId, kept, understood],
+    () => understood >= 0 && privacySeen(boardId, kept, voice),
+    [boardId, kept, voice, understood],
   )
   /** Whether "New conversation" waits for its yes, where that deletes what the server keeps. */
   const [clearing, setClearing] = useState(false)
@@ -208,6 +212,7 @@ function Assistant({
   >(() => new Map())
   const picker = useRef<HTMLInputElement>(null)
   const seesPictures = assistant?.images === true
+  const hears = useMemo(() => voice && canRecord(), [voice])
   const running = useRef<AbortController | null>(null)
   /** The other boards the person allowed in this conversation, as the server signed them. */
   const granted = useRef<string[]>([])
@@ -1094,13 +1099,14 @@ function Assistant({
             >
               <p className="text-sm">{where}</p>
               <p className="text-sm">{a.privacyBoards}</p>
+              {voice && <p className="text-sm">{a.privacyVoice}</p>}
               {kept && <p className="text-sm">{a.privacyKept}</p>}
               <Button
                 type="button"
                 size="sm"
                 className="justify-self-start"
                 onClick={() => {
-                  storePrivacySeen(boardId, kept)
+                  storePrivacySeen(boardId, kept, voice)
                   setUnderstood((count) => count + 1)
                   field.current?.focus()
                 }}
@@ -1211,7 +1217,7 @@ function Assistant({
                 }
               }}
             />
-            <div className="flex items-center justify-between gap-2">
+            <div className="group flex flex-wrap items-center justify-between gap-2">
               {seesPictures && (
                 <>
                   <input
@@ -1239,9 +1245,30 @@ function Assistant({
                   </Button>
                 </>
               )}
+              {open && hears && (
+                <AssistantVoice
+                  boardId={boardId}
+                  disabled={busy || !seen}
+                  onFailure={setFailure}
+                  onSaid={(said, sendNow) => {
+                    if (sendNow && text.trim() === '') {
+                      send(said.slice(0, ASK_LENGTH))
+                    } else {
+                      // Behind what is typed already, for the person to read and send.
+                      setText((before) =>
+                        (before.trim() === ''
+                          ? said
+                          : `${before.trimEnd()} ${said}`
+                        ).slice(0, ASK_LENGTH),
+                      )
+                      field.current?.focus()
+                    }
+                  }}
+                />
+              )}
               <span
                 id={`${fieldId}-hint`}
-                className="text-xs text-muted-foreground"
+                className="text-xs text-muted-foreground group-has-[[data-voice-active]]:hidden"
               >
                 {seen ? a.undoHint : ''}
               </span>

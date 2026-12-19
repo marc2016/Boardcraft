@@ -173,23 +173,32 @@ export function storeConversation(
  * new, so that it is read once more: that conversations are kept (#345), and
  * that the names of other boards are sent (#343).
  */
-function seenValue(kept: boolean) {
-  return kept ? 'seen-kept-2' : 'seen-2'
+function seenValue(kept: boolean, voice: boolean) {
+  // Where requests can be spoken (#329) the note says where recordings go.
+  return (kept ? 'seen-kept-2' : 'seen-2') + (voice ? '-voice' : '')
 }
 
 /** Whether the person has read on this device where the content of this board goes. */
-export function privacySeen(boardId: string, kept: boolean): boolean {
+export function privacySeen(
+  boardId: string,
+  kept: boolean,
+  voice = false,
+): boolean {
   try {
     // Who read the note before conversations were kept reads it once more: it says something new.
-    return localStorage.getItem(privacyKey(boardId)) === seenValue(kept)
+    return localStorage.getItem(privacyKey(boardId)) === seenValue(kept, voice)
   } catch {
     return false
   }
 }
 
-export function storePrivacySeen(boardId: string, kept: boolean) {
+export function storePrivacySeen(
+  boardId: string,
+  kept: boolean,
+  voice = false,
+) {
   try {
-    localStorage.setItem(privacyKey(boardId), seenValue(kept))
+    localStorage.setItem(privacyKey(boardId), seenValue(kept, voice))
   } catch {
     // The note then comes again after a reload.
   }
