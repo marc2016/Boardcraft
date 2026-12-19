@@ -65,10 +65,11 @@ class AssistantSettingsController {
     }
 
     record AdminView(boolean enabled, boolean boardKeys, boolean forAllBoards, int dailyLimit, boolean encryption,
-            KeyView key, AssistantUsage.Month month) {
+            KeyView key, AssistantUsage.Month month, boolean readsImages) {
     }
 
-    record AdminChange(Boolean enabled, Boolean boardKeys, Boolean forAllBoards, Integer dailyLimit) {
+    record AdminChange(Boolean enabled, Boolean boardKeys, Boolean forAllBoards, Integer dailyLimit,
+            Boolean readsImages) {
     }
 
     record NewKey(String provider, String key, String address, String model) {
@@ -199,7 +200,8 @@ class AssistantSettingsController {
     AdminView admin() {
         return new AdminView(this.instance.assistantEnabled(), this.instance.assistantBoardKeys(),
                 this.instance.assistantForAllBoards(), this.instance.assistantDailyLimit(), this.box.available(),
-                this.keys.stored(AssistantKeys.SERVER).map(KeyView::of).orElse(null), this.usage.serverMonth());
+                this.keys.stored(AssistantKeys.SERVER).map(KeyView::of).orElse(null), this.usage.serverMonth(),
+                this.instance.assistantOwnReadsImages());
     }
 
     @PutMapping("/api/admin/assistant")
@@ -220,6 +222,10 @@ class AssistantSettingsController {
         if (change.dailyLimit() != null && change.dailyLimit() != this.instance.assistantDailyLimit()) {
             this.instance.setAssistantDailyLimit(limit(change.dailyLimit()));
             changed.put("assistantDailyLimit", change.dailyLimit());
+        }
+        if (change.readsImages() != null && change.readsImages() != this.instance.assistantOwnReadsImages()) {
+            this.instance.setAssistantOwnReadsImages(change.readsImages());
+            changed.put("assistantOwnReadsImages", change.readsImages());
         }
         if (!changed.isEmpty()) {
             this.log.record(principal.id(), Action.SETTINGS, null, changed);

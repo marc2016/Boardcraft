@@ -250,6 +250,10 @@ export const messages: Messages = {
       failed: 'L’assistente non è riuscito a completare la richiesta. Riprova.',
       no_key:
         'Non è salvata alcuna chiave API per l’assistente di questa lavagna.',
+      no_images:
+        'Questo modello non sa leggere le immagini. Chiedi senza immagini o scegli un altro modello.',
+      bad_image:
+        'Non è stato possibile leggere un’immagine. Allega immagini PNG, JPEG, WebP o GIF fino a 5 MB.',
       assistant_busy: 'Una tua richiesta è ancora in corso su questa lavagna.',
       invalid_confirmation:
         'Questa conferma non è più valida. Chiedi di nuovo.',
@@ -1898,11 +1902,97 @@ export const messages: Messages = {
     setUpAction: 'Apri le impostazioni della lavagna',
     gone: 'L’assistente non è più disponibile su questa lavagna.',
     privacy: (provider) =>
-      `Le tue richieste e il contenuto di questa lavagna vengono inviati a ${provider}, che risponde.`,
+      `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati a ${provider}, che risponde.`,
     privacyOwn: (address) =>
-      `Le tue richieste e il contenuto di questa lavagna vengono inviati al server IA all’indirizzo ${address}.`,
+      `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati al server IA all’indirizzo ${address}.`,
     privacyOk: 'Ho capito',
+    attach: 'Allega immagini',
+    removePicture: (number) => `Rimuovi l’immagine ${number}`,
+    pictureAlt: (number) => `Immagine ${number}`,
+    tooManyPictures: 'Al massimo quattro immagini per richiesta.',
+    pictureUnreadable:
+      'Questa immagine non può essere letta. Prova con PNG o JPEG.',
+    pictures: (count) =>
+      plural('it', count, {
+        one: '# immagine',
+        other: '# immagini',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer avviato' : `Timer avviato: ${time}`,
+      timerPaused: 'Timer in pausa',
+      timerResumed: 'Timer ripreso',
+      timerLonger: 'Timer: un minuto in più',
+      timerStopped: 'Timer fermato',
+      timerReset: 'Timer azzerato',
+      breakoutAssigned: 'Persona assegnata a una stanza',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Stanze di gruppo avviate'
+          : `Stanze di gruppo avviate: ${minutes} min`,
+      breakoutEnded: 'Stanze di gruppo terminate, tutti richiamati',
+      inboxOpened: 'Casella aperta',
+      inboxClosed: 'Casella chiusa',
+      chatSent: 'Messaggio inviato in chat',
+      commented: 'Commento aggiunto',
+      breakoutShuffled: (count) =>
+        plural('it', count, {
+          one: '# persona distribuita nelle stanze',
+          other: '# persone distribuite nelle stanze',
+        }),
+      dotsPlaced: (count) =>
+        plural('it', count, {
+          one: '# punto piazzato',
+          other: '# punti piazzati',
+        }),
+      peopleBrought: (count) =>
+        plural('it', count, {
+          one: '# persona portata da te',
+          other: '# persone portate da te',
+        }),
+      broughtToFront: (count) =>
+        plural('it', count, {
+          one: '# elemento portato in primo piano',
+          other: '# elementi portati in primo piano',
+        }),
+      sentToBack: (count) =>
+        plural('it', count, {
+          one: '# elemento portato in secondo piano',
+          other: '# elementi portati in secondo piano',
+        }),
+      copied: (count) =>
+        plural('it', count, {
+          one: '# elemento copiato',
+          other: '# elementi copiati',
+        }),
+      mindMap: (count) =>
+        plural('it', count, {
+          one: 'Mappa mentale creata con # argomento',
+          other: 'Mappa mentale creata con # argomenti',
+        }),
+      topics: (count) =>
+        plural('it', count, {
+          one: '# argomento aggiunto',
+          other: '# argomenti aggiunti',
+        }),
+      sorted: (count) =>
+        plural('it', count, {
+          one: '# nota adesiva ordinata nella tabella',
+          other: '# note adesive ordinate nella tabella',
+        }),
+      table: 'Tabella creata',
+      tableChanged: 'Tabella modificata',
+      todo: 'Lista di cose da fare modificata',
+      locked: (count) =>
+        plural('it', count, {
+          one: '# elemento bloccato',
+          other: '# elementi bloccati',
+        }),
+      unlocked: (count) =>
+        plural('it', count, {
+          one: '# elemento sbloccato',
+          other: '# elementi sbloccati',
+        }),
       read: 'Lavagna consultata',
       search: 'Ricerca nella lavagna',
       created: (count) =>
@@ -2015,6 +2105,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Le lavagne senza chiave propria usano la chiave qui sotto. Disattivato, solo le lavagne con una chiave propria hanno l’assistente.',
       serverKey: 'Chiave del server',
+      readsImages: 'Il modello legge le immagini',
+      readsImagesHint:
+        'Per un server tuo: si possono allegare immagini e l’assistente guarda le immagini di una lavagna. Attivalo solo se il modello sa vedere.',
       dailyLimit: 'Richieste per persona al giorno',
       dailyLimitHint: 'Con la chiave del server, contate su tutte le lavagne.',
       month: (requests, input, output) =>

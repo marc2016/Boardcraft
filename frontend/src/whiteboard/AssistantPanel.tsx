@@ -1,4 +1,4 @@
-import { mdiClose, mdiCreationOutline, mdiStop } from '@mdi/js'
+import { mdiClose, mdiCreationOutline, mdiPaperclip, mdiStop } from '@mdi/js'
 import {
   useEffect,
   useId,
@@ -33,8 +33,16 @@ import {
   type AssistantStep,
   type AssistantTurn,
 } from './assistant'
+import {
+  MOST_PICTURES,
+  PICTURE_TYPES,
+  pictureFiles,
+  preparePicture,
+  type AttachedPicture,
+} from './assistantPictures'
 import { useBoard } from './BoardContext'
 import { Island } from './Island'
+import { settleMaps } from './mindmapActions'
 
 /** How long changes of a request may still arrive on the board's connection after the request ended. */
 const LATE_CHANGES = 500
@@ -113,6 +121,12 @@ function Assistant({
   const [seen, setSeen] = useState(() => privacySeen(boardId))
   const [failure, setFailure] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  /** The pictures that go with the next request. */
+  const [attached, setAttached] = useState<AttachedPicture[]>([])
+  /** The pictures of the turns of this tab, by turn: shown while the tab lives, kept nowhere. */
+  const shown = useRef(new Map<string, readonly string[]>())
+  const picker = useRef<HTMLInputElement>(null)
+  const seesPictures = assistant?.images === true
   const running = useRef<AbortController | null>(null)
   /** What the request before changed, for "make them blue". */
   const lastChanged = useRef<string[]>([])
@@ -158,6 +172,32 @@ function Assistant({
     )
   }
 
+  /** Takes pictures the person picked, pasted or dropped, up to the most a request holds. */
+  async function attach(files: readonly File[]) {
+    if (!seesPictures || files.length === 0) {
+      return
+    }
+    setFailure(null)
+    let room = MOST_PICTURES - attached.length
+    const added: AttachedPicture[] = []
+    for (const file of files) {
+      if (room <= 0) {
+        setFailure(a.tooManyPictures)
+        break
+      }
+      const picture = await preparePicture(file)
+      if (picture === null) {
+        setFailure(a.pictureUnreadable)
+        continue
+      }
+      added.push(picture)
+      room -= 1
+    }
+    if (added.length > 0) {
+      setAttached((before) => [...before, ...added].slice(0, MOST_PICTURES))
+    }
+  }
+
   function submit(event?: FormEvent) {
     event?.preventDefault()
     const written = text.trim()
@@ -170,12 +210,25 @@ function Assistant({
     const size = { w: window.innerWidth, h: window.innerHeight }
     const corner = store.toBoard({ x: 0, y: 0 })
     const history = historyOf(turns)
+    const pictures = seesPictures ? attached : []
+    if (pictures.length > 0) {
+      shown.current.set(
+        `${request}-ask`,
+        pictures.map((picture) => picture.url),
+      )
+    }
     setFailure(null)
     setText('')
+    setAttached([])
     setTurns((before) =>
       [
         ...before,
-        { id: `${request}-ask`, role: 'user' as const, text: written },
+        {
+          id: `${request}-ask`,
+          role: 'user' as const,
+          text: written,
+          ...(pictures.length > 0 ? { pictures: pictures.length } : {}),
+        },
         {
           id: request,
           role: 'assistant' as const,
@@ -247,6 +300,10 @@ function Assistant({
         },
         lastChanged: lastChanged.current,
         history,
+        connection: store.me?.id,
+        ...(pictures.length > 0
+          ? { images: pictures.map((picture) => picture.data) }
+          : {}),
       },
       onEvent,
       controller.signal,
@@ -278,6 +335,7 @@ function Assistant({
         }
         // What the request changed arrives on the board's own connection, a moment later at times.
         window.setTimeout(() => {
+          store.finishAssistant(request, (ids) => settleMaps(store, ids))
           const changed = store.closeAssistant(request)
           if (changed.length > 0) {
             lastChanged.current = changed
@@ -419,6 +477,26 @@ function Assistant({
                     >
                       <span className="sr-only">{a.you}: </span>
                       {turn.text}
+                      {(turn.pictures ?? 0) > 0 &&
+                        (shown.current.has(turn.id) ? (
+                          <span className="mt-2 flex flex-wrap gap-1.5">
+                            {shown.current.get(turn.id)!.map((url, at) => (
+                              <img
+                                key={at}
+                                src={url}
+                                alt={a.pictureAlt(at + 1)}
+                                className="size-14 rounded-md border border-border object-cover"
+                              />
+                            ))}
+                          </span>
+                        ) : (
+                          <span
+                            data-slot="assistant-pictures"
+                            className="mt-1 block text-xs text-muted-foreground"
+                          >
+                            {a.pictures(turn.pictures ?? 0)}
+                          </span>
+                        ))}
                     </li>
                   ) : (
                     <li
@@ -485,7 +563,51 @@ function Assistant({
               </Button>
             </div>
           )}
-          <form className="grid gap-2" onSubmit={submit}>
+          <form
+            className="grid gap-2"
+            onSubmit={submit}
+            onDragOver={(event) => {
+              if (seesPictures && event.dataTransfer.types.includes('Files')) {
+                event.preventDefault()
+              }
+            }}
+            onDrop={(event) => {
+              const files = pictureFiles(event.dataTransfer)
+              if (seesPictures && files.length > 0) {
+                event.preventDefault()
+                void attach(files)
+              }
+            }}
+          >
+            {attached.length > 0 && (
+              <ul
+                data-slot="assistant-attached"
+                className="flex flex-wrap gap-2"
+              >
+                {attached.map((picture, at) => (
+                  <li key={picture.id} className="relative">
+                    <img
+                      src={picture.url}
+                      alt={a.pictureAlt(at + 1)}
+                      className="size-14 rounded-md border border-border object-cover"
+                    />
+                    <button
+                      type="button"
+                      aria-label={a.removePicture(at + 1)}
+                      title={a.removePicture(at + 1)}
+                      className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full border border-border bg-background text-foreground shadow-xs outline-none focus-ring"
+                      onClick={() =>
+                        setAttached((before) =>
+                          before.filter((other) => other.id !== picture.id),
+                        )
+                      }
+                    >
+                      <Icon path={mdiClose} className="size-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <label htmlFor={fieldId} className="sr-only">
               {a.write}
             </label>
@@ -499,6 +621,13 @@ function Assistant({
               aria-describedby={`${fieldId}-hint`}
               className="w-full resize-none rounded-md border border-input bg-field px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-ring"
               onChange={(event) => setText(event.target.value)}
+              onPaste={(event) => {
+                const files = pictureFiles(event.clipboardData)
+                if (seesPictures && files.length > 0) {
+                  event.preventDefault()
+                  void attach(files)
+                }
+              }}
               onKeyDown={(event) => {
                 // Enter sends; Shift+Enter starts a new line.
                 if (
@@ -516,6 +645,33 @@ function Assistant({
               }}
             />
             <div className="flex items-center justify-between gap-2">
+              {seesPictures && (
+                <>
+                  <input
+                    ref={picker}
+                    type="file"
+                    accept={PICTURE_TYPES}
+                    multiple
+                    hidden
+                    data-slot="assistant-picker"
+                    onChange={(event) => {
+                      void attach([...(event.target.files ?? [])])
+                      event.target.value = ''
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label={a.attach}
+                    title={a.attach}
+                    disabled={busy || !seen}
+                    onClick={() => picker.current?.click()}
+                  >
+                    <Icon path={mdiPaperclip} className="size-5" />
+                  </Button>
+                </>
+              )}
               <span
                 id={`${fieldId}-hint`}
                 className="text-xs text-muted-foreground"
@@ -584,6 +740,64 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.ungrouped
       case 'arrange_elements':
         return s.arranged(step.count)
+      case 'lock_elements':
+        return s.locked(step.count)
+      case 'unlock_elements':
+        return s.unlocked(step.count)
+      case 'timer_start':
+        return s.timerStarted(
+          step.count > 0
+            ? `${Math.floor(step.count / 60)}:${String(step.count % 60).padStart(2, '0')}`
+            : '',
+        )
+      case 'timer_pause':
+        return s.timerPaused
+      case 'timer_resume':
+        return s.timerResumed
+      case 'timer_add_minute':
+        return s.timerLonger
+      case 'timer_stop':
+        return s.timerStopped
+      case 'timer_reset':
+        return s.timerReset
+      case 'breakout_assign':
+        return s.breakoutAssigned
+      case 'breakout_shuffle':
+        return s.breakoutShuffled(step.count)
+      case 'breakout_start':
+        return s.breakoutStarted(step.count)
+      case 'breakout_end':
+        return s.breakoutEnded
+      case 'place_dots':
+        return s.dotsPlaced(step.count)
+      case 'inbox_opened':
+        return s.inboxOpened
+      case 'inbox_closed':
+        return s.inboxClosed
+      case 'bring_people':
+        return s.peopleBrought(step.count)
+      case 'send_chat_message':
+        return s.chatSent
+      case 'add_comment':
+        return s.commented
+      case 'bring_to_front':
+        return s.broughtToFront(step.count)
+      case 'send_to_back':
+        return s.sentToBack(step.count)
+      case 'duplicate_elements':
+        return s.copied(step.count)
+      case 'create_mind_map':
+        return s.mindMap(step.count)
+      case 'add_topics':
+        return s.topics(step.count)
+      case 'create_table':
+        return s.table
+      case 'sort_into_table':
+        return s.sorted(step.count)
+      case 'change_table':
+        return s.tableChanged
+      case 'change_todo_list':
+        return s.todo
       default:
         return s.other
     }
