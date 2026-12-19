@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: AI assistant settings
-The administration SHALL offer a section "AI assistant" with a switch for the whole server (on for a new instance), a switch "Boards may store their own keys" (on), the server's key with provider, model and, for an own server, its address, and a switch "Use for all boards". Changes SHALL be logged without the key.
+The administration SHALL offer a section "AI assistant" with a switch for the whole server (on for a new instance), a switch "Boards may store their own keys" (on), the server's key with provider, model and, for an own server, its address, and a switch "Use for all boards". Only an administrator SHALL be able to enter an address; the model SHALL be chosen from the list the provider or the own server returns, or typed. Changes SHALL be logged without the key.
 
 #### Scenario: Storing the server's key
 - **WHEN** an administrator stores an Anthropic key and switches on "Use for all boards"
