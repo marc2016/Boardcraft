@@ -2249,6 +2249,11 @@ export const en = {
       xl: 'Extra large',
     },
   },
+  floatingPanel: {
+    move: 'Move panel',
+    resize: 'Resize panel',
+    reset: 'Back to the edge',
+  },
 }
 
 export type Messages = typeof en

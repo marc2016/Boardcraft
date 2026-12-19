@@ -2389,4 +2389,9 @@ export const messages: Messages = {
       xl: 'Bardzo duży',
     },
   },
+  floatingPanel: {
+    move: 'Przesuń panel',
+    resize: 'Zmień rozmiar panelu',
+    reset: 'Wróć do krawędzi',
+  },
 }
