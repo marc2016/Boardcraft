@@ -328,6 +328,17 @@ The attach button SHALL be hidden where the administrator has not said that the 
 - **WHEN** the server's key points to an own server and the switch "The model reads images" is off
 - **THEN** the panel shows no attach button
 
+### Requirement: Tidying up on request
+
+The assistant SHALL use `tidy_up` to tidy up, sort or reorder many elements, deciding
+clusters by meaning itself, and the panel SHALL show the step with the number of
+elements tidied.
+
+#### Scenario: Sorting by topic
+
+- **WHEN** a person asks the assistant to sort the ideas on the board by topic
+- **THEN** the assistant reads the notes, calls tidy_up with named clusters, and the panel shows "Tidied up N elements"
+
 ### Requirement: Short sticky notes
 
 The assistant SHALL be told to write one short point on a sticky note, about 3 to 12

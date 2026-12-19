@@ -2085,6 +2085,11 @@ export const messages: Messages = {
           one: '# élément disposé',
           other: '# éléments disposés',
         }),
+      tidied: (count) =>
+        plural('fr', count, {
+          one: '# élément rangé',
+          other: '# éléments rangés',
+        }),
       other: 'Travail sur le tableau',
       failed: 'Une étape n’a pas fonctionné',
     },
