@@ -1930,6 +1930,18 @@ export const messages: Messages = {
     putDone: 'A resposta está no quadro.',
     putCut:
       'A resposta está no quadro, encurtada para o comprimento que um texto pode ter.',
+    grantRead: (name, where) =>
+      `Permitir que o assistente leia «${name}»? O conteúdo é enviado para ${where}.`,
+    grantWrite: (name, where) =>
+      `Permitir que o assistente leia «${name}» e lhe acrescente cópias? O conteúdo é enviado para ${where}.`,
+    grantAllow: 'Permitir',
+    grantNotNow: 'Agora não',
+    grantDeclined: (name) => `«${name}» não foi tocado.`,
+    grantExpired: (name) => `A pergunta sobre «${name}» expirou. Pede de novo.`,
+    openBoard: (name) => `Abrir o quadro «${name}»`,
+    otherBoardNote: 'Anular aqui não retira as cópias de outro quadro.',
+    privacyBoards:
+      'Os nomes dos teus outros quadros também são enviados, o conteúdo só depois de o permitires para um quadro.',
     privacyOk: 'Entendido',
     attach: 'Anexar imagens',
     removePicture: (number) => `Remover a imagem ${number}`,
@@ -1982,6 +1994,17 @@ export const messages: Messages = {
           one: '# elemento trazido para a frente',
           other: '# elementos trazidos para a frente',
         }),
+      copiedHere: (count) =>
+        plural('pt', count, {
+          one: '1 elemento copiado para aqui de outro quadro',
+          other: '# elementos copiados para aqui de outro quadro',
+        }),
+      copiedThere: (count) =>
+        plural('pt', count, {
+          one: '1 elemento copiado para outro quadro',
+          other: '# elementos copiados para outro quadro',
+        }),
+      boardCreated: 'Quadro criado',
       sentToBack: (count) =>
         plural('pt', count, {
           one: '# elemento enviado para trás',
