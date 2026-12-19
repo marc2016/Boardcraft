@@ -1,0 +1,9 @@
+{
+  "name": "short",
+  "text": "Faster CI",
+  "w": 144,
+  "h": 144,
+  "expected": {
+    "h": 144.0
+  }
+}

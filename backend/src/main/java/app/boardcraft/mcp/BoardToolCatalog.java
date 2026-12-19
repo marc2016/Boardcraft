@@ -26,7 +26,10 @@ public class BoardToolCatalog {
 
     private static final String COORDINATES = """
             Board coordinates are in board units; x grows to the right, y downwards. A new sticky note is \
-            about 144 by 144, a rectangle 176 by 104, free text 260 wide. Leave 24 or more between elements.""";
+            about 144 by 144, a rectangle 176 by 104, free text 260 wide. Leave 24 or more between elements. A \
+            sticky note holds one short point, about 3 to 12 words (at most about 80 characters on a note of the \
+            usual size): put more into several notes, or into a shape or free text. A note made too small for its \
+            text is made taller, and the elements of the same call below it move down.""";
 
     private static final String FORMAT = """
             Only shapes have a text format, one for their whole text: align, valign, font, textSize, bold, italic, \

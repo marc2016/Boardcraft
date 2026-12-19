@@ -35,6 +35,10 @@ class LayoutCasesTests {
         return cases("table");
     }
 
+    static Stream<Path> notes() throws IOException {
+        return cases("note");
+    }
+
     private static Stream<Path> cases(String kind) throws IOException {
         try (Stream<Path> files = Files.list(Path.of("src/test/resources/layout-cases", kind))) {
             List<Path> found = files.filter((file) -> file.toString().endsWith(".json")).sorted().toList();
@@ -94,5 +98,13 @@ class LayoutCasesTests {
         List<UUID> ids = new ArrayList<>();
         list.forEach((id) -> ids.add(UUID.fromString(id.asString())));
         return ids;
+    }
+
+    @ParameterizedTest
+    @MethodSource("notes")
+    void aNoteIsMadeHighEnoughForItsText(Path file) {
+        JsonNode data = JSON.readTree(file.toFile());
+        assertThat(NoteFit.height(data.get("text").asString(), data.get("w").asDouble(), data.get("h").asDouble()))
+            .isEqualTo(data.get("expected").get("h").asDouble());
     }
 }

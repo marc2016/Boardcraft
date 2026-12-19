@@ -1667,6 +1667,8 @@ export interface AssistantAsk {
   images?: readonly string[]
   /** Which of the requests to tap this is; the server adds how to answer it. */
   kind?: string
+  /** The assistant turn whose question this request answers (#359). */
+  answering?: string
 }
 
 /** What the server tells while a request runs. */
@@ -1680,6 +1682,13 @@ export type AssistantEvent =
     }
   | { event: 'text'; delta: string }
   | { event: 'confirm'; count: number; token: string; ids: string[] }
+  | {
+      event: 'question'
+      question: string
+      options: { label: string; description?: string }[]
+      recommended?: number
+      multiple: boolean
+    }
   | { event: 'done'; request: string; stopped: boolean }
   | { event: 'error'; code: string }
 
