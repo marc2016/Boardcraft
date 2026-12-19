@@ -1890,6 +1890,32 @@ export const en = {
         label: 'Summarise the selection',
         ask: 'Summarise the selected elements.',
       },
+      themes: {
+        label: 'Find the themes',
+        ask: 'Find the themes on this board.',
+      },
+      votes: {
+        label: 'What do the votes say?',
+        ask: 'What do the votes on this board say?',
+      },
+      next_steps: {
+        label: 'Derive next steps',
+        ask: 'Derive next steps from this board.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Create as to-do list',
+        ask: 'Create a to-do list from these next steps.',
+      },
+      themes: {
+        label: 'Sort the notes by theme',
+        ask: 'Sort the notes by these themes.',
+      },
+      votes: {
+        label: 'Mark the winners',
+        ask: 'Mark the winners on the board.',
+      },
     },
     copy: 'Copy',
     copiedAnswer: 'Answer copied',

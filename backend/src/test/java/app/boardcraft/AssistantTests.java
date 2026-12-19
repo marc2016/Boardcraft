@@ -641,6 +641,46 @@ class AssistantTests extends IntegrationTest {
         assertThat(unknown.code()).isEqualTo("invalid_kind");
     }
 
+    @Test
+    void conclusionsNameWhatTheyRestOnAndReachTheBoardWithAFollowUp() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        // Every request that asks for a conclusion says how far one may go.
+        for (String kind : List.of("themes", "votes", "next_steps")) {
+            this.models.then(Round.say("The board shows little."));
+            ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "tapped", "kind", kind));
+            assertThat(this.models.prompts.getLast().getInstructions().getLast().getText())
+                .contains("<how_to_answer>")
+                .contains("Rest every point on elements of the board and point to them.")
+                .contains("Do not invent names of people, dates, numbers or decisions.");
+        }
+        assertThat(ada.get(assistantOf(board) + "/conversation").<String>read("$.turns[5].kind"))
+            .isEqualTo("next_steps");
+
+        // The second tap builds on the answer before it, which the server knows.
+        this.models.then(Round.say("1. Write the pricing page\n2. Ask the team"));
+        ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "next steps", "kind", "next_steps"));
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "todo", "title": "Next steps",
+                               "entries": [{"text": "Write the pricing page"}, {"text": "Ask the team"}]}]}"""));
+        this.models.then(Round.say("The to-do list is on the board."));
+        Answer built = ask(ada, board,
+                Map.of("request", UUID.randomUUID().toString(), "text", "as a list", "kind", "next_steps_list"));
+
+        assertThat(built.events()).containsExactly("step", "text", "done");
+        String sent = this.models.prompts.get(this.models.prompts.size() - 2).getInstructions().getLast().getText();
+        assertThat(sent).contains("Create one to-do list from the next steps of your previous answer")
+            .contains("Assistant: 1. Write the pricing page");
+        String elements = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(elements, "$[*].type")).containsExactly("todo");
+        assertThat(JsonPath.<List<String>>read(elements, "$[0].data.entries[*].text"))
+            .containsExactly("Write the pricing page", "Ask the team");
+        // Sorting by theme only moves notes, and says so to the model.
+        assertThat(app.boardcraft.assistant.AssistantRuns.KINDS.get("themes_sort"))
+            .contains("do not rewrite, merge or delete any")
+            .contains("Leave locked notes and notes in a table cell, a stack or a group where they are");
+    }
+
     // ---- The kept conversation (change assistant-kept-conversation) -------------------
 
     @Test

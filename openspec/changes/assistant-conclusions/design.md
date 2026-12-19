@@ -47,6 +47,12 @@ Theme finding reads the whole board first (#346). For boards over 1,000 notes th
 - **Conclusions that sound more certain than the board is.** Wording rules, pointers to check, and nothing reaches the board without the second tap.
 - **Sorting moves many notes.** One undo step; the layout of tables, groups and stacks is left alone: notes in a table cell, a stack or a group are not moved, and the answer says how many were left.
 
+## As built
+
+- With elements selected the chips are "Summarise the selection" and "Find the themes".
+- A follow-up button shows only below the newest answer of the conversation, because the follow-up builds on the answer before it.
+- Whether a board has votes: any reaction, any dot, or a mood meter with at least one slider (`store.hasVotes`).
+
 ## Open Questions
 
 None.

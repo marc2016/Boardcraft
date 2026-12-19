@@ -1912,6 +1912,32 @@ export const messages: Messages = {
         label: 'Résumer la sélection',
         ask: 'Résume les éléments sélectionnés.',
       },
+      themes: {
+        label: 'Trouver les thèmes',
+        ask: 'Trouve les thèmes de ce tableau.',
+      },
+      votes: {
+        label: 'Que disent les votes ?',
+        ask: 'Que disent les votes sur ce tableau ?',
+      },
+      next_steps: {
+        label: 'Déduire les prochaines étapes',
+        ask: 'Déduis les prochaines étapes de ce tableau.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Créer une liste de tâches',
+        ask: 'Crée une liste de tâches à partir de ces prochaines étapes.',
+      },
+      themes: {
+        label: 'Trier les notes par thème',
+        ask: 'Trie les notes selon ces thèmes.',
+      },
+      votes: {
+        label: 'Marquer les gagnants',
+        ask: 'Marque les gagnants sur le tableau.',
+      },
     },
     copy: 'Copier',
     copiedAnswer: 'Réponse copiée',

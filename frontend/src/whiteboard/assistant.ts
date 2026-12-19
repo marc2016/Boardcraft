@@ -45,7 +45,30 @@ export type AssistantTurn =
     }
 
 /** The requests the panel offers to tap (#347); the server knows how each is answered. */
-export type AssistantKind = 'summary' | 'open' | 'selection'
+export type SuggestedKind =
+  'summary' | 'open' | 'selection' | 'themes' | 'votes' | 'next_steps'
+
+/**
+ * What builds a conclusion on the board with a second tap (#348): the kind of
+ * the answer it follows, and the kind of the request it sends.
+ */
+export const FOLLOW_UPS = {
+  next_steps: 'next_steps_list',
+  themes: 'themes_sort',
+  votes: 'votes_mark',
+} as const
+
+export type AssistantKind =
+  SuggestedKind | (typeof FOLLOW_UPS)[keyof typeof FOLLOW_UPS]
+
+/** The follow-up an answer of this kind offers, if it offers one. */
+export function followUpOf(
+  kind: AssistantKind | undefined,
+): keyof typeof FOLLOW_UPS | null {
+  return kind !== undefined && kind in FOLLOW_UPS
+    ? (kind as keyof typeof FOLLOW_UPS)
+    : null
+}
 
 /** The most turns kept and shown; older ones go. */
 export const KEPT_TURNS = 40

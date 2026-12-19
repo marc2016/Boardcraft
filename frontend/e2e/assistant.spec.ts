@@ -740,9 +740,12 @@ test('a summary takes one tap, reads well and goes onto the board', async ({
   const asked = await summarising(page)
   await openAssistant(page)
   const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
+  // Without votes on the board there is nothing to ask about them.
   await expect(suggestions.getByRole('button')).toHaveText([
     'Summarise the results',
     'What is still open?',
+    'Find the themes',
+    'Derive next steps',
   ])
 
   await suggestions
@@ -794,8 +797,9 @@ test('with a selection the suggestion is about the selection', async ({
   const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
   await expect(suggestions.getByRole('button')).toHaveText([
     'Summarise the selection',
+    'Find the themes',
   ])
-  await suggestions.getByRole('button').click()
+  await suggestions.getByRole('button').first().click()
   await expect(turns(page)).toHaveCount(2)
   expect(asked[0]).toMatchObject({ kind: 'selection', selection: ['n1'] })
 })
@@ -811,5 +815,105 @@ test('a viewer can copy an answer but not put it on the board', async ({
   await expect(answer.getByRole('button', { name: 'Copy' })).toBeVisible()
   await expect(
     answer.getByRole('button', { name: 'Put on the board' }),
+  ).toHaveCount(0)
+})
+
+test('next steps become a to-do list with a second tap', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page is unclear' }), {
+    id: 'm1',
+    type: 'mood',
+    z: 2,
+    version: 1,
+    data: { x: 400, y: 0, w: 360, h: 122, votes: [{ key: 'k1', value: 70 }] },
+  })
+  const asked = await withAssistant(page, (route, ask) => {
+    if (ask.kind === 'next_steps_list') {
+      boardServer.assistantChange(BOARD, ask.request, [
+        {
+          id: `${ask.request}-list`,
+          type: 'todo',
+          z: 5,
+          version: 1,
+          data: {
+            x: 800,
+            y: 0,
+            w: 280,
+            color: 'yellow',
+            title: 'Next steps',
+            hideDone: false,
+            entries: [
+              { id: 'e1', text: 'Rewrite the pricing page', done: false },
+            ],
+          },
+        },
+      ])
+    }
+    return route.fulfill(
+      stream(
+        [
+          'text',
+          {
+            delta:
+              ask.kind === 'next_steps'
+                ? '1. Rewrite the pricing page'
+                : 'The to-do list is on the board.',
+          },
+        ],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    )
+  })
+  await openAssistant(page)
+  const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
+  // A slider on a mood meter is a vote.
+  await expect(
+    suggestions.getByRole('button', { name: 'What do the votes say?' }),
+  ).toBeVisible()
+
+  await suggestions.getByRole('button', { name: 'Derive next steps' }).click()
+  await expect(turns(page).nth(1)).toContainText('Rewrite the pricing page')
+  const followUp = panel(page).locator('[data-slot="assistant-follow-up"]')
+  await expect(followUp).toHaveText('Create as to-do list')
+  await followUp.click()
+
+  await expect(turns(page)).toHaveCount(4)
+  expect(asked.map((ask) => ask.kind)).toEqual([
+    'next_steps',
+    'next_steps_list',
+  ])
+  await expect(turns(page).nth(2)).toContainText(
+    'Create a to-do list from these next steps.',
+  )
+  await expect(elements(page, 'todo')).toHaveCount(1)
+  // The offer was for the answer it followed; the newest answer has none.
+  await expect(followUp).toHaveCount(0)
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(elements(page, 'todo')).toHaveCount(0)
+})
+
+test('a viewer gets conclusions but nothing that builds on the board', async ({
+  page,
+}) => {
+  const asked = await withAssistant(
+    page,
+    (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: '- Theme one' }],
+          ['done', { request: ask.request, stopped: false }],
+        ),
+      ),
+    { write: false },
+  )
+  await openAssistant(page)
+  await panel(page).getByRole('button', { name: 'Find the themes' }).click()
+
+  await expect(turns(page).nth(1)).toContainText('Theme one')
+  expect(asked[0].kind).toBe('themes')
+  await expect(
+    panel(page).locator('[data-slot="assistant-follow-up"]'),
   ).toHaveCount(0)
 })

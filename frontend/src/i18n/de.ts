@@ -1913,6 +1913,32 @@ export const messages: Messages = {
         label: 'Auswahl zusammenfassen',
         ask: 'Fasse die ausgewählten Elemente zusammen.',
       },
+      themes: {
+        label: 'Themen finden',
+        ask: 'Finde die Themen auf diesem Board.',
+      },
+      votes: {
+        label: 'Was sagen die Stimmen?',
+        ask: 'Was sagen die Stimmen auf diesem Board?',
+      },
+      next_steps: {
+        label: 'Nächste Schritte ableiten',
+        ask: 'Leite nächste Schritte aus diesem Board ab.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Als To-do-Liste anlegen',
+        ask: 'Lege aus diesen nächsten Schritten eine To-do-Liste an.',
+      },
+      themes: {
+        label: 'Haftnotizen nach Thema sortieren',
+        ask: 'Sortiere die Haftnotizen nach diesen Themen.',
+      },
+      votes: {
+        label: 'Gewinner markieren',
+        ask: 'Markiere die Gewinner auf dem Board.',
+      },
     },
     copy: 'Kopieren',
     copiedAnswer: 'Antwort kopiert',
