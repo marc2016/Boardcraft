@@ -20,6 +20,8 @@ import {
 } from '@/lib/api'
 import { describeError, messageForCode } from '@/lib/errors'
 import { cn } from '@/lib/utils'
+import { PanelGrip, PanelResizer } from './PanelControls'
+import { useFloatingPanel } from './useFloatingPanel'
 
 import {
   ASK_LENGTH,
@@ -135,6 +137,8 @@ function Assistant({
   const field = useRef<HTMLTextAreaElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const headingId = useId()
+  const frame = useRef<HTMLDivElement>(null)
+  const floating = useFloatingPanel('assistant', frame)
   const fieldId = useId()
   const busy = turns.at(-1)?.role === 'assistant' && isRunning(turns.at(-1)!)
 
@@ -400,6 +404,8 @@ function Assistant({
       aria-hidden={!open}
       inert={!open}
       data-slot="assistant-panel"
+      ref={frame}
+      style={floating.style}
       data-open={open ? '' : undefined}
       className={cn(
         'h-[min(36rem,calc(100dvh-10rem))] w-80 max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 p-3',
@@ -416,10 +422,22 @@ function Assistant({
         }
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id={headingId} className="text-sm font-semibold">
-          {a.title}
-        </h2>
+      <PanelResizer panel={floating} />
+      <div
+        className={cn(
+          'flex items-center justify-between gap-2',
+          floating.enabled &&
+            'cursor-grab touch-none select-none active:cursor-grabbing',
+        )}
+        onPointerDown={floating.enabled ? floating.startMove : undefined}
+        onDoubleClick={floating.box !== null ? floating.reset : undefined}
+      >
+        <div className="flex min-w-0 items-center gap-1">
+          <PanelGrip panel={floating} />
+          <h2 id={headingId} className="truncate text-sm font-semibold">
+            {a.title}
+          </h2>
+        </div>
         <div className="flex items-center gap-1">
           {turns.length > 0 && (
             <Button type="button" variant="ghost" size="sm" onClick={clear}>
