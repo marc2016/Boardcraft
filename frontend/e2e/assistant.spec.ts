@@ -687,6 +687,69 @@ test('a kept conversation is there again in a new tab and can be cleared', async
   expect(kept).toEqual([])
 })
 
+test('every turn shows when it was said, days are marked, answers read as Markdown', async ({
+  page,
+}) => {
+  const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000)
+  yesterday.setHours(9, 30, 0, 0)
+  const kept = [
+    {
+      id: 'old-ask',
+      role: 'user',
+      text: 'what is open?',
+      at: yesterday.toISOString(),
+    },
+    {
+      id: 'old',
+      role: 'assistant',
+      text: 'Two things:\n\n- **Budget** review\n- Hiring plan',
+      steps: [],
+      state: 'done',
+      at: new Date(yesterday.getTime() + 60_000).toISOString(),
+    },
+  ]
+  await withAssistant(
+    page,
+    (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: 'Done, *one* note added.' }],
+          ['done', { request: ask.request, stopped: false }],
+        ),
+      ),
+    { kept: true },
+  )
+  await page.route(`${ASSISTANT}/conversation`, (route) =>
+    route.fulfill({ json: { kept: true, turns: kept } }),
+  )
+  await openBoard(page, BOARD)
+  await button(page).click()
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+  await expect(turns(page)).toHaveCount(2)
+  // The kept turns are under "Yesterday", each with its time.
+  const days = panel(page).locator('[data-slot="assistant-day"]')
+  await expect(days).toHaveText(['Yesterday'])
+  await expect(
+    turns(page).nth(0).locator('[data-slot="assistant-time"]'),
+  ).toHaveAttribute('datetime', yesterday.toISOString())
+  // Markdown in an answer shows as a list with bold text.
+  await expect(turns(page).nth(1).locator('li')).toHaveCount(2)
+  await expect(turns(page).nth(1).locator('strong')).toHaveText('Budget')
+
+  // A new request today starts a new day.
+  await field(page).fill('add a note')
+  await field(page).press('Enter')
+  await expect(turns(page)).toHaveCount(4)
+  await expect(days).toHaveText(['Yesterday', 'Today'])
+  await expect(turns(page).nth(3).locator('em')).toHaveText('one')
+  await expect(
+    turns(page).nth(2).locator('[data-slot="assistant-time"]'),
+  ).toHaveCount(1)
+  await expect(
+    turns(page).nth(3).locator('[data-slot="assistant-time"]'),
+  ).toHaveCount(1)
+})
+
 const FAR = '11111111-1111-4111-8111-111111111111'
 const GONE = '22222222-2222-4222-8222-222222222222'
 

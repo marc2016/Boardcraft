@@ -84,6 +84,8 @@ public class AssistantConversations {
     @Transactional
     public void append(UUID boardId, UUID accountId, ObjectNode turn) {
         Instant now = this.clock.instant();
+        // When it was said, for the panel to show (#358).
+        turn.put("at", now.toString());
         UUID conversation = this.jdbc.sql("""
                 INSERT INTO assistant_conversations (id, board_id, account_id, updated_at) VALUES (?, ?, ?, ?)
                 ON CONFLICT (board_id, account_id) DO UPDATE SET updated_at = EXCLUDED.updated_at

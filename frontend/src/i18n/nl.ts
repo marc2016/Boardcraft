@@ -1860,6 +1860,8 @@ export const messages: Messages = {
     ok: 'OK',
   },
   assistant: {
+    today: 'Vandaag',
+    yesterday: 'Gisteren',
     button: 'AI-assistent',
     close: 'Assistent sluiten',
     title: 'AI-assistent',
