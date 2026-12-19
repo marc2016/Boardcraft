@@ -34,6 +34,8 @@ interface Ask {
   history?: { role: string; text: string }[]
   images?: string[]
   kind?: string
+  grants?: string[]
+  continues?: boolean
 }
 
 /**
@@ -990,4 +992,151 @@ test('a viewer gets conclusions but nothing that builds on the board', async ({
   await expect(
     panel(page).locator('[data-slot="assistant-follow-up"]'),
   ).toHaveCount(0)
+})
+
+test('another board is read only after the person allows it', async ({
+  page,
+}) => {
+  const asked = await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      (ask.grants ?? []).includes('signed-retro')
+        ? stream(
+            ['text', { delta: 'Two points are still open there.' }],
+            ['done', { request: ask.request, stopped: false }],
+          )
+        : stream(
+            [
+              'grant',
+              {
+                board: 'b-retro',
+                name: 'Retro week 50',
+                mode: 'read',
+                token: 'signed-retro',
+              },
+            ],
+            ['done', { request: ask.request, stopped: false }],
+          ),
+    ),
+  )
+  await openAssistant(page)
+  await field(page).fill('take the open points from the retro')
+  await field(page).press('Enter')
+
+  // The question names the board and where its content would go.
+  const question = panel(page).locator('[data-slot="assistant-grant"]')
+  await expect(question).toContainText(
+    'Let the assistant read “Retro week 50”? Its content is sent to Anthropic.',
+  )
+  expect(asked).toHaveLength(1)
+  expect(asked[0].grants).toBeUndefined()
+
+  await question.getByRole('button', { name: 'Allow' }).click()
+
+  // The request goes on by itself, as the same turn of the person.
+  await expect(turns(page).last()).toContainText(
+    'Two points are still open there.',
+  )
+  expect(asked[1]).toMatchObject({
+    text: 'take the open points from the retro',
+    grants: ['signed-retro'],
+    continues: true,
+  })
+  await expect(panel(page).locator('[data-assistant-turn="user"]')).toHaveCount(
+    1,
+  )
+  await expect(question).toHaveCount(0)
+
+  // The board stays allowed for what follows in this conversation.
+  await field(page).fill('and the decisions?')
+  await field(page).press('Enter')
+  await expect(panel(page).locator('[data-assistant-turn="user"]')).toHaveCount(
+    2,
+  )
+  expect(asked[2].grants).toEqual(['signed-retro'])
+  expect(asked[2].continues).toBeUndefined()
+})
+
+test('a board that is not allowed is left alone', async ({ page }) => {
+  const asked = await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        [
+          'grant',
+          {
+            board: 'b-team',
+            name: 'Team B',
+            mode: 'write',
+            token: 'signed-team',
+          },
+        ],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    ),
+  )
+  await openAssistant(page)
+  await field(page).fill('copy this to the board of team B')
+  await field(page).press('Enter')
+  const question = panel(page).locator('[data-slot="assistant-grant"]')
+  await expect(question).toContainText(
+    'Let the assistant read “Team B” and add copies to it?',
+  )
+
+  await question.getByRole('button', { name: 'Not now' }).click()
+
+  await expect(panel(page)).toContainText('“Team B” was left alone.')
+  await expect(question).toHaveCount(0)
+  expect(asked).toHaveLength(1)
+})
+
+test('a new board made from a selection is offered to open', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  const asked = await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        ['step', { tool: 'create_board', count: 1, kinds: {}, failed: false }],
+        [
+          'step',
+          {
+            tool: 'copy_to_board',
+            count: 1,
+            kinds: { note: 1 },
+            failed: false,
+          },
+        ],
+        ['text', { delta: 'The board Launch has a copy of the note.' }],
+        [
+          'board',
+          {
+            id: 'b-launch',
+            name: 'Launch',
+            did: 'copied_to',
+            token: 'signed-launch',
+          },
+        ],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    ),
+  )
+  await openAssistant(page)
+  await element(page, 'n1').click()
+  await field(page).fill("make a new board 'Launch' with this")
+  await field(page).press('Enter')
+
+  const answer = turns(page).nth(1)
+  await expect(answer).toContainText('Created a board')
+  await expect(answer).toContainText('Copied 1 element to another board')
+  const link = answer.getByRole('link', { name: 'Open board “Launch”' })
+  await expect(link).toHaveAttribute('href', '/b/b-launch')
+  await expect(answer).toContainText(
+    'Copies on another board are not taken back by undo here.',
+  )
+  // The original stays, and the new board is allowed for what follows.
+  await expect(elements(page, 'note')).toHaveCount(1)
+  await field(page).fill('add the other notes too')
+  await field(page).press('Enter')
+  await expect(turns(page)).toHaveCount(4)
+  expect(asked[1].grants).toEqual(['signed-launch'])
 })

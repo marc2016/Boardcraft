@@ -23,6 +23,23 @@ export interface AssistantConfirmation {
   deleted?: number
 }
 
+/** The question whether the assistant may reach another board (#343), or what became of it. */
+export interface AssistantGrant {
+  board: string
+  name: string
+  mode: 'read' | 'write'
+  /** What the server signed for a yes; missing on a question read back from the server. */
+  token?: string
+  state: 'open' | 'allowed' | 'declined' | 'expired'
+}
+
+/** Another board a request wrote to. */
+export interface AssistantBoard {
+  id: string
+  name: string
+  did: 'created' | 'copied_to'
+}
+
 /** A question the assistant asked back (#359), and what became of it. */
 export interface AssistantQuestion {
   question: string
@@ -50,6 +67,10 @@ export type AssistantTurn =
       state: 'running' | 'done' | 'stopped' | 'failed'
       /** Which of the requests to tap it answers, if any. */
       kind?: AssistantKind
+      grants?: AssistantGrant[]
+      boards?: AssistantBoard[]
+      /** What the person asked, kept in the tab to send it again after an Allow. */
+      asked?: string
       /** Why it failed, as the server or the connection said. */
       code?: string
       confirm?: AssistantConfirmation
@@ -136,14 +157,20 @@ export function storeConversation(
   }
 }
 
+/**
+ * What marks the note as read. It changes whenever the note says something
+ * new, so that it is read once more: that conversations are kept (#345), and
+ * that the names of other boards are sent (#343).
+ */
+function seenValue(kept: boolean) {
+  return kept ? 'seen-kept-2' : 'seen-2'
+}
+
 /** Whether the person has read on this device where the content of this board goes. */
 export function privacySeen(boardId: string, kept: boolean): boolean {
   try {
     // Who read the note before conversations were kept reads it once more: it says something new.
-    return (
-      localStorage.getItem(privacyKey(boardId)) ===
-      (kept ? 'seen-kept' : 'seen')
-    )
+    return localStorage.getItem(privacyKey(boardId)) === seenValue(kept)
   } catch {
     return false
   }
@@ -151,7 +178,7 @@ export function privacySeen(boardId: string, kept: boolean): boolean {
 
 export function storePrivacySeen(boardId: string, kept: boolean) {
   try {
-    localStorage.setItem(privacyKey(boardId), kept ? 'seen-kept' : 'seen')
+    localStorage.setItem(privacyKey(boardId), seenValue(kept))
   } catch {
     // The note then comes again after a reload.
   }

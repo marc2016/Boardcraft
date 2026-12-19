@@ -1667,6 +1667,10 @@ export interface AssistantAsk {
   images?: readonly string[]
   /** Which of the requests to tap this is; the server adds how to answer it. */
   kind?: string
+  /** The other boards the person allowed in this conversation, as the server signed them. */
+  grants?: readonly string[]
+  /** Whether this is the request from before, going on after the person allowed a board. */
+  continues?: boolean
   /** The assistant turn whose question this request answers (#359). */
   answering?: string
 }
@@ -1682,6 +1686,22 @@ export type AssistantEvent =
     }
   | { event: 'text'; delta: string }
   | { event: 'confirm'; count: number; token: string; ids: string[] }
+  | {
+      /** The assistant wants to reach another board; the request ended with the question. */
+      event: 'grant'
+      board: string
+      name: string
+      mode: 'read' | 'write'
+      token: string
+    }
+  | {
+      /** Another board the request created or copied to; a new one comes with its grant. */
+      event: 'board'
+      id: string
+      name: string
+      did: 'created' | 'copied_to'
+      token?: string
+    }
   | {
       event: 'question'
       question: string
