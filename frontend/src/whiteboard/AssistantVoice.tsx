@@ -11,7 +11,6 @@ import {
   sendsRightAway,
   startRecording,
   storeSendsRightAway,
-  toWav,
   VOICE_SECONDS,
   voiceTime,
   type Recording,
@@ -95,12 +94,12 @@ export function AssistantVoice({
     const controller = new AbortController()
     asking.current = controller
     try {
-      const wav = await toWav(await current.stop())
+      const wav = await current.stop()
       if (controller.signal.aborted) {
         return
       }
       if (wav === null) {
-        onFailure(a.recordingUnreadable)
+        onFailure(a.nothingHeard)
         return
       }
       const said = (

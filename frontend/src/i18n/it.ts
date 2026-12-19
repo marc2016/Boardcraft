@@ -1924,8 +1924,6 @@ export const messages: Messages = {
     nothingHeard: 'Non si è capito nulla. Riprova, più vicino al microfono.',
     noMicrophone:
       'Il browser non lascia usare il microfono a Boardcraft. Consentilo per questa pagina nelle impostazioni del browser.',
-    recordingUnreadable:
-      'Non è stato possibile leggere la registrazione. Riprova.',
     sendRightAway: 'Invia subito',
     privacyVoice:
       'Quello che dici viene inviato come registrazione al fornitore che lo trascrive. La registrazione non viene conservata da nessuna parte su questo server.',

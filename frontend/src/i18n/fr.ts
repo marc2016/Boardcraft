@@ -1909,7 +1909,6 @@ export const messages: Messages = {
     nothingHeard: 'Rien n’a été compris. Réessaie, plus près du micro.',
     noMicrophone:
       'Le navigateur ne laisse pas Boardcraft utiliser le micro. Autorise-le pour cette page dans les réglages du navigateur.',
-    recordingUnreadable: 'L’enregistrement n’a pas pu être lu. Réessaie.',
     sendRightAway: 'Envoyer tout de suite',
     privacyVoice:
       'Ce que tu dis est envoyé sous forme d’enregistrement au fournisseur qui le transcrit. L’enregistrement n’est conservé nulle part sur ce serveur.',

@@ -1983,7 +1983,6 @@ export const messages: Messages = {
       'Nic nie zostało zrozumiane. Spróbuj ponownie, bliżej mikrofonu.',
     noMicrophone:
       'Przeglądarka nie pozwala Boardcraft używać mikrofonu. Zezwól na to dla tej strony w ustawieniach przeglądarki.',
-    recordingUnreadable: 'Nie udało się odczytać nagrania. Spróbuj ponownie.',
     sendRightAway: 'Wyślij od razu',
     privacyVoice:
       'To, co mówisz, trafia jako nagranie do dostawcy, który zapisuje je jako tekst. Nagranie nie jest nigdzie przechowywane na tym serwerze.',

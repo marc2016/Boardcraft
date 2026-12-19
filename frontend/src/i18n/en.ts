@@ -1888,7 +1888,6 @@ export const en = {
       'Nothing was understood. Try again, closer to the microphone.',
     noMicrophone:
       'The browser does not let Boardcraft use the microphone. Allow it for this page in the browser’s settings.',
-    recordingUnreadable: 'The recording could not be read. Try again.',
     sendRightAway: 'Send right away',
     privacyVoice:
       'What you speak is sent as a recording to the provider that writes it down. The recording is kept nowhere on this server.',

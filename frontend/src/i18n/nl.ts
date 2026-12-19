@@ -1906,8 +1906,6 @@ export const messages: Messages = {
       'Er is niets verstaan. Probeer het opnieuw, dichter bij de microfoon.',
     noMicrophone:
       'De browser laat Boardcraft de microfoon niet gebruiken. Sta het voor deze pagina toe in de instellingen van de browser.',
-    recordingUnreadable:
-      'De opname kon niet worden gelezen. Probeer het opnieuw.',
     sendRightAway: 'Meteen versturen',
     privacyVoice:
       'Wat je zegt gaat als opname naar de aanbieder die het uitschrijft. De opname wordt nergens op deze server bewaard.',

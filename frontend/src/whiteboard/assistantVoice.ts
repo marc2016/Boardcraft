@@ -1,8 +1,9 @@
 /**
  * Spoken requests to the assistant (#329): the browser records, turns the
  * recording into a small WAV file and sends that, so that the server gets the
- * same format from every browser. Chrome and Firefox record WebM, Safari MP4;
- * not every speech provider reads both.
+ * same format from every browser. What browsers record by themselves differs
+ * (WebM in Chrome and Firefox, MP4 in Safari), and not every speech provider
+ * reads both.
  */
 
 /** The rate a recording is sent in: enough for speech, and 32 kB a second. */
@@ -18,7 +19,7 @@ export function canRecord(): boolean {
   return (
     typeof navigator !== 'undefined' &&
     typeof navigator.mediaDevices?.getUserMedia === 'function' &&
-    typeof MediaRecorder !== 'undefined' &&
+    typeof AudioWorkletNode !== 'undefined' &&
     typeof OfflineAudioContext !== 'undefined'
   )
 }
@@ -77,88 +78,127 @@ export function encodeWav(samples: Float32Array, rate: number): Blob {
 }
 
 /**
- * What the browser recorded as the WAV file that is sent: one channel at
- * `VOICE_RATE`, cut after `VOICE_SECONDS`. Null when the browser cannot read
- * its own recording, or it holds nothing.
+ * Sound as the WAV file that is sent: at `VOICE_RATE`, cut after
+ * `VOICE_SECONDS`. Null when there is nothing to send.
  */
-export async function toWav(recorded: Blob): Promise<Blob | null> {
-  if (recorded.size === 0) {
-    return null
-  }
-  let decoded: AudioBuffer
-  const context = new AudioContext()
-  try {
-    decoded = await context.decodeAudioData(await recorded.arrayBuffer())
-  } catch {
-    return null
-  } finally {
-    void context.close()
-  }
-  const seconds = Math.min(decoded.duration, VOICE_SECONDS)
-  const length = Math.floor(seconds * VOICE_RATE)
+export async function toWav(
+  samples: Float32Array,
+  rate: number,
+): Promise<Blob | null> {
+  const length = Math.min(
+    Math.floor((samples.length / rate) * VOICE_RATE),
+    VOICE_SECONDS * VOICE_RATE,
+  )
   if (length === 0) {
     return null
   }
-  // Rendering into one channel at the wanted rate mixes and resamples in one go.
+  // Rendering at the wanted rate resamples.
   const offline = new OfflineAudioContext(1, length, VOICE_RATE)
+  const buffer = offline.createBuffer(1, samples.length, rate)
+  buffer.getChannelData(0).set(samples)
   const source = offline.createBufferSource()
-  source.buffer = decoded
+  source.buffer = buffer
   source.connect(offline.destination)
   source.start()
   const rendered = await offline.startRendering()
   return encodeWav(rendered.getChannelData(0), VOICE_RATE)
 }
 
+/** Passes on what the microphone hears, block by block, and plays nothing. */
+const LISTENER = `registerProcessor('boardcraft-voice', class extends AudioWorkletProcessor {
+  process(inputs) {
+    const heard = inputs[0] && inputs[0][0]
+    if (heard) {
+      this.port.postMessage(heard.slice(0))
+    }
+    return true
+  }
+})`
+
 /** A recording that runs. */
 export interface Recording {
-  /** Ends it and gives what was recorded. */
-  stop(): Promise<Blob>
+  /** Ends it and gives what was recorded as a WAV file; null when that is nothing. */
+  stop(): Promise<Blob | null>
   /** Ends it and throws away what was recorded. */
   cancel(): void
 }
 
 /**
  * Starts recording from the microphone, which asks the person the first time.
- * The microphone is let go as soon as the recording ends.
+ * The sound is taken as it is, not in a format of the browser's choosing, so
+ * nothing has to be decoded afterwards. The microphone is let go as soon as
+ * the recording ends.
  * @throws when the person or the browser refuses the microphone
  */
 export async function startRecording(): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-  const chunks: Blob[] = []
-  let recorder: MediaRecorder
+  // Made first, while the tap still counts: browsers let sound run only after one.
+  const context = new AudioContext()
+  let stream: MediaStream
   try {
-    recorder = new MediaRecorder(stream)
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true })
   } catch (error) {
-    stream.getTracks().forEach((track) => track.stop())
+    void context.close()
     throw error
   }
-  recorder.addEventListener('dataavailable', (event) => {
-    if (event.data.size > 0) {
-      chunks.push(event.data)
-    }
-  })
-  const ended = new Promise<Blob>((resolve) => {
-    recorder.addEventListener('stop', () => {
+  let live = true
+  const release = () => {
+    if (live) {
+      live = false
       stream.getTracks().forEach((track) => track.stop())
-      resolve(new Blob(chunks, { type: recorder.mimeType }))
+      void context.close()
+    }
+  }
+  const chunks: Float32Array[] = []
+  let length = 0
+  try {
+    const module = URL.createObjectURL(
+      new Blob([LISTENER], { type: 'text/javascript' }),
+    )
+    try {
+      await context.audioWorklet.addModule(module)
+    } finally {
+      URL.revokeObjectURL(module)
+    }
+    // A browser that does not let the sound run leaves this waiting for good.
+    await Promise.race([
+      context.resume(),
+      new Promise((done) => window.setTimeout(done, 2000)),
+    ])
+    if (context.state !== 'running') {
+      throw new Error('The audio context does not run.')
+    }
+    const most = context.sampleRate * VOICE_SECONDS
+    const listener = new AudioWorkletNode(context, 'boardcraft-voice', {
+      // One channel, whatever the microphone has.
+      channelCount: 1,
+      channelCountMode: 'explicit',
     })
-  })
-  recorder.start()
-  const end = () => {
-    if (recorder.state !== 'inactive') {
-      recorder.stop()
-    } else {
-      stream.getTracks().forEach((track) => track.stop())
+    listener.port.onmessage = (event: MessageEvent<Float32Array>) => {
+      if (live && length < most) {
+        chunks.push(event.data)
+        length += event.data.length
+      }
     }
+    context.createMediaStreamSource(stream).connect(listener)
+    // Connected onwards so that every browser keeps it running; it gives out silence.
+    listener.connect(context.destination)
+  } catch (error) {
+    release()
+    throw error
   }
   return {
     stop() {
-      end()
-      return ended
+      const rate = context.sampleRate
+      release()
+      const samples = new Float32Array(length)
+      let at = 0
+      for (const chunk of chunks) {
+        samples.set(chunk, at)
+        at += chunk.length
+      }
+      return toWav(samples, rate)
     },
-    cancel() {
-      end()
-    },
+    cancel: release,
   }
 }
 
