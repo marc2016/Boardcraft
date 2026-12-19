@@ -11,6 +11,7 @@ import {
   boardFileAddress,
   ApiError,
   changeBoardBackground,
+  fetchAssistant,
   fetchBoard,
   fetchGuestBoard,
   renameBoard,
@@ -45,6 +46,7 @@ import {
 import { imageFiles, placeImages, viewCenter } from './images'
 import { IconButton, Island } from './Island'
 import { useBoardKeys } from './keys'
+import { AssistantPanel } from './AssistantPanel'
 import { ChatPanel } from './ChatPanel'
 import { CommentsPanel } from './CommentsPanel'
 import { PdfDialog } from './PdfDialog'
@@ -292,6 +294,20 @@ function Screen({
   useEffect(() => {
     store.setVideosEnabled(videosEnabled)
   }, [store, videosEnabled])
+
+  // Whether the board has an AI assistant; asked again when the settings close, where a key is stored.
+  const settingsOpen = dialog?.kind === 'settings'
+  useEffect(() => {
+    if (guest || settingsOpen) {
+      return
+    }
+    const controller = new AbortController()
+    fetchAssistant(boardId, controller.signal)
+      .then((assistant) => store.setAssistant(assistant))
+      // A server before the assistant, or one that cannot be reached now: no button.
+      .catch(() => undefined)
+    return () => controller.abort()
+  }, [store, boardId, guest, settingsOpen])
   const edge: Edge = cramped ? 'bottom' : chosenEdge
   // Where there is little room, the toolbar lies at the middle of the bottom.
   const spot = cramped ? null : chosenSpot
@@ -655,6 +671,12 @@ function Screen({
       />
       <CommentsPanel className={cn('right-3', ROWS[panelRow])} />
       <ChatPanel className={cn('right-3', ROWS[panelRow])} />
+      {!guest && (
+        <AssistantPanel
+          className={cn('right-3', ROWS[panelRow])}
+          onSettings={(opener) => setDialog({ kind: 'settings', opener })}
+        />
+      )}
       <Toolbar
         edge={edge}
         spot={spot}

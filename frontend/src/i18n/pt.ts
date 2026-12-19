@@ -222,6 +222,37 @@ export const messages: Messages = {
       guest_links_off:
         'Os links de convidado estão desligados nesta instância.',
       guest_not_joined: 'Entra primeiro no quadro com um nome.',
+      no_encryption_key:
+        'Este servidor ainda não consegue guardar chaves de API. O administrador tem de definir primeiro BOARDCRAFT_ENCRYPTION_KEY.',
+      invalid_provider: 'Escolhe um fornecedor.',
+      invalid_key: 'Introduz a chave de API.',
+      invalid_address:
+        'Introduz o endereço da API da OpenAI do servidor, por exemplo http://ollama:11434/v1.',
+      invalid_model: 'Escolhe um modelo.',
+      invalid_limit: 'Um limite é um número de 0 a 100 000.',
+      board_keys_off:
+        'Neste servidor os quadros não podem guardar chaves próprias.',
+      key_refused:
+        'O fornecedor recusa a chave de API. Verifica a chave nas definições.',
+      model_refused:
+        'O fornecedor não oferece o modelo escolhido para esta chave. Escolhe outro modelo nas definições.',
+      provider_busy:
+        'O fornecedor de IA está sobrecarregado ou inacessível. Tenta de novo daqui a pouco.',
+      limit_reached: 'Já gastaste os teus pedidos ao assistente por hoje.',
+      board_limit_reached:
+        'Este quadro já gastou os seus pedidos ao assistente por hoje.',
+      too_long:
+        'O quadro e a conversa são demasiado longos para o modelo. Começa uma nova conversa ou seleciona menos elementos.',
+      declined: 'O modelo recusou este pedido.',
+      timeout:
+        'O pedido demorou demasiado e foi parado. O que estava feito até aí fica.',
+      failed: 'O assistente não conseguiu concluir o pedido. Tenta de novo.',
+      no_key:
+        'Não está guardada nenhuma chave de API para o assistente deste quadro.',
+      assistant_busy: 'Ainda há um pedido teu a decorrer neste quadro.',
+      invalid_confirmation: 'Esta confirmação já não é válida. Pede de novo.',
+      delete_refused: 'Não foi possível eliminar os elementos.',
+      invalid_text: 'Um pedido tem de 1 a 4000 caracteres.',
     },
   },
   roles: {
@@ -1810,6 +1841,153 @@ export const messages: Messages = {
     hint: 'Segues a vista dela até te moveres.',
     back: 'Voltar',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'Assistente de IA',
+    close: 'Fechar o assistente',
+    title: 'Assistente de IA',
+    clear: 'Nova conversa',
+    name: 'Assistente',
+    you: 'Tu',
+    log: 'Conversa com o assistente',
+    write: 'Descreve o que queres',
+    placeholder: 'Descreve o que queres no quadro…',
+    send: 'Enviar',
+    stop: 'Parar',
+    working: 'A trabalhar…',
+    stopped: 'Parado.',
+    intro:
+      'Descreve o que queres no quadro, por exemplo «Prepara uma retro com três colunas» ou «Ordena as notas adesivas selecionadas por tema».',
+    introReadOnly:
+      'Pergunta algo sobre este quadro, por exemplo «Resume as notas adesivas». Aqui só podes ler, por isso o assistente não altera nada.',
+    undoHint: 'Anular desfaz um pedido inteiro.',
+    setUp:
+      'O assistente precisa de uma chave de API. Guarda uma para este quadro nas definições dele.',
+    setUpAction: 'Abrir as definições do quadro',
+    gone: 'O assistente já não está disponível neste quadro.',
+    privacy: (provider) =>
+      `Os teus pedidos e o conteúdo deste quadro são enviados para ${provider}, que lhes responde.`,
+    privacyOwn: (address) =>
+      `Os teus pedidos e o conteúdo deste quadro são enviados para o servidor de IA em ${address}.`,
+    privacyOk: 'Entendido',
+    steps: {
+      read: 'Quadro consultado',
+      search: 'Pesquisa no quadro',
+      created: (count) =>
+        plural('pt', count, {
+          one: '# elemento criado',
+          other: '# elementos criados',
+        }),
+      changed: (count) =>
+        plural('pt', count, {
+          one: '# elemento alterado',
+          other: '# elementos alterados',
+        }),
+      deleted: (count) =>
+        plural('pt', count, {
+          one: '# elemento eliminado',
+          other: '# elementos eliminados',
+        }),
+      grouped: (count) =>
+        plural('pt', count, {
+          one: '# elemento agrupado',
+          other: '# elementos agrupados',
+        }),
+      ungrouped: 'Elementos desagrupados',
+      arranged: (count) =>
+        plural('pt', count, {
+          one: '# elemento disposto',
+          other: '# elementos dispostos',
+        }),
+      other: 'Trabalho no quadro',
+      failed: 'Um passo não funcionou',
+    },
+    confirm: (count) =>
+      plural('pt', count, {
+        one: 'O assistente quer eliminar # elemento. Eliminar?',
+        other: 'O assistente quer eliminar # elementos. Eliminar?',
+      }),
+    confirmDelete: 'Eliminar',
+    confirmKeep: 'Manter',
+    deleted: (count) =>
+      plural('pt', count, {
+        one: 'Foi eliminado # elemento.',
+        other: 'Foram eliminados # elementos.',
+      }),
+    kept: 'Nada foi eliminado.',
+    key: {
+      provider: 'Fornecedor',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Servidor próprio (compatível com OpenAI)',
+      },
+      address: 'Endereço do servidor',
+      addressHint:
+        'Onde o servidor oferece a API da OpenAI, por exemplo Ollama. O conteúdo dos quadros fica assim nos teus próprios sistemas.',
+      key: 'Chave de API',
+      keyHint:
+        'É guardada cifrada e nunca mais é mostrada. Os pedidos são faturados a esta chave.',
+      keyOptional: 'Só se o teu servidor pedir uma.',
+      model: 'Modelo de IA',
+      noModels:
+        'O servidor não indica nenhum modelo. Escreve o nome do modelo.',
+      check: 'Verificar a chave',
+      store: 'Guardar a chave',
+      replace: 'Substituir a chave',
+      remove: 'Remover a chave',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `Está guardada uma chave para ${provider}.`
+          : `Está guardada uma chave para ${provider}. Termina em ${lastFour}.`,
+      noEncryption:
+        'Este servidor ainda não consegue guardar chaves de API. O administrador tem de definir primeiro BOARDCRAFT_ENCRYPTION_KEY.',
+    },
+    settings: {
+      title: 'Assistente de IA',
+      explained:
+        'Quem está neste quadro descreve o que quer, e o assistente lê e altera o quadro por essa pessoa. Nunca tem mais permissões do que quem pede.',
+      enabled: 'Assistente neste quadro',
+      on: 'O assistente está ligado neste quadro.',
+      off: 'O assistente está desligado neste quadro.',
+      usesServerKey:
+        'Este quadro usa a chave de API do servidor. Com uma chave própria, o quadro tem os seus próprios limites.',
+      noKey:
+        'Ainda não está guardada nenhuma chave de API, por isso o assistente não pode ser usado.',
+      ownKey: 'Este quadro usa uma chave de API própria.',
+      boardKeysOff:
+        'O administrador deste servidor não deixa os quadros guardarem chaves próprias.',
+      personLimit: 'Pedidos por pessoa e por dia',
+      boardLimit: 'Pedidos neste quadro por dia',
+      limitHint:
+        'Os dois limites protegem os custos da tua chave. Com 0 ninguém pode pedir.',
+      usedToday: (count) =>
+        plural('pt', count, {
+          one: '# pedido hoje neste quadro.',
+          other: '# pedidos hoje neste quadro.',
+        }),
+    },
+    admin: {
+      title: 'Assistente de IA nos quadros',
+      description:
+        'Um painel em cada quadro onde as pessoas descrevem o que querem. Precisa de uma chave de API de um fornecedor de IA: uma para todo o servidor ou uma por quadro.',
+      enabled: 'Oferecer o assistente',
+      enabledHint: 'Desligado, nenhum quadro mostra o assistente.',
+      boardKeys: 'Os quadros podem guardar a sua própria chave',
+      boardKeysHint:
+        'Os proprietários guardam uma chave nas definições do quadro e pagam eles os pedidos.',
+      forAllBoards: 'Usar a chave do servidor em todos os quadros',
+      forAllBoardsHint:
+        'Os quadros sem chave própria usam a chave abaixo. Desligado, só os quadros com chave própria têm o assistente.',
+      serverKey: 'Chave do servidor',
+      dailyLimit: 'Pedidos por pessoa e por dia',
+      dailyLimitHint: 'Com a chave do servidor, contados em todos os quadros.',
+      month: (requests, input, output) =>
+        `Este mês com a chave do servidor: ${requests} pedidos, ${input} tokens lidos, ${output} tokens escritos.`,
+    },
   },
   chat: {
     button: 'Chat',

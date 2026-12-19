@@ -132,6 +132,55 @@ export async function mockAdministration(
     }
     return route.fulfill({ json: settings })
   })
+  // The AI assistant on boards (#143): the key is kept as its last four characters, as the server shows it.
+  let assistant = {
+    enabled: true,
+    boardKeys: true,
+    forAllBoards: true,
+    dailyLimit: 50,
+    encryption: true,
+    key: null as object | null,
+    month: { requests: 1234, inputTokens: 5600000, outputTokens: 78000 },
+  }
+  const models = {
+    models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'],
+    suggested: 'claude-opus-5-5',
+  }
+  await page.route(/\/api\/admin\/assistant(\/.*)?$/, (route) => {
+    const request = route.request()
+    const part = new URL(request.url()).pathname.split('/').slice(4).join('/')
+    const body = (request.postDataJSON() ?? {}) as Record<string, string>
+    if (part === 'key/check' || part === 'models') {
+      return body.key === 'wrong'
+        ? route.fulfill({
+            status: 400,
+            json: { code: 'key_refused', message: 'The key is refused.' },
+          })
+        : route.fulfill({ json: models })
+    }
+    if (part === 'key' && request.method() === 'PUT') {
+      changes.push(`PUT assistant key ${body.provider} ${body.model}`)
+      assistant = {
+        ...assistant,
+        key: {
+          provider: body.provider,
+          address: body.address ?? null,
+          model: body.model,
+          lastFour: body.key.slice(-4),
+        },
+      }
+    } else if (part === 'key') {
+      changes.push('DELETE assistant key')
+      assistant = { ...assistant, key: null }
+    } else if (part === 'model') {
+      changes.push(`PUT assistant model ${body.model}`)
+      assistant = { ...assistant, key: { ...assistant.key, model: body.model } }
+    } else if (request.method() === 'PUT') {
+      changes.push(`PUT assistant ${request.postData()}`)
+      assistant = { ...assistant, ...body }
+    }
+    return route.fulfill({ json: assistant })
+  })
   await page.route(/\/api\/admin\/accounts(\/[^?]*)?(\?.*)?$/, (route) => {
     const request = route.request()
     const method = request.method()

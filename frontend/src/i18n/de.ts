@@ -225,6 +225,40 @@ export const messages: Messages = {
       invalid_guest_name: 'Gib einen Namen mit 1 bis 40 Zeichen ein.',
       guest_links_off: 'Gast-Links sind auf dieser Instanz ausgeschaltet.',
       guest_not_joined: 'Tritt dem Board zuerst mit einem Namen bei.',
+      no_encryption_key:
+        'Dieser Server kann noch keine API-Schlüssel speichern. Sein Administrator muss zuerst BOARDCRAFT_ENCRYPTION_KEY setzen.',
+      invalid_provider: 'Wähle einen Anbieter.',
+      invalid_key: 'Gib den API-Schlüssel ein.',
+      invalid_address:
+        'Gib die Adresse der OpenAI-API des Servers ein, zum Beispiel http://ollama:11434/v1.',
+      invalid_model: 'Wähle ein Modell.',
+      invalid_limit: 'Ein Limit ist eine Zahl von 0 bis 100.000.',
+      board_keys_off:
+        'Auf diesem Server können Boards keine eigenen Schlüssel speichern.',
+      key_refused:
+        'Der Anbieter lehnt den API-Schlüssel ab. Prüfe den Schlüssel in den Einstellungen.',
+      model_refused:
+        'Der Anbieter bietet das gewählte Modell für diesen Schlüssel nicht an. Wähle in den Einstellungen ein anderes Modell.',
+      provider_busy:
+        'Der KI-Anbieter ist ausgelastet oder nicht erreichbar. Versuch es gleich noch einmal.',
+      limit_reached:
+        'Du hast deine Anfragen an den Assistenten für heute aufgebraucht.',
+      board_limit_reached:
+        'Dieses Board hat seine Anfragen an den Assistenten für heute aufgebraucht.',
+      too_long:
+        'Das Board und das Gespräch sind zu lang für das Modell. Beginne ein neues Gespräch oder wähle weniger Elemente aus.',
+      declined: 'Das Modell hat diese Anfrage abgelehnt.',
+      timeout:
+        'Die Anfrage hat zu lange gedauert und wurde gestoppt. Was bis dahin erledigt war, bleibt.',
+      failed:
+        'Der Assistent konnte die Anfrage nicht abschließen. Versuch es noch einmal.',
+      no_key:
+        'Für den Assistenten dieses Boards ist kein API-Schlüssel hinterlegt.',
+      assistant_busy: 'Eine Anfrage von dir läuft noch auf diesem Board.',
+      invalid_confirmation:
+        'Diese Bestätigung gilt nicht mehr. Frag noch einmal.',
+      delete_refused: 'Die Elemente konnten nicht gelöscht werden.',
+      invalid_text: 'Eine Anfrage hat 1 bis 4000 Zeichen.',
     },
   },
   roles: {
@@ -1825,6 +1859,154 @@ export const messages: Messages = {
     hint: 'Du folgst der Ansicht, bis du dich selbst bewegst.',
     back: 'Zurück',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'KI-Assistent',
+    close: 'Assistent schließen',
+    title: 'KI-Assistent',
+    clear: 'Neues Gespräch',
+    name: 'Assistent',
+    you: 'Du',
+    log: 'Gespräch mit dem Assistenten',
+    write: 'Beschreibe, was du möchtest',
+    placeholder: 'Beschreibe, was du auf dem Board möchtest…',
+    send: 'Senden',
+    stop: 'Stopp',
+    working: 'Arbeitet…',
+    stopped: 'Gestoppt.',
+    intro:
+      'Beschreibe, was du auf dem Board möchtest, zum Beispiel „Lege eine Retro mit drei Spalten an“ oder „Sortiere die ausgewählten Haftnotizen nach Thema“.',
+    introReadOnly:
+      'Frag etwas zu diesem Board, zum Beispiel „Fasse die Haftnotizen zusammen“. Du darfst hier nur lesen, deshalb ändert der Assistent nichts.',
+    undoHint: 'Rückgängig nimmt eine ganze Anfrage zurück.',
+    setUp:
+      'Der Assistent braucht einen API-Schlüssel. Hinterlege einen für dieses Board in den Einstellungen.',
+    setUpAction: 'Board-Einstellungen öffnen',
+    gone: 'Der Assistent ist auf diesem Board nicht mehr verfügbar.',
+    privacy: (provider) =>
+      `Deine Anfragen und der Inhalt dieses Boards werden an ${provider} gesendet und dort beantwortet.`,
+    privacyOwn: (address) =>
+      `Deine Anfragen und der Inhalt dieses Boards werden an den KI-Server unter ${address} gesendet.`,
+    privacyOk: 'Verstanden',
+    steps: {
+      read: 'Board angesehen',
+      search: 'Board durchsucht',
+      created: (count) =>
+        plural('de', count, {
+          one: '# Element erstellt',
+          other: '# Elemente erstellt',
+        }),
+      changed: (count) =>
+        plural('de', count, {
+          one: '# Element geändert',
+          other: '# Elemente geändert',
+        }),
+      deleted: (count) =>
+        plural('de', count, {
+          one: '# Element gelöscht',
+          other: '# Elemente gelöscht',
+        }),
+      grouped: (count) =>
+        plural('de', count, {
+          one: '# Element gruppiert',
+          other: '# Elemente gruppiert',
+        }),
+      ungrouped: 'Gruppierung aufgehoben',
+      arranged: (count) =>
+        plural('de', count, {
+          one: '# Element angeordnet',
+          other: '# Elemente angeordnet',
+        }),
+      other: 'Am Board gearbeitet',
+      failed: 'Ein Schritt hat nicht geklappt',
+    },
+    confirm: (count) =>
+      plural('de', count, {
+        one: 'Der Assistent möchte # Element löschen. Löschen?',
+        other: 'Der Assistent möchte # Elemente löschen. Löschen?',
+      }),
+    confirmDelete: 'Löschen',
+    confirmKeep: 'Behalten',
+    deleted: (count) =>
+      plural('de', count, {
+        one: '# Element wurde gelöscht.',
+        other: '# Elemente wurden gelöscht.',
+      }),
+    kept: 'Nichts wurde gelöscht.',
+    key: {
+      provider: 'Anbieter',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Eigener Server (OpenAI-kompatibel)',
+      },
+      address: 'Adresse des Servers',
+      addressHint:
+        'Wo der Server die OpenAI-API anbietet, zum Beispiel Ollama. Der Inhalt der Boards bleibt dann auf deinen eigenen Systemen.',
+      key: 'API-Schlüssel',
+      keyHint:
+        'Wird verschlüsselt gespeichert und nie wieder angezeigt. Anfragen werden über diesen Schlüssel abgerechnet.',
+      keyOptional: 'Nur, wenn dein Server einen verlangt.',
+      model: 'Modell',
+      noModels:
+        'Der Server nennt keine Modelle. Gib den Namen des Modells ein.',
+      check: 'Schlüssel prüfen',
+      store: 'Schlüssel speichern',
+      replace: 'Schlüssel ersetzen',
+      remove: 'Schlüssel entfernen',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `Ein Schlüssel für ${provider} ist hinterlegt.`
+          : `Ein Schlüssel für ${provider} ist hinterlegt. Er endet auf ${lastFour}.`,
+      noEncryption:
+        'Dieser Server kann noch keine API-Schlüssel speichern. Sein Administrator muss zuerst BOARDCRAFT_ENCRYPTION_KEY setzen.',
+    },
+    settings: {
+      title: 'KI-Assistent',
+      explained:
+        'Wer auf diesem Board ist, beschreibt, was er möchte, und der Assistent liest und ändert das Board dafür. Er bekommt nie mehr Rechte als die Person, die fragt.',
+      enabled: 'Assistent auf diesem Board',
+      on: 'Der Assistent ist für dieses Board eingeschaltet.',
+      off: 'Der Assistent ist für dieses Board ausgeschaltet.',
+      usesServerKey:
+        'Dieses Board nutzt den API-Schlüssel des Servers. Mit einem eigenen Schlüssel bekommt das Board eigene Limits.',
+      noKey:
+        'Noch ist kein API-Schlüssel hinterlegt, deshalb kann der Assistent nicht genutzt werden.',
+      ownKey: 'Dieses Board nutzt einen eigenen API-Schlüssel.',
+      boardKeysOff:
+        'Der Administrator dieses Servers lässt Boards keine eigenen Schlüssel speichern.',
+      personLimit: 'Anfragen pro Person und Tag',
+      boardLimit: 'Anfragen auf diesem Board pro Tag',
+      limitHint:
+        'Beide Limits schützen die Kosten deines Schlüssels. Mit 0 kann niemand fragen.',
+      usedToday: (count) =>
+        plural('de', count, {
+          one: '# Anfrage heute auf diesem Board.',
+          other: '# Anfragen heute auf diesem Board.',
+        }),
+    },
+    admin: {
+      title: 'KI-Assistent auf Boards',
+      description:
+        'Ein Panel auf jedem Board, in dem Leute beschreiben, was sie möchten. Es braucht einen API-Schlüssel eines KI-Anbieters: einen für den ganzen Server oder einen pro Board.',
+      enabled: 'Assistent anbieten',
+      enabledHint: 'Ausgeschaltet zeigt kein Board den Assistenten.',
+      boardKeys: 'Boards dürfen einen eigenen Schlüssel speichern',
+      boardKeysHint:
+        'Eigentümer hinterlegen einen Schlüssel in den Board-Einstellungen und zahlen dessen Anfragen selbst.',
+      forAllBoards: 'Schlüssel des Servers auf allen Boards nutzen',
+      forAllBoardsHint:
+        'Boards ohne eigenen Schlüssel nutzen den Schlüssel unten. Ausgeschaltet haben nur Boards mit eigenem Schlüssel den Assistenten.',
+      serverKey: 'Schlüssel des Servers',
+      dailyLimit: 'Anfragen pro Person und Tag',
+      dailyLimitHint:
+        'Mit dem Schlüssel des Servers, über alle Boards gezählt.',
+      month: (requests, input, output) =>
+        `Diesen Monat mit dem Schlüssel des Servers: ${requests} Anfragen, ${input} Tokens gelesen, ${output} Tokens geschrieben.`,
+    },
   },
   chat: {
     button: 'Chat',

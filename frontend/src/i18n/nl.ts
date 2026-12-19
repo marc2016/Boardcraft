@@ -223,6 +223,39 @@ export const messages: Messages = {
       invalid_guest_name: 'Geef een naam van 1 tot 40 tekens.',
       guest_links_off: 'Gastlinks staan uit op deze instantie.',
       guest_not_joined: 'Doe eerst met een naam mee aan het bord.',
+      no_encryption_key:
+        'Deze server kan nog geen API-sleutels opslaan. De beheerder moet eerst BOARDCRAFT_ENCRYPTION_KEY instellen.',
+      invalid_provider: 'Kies een aanbieder.',
+      invalid_key: 'Vul de API-sleutel in.',
+      invalid_address:
+        'Vul het adres van de OpenAI-API van de server in, bijvoorbeeld http://ollama:11434/v1.',
+      invalid_model: 'Kies een model.',
+      invalid_limit: 'Een limiet is een getal van 0 tot 100.000.',
+      board_keys_off:
+        'Op deze server kunnen borden geen eigen sleutels opslaan.',
+      key_refused:
+        'De aanbieder weigert de API-sleutel. Controleer de sleutel in de instellingen.',
+      model_refused:
+        'De aanbieder biedt het gekozen model niet aan voor deze sleutel. Kies een ander model in de instellingen.',
+      provider_busy:
+        'De AI-aanbieder is druk of niet bereikbaar. Probeer het zo nog eens.',
+      limit_reached:
+        'Je hebt je vragen aan de assistent voor vandaag opgebruikt.',
+      board_limit_reached:
+        'Dit bord heeft zijn vragen aan de assistent voor vandaag opgebruikt.',
+      too_long:
+        'Het bord en het gesprek zijn te lang voor het model. Begin een nieuw gesprek of selecteer minder elementen.',
+      declined: 'Het model heeft deze vraag geweigerd.',
+      timeout:
+        'De vraag duurde te lang en is gestopt. Wat tot dan toe gedaan was, blijft.',
+      failed: 'De assistent kon de vraag niet afmaken. Probeer het opnieuw.',
+      no_key:
+        'Er is geen API-sleutel opgeslagen voor de assistent van dit bord.',
+      assistant_busy: 'Er loopt nog een vraag van jou op dit bord.',
+      invalid_confirmation:
+        'Deze bevestiging is niet meer geldig. Vraag het opnieuw.',
+      delete_refused: 'De elementen konden niet worden verwijderd.',
+      invalid_text: 'Een vraag heeft 1 tot 4000 tekens.',
     },
   },
   roles: {
@@ -1821,6 +1854,152 @@ export const messages: Messages = {
     hint: 'Je volgt die weergave tot je zelf beweegt.',
     back: 'Terug',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'AI-assistent',
+    close: 'Assistent sluiten',
+    title: 'AI-assistent',
+    clear: 'Nieuw gesprek',
+    name: 'Assistent',
+    you: 'Jij',
+    log: 'Gesprek met de assistent',
+    write: 'Beschrijf wat je wilt',
+    placeholder: 'Beschrijf wat je op het bord wilt…',
+    send: 'Versturen',
+    stop: 'Stoppen',
+    working: 'Bezig…',
+    stopped: 'Gestopt.',
+    intro:
+      'Beschrijf wat je op het bord wilt, bijvoorbeeld ‘Maak een retro met drie kolommen’ of ‘Sorteer de geselecteerde plakbriefjes op onderwerp’.',
+    introReadOnly:
+      'Vraag iets over dit bord, bijvoorbeeld ‘Vat de plakbriefjes samen’. Je kunt hier alleen lezen, dus de assistent verandert niets.',
+    undoHint: 'Ongedaan maken draait een hele vraag terug.',
+    setUp:
+      'De assistent heeft een API-sleutel nodig. Sla er een op voor dit bord in de instellingen.',
+    setUpAction: 'Bordinstellingen openen',
+    gone: 'De assistent is op dit bord niet meer beschikbaar.',
+    privacy: (provider) =>
+      `Je vragen en de inhoud van dit bord worden naar ${provider} gestuurd en daar beantwoord.`,
+    privacyOwn: (address) =>
+      `Je vragen en de inhoud van dit bord worden naar de AI-server op ${address} gestuurd.`,
+    privacyOk: 'Begrepen',
+    steps: {
+      read: 'Bord bekeken',
+      search: 'Bord doorzocht',
+      created: (count) =>
+        plural('nl', count, {
+          one: '# element gemaakt',
+          other: '# elementen gemaakt',
+        }),
+      changed: (count) =>
+        plural('nl', count, {
+          one: '# element gewijzigd',
+          other: '# elementen gewijzigd',
+        }),
+      deleted: (count) =>
+        plural('nl', count, {
+          one: '# element verwijderd',
+          other: '# elementen verwijderd',
+        }),
+      grouped: (count) =>
+        plural('nl', count, {
+          one: '# element gegroepeerd',
+          other: '# elementen gegroepeerd',
+        }),
+      ungrouped: 'Groepering opgeheven',
+      arranged: (count) =>
+        plural('nl', count, {
+          one: '# element geordend',
+          other: '# elementen geordend',
+        }),
+      other: 'Aan het bord gewerkt',
+      failed: 'Een stap is niet gelukt',
+    },
+    confirm: (count) =>
+      plural('nl', count, {
+        one: 'De assistent wil # element verwijderen. Verwijderen?',
+        other: 'De assistent wil # elementen verwijderen. Verwijderen?',
+      }),
+    confirmDelete: 'Verwijderen',
+    confirmKeep: 'Houden',
+    deleted: (count) =>
+      plural('nl', count, {
+        one: '# element is verwijderd.',
+        other: '# elementen zijn verwijderd.',
+      }),
+    kept: 'Er is niets verwijderd.',
+    key: {
+      provider: 'Aanbieder',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Eigen server (OpenAI-compatibel)',
+      },
+      address: 'Adres van de server',
+      addressHint:
+        'Waar de server de OpenAI-API aanbiedt, bijvoorbeeld Ollama. De inhoud van borden blijft dan op je eigen systemen.',
+      key: 'API-sleutel',
+      keyHint:
+        'Wordt versleuteld opgeslagen en nooit meer getoond. Vragen worden op deze sleutel afgerekend.',
+      keyOptional: 'Alleen als je server erom vraagt.',
+      model: 'Model',
+      noModels: 'De server noemt geen modellen. Typ de naam van het model.',
+      check: 'Sleutel controleren',
+      store: 'Sleutel opslaan',
+      replace: 'Sleutel vervangen',
+      remove: 'Sleutel verwijderen',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `Er is een sleutel voor ${provider} opgeslagen.`
+          : `Er is een sleutel voor ${provider} opgeslagen. Hij eindigt op ${lastFour}.`,
+      noEncryption:
+        'Deze server kan nog geen API-sleutels opslaan. De beheerder moet eerst BOARDCRAFT_ENCRYPTION_KEY instellen.',
+    },
+    settings: {
+      title: 'AI-assistent',
+      explained:
+        'Wie op dit bord is, beschrijft wat die wil, en de assistent leest en verandert het bord daarvoor. Hij krijgt nooit meer rechten dan degene die vraagt.',
+      enabled: 'Assistent op dit bord',
+      on: 'De assistent staat aan voor dit bord.',
+      off: 'De assistent staat uit voor dit bord.',
+      usesServerKey:
+        'Dit bord gebruikt de API-sleutel van de server. Met een eigen sleutel krijgt het bord eigen limieten.',
+      noKey:
+        'Er is nog geen API-sleutel opgeslagen, dus de assistent kan niet worden gebruikt.',
+      ownKey: 'Dit bord gebruikt een eigen API-sleutel.',
+      boardKeysOff:
+        'De beheerder van deze server laat borden geen eigen sleutels opslaan.',
+      personLimit: 'Vragen per persoon per dag',
+      boardLimit: 'Vragen op dit bord per dag',
+      limitHint:
+        'Beide limieten beschermen de kosten van je sleutel. Met 0 kan niemand iets vragen.',
+      usedToday: (count) =>
+        plural('nl', count, {
+          one: '# vraag vandaag op dit bord.',
+          other: '# vragen vandaag op dit bord.',
+        }),
+    },
+    admin: {
+      title: 'AI-assistent op borden',
+      description:
+        'Een paneel op elk bord waarin mensen beschrijven wat ze willen. Het heeft een API-sleutel van een AI-aanbieder nodig: één voor de hele server of één per bord.',
+      enabled: 'Assistent aanbieden',
+      enabledHint: 'Uitgeschakeld toont geen enkel bord de assistent.',
+      boardKeys: 'Borden mogen een eigen sleutel opslaan',
+      boardKeysHint:
+        'Eigenaren slaan een sleutel op in de bordinstellingen en betalen de vragen ervan zelf.',
+      forAllBoards: 'Sleutel van de server op alle borden gebruiken',
+      forAllBoardsHint:
+        'Borden zonder eigen sleutel gebruiken de sleutel hieronder. Uitgeschakeld hebben alleen borden met een eigen sleutel de assistent.',
+      serverKey: 'Sleutel van de server',
+      dailyLimit: 'Vragen per persoon per dag',
+      dailyLimitHint: 'Met de sleutel van de server, geteld over alle borden.',
+      month: (requests, input, output) =>
+        `Deze maand met de sleutel van de server: ${requests} vragen, ${input} tokens gelezen, ${output} tokens geschreven.`,
+    },
   },
   chat: {
     button: 'Chat',

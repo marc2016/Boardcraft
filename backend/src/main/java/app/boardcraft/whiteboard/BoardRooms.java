@@ -1824,6 +1824,17 @@ public class BoardRooms {
      * @throws Refused when the change is not allowed; nothing is stored then
      */
     public List<Element> apply(UUID boardId, UUID accountId, List<Incoming> puts, List<UUID> deletes) {
+        return apply(boardId, accountId, puts, deletes, null);
+    }
+
+    /**
+     * As {@link #apply(UUID, UUID, List, List)}, for a request of the assistant
+     * on the board: the browsers are told the request with the change, as
+     * {@code assistant:<request>}, so that the one that asked can take all of
+     * it back in one step.
+     */
+    public List<Element> apply(UUID boardId, UUID accountId, List<Incoming> puts, List<UUID> deletes, String request) {
+        String by = request != null ? ASSISTANT + ":" + request : ASSISTANT;
         if (puts.size() + deletes.size() > MAX_BATCH) {
             throw new Refused("invalid_message");
         }
@@ -1837,10 +1848,10 @@ public class BoardRooms {
                 try {
                     List<Element> changed = new ArrayList<>();
                     if (!puts.isEmpty()) {
-                        changed.addAll(store(room, accountId, ASSISTANT, null, null, puts));
+                        changed.addAll(store(room, accountId, by, null, null, puts));
                     }
                     if (!deletes.isEmpty()) {
-                        changed.addAll(remove(room, accountId, ASSISTANT, null, null, deletes));
+                        changed.addAll(remove(room, accountId, by, null, null, deletes));
                     }
                     return changed;
                 }

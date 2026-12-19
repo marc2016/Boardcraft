@@ -151,6 +151,15 @@ page; scripts and other clients use a personal access token with a scope and an
 expiry. Edits appear live for everybody and in the board's history; locked elements
 stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 
+Every board also has an **assistant panel**: describe what you want, such as "make a
+retro with three columns" or "sort the selected notes by topic", and the assistant
+reads and changes the board for you, with your rights. Its steps show as they happen,
+one undo takes a whole request back, and deleting more than 20 elements waits for
+your yes. It works with an API key of Anthropic (Claude), Google Gemini, OpenAI,
+Mistral or OpenRouter, or with a server of your own such as Ollama: one key for the
+whole server, or one per board. See
+[The assistant on a board](#the-assistant-on-a-board).
+
 ### Your boards
 
 - **Overview** as tiles with a picture of each board, _Recent_, _Shared with me_ and
@@ -307,7 +316,8 @@ videos of the app at work are on the [website](https://marc2016.github.io/Boardc
 | The first plan | Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard | Done |
 | Release 0.1.0 | The first release, with a changelog, release notes on GitHub, published images and the MIT License | Done |
 | Release 0.2.0 | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages throughout, MCP server for assistants, richer administration, backup and restore, guests through a link, own video uploads and a chat on every board | Done |
-| More for assistants | An assistant panel on the board ([#143](https://github.com/marc2016/Boardcraft/issues/143)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
+| An assistant on every board | A panel in which people describe what they want, with Claude, Gemini, OpenAI-compatible providers or an own server, and a key per board or for the server | Done |
+| More for assistants | Voice input for the panel ([#329](https://github.com/marc2016/Boardcraft/issues/329)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
 | Later | Several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
 
 Every feature starts as a written proposal with requirements, a design and a task
@@ -630,6 +640,7 @@ All settings live in `.env`; `compose.yaml` itself does not have to be changed:
 | `BOARDCRAFT_VERSION` | Image tag of both images             | `latest` |
 | `BOARDCRAFT_PORT`    | Port on the machine                  | `8080`   |
 | `BOARDCRAFT_BASE_URL` | Address under which browsers reach Boardcraft, e.g. `https://boards.example.com` | `http://localhost:<port>` |
+| `BOARDCRAFT_ENCRYPTION_KEY` | Key under which API keys of the [assistant on a board](#the-assistant-on-a-board) are stored: 32 random bytes in base64 | made by `install.sh` |
 
 The optional settings for single sign-on and email are described under
 [Accounts and sign-in](#accounts-and-sign-in).
@@ -912,6 +923,40 @@ addresses only). An administrator switches assistants off for the whole instance
 under _Administration → Assistants (MCP)_. A reverse proxy in front of the frontend
 container must pass `/mcp`, `/oauth/` and `/.well-known/oauth-*` on like `/api`.
 
+### The assistant on a board
+
+The panel behind the sparkle button on a board sends what a person writes, together
+with the content of that board, to an AI provider and carries out what the model
+asks for with the same tools as the MCP server. It needs an API key:
+
+- **For the whole server:** an administrator stores a key under _Administration →
+  Features → AI assistant on boards_, with the provider and the model. Boards without
+  a key of their own use it while _Use the server's key on all boards_ is on. Each
+  person has 50 requests a day with it, which the administrator changes there. Only
+  an administrator can enter the address of an own server that speaks the OpenAI API,
+  such as `http://ollama:11434/v1`; then no board content leaves your systems.
+- **For one board:** its owner stores a key in the board settings and pays for its
+  requests. The board then has its own limits: 200 requests per person and 1,000 on
+  the board per day by default. An administrator can switch keys of boards off.
+
+Providers: Anthropic (Claude), Google Gemini, OpenAI, Mistral and OpenRouter. The
+models offered are the ones the provider lists for the key; the key is proven there
+before it is stored. Keys are stored encrypted with `BOARDCRAFT_ENCRYPTION_KEY` (32
+random bytes in base64, `head -c 32 /dev/urandom | base64`), which `install.sh`
+creates and `update.sh` offers to create; without it no key can be stored. Keep it
+with your backups: keys stored under a lost one have to be entered again. A key is
+never shown again, only its last four characters, and it is not part of board files,
+copies or templates.
+
+Who may do what: editors and owners let the assistant change the board, viewers only
+ask about it, and guests through a link do not have it. The assistant never has more
+rights than the person asking, locked elements stay as they are, and one request ends
+after 20 steps or 5 minutes. The first time on a board the panel says where the
+content goes. The conversation lives in the browser tab only; the server stores how
+many requests and tokens were used, not what was said. A reverse proxy in front of
+Boardcraft must not buffer `POST /api/boards/*/assistant`, which answers as a stream
+(`text/event-stream`); the nginx of the frontend image already does this right.
+
 ### Running the containers yourself
 
 If you do not use the Compose file, these are the settings of each container.
@@ -926,6 +971,7 @@ Server (`boardcraft-server`), listens on port 8080:
 | `SERVER_PORT`                | HTTP port inside the container                      | `8080`  |
 | `BOARDCRAFT_BASE_URL`        | Address under which browsers reach Boardcraft       | `http://localhost:8080` |
 | `BOARDCRAFT_FILES_DIR`       | Folder for uploaded images, writable for user 10001 | none (images off) |
+| `BOARDCRAFT_ENCRYPTION_KEY`  | Key for stored API keys of the assistant, 32 random bytes in base64 | none (no keys can be stored) |
 | `BOARDCRAFT_S3_ENDPOINT`, `_REGION`, `_BUCKET`, `_ACCESS_KEY`, `_SECRET_KEY`, `_PATH_STYLE` | S3-compatible store for uploaded images instead of the folder, see [Images and uploaded files](#images-and-uploaded-files) | none, region `us-east-1`, path style `true` |
 
 The settings for single sign-on and email under

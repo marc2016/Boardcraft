@@ -70,7 +70,7 @@ public class BoardTools {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** A tool call that cannot be done; the message goes to the assistant. */
-    static final class ToolError extends RuntimeException {
+    public static final class ToolError extends RuntimeException {
 
         ToolError(String message) {
             super(message, null, false, false);
@@ -488,7 +488,7 @@ public class BoardTools {
             throw new ToolError("Too many changes in a short time. Try again in %d seconds.".formatted(wait));
         }
         try {
-            return this.rooms.apply(board.id(), bearer.accountId(), puts, deletes);
+            return this.rooms.apply(board.id(), bearer.accountId(), puts, deletes, bearer.request());
         }
         catch (Refused refused) {
             throw new ToolError(switch (refused.getMessage()) {

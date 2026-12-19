@@ -226,6 +226,40 @@ export const messages: Messages = {
       guest_links_off:
         'Los enlaces de invitado están desactivados en esta instancia.',
       guest_not_joined: 'Únete primero al tablero con un nombre.',
+      no_encryption_key:
+        'Este servidor todavía no puede guardar claves de API. Su administrador tiene que definir antes BOARDCRAFT_ENCRYPTION_KEY.',
+      invalid_provider: 'Elige un proveedor.',
+      invalid_key: 'Escribe la clave de API.',
+      invalid_address:
+        'Escribe la dirección de la API de OpenAI del servidor, por ejemplo http://ollama:11434/v1.',
+      invalid_model: 'Elige un modelo.',
+      invalid_limit: 'Un límite es un número de 0 a 100 000.',
+      board_keys_off:
+        'En este servidor los tableros no pueden guardar claves propias.',
+      key_refused:
+        'El proveedor rechaza la clave de API. Revisa la clave en los ajustes.',
+      model_refused:
+        'El proveedor no ofrece el modelo elegido para esta clave. Elige otro modelo en los ajustes.',
+      provider_busy:
+        'El proveedor de IA está saturado o no responde. Inténtalo de nuevo en un momento.',
+      limit_reached: 'Has gastado tus peticiones al asistente por hoy.',
+      board_limit_reached:
+        'Este tablero ha gastado sus peticiones al asistente por hoy.',
+      too_long:
+        'El tablero y la conversación son demasiado largos para el modelo. Empieza una conversación nueva o selecciona menos elementos.',
+      declined: 'El modelo ha rechazado esta petición.',
+      timeout:
+        'La petición ha tardado demasiado y se ha detenido. Lo hecho hasta entonces se queda.',
+      failed:
+        'El asistente no ha podido terminar la petición. Inténtalo de nuevo.',
+      no_key:
+        'No hay ninguna clave de API guardada para el asistente de este tablero.',
+      assistant_busy:
+        'Todavía hay una petición tuya en marcha en este tablero.',
+      invalid_confirmation:
+        'Esta confirmación ya no es válida. Pregunta de nuevo.',
+      delete_refused: 'No se han podido eliminar los elementos.',
+      invalid_text: 'Una petición tiene de 1 a 4000 caracteres.',
     },
   },
   roles: {
@@ -1829,6 +1863,154 @@ export const messages: Messages = {
     hint: 'Sigues su vista hasta que te muevas.',
     back: 'Volver',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'Asistente de IA',
+    close: 'Cerrar el asistente',
+    title: 'Asistente de IA',
+    clear: 'Nueva conversación',
+    name: 'Asistente',
+    you: 'Tú',
+    log: 'Conversación con el asistente',
+    write: 'Describe lo que quieres',
+    placeholder: 'Describe lo que quieres en el tablero…',
+    send: 'Enviar',
+    stop: 'Detener',
+    working: 'Trabajando…',
+    stopped: 'Detenido.',
+    intro:
+      'Describe lo que quieres en el tablero, por ejemplo «Prepara una retro con tres columnas» u «Ordena las notas adhesivas seleccionadas por tema».',
+    introReadOnly:
+      'Pregunta algo sobre este tablero, por ejemplo «Resume las notas adhesivas». Aquí solo puedes leer, así que el asistente no cambia nada.',
+    undoHint: 'Deshacer retira una petición entera.',
+    setUp:
+      'El asistente necesita una clave de API. Guarda una para este tablero en sus ajustes.',
+    setUpAction: 'Abrir los ajustes del tablero',
+    gone: 'El asistente ya no está disponible en este tablero.',
+    privacy: (provider) =>
+      `Tus peticiones y el contenido de este tablero se envían a ${provider}, que las responde.`,
+    privacyOwn: (address) =>
+      `Tus peticiones y el contenido de este tablero se envían al servidor de IA en ${address}.`,
+    privacyOk: 'Entendido',
+    steps: {
+      read: 'Tablero consultado',
+      search: 'Búsqueda en el tablero',
+      created: (count) =>
+        plural('es', count, {
+          one: '# elemento creado',
+          other: '# elementos creados',
+        }),
+      changed: (count) =>
+        plural('es', count, {
+          one: '# elemento cambiado',
+          other: '# elementos cambiados',
+        }),
+      deleted: (count) =>
+        plural('es', count, {
+          one: '# elemento eliminado',
+          other: '# elementos eliminados',
+        }),
+      grouped: (count) =>
+        plural('es', count, {
+          one: '# elemento agrupado',
+          other: '# elementos agrupados',
+        }),
+      ungrouped: 'Elementos desagrupados',
+      arranged: (count) =>
+        plural('es', count, {
+          one: '# elemento colocado',
+          other: '# elementos colocados',
+        }),
+      other: 'Trabajo en el tablero',
+      failed: 'Un paso no ha funcionado',
+    },
+    confirm: (count) =>
+      plural('es', count, {
+        one: 'El asistente quiere eliminar # elemento. ¿Eliminarlo?',
+        other: 'El asistente quiere eliminar # elementos. ¿Eliminarlos?',
+      }),
+    confirmDelete: 'Eliminar',
+    confirmKeep: 'Conservar',
+    deleted: (count) =>
+      plural('es', count, {
+        one: 'Se ha eliminado # elemento.',
+        other: 'Se han eliminado # elementos.',
+      }),
+    kept: 'No se ha eliminado nada.',
+    key: {
+      provider: 'Proveedor',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Servidor propio (compatible con OpenAI)',
+      },
+      address: 'Dirección del servidor',
+      addressHint:
+        'Donde el servidor ofrece la API de OpenAI, por ejemplo Ollama. El contenido de los tableros se queda entonces en tus propios sistemas.',
+      key: 'Clave de API',
+      keyHint:
+        'Se guarda cifrada y no se vuelve a mostrar. Las peticiones se facturan a esta clave.',
+      keyOptional: 'Solo si tu servidor pide una.',
+      model: 'Modelo de IA',
+      noModels:
+        'El servidor no indica ningún modelo. Escribe el nombre del modelo.',
+      check: 'Comprobar la clave',
+      store: 'Guardar la clave',
+      replace: 'Sustituir la clave',
+      remove: 'Quitar la clave',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `Hay una clave guardada para ${provider}.`
+          : `Hay una clave guardada para ${provider}. Termina en ${lastFour}.`,
+      noEncryption:
+        'Este servidor todavía no puede guardar claves de API. Su administrador tiene que definir antes BOARDCRAFT_ENCRYPTION_KEY.',
+    },
+    settings: {
+      title: 'Asistente de IA',
+      explained:
+        'Quien está en este tablero describe lo que quiere, y el asistente lee y cambia el tablero por esa persona. Nunca tiene más permisos que quien pregunta.',
+      enabled: 'Asistente en este tablero',
+      on: 'El asistente está activado en este tablero.',
+      off: 'El asistente está desactivado en este tablero.',
+      usesServerKey:
+        'Este tablero usa la clave de API del servidor. Con una clave propia, el tablero tiene sus propios límites.',
+      noKey:
+        'Todavía no hay ninguna clave de API guardada, así que el asistente no se puede usar.',
+      ownKey: 'Este tablero usa una clave de API propia.',
+      boardKeysOff:
+        'El administrador de este servidor no deja que los tableros guarden claves propias.',
+      personLimit: 'Peticiones por persona y día',
+      boardLimit: 'Peticiones en este tablero por día',
+      limitHint:
+        'Los dos límites protegen los costes de tu clave. Con 0 nadie puede preguntar.',
+      usedToday: (count) =>
+        plural('es', count, {
+          one: '# petición hoy en este tablero.',
+          other: '# peticiones hoy en este tablero.',
+        }),
+    },
+    admin: {
+      title: 'Asistente de IA en los tableros',
+      description:
+        'Un panel en cada tablero donde la gente describe lo que quiere. Necesita una clave de API de un proveedor de IA: una para todo el servidor o una por tablero.',
+      enabled: 'Ofrecer el asistente',
+      enabledHint: 'Desactivado, ningún tablero muestra el asistente.',
+      boardKeys: 'Los tableros pueden guardar su propia clave',
+      boardKeysHint:
+        'Los propietarios guardan una clave en los ajustes del tablero y pagan ellos sus peticiones.',
+      forAllBoards: 'Usar la clave del servidor en todos los tableros',
+      forAllBoardsHint:
+        'Los tableros sin clave propia usan la clave de abajo. Desactivado, solo los tableros con clave propia tienen el asistente.',
+      serverKey: 'Clave del servidor',
+      dailyLimit: 'Peticiones por persona y día',
+      dailyLimitHint:
+        'Con la clave del servidor, contadas entre todos los tableros.',
+      month: (requests, input, output) =>
+        `Este mes con la clave del servidor: ${requests} peticiones, ${input} tokens leídos, ${output} tokens escritos.`,
+    },
   },
   chat: {
     button: 'Chat',

@@ -24,7 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = { "boardcraft.files-dir=${java.io.tmpdir}/boardcraft-test-files-${random.uuid}",
                 // Tests use the bundled list of disposable email domains, never a fresh copy from the network.
-                "boardcraft.disposable-emails.source=" })
+                "boardcraft.disposable-emails.source=",
+                // 32 bytes for the keys of AI providers; see AssistantTests.
+                "boardcraft.encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" })
 @Import(TestcontainersConfiguration.class)
 abstract class IntegrationTest {
 

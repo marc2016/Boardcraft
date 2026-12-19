@@ -1629,3 +1629,289 @@ export function fetchGuestBoard(token: string, signal?: AbortSignal) {
 export function guestImageAddress(token: string, imageId: string) {
   return `${guestPath(token)}/images/${encodeURIComponent(imageId)}`
 }
+
+// ---- The AI assistant on a board (#143) -----------------------------------------------
+
+/** What the board screen needs to show the assistant's button and panel. */
+export interface AssistantAvailability {
+  /** Whether a request can be sent. */
+  available: boolean
+  /** Whether the assistant may change the board for this person. */
+  write: boolean
+  /** Whether this person can make it available by storing a key in the board settings. */
+  setUp: boolean
+  /** The provider that gets the board's content; null for a server of one's own. */
+  provider: string | null
+  /** The address of a server of one's own. */
+  address: string | null
+}
+
+/** One request to the assistant, with what the person looks at. */
+export interface AssistantAsk {
+  /** An id made here; the changes of the request carry it. */
+  request: string
+  text: string
+  selection: readonly string[]
+  /** The part of the board in sight, in board units, from its top left corner. */
+  view: { x: number; y: number; w: number; h: number }
+  /** What the request before changed. */
+  lastChanged: readonly string[]
+  history: readonly { role: 'user' | 'assistant'; text: string }[]
+}
+
+/** What the server tells while a request runs. */
+export type AssistantEvent =
+  | {
+      event: 'step'
+      tool: string
+      count: number
+      kinds: Record<string, number>
+      failed: boolean
+    }
+  | { event: 'text'; delta: string }
+  | { event: 'confirm'; count: number; token: string; ids: string[] }
+  | { event: 'done'; request: string; stopped: boolean }
+  | { event: 'error'; code: string }
+
+/**
+ * Cuts a stream of server-sent events into its events. Returns what takes the
+ * next piece of text; lines that are comments keep the connection open and are skipped.
+ */
+export function eventReader(
+  onEvent: (name: string, data: string) => void,
+): (chunk: string) => void {
+  let rest = ''
+  let name = ''
+  let data: string[] = []
+  return (chunk) => {
+    rest += chunk
+    const lines = rest.split(/\r\n|\n|\r/)
+    rest = lines.pop() ?? ''
+    for (const line of lines) {
+      if (line === '') {
+        if (data.length > 0) {
+          onEvent(name === '' ? 'message' : name, data.join('\n'))
+        }
+        name = ''
+        data = []
+      } else if (line.startsWith('event:')) {
+        name = line.slice(6).trim()
+      } else if (line.startsWith('data:')) {
+        data.push(line.slice(5).replace(/^ /, ''))
+      }
+    }
+  }
+}
+
+function assistantPath(boardId: string) {
+  return `/api/boards/${encodeURIComponent(boardId)}/assistant`
+}
+
+export function fetchAssistant(boardId: string, signal?: AbortSignal) {
+  return request<AssistantAvailability>('GET', assistantPath(boardId), {
+    signal,
+  })
+}
+
+/**
+ * Sends a request to the assistant and reports what happens until it ends.
+ * Aborting the signal stops the request. Fails with an `ApiError` when the
+ * server refuses the request or the connection breaks.
+ */
+export async function askAssistant(
+  boardId: string,
+  ask: AssistantAsk,
+  onEvent: (event: AssistantEvent) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  if (csrfToken() === undefined) {
+    await request<Session>('GET', '/api/session', { signal })
+  }
+  const headers: Record<string, string> = {
+    Accept: 'text/event-stream',
+    'Content-Type': 'application/json',
+  }
+  const token = csrfToken()
+  if (token !== undefined) {
+    headers[CSRF_HEADER] = token
+  }
+  let response: Response
+  try {
+    response = await fetch(assistantPath(boardId), {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(ask),
+      credentials: 'same-origin',
+      signal,
+    })
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    throw new ApiError(0, UNREACHABLE, 'Server not reachable.')
+  }
+  if (!response.ok || response.body === null) {
+    throw await errorOf(response)
+  }
+  const read = eventReader((event, data) => {
+    try {
+      onEvent({ ...(JSON.parse(data) as object), event } as AssistantEvent)
+    } catch {
+      // Not an event of Boardcraft's server: skipped.
+    }
+  })
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) {
+        break
+      }
+      read(decoder.decode(value, { stream: true }))
+    }
+  } catch (error) {
+    if (signal.aborted) {
+      throw error
+    }
+    throw new ApiError(0, UNREACHABLE, 'Server not reachable.')
+  }
+}
+
+/** Deletes what the assistant asked to delete, after the person said yes. */
+export function confirmAssistantDeletion(
+  boardId: string,
+  confirmation: { request: string; token: string; ids: readonly string[] },
+) {
+  return request<{ deleted: number }>(
+    'POST',
+    `${assistantPath(boardId)}/confirm`,
+    { body: confirmation },
+  )
+}
+
+/** The providers a key can be stored for; `custom` is a server of one's own, for administrators. */
+export type AssistantProvider =
+  'anthropic' | 'gemini' | 'openai' | 'mistral' | 'openrouter' | 'custom'
+
+/** A stored key as the settings show it: never the key itself. */
+export interface AssistantKey {
+  provider: AssistantProvider
+  address: string | null
+  model: string
+  lastFour: string
+}
+
+export interface NewAssistantKey {
+  provider: AssistantProvider
+  key: string
+  address?: string
+  model?: string
+}
+
+export interface AssistantModels {
+  models: string[]
+  suggested: string | null
+}
+
+export interface BoardAssistantSettings {
+  enabled: boolean
+  personLimit: number
+  boardLimit: number
+  usedToday: number
+  key: AssistantKey | null
+  /** Whether the person is an owner. */
+  canChange: boolean
+  /** Whether boards may store keys of their own on this server. */
+  boardKeys: boolean
+  /** Whether the server can store keys at all. */
+  encryption: boolean
+  /** Whether the board uses the server's key while it has none of its own. */
+  serverKey: boolean
+}
+
+export interface ServerAssistantSettings {
+  enabled: boolean
+  boardKeys: boolean
+  forAllBoards: boolean
+  dailyLimit: number
+  encryption: boolean
+  key: AssistantKey | null
+  month: { requests: number; inputTokens: number; outputTokens: number }
+}
+
+/**
+ * The calls that store, change and remove a key: the same for a board and for
+ * the server. `settings` is what the place shows afterwards.
+ */
+export interface AssistantKeyCalls<T> {
+  check(key: NewAssistantKey): Promise<AssistantModels>
+  store(key: NewAssistantKey): Promise<T>
+  models(signal?: AbortSignal): Promise<AssistantModels>
+  setModel(model: string): Promise<T>
+  remove(): Promise<T>
+}
+
+function keyCalls<T>(path: string): AssistantKeyCalls<T> {
+  return {
+    check: (key) =>
+      request<AssistantModels>('POST', `${path}/key/check`, { body: key }),
+    store: (key) => request<T>('PUT', `${path}/key`, { body: key }),
+    models: (signal) =>
+      request<AssistantModels>('GET', `${path}/models`, { signal }),
+    setModel: (model) =>
+      request<T>('PUT', `${path}/model`, { body: { model } }),
+    remove: () => request<T>('DELETE', `${path}/key`),
+  }
+}
+
+export function fetchBoardAssistantSettings(
+  boardId: string,
+  signal?: AbortSignal,
+) {
+  return request<BoardAssistantSettings>(
+    'GET',
+    `${assistantPath(boardId)}/settings`,
+    { signal },
+  )
+}
+
+export function changeBoardAssistantSettings(
+  boardId: string,
+  change: Partial<
+    Pick<BoardAssistantSettings, 'enabled' | 'personLimit' | 'boardLimit'>
+  >,
+) {
+  return request<BoardAssistantSettings>(
+    'PUT',
+    `${assistantPath(boardId)}/settings`,
+    { body: change },
+  )
+}
+
+export function boardAssistantKey(boardId: string) {
+  return keyCalls<BoardAssistantSettings>(assistantPath(boardId))
+}
+
+const SERVER_ASSISTANT = '/api/admin/assistant'
+
+export function fetchServerAssistantSettings(signal?: AbortSignal) {
+  return request<ServerAssistantSettings>('GET', SERVER_ASSISTANT, { signal })
+}
+
+export function changeServerAssistantSettings(
+  change: Partial<
+    Pick<
+      ServerAssistantSettings,
+      'enabled' | 'boardKeys' | 'forAllBoards' | 'dailyLimit'
+    >
+  >,
+) {
+  return request<ServerAssistantSettings>('PUT', SERVER_ASSISTANT, {
+    body: change,
+  })
+}
+
+export function serverAssistantKey() {
+  return keyCalls<ServerAssistantSettings>(SERVER_ASSISTANT)
+}

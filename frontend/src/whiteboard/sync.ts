@@ -309,6 +309,16 @@ export function guestSocketUrl(token: string): string {
   return `${scheme}://${window.location.host}/ws/guest/${encodeURIComponent(token)}`
 }
 
+/** The mark of changes an assistant made, before the id of the request that asked for them. */
+const BY_ASSISTANT = 'assistant:'
+
+/** The request to the in-app assistant that changes by `by` belong to, if any. */
+function assistantRequest(by: string | undefined): string | undefined {
+  return by?.startsWith(BY_ASSISTANT)
+    ? by.slice(BY_ASSISTANT.length)
+    : undefined
+}
+
 /** The text of an element's data, for the elements that have one. */
 function textOf(data: unknown): string | undefined {
   const text = (data as { text?: unknown } | undefined)?.text
@@ -1255,7 +1265,7 @@ export class BoardSync implements ChangeListener {
               store.applyRemoteDeletion(element.id)
             }
           }
-        })
+        }, assistantRequest(message.by))
         break
       }
       case 'move':

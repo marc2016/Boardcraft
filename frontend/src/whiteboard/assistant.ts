@@ -1,0 +1,134 @@
+/**
+ * What the panel of the AI assistant (#143) keeps of a conversation, and where:
+ * in the tab only, so that it ends with the tab. The server keeps none of it.
+ */
+
+/** What the assistant did on the board in one step. */
+export interface AssistantStep {
+  tool: string
+  count: number
+  failed: boolean
+}
+
+/** A deletion the assistant asked for that waits for the person, or what became of it. */
+export interface AssistantConfirmation {
+  request: string
+  token: string
+  ids: string[]
+  count: number
+  state: 'open' | 'deleted' | 'kept'
+  /** How many elements were deleted, once they were. */
+  deleted?: number
+}
+
+export type AssistantTurn =
+  | { id: string; role: 'user'; text: string }
+  | {
+      id: string
+      role: 'assistant'
+      text: string
+      steps: AssistantStep[]
+      state: 'running' | 'done' | 'stopped' | 'failed'
+      /** Why it failed, as the server or the connection said. */
+      code?: string
+      confirm?: AssistantConfirmation
+    }
+
+/** The most turns kept and shown; older ones go. */
+export const KEPT_TURNS = 40
+
+/** The longest request, as the server takes it. */
+export const ASK_LENGTH = 4000
+
+/** How many earlier turns go along with a request. */
+const SENT_TURNS = 10
+
+function conversationKey(boardId: string) {
+  return `boardcraft.assistant.${boardId}`
+}
+
+function privacyKey(boardId: string) {
+  return `boardcraft.assistant.privacy.${boardId}`
+}
+
+/** The conversation of this tab on a board. A request that was running when the tab reloaded counts as stopped. */
+export function readConversation(boardId: string): AssistantTurn[] {
+  try {
+    const stored: unknown = JSON.parse(
+      sessionStorage.getItem(conversationKey(boardId)) ?? '[]',
+    )
+    if (!Array.isArray(stored)) {
+      return []
+    }
+    return (stored as AssistantTurn[]).map((turn) =>
+      turn.role === 'assistant' && turn.state === 'running'
+        ? { ...turn, state: 'stopped' }
+        : turn,
+    )
+  } catch {
+    return []
+  }
+}
+
+export function storeConversation(
+  boardId: string,
+  turns: readonly AssistantTurn[],
+) {
+  try {
+    if (turns.length === 0) {
+      sessionStorage.removeItem(conversationKey(boardId))
+    } else {
+      sessionStorage.setItem(
+        conversationKey(boardId),
+        JSON.stringify(turns.slice(-KEPT_TURNS)),
+      )
+    }
+  } catch {
+    // The conversation then holds until the page is reloaded.
+  }
+}
+
+/** Whether the person has read on this device where the content of this board goes. */
+export function privacySeen(boardId: string): boolean {
+  try {
+    return localStorage.getItem(privacyKey(boardId)) === 'seen'
+  } catch {
+    return false
+  }
+}
+
+export function storePrivacySeen(boardId: string) {
+  try {
+    localStorage.setItem(privacyKey(boardId), 'seen')
+  } catch {
+    // The note then comes again after a reload.
+  }
+}
+
+/** What goes along with a new request of what was said before: the last turns that have words. */
+export function historyOf(
+  turns: readonly AssistantTurn[],
+): { role: 'user' | 'assistant'; text: string }[] {
+  return turns
+    .filter((turn) => turn.text.trim() !== '')
+    .slice(-SENT_TURNS)
+    .map((turn) => ({ role: turn.role, text: turn.text }))
+}
+
+/** Steps as they are shown: the same thing done several times in a row is one line. */
+export function mergedSteps(steps: readonly AssistantStep[]): AssistantStep[] {
+  const merged: AssistantStep[] = []
+  for (const step of steps) {
+    const last = merged.at(-1)
+    if (
+      last !== undefined &&
+      last.tool === step.tool &&
+      last.failed === step.failed
+    ) {
+      merged[merged.length - 1] = { ...last, count: last.count + step.count }
+    } else {
+      merged.push(step)
+    }
+  }
+  return merged
+}

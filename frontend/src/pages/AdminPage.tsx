@@ -67,6 +67,7 @@ import {
 import { signInWays } from './accountWays'
 import { AccountLink, Badge } from './adminParts'
 import { AddAccountDialog } from './AddAccountDialog'
+import { AdminAssistantSection } from './AdminAssistantSection'
 import { AdminCockpitSection } from './AdminCockpitSection'
 import { AdminLogSection } from './AdminLogSection'
 import { adminSectionOf } from './adminSections'
@@ -107,6 +108,7 @@ export default function AdminPage() {
       {section === 'features' && (
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <AssistantsSwitchSection />
+          <AdminAssistantSection />
           <GuestLinksSwitchSection />
           {miroImportShown() && <MiroImportSwitchSection />}
         </div>

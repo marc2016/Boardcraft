@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
 import { Island } from './Island'
+import { AssistantButton } from './AssistantPanel'
 import { ChatButton } from './ChatPanel'
 import { LiveReactionButton } from './LiveReactions'
 import { PERSON_COLORS } from './model'
@@ -214,6 +215,7 @@ export function PeopleIsland({
       </ul>
       {store.me !== null && !store.isGuest && <LiveReactionButton />}
       {store.me !== null && <ChatButton />}
+      {store.me !== null && !store.isGuest && <AssistantButton />}
       {onShare !== undefined && (
         <Button
           size="sm"
