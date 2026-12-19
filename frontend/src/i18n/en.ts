@@ -1868,6 +1868,12 @@ export const en = {
       `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to ${provider}, which answers them.`,
     privacyOwn: (address: string) =>
       `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to the AI server at ${address}.`,
+    privacyKept:
+      'Your conversation is kept for you for 30 days. Only you can see it; you can clear it at any time.',
+    clearQuestion: 'Delete this conversation for good?',
+    clearYes: 'Delete',
+    confirmExpired:
+      'This question has expired. Ask again if you still want to delete.',
     privacyOk: 'Understood',
     attach: 'Attach pictures',
     removePicture: (number: number) => `Remove picture ${number}`,
@@ -2062,6 +2068,12 @@ export const en = {
       forAllBoardsHint:
         'Boards without a key of their own use the key below. Switched off, only boards with their own key have the assistant.',
       serverKey: 'Key of the server',
+      keepConversations: 'Keep assistant conversations',
+      keepConversationsHint:
+        'Kept encrypted for 30 days, visible only to the person. Switched off, a conversation ends with the browser tab.',
+      keepConversationsOff:
+        'Switching this off deletes every kept conversation.',
+      keepConversationsOffYes: 'Switch off and delete',
       readsImages: 'The model reads images',
       readsImagesHint:
         'For a server of your own: people can attach pictures and the assistant looks at images on a board. Switch it on only if the model can see.',

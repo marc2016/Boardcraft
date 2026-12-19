@@ -1890,6 +1890,12 @@ export const messages: Messages = {
       `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés à ${provider}, qui y répond.`,
     privacyOwn: (address) =>
       `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés au serveur d’IA à l’adresse ${address}.`,
+    privacyKept:
+      'Ta conversation est conservée pour toi pendant 30 jours. Toi seul peux la voir ; tu peux l’effacer à tout moment.',
+    clearQuestion: 'Supprimer définitivement cette conversation ?',
+    clearYes: 'Supprimer',
+    confirmExpired:
+      'Cette question a expiré. Redemande si tu veux toujours supprimer.',
     privacyOk: 'Compris',
     attach: 'Joindre des images',
     removePicture: (number) => `Retirer l’image ${number}`,
@@ -2089,6 +2095,12 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Les tableaux sans clé propre utilisent la clé ci-dessous. Désactivé, seuls les tableaux avec leur propre clé ont l’assistant.',
       serverKey: 'Clé du serveur',
+      keepConversations: 'Conserver les conversations avec l’assistant',
+      keepConversationsHint:
+        'Conservées chiffrées pendant 30 jours, visibles uniquement par la personne. Désactivé, une conversation se termine avec l’onglet du navigateur.',
+      keepConversationsOff:
+        'La désactivation supprime toutes les conversations conservées.',
+      keepConversationsOffYes: 'Désactiver et supprimer',
       readsImages: 'Le modèle lit les images',
       readsImagesHint:
         'Pour ton propre serveur : on peut joindre des images et l’assistant regarde les images d’un tableau. À activer seulement si le modèle sait voir.',

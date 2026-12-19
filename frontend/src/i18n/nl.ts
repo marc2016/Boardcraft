@@ -1886,6 +1886,12 @@ export const messages: Messages = {
       `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar ${provider} gestuurd en daar beantwoord.`,
     privacyOwn: (address) =>
       `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar de AI-server op ${address} gestuurd.`,
+    privacyKept:
+      'Je gesprek wordt 30 dagen voor je bewaard. Alleen jij kunt het zien; je kunt het op elk moment wissen.',
+    clearQuestion: 'Dit gesprek definitief verwijderen?',
+    clearYes: 'Verwijderen',
+    confirmExpired:
+      'Deze vraag is verlopen. Vraag het opnieuw als je nog steeds wilt verwijderen.',
     privacyOk: 'Begrepen',
     attach: 'Afbeeldingen toevoegen',
     removePicture: (number) => `Afbeelding ${number} verwijderen`,
@@ -2085,6 +2091,12 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Borden zonder eigen sleutel gebruiken de sleutel hieronder. Uitgeschakeld hebben alleen borden met een eigen sleutel de assistent.',
       serverKey: 'Sleutel van de server',
+      keepConversations: 'Gesprekken met de assistent bewaren',
+      keepConversationsHint:
+        'Versleuteld bewaard voor 30 dagen, alleen zichtbaar voor de persoon zelf. Uitgeschakeld eindigt een gesprek met het browsertabblad.',
+      keepConversationsOff:
+        'Bij uitschakelen worden alle bewaarde gesprekken verwijderd.',
+      keepConversationsOffYes: 'Uitschakelen en verwijderen',
       readsImages: 'Het model leest afbeeldingen',
       readsImagesHint:
         'Voor een eigen server: mensen kunnen afbeeldingen toevoegen en de assistent bekijkt afbeeldingen op een bord. Zet dit alleen aan als het model kan zien.',
