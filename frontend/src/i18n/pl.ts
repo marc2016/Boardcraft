@@ -2212,6 +2212,13 @@ export const messages: Messages = {
           many: 'Ułożono # elementów',
           other: 'Ułożono # elementu',
         }),
+      tidied: (count) =>
+        plural('pl', count, {
+          one: 'Uporządkowano # element',
+          few: 'Uporządkowano # elementy',
+          many: 'Uporządkowano # elementów',
+          other: 'Uporządkowano # elementu',
+        }),
       other: 'Praca na tablicy',
       failed: 'Jeden krok się nie udał',
     },
