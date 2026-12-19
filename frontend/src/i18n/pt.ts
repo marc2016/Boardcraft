@@ -1862,10 +1862,6 @@ export const messages: Messages = {
     stop: 'Parar',
     working: 'A trabalhar…',
     stopped: 'Parado.',
-    intro:
-      'Descreve o que queres no quadro, por exemplo «Prepara uma retro com três colunas» ou «Ordena as notas adesivas selecionadas por tema».',
-    introReadOnly:
-      'Pergunta algo sobre este quadro, por exemplo «Resume as notas adesivas». Aqui só podes ler, por isso o assistente não altera nada.',
     undoHint: 'Anular desfaz um pedido inteiro.',
     setUp:
       'O assistente precisa de uma chave de API. Guarda uma para este quadro nas definições dele.',
@@ -1883,6 +1879,92 @@ export const messages: Messages = {
       'Esta pergunta expirou. Pede de novo se ainda quiseres eliminar.',
     showOnBoard: 'Mostrar no quadro',
     buttonBack: 'Voltar à resposta do assistente',
+    starters: {
+      greeting: 'Olá! O que fazemos neste quadro?',
+      greetingReadOnly:
+        'Pergunta algo sobre este quadro, por exemplo «Resume as notas adesivas». Aqui só podes ler, por isso o assistente não altera nada.',
+      show: 'Mostrar sugestões',
+      hide: 'Voltar à conversa',
+      items: {
+        abilities: {
+          title: 'O que sabes fazer?',
+          line: 'Uma visão geral com exemplos',
+          ask: 'O que sabes fazer?',
+        },
+        retro: {
+          title: 'Criar uma retrospetiva',
+          line: 'Três colunas com títulos',
+          ask: 'Cria uma retrospetiva com as colunas «Correu bem», «A melhorar» e «Ações».',
+        },
+        brainstorm: {
+          title: 'Reunir ideias',
+          line: 'Notas adesivas sobre um tema teu',
+          ask: 'Reúne dez ideias como notas adesivas sobre o tema: ',
+        },
+        mindMap: {
+          title: 'Criar um mapa mental',
+          line: 'Tópicos e ramos sobre um tema',
+          ask: 'Cria um mapa mental sobre: ',
+        },
+        tidy: {
+          title: 'Arrumar o quadro',
+          line: 'Agrupar o que pertence junto',
+          ask: 'Arruma o quadro e agrupa o que pertence junto.',
+        },
+        summaryNote: {
+          title: 'Resumir numa nota adesiva',
+          line: 'Os resultados em poucos pontos',
+          ask: 'Resume o conteúdo deste quadro em poucos pontos numa nota adesiva ao lado.',
+        },
+        selectionSort: {
+          title: 'Ordenar a seleção',
+          line: 'Agrupar as notas selecionadas por tema',
+          ask: 'Ordena por tema as notas adesivas selecionadas.',
+        },
+        selectionMindMap: {
+          title: 'Mapa mental da seleção',
+          line: 'As notas selecionadas como tópicos',
+          ask: 'Cria um mapa mental a partir das notas adesivas selecionadas.',
+        },
+      },
+    },
+    abilities: {
+      title: 'O que o assistente sabe fazer',
+      intro: 'Toca num exemplo para o pôr no campo e ajustar.',
+      back: 'Voltar',
+      parts: {
+        create: {
+          title: 'Criar',
+          text: 'Notas adesivas, formas, textos, tabelas, mapas mentais, molduras e modelos inteiros.',
+          example: 'Cria uma retro com três colunas.',
+        },
+        format: {
+          title: 'Alterar e formatar',
+          text: 'Cores, tamanhos, texto, camadas, bloqueios e cópias de elementos.',
+          example: 'Pinta de vermelho todas as notas sobre custos.',
+        },
+        tidy: {
+          title: 'Arrumar',
+          text: 'Alinhar elementos em filas e grelhas, ou ordenar um quadro inteiro por tema ou cor.',
+          example: 'Arruma o quadro por cores.',
+        },
+        summarise: {
+          title: 'Resumir',
+          text: 'Resultados, pontos em aberto, temas, votos e próximos passos, aqui ou no quadro.',
+          example: 'Resume os resultados numa nota adesiva.',
+        },
+        questions: {
+          title: 'Responder a perguntas',
+          text: 'Sobre tudo o que está no quadro, com ligações para os elementos em causa.',
+          example: 'Que ideias receberam mais pontos?',
+        },
+        workshop: {
+          title: 'Conduzir workshops',
+          text: 'Temporizadores, votação com pontos, salas de grupo e barómetros de humor.',
+          example: 'Inicia um temporizador de cinco minutos.',
+        },
+      },
+    },
     suggestions: 'Sugestões',
     suggest: {
       summary: {

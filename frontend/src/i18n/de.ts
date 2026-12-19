@@ -1880,10 +1880,6 @@ export const messages: Messages = {
     stop: 'Stopp',
     working: 'Arbeitet…',
     stopped: 'Gestoppt.',
-    intro:
-      'Beschreibe, was du auf dem Board möchtest, zum Beispiel „Lege eine Retro mit drei Spalten an“ oder „Sortiere die ausgewählten Haftnotizen nach Thema“.',
-    introReadOnly:
-      'Frag etwas zu diesem Board, zum Beispiel „Fasse die Haftnotizen zusammen“. Du darfst hier nur lesen, deshalb ändert der Assistent nichts.',
     undoHint: 'Rückgängig nimmt eine ganze Anfrage zurück.',
     setUp:
       'Der Assistent braucht einen API-Schlüssel. Hinterlege einen für dieses Board in den Einstellungen.',
@@ -1901,6 +1897,93 @@ export const messages: Messages = {
       'Diese Rückfrage ist abgelaufen. Frag noch einmal, wenn du weiterhin löschen möchtest.',
     showOnBoard: 'Auf dem Board zeigen',
     buttonBack: 'Zurück zur Antwort des Assistenten',
+    starters: {
+      greeting: 'Hallo! Was machen wir auf diesem Board?',
+      greetingReadOnly:
+        'Frag etwas zu diesem Board, zum Beispiel „Fasse die Haftnotizen zusammen“. Du darfst hier nur lesen, deshalb ändert der Assistent nichts.',
+      show: 'Vorschläge zeigen',
+      hide: 'Zurück zum Gespräch',
+      items: {
+        abilities: {
+          title: 'Was kannst du?',
+          line: 'Ein Überblick mit Beispielen',
+          ask: 'Was kannst du?',
+        },
+        retro: {
+          title: 'Retrospektive anlegen',
+          line: 'Drei Spalten mit Überschriften',
+          ask: 'Lege eine Retrospektive mit den Spalten „Lief gut“, „Verbessern“ und „Maßnahmen“ an.',
+        },
+        brainstorm: {
+          title: 'Ideen sammeln',
+          line: 'Haftnotizen zu deinem Thema',
+          ask: 'Sammle zehn Ideen als Haftnotizen zum Thema: ',
+        },
+        mindMap: {
+          title: 'Mindmap erstellen',
+          line: 'Themen und Zweige zu einem Thema',
+          ask: 'Erstelle eine Mindmap zu: ',
+        },
+        tidy: {
+          title: 'Board aufräumen',
+          line: 'Ordnen, was zusammengehört',
+          ask: 'Räum das Board auf und gruppiere, was zusammengehört.',
+        },
+        summaryNote: {
+          title: 'Auf einer Haftnotiz zusammenfassen',
+          line: 'Die Ergebnisse in wenigen Punkten',
+          ask: 'Fasse den Inhalt dieses Boards in wenigen Punkten auf einer Haftnotiz daneben zusammen.',
+        },
+        selectionSort: {
+          title: 'Auswahl sortieren',
+          line: 'Ausgewählte Haftnotizen nach Thema gruppieren',
+          ask: 'Sortiere die ausgewählten Haftnotizen nach Thema.',
+        },
+        selectionMindMap: {
+          title: 'Mindmap aus der Auswahl',
+          line: 'Die ausgewählten Haftnotizen als Themen',
+          ask: 'Erstelle eine Mindmap aus den ausgewählten Haftnotizen.',
+        },
+      },
+    },
+    abilities: {
+      title: 'Was der Assistent kann',
+      intro:
+        'Tippe auf ein Beispiel, um es ins Feld zu übernehmen und anzupassen.',
+      back: 'Zurück',
+      parts: {
+        create: {
+          title: 'Erstellen',
+          text: 'Haftnotizen, Formen, Texte, Tabellen, Mindmaps, Rahmen und ganze Vorlagen.',
+          example: 'Lege eine Retro mit drei Spalten an.',
+        },
+        format: {
+          title: 'Ändern und formatieren',
+          text: 'Farben, Größen, Text, Ebenen, Sperren und Kopien von Elementen.',
+          example: 'Färbe alle Haftnotizen zu Kosten rot.',
+        },
+        tidy: {
+          title: 'Aufräumen',
+          text: 'Elemente in Reihen und Rastern anordnen oder ein ganzes Board nach Thema oder Farbe sortieren.',
+          example: 'Räum das Board nach Farben auf.',
+        },
+        summarise: {
+          title: 'Zusammenfassen',
+          text: 'Ergebnisse, offene Punkte, Themen, Abstimmungen und nächste Schritte, hier oder auf dem Board.',
+          example: 'Fasse die Ergebnisse auf einer Haftnotiz zusammen.',
+        },
+        questions: {
+          title: 'Fragen beantworten',
+          text: 'Zu allem auf dem Board, mit Links zu den gemeinten Elementen.',
+          example: 'Welche Ideen haben die meisten Punkte bekommen?',
+        },
+        workshop: {
+          title: 'Workshops leiten',
+          text: 'Timer, Punktabstimmung, Breakout-Räume und Stimmungsbarometer.',
+          example: 'Starte einen Timer für fünf Minuten.',
+        },
+      },
+    },
     suggestions: 'Vorschläge',
     suggest: {
       summary: {

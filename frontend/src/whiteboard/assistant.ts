@@ -238,3 +238,74 @@ export function dayStarts(turns: readonly { at?: string }[]): Set<number> {
   })
   return starts
 }
+
+/** The cards an empty panel offers (#362). */
+export type StarterId =
+  | 'abilities'
+  | 'retro'
+  | 'brainstorm'
+  | 'mindMap'
+  | 'tidy'
+  | 'summaryNote'
+  | 'selectionSort'
+  | 'selectionMindMap'
+
+/**
+ * What a card does when tapped: `show` the overview of what the assistant can
+ * do without asking the model, `send` its request, or `fill` the field with
+ * the start of a request to finish.
+ */
+export interface Starter {
+  id: StarterId
+  does: 'show' | 'send' | 'fill'
+  /** Whether it changes the board, so that viewers are not offered it. */
+  writes?: boolean
+}
+
+const STARTERS: Record<StarterId, Starter> = {
+  abilities: { id: 'abilities', does: 'show' },
+  retro: { id: 'retro', does: 'send', writes: true },
+  brainstorm: { id: 'brainstorm', does: 'fill', writes: true },
+  mindMap: { id: 'mindMap', does: 'fill', writes: true },
+  tidy: { id: 'tidy', does: 'send', writes: true },
+  summaryNote: { id: 'summaryNote', does: 'send', writes: true },
+  selectionSort: { id: 'selectionSort', does: 'send', writes: true },
+  selectionMindMap: { id: 'selectionMindMap', does: 'send', writes: true },
+}
+
+/** The most cards an empty panel shows. */
+export const MOST_STARTERS = 6
+
+/**
+ * The cards that fit the board: building on an empty board, tidying and
+ * summarising on a full one, and working on the selection when there is one.
+ * The questions about a board stay with the row of suggestions above the
+ * field (#347/#348), so that no request is offered twice. Viewers get only
+ * the overview.
+ */
+export function startersFor(board: {
+  elements: number
+  selected: number
+  write: boolean
+}): Starter[] {
+  const ids: StarterId[] =
+    board.selected > 0
+      ? ['abilities', 'selectionSort', 'selectionMindMap']
+      : board.elements === 0
+        ? ['abilities', 'retro', 'brainstorm', 'mindMap']
+        : ['abilities', 'tidy', 'summaryNote']
+  return ids
+    .map((id) => STARTERS[id])
+    .filter((starter) => board.write || starter.writes !== true)
+    .slice(0, MOST_STARTERS)
+}
+
+/** The parts of the overview "What can you do?", in this order. */
+export const ABILITIES = [
+  'create',
+  'format',
+  'tidy',
+  'summarise',
+  'questions',
+  'workshop',
+] as const
