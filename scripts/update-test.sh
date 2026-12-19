@@ -335,10 +335,14 @@ for file in update.sh backup.sh restore.sh; do
   [ -x "$folder/boardcraft/$file" ] || fail "$file is not executable"
 done
 expect_line "$work/out" "  1) in this folder: $folder"
+# The key that encrypts stored API keys is made: 32 bytes in Base64.
+grep -Eq '^BOARDCRAFT_ENCRYPTION_KEY=[A-Za-z0-9+/]{43}=$' "$folder/boardcraft/.env" || fail "install.sh made no encryption key"
+made_key="$(grep '^BOARDCRAFT_ENCRYPTION_KEY=' "$folder/boardcraft/.env")"
 
 echo "install.sh again in the installation offers this folder"
 printf '%s\n' "" "" "" "" "n" >"$work/answers"
 answering "$work/answers" "cd '$folder/boardcraft' && sh '$repository/deploy/install.sh'" >"$work/out" 2>&1 || fail "install.sh failed: $(cat "$work/out")"
+expect_line "$folder/boardcraft/.env" "$made_key"
 [ ! -e "$folder/boardcraft/boardcraft" ] || fail "a subfolder was made"
 expect_line "$work/out" "Choose 1 or 2 [1]: Installing into $folder/boardcraft"
 

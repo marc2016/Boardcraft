@@ -326,7 +326,12 @@ compare_settings() {
       echo
       echo "New setting $name:"
       show_description "$shown"
-      written="$(ask_value "$name" "$(printf '%s' "$example" | sed "s/^'\(.*\)'\$/\1/")")"
+      offered="$(printf '%s' "$example" | sed "s/^'\(.*\)'\$/\1/")"
+      # The key that encrypts stored API keys is made here; Enter takes it.
+      if [ "$name" = BOARDCRAFT_ENCRYPTION_KEY ] && [ -z "$offered" ]; then
+        offered="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
+      fi
+      written="$(ask_value "$name" "$offered")"
       summary="$name=$written"
       if is_secret "$name"; then summary="$name=(hidden)"; fi
       add_edit add "$name" "$name=$written" "$own" "  + $summary"

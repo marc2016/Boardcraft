@@ -166,15 +166,25 @@ else
   esac
 fi
 
-# Rewrites the four settings and leaves every other line of .env as it is. A .env
-# from before the address was a setting gets it appended.
-BC_PASSWORD="$password" BC_VERSION="$version" BC_PORT="$port" BC_ADDRESS="$address" awk '
+# The key that encrypts stored API keys of AI providers: made once and kept.
+encryption_key="$(sed -n 's/^BOARDCRAFT_ENCRYPTION_KEY=//p' .env | head -n 1)"
+if [ -z "$encryption_key" ]; then
+  encryption_key="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
+fi
+
+# Rewrites the settings and leaves every other line of .env as it is. A .env
+# from before the address or the encryption key was a setting gets them appended.
+BC_PASSWORD="$password" BC_VERSION="$version" BC_PORT="$port" BC_ADDRESS="$address" BC_KEY="$encryption_key" awk '
   /^POSTGRES_PASSWORD=/   { print "POSTGRES_PASSWORD=\047" ENVIRON["BC_PASSWORD"] "\047"; next }
   /^BOARDCRAFT_VERSION=/  { print "BOARDCRAFT_VERSION=" ENVIRON["BC_VERSION"]; next }
   /^BOARDCRAFT_PORT=/     { print "BOARDCRAFT_PORT=" ENVIRON["BC_PORT"]; next }
   /^BOARDCRAFT_BASE_URL=/ { print "BOARDCRAFT_BASE_URL=" ENVIRON["BC_ADDRESS"]; written = 1; next }
+  /^#?BOARDCRAFT_ENCRYPTION_KEY=/ { if (!key) print "BOARDCRAFT_ENCRYPTION_KEY=" ENVIRON["BC_KEY"]; key = 1; next }
   { print }
-  END { if (!written) print "\n# The address under which browsers reach Boardcraft.\nBOARDCRAFT_BASE_URL=" ENVIRON["BC_ADDRESS"] }
+  END {
+    if (!written) print "\n# The address under which browsers reach Boardcraft.\nBOARDCRAFT_BASE_URL=" ENVIRON["BC_ADDRESS"]
+    if (!key) print "\n# Encrypts the stored API keys of AI providers. Keep it.\nBOARDCRAFT_ENCRYPTION_KEY=" ENVIRON["BC_KEY"]
+  }
 ' .env >.env.new
 chmod 600 .env.new
 mv .env.new .env
