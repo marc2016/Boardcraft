@@ -48,11 +48,16 @@ export type AssistantTurn =
       text: string
       steps: AssistantStep[]
       state: 'running' | 'done' | 'stopped' | 'failed'
+      /** Which of the requests to tap it answers, if any. */
+      kind?: AssistantKind
       /** Why it failed, as the server or the connection said. */
       code?: string
       confirm?: AssistantConfirmation
       question?: AssistantQuestion
     }
+
+/** The requests the panel offers to tap (#347); the server knows how each is answered. */
+export type AssistantKind = 'summary' | 'open' | 'selection'
 
 /** The most turns kept and shown; older ones go. */
 export const KEPT_TURNS = 40

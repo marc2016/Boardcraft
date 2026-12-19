@@ -1881,6 +1881,27 @@ export const messages: Messages = {
       'Esta pergunta expirou. Pede de novo se ainda quiseres eliminar.',
     showOnBoard: 'Mostrar no quadro',
     buttonBack: 'Voltar à resposta do assistente',
+    suggestions: 'Sugestões',
+    suggest: {
+      summary: {
+        label: 'Resumir os resultados',
+        ask: 'Resume os resultados deste quadro.',
+      },
+      open: {
+        label: 'O que ainda está em aberto?',
+        ask: 'O que ainda está em aberto neste quadro?',
+      },
+      selection: {
+        label: 'Resumir a seleção',
+        ask: 'Resume os elementos selecionados.',
+      },
+    },
+    copy: 'Copiar',
+    copiedAnswer: 'Resposta copiada',
+    putOnBoard: 'Pôr no quadro',
+    putDone: 'A resposta está no quadro.',
+    putCut:
+      'A resposta está no quadro, encurtada para o comprimento que um texto pode ter.',
     privacyOk: 'Entendido',
     attach: 'Anexar imagens',
     removePicture: (number) => `Remover a imagem ${number}`,

@@ -1876,6 +1876,27 @@ export const en = {
       'This question has expired. Ask again if you still want to delete.',
     showOnBoard: 'Show on the board',
     buttonBack: 'Back to the assistant’s answer',
+    suggestions: 'Suggestions',
+    suggest: {
+      summary: {
+        label: 'Summarise the results',
+        ask: 'Summarise the results of this board.',
+      },
+      open: {
+        label: 'What is still open?',
+        ask: 'What is still open on this board?',
+      },
+      selection: {
+        label: 'Summarise the selection',
+        ask: 'Summarise the selected elements.',
+      },
+    },
+    copy: 'Copy',
+    copiedAnswer: 'Answer copied',
+    putOnBoard: 'Put on the board',
+    putDone: 'The answer is on the board.',
+    putCut:
+      'The answer is on the board, shortened to the length a text can have.',
     privacyOk: 'Understood',
     attach: 'Attach pictures',
     removePicture: (number: number) => `Remove picture ${number}`,

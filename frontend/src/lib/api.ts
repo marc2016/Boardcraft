@@ -1665,6 +1665,8 @@ export interface AssistantAsk {
   connection?: string
   /** Pictures that go with the request, in base64. */
   images?: readonly string[]
+  /** Which of the requests to tap this is; the server adds how to answer it. */
+  kind?: string
   /** The assistant turn whose question this request answers (#359). */
   answering?: string
 }

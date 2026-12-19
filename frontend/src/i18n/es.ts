@@ -1903,6 +1903,27 @@ export const messages: Messages = {
       'Esta pregunta ha caducado. Vuelve a pedirlo si aún quieres eliminar.',
     showOnBoard: 'Mostrar en el tablero',
     buttonBack: 'Volver a la respuesta del asistente',
+    suggestions: 'Sugerencias',
+    suggest: {
+      summary: {
+        label: 'Resumir los resultados',
+        ask: 'Resume los resultados de este tablero.',
+      },
+      open: {
+        label: '¿Qué sigue abierto?',
+        ask: '¿Qué sigue abierto en este tablero?',
+      },
+      selection: {
+        label: 'Resumir la selección',
+        ask: 'Resume los elementos seleccionados.',
+      },
+    },
+    copy: 'Copiar',
+    copiedAnswer: 'Respuesta copiada',
+    putOnBoard: 'Poner en el tablero',
+    putDone: 'La respuesta está en el tablero.',
+    putCut:
+      'La respuesta está en el tablero, acortada a la longitud que puede tener un texto.',
     privacyOk: 'Entendido',
     attach: 'Adjuntar imágenes',
     removePicture: (number) => `Quitar la imagen ${number}`,

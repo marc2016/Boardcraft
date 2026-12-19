@@ -1913,6 +1913,27 @@ export const messages: Messages = {
       'Questa domanda è scaduta. Chiedi di nuovo se vuoi ancora eliminare.',
     showOnBoard: 'Mostra sulla lavagna',
     buttonBack: 'Torna alla risposta dell’assistente',
+    suggestions: 'Suggerimenti',
+    suggest: {
+      summary: {
+        label: 'Riassumi i risultati',
+        ask: 'Riassumi i risultati di questa lavagna.',
+      },
+      open: {
+        label: 'Che cosa è ancora aperto?',
+        ask: 'Che cosa è ancora aperto su questa lavagna?',
+      },
+      selection: {
+        label: 'Riassumi la selezione',
+        ask: 'Riassumi gli elementi selezionati.',
+      },
+    },
+    copy: 'Copia',
+    copiedAnswer: 'Risposta copiata',
+    putOnBoard: 'Metti sulla lavagna',
+    putDone: 'La risposta è sulla lavagna.',
+    putCut:
+      'La risposta è sulla lavagna, accorciata alla lunghezza che un testo può avere.',
     privacyOk: 'Ho capito',
     attach: 'Allega immagini',
     removePicture: (number) => `Rimuovi l’immagine ${number}`,

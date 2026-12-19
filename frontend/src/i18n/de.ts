@@ -1899,6 +1899,27 @@ export const messages: Messages = {
       'Diese Rückfrage ist abgelaufen. Frag noch einmal, wenn du weiterhin löschen möchtest.',
     showOnBoard: 'Auf dem Board zeigen',
     buttonBack: 'Zurück zur Antwort des Assistenten',
+    suggestions: 'Vorschläge',
+    suggest: {
+      summary: {
+        label: 'Ergebnisse zusammenfassen',
+        ask: 'Fasse die Ergebnisse dieses Boards zusammen.',
+      },
+      open: {
+        label: 'Was ist noch offen?',
+        ask: 'Was ist auf diesem Board noch offen?',
+      },
+      selection: {
+        label: 'Auswahl zusammenfassen',
+        ask: 'Fasse die ausgewählten Elemente zusammen.',
+      },
+    },
+    copy: 'Kopieren',
+    copiedAnswer: 'Antwort kopiert',
+    putOnBoard: 'Aufs Board legen',
+    putDone: 'Die Antwort liegt auf dem Board.',
+    putCut:
+      'Die Antwort liegt auf dem Board, gekürzt auf die Länge, die ein Text haben kann.',
     privacyOk: 'Verstanden',
     attach: 'Bilder anhängen',
     removePicture: (number) => `Bild ${number} entfernen`,

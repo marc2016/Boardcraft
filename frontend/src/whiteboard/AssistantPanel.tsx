@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react'
 
 import { Icon } from '@/components/Icon'
@@ -37,6 +38,7 @@ import {
   skippedQuestions,
   storeConversation,
   storePrivacySeen,
+  type AssistantKind,
   type AssistantQuestion,
   type AssistantStep,
   type AssistantTurn,
@@ -48,7 +50,13 @@ import {
   preparePicture,
   type AttachedPicture,
 } from './assistantPictures'
-import { answerParts } from './assistantPointers'
+import { placeAnswer } from './assistantPlace'
+import {
+  answerAsText,
+  answerBlocks,
+  type Inline,
+  type ListItem,
+} from './assistantText'
 import { useBoard } from './BoardContext'
 import { leadTo } from './leadTo'
 import { Island } from './Island'
@@ -282,7 +290,18 @@ function Assistant({
    */
   function submit(event?: FormEvent, reply?: { text: string; to: string }) {
     event?.preventDefault()
-    const written = (reply?.text ?? text).trim()
+    send((reply?.text ?? text).trim(), undefined, reply)
+  }
+
+  /**
+   * Sends a request: what was typed, one of the requests to tap with its
+   * `kind`, or the answer to a question the assistant asked back.
+   */
+  function send(
+    written: string,
+    kind?: AssistantKind,
+    reply?: { text: string; to: string },
+  ) {
     if (written === '' || busy || !seen || assistant?.available !== true) {
       return
     }
@@ -298,7 +317,7 @@ function Assistant({
       setPictured((before) => new Map(before).set(`${request}-ask`, urls))
     }
     setFailure(null)
-    if (reply === undefined) {
+    if (kind === undefined && reply === undefined) {
       setText('')
     }
     setAttached([])
@@ -331,6 +350,7 @@ function Assistant({
           text: '',
           steps: [],
           state: 'running' as const,
+          ...(kind !== undefined ? { kind } : {}),
         },
       ].slice(-KEPT_TURNS),
     )
@@ -411,6 +431,7 @@ function Assistant({
         // Where the server keeps the conversation, it knows what was said and changed.
         ...(kept ? {} : { lastChanged: lastChanged.current, history }),
         connection: store.me?.id,
+        ...(kind !== undefined ? { kind } : {}),
         ...(reply !== undefined ? { answering: reply.to } : {}),
         ...(pictures.length > 0
           ? { images: pictures.map((picture) => picture.data) }
@@ -509,6 +530,26 @@ function Assistant({
     }
     field.current?.focus()
   }
+
+  /** Puts an answer on the clipboard as plain text. */
+  function copy(answer: string) {
+    navigator.clipboard
+      .writeText(answerAsText(answer))
+      .then(() => store.announce(a.copiedAnswer))
+      .catch((error: unknown) => setFailure(describeError(error)))
+  }
+
+  /** Puts an answer on the board as a text element, without asking the model again. */
+  function put(answer: string) {
+    const placed = placeAnswer(store, answer)
+    if (placed !== null) {
+      store.announce(placed.cut ? a.putCut : a.putDone)
+    }
+  }
+
+  // The requests to tap: about the selection when there is one, otherwise about the board.
+  const suggested: readonly AssistantKind[] =
+    store.selection.length > 0 ? ['selection'] : ['summary', 'open']
 
   const where =
     assistant?.provider != null
@@ -649,6 +690,31 @@ function Assistant({
                           streaming={turn.state === 'running'}
                         />
                       )}
+                      {turn.text !== '' && turn.state === 'done' && (
+                        <div
+                          data-slot="assistant-keep"
+                          className="flex flex-wrap gap-1.5"
+                        >
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => copy(turn.text)}
+                          >
+                            {a.copy}
+                          </Button>
+                          {assistant.write && store.canEdit && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => put(turn.text)}
+                            >
+                              {a.putOnBoard}
+                            </Button>
+                          )}
+                        </div>
+                      )}
                       {turn.state === 'running' && (
                         <p
                           role="status"
@@ -736,6 +802,27 @@ function Assistant({
               >
                 {a.privacyOk}
               </Button>
+            </div>
+          )}
+          {seen && !busy && assistant.available && (
+            <div
+              role="group"
+              aria-label={a.suggestions}
+              data-slot="assistant-suggestions"
+              className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 pb-0.5"
+            >
+              {suggested.map((kind) => (
+                <Button
+                  key={kind}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 rounded-full"
+                  onClick={() => send(a.suggest[kind].ask, kind)}
+                >
+                  {a.suggest[kind].label}
+                </Button>
+              ))}
             </div>
           )}
           <form
@@ -885,36 +972,101 @@ function Assistant({
 type Answer = Extract<AssistantTurn, { role: 'assistant' }>
 
 /**
- * The words of an answer. Where they point to elements that are on the board,
- * they are a link that leads there; a pointer to nothing is plain words.
+ * An answer with its formatting (#347): headings, lists, bold, italic and
+ * code. Where its words point to elements that are on the board (#346), they
+ * are a link that leads there; a pointer to nothing is plain words. Whatever
+ * else an answer holds is shown as typed.
  */
 function AnswerText({ text, streaming }: { text: string; streaming: boolean }) {
   const { store } = useBoard()
   const a = useT().assistant
+
+  // The parts of an answer only grow at the end while it streams, so their place names them.
+  /* eslint-disable react/no-array-index-key */
+  function words(parts: readonly Inline[]): ReactNode {
+    return parts.map((part, at) => {
+      switch (part.kind) {
+        case 'bold':
+          return <strong key={at}>{words(part.parts)}</strong>
+        case 'italic':
+          return <em key={at}>{words(part.parts)}</em>
+        case 'code':
+          return (
+            <code key={at} className="rounded-sm bg-secondary px-1 font-mono">
+              {part.text}
+            </code>
+          )
+        case 'pointer':
+          return part.ids.some((id) => store.get(id) !== undefined) ? (
+            <button
+              key={at}
+              type="button"
+              data-slot="assistant-pointer"
+              title={a.showOnBoard}
+              className="inline rounded-sm text-left font-medium text-primary underline underline-offset-2 focus-ring"
+              onClick={() => leadTo(store, part.ids)}
+            >
+              {part.text}
+            </button>
+          ) : (
+            <Fragment key={at}>{part.text}</Fragment>
+          )
+        default:
+          return <Fragment key={at}>{part.text}</Fragment>
+      }
+    })
+  }
+
+  function list(
+    items: readonly ListItem[],
+    ordered: boolean,
+    key?: number,
+  ): ReactNode {
+    const List = ordered ? 'ol' : 'ul'
+    return (
+      <List
+        key={key}
+        className={cn(
+          'grid gap-0.5 pl-5',
+          ordered ? 'list-decimal' : 'list-disc',
+        )}
+      >
+        {items.map((item, at) => (
+          <li key={at}>
+            {words(item.parts)}
+            {item.items.length > 0 && list(item.items, item.ordered)}
+          </li>
+        ))}
+      </List>
+    )
+  }
+
   return (
-    <p className="text-sm break-words whitespace-pre-wrap">
-      {answerParts(text, streaming).map((part, at) =>
-        part.kind === 'pointer' &&
-        part.ids.some((id) => store.get(id) !== undefined) ? (
-          <button
-            // The parts of an answer only grow at the end while it streams.
-            // eslint-disable-next-line react/no-array-index-key
+    <div
+      data-slot="assistant-answer"
+      className="grid gap-1.5 text-sm break-words"
+    >
+      {answerBlocks(text, streaming).map((block, at) =>
+        block.kind === 'list' ? (
+          list(block.items, block.ordered, at)
+        ) : block.kind === 'heading' ? (
+          <p
             key={at}
-            type="button"
-            data-slot="assistant-pointer"
-            title={a.showOnBoard}
-            className="inline rounded-sm text-left font-medium text-primary underline underline-offset-2 focus-ring"
-            onClick={() => leadTo(store, part.ids)}
+            role="heading"
+            aria-level={block.level + 2}
+            className="font-semibold"
           >
-            {part.text}
-          </button>
+            {words(block.parts)}
+          </p>
         ) : (
-          // eslint-disable-next-line react/no-array-index-key
-          <Fragment key={at}>{part.text}</Fragment>
+          <p key={at} className="whitespace-pre-wrap">
+            {words(block.parts)}
+          </p>
         ),
       )}
-    </p>
+    </div>
   )
+  /* eslint-enable react/no-array-index-key */
 }
 
 function isRunning(turn: AssistantTurn): boolean {

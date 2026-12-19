@@ -657,6 +657,35 @@ class AssistantTests extends IntegrationTest {
         }
     }
 
+    @Test
+    void aRequestToTapBringsItsOwnInstructions() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.say("# Results\n- Nothing yet"));
+        String request = UUID.randomUUID().toString();
+
+        Answer answer = ask(ada, board,
+                Map.of("request", request, "text", "Fasse die Ergebnisse dieses Boards zusammen.", "kind", "summary"));
+
+        assertThat(answer.events()).containsExactly("text", "done");
+        String sent = this.models.prompts.getFirst().getInstructions().getLast().getText();
+        // The person's turn stays the short sentence; what shapes the answer goes along.
+        assertThat(sent).contains("<how_to_answer>\nSummarise the results of this board.")
+            .contains("<request>\nFasse die Ergebnisse dieses Boards zusammen.\n</request>");
+        assertThat(this.models.prompts.getFirst().getInstructions().getFirst().getText()).contains("**bold**");
+        Browser.Response kept = ada.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<String>read("$.turns[0].text")).isEqualTo("Fasse die Ergebnisse dieses Boards zusammen.");
+        assertThat(kept.<String>read("$.turns[1].kind")).isEqualTo("summary");
+        // A request without a kind gets no such paragraph, and an unknown kind is refused.
+        this.models.then(Round.say("Hello"));
+        ask(ada, board, "hello");
+        assertThat(this.models.prompts.getLast().getInstructions().getLast().getText()).doesNotContain("<how_to_answer>");
+        Browser.Response unknown = ada.post(assistantOf(board),
+                Map.of("request", UUID.randomUUID().toString(), "text", "hello", "kind", "poem"));
+        assertThat(unknown.status()).isEqualTo(400);
+        assertThat(unknown.code()).isEqualTo("invalid_kind");
+    }
+
     // ---- The kept conversation (change assistant-kept-conversation) -------------------
 
     @Test
