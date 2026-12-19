@@ -1842,6 +1842,8 @@ export const en = {
     ok: 'OK',
   },
   assistant: {
+    today: 'Today',
+    yesterday: 'Yesterday',
     button: 'AI assistant',
     close: 'Close assistant',
     title: 'AI assistant',

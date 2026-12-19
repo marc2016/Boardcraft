@@ -58,6 +58,8 @@ export type AssistantTurn =
       text: string
       /** How many pictures went with it; the pictures themselves are not kept. */
       pictures?: number
+      /** When it was sent, as an ISO time; missing on turns from before #358. */
+      at?: string
     }
   | {
       id: string
@@ -73,6 +75,8 @@ export type AssistantTurn =
       asked?: string
       /** Why it failed, as the server or the connection said. */
       code?: string
+      /** When the answer started, and once it ended when it ended, as an ISO time. */
+      at?: string
       confirm?: AssistantConfirmation
       question?: AssistantQuestion
     }
@@ -237,4 +241,27 @@ export function mergedSteps(steps: readonly AssistantStep[]): AssistantStep[] {
     }
   }
   return merged
+}
+
+/** The day of a time as a key: the date in the person's own time zone. */
+export function dayOf(at: string): string {
+  const date = new Date(at)
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
+
+/** Where a new day starts in a conversation: the indexes of the first turn of each day that has a time. */
+export function dayStarts(turns: readonly { at?: string }[]): Set<number> {
+  const starts = new Set<number>()
+  let last: string | null = null
+  turns.forEach((turn, index) => {
+    if (turn.at === undefined) {
+      return
+    }
+    const day = dayOf(turn.at)
+    if (day !== last) {
+      starts.add(index)
+      last = day
+    }
+  })
+  return starts
 }

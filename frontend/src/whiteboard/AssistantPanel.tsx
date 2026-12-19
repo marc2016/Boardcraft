@@ -14,7 +14,9 @@ import {
 import { Icon } from '@/components/Icon'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { currentMessages } from '@/i18n'
 import { useT } from '@/i18n/LanguageContext'
+import { formatDate, formatDateTime, formatTime } from '@/lib/format'
 import {
   ApiError,
   askAssistant,
@@ -34,6 +36,8 @@ import {
   KEPT_TURNS,
   mergedSteps,
   privacySeen,
+  dayOf,
+  dayStarts,
   readConversation,
   skippedQuestions,
   storeConversation,
@@ -356,6 +360,7 @@ function Assistant({
                 id: `${request}-ask`,
                 role: 'user' as const,
                 text: written,
+                at: new Date().toISOString(),
                 ...(pictures.length > 0 ? { pictures: pictures.length } : {}),
               },
             ]),
@@ -366,6 +371,7 @@ function Assistant({
           steps: [],
           state: 'running' as const,
           asked: written,
+          at: new Date().toISOString(),
           ...(kind !== undefined ? { kind } : {}),
         },
       ].slice(-KEPT_TURNS),
@@ -448,6 +454,7 @@ function Assistant({
           answer(request, (turn) => ({
             ...turn,
             state: event.stopped ? 'stopped' : 'done',
+            at: new Date().toISOString(),
           }))
           break
         case 'error':
@@ -640,6 +647,8 @@ function Assistant({
           'next_steps',
         ]
 
+  const newDays = dayStarts(turns)
+
   const where =
     assistant?.provider != null
       ? a.privacy(assistant.provider)
@@ -735,169 +744,204 @@ function Assistant({
               </p>
             ) : (
               <ol className="mt-auto grid gap-3 py-1">
-                {turns.map((turn) =>
+                {turns.map((turn, index) => [
+                  newDays.has(index) && turn.at !== undefined && (
+                    <li
+                      key={`${turn.id}-day`}
+                      data-slot="assistant-day"
+                      className="flex items-center gap-2 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+                    >
+                      {dayName(turn.at)}
+                    </li>
+                  ),
                   turn.role === 'user' ? (
                     <li
                       key={turn.id}
                       data-assistant-turn="user"
-                      className="ml-6 justify-self-end rounded-lg bg-secondary px-3 py-2 text-sm break-words whitespace-pre-wrap"
+                      className="ml-8 grid justify-items-end gap-0.5"
                     >
-                      <span className="sr-only">{a.you}: </span>
-                      {turn.text}
-                      {(turn.pictures ?? 0) > 0 &&
-                        (pictured.has(turn.id) ? (
-                          <span className="mt-2 flex flex-wrap gap-1.5">
-                            {pictured.get(turn.id)!.map((url, at) => (
-                              <img
-                                key={at}
-                                src={url}
-                                alt={a.pictureAlt(at + 1)}
-                                className="size-14 rounded-md border border-border object-cover"
-                              />
-                            ))}
-                          </span>
-                        ) : (
-                          <span
-                            data-slot="assistant-pictures"
-                            className="mt-1 block text-xs text-muted-foreground"
-                          >
-                            {a.pictures(turn.pictures ?? 0)}
-                          </span>
-                        ))}
+                      <div className="rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-sm break-words whitespace-pre-wrap text-primary-foreground shadow-xs">
+                        <span className="sr-only">{a.you}: </span>
+                        {turn.text}
+                        {(turn.pictures ?? 0) > 0 &&
+                          (pictured.has(turn.id) ? (
+                            <span className="mt-2 flex flex-wrap gap-1.5">
+                              {pictured.get(turn.id)!.map((url, at) => (
+                                <img
+                                  key={at}
+                                  src={url}
+                                  alt={a.pictureAlt(at + 1)}
+                                  className="size-14 rounded-md border border-border object-cover"
+                                />
+                              ))}
+                            </span>
+                          ) : (
+                            <span
+                              data-slot="assistant-pictures"
+                              className="mt-1 block text-xs text-muted-foreground"
+                            >
+                              {a.pictures(turn.pictures ?? 0)}
+                            </span>
+                          ))}
+                      </div>
+                      <TurnTime at={turn.at} />
                     </li>
                   ) : (
                     <li
                       key={turn.id}
                       data-assistant-turn="assistant"
-                      className="grid gap-1.5"
+                      className="mr-4 grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2"
                     >
-                      <span className="sr-only">{a.name}: </span>
-                      <Steps steps={turn.steps} />
-                      {turn.text !== '' && (
-                        <AnswerText
-                          text={turn.text}
-                          streaming={turn.state === 'running'}
-                        />
-                      )}
-                      {(turn.grants ?? []).map((grant) => (
-                        <Grant
-                          key={grant.board}
-                          grant={grant}
-                          where={assistant.provider ?? assistant.address ?? ''}
-                          // Only the newest answer can go on.
-                          current={turn === turns.at(-1)}
-                          onAnswer={(yes) => allow(turn, grant.board, yes)}
-                        />
-                      ))}
-                      {(turn.boards ?? []).length > 0 && (
-                        <div
-                          data-slot="assistant-boards"
-                          className="grid gap-1 text-sm"
-                        >
-                          {turn.boards!.map((board) => (
-                            <a
-                              key={board.id}
-                              href={`/b/${board.id}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="justify-self-start rounded-sm font-medium text-primary underline underline-offset-2 focus-ring"
-                            >
-                              {a.openBoard(board.name)}
-                            </a>
-                          ))}
-                          {turn.boards!.some(
-                            (board) => board.did === 'copied_to',
-                          ) && (
-                            <p className="text-muted-foreground">
-                              {a.otherBoardNote}
-                            </p>
-                          )}
-                        </div>
-                      )}
-                      {turn.text !== '' && turn.state === 'done' && (
-                        <div
-                          data-slot="assistant-keep"
-                          className="flex flex-wrap gap-1.5"
-                        >
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => copy(turn.text)}
+                      <span
+                        aria-hidden
+                        className="mt-0.5 grid size-7 place-items-center rounded-full bg-primary/10 text-primary"
+                      >
+                        <Icon path={mdiCreationOutline} className="size-4" />
+                      </span>
+                      <div className="grid min-w-0 gap-1.5 rounded-2xl rounded-tl-sm border border-border bg-background/60 px-3 py-2">
+                        <span className="sr-only">{a.name}: </span>
+                        <Steps steps={turn.steps} />
+                        {turn.text !== '' && (
+                          <AnswerText
+                            text={turn.text}
+                            streaming={turn.state === 'running'}
+                          />
+                        )}
+                        {(turn.grants ?? []).map((grant) => (
+                          <Grant
+                            key={grant.board}
+                            grant={grant}
+                            where={
+                              assistant.provider ?? assistant.address ?? ''
+                            }
+                            // Only the newest answer can go on.
+                            current={turn === turns.at(-1)}
+                            onAnswer={(yes) => allow(turn, grant.board, yes)}
+                          />
+                        ))}
+                        {(turn.boards ?? []).length > 0 && (
+                          <div
+                            data-slot="assistant-boards"
+                            className="grid gap-1 text-sm"
                           >
-                            {a.copy}
-                          </Button>
-                          {assistant.write && store.canEdit && (
+                            {turn.boards!.map((board) => (
+                              <a
+                                key={board.id}
+                                href={`/b/${board.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="justify-self-start rounded-sm font-medium text-primary underline underline-offset-2 focus-ring"
+                              >
+                                {a.openBoard(board.name)}
+                              </a>
+                            ))}
+                            {turn.boards!.some(
+                              (board) => board.did === 'copied_to',
+                            ) && (
+                              <p className="text-muted-foreground">
+                                {a.otherBoardNote}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {turn.text !== '' && turn.state === 'done' && (
+                          <div
+                            data-slot="assistant-keep"
+                            className="flex flex-wrap gap-1.5"
+                          >
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
-                              onClick={() => put(turn.text)}
+                              onClick={() => copy(turn.text)}
                             >
-                              {a.putOnBoard}
+                              {a.copy}
                             </Button>
-                          )}
-                          {assistant.write &&
-                            store.canEdit &&
-                            assistant.available &&
-                            seen &&
-                            // It builds on the answer before it, so only the newest answer offers it.
-                            turn === turns.at(-1) &&
-                            followUpOf(turn.kind) !== null && (
+                            {assistant.write && store.canEdit && (
                               <Button
                                 type="button"
                                 size="sm"
-                                data-slot="assistant-follow-up"
-                                onClick={() => {
-                                  const answered = followUpOf(turn.kind)!
-                                  send(
-                                    a.follow[answered].ask,
-                                    FOLLOW_UPS[answered],
-                                  )
-                                }}
+                                variant="outline"
+                                onClick={() => put(turn.text)}
                               >
-                                {a.follow[followUpOf(turn.kind)!].label}
+                                {a.putOnBoard}
                               </Button>
                             )}
-                        </div>
-                      )}
-                      {turn.state === 'running' && (
-                        <p
-                          role="status"
-                          className="text-sm text-muted-foreground motion-safe:animate-pulse"
-                        >
-                          {a.working}
-                        </p>
-                      )}
-                      {turn.state === 'stopped' && (
-                        <p className="text-sm text-muted-foreground">
-                          {a.stopped}
-                        </p>
-                      )}
-                      {turn.state === 'failed' && (
-                        <Alert variant="destructive">
-                          {messageForCode(turn.code ?? 'failed')}
-                        </Alert>
-                      )}
-                      {turn.question !== undefined && (
-                        <QuestionCard
-                          asked={turn.question}
-                          disabled={busy || !seen}
-                          onAnswer={(said) =>
-                            submit(undefined, { text: said, to: turn.id })
-                          }
-                        />
-                      )}
-                      {turn.confirm !== undefined && (
-                        <Confirmation
-                          confirm={turn.confirm}
-                          pending={confirming}
-                          onAnswer={(yes) => confirm(turn, yes)}
-                        />
+                            {assistant.write &&
+                              store.canEdit &&
+                              assistant.available &&
+                              seen &&
+                              // It builds on the answer before it, so only the newest answer offers it.
+                              turn === turns.at(-1) &&
+                              followUpOf(turn.kind) !== null && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  data-slot="assistant-follow-up"
+                                  onClick={() => {
+                                    const answered = followUpOf(turn.kind)!
+                                    send(
+                                      a.follow[answered].ask,
+                                      FOLLOW_UPS[answered],
+                                    )
+                                  }}
+                                >
+                                  {a.follow[followUpOf(turn.kind)!].label}
+                                </Button>
+                              )}
+                          </div>
+                        )}
+                        {turn.state === 'running' && (
+                          <p
+                            role="status"
+                            data-slot="assistant-typing"
+                            className="flex items-center gap-1.5 text-sm text-muted-foreground"
+                          >
+                            <span aria-hidden className="flex gap-0.5">
+                              {[0, 1, 2].map((dot) => (
+                                <span
+                                  key={dot}
+                                  className="size-1.5 rounded-full bg-current motion-safe:animate-bounce"
+                                  style={{ animationDelay: `${dot * 150}ms` }}
+                                />
+                              ))}
+                            </span>
+                            {a.working}
+                          </p>
+                        )}
+                        {turn.state === 'stopped' && (
+                          <p className="text-sm text-muted-foreground">
+                            {a.stopped}
+                          </p>
+                        )}
+                        {turn.state === 'failed' && (
+                          <Alert variant="destructive">
+                            {messageForCode(turn.code ?? 'failed')}
+                          </Alert>
+                        )}
+                        {turn.question !== undefined && (
+                          <QuestionCard
+                            asked={turn.question}
+                            disabled={busy || !seen}
+                            onAnswer={(said) =>
+                              submit(undefined, { text: said, to: turn.id })
+                            }
+                          />
+                        )}
+                        {turn.confirm !== undefined && (
+                          <Confirmation
+                            confirm={turn.confirm}
+                            pending={confirming}
+                            onAnswer={(yes) => confirm(turn, yes)}
+                          />
+                        )}
+                      </div>
+                      {turn.state !== 'running' && (
+                        <TurnTime at={turn.at} className="col-start-2" />
                       )}
                     </li>
                   ),
-                )}
+                ])}
               </ol>
             )}
           </div>
@@ -1585,5 +1629,36 @@ function QuestionCard({
         </Button>
       </form>
     </div>
+  )
+}
+
+/** "Today", "Yesterday" or the date of a day in the conversation. */
+function dayName(at: string): string {
+  const a = currentMessages().assistant
+  const day = dayOf(at)
+  const now = new Date()
+  if (day === dayOf(now.toISOString())) {
+    return a.today
+  }
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  return day === dayOf(yesterday.toISOString()) ? a.yesterday : formatDate(at)
+}
+
+/** When a turn was sent or answered: the time, with the whole date and time on hover and for screen readers. */
+function TurnTime({ at, className }: { at?: string; className?: string }) {
+  if (at === undefined) {
+    return null
+  }
+  return (
+    <time
+      dateTime={at}
+      title={formatDateTime(at)}
+      data-slot="assistant-time"
+      className={cn('px-1 text-[0.6875rem] text-muted-foreground', className)}
+    >
+      <span aria-hidden>{formatTime(at)}</span>
+      <span className="sr-only">{formatDateTime(at)}</span>
+    </time>
   )
 }

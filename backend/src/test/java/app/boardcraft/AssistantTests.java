@@ -904,6 +904,10 @@ class AssistantTests extends IntegrationTest {
         assertThat(kept.<String>read("$.turns[1].id")).isEqualTo(request);
         assertThat(kept.<String>read("$.turns[1].text")).isEqualTo("One shape for the zebra crossing.");
         assertThat(kept.<String>read("$.turns[1].state")).isEqualTo("done");
+        // Each turn says when it was said.
+        assertThat(kept.<String>read("$.turns[0].at")).isNotBlank();
+        assertThat(java.time.Instant.parse(kept.<String>read("$.turns[1].at")))
+            .isAfterOrEqualTo(java.time.Instant.parse(kept.<String>read("$.turns[0].at")));
         assertThat(kept.<String>read("$.turns[1].steps[0].tool")).isEqualTo("create_elements");
         // Nobody else does: not another member, and the administrator has no way in at all.
         assertThat(bob.get(assistantOf(board) + "/conversation").<List<Object>>read("$.turns")).isEmpty();
