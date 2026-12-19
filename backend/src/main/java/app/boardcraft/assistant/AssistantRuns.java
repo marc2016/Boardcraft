@@ -149,7 +149,28 @@ public class AssistantRuns {
             Pointers: where an answer is about elements of the board, point to them, so that the person can \
             jump there. Write [[<id>|<words>]] with the id of the element and the words to show in its place, \
             or [[<id>,<id>|<words>]] for several elements at once. At most ten pointers in an answer. Never \
-            write an id anywhere else in an answer.""";
+            write an id anywhere else in an answer.
+
+            Formatting: the panel shows headings (#, ##, ###), lists (- and 1., one level of nesting), \
+            **bold**, *italic* and `code`. Use them sparingly, lists for lists. No tables, no links, no HTML.""";
+
+    /**
+     * The requests the panel offers to tap. The person's turn is a short sentence in their language; what shapes
+     * the answer is the paragraph here, which goes to the model with that request only.
+     */
+    static final Map<String, String> KINDS = Map.of("summary", """
+            Summarise the results of this board. Read the whole board first. Start with one sentence on what the \
+            board is about. Then the results, grouped as the board groups them (tables, areas, clusters), the most \
+            supported first, with the numbers where there are any (reactions, dots, mood meters). Then what is open \
+            or undecided. Only what the board says, no advice. About 200 words at most, more only for a large board.""",
+            "open", """
+            Say what is still open on this board: questions nobody answered, to-do entries that are not done, \
+            topics without a decision, notes that contradict each other. Read the whole board first. A short list, \
+            each point with a pointer to where it shows. If nothing is open, say so. Only what the board says.""",
+            "selection", """
+            Summarise the selected elements only, as for a summary of the board: one sentence on what they are \
+            about, then what they say, the most supported first with numbers where there are any, then what is \
+            open. Only what these elements say, no advice.""");
 
     /** Where the panel learns what happens. A method returns false when the browser is gone. */
     public interface Sink {
@@ -163,7 +184,7 @@ public class AssistantRuns {
 
     /** What the person sent. */
     public record Ask(String request, String text, List<UUID> selection, double[] view, List<UUID> lastChanged,
-            List<Turn> history, String connection, List<Pictures.Picture> pictures, boolean sees) {
+            List<Turn> history, String connection, List<Pictures.Picture> pictures, boolean sees, String kind) {
     }
 
     public record Turn(boolean person, String text) {
@@ -431,6 +452,9 @@ public class AssistantRuns {
             ask.history().forEach((turn) -> text.append(turn.person() ? "Person: " : "Assistant: ")
                 .append(turn.text().strip()).append('\n'));
             text.append("</earlier_turns>\n");
+        }
+        if (ask.kind() != null) {
+            text.append("<how_to_answer>\n").append(KINDS.get(ask.kind()).strip()).append("\n</how_to_answer>\n");
         }
         text.append("<request>\n").append(ask.text().strip()).append("\n</request>");
         return text.toString();

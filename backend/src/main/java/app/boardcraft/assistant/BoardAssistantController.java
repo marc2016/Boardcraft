@@ -90,7 +90,7 @@ class BoardAssistantController {
     }
 
     record Request(String request, String text, List<String> selection, View view, List<String> lastChanged,
-            List<HistoryTurn> history, String connection, List<String> images) {
+            List<HistoryTurn> history, String connection, List<String> images, String kind) {
     }
 
     record Confirmation(String request, String token, List<String> ids) {
@@ -201,6 +201,10 @@ class BoardAssistantController {
         Thread.ofVirtual().name("assistant-" + ask.request()).start(() -> {
             Thread beat = Thread.ofVirtual().start(() -> stream.beat());
             ObjectNode answer = JSON.createObjectNode().put("id", ask.request()).put("role", "assistant");
+            if (ask.kind() != null) {
+                // The panel offers what fits an answer of this kind, also after a reload.
+                answer.put("kind", ask.kind());
+            }
             String state = "failed";
             try {
                 Outcome outcome = this.runs.run(board, principal.id(), key, ask, stream);
@@ -368,7 +372,15 @@ class BoardAssistantController {
                 ? new double[] { view.x(), view.y(), view.w(), view.h() } : null;
         return new Ask(request(body.request()), text, ids(body.selection(), MAX_IDS), visible,
                 ids(lastChanged, MAX_IDS), history, connection(body.connection()),
-                Pictures.attached(body.images()), sees);
+                Pictures.attached(body.images()), sees, kind(body.kind()));
+    }
+
+    /** Which of the requests to tap this is, if any: it decides the paragraph of instructions that goes along. */
+    private static String kind(String kind) {
+        if (kind != null && !AssistantRuns.KINDS.containsKey(kind)) {
+            throw ApiException.badRequest("invalid_kind", "The assistant does not know this kind of request.");
+        }
+        return kind;
     }
 
     /** The id of the tab on the board's socket, as the browser names it; the tools check whose it is. */
