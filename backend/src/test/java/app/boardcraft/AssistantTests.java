@@ -193,7 +193,7 @@ class AssistantTests extends IntegrationTest {
         // The model was only offered the tools that read; a call of another one ends the request.
         assertThat(answer.events()).containsExactly("error");
         assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons", "read_people",
-                "count_dots", "read_chat", "read_comments", "view_images");
+                "count_dots", "read_chat", "read_comments", "view_images", "ask_question");
         assertThat(elements(ada, board)).isEmpty();
         // Somebody who is not signed in, as a guest who joined by link, is refused.
         assertThat(browser().post(assistantOf(board), Map.of("request", UUID.randomUUID().toString(), "text", "hi"))
@@ -517,6 +517,51 @@ class AssistantTests extends IntegrationTest {
 
         assertThat(deleted.<Integer>read("$.deleted")).isEqualTo(10);
         assertThat(elements(ada, board)).isEmpty();
+    }
+
+    @Test
+    void aQuestionBackEndsTheRequestAndItsAnswerIsTheNextOne() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.call("ask_question", """
+                {"question": "Which layout?", "options": [{"label": "Grid", "description": "Rows and columns"},
+                 {"label": "Mind map"}, {"label": "Columns"}], "recommended": 1}"""));
+        // A model that went on would change the board: the question ends the request before that.
+        this.models.then(Round.call("create_elements", "{\"elements\": [{\"type\": \"note\", \"text\": \"x\"}]}"));
+
+        String request = UUID.randomUUID().toString();
+        Answer answer = ask(ada, board, Map.of("request", request, "text", "sort my ideas"));
+
+        assertThat(answer.events()).containsExactly("question", "done");
+        assertThat(answer.<String>read("question", "$.question")).isEqualTo("Which layout?");
+        assertThat(answer.<List<String>>read("question", "$.options[*].label")).containsExactly("Grid", "Mind map",
+                "Columns");
+        assertThat(answer.<String>read("question", "$.options[0].description")).isEqualTo("Rows and columns");
+        assertThat(answer.<Integer>read("question", "$.recommended")).isEqualTo(1);
+        assertThat(answer.<Boolean>read("question", "$.multiple")).isFalse();
+        assertThat(elements(ada, board)).isEmpty();
+
+        // The answer is the next request: the model reads its question before it, and the kept turn says so.
+        this.models.reset();
+        this.models.then((prompt) -> {
+            assertThat(prompt.getInstructions().getLast().getText())
+                .contains("You asked: Which layout? Options: Grid | Mind map | Columns");
+            return Round.say("A mind map it is.");
+        });
+        assertThat(ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "Mind map", "answering",
+                request)).events()).containsExactly("text", "done");
+        Browser.Response kept = ada.get(assistantOf(board) + "/conversation");
+        assertThat(kept.<String>read("$.turns[1].question.state")).isEqualTo("answered");
+        assertThat(kept.<String>read("$.turns[1].question.answer")).isEqualTo("Mind map");
+
+        // Too few options are refused; the model is told and may answer in words.
+        this.models.reset();
+        this.models.then(Round.call("ask_question", "{\"question\": \"Sure?\", \"options\": [\"Yes\"]}"));
+        this.models.then((prompt) -> {
+            assertThat(ScriptedModels.lastResult(prompt)).startsWith("Error:").contains("two to six");
+            return Round.say("Shall I go ahead?");
+        });
+        assertThat(ask(ada, board, "do it").events()).containsExactly("text", "done");
     }
 
     @Test

@@ -176,6 +176,80 @@ test('a request changes the board in one step that undo takes back', async ({
   await expect(turns(page)).toHaveCount(0)
 })
 
+test('the assistant asks back with options, and an answer is the next request', async ({
+  page,
+}) => {
+  const asked = await withAssistant(page, (route, ask) => {
+    if (ask.text === 'sort my ideas' || ask.text === 'and the other ones?') {
+      return route.fulfill(
+        stream(
+          [
+            'question',
+            {
+              question: 'Which layout?',
+              options: [
+                { label: 'Grid', description: 'Rows and columns' },
+                { label: 'Mind map' },
+              ],
+              recommended: 1,
+              multiple: false,
+            },
+          ],
+          ['done', { request: ask.request, stopped: false }],
+        ),
+      )
+    }
+    return route.fulfill(
+      stream(
+        ['text', { delta: 'Done.' }],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    )
+  })
+  await openAssistant(page)
+  await field(page).fill('sort my ideas')
+  await field(page).press('Enter')
+
+  const card = panel(page).getByRole('group', { name: 'Which layout?' })
+  await expect(card).toBeVisible()
+  await expect(card.getByRole('button', { name: /Mind map/ })).toContainText(
+    'Recommended',
+  )
+  await expect(card).toContainText('Rows and columns')
+
+  // Tapping an option sends it as the next request, with the question before it.
+  await card.getByRole('button', { name: /Mind map/ }).click()
+  await expect(panel(page).getByText('Done.')).toBeVisible()
+  expect(asked[1].text).toBe('Mind map')
+  expect(asked[1].history?.at(-1)?.text).toContain(
+    'You asked: Which layout? Options: Grid | Mind map',
+  )
+  await expect(panel(page).getByText('You answered: Mind map')).toBeVisible()
+
+  // An own answer is typed into the card.
+  await field(page).fill('and the other ones?')
+  await field(page).press('Enter')
+  const again = panel(page).getByRole('group', { name: 'Which layout?' }).last()
+  await again.getByLabel('Your own answer').fill('Three columns')
+  await again.getByRole('button', { name: 'Send' }).click()
+  await expect(
+    panel(page).getByText('You answered: Three columns'),
+  ).toBeVisible()
+  expect(asked[3].text).toBe('Three columns')
+
+  // A question left open is skipped by the next request.
+  await field(page).fill('sort my ideas')
+  await field(page).press('Enter')
+  await expect(
+    panel(page).getByRole('group', { name: 'Which layout?' }),
+  ).toHaveCount(1)
+  await field(page).fill('never mind')
+  await field(page).press('Enter')
+  await expect(
+    panel(page).getByText('Skipped: you asked something else.'),
+  ).toBeVisible()
+})
+
 test('a larger deletion waits for a yes', async ({ page, boardServer }) => {
   boardServer.has(BOARD, note('old-1'), note('old-2', { x: 300 }))
   const confirmed: unknown[] = []
