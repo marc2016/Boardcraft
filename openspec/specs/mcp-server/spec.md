@@ -171,3 +171,10 @@ The MCP server SHALL offer `order_elements`, which brings elements to the front 
 #### Scenario: Too many
 - **WHEN** an assistant calls `duplicate_elements` for 50 elements with `copies: 5`
 - **THEN** the call fails and nothing is created
+
+### Requirement: Results and paging when reading
+`read_board` SHALL return the reactions of a sticky note as counts per kind and the sliders of a mood meter as count, average, lowest and highest value, with single values and names only for a named meter, and SHALL take an `offset` to return the elements after the first 1,000.
+
+#### Scenario: The second page
+- **WHEN** an assistant reads a board of 1,400 elements with `offset: 1000`
+- **THEN** the remaining 400 elements are returned

@@ -1879,6 +1879,8 @@ export const messages: Messages = {
     clearYes: 'Eliminar',
     confirmExpired:
       'Esta pergunta expirou. Pede de novo se ainda quiseres eliminar.',
+    showOnBoard: 'Mostrar no quadro',
+    buttonBack: 'Voltar à resposta do assistente',
     privacyOk: 'Entendido',
     attach: 'Anexar imagens',
     removePicture: (number) => `Remover a imagem ${number}`,
