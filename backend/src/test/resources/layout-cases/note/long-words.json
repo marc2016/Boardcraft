@@ -1,0 +1,9 @@
+{
+  "name": "long-words",
+  "text": "Donaudampfschifffahrtsgesellschaftskapitän und Rindfleischetikettierungsüberwachungsaufgabenübertragungsgesetz und Kraftfahrzeughaftpflichtversicherung sowie Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung",
+  "w": 144,
+  "h": 144,
+  "expected": {
+    "h": 193.0
+  }
+}

@@ -40,6 +40,17 @@ export interface AssistantBoard {
   did: 'created' | 'copied_to'
 }
 
+/** A question the assistant asked back (#359), and what became of it. */
+export interface AssistantQuestion {
+  question: string
+  options: { label: string; description?: string }[]
+  recommended?: number
+  multiple: boolean
+  state: 'open' | 'answered' | 'skipped'
+  /** What the person answered, once they did. */
+  answer?: string
+}
+
 export type AssistantTurn =
   | {
       id: string
@@ -63,6 +74,7 @@ export type AssistantTurn =
       /** Why it failed, as the server or the connection said. */
       code?: string
       confirm?: AssistantConfirmation
+      question?: AssistantQuestion
     }
 
 /** The requests the panel offers to tap (#347); the server knows how each is answered. */
@@ -186,16 +198,36 @@ export function historyOf(
   turns: readonly AssistantTurn[],
 ): { role: 'user' | 'assistant'; text: string }[] {
   return turns
-    .filter((turn) => turn.text.trim() !== '')
+    .map((turn) => ({ turn, text: spoken(turn) }))
+    .filter(({ text }) => text.trim() !== '')
     .slice(-SENT_TURNS)
-    .map((turn) => ({
-      role: turn.role,
-      // Pictures are not sent again: the model is told that there were some.
-      text:
-        turn.role === 'user' && (turn.pictures ?? 0) > 0
-          ? `${turn.text}\n[${turn.pictures} ${turn.pictures === 1 ? 'picture' : 'pictures'}]`
-          : turn.text,
-    }))
+    .map(({ turn, text }) => ({ role: turn.role, text }))
+}
+
+/** A turn as the model reads it again: pictures are named, not sent again, and a question keeps its options. */
+function spoken(turn: AssistantTurn): string {
+  if (turn.role === 'user') {
+    return (turn.pictures ?? 0) > 0
+      ? `${turn.text}\n[${turn.pictures} ${turn.pictures === 1 ? 'picture' : 'pictures'}]`
+      : turn.text
+  }
+  const asked = turn.question
+  if (asked === undefined) {
+    return turn.text
+  }
+  const options = asked.options.map((option) => option.label).join(' | ')
+  return `${turn.text}\n[You asked: ${asked.question} Options: ${options}]`.trim()
+}
+
+/** The turns with every question that is still open marked as skipped. */
+export function skippedQuestions(
+  turns: readonly AssistantTurn[],
+): AssistantTurn[] {
+  return turns.map((turn) =>
+    turn.role === 'assistant' && turn.question?.state === 'open'
+      ? { ...turn, question: { ...turn.question, state: 'skipped' } }
+      : turn,
+  )
 }
 
 /** Steps as they are shown: the same thing done several times in a row is one line. */

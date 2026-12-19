@@ -2100,6 +2100,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Eliminar',
     confirmKeep: 'Manter',
+    question: {
+      recommended: 'Recomendado',
+      own: 'A tua própria resposta',
+      send: 'Enviar',
+      choose: 'Enviar a minha escolha',
+      answered: (answer) => `A tua resposta: ${answer}`,
+      skipped: 'Ignorada: perguntaste outra coisa.',
+    },
     deleted: (count) =>
       plural('pt', count, {
         one: 'Foi eliminado # elemento.',
@@ -2355,5 +2363,10 @@ export const messages: Messages = {
       l: 'Grande',
       xl: 'Muito grande',
     },
+  },
+  floatingPanel: {
+    move: 'Mover o painel',
+    resize: 'Redimensionar o painel',
+    reset: 'Voltar à margem',
   },
 }
