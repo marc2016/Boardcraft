@@ -204,6 +204,31 @@ class AssistantTests extends IntegrationTest {
     }
 
     @Test
+    void unlockingIsAStepOfItsOwn() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String note = UUID.randomUUID().toString();
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        tab.put(Map.of("id", note, "type", "note", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 144, "h", 144, "color", "yellow", "text", "Title", "locked", true)));
+        tab.next("elements");
+        this.models.then(Round.call("lock_elements", "{\"ids\": [\"%s\"], \"locked\": false}".formatted(note)));
+        this.models.then(Round.call("update_elements",
+                "{\"elements\": [{\"id\": \"%s\", \"color\": \"blue\"}]}".formatted(note)));
+        this.models.then(Round.say("Unlocked and blue."));
+
+        Answer answer = ask(ada, board, "unlock the title and make it blue");
+
+        assertThat(answer.events()).containsExactly("step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("unlock_elements");
+        assertThat(this.models.offered).contains("lock_elements");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].data.color")).containsExactly("blue");
+        assertThat(JsonPath.<List<Object>>read(stored, "$[*].data.locked")).isEmpty();
+    }
+
+    @Test
     void deletingMoreThanTwentyElementsInARequestWaitsForATap() {
         Browser ada = signedIn("ada@example.com");
         String board = boardWithKey(ada);

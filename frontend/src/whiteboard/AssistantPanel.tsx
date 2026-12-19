@@ -584,6 +584,10 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.ungrouped
       case 'arrange_elements':
         return s.arranged(step.count)
+      case 'lock_elements':
+        return s.locked(step.count)
+      case 'unlock_elements':
+        return s.unlocked(step.count)
       default:
         return s.other
     }

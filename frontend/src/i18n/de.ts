@@ -1889,6 +1889,16 @@ export const messages: Messages = {
       `Deine Anfragen und der Inhalt dieses Boards werden an den KI-Server unter ${address} gesendet.`,
     privacyOk: 'Verstanden',
     steps: {
+      locked: (count) =>
+        plural('de', count, {
+          one: '# Element gesperrt',
+          other: '# Elemente gesperrt',
+        }),
+      unlocked: (count) =>
+        plural('de', count, {
+          one: '# Element entsperrt',
+          other: '# Elemente entsperrt',
+        }),
       read: 'Board angesehen',
       search: 'Board durchsucht',
       created: (count) =>

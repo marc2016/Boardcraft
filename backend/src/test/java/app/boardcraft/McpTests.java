@@ -175,6 +175,45 @@ class McpTests extends IntegrationTest {
     }
 
     @Test
+    void lockingAndUnlockingChangeNothingElse() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = createBoard(ada, "Plans");
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        Assistant claude = assistant(personalToken(ada, "Claude", "write"));
+        String created = claude.call("create_elements", Map.of("boardId", board, "elements",
+                List.of(Map.of("type", "note", "text", "Agenda"), Map.of("type", "note", "text", "Ideas")))).result();
+        List<String> ids = JsonPath.read(created, "$.created[*].id");
+
+        String locked = claude.call("lock_elements", Map.of("boardId", board, "ids", ids, "locked", true)).result();
+        assertThat(JsonPath.<List<Boolean>>read(locked, "$.locked[*].locked")).containsExactly(true, true);
+        Assistant.Answer change = claude.call("update_elements",
+                Map.of("boardId", board, "elements", List.of(Map.of("id", ids.getFirst(), "text", "Changed"))));
+        assertThat(change.failed()).isTrue();
+        assertThat(change.result()).contains("locked");
+
+        String again = claude.call("lock_elements", Map.of("boardId", board, "ids", ids, "locked", true)).result();
+        assertThat(JsonPath.<List<String>>read(again, "$.locked")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(again, "$.alreadyLocked")).containsExactlyElementsOf(ids);
+
+        String unlocked = claude
+            .call("lock_elements", Map.of("boardId", board, "ids", ids.subList(0, 1), "locked", false))
+            .result();
+        assertThat(JsonPath.<List<String>>read(unlocked, "$.unlocked[*].text")).containsExactly("Agenda");
+        String read = claude.call("read_board", Map.of("boardId", board)).result();
+        assertThat(JsonPath.<List<String>>read(read, "$.elements[?(@.locked == true)].text")).containsExactly("Ideas");
+
+        // A viewer and a token that only reads lock nothing.
+        assertThat(assistant(personalToken(bob, "Bob", "write"))
+            .call("lock_elements", Map.of("boardId", board, "ids", ids, "locked", false))
+            .failed()).isTrue();
+        assertThat(assistant(personalToken(ada, "Reader", "read"))
+            .call("lock_elements", Map.of("boardId", board, "ids", ids, "locked", false))
+            .failed()).isTrue();
+    }
+
+    @Test
     void rightsAreThoseOfThePersonAndTheToken() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");
