@@ -239,6 +239,15 @@ export const en = {
         'The request took too long and was stopped. What was done until then stays.',
       failed: 'The assistant could not finish the request. Try again.',
       no_key: 'No API key is stored for the assistant of this board.',
+      bad_audio:
+        'The recording could not be used. Record again, for at most two minutes.',
+      no_voice: 'Spoken requests are not set up for this board.',
+      voice_limit_reached:
+        'Too many recordings in a short time. Try again in a few minutes.',
+      voice_refused:
+        'The speech provider refuses the key or the model. An administrator has to check the settings.',
+      voice_failed:
+        'The recording could not be written down. Try again in a moment.',
       no_images:
         'This model cannot read pictures. Ask without them or choose another model.',
       bad_image:
@@ -1870,6 +1879,19 @@ export const en = {
       `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to the AI server at ${address}.`,
     privacyKept:
       'Your conversation is kept for you for 30 days. Only you can see it; you can clear it at any time.',
+    speak: 'Speak your request',
+    stopSpeaking: 'Finish recording',
+    cancelSpeaking: 'Discard recording',
+    recording: (time: string) => `Recording ${time}`,
+    transcribing: 'Writing down what you said…',
+    nothingHeard:
+      'Nothing was understood. Try again, closer to the microphone.',
+    noMicrophone:
+      'The browser does not let Boardcraft use the microphone. Allow it for this page in the browser’s settings.',
+    recordingUnreadable: 'The recording could not be read. Try again.',
+    sendRightAway: 'Send right away',
+    privacyVoice:
+      'What you speak is sent as a recording to the provider that writes it down. The recording is kept nowhere on this server.',
     clearQuestion: 'Delete this conversation for good?',
     clearYes: 'Delete',
     confirmExpired:
@@ -2140,6 +2162,15 @@ export const en = {
       forAllBoards: 'Use the server’s key on all boards',
       forAllBoardsHint:
         'Boards without a key of their own use the key below. Switched off, only boards with their own key have the assistant.',
+      speech: 'Speech service',
+      speechHint:
+        'Writes down spoken requests on boards whose provider takes no speech, such as Claude. Boards on Gemini, OpenAI or Mistral use their own key for it.',
+      speechModelHint:
+        'The model that writes down speech, for example gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 or a Gemini model.',
+      speechStore: 'Store speech service',
+      speechRemove: 'Remove speech service',
+      speechStored: (provider: string, model: string) =>
+        `Speech is written down by ${provider} with the model ${model}.`,
       serverKey: 'Key of the server',
       keepConversations: 'Keep assistant conversations',
       keepConversationsHint:

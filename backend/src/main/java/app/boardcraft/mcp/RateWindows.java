@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * instances each counts on its own, which is good enough against a runaway
  * client.
  */
-final class RateWindows {
+public final class RateWindows {
 
     private record Window(Instant start, long count) {
     }
@@ -24,7 +24,7 @@ final class RateWindows {
 
     private final long limit;
 
-    RateWindows(Clock clock, Duration length, long limit) {
+    public RateWindows(Clock clock, Duration length, long limit) {
         this.clock = clock;
         this.length = length;
         this.limit = limit;
@@ -34,7 +34,7 @@ final class RateWindows {
      * Adds to the key's count if it stays within the limit.
      * @return 0 when taken, else the seconds until the window ends
      */
-    long take(String key, long amount) {
+    public long take(String key, long amount) {
         Instant now = this.clock.instant();
         if (this.windows.size() > 50_000) {
             this.windows.entrySet().removeIf((entry) -> !entry.getValue().start().plus(this.length).isAfter(now));

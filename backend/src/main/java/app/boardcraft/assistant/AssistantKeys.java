@@ -19,6 +19,9 @@ public class AssistantKeys {
     /** The scope of the server's key; a board's key has the board's id as scope. */
     public static final String SERVER = "server";
 
+    /** The scope of the server's speech service, which transcribes spoken requests (#329). */
+    public static final String SPEECH = "speech";
+
     /** A key as the settings show it. */
     public record Stored(String scope, Provider provider, String address, String model, String lastFour) {
     }
@@ -88,7 +91,7 @@ public class AssistantKeys {
     public void store(Key key, UUID by) {
         String secret = key.secret();
         String lastFour = secret.length() > 8 ? secret.substring(secret.length() - 4) : "";
-        UUID boardId = key.ofServer() ? null : UUID.fromString(key.scope());
+        UUID boardId = key.ofServer() || SPEECH.equals(key.scope()) ? null : UUID.fromString(key.scope());
         this.jdbc.sql("""
                 INSERT INTO assistant_keys (scope, board_id, provider, address, model, secret, last_four, set_by, set_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)

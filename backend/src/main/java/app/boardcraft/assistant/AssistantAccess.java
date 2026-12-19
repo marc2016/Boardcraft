@@ -51,6 +51,35 @@ public class AssistantAccess {
         return this.keys.stored(AssistantKeys.SERVER);
     }
 
+    /** The transcription models of the providers whose chat key also transcribes. */
+    static final String OPENAI_SPEECH = "gpt-4o-mini-transcribe";
+
+    static final String MISTRAL_SPEECH = "voxtral-mini-latest";
+
+    /** Whether spoken requests can be transcribed for this board (#329). */
+    public boolean hears(UUID boardId) {
+        return stored(boardId).map((stored) -> own(stored.provider())).orElse(false)
+                || (this.box.available() && this.keys.stored(AssistantKeys.SPEECH).isPresent());
+    }
+
+    /**
+     * The key that transcribes for this board: the assistant's own where its provider takes speech, else the
+     * server's speech service. Its model is the one that transcribes.
+     */
+    public Optional<Key> speech(UUID boardId) {
+        Optional<Key> own = key(boardId).filter((key) -> own(key.provider()))
+            .map((key) -> new Key(key.scope(), key.provider(), key.address(), switch (key.provider()) {
+                case OPENAI -> OPENAI_SPEECH;
+                case MISTRAL -> MISTRAL_SPEECH;
+                default -> key.model();
+            }, key.secret()));
+        return own.isPresent() ? own : this.keys.key(AssistantKeys.SPEECH);
+    }
+
+    private static boolean own(Provider provider) {
+        return provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.MISTRAL;
+    }
+
     /** The key a request on this board uses. */
     public Optional<Key> key(UUID boardId) {
         return stored(boardId).flatMap((stored) -> this.keys.key(stored.scope()));

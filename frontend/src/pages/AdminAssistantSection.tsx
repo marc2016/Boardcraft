@@ -18,6 +18,7 @@ import { describeError } from '@/lib/errors'
 import { formatNumber } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
+import { AdminSpeechService } from './AdminSpeechService'
 import { SettingsSection } from './settings/SettingsSection'
 
 /**
@@ -156,6 +157,12 @@ export function AdminAssistantSection() {
                   />
                 ) : (
                   <Alert>{t.assistant.key.noEncryption}</Alert>
+                )}
+                {settings.encryption && settings.speech !== undefined && (
+                  <AdminSpeechService
+                    stored={settings.speech}
+                    onChanged={setSettings}
+                  />
                 )}
                 {settings.key !== null && (
                   <>

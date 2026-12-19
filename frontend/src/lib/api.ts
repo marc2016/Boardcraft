@@ -1648,6 +1648,8 @@ export interface AssistantAvailability {
   images?: boolean
   /** Whether the server keeps the person's conversation; missing from a server before that. */
   kept?: boolean
+  /** Whether a request can be spoken (#329); missing from a server before that. */
+  voice?: boolean
 }
 
 /** One request to the assistant, with what the person looks at. */
@@ -1824,6 +1826,24 @@ export function clearAssistantConversation(boardId: string) {
   return request<void>('DELETE', `${assistantPath(boardId)}/conversation`)
 }
 
+/**
+ * Has a spoken request written down (#329). `wav` is the recording as
+ * `toWav` made it; the answer is empty when nothing was understood.
+ */
+export async function transcribeForAssistant(
+  boardId: string,
+  wav: Blob,
+  language: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const answer = await request<{ text: string }>(
+    'POST',
+    `${assistantPath(boardId)}/transcription?language=${encodeURIComponent(language)}`,
+    { raw: wav, signal },
+  )
+  return answer.text
+}
+
 /** Deletes what the assistant asked to delete, after the person said yes. */
 export function confirmAssistantDeletion(
   boardId: string,
@@ -1888,6 +1908,8 @@ export interface ServerAssistantSettings {
   keepConversations: boolean
   key: AssistantKey | null
   month: { requests: number; inputTokens: number; outputTokens: number }
+  /** The service that writes down spoken requests (#329); missing from a server before that. */
+  speech?: AssistantKey | null
 }
 
 /**
@@ -1965,6 +1987,20 @@ export function changeServerAssistantSettings(
   return request<ServerAssistantSettings>('PUT', SERVER_ASSISTANT, {
     body: change,
   })
+}
+
+/** Stores the server's speech service, after the server tried it. */
+export function storeServerSpeech(key: NewAssistantKey) {
+  return request<ServerAssistantSettings>('PUT', `${SERVER_ASSISTANT}/speech`, {
+    body: key,
+  })
+}
+
+export function removeServerSpeech() {
+  return request<ServerAssistantSettings>(
+    'DELETE',
+    `${SERVER_ASSISTANT}/speech`,
+  )
 }
 
 export function serverAssistantKey() {

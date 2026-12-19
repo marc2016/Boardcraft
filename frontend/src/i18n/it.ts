@@ -250,6 +250,15 @@ export const messages: Messages = {
       failed: 'L’assistente non è riuscito a completare la richiesta. Riprova.',
       no_key:
         'Non è salvata alcuna chiave API per l’assistente di questa lavagna.',
+      bad_audio:
+        'Non è stato possibile usare la registrazione. Registra di nuovo, al massimo due minuti.',
+      no_voice: 'Le richieste vocali non sono configurate per questa lavagna.',
+      voice_limit_reached:
+        'Troppe registrazioni in poco tempo. Riprova tra qualche minuto.',
+      voice_refused:
+        'Il servizio vocale rifiuta la chiave o il modello. Un amministratore deve controllare le impostazioni.',
+      voice_failed:
+        'Non è stato possibile trascrivere la registrazione. Riprova tra un attimo.',
       no_images:
         'Questo modello non sa leggere le immagini. Chiedi senza immagini o scegli un altro modello.',
       bad_image:
@@ -1907,6 +1916,19 @@ export const messages: Messages = {
       `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati al server IA all’indirizzo ${address}.`,
     privacyKept:
       'La tua conversazione viene conservata per te per 30 giorni. Solo tu puoi vederla; puoi cancellarla in qualsiasi momento.',
+    speak: 'Detta la tua richiesta',
+    stopSpeaking: 'Termina la registrazione',
+    cancelSpeaking: 'Scarta la registrazione',
+    recording: (time) => `Registrazione ${time}`,
+    transcribing: 'Trascrivo quello che hai detto…',
+    nothingHeard: 'Non si è capito nulla. Riprova, più vicino al microfono.',
+    noMicrophone:
+      'Il browser non lascia usare il microfono a Boardcraft. Consentilo per questa pagina nelle impostazioni del browser.',
+    recordingUnreadable:
+      'Non è stato possibile leggere la registrazione. Riprova.',
+    sendRightAway: 'Invia subito',
+    privacyVoice:
+      'Quello che dici viene inviato come registrazione al fornitore che lo trascrive. La registrazione non viene conservata da nessuna parte su questo server.',
     clearQuestion: 'Eliminare definitivamente questa conversazione?',
     clearYes: 'Elimina',
     confirmExpired:
@@ -2180,6 +2202,15 @@ export const messages: Messages = {
       forAllBoards: 'Usa la chiave del server su tutte le lavagne',
       forAllBoardsHint:
         'Le lavagne senza chiave propria usano la chiave qui sotto. Disattivato, solo le lavagne con una chiave propria hanno l’assistente.',
+      speech: 'Servizio vocale',
+      speechHint:
+        'Trascrive le richieste vocali sulle lavagne il cui fornitore non accetta la voce, come Claude. Le lavagne con Gemini, OpenAI o Mistral usano la propria chiave.',
+      speechModelHint:
+        'Il modello che trascrive la voce, per esempio gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 o un modello Gemini.',
+      speechStore: 'Salva il servizio vocale',
+      speechRemove: 'Rimuovi il servizio vocale',
+      speechStored: (provider, model) =>
+        `La voce viene trascritta da ${provider} con il modello ${model}.`,
       serverKey: 'Chiave del server',
       keepConversations: 'Conserva le conversazioni con l’assistente',
       keepConversationsHint:

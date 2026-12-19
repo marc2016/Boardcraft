@@ -1,6 +1,8 @@
 package app.boardcraft.assistant;
 
 import java.io.IOException;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -41,6 +45,7 @@ import app.boardcraft.mcp.Bearer;
 import app.boardcraft.mcp.BoardToolCatalog;
 import app.boardcraft.mcp.BoardToolCatalog.BoardTool;
 import app.boardcraft.mcp.BoardTools;
+import app.boardcraft.mcp.RateWindows;
 import app.boardcraft.security.AccountPrincipal;
 import app.boardcraft.web.ApiException;
 
@@ -65,6 +70,8 @@ class BoardAssistantController {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BoardAssistantController.class);
+
     /**
      * What the board screen needs to show the button and the panel.
      * @param available whether a request can be sent
@@ -76,7 +83,7 @@ class BoardAssistantController {
      * @param kept whether the server keeps the person's conversation; otherwise it lives in the tab
      */
     record Availability(boolean available, boolean write, boolean setUp, String provider, String address,
-            boolean images, boolean kept) {
+            boolean images, boolean kept, boolean voice) {
     }
 
     /** The person's own conversation on the board, as the panel shows it. */
@@ -100,6 +107,15 @@ class BoardAssistantController {
     record Deleted(int deleted) {
     }
 
+    record Transcription(String text) {
+    }
+
+    /** The languages of the interface, which a recording is probably spoken in. */
+    private static final Set<String> LANGUAGES = Set.of("en", "de", "fr", "es", "it", "nl", "pl", "pt");
+
+    /** Transcriptions a person gets in ten minutes. */
+    static final int TRANSCRIPTIONS = 30;
+
     private final BoardAccess access;
 
     private final AssistantAccess assistant;
@@ -118,12 +134,18 @@ class BoardAssistantController {
 
     private final GrantTokens grants;
 
+    private final Transcriber transcriber;
+
+    private final RateWindows spoken;
+
     /** Who has a request running on which board, on this instance. */
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     BoardAssistantController(BoardAccess access, AssistantAccess assistant, AssistantUsage usage, AssistantRuns runs,
             DeleteTokens tokens, BoardToolCatalog catalog, InstanceSettings instance,
-            AssistantConversations conversations, GrantTokens grants) {
+            AssistantConversations conversations, GrantTokens grants, Transcriber transcriber, Clock clock) {
+        this.transcriber = transcriber;
+        this.spoken = new RateWindows(clock, Duration.ofMinutes(10), TRANSCRIPTIONS);
         this.conversations = conversations;
         this.grants = grants;
         this.access = access;
@@ -140,7 +162,7 @@ class BoardAssistantController {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
         if (!this.assistant.on(id)) {
             // An owner can switch the board's assistant on again, but only where the server offers it.
-            return new Availability(false, false, false, null, null, false, false);
+            return new Availability(false, false, false, null, null, false, false, false);
         }
         Optional<Stored> key = this.assistant.stored(id);
         boolean owner = board.role() == Role.OWNER;
@@ -148,7 +170,8 @@ class BoardAssistantController {
                 key.isEmpty() && owner && this.assistant.boardKeys(),
                 key.map((stored) -> stored.provider().label()).orElse(null),
                 key.filter((stored) -> stored.provider() == Provider.CUSTOM).map(Stored::address).orElse(null),
-                key.map((stored) -> sees(stored.provider())).orElse(false), this.conversations.keeping());
+                key.map((stored) -> sees(stored.provider())).orElse(false), this.conversations.keeping(),
+                key.isPresent() && this.assistant.hears(id));
     }
 
     /** Whether the model behind a key is shown pictures: an own server only where the administrator said so. */
@@ -293,6 +316,43 @@ class BoardAssistantController {
     }
 
     /** The tap on "Delete": deletes exactly the elements the assistant asked for, without asking the model again. */
+    /**
+     * What a person said, as text for the request field (#329). The recording is passed to the provider that
+     * transcribes and kept nowhere; nothing of it is logged.
+     */
+    @PostMapping(path = "/transcription", consumes = "audio/wav")
+    Transcription transcribe(@PathVariable UUID id, @RequestParam(required = false) String language,
+            HttpServletRequest request, @AuthenticationPrincipal AccountPrincipal principal) throws IOException {
+        this.access.require(id, principal.id(), Role.VIEWER);
+        if (!this.assistant.on(id) || this.assistant.key(id).isEmpty()) {
+            throw ApiException.notFound();
+        }
+        Key key = this.assistant.speech(id)
+            .orElseThrow(() -> ApiException.conflict("no_voice", "Spoken requests are not set up for this board."));
+        byte[] audio = request.getInputStream().readNBytes(Speech.MAX_BYTES + 1);
+        Speech.seconds(audio);
+        long wait = this.spoken.take(principal.id().toString(), 1);
+        if (wait > 0) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "voice_limit_reached",
+                    "Too many recordings in a short time. Try again in a few minutes.", wait);
+        }
+        try {
+            String text = this.transcriber.transcribe(key, audio,
+                    language != null && LANGUAGES.contains(language) ? language : null);
+            return new Transcription(text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) : text);
+        }
+        catch (AssistantFailure ex) {
+            // Which kind of failure, never what was said.
+            log.warn("Transcribing failed on board {}: {}", id, ex.code().key());
+            throw switch (ex.code()) {
+                case KEY_REFUSED, MODEL_REFUSED -> new ApiException(HttpStatus.BAD_GATEWAY, "voice_refused",
+                        "The speech provider refused the key or the model.");
+                default -> new ApiException(HttpStatus.BAD_GATEWAY, "voice_failed",
+                        "The recording could not be transcribed. Try again in a moment.");
+            };
+        }
+    }
+
     @PostMapping("/confirm")
     Deleted confirm(@PathVariable UUID id, @RequestBody Confirmation body,
             @AuthenticationPrincipal AccountPrincipal principal) {

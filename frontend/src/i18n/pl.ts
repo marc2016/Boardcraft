@@ -243,6 +243,15 @@ export const messages: Messages = {
         'Prośba trwała zbyt długo i została zatrzymana. To, co zrobiono do tej pory, zostaje.',
       failed: 'Asystent nie mógł dokończyć prośby. Spróbuj ponownie.',
       no_key: 'Dla asystenta tej tablicy nie zapisano klucza API.',
+      bad_audio:
+        'Nie udało się użyć nagrania. Nagraj jeszcze raz, najwyżej dwie minuty.',
+      no_voice: 'Prośby mówione nie są skonfigurowane dla tej tablicy.',
+      voice_limit_reached:
+        'Za dużo nagrań w krótkim czasie. Spróbuj ponownie za kilka minut.',
+      voice_refused:
+        'Usługa mowy odrzuca klucz albo model. Administrator musi sprawdzić ustawienia.',
+      voice_failed:
+        'Nie udało się zapisać nagrania jako tekstu. Spróbuj ponownie za chwilę.',
       no_images:
         'Ten model nie potrafi czytać obrazów. Zapytaj bez nich albo wybierz inny model.',
       bad_image:
@@ -1965,6 +1974,19 @@ export const messages: Messages = {
       `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do serwera AI pod adresem ${address}.`,
     privacyKept:
       'Twoja rozmowa jest przechowywana dla ciebie przez 30 dni. Tylko ty ją widzisz; możesz ją usunąć w każdej chwili.',
+    speak: 'Powiedz swoją prośbę',
+    stopSpeaking: 'Zakończ nagrywanie',
+    cancelSpeaking: 'Odrzuć nagranie',
+    recording: (time) => `Nagrywanie ${time}`,
+    transcribing: 'Zapisuję, co powiedziałeś…',
+    nothingHeard:
+      'Nic nie zostało zrozumiane. Spróbuj ponownie, bliżej mikrofonu.',
+    noMicrophone:
+      'Przeglądarka nie pozwala Boardcraft używać mikrofonu. Zezwól na to dla tej strony w ustawieniach przeglądarki.',
+    recordingUnreadable: 'Nie udało się odczytać nagrania. Spróbuj ponownie.',
+    sendRightAway: 'Wyślij od razu',
+    privacyVoice:
+      'To, co mówisz, trafia jako nagranie do dostawcy, który zapisuje je jako tekst. Nagranie nie jest nigdzie przechowywane na tym serwerze.',
     clearQuestion: 'Usunąć tę rozmowę na dobre?',
     clearYes: 'Usuń',
     confirmExpired:
@@ -2279,6 +2301,15 @@ export const messages: Messages = {
       forAllBoards: 'Używaj klucza serwera na wszystkich tablicach',
       forAllBoardsHint:
         'Tablice bez własnego klucza korzystają z klucza poniżej. Po wyłączeniu asystenta mają tylko tablice z własnym kluczem.',
+      speech: 'Usługa mowy',
+      speechHint:
+        'Zapisuje prośby mówione jako tekst na tablicach, których dostawca nie przyjmuje mowy, na przykład Claude. Tablice z Gemini, OpenAI lub Mistral używają do tego własnego klucza.',
+      speechModelHint:
+        'Model, który zapisuje mowę jako tekst, na przykład gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 albo model Gemini.',
+      speechStore: 'Zapisz usługę mowy',
+      speechRemove: 'Usuń usługę mowy',
+      speechStored: (provider, model) =>
+        `Mowę zapisuje ${provider} modelem ${model}.`,
       serverKey: 'Klucz serwera',
       keepConversations: 'Przechowuj rozmowy z asystentem',
       keepConversationsHint:

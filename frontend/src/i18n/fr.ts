@@ -252,6 +252,15 @@ export const messages: Messages = {
       failed: 'L’assistant n’a pas pu terminer la demande. Réessaie.',
       no_key:
         'Aucune clé d’API n’est enregistrée pour l’assistant de ce tableau.',
+      bad_audio:
+        'L’enregistrement n’a pas pu être utilisé. Enregistre à nouveau, deux minutes au plus.',
+      no_voice: 'Les demandes vocales ne sont pas configurées pour ce tableau.',
+      voice_limit_reached:
+        'Trop d’enregistrements en peu de temps. Réessaie dans quelques minutes.',
+      voice_refused:
+        'Le service vocal refuse la clé ou le modèle. Un administrateur doit vérifier les réglages.',
+      voice_failed:
+        'L’enregistrement n’a pas pu être transcrit. Réessaie dans un instant.',
       no_images:
         'Ce modèle ne sait pas lire les images. Demande sans images ou choisis un autre modèle.',
       bad_image:
@@ -1892,6 +1901,18 @@ export const messages: Messages = {
       `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés au serveur d’IA à l’adresse ${address}.`,
     privacyKept:
       'Ta conversation est conservée pour toi pendant 30 jours. Toi seul peux la voir ; tu peux l’effacer à tout moment.',
+    speak: 'Dicter ta demande',
+    stopSpeaking: 'Terminer l’enregistrement',
+    cancelSpeaking: 'Abandonner l’enregistrement',
+    recording: (time) => `Enregistrement ${time}`,
+    transcribing: 'Transcription de ce que tu as dit…',
+    nothingHeard: 'Rien n’a été compris. Réessaie, plus près du micro.',
+    noMicrophone:
+      'Le navigateur ne laisse pas Boardcraft utiliser le micro. Autorise-le pour cette page dans les réglages du navigateur.',
+    recordingUnreadable: 'L’enregistrement n’a pas pu être lu. Réessaie.',
+    sendRightAway: 'Envoyer tout de suite',
+    privacyVoice:
+      'Ce que tu dis est envoyé sous forme d’enregistrement au fournisseur qui le transcrit. L’enregistrement n’est conservé nulle part sur ce serveur.',
     clearQuestion: 'Supprimer définitivement cette conversation ?',
     clearYes: 'Supprimer',
     confirmExpired:
@@ -2167,6 +2188,15 @@ export const messages: Messages = {
       forAllBoards: 'Utiliser la clé du serveur sur tous les tableaux',
       forAllBoardsHint:
         'Les tableaux sans clé propre utilisent la clé ci-dessous. Désactivé, seuls les tableaux avec leur propre clé ont l’assistant.',
+      speech: 'Service vocal',
+      speechHint:
+        'Transcrit les demandes vocales sur les tableaux dont le fournisseur n’accepte pas la voix, comme Claude. Les tableaux avec Gemini, OpenAI ou Mistral utilisent leur propre clé.',
+      speechModelHint:
+        'Le modèle qui transcrit la voix, par exemple gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 ou un modèle Gemini.',
+      speechStore: 'Enregistrer le service vocal',
+      speechRemove: 'Retirer le service vocal',
+      speechStored: (provider, model) =>
+        `La voix est transcrite par ${provider} avec le modèle ${model}.`,
       serverKey: 'Clé du serveur',
       keepConversations: 'Conserver les conversations avec l’assistant',
       keepConversationsHint:

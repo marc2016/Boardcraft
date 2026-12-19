@@ -254,6 +254,16 @@ export const messages: Messages = {
         'Der Assistent konnte die Anfrage nicht abschließen. Versuch es noch einmal.',
       no_key:
         'Für den Assistenten dieses Boards ist kein API-Schlüssel hinterlegt.',
+      bad_audio:
+        'Die Aufnahme konnte nicht verwendet werden. Nimm noch einmal auf, höchstens zwei Minuten.',
+      no_voice:
+        'Gesprochene Anfragen sind für dieses Board nicht eingerichtet.',
+      voice_limit_reached:
+        'Zu viele Aufnahmen in kurzer Zeit. Versuch es in ein paar Minuten noch einmal.',
+      voice_refused:
+        'Der Sprachdienst lehnt den Schlüssel oder das Modell ab. Eine Administratorin oder ein Administrator muss die Einstellungen prüfen.',
+      voice_failed:
+        'Die Aufnahme konnte nicht in Text umgewandelt werden. Versuch es gleich noch einmal.',
       no_images:
         'Dieses Modell kann keine Bilder lesen. Frag ohne Bilder oder wähle ein anderes Modell.',
       bad_image:
@@ -1893,6 +1903,20 @@ export const messages: Messages = {
       `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
     privacyKept:
       'Dein Verlauf wird 30 Tage für dich aufbewahrt. Nur du kannst ihn sehen; du kannst ihn jederzeit löschen.',
+    speak: 'Anfrage sprechen',
+    stopSpeaking: 'Aufnahme beenden',
+    cancelSpeaking: 'Aufnahme verwerfen',
+    recording: (time) => `Aufnahme ${time}`,
+    transcribing: 'Schreibe auf, was du gesagt hast …',
+    nothingHeard:
+      'Es wurde nichts verstanden. Versuch es noch einmal, näher am Mikrofon.',
+    noMicrophone:
+      'Der Browser lässt Boardcraft das Mikrofon nicht nutzen. Erlaube es für diese Seite in den Einstellungen des Browsers.',
+    recordingUnreadable:
+      'Die Aufnahme konnte nicht gelesen werden. Versuch es noch einmal.',
+    sendRightAway: 'Sofort senden',
+    privacyVoice:
+      'Was du sprichst, geht als Aufnahme an den Anbieter, der es in Text umwandelt. Die Aufnahme wird auf diesem Server nirgends aufbewahrt.',
     clearQuestion: 'Diesen Verlauf endgültig löschen?',
     clearYes: 'Löschen',
     confirmExpired:
@@ -2170,6 +2194,15 @@ export const messages: Messages = {
       forAllBoards: 'Schlüssel des Servers auf allen Boards nutzen',
       forAllBoardsHint:
         'Boards ohne eigenen Schlüssel nutzen den Schlüssel unten. Ausgeschaltet haben nur Boards mit eigenem Schlüssel den Assistenten.',
+      speech: 'Sprachdienst',
+      speechHint:
+        'Wandelt gesprochene Anfragen in Text um, auf Boards, deren Anbieter keine Sprache annimmt, etwa Claude. Boards mit Gemini, OpenAI oder Mistral nutzen dafür ihren eigenen Schlüssel.',
+      speechModelHint:
+        'Das Modell, das Sprache in Text umwandelt, zum Beispiel gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 oder ein Gemini-Modell.',
+      speechStore: 'Sprachdienst speichern',
+      speechRemove: 'Sprachdienst entfernen',
+      speechStored: (provider, model) =>
+        `Sprache wird von ${provider} mit dem Modell ${model} in Text umgewandelt.`,
       serverKey: 'Schlüssel des Servers',
       keepConversations: 'Verläufe mit dem Assistenten aufbewahren',
       keepConversationsHint:

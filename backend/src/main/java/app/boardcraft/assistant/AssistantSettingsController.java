@@ -65,7 +65,7 @@ class AssistantSettingsController {
     }
 
     record AdminView(boolean enabled, boolean boardKeys, boolean forAllBoards, int dailyLimit, boolean encryption,
-            KeyView key, AssistantUsage.Month month, boolean readsImages, boolean keepConversations) {
+            KeyView key, AssistantUsage.Month month, boolean readsImages, boolean keepConversations, KeyView speech) {
     }
 
     record AdminChange(Boolean enabled, Boolean boardKeys, Boolean forAllBoards, Integer dailyLimit,
@@ -97,8 +97,12 @@ class AssistantSettingsController {
 
     private final AdminLog log;
 
+    private final Transcriber transcriber;
+
     AssistantSettingsController(BoardAccess access, AssistantKeys keys, AssistantUsage usage, AssistantModels models,
-            InstanceSettings instance, SecretBox box, AdminLog log, AssistantConversations conversations) {
+            InstanceSettings instance, SecretBox box, AdminLog log, AssistantConversations conversations,
+            Transcriber transcriber) {
+        this.transcriber = transcriber;
         this.conversations = conversations;
         this.access = access;
         this.keys = keys;
@@ -204,7 +208,8 @@ class AssistantSettingsController {
         return new AdminView(this.instance.assistantEnabled(), this.instance.assistantBoardKeys(),
                 this.instance.assistantForAllBoards(), this.instance.assistantDailyLimit(), this.box.available(),
                 this.keys.stored(AssistantKeys.SERVER).map(KeyView::of).orElse(null), this.usage.serverMonth(),
-                this.instance.assistantOwnReadsImages(), this.instance.assistantKeepsConversations());
+                this.instance.assistantOwnReadsImages(), this.instance.assistantKeepsConversations(),
+                this.keys.stored(AssistantKeys.SPEECH).map(KeyView::of).orElse(null));
     }
 
     @PutMapping("/api/admin/assistant")
@@ -281,6 +286,52 @@ class AssistantSettingsController {
             this.log.record(principal.id(), Action.SETTINGS, null, Map.of("assistantKey", "removed"));
         }
         return ResponseEntity.ok(admin());
+    }
+
+    // ---- The speech service (#329) ----------------------------------------------------
+
+    /** Half a second of silence, to try a speech service with. */
+    private static final byte[] SILENCE = silence();
+
+    @PutMapping("/api/admin/assistant/speech")
+    AdminView storeSpeech(@RequestBody NewKey body, @AuthenticationPrincipal AccountPrincipal principal) {
+        Key key = key(AssistantKeys.SPEECH, body, true, true);
+        if (key.provider() == Provider.ANTHROPIC || key.provider() == Provider.OPENROUTER) {
+            throw ApiException.badRequest("invalid_provider", "This provider does not transcribe speech.");
+        }
+        try {
+            this.transcriber.transcribe(key, SILENCE, null);
+        }
+        catch (AssistantFailure ex) {
+            throw switch (ex.code()) {
+                case KEY_REFUSED -> ApiException.badRequest("key_refused", "The provider refused this key.");
+                case MODEL_REFUSED -> ApiException.badRequest("model_refused",
+                        "The provider does not transcribe with this model.");
+                default -> new ApiException(org.springframework.http.HttpStatus.BAD_GATEWAY, "provider_unreachable",
+                        "The provider could not be asked. Try again in a moment.");
+            };
+        }
+        this.keys.store(key, principal.id());
+        this.log.record(principal.id(), Action.SETTINGS, null, Map.of("assistantSpeech", key.provider().key()));
+        return admin();
+    }
+
+    @DeleteMapping("/api/admin/assistant/speech")
+    AdminView removeSpeech(@AuthenticationPrincipal AccountPrincipal principal) {
+        if (this.keys.remove(AssistantKeys.SPEECH)) {
+            this.log.record(principal.id(), Action.SETTINGS, null, Map.of("assistantSpeech", "removed"));
+        }
+        return admin();
+    }
+
+    private static byte[] silence() {
+        int samples = 8_000;
+        java.nio.ByteBuffer wav = java.nio.ByteBuffer.allocate(44 + samples * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        wav.put("RIFF".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(36 + samples * 2);
+        wav.put("WAVEfmt ".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(16);
+        wav.putShort((short) 1).putShort((short) 1).putInt(16_000).putInt(32_000).putShort((short) 2).putShort((short) 16);
+        wav.put("data".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(samples * 2);
+        return wav.array();
     }
 
     // ---- Shared ----------------------------------------------------------------------

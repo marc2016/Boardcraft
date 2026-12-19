@@ -251,6 +251,15 @@ export const messages: Messages = {
       failed: 'De assistent kon de vraag niet afmaken. Probeer het opnieuw.',
       no_key:
         'Er is geen API-sleutel opgeslagen voor de assistent van dit bord.',
+      bad_audio:
+        'De opname kon niet worden gebruikt. Neem opnieuw op, hooguit twee minuten.',
+      no_voice: 'Gesproken verzoeken zijn voor dit bord niet ingesteld.',
+      voice_limit_reached:
+        'Te veel opnamen in korte tijd. Probeer het over een paar minuten opnieuw.',
+      voice_refused:
+        'De spraakdienst weigert de sleutel of het model. Een beheerder moet de instellingen controleren.',
+      voice_failed:
+        'De opname kon niet worden uitgeschreven. Probeer het zo opnieuw.',
       no_images:
         'Dit model kan geen afbeeldingen lezen. Vraag het zonder afbeeldingen of kies een ander model.',
       bad_image:
@@ -1888,6 +1897,20 @@ export const messages: Messages = {
       `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar de AI-server op ${address} gestuurd.`,
     privacyKept:
       'Je gesprek wordt 30 dagen voor je bewaard. Alleen jij kunt het zien; je kunt het op elk moment wissen.',
+    speak: 'Je verzoek inspreken',
+    stopSpeaking: 'Opname beëindigen',
+    cancelSpeaking: 'Opname weggooien',
+    recording: (time) => `Opname ${time}`,
+    transcribing: 'Bezig met uitschrijven wat je zei…',
+    nothingHeard:
+      'Er is niets verstaan. Probeer het opnieuw, dichter bij de microfoon.',
+    noMicrophone:
+      'De browser laat Boardcraft de microfoon niet gebruiken. Sta het voor deze pagina toe in de instellingen van de browser.',
+    recordingUnreadable:
+      'De opname kon niet worden gelezen. Probeer het opnieuw.',
+    sendRightAway: 'Meteen versturen',
+    privacyVoice:
+      'Wat je zegt gaat als opname naar de aanbieder die het uitschrijft. De opname wordt nergens op deze server bewaard.',
     clearQuestion: 'Dit gesprek definitief verwijderen?',
     clearYes: 'Verwijderen',
     confirmExpired:
@@ -2161,6 +2184,15 @@ export const messages: Messages = {
       forAllBoards: 'Sleutel van de server op alle borden gebruiken',
       forAllBoardsHint:
         'Borden zonder eigen sleutel gebruiken de sleutel hieronder. Uitgeschakeld hebben alleen borden met een eigen sleutel de assistent.',
+      speech: 'Spraakdienst',
+      speechHint:
+        'Schrijft gesproken verzoeken uit op borden waarvan de aanbieder geen spraak aanneemt, zoals Claude. Borden met Gemini, OpenAI of Mistral gebruiken daarvoor hun eigen sleutel.',
+      speechModelHint:
+        'Het model dat spraak uitschrijft, bijvoorbeeld gpt-4o-mini-transcribe, voxtral-mini-latest, whisper-1 of een Gemini-model.',
+      speechStore: 'Spraakdienst opslaan',
+      speechRemove: 'Spraakdienst verwijderen',
+      speechStored: (provider, model) =>
+        `Spraak wordt uitgeschreven door ${provider} met het model ${model}.`,
       serverKey: 'Sleutel van de server',
       keepConversations: 'Gesprekken met de assistent bewaren',
       keepConversationsHint:

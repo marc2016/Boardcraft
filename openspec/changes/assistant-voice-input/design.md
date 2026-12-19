@@ -11,7 +11,7 @@
 4. **Which key.** First the board's assistant key if its provider is Gemini, OpenAI or Mistral; else the speech service (`assistant_keys` row with scope `speech`); else none. OpenRouter and own servers have no dependable transcription under the chat address, so they use the speech service. `Availability.voice` tells the panel.
 5. **The speech service is stored like the server's key**: encrypted, shown with its last four characters, checked on storing by transcribing half a second of silence. An own address only by the administrator, redirects not followed, as for the assistant's own server.
 6. **Language hint.** The panel sends the interface language (`?language=de`); it is a hint, not a filter.
-7. **What is said is content of the person**, typed by voice: it is the request, not data on the board, so no further guard is needed than for typing. An empty transcription answers `nothing_heard`.
+7. **What is said is content of the person**, typed by voice: it is the request, not data on the board, so no further guard is needed than for typing. An empty transcription is answered as empty text, and the panel says that nothing was understood.
 8. **Limits.** `RateWindows`: 30 per ten minutes per person. A transcription does not count against the daily requests; the request it becomes does.
 9. **"Send right away"** in `localStorage` (`boardcraft.assistant.voiceSend`), default off.
 10. **No microphone** where the browser has no `getUserMedia`, the page is not secure, or the assistant has no way to transcribe. A refused permission is said once in the panel, with no retry loop.
