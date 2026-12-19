@@ -1485,6 +1485,7 @@ export const en = {
       timer: 'Timer',
       exportImage: 'Export as image',
       exportPdf: 'Export as PDF…',
+      resultsPdf: 'Results document (PDF)…',
       exportFile: 'Export as Boardcraft file',
       snapping: 'Snapping',
       snapGrid: 'Snap to grid',
@@ -1986,6 +1987,18 @@ export const en = {
         label: 'Derive next steps',
         ask: 'Derive next steps from this board.',
       },
+      document: {
+        label: 'Results document (PDF)',
+        ask: 'Write a results document of this board.',
+      },
+    },
+    results: {
+      save: 'Save as PDF',
+      withBoard: 'With a picture of the board',
+      boardHeading: 'The board',
+      meta: (board: string, date: string) => `${board} · ${date}`,
+      fallbackTitle: (board: string) => `Results of ${board}`,
+      failed: 'The PDF could not be made. Try again.',
     },
     follow: {
       next_steps: {

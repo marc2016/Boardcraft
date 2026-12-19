@@ -1509,6 +1509,7 @@ export const messages: Messages = {
       timer: 'Temporizador',
       exportImage: 'Exportar como imagen',
       exportPdf: 'Exportar como PDF…',
+      resultsPdf: 'Documento de resultados (PDF)…',
       exportFile: 'Exportar como archivo de Boardcraft',
       snapping: 'Ajuste',
       snapGrid: 'Ajustar a la cuadrícula',
@@ -2013,6 +2014,18 @@ export const messages: Messages = {
         label: 'Derivar los próximos pasos',
         ask: 'Deriva los próximos pasos de este tablero.',
       },
+      document: {
+        label: 'Documento de resultados (PDF)',
+        ask: 'Escribe un documento de resultados de este tablero.',
+      },
+    },
+    results: {
+      save: 'Guardar como PDF',
+      withBoard: 'Con una imagen del tablero',
+      boardHeading: 'El tablero',
+      meta: (board: string, date: string) => `${board} · ${date}`,
+      fallbackTitle: (board: string) => `Resultados de ${board}`,
+      failed: 'No se pudo crear el PDF. Inténtalo de nuevo.',
     },
     follow: {
       next_steps: {

@@ -3,6 +3,7 @@ import {
   mdiBroom,
   mdiChatQuestionOutline,
   mdiClose,
+  mdiFilePdfBox,
   mdiCreationOutline,
   mdiFormatListChecks,
   mdiHelpCircleOutline,
@@ -32,6 +33,7 @@ import {
 import { Icon } from '@/components/Icon'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import { currentMessages } from '@/i18n'
 import { useT } from '@/i18n/LanguageContext'
 import { formatDate, formatDateTime, formatTime } from '@/lib/format'
@@ -81,6 +83,7 @@ import {
   type AttachedPicture,
 } from './assistantPictures'
 import { placeAnswer } from './assistantPlace'
+import { printResults } from './resultsPdf'
 import {
   answerAsText,
   answerBlocks,
@@ -652,6 +655,20 @@ function Assistant({
       .catch((error: unknown) => setFailure(describeError(error)))
   }
 
+  // A request to tap that came from elsewhere, such as the board's menu, goes once the panel can send it.
+  const waiting = store.assistantAsk
+  useEffect(() => {
+    if (
+      waiting !== null &&
+      seen &&
+      !busy &&
+      assistant?.available === true &&
+      store.takeAssistantAsk() !== null
+    ) {
+      send(a.suggest[waiting].ask, waiting)
+    }
+  })
+
   /** Puts an answer on the board as a text element, without asking the model again. */
   function put(answer: string) {
     const placed = placeAnswer(store, answer)
@@ -671,6 +688,7 @@ function Assistant({
           // Only where people voted in some way.
           ...(store.hasVotes ? (['votes'] as const) : []),
           'next_steps',
+          'document',
         ]
 
   const newDays = dayStarts(turns)
@@ -938,6 +956,13 @@ function Assistant({
                             data-slot="assistant-keep"
                             className="flex flex-wrap gap-1.5"
                           >
+                            {turn.kind === 'document' && (
+                              <SaveResults
+                                text={turn.text}
+                                at={turn.at}
+                                onFailure={setFailure}
+                              />
+                            )}
                             <Button
                               type="button"
                               size="sm"
@@ -1879,6 +1904,61 @@ function Abilities({
           )
         })}
       </ul>
+    </div>
+  )
+}
+
+/** "Save as PDF" below a results document (#360), with or without a picture of the board. */
+function SaveResults({
+  text,
+  at,
+  onFailure,
+}: {
+  text: string
+  at: string | undefined
+  onFailure: (failure: string) => void
+}) {
+  const { store } = useBoard()
+  const a = useT().assistant.results
+  const [withBoard, setWithBoard] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const switchId = useId()
+  return (
+    <div
+      data-slot="assistant-results"
+      className="flex w-full flex-wrap items-center gap-x-3 gap-y-1.5"
+    >
+      <Button
+        type="button"
+        size="sm"
+        disabled={saving}
+        onClick={() => {
+          setSaving(true)
+          printResults(store, text, {
+            meta: a.meta(
+              store.name,
+              formatDate(at ?? new Date().toISOString()),
+            ),
+            fallbackTitle: a.fallbackTitle(store.name),
+            picture: withBoard ? a.boardHeading : undefined,
+          })
+            .catch(() => onFailure(a.failed))
+            .finally(() => setSaving(false))
+        }}
+      >
+        <Icon path={mdiFilePdfBox} className="size-4" />
+        {a.save}
+      </Button>
+      {store.size > 0 && (
+        <span className="flex items-center gap-1.5 text-xs">
+          <Switch
+            id={switchId}
+            checked={withBoard}
+            onCheckedChange={setWithBoard}
+          />
+          <label htmlFor={switchId}>{a.withBoard}</label>
+        </span>
+      )}
     </div>
   )
 }

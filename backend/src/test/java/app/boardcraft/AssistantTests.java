@@ -690,6 +690,24 @@ class AssistantTests extends IntegrationTest {
     }
 
     @Test
+    void aResultsDocumentFollowsItsOutline() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.say("# Roadmap results\n## Summary\nLittle so far."));
+
+        Answer answer = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text",
+                "Schreib ein Ergebnisdokument zu diesem Board.", "kind", "document"));
+
+        assertThat(answer.events()).containsExactly("text", "done");
+        assertThat(this.models.prompts.getLast().getInstructions().getLast().getText())
+            .contains("<how_to_answer>\nWrite a results document of this board in Markdown")
+            .contains("\"## Next steps\"")
+            .contains("Do not invent names of people, dates, numbers or decisions.");
+        assertThat(ada.get(assistantOf(board) + "/conversation").<String>read("$.turns[1].kind"))
+            .isEqualTo("document");
+    }
+
+    @Test
     void conclusionsNameWhatTheyRestOnAndReachTheBoardWithAFollowUp() {
         Browser ada = signedIn("ada@example.com");
         String board = boardWithKey(ada);

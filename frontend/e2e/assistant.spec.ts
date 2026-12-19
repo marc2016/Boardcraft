@@ -885,6 +885,7 @@ test('a summary takes one tap, reads well and goes onto the board', async ({
     'What is still open?',
     'Find the themes',
     'Derive next steps',
+    'Results document (PDF)',
   ])
 
   await suggestions
@@ -1326,4 +1327,82 @@ test('the cards fit in German', async ({ page }) => {
       ? `${process.env.SHOTS}/assistant-abilities-de.png`
       : undefined,
   })
+})
+
+test('a results document is written by the assistant and saved as PDF', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  await page.addInitScript(() => {
+    // Counts the print dialogs instead of opening one.
+    ;(window as unknown as { printed: number }).printed = 0
+    HTMLIFrameElement.prototype.addEventListener = new Proxy(
+      HTMLIFrameElement.prototype.addEventListener,
+      {
+        apply(target, frame: HTMLIFrameElement, args) {
+          if (args[0] === 'load') {
+            const listener = args[1] as () => void
+            args[1] = () => {
+              frame.contentWindow!.print = () => {
+                ;(window as unknown as { printed: number }).printed++
+              }
+              listener()
+            }
+          }
+          return Reflect.apply(target, frame, args)
+        },
+      },
+    )
+  })
+  const asked = await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        [
+          'text',
+          {
+            delta:
+              '# Roadmap results\n## Summary\nThe team wants a **clearer** [[n1|pricing page]].\n## Next steps\n1. Rewrite it',
+          },
+        ],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    ),
+  )
+  await openBoard(page, BOARD)
+  // The board's menu opens the panel with the request, which goes once the note is read.
+  await page.locator('#board-menu-button').click()
+  await page.getByRole('menuitem', { name: 'Results document (PDF)…' }).click()
+  await expect(panel(page)).toBeVisible()
+  expect(asked).toHaveLength(0)
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+  await expect(turns(page)).toHaveCount(2)
+  expect(asked[0]).toMatchObject({
+    text: 'Write a results document of this board.',
+    kind: 'document',
+  })
+  const answer = turns(page).nth(1)
+  await expect(
+    answer.getByRole('heading', { name: 'Roadmap results' }),
+  ).toBeVisible()
+
+  await answer.getByLabel('With a picture of the board').click()
+  await answer.getByRole('button', { name: 'Save as PDF' }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(() => (window as unknown as { printed: number }).printed),
+    )
+    .toBe(1)
+  const html = await page
+    .locator('iframe[aria-hidden="true"]')
+    .getAttribute('srcdoc')
+  expect(html).toContain('<h1>Roadmap results</h1>')
+  expect(html).toContain('<h2>Next steps</h2>')
+  expect(html).toContain('<strong>clearer</strong> pricing page')
+  expect(html).toContain('@page{size:210mm 297mm;margin:20mm}')
+  const printed = page.frameLocator('iframe[aria-hidden="true"]')
+  await expect(printed.locator('.appendix svg')).toHaveCount(1)
+  await expect(printed.locator('.appendix')).toContainText('Pricing page')
+  // Only one request went: the document is not asked for again.
+  expect(asked).toHaveLength(1)
 })

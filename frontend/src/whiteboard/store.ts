@@ -23,6 +23,7 @@ import { notesOf, tablesTouched, tableWrites } from './tableLayout'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import type { BoardComment } from './comments'
+import type { SuggestedKind } from './assistant'
 import { isMine, mergeMessages, type ChatMessage } from './chat'
 import {
   freeLane,
@@ -307,6 +308,8 @@ export class BoardStore {
   chatOpen = false
   /** Whether the panel of the AI assistant is open. */
   assistantOpen = false
+  /** A request to tap that waits for the panel to send it. */
+  assistantAsk: SuggestedKind | null = null
   /** Whether the panel of the assistant closed itself to show elements of an answer, which waits behind the board. */
   assistantWaiting = false
   /** What the server says about the assistant on this board; null until it is known, and for guests. */
@@ -2632,6 +2635,23 @@ export class BoardStore {
         element.type === 'dot' ||
         (element.type === 'mood' && element.data.votes.length > 0),
     )
+  }
+
+  /**
+   * Opens the panel of the assistant with one of its requests to tap, which it
+   * sends once it can (#360: the results document from the board's menu).
+   */
+  askAssistant(kind: SuggestedKind) {
+    this.assistantAsk = kind
+    this.showAssistant(true)
+    this.notify()
+  }
+
+  /** Takes the request that `askAssistant` left for the panel. */
+  takeAssistantAsk(): SuggestedKind | null {
+    const kind = this.assistantAsk
+    this.assistantAsk = null
+    return kind
   }
 
   /** Opens the panel of the assistant, closing the chat and the comments, or closes it. */

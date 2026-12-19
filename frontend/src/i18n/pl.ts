@@ -1558,6 +1558,7 @@ export const messages: Messages = {
       timer: 'Minutnik',
       exportImage: 'Eksportuj jako obraz',
       exportPdf: 'Eksportuj jako PDF…',
+      resultsPdf: 'Dokument z wynikami (PDF)…',
       exportFile: 'Eksportuj jako plik Boardcraft',
       snapping: 'Przyciąganie',
       snapGrid: 'Przyciągaj do siatki',
@@ -2078,6 +2079,18 @@ export const messages: Messages = {
         label: 'Wyprowadź kolejne kroki',
         ask: 'Wyprowadź kolejne kroki z tej tablicy.',
       },
+      document: {
+        label: 'Dokument z wynikami (PDF)',
+        ask: 'Napisz dokument z wynikami tej tablicy.',
+      },
+    },
+    results: {
+      save: 'Zapisz jako PDF',
+      withBoard: 'Z obrazem tablicy',
+      boardHeading: 'Tablica',
+      meta: (board: string, date: string) => `${board} · ${date}`,
+      fallbackTitle: (board: string) => `Wyniki: ${board}`,
+      failed: 'Nie udało się utworzyć pliku PDF. Spróbuj ponownie.',
     },
     follow: {
       next_steps: {
