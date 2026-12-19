@@ -172,7 +172,8 @@ class AssistantTests extends IntegrationTest {
 
         // The model was only offered the tools that read; a call of another one ends the request.
         assertThat(answer.events()).containsExactly("error");
-        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements");
+        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons", "read_people",
+                "count_dots", "read_chat", "read_comments");
         assertThat(elements(ada, board)).isEmpty();
         // Somebody who is not signed in, as a guest who joined by link, is refused.
         assertThat(browser().post(assistantOf(board), Map.of("request", UUID.randomUUID().toString(), "text", "hi"))
@@ -201,6 +202,177 @@ class AssistantTests extends IntegrationTest {
         assertThat(answer.events()).containsExactly("step", "text", "done");
         assertThat(answer.<Boolean>read("step", "$.failed")).isTrue();
         assertThat(JsonPath.<List<Number>>read(elementsJson(ada, board), "$[*].data.x").getFirst().intValue()).isZero();
+    }
+
+    @Test
+    void unlockingIsAStepOfItsOwn() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String note = UUID.randomUUID().toString();
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        tab.put(Map.of("id", note, "type", "note", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 144, "h", 144, "color", "yellow", "text", "Title", "locked", true)));
+        tab.next("elements");
+        this.models.then(Round.call("lock_elements", "{\"ids\": [\"%s\"], \"locked\": false}".formatted(note)));
+        this.models.then(Round.call("update_elements",
+                "{\"elements\": [{\"id\": \"%s\", \"color\": \"blue\"}]}".formatted(note)));
+        this.models.then(Round.say("Unlocked and blue."));
+
+        Answer answer = ask(ada, board, "unlock the title and make it blue");
+
+        assertThat(answer.events()).containsExactly("step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("unlock_elements");
+        assertThat(this.models.offered).contains("lock_elements");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].data.color")).containsExactly("blue");
+        assertThat(JsonPath.<List<Object>>read(stored, "$[*].data.locked")).isEmpty();
+    }
+
+    @Test
+    void mindMapsTablesAndListsAreBuiltWithTheirOwnTools() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.call("create_mind_map", """
+                {"centre": {"text": "Launch", "children": [{"text": "Marketing"}, {"text": "Product"}]}}"""));
+        this.models.then(Round.call("create_table", """
+                {"columns": ["Good", "Bad"], "cells": [{"column": "Good", "notes": [{"text": "Pairing"}]}]}"""));
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "todo", "title": "Next", "entries": ["Book a room"]}]}"""));
+        this.models.then(Round.say("Built."));
+
+        Answer answer = ask(ada, board, "a mind map for the launch, a retro table and a to-do list");
+
+        assertThat(answer.events()).containsExactly("step", "step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("create_mind_map");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(3);
+        assertThat(this.models.offered).contains("create_mind_map", "add_topics", "create_table", "sort_into_table",
+                "change_table", "change_todo_list", "search_icons");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].type")).containsExactlyInAnyOrder("topic", "topic",
+                "topic", "table", "note", "todo");
+    }
+
+    @Test
+    void anImageIsOnlyFetchedFromAnAddressThePersonTyped() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "image", "url": "http://127.0.0.1:9/secret?board=plans"}]}"""));
+        this.models.then(Round.say("I need the address from you."));
+
+        Answer answer = ask(ada, board, "put our logo on the board");
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<Boolean>read("step", "$.failed")).isTrue();
+        assertThat(elements(ada, board)).isEmpty();
+    }
+
+    @Test
+    void aViewerBuildsNoMindMap() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = boardWithKey(ada);
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        this.models.then(Round.call("create_mind_map", "{\"centre\": {\"text\": \"Launch\"}}"));
+        this.models.then(Round.say("You can only read this board."));
+
+        ask(bob, board, "a mind map for the launch");
+
+        assertThat(elements(ada, board)).isEmpty();
+    }
+
+    @Test
+    void copiesAreMadeAndChangedInOneRequest() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String card = notes(ada, board, 1).getFirst();
+        this.models.then(Round.call("duplicate_elements",
+                "{\"ids\": [\"%s\"], \"copies\": 3, \"dx\": 168}".formatted(card)));
+        this.models.then((prompt) -> {
+            // The model reads the ids of the copies from the answer of the tool and names them.
+            String told = prompt.getInstructions().getLast().toString();
+            List<String> ids = new ArrayList<>();
+            java.util.regex.Matcher found = java.util.regex.Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+                .matcher(told);
+            while (found.find()) {
+                if (!found.group().equals(card) && !ids.contains(found.group())) {
+                    ids.add(found.group());
+                }
+            }
+            assertThat(ids).hasSize(3);
+            return Round.call("update_elements",
+                    "{\"elements\": [{\"id\": \"%s\", \"text\": \"B\"}, {\"id\": \"%s\", \"text\": \"C\"}, {\"id\": \"%s\", \"text\": \"D\"}]}"
+                        .formatted(ids.get(0), ids.get(1), ids.get(2)));
+        });
+        this.models.then(Round.call("order_elements", "{\"ids\": [\"%s\"], \"to\": \"back\"}".formatted(card)));
+        this.models.then(Round.say("Three more."));
+
+        Answer answer = ask(ada, board, "three more of this card, named B, C and D");
+
+        assertThat(answer.events()).containsExactly("step", "step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("duplicate_elements");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].data.text")).containsExactlyInAnyOrder("Note 0", "B", "C",
+                "D");
+    }
+
+    @Test
+    void aTimerIsStartedOnRequestAndASecondOneIsRefused() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        this.models.then(Round.call("control_timer", "{\"action\": \"start\", \"seconds\": 600}"));
+        this.models.then(Round.say("Ten minutes are running."));
+
+        Answer answer = ask(ada, board, "start ten minutes");
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("timer_start");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(600);
+        assertThat(JsonPath.<Integer>read(tab.next("timer"), "$.timer.durationMs")).isEqualTo(600_000);
+
+        this.models.then(Round.call("control_timer", "{\"action\": \"start\", \"seconds\": 300}"));
+        this.models.then(Round.say("A timer is already running."));
+        Answer second = ask(ada, board, "start five minutes");
+        assertThat(second.<Boolean>read("step", "$.failed")).isTrue();
+        assertThat(JsonPath.<Integer>read(ada.socket(board).next("init"), "$.timer.durationMs")).isEqualTo(600_000);
+    }
+
+    @Test
+    void peopleAreBroughtToTheTabThatAsked() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = boardWithKey(ada);
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "editor"))
+            .status()).isEqualTo(201);
+        Socket own = ada.socket(board);
+        String me = JsonPath.read(own.next("init"), "$.you.id");
+        Socket other = bob.socket(board);
+        String them = JsonPath.read(other.next("init"), "$.you.id");
+        this.models.then(Round.call("bring_people", "{\"all\": true}"));
+        this.models.then(Round.say("Everyone is with you."));
+
+        Answer answer = ask(ada, board,
+                Map.of("request", UUID.randomUUID().toString(), "text", "bring everyone to me", "connection", me));
+
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("bring_people");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(1);
+        assertThat(JsonPath.<String>read(other.next("brought"), "$.by")).isEqualTo(me);
+
+        // Without a tab of their own on the board, and with somebody else's tab, nobody is brought.
+        for (Map<String, Object> body : List.of(
+                Map.<String, Object>of("request", UUID.randomUUID().toString(), "text", "bring everyone to me"),
+                Map.<String, Object>of("request", UUID.randomUUID().toString(), "text", "bring everyone to me",
+                        "connection", them))) {
+            this.models.then(Round.call("bring_people", "{\"all\": true}"));
+            this.models.then(Round.say("I could not."));
+            Answer refused = ask(ada, board, body);
+            assertThat(refused.<Boolean>read("step", "$.failed")).isTrue();
+        }
+        assertThat(own.receives("brought", Duration.ofMillis(300))).isFalse();
     }
 
     @Test

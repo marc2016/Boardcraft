@@ -1866,11 +1866,88 @@ export const messages: Messages = {
     setUpAction: 'Abrir as definições do quadro',
     gone: 'O assistente já não está disponível neste quadro.',
     privacy: (provider) =>
-      `Os teus pedidos e o conteúdo deste quadro são enviados para ${provider}, que lhes responde.`,
+      `Os teus pedidos e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para ${provider}, que lhes responde.`,
     privacyOwn: (address) =>
-      `Os teus pedidos e o conteúdo deste quadro são enviados para o servidor de IA em ${address}.`,
+      `Os teus pedidos e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para o servidor de IA em ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      timerStarted: (time) =>
+        time === ''
+          ? 'Temporizador iniciado'
+          : `Temporizador iniciado: ${time}`,
+      timerPaused: 'Temporizador em pausa',
+      timerResumed: 'Temporizador retomado',
+      timerLonger: 'Temporizador: mais um minuto',
+      timerStopped: 'Temporizador parado',
+      timerReset: 'Temporizador reposto',
+      breakoutAssigned: 'Pessoa atribuída a uma sala',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Salas de grupo iniciadas'
+          : `Salas de grupo iniciadas: ${minutes} min`,
+      breakoutEnded: 'Salas de grupo terminadas, todos de volta',
+      inboxOpened: 'Caixa de entrada aberta',
+      inboxClosed: 'Caixa de entrada fechada',
+      chatSent: 'Mensagem de chat enviada',
+      commented: 'Comentário adicionado',
+      breakoutShuffled: (count) =>
+        plural('pt', count, {
+          one: '# pessoa distribuída pelas salas',
+          other: '# pessoas distribuídas pelas salas',
+        }),
+      dotsPlaced: (count) =>
+        plural('pt', count, {
+          one: '# ponto colocado',
+          other: '# pontos colocados',
+        }),
+      peopleBrought: (count) =>
+        plural('pt', count, {
+          one: '# pessoa trazida até ti',
+          other: '# pessoas trazidas até ti',
+        }),
+      broughtToFront: (count) =>
+        plural('pt', count, {
+          one: '# elemento trazido para a frente',
+          other: '# elementos trazidos para a frente',
+        }),
+      sentToBack: (count) =>
+        plural('pt', count, {
+          one: '# elemento enviado para trás',
+          other: '# elementos enviados para trás',
+        }),
+      copied: (count) =>
+        plural('pt', count, {
+          one: '# elemento copiado',
+          other: '# elementos copiados',
+        }),
+      mindMap: (count) =>
+        plural('pt', count, {
+          one: 'Mapa mental criado com # tópico',
+          other: 'Mapa mental criado com # tópicos',
+        }),
+      topics: (count) =>
+        plural('pt', count, {
+          one: '# tópico adicionado',
+          other: '# tópicos adicionados',
+        }),
+      sorted: (count) =>
+        plural('pt', count, {
+          one: '# nota adesiva ordenada na tabela',
+          other: '# notas adesivas ordenadas na tabela',
+        }),
+      table: 'Tabela criada',
+      tableChanged: 'Tabela alterada',
+      todo: 'Lista de tarefas alterada',
+      locked: (count) =>
+        plural('pt', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('pt', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Quadro consultado',
       search: 'Pesquisa no quadro',
       created: (count) =>

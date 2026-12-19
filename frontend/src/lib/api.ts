@@ -1657,6 +1657,8 @@ export interface AssistantAsk {
   /** What the request before changed. */
   lastChanged: readonly string[]
   history: readonly { role: 'user' | 'assistant'; text: string }[]
+  /** This tab on the board's connection, for what brings people to its view. */
+  connection?: string
 }
 
 /** What the server tells while a request runs. */

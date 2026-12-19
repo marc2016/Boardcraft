@@ -1883,11 +1883,86 @@ export const messages: Messages = {
     setUpAction: 'Ouvrir les paramètres du tableau',
     gone: 'L’assistant n’est plus disponible sur ce tableau.',
     privacy: (provider) =>
-      `Tes demandes et le contenu de ce tableau sont envoyés à ${provider}, qui y répond.`,
+      `Tes demandes et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés à ${provider}, qui y répond.`,
     privacyOwn: (address) =>
-      `Tes demandes et le contenu de ce tableau sont envoyés au serveur d’IA à l’adresse ${address}.`,
+      `Tes demandes et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés au serveur d’IA à l’adresse ${address}.`,
     privacyOk: 'Compris',
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Minuteur lancé' : `Minuteur lancé : ${time}`,
+      timerPaused: 'Minuteur en pause',
+      timerResumed: 'Minuteur relancé',
+      timerLonger: 'Minuteur : une minute de plus',
+      timerStopped: 'Minuteur arrêté',
+      timerReset: 'Minuteur réinitialisé',
+      breakoutAssigned: 'Personne placée dans une salle',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Sous-groupes lancés'
+          : `Sous-groupes lancés : ${minutes} min`,
+      breakoutEnded: 'Sous-groupes terminés, tout le monde est revenu',
+      inboxOpened: 'Boîte de réception ouverte',
+      inboxClosed: 'Boîte de réception fermée',
+      chatSent: 'Message envoyé dans le chat',
+      commented: 'Commentaire ajouté',
+      breakoutShuffled: (count) =>
+        plural('fr', count, {
+          one: '# personne répartie dans les salles',
+          other: '# personnes réparties dans les salles',
+        }),
+      dotsPlaced: (count) =>
+        plural('fr', count, {
+          one: '# point placé',
+          other: '# points placés',
+        }),
+      peopleBrought: (count) =>
+        plural('fr', count, {
+          one: '# personne amenée à toi',
+          other: '# personnes amenées à toi',
+        }),
+      broughtToFront: (count) =>
+        plural('fr', count, {
+          one: '# élément mis au premier plan',
+          other: '# éléments mis au premier plan',
+        }),
+      sentToBack: (count) =>
+        plural('fr', count, {
+          one: '# élément mis à l’arrière-plan',
+          other: '# éléments mis à l’arrière-plan',
+        }),
+      copied: (count) =>
+        plural('fr', count, {
+          one: '# élément copié',
+          other: '# éléments copiés',
+        }),
+      mindMap: (count) =>
+        plural('fr', count, {
+          one: 'Carte mentale créée avec # sujet',
+          other: 'Carte mentale créée avec # sujets',
+        }),
+      topics: (count) =>
+        plural('fr', count, {
+          one: '# sujet ajouté',
+          other: '# sujets ajoutés',
+        }),
+      sorted: (count) =>
+        plural('fr', count, {
+          one: '# note adhésive rangée dans le tableau',
+          other: '# notes adhésives rangées dans le tableau',
+        }),
+      table: 'Tableau créé',
+      tableChanged: 'Tableau modifié',
+      todo: 'Liste de tâches modifiée',
+      locked: (count) =>
+        plural('fr', count, {
+          one: '# élément verrouillé',
+          other: '# éléments verrouillés',
+        }),
+      unlocked: (count) =>
+        plural('fr', count, {
+          one: '# élément déverrouillé',
+          other: '# éléments déverrouillés',
+        }),
       read: 'Tableau consulté',
       search: 'Recherche dans le tableau',
       created: (count) =>

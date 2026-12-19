@@ -1884,11 +1884,86 @@ export const messages: Messages = {
     setUpAction: 'Board-Einstellungen öffnen',
     gone: 'Der Assistent ist auf diesem Board nicht mehr verfügbar.',
     privacy: (provider) =>
-      `Deine Anfragen und der Inhalt dieses Boards werden an ${provider} gesendet und dort beantwortet.`,
+      `Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an ${provider} gesendet und dort beantwortet.`,
     privacyOwn: (address) =>
-      `Deine Anfragen und der Inhalt dieses Boards werden an den KI-Server unter ${address} gesendet.`,
+      `Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
     privacyOk: 'Verstanden',
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer gestartet' : `Timer gestartet: ${time}`,
+      timerPaused: 'Timer angehalten',
+      timerResumed: 'Timer läuft weiter',
+      timerLonger: 'Timer: eine Minute mehr',
+      timerStopped: 'Timer beendet',
+      timerReset: 'Timer zurückgesetzt',
+      breakoutAssigned: 'Person einem Raum zugeteilt',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Breakout gestartet'
+          : `Breakout gestartet: ${minutes} Min.`,
+      breakoutEnded: 'Breakout beendet, alle zurückgeholt',
+      inboxOpened: 'Eingang geöffnet',
+      inboxClosed: 'Eingang geschlossen',
+      chatSent: 'Chat-Nachricht gesendet',
+      commented: 'Kommentar hinzugefügt',
+      breakoutShuffled: (count) =>
+        plural('de', count, {
+          one: '# Person auf die Räume verteilt',
+          other: '# Personen auf die Räume verteilt',
+        }),
+      dotsPlaced: (count) =>
+        plural('de', count, {
+          one: '# Punkt gesetzt',
+          other: '# Punkte gesetzt',
+        }),
+      peopleBrought: (count) =>
+        plural('de', count, {
+          one: '# Person zu dir geholt',
+          other: '# Personen zu dir geholt',
+        }),
+      broughtToFront: (count) =>
+        plural('de', count, {
+          one: '# Element nach vorn geholt',
+          other: '# Elemente nach vorn geholt',
+        }),
+      sentToBack: (count) =>
+        plural('de', count, {
+          one: '# Element nach hinten gestellt',
+          other: '# Elemente nach hinten gestellt',
+        }),
+      copied: (count) =>
+        plural('de', count, {
+          one: '# Element kopiert',
+          other: '# Elemente kopiert',
+        }),
+      mindMap: (count) =>
+        plural('de', count, {
+          one: 'Mindmap mit # Thema gebaut',
+          other: 'Mindmap mit # Themen gebaut',
+        }),
+      topics: (count) =>
+        plural('de', count, {
+          one: '# Thema ergänzt',
+          other: '# Themen ergänzt',
+        }),
+      sorted: (count) =>
+        plural('de', count, {
+          one: '# Haftnotiz in die Tabelle sortiert',
+          other: '# Haftnotizen in die Tabelle sortiert',
+        }),
+      table: 'Tabelle angelegt',
+      tableChanged: 'Tabelle geändert',
+      todo: 'To-do-Liste geändert',
+      locked: (count) =>
+        plural('de', count, {
+          one: '# Element gesperrt',
+          other: '# Elemente gesperrt',
+        }),
+      unlocked: (count) =>
+        plural('de', count, {
+          one: '# Element entsperrt',
+          other: '# Elemente entsperrt',
+        }),
       read: 'Board angesehen',
       search: 'Board durchsucht',
       created: (count) =>

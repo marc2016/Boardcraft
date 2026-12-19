@@ -1861,11 +1861,84 @@ export const en = {
     setUpAction: 'Open board settings',
     gone: 'The assistant is not available on this board any more.',
     privacy: (provider: string) =>
-      `Your requests and the content of this board are sent to ${provider}, which answers them.`,
+      `Your requests and the content of this board, with its chat, its comments and the names of the people on it are sent to ${provider}, which answers them.`,
     privacyOwn: (address: string) =>
-      `Your requests and the content of this board are sent to the AI server at ${address}.`,
+      `Your requests and the content of this board, with its chat, its comments and the names of the people on it are sent to the AI server at ${address}.`,
     privacyOk: 'Understood',
     steps: {
+      timerStarted: (time: string): string =>
+        time === '' ? 'Timer started' : `Timer started: ${time}`,
+      timerPaused: 'Timer paused',
+      timerResumed: 'Timer resumed',
+      timerLonger: 'Timer: one more minute',
+      timerStopped: 'Timer stopped',
+      timerReset: 'Timer reset',
+      breakoutAssigned: 'Person assigned to a room',
+      breakoutStarted: (minutes: number): string =>
+        minutes === 0 ? 'Breakout started' : `Breakout started: ${minutes} min`,
+      breakoutEnded: 'Breakout ended, everyone brought back',
+      inboxOpened: 'Inbox opened',
+      inboxClosed: 'Inbox closed',
+      chatSent: 'Chat message sent',
+      commented: 'Comment added',
+      breakoutShuffled: (count: number): string =>
+        plural('en', count, {
+          one: 'Shuffled # person into the rooms',
+          other: 'Shuffled # people into the rooms',
+        }),
+      dotsPlaced: (count: number): string =>
+        plural('en', count, {
+          one: 'Placed # dot',
+          other: 'Placed # dots',
+        }),
+      peopleBrought: (count: number): string =>
+        plural('en', count, {
+          one: 'Brought # person to you',
+          other: 'Brought # people to you',
+        }),
+      broughtToFront: (count: number): string =>
+        plural('en', count, {
+          one: 'Brought # element to the front',
+          other: 'Brought # elements to the front',
+        }),
+      sentToBack: (count: number): string =>
+        plural('en', count, {
+          one: 'Sent # element to the back',
+          other: 'Sent # elements to the back',
+        }),
+      copied: (count: number): string =>
+        plural('en', count, {
+          one: 'Copied # element',
+          other: 'Copied # elements',
+        }),
+      mindMap: (count: number): string =>
+        plural('en', count, {
+          one: 'Built a mind map with # topic',
+          other: 'Built a mind map with # topics',
+        }),
+      topics: (count: number): string =>
+        plural('en', count, {
+          one: 'Added # topic',
+          other: 'Added # topics',
+        }),
+      sorted: (count: number): string =>
+        plural('en', count, {
+          one: 'Sorted # sticky note into the table',
+          other: 'Sorted # sticky notes into the table',
+        }),
+      table: 'Created a table',
+      tableChanged: 'Changed the table',
+      todo: 'Changed the to-do list',
+      locked: (count: number): string =>
+        plural('en', count, {
+          one: 'Locked # element',
+          other: 'Locked # elements',
+        }),
+      unlocked: (count: number): string =>
+        plural('en', count, {
+          one: 'Unlocked # element',
+          other: 'Unlocked # elements',
+        }),
       read: 'Looked at the board',
       search: 'Searched the board',
       created: (count: number): string =>
