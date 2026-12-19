@@ -25,4 +25,11 @@ public class TestcontainersConfiguration {
     Clock movableClock() {
         return new MovableClock();
     }
+
+    /** In place of the AI providers, which no test calls. */
+    @Bean
+    @Primary
+    ScriptedModels scriptedModels() {
+        return new ScriptedModels();
+    }
 }

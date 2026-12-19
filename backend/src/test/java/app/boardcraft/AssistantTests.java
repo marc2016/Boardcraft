@@ -1,0 +1,410 @@
+package app.boardcraft;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+
+import app.boardcraft.ScriptedModels.Call;
+import app.boardcraft.ScriptedModels.Round;
+import app.boardcraft.assistant.AssistantFailure;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** The AI assistant on a board, its keys and its limits (change add-assistant-panel). The model is scripted. */
+class AssistantTests extends IntegrationTest {
+
+    private static final String KEY = "sk-ant-test-0123456789abcdef";
+
+    @Autowired
+    ScriptedModels models;
+
+    @BeforeEach
+    void noScript() {
+        this.models.reset();
+    }
+
+    // ---- Keys ------------------------------------------------------------------------
+
+    @Test
+    void anOwnerStoresAKeyThatNoAnswerShows() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = sharedBoard(ada, "Plan", "bob@example.com", "editor");
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.available")).isFalse();
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.setUp")).isTrue();
+        assertThat(bob.get(assistantOf(board)).<Boolean>read("$.setUp")).isFalse();
+
+        Browser.Response checked = ada.post(assistantOf(board) + "/key/check", Map.of("provider", "anthropic", "key", KEY));
+        assertThat(checked.<String>read("$.suggested")).isEqualTo("claude-opus-5-5");
+        Browser.Response stored = ada.put(assistantOf(board) + "/key",
+                Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
+
+        assertThat(stored.status()).isEqualTo(200);
+        assertThat(stored.<String>read("$.key.lastFour")).isEqualTo("cdef");
+        assertThat(stored.<String>read("$.key.model")).isEqualTo("claude-opus-5-5");
+        assertThat(stored.body()).doesNotContain(KEY);
+        assertThat(ada.get(assistantOf(board) + "/settings").body()).doesNotContain(KEY);
+        // Encrypted in the database.
+        byte[] secret = this.jdbc.sql("SELECT secret FROM assistant_keys WHERE scope = ?").param(board).query(byte[].class).single();
+        assertThat(new String(secret, java.nio.charset.StandardCharsets.ISO_8859_1)).doesNotContain(KEY);
+        Browser.Response available = bob.get(assistantOf(board));
+        assertThat(available.<Boolean>read("$.available")).isTrue();
+        assertThat(available.<String>read("$.provider")).isEqualTo("Anthropic");
+        // An editor sees that a key is stored and cannot change it.
+        assertThat(bob.get(assistantOf(board) + "/settings").<String>read("$.key.lastFour")).isEqualTo("cdef");
+        assertThat(bob.get(assistantOf(board) + "/settings").<Boolean>read("$.canChange")).isFalse();
+        assertThat(bob.delete(assistantOf(board) + "/key").status()).isEqualTo(403);
+        assertThat(bob.put(assistantOf(board) + "/key", Map.of("provider", "anthropic", "key", KEY, "model", "m")).status())
+            .isEqualTo(403);
+
+        assertThat(ada.delete(assistantOf(board) + "/key").status()).isEqualTo(200);
+        assertThat(bob.get(assistantOf(board)).<Boolean>read("$.available")).isFalse();
+    }
+
+    @Test
+    void aKeyTheProviderRefusesIsNotStored() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Plan");
+
+        Browser.Response refused = ada.put(assistantOf(board) + "/key",
+                Map.of("provider", "anthropic", "key", "wrong", "model", "claude-opus-5-5"));
+
+        assertThat(refused.status()).isEqualTo(400);
+        assertThat(refused.code()).isEqualTo("key_refused");
+        assertThat(ada.get(assistantOf(board) + "/settings").<Object>read("$.key")).isNull();
+        // An address of their own is for administrators only.
+        assertThat(ada.put(assistantOf(board) + "/key",
+                Map.of("provider", "custom", "key", "", "address", "http://localhost:11434/v1", "model", "llama"))
+            .code()).isEqualTo("invalid_provider");
+    }
+
+    @Test
+    void theServersKeyIsForAdministratorsAndServesBoardsWithoutTheirOwn() {
+        Browser admin = signedIn("admin@example.com");
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Plan");
+        assertThat(ada.put("/api/admin/assistant/key", Map.of("provider", "anthropic", "key", KEY, "model", "m")).status())
+            .isEqualTo(403);
+
+        Browser.Response stored = admin.put("/api/admin/assistant/key", Map.of("provider", "custom", "key", "",
+                "address", "http://ollama:11434/v1/", "model", "qwen3"));
+
+        assertThat(stored.status()).isEqualTo(200);
+        assertThat(stored.<String>read("$.key.address")).isEqualTo("http://ollama:11434/v1");
+        Browser.Response available = ada.get(assistantOf(board));
+        assertThat(available.<Boolean>read("$.available")).isTrue();
+        assertThat(available.<String>read("$.address")).isEqualTo("http://ollama:11434/v1");
+        assertThat(ask(ada, board, "hello").events()).contains("done");
+        assertThat(this.models.lastKey.ofServer()).isTrue();
+
+        // The board's own key comes first.
+        ada.put(assistantOf(board) + "/key", Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
+        ask(ada, board, "hello");
+        assertThat(this.models.lastKey.ofServer()).isFalse();
+        assertThat(this.models.lastKey.secret()).isEqualTo(KEY);
+        ada.delete(assistantOf(board) + "/key");
+
+        admin.put("/api/admin/assistant", Map.of("forAllBoards", false));
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.available")).isFalse();
+        admin.put("/api/admin/assistant", Map.of("forAllBoards", true, "enabled", false));
+        assertThat(ask(ada, board, "hello").status()).isEqualTo(404);
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.available")).isFalse();
+        // The log names the provider, never a key.
+        assertThat(admin.get("/api/admin/log").body()).contains("assistantKey").doesNotContain(KEY);
+    }
+
+    // ---- Requests --------------------------------------------------------------------
+
+    @Test
+    void aRequestBuildsOnTheBoardLiveAndTellsItsSteps() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "shape", "ref": "a", "text": "Idea", "x": 0, "y": 0},
+                              {"type": "shape", "ref": "b", "text": "Build", "x": 300, "y": 0},
+                              {"type": "arrow", "from": {"ref": "a"}, "to": {"ref": "b"}}]}"""));
+        this.models.then(Round.say("Here is your flow chart."));
+        String request = UUID.randomUUID().toString();
+
+        Answer answer = ask(ada, board, Map.of("request", request, "text", "make a flow chart: idea, build",
+                "view", Map.of("x", 0, "y", 0, "w", 1200, "h", 800)));
+
+        assertThat(answer.status()).isEqualTo(200);
+        assertThat(answer.headers().firstValue("X-Accel-Buffering")).hasValue("no");
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("create_elements");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(3);
+        assertThat(answer.<Integer>read("step", "$.kinds.shape")).isEqualTo(2);
+        assertThat(answer.<Integer>read("step", "$.kinds.arrow")).isEqualTo(1);
+        assertThat(answer.<String>read("text", "$.delta")).isEqualTo("Here is your flow chart.");
+        assertThat(answer.<Integer>read("done", "$.usage.input")).isEqualTo(200);
+        // Everybody sees the change, marked with the request, so that the tab that asked can undo it in one step.
+        String live = tab.next("elements");
+        assertThat(JsonPath.<String>read(live, "$.by")).isEqualTo("assistant:" + request);
+        assertThat(JsonPath.<List<String>>read(live, "$.elements[*].type")).containsExactly("shape", "shape", "line");
+        // The model got the request, the view and only this board's tools.
+        String sent = this.models.prompts.getFirst().getInstructions().getLast().getText();
+        assertThat(sent).contains("<request>\nmake a flow chart: idea, build\n</request>").contains("<visible_part x=\"0\"");
+        assertThat(this.models.offered).contains("read_board", "create_elements", "delete_elements")
+            .doesNotContain("list_boards");
+        assertThat(ada.get(assistantOf(board) + "/settings").<Integer>read("$.usedToday")).isEqualTo(1);
+    }
+
+    @Test
+    void aViewerAsksButChangesNothing() {
+        Browser ada = signedIn("ada@example.com");
+        Browser grace = signedIn("grace@example.com");
+        String board = boardWithKey(ada);
+        ada.post("/api/boards/" + board + "/members", Map.of("email", "grace@example.com", "role", "viewer"));
+        this.models.then(Round.call("create_elements", "{\"elements\": [{\"type\": \"note\", \"text\": \"x\"}]}"));
+
+        Answer answer = ask(grace, board, "what are the open points?");
+
+        // The model was only offered the tools that read; a call of another one ends the request.
+        assertThat(answer.events()).containsExactly("error");
+        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements");
+        assertThat(elements(ada, board)).isEmpty();
+        // Somebody who is not signed in, as a guest who joined by link, is refused.
+        assertThat(browser().post(assistantOf(board), Map.of("request", UUID.randomUUID().toString(), "text", "hi"))
+            .status()).isIn(401, 403);
+    }
+
+    @Test
+    void aLockedElementStaysAndTheStepIsToldAsFailed() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String note = UUID.randomUUID().toString();
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        tab.put(Map.of("id", note, "type", "note", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 144, "h", 144, "color", "yellow", "text", "Agenda", "locked", true)));
+        tab.next("elements");
+        this.models.then(Round.call("update_elements",
+                "{\"elements\": [{\"id\": \"%s\", \"x\": 500}]}".formatted(note)));
+        this.models.then((prompt) -> {
+            assertThat(ScriptedModels.lastResult(prompt)).startsWith("Error:").contains("locked");
+            return Round.say("The note is locked.");
+        });
+
+        Answer answer = ask(ada, board, "move the note");
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<Boolean>read("step", "$.failed")).isTrue();
+        assertThat(JsonPath.<List<Number>>read(elementsJson(ada, board), "$[*].data.x").getFirst().intValue()).isZero();
+    }
+
+    @Test
+    void deletingMoreThanTwentyElementsInARequestWaitsForATap() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        List<String> ids = notes(ada, board, 25);
+        this.models.then(Round.call("delete_elements", ids(ids.subList(0, 15))));
+        this.models.then(Round.call("delete_elements", ids(ids.subList(15, 25))));
+
+        Answer answer = ask(ada, board, "delete everything");
+
+        // 15 are within what a request may delete; the next 10 would pass it.
+        assertThat(answer.events()).containsExactly("step", "confirm", "done");
+        assertThat(answer.<Integer>read("confirm", "$.count")).isEqualTo(10);
+        List<String> waiting = answer.read("confirm", "$.ids");
+        assertThat(waiting).containsExactlyInAnyOrderElementsOf(ids.subList(15, 25));
+        assertThat(elements(ada, board)).hasSize(10);
+        String token = answer.read("confirm", "$.token");
+        String request = UUID.randomUUID().toString();
+
+        // The confirmation holds for exactly these elements, and not for ever.
+        List<String> other = new ArrayList<>(waiting.subList(0, 9));
+        assertThat(ada.post(assistantOf(board) + "/confirm", Map.of("request", request, "token", token, "ids", other)).code())
+            .isEqualTo("invalid_confirmation");
+        this.clock.advance(Duration.ofMinutes(11));
+        assertThat(ada.post(assistantOf(board) + "/confirm", Map.of("request", request, "token", token, "ids", waiting))
+            .code()).isEqualTo("invalid_confirmation");
+        this.clock.reset();
+        assertThat(elements(ada, board)).hasSize(10);
+
+        Browser.Response deleted = ada.post(assistantOf(board) + "/confirm",
+                Map.of("request", request, "token", token, "ids", waiting));
+
+        assertThat(deleted.<Integer>read("$.deleted")).isEqualTo(10);
+        assertThat(elements(ada, board)).isEmpty();
+    }
+
+    @Test
+    void limitsPerPersonAndPerBoardHold() {
+        Browser admin = signedIn("admin@example.com");
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = sharedBoard(ada, "Plan", "bob@example.com", "editor");
+        admin.put("/api/admin/assistant/key", Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
+        admin.put("/api/admin/assistant", Map.of("dailyLimit", 1));
+        assertThat(ask(ada, board, "one").status()).isEqualTo(200);
+
+        Answer second = ask(ada, board, "two");
+
+        assertThat(second.status()).isEqualTo(429);
+        assertThat(second.code()).isEqualTo("limit_reached");
+        assertThat(this.models.prompts).hasSize(1);
+        assertThat(admin.get("/api/admin/assistant").<Integer>read("$.month.requests")).isEqualTo(1);
+
+        // On the board's own key: a limit per person and one for everybody.
+        ada.put(assistantOf(board) + "/key", Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
+        ada.put(assistantOf(board) + "/settings", Map.of("personLimit", 1, "boardLimit", 2));
+        assertThat(ask(ada, board, "one").status()).isEqualTo(200);
+        assertThat(ask(ada, board, "two").code()).isEqualTo("limit_reached");
+        assertThat(ask(bob, board, "one").status()).isEqualTo(200);
+        ada.put(assistantOf(board) + "/settings", Map.of("personLimit", 5));
+        assertThat(ask(bob, board, "two").code()).isEqualTo("board_limit_reached");
+        // Tomorrow counts anew.
+        this.clock.advance(Duration.ofDays(1));
+        assertThat(ask(bob, board, "again").status()).isEqualTo(200);
+
+        ada.put(assistantOf(board) + "/settings", Map.of("enabled", false));
+        assertThat(ask(bob, board, "off").status()).isEqualTo(404);
+    }
+
+    @Test
+    void whatGoesWrongAtTheProviderEndsTheRequestWithACode() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.fail(new AssistantFailure(AssistantFailure.Code.KEY_REFUSED, null)));
+
+        Answer refused = ask(ada, board, "hello");
+
+        assertThat(refused.events()).containsExactly("error");
+        assertThat(refused.<String>read("error", "$.code")).isEqualTo("key_refused");
+        // A request without a text or without an id is refused before anything is asked.
+        assertThat(ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", " ")).code())
+            .isEqualTo("invalid_text");
+        assertThat(ask(ada, board, Map.of("text", "hi")).code()).isEqualTo("invalid_request");
+    }
+
+    @Test
+    void aRequestEndsAfterTwentyRoundsAndKeepsWhatItDid() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        for (int i = 0; i < 30; i++) {
+            this.models.then(new Round("", List.of(new Call("create_elements",
+                    "{\"elements\": [{\"type\": \"note\", \"text\": \"again\"}]}")), null));
+        }
+
+        Answer answer = ask(ada, board, "never stop");
+
+        assertThat(answer.events().getLast()).isEqualTo("error");
+        assertThat(answer.<String>read("error", "$.code")).isEqualTo("timeout");
+        assertThat(elements(ada, board)).hasSize(21);
+    }
+
+    // ---- Helpers ---------------------------------------------------------------------
+
+    /** The events of an answer, or the error the request was refused with. */
+    record Answer(Browser.Response response, List<String[]> stream) {
+
+        int status() {
+            return this.response.status();
+        }
+
+        String code() {
+            return this.response.code();
+        }
+
+        java.net.http.HttpHeaders headers() {
+            return this.response.headers();
+        }
+
+        List<String> events() {
+            return this.stream.stream().map((event) -> event[0]).toList();
+        }
+
+        /** Reads from the first event of this name. */
+        <T> T read(String event, String path) {
+            String data = this.stream.stream().filter((entry) -> entry[0].equals(event)).findFirst().orElseThrow()[1];
+            return JsonPath.read(data, path);
+        }
+    }
+
+    private Answer ask(Browser browser, String board, String text) {
+        return ask(browser, board, Map.of("request", UUID.randomUUID().toString(), "text", text));
+    }
+
+    private Answer ask(Browser browser, String board, Map<String, Object> body) {
+        Browser.Response response = browser.post(assistantOf(board), body);
+        List<String[]> events = new ArrayList<>();
+        if (response.status() == 200) {
+            String name = null;
+            for (String line : response.body().split("\n")) {
+                if (line.startsWith("event:")) {
+                    name = line.substring(6).strip();
+                }
+                else if (line.startsWith("data:") && name != null) {
+                    events.add(new String[] { name, line.substring(5).strip() });
+                    name = null;
+                }
+            }
+        }
+        return new Answer(response, events);
+    }
+
+    private static String assistantOf(String board) {
+        return "/api/boards/" + board + "/assistant";
+    }
+
+    private String boardWithKey(Browser owner) {
+        String board = createBoard(owner, "Plan");
+        assertThat(owner.put(assistantOf(board) + "/key",
+                Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5")).status()).isEqualTo(200);
+        return board;
+    }
+
+    private String sharedBoard(Browser owner, String name, String email, String role) {
+        String board = createBoard(owner, name);
+        assertThat(owner.post("/api/boards/" + board + "/members", Map.of("email", email, "role", role)).status())
+            .isEqualTo(201);
+        return board;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> notes(Browser browser, String board, int count) {
+        Socket tab = browser.socket(board);
+        tab.next("init");
+        List<String> ids = new ArrayList<>();
+        List<Map<String, Object>> notes = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            String id = UUID.randomUUID().toString();
+            ids.add(id);
+            Map<String, Object> note = new HashMap<>();
+            note.put("id", id);
+            note.put("type", "note");
+            note.put("z", i + 1);
+            note.put("data", Map.of("x", i * 200, "y", 0, "w", 144, "h", 144, "color", "yellow", "text", "Note " + i));
+            notes.add(note);
+        }
+        tab.put(notes.toArray(Map[]::new));
+        tab.next("elements");
+        return ids;
+    }
+
+    private static String ids(List<String> ids) {
+        return "{\"ids\": [" + String.join(", ", ids.stream().map((id) -> "\"" + id + "\"").toList()) + "]}";
+    }
+
+    private List<Object> elements(Browser browser, String board) {
+        return JsonPath.read(elementsJson(browser, board), "$[*]");
+    }
+
+    /** The elements on a board, as a new tab gets them. */
+    private String elementsJson(Browser browser, String board) {
+        Socket tab = browser.socket(board);
+        Object elements = JsonPath.read(tab.next("init"), "$.elements");
+        return new tools.jackson.databind.json.JsonMapper().writeValueAsString(elements);
+    }
+}

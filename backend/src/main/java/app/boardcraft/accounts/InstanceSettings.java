@@ -32,6 +32,20 @@ public class InstanceSettings {
 
     private static final String MOOD_SECRET = "mood_secret";
 
+    private static final String ASSISTANT_ENABLED = "assistant_enabled";
+
+    private static final String ASSISTANT_BOARD_KEYS = "assistant_board_keys";
+
+    private static final String ASSISTANT_FOR_ALL_BOARDS = "assistant_for_all_boards";
+
+    private static final String ASSISTANT_DAILY_LIMIT = "assistant_daily_limit";
+
+    /** Requests a person may make per day on the server's key, until an administrator changes it. */
+    public static final int DEFAULT_ASSISTANT_DAILY_LIMIT = 50;
+
+    /** The largest daily limit an administrator or a board owner can set. */
+    public static final int MAX_ASSISTANT_LIMIT = 100_000;
+
     /** The largest uploaded video, in megabytes, until an administrator changes it. */
     public static final int DEFAULT_VIDEO_UPLOAD_MB = 200;
 
@@ -169,6 +183,50 @@ public class InstanceSettings {
     }
 
     /** A setting that is on unless it was switched off. */
+    /** Whether the AI assistant on boards is offered at all: on unless an administrator switched it off. */
+    public boolean assistantEnabled() {
+        return flag(ASSISTANT_ENABLED);
+    }
+
+    public void setAssistantEnabled(boolean enabled) {
+        setFlag(ASSISTANT_ENABLED, enabled);
+    }
+
+    /** Whether owners may store a key of their own for a board: on unless an administrator switched it off. */
+    public boolean assistantBoardKeys() {
+        return flag(ASSISTANT_BOARD_KEYS);
+    }
+
+    public void setAssistantBoardKeys(boolean allowed) {
+        setFlag(ASSISTANT_BOARD_KEYS, allowed);
+    }
+
+    /** Whether boards without a key of their own use the server's: on unless an administrator switched it off. */
+    public boolean assistantForAllBoards() {
+        return flag(ASSISTANT_FOR_ALL_BOARDS);
+    }
+
+    public void setAssistantForAllBoards(boolean on) {
+        setFlag(ASSISTANT_FOR_ALL_BOARDS, on);
+    }
+
+    /** Requests a person may make per day on the server's key. */
+    public int assistantDailyLimit() {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(ASSISTANT_DAILY_LIMIT)
+            .query(String.class)
+            .optional()
+            .map(Integer::parseInt)
+            .orElse(DEFAULT_ASSISTANT_DAILY_LIMIT);
+    }
+
+    public void setAssistantDailyLimit(int limit) {
+        this.jdbc.sql("""
+                INSERT INTO instance_settings (key, value) VALUES (?, ?)
+                ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value
+                """).params(ASSISTANT_DAILY_LIMIT, Integer.toString(limit)).update();
+    }
+
     private boolean flag(String key) {
         return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
             .param(key)
