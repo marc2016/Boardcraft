@@ -33,6 +33,7 @@ interface Ask {
   lastChanged?: string[]
   history?: { role: string; text: string }[]
   images?: string[]
+  kind?: string
 }
 
 /**
@@ -702,4 +703,113 @@ test.describe('on a phone, pointers', () => {
     await expect(turns(page)).toHaveCount(2)
     await expect(page.locator('[data-slot="assistant-waiting"]')).toHaveCount(0)
   })
+})
+
+/** A summary with what the panel formats, and what it must show as typed. */
+const SUMMARY = [
+  '## Results',
+  '',
+  'The board is about the **roadmap**.',
+  '',
+  '- Pricing page',
+  '- *Onboarding*',
+  '- Mobile app',
+  '',
+  '<img src=x onerror=alert(1)>',
+].join('\n')
+
+function summarising(page: Page, availability: object = {}) {
+  return withAssistant(
+    page,
+    (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: SUMMARY }],
+          ['done', { request: ask.request, stopped: false }],
+        ),
+      ),
+    availability,
+  )
+}
+
+test('a summary takes one tap, reads well and goes onto the board', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  const asked = await summarising(page)
+  await openAssistant(page)
+  const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
+  await expect(suggestions.getByRole('button')).toHaveText([
+    'Summarise the results',
+    'What is still open?',
+  ])
+
+  await suggestions
+    .getByRole('button', { name: 'Summarise the results' })
+    .click()
+
+  // The tap is the person's turn in words; what shapes the answer is the server's.
+  await expect(turns(page).nth(0)).toContainText(
+    'Summarise the results of this board.',
+  )
+  expect(asked[0]).toMatchObject({
+    text: 'Summarise the results of this board.',
+    kind: 'summary',
+  })
+  const answer = turns(page).nth(1)
+  await expect(answer.getByRole('heading', { name: 'Results' })).toBeVisible()
+  await expect(answer.getByRole('listitem')).toHaveText([
+    'Pricing page',
+    'Onboarding',
+    'Mobile app',
+  ])
+  await expect(answer.locator('strong')).toHaveText('roadmap')
+  // Nothing of an answer is taken for HTML.
+  await expect(answer).toContainText('<img src=x onerror=alert(1)>')
+  await expect(answer.locator('img')).toHaveCount(0)
+
+  await expect(elements(page, 'text')).toHaveCount(0)
+  await answer.getByRole('button', { name: 'Put on the board' }).click()
+
+  // The model is not asked again: the answer becomes a text of the person's own.
+  expect(asked).toHaveLength(1)
+  await expect(elements(page, 'text')).toHaveCount(1)
+  await expect(elements(page, 'text')).toContainText('• Pricing page')
+  await expect(elements(page, 'text')).toContainText('Results')
+  await expect(elements(page, 'text')).not.toContainText('**')
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(elements(page, 'text')).toHaveCount(0)
+})
+
+test('with a selection the suggestion is about the selection', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  const asked = await summarising(page)
+  await openAssistant(page)
+  await element(page, 'n1').click()
+
+  const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
+  await expect(suggestions.getByRole('button')).toHaveText([
+    'Summarise the selection',
+  ])
+  await suggestions.getByRole('button').click()
+  await expect(turns(page)).toHaveCount(2)
+  expect(asked[0]).toMatchObject({ kind: 'selection', selection: ['n1'] })
+})
+
+test('a viewer can copy an answer but not put it on the board', async ({
+  page,
+}) => {
+  await summarising(page, { write: false })
+  await openAssistant(page)
+  await panel(page).getByRole('button', { name: 'What is still open?' }).click()
+
+  const answer = turns(page).nth(1)
+  await expect(answer.getByRole('button', { name: 'Copy' })).toBeVisible()
+  await expect(
+    answer.getByRole('button', { name: 'Put on the board' }),
+  ).toHaveCount(0)
 })

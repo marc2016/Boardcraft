@@ -32,7 +32,7 @@ The instructions tell the model which formatting the panel shows and to use it s
 
 ### 4. Put on the board
 
-"Put on the board" creates one text element (size M, ink, 420 wide) with the answer as plain text: headings as their own lines, list items with "• ", pointers as their words. It is placed with the free-space search the store uses for pasted content, next to what the person sees, selected, and the view glides to it if the panel hid the place. It is the person's own edit through the store (one undo step), offered to editors and owners only. An answer longer than 10,000 characters is cut at the last full paragraph, and the panel says so.
+"Put on the board" creates one text element (size M, ink, 420 wide) with the answer as plain text: headings as their own lines, list items with "• ", pointers as their words. It is placed by a free-space search of its own (`assistantPlace.ts`: the first free place within what the person sees, otherwise to the right of what lies there), selected, and the view glides to it if the panel hid the place. It is the person's own edit through the store (one undo step), offered to editors and owners only. An answer longer than 10,000 characters is cut at the last full paragraph, and the panel says so.
 
 ### 5. The shape of a summary
 
@@ -42,6 +42,12 @@ Instructions for `kind: "summary"`: one sentence on what the board is about; the
 
 - **A renderer of our own** may meet Markdown it does not know; that shows as plain text, which is today's state.
 - **Fixed suggestions** may not fit every board. They are a start; the text field is still there.
+
+## As built
+
+- Kinds of this change: `summary`, `open` and `selection`; an unknown kind is refused with `invalid_kind`. The paragraph goes to the model as `<how_to_answer>` next to the request.
+- The kind of a request is kept with the assistant's turn of the conversation (#345), for the follow-ups of #348.
+- The renderer is split: `assistantText.ts` reads the formatting (tested without React), `AssistantPanel.tsx` shows it.
 
 ## Open Questions
 

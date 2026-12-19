@@ -1971,6 +1971,27 @@ export const messages: Messages = {
       'To pytanie wygasło. Poproś ponownie, jeśli nadal chcesz usunąć.',
     showOnBoard: 'Pokaż na tablicy',
     buttonBack: 'Wróć do odpowiedzi asystenta',
+    suggestions: 'Propozycje',
+    suggest: {
+      summary: {
+        label: 'Podsumuj wyniki',
+        ask: 'Podsumuj wyniki tej tablicy.',
+      },
+      open: {
+        label: 'Co jest jeszcze otwarte?',
+        ask: 'Co na tej tablicy jest jeszcze otwarte?',
+      },
+      selection: {
+        label: 'Podsumuj zaznaczenie',
+        ask: 'Podsumuj zaznaczone elementy.',
+      },
+    },
+    copy: 'Kopiuj',
+    copiedAnswer: 'Skopiowano odpowiedź',
+    putOnBoard: 'Umieść na tablicy',
+    putDone: 'Odpowiedź jest na tablicy.',
+    putCut:
+      'Odpowiedź jest na tablicy, skrócona do długości, jaką może mieć tekst.',
     privacyOk: 'Rozumiem',
     attach: 'Załącz obrazy',
     removePicture: (number) => `Usuń obraz ${number}`,

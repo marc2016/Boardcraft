@@ -1898,6 +1898,27 @@ export const messages: Messages = {
       'Cette question a expiré. Redemande si tu veux toujours supprimer.',
     showOnBoard: 'Montrer sur le tableau',
     buttonBack: 'Retour à la réponse de l’assistant',
+    suggestions: 'Suggestions',
+    suggest: {
+      summary: {
+        label: 'Résumer les résultats',
+        ask: 'Résume les résultats de ce tableau.',
+      },
+      open: {
+        label: 'Qu’est-ce qui reste ouvert ?',
+        ask: 'Qu’est-ce qui reste ouvert sur ce tableau ?',
+      },
+      selection: {
+        label: 'Résumer la sélection',
+        ask: 'Résume les éléments sélectionnés.',
+      },
+    },
+    copy: 'Copier',
+    copiedAnswer: 'Réponse copiée',
+    putOnBoard: 'Mettre sur le tableau',
+    putDone: 'La réponse est sur le tableau.',
+    putCut:
+      'La réponse est sur le tableau, raccourcie à la longueur qu’un texte peut avoir.',
     privacyOk: 'Compris',
     attach: 'Joindre des images',
     removePicture: (number) => `Retirer l’image ${number}`,

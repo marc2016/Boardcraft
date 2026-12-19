@@ -1894,6 +1894,27 @@ export const messages: Messages = {
       'Deze vraag is verlopen. Vraag het opnieuw als je nog steeds wilt verwijderen.',
     showOnBoard: 'Op het bord tonen',
     buttonBack: 'Terug naar het antwoord van de assistent',
+    suggestions: 'Suggesties',
+    suggest: {
+      summary: {
+        label: 'Resultaten samenvatten',
+        ask: 'Vat de resultaten van dit bord samen.',
+      },
+      open: {
+        label: 'Wat staat nog open?',
+        ask: 'Wat staat er op dit bord nog open?',
+      },
+      selection: {
+        label: 'Selectie samenvatten',
+        ask: 'Vat de geselecteerde elementen samen.',
+      },
+    },
+    copy: 'Kopiëren',
+    copiedAnswer: 'Antwoord gekopieerd',
+    putOnBoard: 'Op het bord zetten',
+    putDone: 'Het antwoord staat op het bord.',
+    putCut:
+      'Het antwoord staat op het bord, ingekort tot de lengte die een tekst kan hebben.',
     privacyOk: 'Begrepen',
     attach: 'Afbeeldingen toevoegen',
     removePicture: (number) => `Afbeelding ${number} verwijderen`,
