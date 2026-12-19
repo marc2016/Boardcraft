@@ -590,6 +590,12 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.locked(step.count)
       case 'unlock_elements':
         return s.unlocked(step.count)
+      case 'bring_to_front':
+        return s.broughtToFront(step.count)
+      case 'send_to_back':
+        return s.sentToBack(step.count)
+      case 'duplicate_elements':
+        return s.copied(step.count)
       case 'create_mind_map':
         return s.mindMap(step.count)
       case 'add_topics':

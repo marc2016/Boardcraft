@@ -283,6 +283,41 @@ class AssistantTests extends IntegrationTest {
     }
 
     @Test
+    void copiesAreMadeAndChangedInOneRequest() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String card = notes(ada, board, 1).getFirst();
+        this.models.then(Round.call("duplicate_elements",
+                "{\"ids\": [\"%s\"], \"copies\": 3, \"dx\": 168}".formatted(card)));
+        this.models.then((prompt) -> {
+            // The model reads the ids of the copies from the answer of the tool and names them.
+            String told = prompt.getInstructions().getLast().toString();
+            List<String> ids = new ArrayList<>();
+            java.util.regex.Matcher found = java.util.regex.Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+                .matcher(told);
+            while (found.find()) {
+                if (!found.group().equals(card) && !ids.contains(found.group())) {
+                    ids.add(found.group());
+                }
+            }
+            assertThat(ids).hasSize(3);
+            return Round.call("update_elements",
+                    "{\"elements\": [{\"id\": \"%s\", \"text\": \"B\"}, {\"id\": \"%s\", \"text\": \"C\"}, {\"id\": \"%s\", \"text\": \"D\"}]}"
+                        .formatted(ids.get(0), ids.get(1), ids.get(2)));
+        });
+        this.models.then(Round.call("order_elements", "{\"ids\": [\"%s\"], \"to\": \"back\"}".formatted(card)));
+        this.models.then(Round.say("Three more."));
+
+        Answer answer = ask(ada, board, "three more of this card, named B, C and D");
+
+        assertThat(answer.events()).containsExactly("step", "step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("duplicate_elements");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].data.text")).containsExactlyInAnyOrder("Note 0", "B", "C",
+                "D");
+    }
+
+    @Test
     void deletingMoreThanTwentyElementsInARequestWaitsForATap() {
         Browser ada = signedIn("ada@example.com");
         String board = boardWithKey(ada);

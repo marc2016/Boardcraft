@@ -1889,6 +1889,21 @@ export const messages: Messages = {
       `Deine Anfragen und der Inhalt dieses Boards werden an den KI-Server unter ${address} gesendet.`,
     privacyOk: 'Verstanden',
     steps: {
+      broughtToFront: (count) =>
+        plural('de', count, {
+          one: '# Element nach vorn geholt',
+          other: '# Elemente nach vorn geholt',
+        }),
+      sentToBack: (count) =>
+        plural('de', count, {
+          one: '# Element nach hinten gestellt',
+          other: '# Elemente nach hinten gestellt',
+        }),
+      copied: (count) =>
+        plural('de', count, {
+          one: '# Element kopiert',
+          other: '# Elemente kopiert',
+        }),
       mindMap: (count) =>
         plural('de', count, {
           one: 'Mindmap mit # Thema gebaut',

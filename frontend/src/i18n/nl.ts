@@ -1884,6 +1884,21 @@ export const messages: Messages = {
       `Je vragen en de inhoud van dit bord worden naar de AI-server op ${address} gestuurd.`,
     privacyOk: 'Begrepen',
     steps: {
+      broughtToFront: (count) =>
+        plural('nl', count, {
+          one: '# element naar voren gehaald',
+          other: '# elementen naar voren gehaald',
+        }),
+      sentToBack: (count) =>
+        plural('nl', count, {
+          one: '# element naar achteren gestuurd',
+          other: '# elementen naar achteren gestuurd',
+        }),
+      copied: (count) =>
+        plural('nl', count, {
+          one: '# element gekopieerd',
+          other: '# elementen gekopieerd',
+        }),
       mindMap: (count) =>
         plural('nl', count, {
           one: 'Mindmap met # onderwerp gebouwd',

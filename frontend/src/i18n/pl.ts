@@ -1961,6 +1961,27 @@ export const messages: Messages = {
       `Twoje prośby i zawartość tej tablicy są wysyłane do serwera AI pod adresem ${address}.`,
     privacyOk: 'Rozumiem',
     steps: {
+      broughtToFront: (count) =>
+        plural('pl', count, {
+          one: 'Przeniesiono # element na wierzch',
+          few: 'Przeniesiono # elementy na wierzch',
+          many: 'Przeniesiono # elementów na wierzch',
+          other: 'Przeniesiono # elementu na wierzch',
+        }),
+      sentToBack: (count) =>
+        plural('pl', count, {
+          one: 'Przeniesiono # element na spód',
+          few: 'Przeniesiono # elementy na spód',
+          many: 'Przeniesiono # elementów na spód',
+          other: 'Przeniesiono # elementu na spód',
+        }),
+      copied: (count) =>
+        plural('pl', count, {
+          one: 'Skopiowano # element',
+          few: 'Skopiowano # elementy',
+          many: 'Skopiowano # elementów',
+          other: 'Skopiowano # elementu',
+        }),
       mindMap: (count) =>
         plural('pl', count, {
           one: 'Utworzono mapę myśli z # tematem',

@@ -95,6 +95,10 @@ public class AssistantRuns {
             change is refused because an element is locked, do not unlock it yourself: say which element is \
             locked and that you can unlock it if they want.
 
+            Copies and layers: to repeat something that exists, copy it with duplicate_elements and change the \
+            copies, instead of building it again. order_elements brings elements to the front or sends them to \
+            the back; send a shape that frames other elements to the back.
+
             Placing: build new things in free space inside or right next to the part of the board the person \
             sees, never on top of existing elements. Give every new element x and y yourself and lay diagrams out \
             evenly, with 48 or more between the elements of a diagram. Create what belongs together in one call \
@@ -426,10 +430,15 @@ public class AssistantRuns {
             }
         }
 
-        /** What the panel is told happened: the tool, or for the lock tool whether it locked or unlocked. */
+        /** What the panel is told happened: the tool, or for the lock and order tools which of their two actions. */
         private String stepName(ObjectNode result) {
-            return this.tool.name().equals("lock_elements") && result.has("unlocked") ? "unlock_elements"
-                    : this.tool.name();
+            if (this.tool.name().equals("lock_elements") && result.has("unlocked")) {
+                return "unlock_elements";
+            }
+            if (this.tool.name().equals("order_elements")) {
+                return result.has("sentToBack") ? "send_to_back" : "bring_to_front";
+            }
+            return this.tool.name();
         }
 
         /** The list of elements a changing tool answers with, whatever it is called. */

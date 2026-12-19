@@ -1888,6 +1888,21 @@ export const messages: Messages = {
       `Tes demandes et le contenu de ce tableau sont envoyés au serveur d’IA à l’adresse ${address}.`,
     privacyOk: 'Compris',
     steps: {
+      broughtToFront: (count) =>
+        plural('fr', count, {
+          one: '# élément mis au premier plan',
+          other: '# éléments mis au premier plan',
+        }),
+      sentToBack: (count) =>
+        plural('fr', count, {
+          one: '# élément mis à l’arrière-plan',
+          other: '# éléments mis à l’arrière-plan',
+        }),
+      copied: (count) =>
+        plural('fr', count, {
+          one: '# élément copié',
+          other: '# éléments copiés',
+        }),
       mindMap: (count) =>
         plural('fr', count, {
           one: 'Carte mentale créée avec # sujet',
