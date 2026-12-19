@@ -163,8 +163,10 @@ public class AssistantRuns {
      * How a request ended.
      * @param confirm the elements a delete waits for; empty when nothing waits
      * @param failure null when the model finished or the person stopped
+     * @param changed the elements the request created or changed and left on the board
      */
-    public record Outcome(long inputTokens, long outputTokens, List<UUID> confirm, Code failure, boolean stopped) {
+    public record Outcome(long inputTokens, long outputTokens, List<UUID> confirm, Code failure, boolean stopped,
+            List<UUID> changed) {
     }
 
     private final AssistantModels models;
@@ -276,7 +278,8 @@ public class AssistantRuns {
                 log.warn("Assistant request on board {} failed with {}: {}", board.id(), failure.key(), root(ex));
             }
         }
-        return new Outcome(input, output, List.copyOf(run.confirm), run.stopped ? null : failure, run.stopped);
+        return new Outcome(input, output, List.copyOf(run.confirm), run.stopped ? null : failure, run.stopped,
+                List.copyOf(run.changed));
     }
 
     private static List<Media> media(List<Pictures.Picture> pictures) {
@@ -458,6 +461,9 @@ public class AssistantRuns {
 
         final List<UUID> confirm = new ArrayList<>();
 
+        /** What the request created or changed, without what it deleted again. */
+        final Set<UUID> changed = new LinkedHashSet<>();
+
         /** How many pictures the model has been shown in this request, attached ones included. */
         int shown;
 
@@ -536,8 +542,23 @@ public class AssistantRuns {
                     JsonNode list = changed(result);
                     Map<String, Integer> kinds = new LinkedHashMap<>();
                     list.forEach((element) -> kinds.merge(kind(element), 1, Integer::sum));
-                    if (this.tool.name().equals("delete_elements")) {
+                    boolean deletes = this.tool.name().equals("delete_elements");
+                    if (deletes) {
                         this.run.deleted += list.size();
+                    }
+                    for (JsonNode element : list) {
+                        try {
+                            UUID id = UUID.fromString(element.isString() ? element.asString() : element.path("id").asString(""));
+                            if (deletes) {
+                                this.run.changed.remove(id);
+                            }
+                            else {
+                                this.run.changed.add(id);
+                            }
+                        }
+                        catch (IllegalArgumentException ex) {
+                            // A step without elements, such as a started timer.
+                        }
                     }
                     if (!this.run.sink.step(stepName(result), stepCount(result, list.size()), kinds, false)) {
                         this.run.stopped = true;

@@ -1963,6 +1963,12 @@ export const messages: Messages = {
       `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
     privacyOwn: (address) =>
       `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do serwera AI pod adresem ${address}.`,
+    privacyKept:
+      'Twoja rozmowa jest przechowywana dla ciebie przez 30 dni. Tylko ty ją widzisz; możesz ją usunąć w każdej chwili.',
+    clearQuestion: 'Usunąć tę rozmowę na dobre?',
+    clearYes: 'Usuń',
+    confirmExpired:
+      'To pytanie wygasło. Poproś ponownie, jeśli nadal chcesz usunąć.',
     privacyOk: 'Rozumiem',
     attach: 'Załącz obrazy',
     removePicture: (number) => `Usuń obraz ${number}`,
@@ -2208,6 +2214,11 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Tablice bez własnego klucza korzystają z klucza poniżej. Po wyłączeniu asystenta mają tylko tablice z własnym kluczem.',
       serverKey: 'Klucz serwera',
+      keepConversations: 'Przechowuj rozmowy z asystentem',
+      keepConversationsHint:
+        'Przechowywane w postaci zaszyfrowanej przez 30 dni, widoczne tylko dla danej osoby. Po wyłączeniu rozmowa kończy się wraz z kartą przeglądarki.',
+      keepConversationsOff: 'Wyłączenie usuwa wszystkie przechowywane rozmowy.',
+      keepConversationsOffYes: 'Wyłącz i usuń',
       readsImages: 'Model czyta obrazy',
       readsImagesHint:
         'Dla własnego serwera: można załączać obrazy, a asystent ogląda obrazy na tablicy. Włącz tylko wtedy, gdy model potrafi widzieć.',

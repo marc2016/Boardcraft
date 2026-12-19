@@ -1891,6 +1891,12 @@ export const messages: Messages = {
       `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an ${provider} gesendet und dort beantwortet.`,
     privacyOwn: (address) =>
       `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
+    privacyKept:
+      'Dein Verlauf wird 30 Tage für dich aufbewahrt. Nur du kannst ihn sehen; du kannst ihn jederzeit löschen.',
+    clearQuestion: 'Diesen Verlauf endgültig löschen?',
+    clearYes: 'Löschen',
+    confirmExpired:
+      'Diese Rückfrage ist abgelaufen. Frag noch einmal, wenn du weiterhin löschen möchtest.',
     privacyOk: 'Verstanden',
     attach: 'Bilder anhängen',
     removePicture: (number) => `Bild ${number} entfernen`,
@@ -2096,6 +2102,12 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Boards ohne eigenen Schlüssel nutzen den Schlüssel unten. Ausgeschaltet haben nur Boards mit eigenem Schlüssel den Assistenten.',
       serverKey: 'Schlüssel des Servers',
+      keepConversations: 'Verläufe mit dem Assistenten aufbewahren',
+      keepConversationsHint:
+        'Verschlüsselt für 30 Tage aufbewahrt, nur für die jeweilige Person sichtbar. Ausgeschaltet endet ein Verlauf mit dem Browser-Tab.',
+      keepConversationsOff:
+        'Beim Ausschalten werden alle aufbewahrten Verläufe gelöscht.',
+      keepConversationsOffYes: 'Ausschalten und löschen',
       readsImages: 'Das Modell liest Bilder',
       readsImagesHint:
         'Für einen eigenen Server: Man kann Bilder anhängen, und der Assistent sieht sich Bilder auf einem Board an. Nur einschalten, wenn das Modell sehen kann.',

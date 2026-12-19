@@ -1895,6 +1895,12 @@ export const messages: Messages = {
       `Tus peticiones, las imágenes que adjuntas y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían a ${provider}, que las responde.`,
     privacyOwn: (address) =>
       `Tus peticiones, las imágenes que adjuntas y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían al servidor de IA en ${address}.`,
+    privacyKept:
+      'Tu conversación se guarda para ti durante 30 días. Solo tú puedes verla; puedes borrarla en cualquier momento.',
+    clearQuestion: '¿Eliminar esta conversación definitivamente?',
+    clearYes: 'Eliminar',
+    confirmExpired:
+      'Esta pregunta ha caducado. Vuelve a pedirlo si aún quieres eliminar.',
     privacyOk: 'Entendido',
     attach: 'Adjuntar imágenes',
     removePicture: (number) => `Quitar la imagen ${number}`,
@@ -2101,6 +2107,12 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Los tableros sin clave propia usan la clave de abajo. Desactivado, solo los tableros con clave propia tienen el asistente.',
       serverKey: 'Clave del servidor',
+      keepConversations: 'Guardar las conversaciones con el asistente',
+      keepConversationsHint:
+        'Se guardan cifradas durante 30 días y solo las ve la propia persona. Desactivado, una conversación termina con la pestaña del navegador.',
+      keepConversationsOff:
+        'Al desactivarlo se eliminan todas las conversaciones guardadas.',
+      keepConversationsOffYes: 'Desactivar y eliminar',
       readsImages: 'El modelo lee imágenes',
       readsImagesHint:
         'Para un servidor propio: se pueden adjuntar imágenes y el asistente mira las imágenes de un tablero. Actívalo solo si el modelo puede ver.',

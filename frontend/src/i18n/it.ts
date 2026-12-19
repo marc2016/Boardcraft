@@ -1905,6 +1905,12 @@ export const messages: Messages = {
       `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati a ${provider}, che risponde.`,
     privacyOwn: (address) =>
       `Le tue richieste, le immagini che alleghi e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati al server IA all’indirizzo ${address}.`,
+    privacyKept:
+      'La tua conversazione viene conservata per te per 30 giorni. Solo tu puoi vederla; puoi cancellarla in qualsiasi momento.',
+    clearQuestion: 'Eliminare definitivamente questa conversazione?',
+    clearYes: 'Elimina',
+    confirmExpired:
+      'Questa domanda è scaduta. Chiedi di nuovo se vuoi ancora eliminare.',
     privacyOk: 'Ho capito',
     attach: 'Allega immagini',
     removePicture: (number) => `Rimuovi l’immagine ${number}`,
@@ -2110,6 +2116,12 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Le lavagne senza chiave propria usano la chiave qui sotto. Disattivato, solo le lavagne con una chiave propria hanno l’assistente.',
       serverKey: 'Chiave del server',
+      keepConversations: 'Conserva le conversazioni con l’assistente',
+      keepConversationsHint:
+        'Conservate cifrate per 30 giorni, visibili solo alla persona. Se disattivato, una conversazione finisce con la scheda del browser.',
+      keepConversationsOff:
+        'Disattivando vengono eliminate tutte le conversazioni conservate.',
+      keepConversationsOffYes: 'Disattiva ed elimina',
       readsImages: 'Il modello legge le immagini',
       readsImagesHint:
         'Per un server tuo: si possono allegare immagini e l’assistente guarda le immagini di una lavagna. Attivalo solo se il modello sa vedere.',
