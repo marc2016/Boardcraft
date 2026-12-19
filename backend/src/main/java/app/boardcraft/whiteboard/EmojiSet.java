@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
  * only ever grows, so that an emoji placed once stays valid when the set is
  * updated.
  */
-final class EmojiSet {
+public final class EmojiSet {
 
     /** No emoji in the set is longer, in UTF-16 units. */
     static final int MAX_LENGTH = 32;
@@ -26,7 +26,7 @@ final class EmojiSet {
     private EmojiSet() {
     }
 
-    static boolean contains(String emoji) {
+    public static boolean contains(String emoji) {
         return NAMES.contains(emoji);
     }
 

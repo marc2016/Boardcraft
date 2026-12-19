@@ -1871,6 +1871,34 @@ export const messages: Messages = {
       `Os teus pedidos e o conteúdo deste quadro são enviados para o servidor de IA em ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      mindMap: (count) =>
+        plural('pt', count, {
+          one: 'Mapa mental criado com # tópico',
+          other: 'Mapa mental criado com # tópicos',
+        }),
+      topics: (count) =>
+        plural('pt', count, {
+          one: '# tópico adicionado',
+          other: '# tópicos adicionados',
+        }),
+      sorted: (count) =>
+        plural('pt', count, {
+          one: '# nota adesiva ordenada na tabela',
+          other: '# notas adesivas ordenadas na tabela',
+        }),
+      table: 'Tabela criada',
+      tableChanged: 'Tabela alterada',
+      todo: 'Lista de tarefas alterada',
+      locked: (count) =>
+        plural('pt', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('pt', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Quadro consultado',
       search: 'Pesquisa no quadro',
       created: (count) =>

@@ -1961,6 +1961,44 @@ export const messages: Messages = {
       `Twoje prośby i zawartość tej tablicy są wysyłane do serwera AI pod adresem ${address}.`,
     privacyOk: 'Rozumiem',
     steps: {
+      mindMap: (count) =>
+        plural('pl', count, {
+          one: 'Utworzono mapę myśli z # tematem',
+          few: 'Utworzono mapę myśli z # tematami',
+          many: 'Utworzono mapę myśli z # tematami',
+          other: 'Utworzono mapę myśli z # tematu',
+        }),
+      topics: (count) =>
+        plural('pl', count, {
+          one: 'Dodano # temat',
+          few: 'Dodano # tematy',
+          many: 'Dodano # tematów',
+          other: 'Dodano # tematu',
+        }),
+      sorted: (count) =>
+        plural('pl', count, {
+          one: 'Posortowano # karteczkę do tabeli',
+          few: 'Posortowano # karteczki do tabeli',
+          many: 'Posortowano # karteczek do tabeli',
+          other: 'Posortowano # karteczki do tabeli',
+        }),
+      table: 'Utworzono tabelę',
+      tableChanged: 'Zmieniono tabelę',
+      todo: 'Zmieniono listę zadań',
+      locked: (count) =>
+        plural('pl', count, {
+          one: 'Zablokowano # element',
+          few: 'Zablokowano # elementy',
+          many: 'Zablokowano # elementów',
+          other: 'Zablokowano # elementu',
+        }),
+      unlocked: (count) =>
+        plural('pl', count, {
+          one: 'Odblokowano # element',
+          few: 'Odblokowano # elementy',
+          many: 'Odblokowano # elementów',
+          other: 'Odblokowano # elementu',
+        }),
       read: 'Przejrzano tablicę',
       search: 'Przeszukano tablicę',
       created: (count) =>

@@ -26,7 +26,9 @@ import static org.assertj.core.api.Assertions.assertThat;
                 // Tests use the bundled list of disposable email domains, never a fresh copy from the network.
                 "boardcraft.disposable-emails.source=",
                 // 32 bytes for the keys of AI providers; see AssistantTests.
-                "boardcraft.encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" })
+                "boardcraft.encryption-key=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+                // Tests fetch images from a server on this machine; see ImageFetch.
+                "boardcraft.assistant.private-images=true" })
 @Import(TestcontainersConfiguration.class)
 abstract class IntegrationTest {
 

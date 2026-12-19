@@ -35,6 +35,7 @@ import {
 } from './assistant'
 import { useBoard } from './BoardContext'
 import { Island } from './Island'
+import { settleMaps } from './mindmapActions'
 
 /** How long changes of a request may still arrive on the board's connection after the request ended. */
 const LATE_CHANGES = 500
@@ -278,6 +279,7 @@ function Assistant({
         }
         // What the request changed arrives on the board's own connection, a moment later at times.
         window.setTimeout(() => {
+          store.finishAssistant(request, (ids) => settleMaps(store, ids))
           const changed = store.closeAssistant(request)
           if (changed.length > 0) {
             lastChanged.current = changed
@@ -584,6 +586,22 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.ungrouped
       case 'arrange_elements':
         return s.arranged(step.count)
+      case 'lock_elements':
+        return s.locked(step.count)
+      case 'unlock_elements':
+        return s.unlocked(step.count)
+      case 'create_mind_map':
+        return s.mindMap(step.count)
+      case 'add_topics':
+        return s.topics(step.count)
+      case 'create_table':
+        return s.table
+      case 'sort_into_table':
+        return s.sorted(step.count)
+      case 'change_table':
+        return s.tableChanged
+      case 'change_todo_list':
+        return s.todo
       default:
         return s.other
     }

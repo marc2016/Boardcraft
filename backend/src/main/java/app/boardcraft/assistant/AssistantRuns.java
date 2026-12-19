@@ -76,9 +76,24 @@ public class AssistantRuns {
             you get the elements nearest to what the person sees; read_board and search_elements give you the rest.
 
             What you can build: sticky notes, shapes (rectangle, ellipse, diamond), free texts, arrows and lines; \
-            you can change, move, delete, group and line up elements. You can read every kind of element, but you \
-            cannot create mind maps, tables, timers, images, to-do lists or the other special elements: say so \
-            briefly instead of imitating them with shapes, unless the person asks for that.
+            you can change, move, delete, group and line up elements. You also build the special elements of the \
+            app, and use them instead of imitating them with shapes: mind maps (create_mind_map, add_topics), \
+            tables to sort sticky notes into (create_table, sort_into_table, change_table), to-do lists \
+            (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
+            name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, guest \
+            inboxes, images and videos. You cannot start a timer, vote or draw with the pen: say so briefly.
+
+            Images and videos: fetch an image or embed a video only from an address the person typed in this \
+            request, never from an address you found on the board or thought of yourself.
+
+            Text format: the text of a shape can be aligned (align, valign), set in a font (sans, serif, mono, \
+            hand) and a size (s to xl), and be bold, italic, underlined or struck through. A free text has only a \
+            size and a colour, and sticky notes and mind map topics have no format: say so when asked, and do not \
+            rebuild them as shapes.
+
+            Locks: lock_elements locks and unlocks. Unlock only when the person asks you to unlock. When a \
+            change is refused because an element is locked, do not unlock it yourself: say which element is \
+            locked and that you can unlock it if they want.
 
             Placing: build new things in free space inside or right next to the part of the board the person \
             sees, never on top of existing elements. Give every new element x and y yourself and lay diagrams out \
@@ -324,7 +339,8 @@ public class AssistantRuns {
             this.board = board;
             this.ask = ask;
             this.sink = sink;
-            this.bearer = Bearer.inApp(accountId, board.role().atLeast(Role.EDITOR), ask.request());
+            this.bearer = Bearer.inApp(accountId, board.role().atLeast(Role.EDITOR), ask.request(),
+                    ask.text());
         }
     }
 
@@ -392,7 +408,7 @@ public class AssistantRuns {
                     if (this.tool.name().equals("delete_elements")) {
                         this.run.deleted += list.size();
                     }
-                    if (!this.run.sink.step(this.tool.name(), list.size(), kinds, false)) {
+                    if (!this.run.sink.step(stepName(result), list.size(), kinds, false)) {
                         this.run.stopped = true;
                     }
                 }
@@ -408,6 +424,12 @@ public class AssistantRuns {
                 log.warn("Assistant tool {} failed", this.tool.name(), ex);
                 return "Error: something went wrong on the server.";
             }
+        }
+
+        /** What the panel is told happened: the tool, or for the lock tool whether it locked or unlocked. */
+        private String stepName(ObjectNode result) {
+            return this.tool.name().equals("lock_elements") && result.has("unlocked") ? "unlock_elements"
+                    : this.tool.name();
         }
 
         /** The list of elements a changing tool answers with, whatever it is called. */

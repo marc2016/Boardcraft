@@ -1866,6 +1866,60 @@ public class BoardRooms {
     }
 
     /**
+     * Changes entries of a to-do list for somebody who does not have the board
+     * open, one change after the other as {@link TodoChanges} takes them, with
+     * the rule of the web app for locked lists: they can be ticked, not written.
+     * Everybody on the board sees the list at once.
+     * @return the list as stored now, or nothing when no change changed it
+     * @throws Refused {@code invalid_todo} when the element is no list of the
+     * board or a change is none, {@code locked} for writing in a locked list;
+     * nothing is stored then
+     */
+    public List<Element> applyTodo(UUID boardId, UUID accountId, UUID elementId, List<JsonNode> ops, String request) {
+        String by = request != null ? ASSISTANT + ":" + request : ASSISTANT;
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                try {
+                    Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId)
+                            : null;
+                    if (stored == null || !stored.type().equals("todo")) {
+                        throw new Refused("invalid_todo");
+                    }
+                    ObjectNode data = stored.data();
+                    boolean changed = false;
+                    for (JsonNode op : ops) {
+                        if (LockCheck.locked(stored) && !"done".equals(op.path("op").asString(null))) {
+                            throw new Refused("locked");
+                        }
+                        ObjectNode next = TodoChanges.apply(data, op);
+                        if (next != null) {
+                            data = next;
+                            changed = true;
+                        }
+                    }
+                    if (!changed) {
+                        return List.of();
+                    }
+                    List<Element> put = this.elements.put(room.boardId, accountId, null,
+                            List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+                    changed(room, accountId, by, null, null, put);
+                    return put;
+                }
+                finally {
+                    if (room.connections.isEmpty()) {
+                        room.closed = true;
+                        this.rooms.remove(boardId, room);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
      * Adds a sticky note from a guest to the landing zone of an open inbox: in
      * the first free cell, the inbox growing by a row when none is free, on top
      * of everything. Everybody on the board sees it at once. Works also when

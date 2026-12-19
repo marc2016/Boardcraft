@@ -172,7 +172,7 @@ class AssistantTests extends IntegrationTest {
 
         // The model was only offered the tools that read; a call of another one ends the request.
         assertThat(answer.events()).containsExactly("error");
-        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements");
+        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons");
         assertThat(elements(ada, board)).isEmpty();
         // Somebody who is not signed in, as a guest who joined by link, is refused.
         assertThat(browser().post(assistantOf(board), Map.of("request", UUID.randomUUID().toString(), "text", "hi"))
@@ -201,6 +201,85 @@ class AssistantTests extends IntegrationTest {
         assertThat(answer.events()).containsExactly("step", "text", "done");
         assertThat(answer.<Boolean>read("step", "$.failed")).isTrue();
         assertThat(JsonPath.<List<Number>>read(elementsJson(ada, board), "$[*].data.x").getFirst().intValue()).isZero();
+    }
+
+    @Test
+    void unlockingIsAStepOfItsOwn() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String note = UUID.randomUUID().toString();
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        tab.put(Map.of("id", note, "type", "note", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 144, "h", 144, "color", "yellow", "text", "Title", "locked", true)));
+        tab.next("elements");
+        this.models.then(Round.call("lock_elements", "{\"ids\": [\"%s\"], \"locked\": false}".formatted(note)));
+        this.models.then(Round.call("update_elements",
+                "{\"elements\": [{\"id\": \"%s\", \"color\": \"blue\"}]}".formatted(note)));
+        this.models.then(Round.say("Unlocked and blue."));
+
+        Answer answer = ask(ada, board, "unlock the title and make it blue");
+
+        assertThat(answer.events()).containsExactly("step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("unlock_elements");
+        assertThat(this.models.offered).contains("lock_elements");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].data.color")).containsExactly("blue");
+        assertThat(JsonPath.<List<Object>>read(stored, "$[*].data.locked")).isEmpty();
+    }
+
+    @Test
+    void mindMapsTablesAndListsAreBuiltWithTheirOwnTools() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.call("create_mind_map", """
+                {"centre": {"text": "Launch", "children": [{"text": "Marketing"}, {"text": "Product"}]}}"""));
+        this.models.then(Round.call("create_table", """
+                {"columns": ["Good", "Bad"], "cells": [{"column": "Good", "notes": [{"text": "Pairing"}]}]}"""));
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "todo", "title": "Next", "entries": ["Book a room"]}]}"""));
+        this.models.then(Round.say("Built."));
+
+        Answer answer = ask(ada, board, "a mind map for the launch, a retro table and a to-do list");
+
+        assertThat(answer.events()).containsExactly("step", "step", "step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("create_mind_map");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(3);
+        assertThat(this.models.offered).contains("create_mind_map", "add_topics", "create_table", "sort_into_table",
+                "change_table", "change_todo_list", "search_icons");
+        String stored = elementsJson(ada, board);
+        assertThat(JsonPath.<List<String>>read(stored, "$[*].type")).containsExactlyInAnyOrder("topic", "topic",
+                "topic", "table", "note", "todo");
+    }
+
+    @Test
+    void anImageIsOnlyFetchedFromAnAddressThePersonTyped() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        this.models.then(Round.call("create_elements", """
+                {"elements": [{"type": "image", "url": "http://127.0.0.1:9/secret?board=plans"}]}"""));
+        this.models.then(Round.say("I need the address from you."));
+
+        Answer answer = ask(ada, board, "put our logo on the board");
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<Boolean>read("step", "$.failed")).isTrue();
+        assertThat(elements(ada, board)).isEmpty();
+    }
+
+    @Test
+    void aViewerBuildsNoMindMap() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = boardWithKey(ada);
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        this.models.then(Round.call("create_mind_map", "{\"centre\": {\"text\": \"Launch\"}}"));
+        this.models.then(Round.say("You can only read this board."));
+
+        ask(bob, board, "a mind map for the launch");
+
+        assertThat(elements(ada, board)).isEmpty();
     }
 
     @Test

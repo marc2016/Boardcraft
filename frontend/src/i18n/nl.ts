@@ -1884,6 +1884,34 @@ export const messages: Messages = {
       `Je vragen en de inhoud van dit bord worden naar de AI-server op ${address} gestuurd.`,
     privacyOk: 'Begrepen',
     steps: {
+      mindMap: (count) =>
+        plural('nl', count, {
+          one: 'Mindmap met # onderwerp gebouwd',
+          other: 'Mindmap met # onderwerpen gebouwd',
+        }),
+      topics: (count) =>
+        plural('nl', count, {
+          one: '# onderwerp toegevoegd',
+          other: '# onderwerpen toegevoegd',
+        }),
+      sorted: (count) =>
+        plural('nl', count, {
+          one: '# plakbriefje in de tabel gesorteerd',
+          other: '# plakbriefjes in de tabel gesorteerd',
+        }),
+      table: 'Tabel gemaakt',
+      tableChanged: 'Tabel gewijzigd',
+      todo: 'Takenlijst gewijzigd',
+      locked: (count) =>
+        plural('nl', count, {
+          one: '# element vergrendeld',
+          other: '# elementen vergrendeld',
+        }),
+      unlocked: (count) =>
+        plural('nl', count, {
+          one: '# element ontgrendeld',
+          other: '# elementen ontgrendeld',
+        }),
       read: 'Bord bekeken',
       search: 'Bord doorzocht',
       created: (count) =>
