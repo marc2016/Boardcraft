@@ -37,7 +37,7 @@ None.
 
 ## Impact
 
-- Backend `app.boardcraft.whiteboard.BoardRooms`: the handlers for `timer`, `breakout`, `inbox`, `bring`, `chat` and `comment` take an actor (account, name, role, the connection if there is one) instead of a connection, so that tools can call them; new public entries for tools. New `app.boardcraft.mcp.WorkshopTools`; `BoardToolCatalog` marks tools as "needs presence".
+- Backend `app.boardcraft.whiteboard.BoardRooms`: a connection that stands in for a person, so that tools can run the handlers for `timer`, `breakout`, `inbox`, `chat` and `comment`; new public entries for tools. New `app.boardcraft.mcp.WorkshopTools`; `BoardToolCatalog` marks tools as "needs presence".
 - Backend `app.boardcraft.assistant`: the request names the connection of the tab that asked; step lines for actions; the privacy note covers names of people, chat and comments.
 - Frontend: the panel sends its connection id, new step texts in eight languages.
 - No migration.
