@@ -32,6 +32,7 @@ interface Ask {
   view: { x: number; y: number; w: number; h: number }
   lastChanged: string[]
   history: { role: string; text: string }[]
+  images?: string[]
 }
 
 /**
@@ -117,7 +118,7 @@ test('a request changes the board in one step that undo takes back', async ({
   await expect(panel(page)).toBeVisible()
   await expect(
     panel(page).getByText(
-      'Your requests and the content of this board, with its chat, its comments and the names of the people on it are sent to Anthropic, which answers them.',
+      'Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to Anthropic, which answers them.',
     ),
   ).toBeVisible()
   await field(page).fill('Make a retro with two columns')
@@ -398,6 +399,92 @@ test.describe('on a phone', () => {
   })
 })
 
+test('pictures go with a request and are shown with the turn', async ({
+  page,
+}) => {
+  const asked = await withAssistant(
+    page,
+    (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: 'Six points.' }],
+          ['done', { request: ask.request, stopped: false, usage: {} }],
+        ),
+      ),
+    { images: true },
+  )
+  await openAssistant(page)
+  // A picture of 2000 by 1000 pixels, drawn in the page.
+  const png = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 2000
+    canvas.height = 1000
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#c33'
+    context.fillRect(0, 0, 2000, 1000)
+    const blob = await new Promise<Blob>((done) =>
+      canvas.toBlob((made) => done(made!), 'image/png'),
+    )
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  const file = (name: string) => ({
+    name,
+    mimeType: 'image/png',
+    buffer: Buffer.from(png),
+  })
+  const picker = panel(page).locator('[data-slot="assistant-picker"]')
+  await picker.setInputFiles([file('one.png'), file('two.png')])
+  const attached = panel(page).locator('[data-slot="assistant-attached"] img')
+  await expect(attached).toHaveCount(2)
+  await panel(page).getByRole('button', { name: 'Remove picture 2' }).click()
+  await expect(attached).toHaveCount(1)
+  // Four is the most.
+  await picker.setInputFiles([
+    file('a.png'),
+    file('b.png'),
+    file('c.png'),
+    file('d.png'),
+  ])
+  await expect(attached).toHaveCount(4)
+  await expect(
+    panel(page).getByText('At most four pictures per request.'),
+  ).toBeVisible()
+
+  await panel(page).getByRole('textbox').fill('turn this into sticky notes')
+  await panel(page).getByRole('button', { name: 'Send' }).click()
+  await expect(panel(page).getByText('Six points.')).toBeVisible()
+  expect(asked[0].images).toHaveLength(4)
+  // Scaled to 1568 pixels on the longest side before it left the browser.
+  const size = await page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/jpeg;base64,${data}`
+    await image.decode()
+    return [image.naturalWidth, image.naturalHeight]
+  }, asked[0].images![0])
+  expect(size).toEqual([1568, 784])
+  await expect(
+    panel(page).locator('[data-assistant-turn="user"] img'),
+  ).toHaveCount(4)
+  await expect(attached).toHaveCount(0)
+
+  // A later request does not send them again, and says that there were some.
+  await panel(page).getByRole('textbox').fill('make them blue')
+  await panel(page).getByRole('button', { name: 'Send' }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  expect(asked[1].images).toBeUndefined()
+  expect(asked[1].history[0].text).toContain('[4 pictures]')
+})
+
+test('a model that reads no pictures offers no button for them', async ({
+  page,
+}) => {
+  await withAssistant(page, (route) => route.abort())
+  await openAssistant(page)
+  await expect(
+    panel(page).getByRole('button', { name: 'Attach pictures' }),
+  ).toHaveCount(0)
+})
+
 test('the assistant speaks German', async ({ page }) => {
   await page.route('**/api/session', (route) =>
     route.fulfill({
@@ -429,7 +516,7 @@ test('the assistant speaks German', async ({ page }) => {
   const assistant = page.getByRole('complementary', { name: 'KI-Assistent' })
   await expect(
     assistant.getByText(
-      'Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an Anthropic gesendet und dort beantwortet.',
+      'Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an Anthropic gesendet und dort beantwortet.',
     ),
   ).toBeVisible()
   await assistant.getByRole('button', { name: 'Verstanden' }).click()

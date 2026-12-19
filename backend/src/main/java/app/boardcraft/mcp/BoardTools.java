@@ -79,7 +79,7 @@ public class BoardTools {
     /** A tool call that cannot be done; the message goes to the assistant. */
     public static final class ToolError extends RuntimeException {
 
-        ToolError(String message) {
+        public ToolError(String message) {
             super(message, null, false, false);
         }
     }
