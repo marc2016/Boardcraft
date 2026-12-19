@@ -140,7 +140,21 @@ public class AssistantRuns {
 
             When the request is unclear, ask one short question instead of guessing. When a tool refuses \
             something, such as a locked element, say what was not done and why. Answer in the language of the \
-            request, in one to three plain sentences without lists of ids: the person sees the board change.""";
+            request. After changing the board, answer in one to three plain sentences: the person sees the \
+            board change.
+
+            Questions: answer from what is on the board. If the board does not say, say so. Keep what people \
+            wrote apart from what you conclude, and mark your conclusions as yours. Give numbers where you \
+            count. "Board size" says how many elements of which type the board has and how many of them are \
+            not listed below; for a question about the whole board, a count or a summary, read what is not \
+            listed before you answer (read_board with types, an area or an offset). A sticky note carries \
+            "reactions" as counts per kind. A mood meter carries "answers" and their "average", "lowest" and \
+            "highest" on a scale from 0 to 100; with "tooFew" there are too few answers to tell, and you say so.
+
+            Pointers: where an answer is about elements of the board, point to them, so that the person can \
+            jump there. Write [[<id>|<words>]] with the id of the element and the words to show in its place, \
+            or [[<id>,<id>|<words>]] for several elements at once. At most ten pointers in an answer. Never \
+            write an id anywhere else in an answer.""";
 
     /** Where the panel learns what happens. A method returns false when the browser is gone. */
     public interface Sink {
@@ -410,6 +424,7 @@ public class AssistantRuns {
             .append(run.board.role().key()).append("\">\n");
         shown.forEach((element) -> text.append(JSON.writeValueAsString(element)).append('\n'));
         text.append("</board>\n");
+        text.append("<board_size>").append(size(board, all, shown.size())).append("</board_size>\n");
         if (view != null) {
             text.append("<visible_part x=\"%d\" y=\"%d\" w=\"%d\" h=\"%d\"/>\n".formatted(Math.round(view[0]),
                     Math.round(view[1]), Math.round(view[2]), Math.round(view[3])));
@@ -423,6 +438,28 @@ public class AssistantRuns {
             text.append("</earlier_turns>\n");
         }
         text.append("<request>\n").append(ask.text().strip()).append("\n</request>");
+        return text.toString();
+    }
+
+    /** How large the board is and how much of it the model was not shown, in a sentence it can count with. */
+    private static String size(ObjectNode board, int all, int listed) {
+        List<String> kinds = new ArrayList<>();
+        board.path("kinds").propertyStream()
+            .sorted((one, other) -> Integer.compare(other.getValue().asInt(), one.getValue().asInt()))
+            .forEach((kind) -> kinds.add(kind.getValue().asInt() + " " + kind.getKey()));
+        StringBuilder text = new StringBuilder("The board has %d elements".formatted(all));
+        if (!kinds.isEmpty()) {
+            text.append(" (").append(String.join(", ", kinds)).append(')');
+        }
+        text.append(". ");
+        text.append(all > listed
+                ? "The %d nearest to the visible part are listed above; %d are not.".formatted(listed, all - listed)
+                : "All of them are listed above.");
+        JsonNode bounds = board.path("bounds");
+        if (bounds.isObject()) {
+            text.append(" Everything lies within x=%d y=%d w=%d h=%d.".formatted(bounds.path("x").asInt(),
+                    bounds.path("y").asInt(), bounds.path("w").asInt(), bounds.path("h").asInt()));
+        }
         return text.toString();
     }
 

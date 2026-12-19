@@ -1897,6 +1897,8 @@ export const messages: Messages = {
     clearYes: 'Löschen',
     confirmExpired:
       'Diese Rückfrage ist abgelaufen. Frag noch einmal, wenn du weiterhin löschen möchtest.',
+    showOnBoard: 'Auf dem Board zeigen',
+    buttonBack: 'Zurück zur Antwort des Assistenten',
     privacyOk: 'Verstanden',
     attach: 'Bilder anhängen',
     removePicture: (number) => `Bild ${number} entfernen`,

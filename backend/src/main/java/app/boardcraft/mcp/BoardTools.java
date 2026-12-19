@@ -29,6 +29,7 @@ import app.boardcraft.whiteboard.BoardRooms;
 import app.boardcraft.whiteboard.Element;
 import app.boardcraft.whiteboard.ElementCheck;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
+import app.boardcraft.whiteboard.ElementReactions;
 import app.boardcraft.whiteboard.NoteFit;
 import app.boardcraft.whiteboard.Refused;
 
@@ -96,8 +97,11 @@ public class BoardTools {
 
     private final ElementSpecs specs;
 
+    private final ElementReactions reactions;
+
     BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock,
-            ElementSpecs specs) {
+            ElementSpecs specs, ElementReactions reactions) {
+        this.reactions = reactions;
         this.access = access;
         this.elements = elements;
         this.rooms = rooms;
@@ -126,13 +130,34 @@ public class BoardTools {
         Board board = board(bearer, args, Role.VIEWER);
         double[] area = area(args.get("area"));
         Set<String> types = strings(args.get("types"));
+        int offset = Math.max(0, args.path("offset").asInt(0));
         List<Element> all = this.elements.of(board.id());
         ObjectNode result = JSON.createObjectNode()
             .put("id", board.id().toString())
             .put("name", board.name())
             .put("role", board.role().key())
             .put("elementCount", all.size());
+        // How large the board is, whatever part of it is returned: how many of which type, and where they lie.
+        Map<String, Integer> kinds = new java.util.TreeMap<>();
+        double[] around = null;
+        for (Element element : all) {
+            kinds.merge(element.type(), 1, Integer::sum);
+            if (!element.type().equals("line")) {
+                double[] box = bounds(element);
+                around = around == null ? new double[] { box[0], box[1], box[0] + box[2], box[1] + box[3] }
+                        : new double[] { Math.min(around[0], box[0]), Math.min(around[1], box[1]),
+                                Math.max(around[2], box[0] + box[2]), Math.max(around[3], box[1] + box[3]) };
+            }
+        }
+        ObjectNode byKind = result.putObject("kinds");
+        kinds.forEach(byKind::put);
+        if (around != null) {
+            result.putObject("bounds").put("x", Math.round(around[0])).put("y", Math.round(around[1]))
+                .put("w", Math.round(around[2] - around[0])).put("h", Math.round(around[3] - around[1]));
+        }
         ArrayNode list = result.putArray("elements");
+        Map<UUID, ObjectNode> notes = new HashMap<>();
+        int skipped = 0;
         int left = 0;
         for (Element element : all) {
             if (!types.isEmpty() && !types.contains(element.type())) {
@@ -141,15 +166,32 @@ public class BoardTools {
             if (area != null && !overlaps(bounds(element), area)) {
                 continue;
             }
+            if (skipped < offset) {
+                skipped++;
+                continue;
+            }
             if (list.size() >= MOST_READ) {
                 left++;
                 continue;
             }
-            list.add(summary(element));
+            ObjectNode node = summary(element);
+            if (element.type().equals("note")) {
+                notes.put(element.id(), node);
+            }
+            list.add(node);
+        }
+        // What people thought of a note, as counts: who reacted is nobody's business here.
+        for (ElementReactions.Reaction reaction : this.reactions.of(board.id(), notes.keySet())) {
+            ObjectNode node = notes.get(reaction.elementId());
+            if (node != null && !reaction.people().isEmpty()) {
+                node.withObject("reactions").put(reaction.emoji(), reaction.people().size());
+            }
         }
         if (left > 0) {
             result.put("leftOut", left);
-            result.put("note", "%d more elements match. Read a smaller area or fewer types.".formatted(left));
+            result.put("nextOffset", offset + list.size());
+            result.put("note", "%d more elements match. Read on with offset %d, or read a smaller area or fewer types."
+                .formatted(left, offset + list.size()));
         }
         return result;
     }
@@ -1000,12 +1042,50 @@ public class BoardTools {
             if (element.type().equals("topic")) {
                 copy(data, node, "parent", "side");
             }
+            if (element.type().equals("mood")) {
+                mood(data, node);
+            }
         }
         if (data.path("locked").asBoolean(false)) {
             node.put("locked", true);
         }
         copy(data, node, "group");
         return node;
+    }
+
+    /** The fewest sliders of an anonymous mood meter whose values are told: fewer could be tied to a person. */
+    static final int MOOD_FEWEST = 3;
+
+    /**
+     * What a mood meter says: how many sliders, and their average, lowest and highest value from 0 to 100. Single
+     * values only where the meter shows names anyway.
+     */
+    private static void mood(JsonNode data, ObjectNode node) {
+        JsonNode votes = data.path("votes");
+        boolean named = data.path("named").asBoolean(false);
+        node.put("answers", votes.size());
+        if (votes.isEmpty()) {
+            return;
+        }
+        if (!named && votes.size() < MOOD_FEWEST) {
+            node.put("tooFew", true);
+            return;
+        }
+        int lowest = 100;
+        int highest = 0;
+        long sum = 0;
+        for (JsonNode vote : votes) {
+            int value = vote.path("value").asInt(0);
+            lowest = Math.min(lowest, value);
+            highest = Math.max(highest, value);
+            sum += value;
+        }
+        node.put("average", Math.round((double) sum / votes.size())).put("lowest", lowest).put("highest", highest);
+        if (named) {
+            ArrayNode values = node.putArray("values");
+            votes.forEach((vote) -> values.addObject().put("name", vote.path("name").asString(""))
+                .put("value", vote.path("value").asInt(0)));
+        }
     }
 
     private static ObjectNode end(JsonNode end) {

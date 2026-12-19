@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { elements, history, openBoard } from './board'
+import { centreOf, element, elements, history, openBoard } from './board'
 import { note } from './boardServer'
 import { ada, expect, test } from './fixtures'
 
@@ -610,4 +610,96 @@ test('a kept conversation is there again in a new tab and can be cleared', async
   await panel(other).getByRole('button', { name: 'Delete' }).click()
   await expect(turns(other)).toHaveCount(0)
   expect(kept).toEqual([])
+})
+
+const FAR = '11111111-1111-4111-8111-111111111111'
+const GONE = '22222222-2222-4222-8222-222222222222'
+
+/** An answer about a note far outside the view, and about one that is not on the board. */
+function pointing(page: Page) {
+  return withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        [
+          'text',
+          {
+            delta: `Still open: [[${FAR}|the pricing page]] and [[${GONE}|the old plan]].`,
+          },
+        ],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    ),
+  )
+}
+
+test('an answer leads to the elements it is about', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(
+    BOARD,
+    note('near'),
+    note(FAR, { x: 9000, y: 7000, text: 'Pricing page' }),
+  )
+  await pointing(page)
+  await openAssistant(page)
+  await field(page).fill('what is still open?')
+  await field(page).press('Enter')
+
+  const answer = turns(page).nth(1)
+  await expect(answer).toContainText(
+    'Still open: the pricing page and the old plan.',
+  )
+  // What is not on the board is plain words.
+  const pointers = answer.locator('[data-slot="assistant-pointer"]')
+  await expect(pointers).toHaveText(['the pricing page'])
+  // The board opens with everything in sight, the note far from the middle.
+  const width = page.viewportSize()!.width
+  expect(
+    Math.abs((await centreOf(element(page, FAR))).x - width / 2),
+  ).toBeGreaterThan(200)
+
+  await pointers.first().click()
+
+  await expect
+    .poll(async () =>
+      Math.abs((await centreOf(element(page, FAR))).x - width / 2),
+    )
+    .toBeLessThan(20)
+  await expect(page.locator('[data-highlight-glow]')).toHaveAttribute(
+    'data-highlight-ids',
+    FAR,
+  )
+  // Nothing is selected and the panel stays where there is room for it.
+  await expect(page.locator('[data-selected]')).toHaveCount(0)
+  await expect(panel(page)).toBeVisible()
+})
+
+test.describe('on a phone, pointers', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('give way to the board and leave a way back', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      BOARD,
+      note(FAR, { x: 9000, y: 7000, text: 'Pricing page' }),
+    )
+    await pointing(page)
+    await openAssistant(page)
+    await field(page).fill('what is still open?')
+    await field(page).press('Enter')
+    await turns(page).nth(1).locator('[data-slot="assistant-pointer"]').click()
+
+    await expect(panel(page)).toBeHidden()
+    await expect(element(page, FAR)).toBeInViewport()
+    const back = page.getByRole('button', {
+      name: 'Back to the assistant’s answer',
+    })
+    await back.click()
+    await expect(panel(page)).toBeVisible()
+    await expect(turns(page)).toHaveCount(2)
+    await expect(page.locator('[data-slot="assistant-waiting"]')).toHaveCount(0)
+  })
 })

@@ -1,5 +1,6 @@
 import { mdiClose, mdiCreationOutline, mdiPaperclip, mdiStop } from '@mdi/js'
 import {
+  Fragment,
   useEffect,
   useId,
   useLayoutEffect,
@@ -43,7 +44,9 @@ import {
   preparePicture,
   type AttachedPicture,
 } from './assistantPictures'
+import { answerParts } from './assistantPointers'
 import { useBoard } from './BoardContext'
+import { leadTo } from './leadTo'
 import { Island } from './Island'
 import { settleMaps } from './mindmapActions'
 
@@ -61,19 +64,28 @@ export function AssistantButton() {
   if (assistant === null || !(assistant.available || assistant.setUp)) {
     return null
   }
+  // An answer waits behind the board: the panel closed itself to show what it points to.
+  const waiting = store.assistantWaiting && !store.assistantOpen
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon"
-      aria-label={t.assistant.button}
-      title={t.assistant.button}
+      aria-label={waiting ? t.assistant.buttonBack : t.assistant.button}
+      title={waiting ? t.assistant.buttonBack : t.assistant.button}
+      className="relative"
       aria-pressed={store.assistantOpen}
       aria-controls="board-assistant"
       data-slot="assistant-button"
       onClick={() => store.showAssistant(!store.assistantOpen)}
     >
       <Icon path={mdiCreationOutline} className="size-5" />
+      {waiting && (
+        <span
+          data-slot="assistant-waiting"
+          className="absolute top-1 right-1 size-2 rounded-full bg-primary"
+        />
+      )}
     </Button>
   )
 }
@@ -577,9 +589,10 @@ function Assistant({
                       <span className="sr-only">{a.name}: </span>
                       <Steps steps={turn.steps} />
                       {turn.text !== '' && (
-                        <p className="text-sm break-words whitespace-pre-wrap">
-                          {turn.text}
-                        </p>
+                        <AnswerText
+                          text={turn.text}
+                          streaming={turn.state === 'running'}
+                        />
                       )}
                       {turn.state === 'running' && (
                         <p
@@ -806,6 +819,39 @@ function Assistant({
 }
 
 type Answer = Extract<AssistantTurn, { role: 'assistant' }>
+
+/**
+ * The words of an answer. Where they point to elements that are on the board,
+ * they are a link that leads there; a pointer to nothing is plain words.
+ */
+function AnswerText({ text, streaming }: { text: string; streaming: boolean }) {
+  const { store } = useBoard()
+  const a = useT().assistant
+  return (
+    <p className="text-sm break-words whitespace-pre-wrap">
+      {answerParts(text, streaming).map((part, at) =>
+        part.kind === 'pointer' &&
+        part.ids.some((id) => store.get(id) !== undefined) ? (
+          <button
+            // The parts of an answer only grow at the end while it streams.
+            // eslint-disable-next-line react/no-array-index-key
+            key={at}
+            type="button"
+            data-slot="assistant-pointer"
+            title={a.showOnBoard}
+            className="inline rounded-sm text-left font-medium text-primary underline underline-offset-2 focus-ring"
+            onClick={() => leadTo(store, part.ids)}
+          >
+            {part.text}
+          </button>
+        ) : (
+          // eslint-disable-next-line react/no-array-index-key
+          <Fragment key={at}>{part.text}</Fragment>
+        ),
+      )}
+    </p>
+  )
+}
 
 function isRunning(turn: AssistantTurn): boolean {
   return turn.role === 'assistant' && turn.state === 'running'
