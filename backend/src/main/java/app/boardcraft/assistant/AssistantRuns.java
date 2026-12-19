@@ -221,7 +221,18 @@ public class AssistantRuns {
             "votes_mark", """
             Mark the winners of your previous answer: bring the three notes with the most votes to the front \
             and put a star emoji element at the top right corner of each. With a tie for the third place mark \
-            all that share it. If there are no votes, change nothing and say so. Answer in one sentence.""");
+            all that share it. If there are no votes, change nothing and say so. Answer in one sentence.""",
+            "document", """
+            Write a results document of this board in Markdown, to be saved as a PDF and sent around. Read the \
+            whole board first and change nothing on it. Write in the language of the request. Follow this outline \
+            and leave out a section the board says nothing for: a first line "# " with a title for the results, \
+            then "## Goal" (one or two sentences on what the board was for), "## Summary" (up to five sentences), \
+            "## Results" with a "### " heading per area, frame, table or cluster and its points as a list, the \
+            most supported first with their numbers, "## Decisions", "## Open points", "## Next steps" (a list, \
+            with a person only where the board names one), and "## Votes" only if the board has dots, reactions \
+            or mood meters. No date and no list of participants: the app adds them. Point to the elements the \
+            points rest on.
+            """ + CONCLUSIONS);
 
     /** Where the panel learns what happens. A method returns false when the browser is gone. */
     public interface Sink {

@@ -172,6 +172,14 @@ export async function printBoard(
       ),
   )
   const title = fileName(store.name).replace(/\.png$/, '')
+  await printHtml(title, pdfDocument(title, layout, svgs))
+}
+
+/**
+ * Hands a whole HTML document to the print dialog from a hidden frame, where
+ * it can be saved as PDF; `title` suggests the file's name.
+ */
+export async function printHtml(title: string, html: string): Promise<void> {
   const frame = document.createElement('iframe')
   frame.setAttribute('aria-hidden', 'true')
   frame.tabIndex = -1
@@ -181,7 +189,7 @@ export async function printBoard(
   const loaded = new Promise<void>((resolve) =>
     frame.addEventListener('load', () => resolve(), { once: true }),
   )
-  frame.srcdoc = pdfDocument(title, layout, svgs)
+  frame.srcdoc = html
   await loaded
   const printed = frame.contentWindow
   if (printed === null) {

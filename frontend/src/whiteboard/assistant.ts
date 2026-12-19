@@ -62,7 +62,14 @@ export type AssistantTurn =
 
 /** The requests the panel offers to tap (#347); the server knows how each is answered. */
 export type SuggestedKind =
-  'summary' | 'open' | 'selection' | 'themes' | 'votes' | 'next_steps'
+  | 'summary'
+  | 'open'
+  | 'selection'
+  | 'themes'
+  | 'votes'
+  | 'next_steps'
+  // A results document to save as PDF (#360).
+  | 'document'
 
 /**
  * What builds a conclusion on the board with a second tap (#348): the kind of

@@ -1518,6 +1518,7 @@ export const messages: Messages = {
       timer: 'Timer',
       exportImage: 'Esporta come immagine',
       exportPdf: 'Esporta come PDF…',
+      resultsPdf: 'Documento dei risultati (PDF)…',
       exportFile: 'Esporta come file Boardcraft',
       snapping: 'Aggancio',
       snapGrid: 'Aggancia alla griglia',
@@ -2020,6 +2021,18 @@ export const messages: Messages = {
         label: 'Ricava i prossimi passi',
         ask: 'Ricava i prossimi passi da questa lavagna.',
       },
+      document: {
+        label: 'Documento dei risultati (PDF)',
+        ask: 'Scrivi un documento dei risultati di questa lavagna.',
+      },
+    },
+    results: {
+      save: 'Salva come PDF',
+      withBoard: 'Con un’immagine della lavagna',
+      boardHeading: 'La lavagna',
+      meta: (board: string, date: string) => `${board} · ${date}`,
+      fallbackTitle: (board: string) => `Risultati di ${board}`,
+      failed: 'Non è stato possibile creare il PDF. Riprova.',
     },
     follow: {
       next_steps: {

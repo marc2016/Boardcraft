@@ -4,6 +4,7 @@ import {
   mdiCogOutline,
   mdiDoorOpen,
   mdiFileDownloadOutline,
+  mdiFileDocumentOutline,
   mdiFilePdfBox,
   mdiHistory,
   mdiImageOutline,
@@ -165,6 +166,12 @@ export function BoardIsland({
               >
                 <Icon path={mdiFilePdfBox} />
                 {t.board.island.exportPdf}
+              </DropdownMenuItem>
+            )}
+            {store.size > 0 && store.assistant?.available === true && (
+              <DropdownMenuItem onSelect={() => store.askAssistant('document')}>
+                <Icon path={mdiFileDocumentOutline} />
+                {t.board.island.resultsPdf}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={() => onCommand('export-file', null)}>

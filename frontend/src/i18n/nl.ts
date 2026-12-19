@@ -1504,6 +1504,7 @@ export const messages: Messages = {
       timer: 'Timer',
       exportImage: 'Exporteren als afbeelding',
       exportPdf: 'Exporteren als pdf…',
+      resultsPdf: 'Resultatendocument (pdf)…',
       exportFile: 'Exporteren als Boardcraft-bestand',
       snapping: 'Uitlijnhulp',
       snapGrid: 'Aan raster vastklikken',
@@ -2002,6 +2003,18 @@ export const messages: Messages = {
         label: 'Volgende stappen afleiden',
         ask: 'Leid volgende stappen af uit dit bord.',
       },
+      document: {
+        label: 'Resultatendocument (pdf)',
+        ask: 'Schrijf een resultatendocument van dit bord.',
+      },
+    },
+    results: {
+      save: 'Opslaan als pdf',
+      withBoard: 'Met een afbeelding van het bord',
+      boardHeading: 'Het bord',
+      meta: (board: string, date: string) => `${board} · ${date}`,
+      fallbackTitle: (board: string) => `Resultaten van ${board}`,
+      failed: 'De pdf kon niet worden gemaakt. Probeer het opnieuw.',
     },
     follow: {
       next_steps: {

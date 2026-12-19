@@ -1505,6 +1505,7 @@ export const messages: Messages = {
       timer: 'Minuteur',
       exportImage: 'Exporter en image',
       exportPdf: 'Exporter en PDF…',
+      resultsPdf: 'Document de résultats (PDF)…',
       exportFile: 'Exporter en fichier Boardcraft',
       snapping: 'Magnétisme',
       snapGrid: 'Aimanter à la grille',
@@ -2008,6 +2009,18 @@ export const messages: Messages = {
         label: 'Déduire les prochaines étapes',
         ask: 'Déduis les prochaines étapes de ce tableau.',
       },
+      document: {
+        label: 'Document de résultats (PDF)',
+        ask: 'Rédige un document de résultats de ce tableau.',
+      },
+    },
+    results: {
+      save: 'Enregistrer en PDF',
+      withBoard: 'Avec une image du tableau',
+      boardHeading: 'Le tableau',
+      meta: (board: string, date: string) => `${board} · ${date}`,
+      fallbackTitle: (board: string) => `Résultats de ${board}`,
+      failed: 'Le PDF n’a pas pu être créé. Réessaie.',
     },
     follow: {
       next_steps: {
