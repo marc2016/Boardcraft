@@ -196,8 +196,10 @@ class SpringAiModels implements AssistantModels {
                 yield new Session(model(key, () -> GoogleGenAiChatModel.builder()
                     .genAiClient(Client.builder()
                         .apiKey(key.secret())
-                        // The library's default version refuses tool calls.
-                        .httpOptions(HttpOptions.builder().apiVersion("v1beta").build())
+                        // The library's default version refuses tool calls. Only tests give an address.
+                        .httpOptions(key.address() != null
+                                ? HttpOptions.builder().apiVersion("v1beta").baseUrl(key.address()).build()
+                                : HttpOptions.builder().apiVersion("v1beta").build())
                         .build())
                     .options(gemini(key).build())
                     .build()), options);
@@ -219,6 +221,10 @@ class SpringAiModels implements AssistantModels {
             .maxRetries(1)
             // Instructions and tools are the same for every request: the provider keeps them for some minutes.
             .cacheOptions(AnthropicCacheOptions.builder().strategy(AnthropicCacheStrategy.SYSTEM_AND_TOOLS).build());
+        if (key.address() != null) {
+            // Only tests give an address.
+            options.baseUrl(key.address());
+        }
         // Models before Claude 4.6 know neither adaptive thinking nor effort; they run as they are.
         if (!key.model().matches(".*-(3|4|4-[0-5])(-\\d{8})?$") && !key.model().contains("claude-3")) {
             options.thinkingAdaptive().effort(OutputConfig.Effort.LOW);

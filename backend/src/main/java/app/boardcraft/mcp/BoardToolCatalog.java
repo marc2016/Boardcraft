@@ -83,6 +83,7 @@ public class BoardToolCatalog {
                     required.add(name.asString());
                 }
             }
+            plain(schema);
             String description = tool.name().equals("search_elements")
                     ? "Elements on this board whose text, label or title contains all words of the query. At most 100 hits."
                     : tool.description();
@@ -95,6 +96,55 @@ public class BoardToolCatalog {
                     }));
         }
         return List.copyOf(bound);
+    }
+
+    /**
+     * Makes a schema plain: every {@code $ref} becomes a copy of what it names and {@code $defs} goes. Not every
+     * model provider takes references in the schema of a tool; Gemini refuses them.
+     */
+    static void plain(ObjectNode schema) {
+        JsonNode defs = schema.remove("$defs");
+        if (defs != null) {
+            inline(schema, defs);
+        }
+        wordedNumbers(schema);
+    }
+
+    /** Gemini takes a fixed choice of values for text only: a choice of numbers moves into the description. */
+    private static void wordedNumbers(JsonNode node) {
+        if (node instanceof ObjectNode object) {
+            String type = object.path("type").asString("");
+            if (object.path("enum").isArray() && (type.equals("integer") || type.equals("number"))) {
+                List<String> values = new ArrayList<>();
+                object.remove("enum").forEach((value) -> values.add(value.asString()));
+                String description = object.path("description").asString("");
+                object.put("description",
+                        (description.isEmpty() ? "" : description + " ") + "One of " + String.join(", ", values) + ".");
+            }
+            object.forEach(BoardToolCatalog::wordedNumbers);
+        }
+        else if (node instanceof ArrayNode array) {
+            array.forEach(BoardToolCatalog::wordedNumbers);
+        }
+    }
+
+    private static void inline(JsonNode node, JsonNode defs) {
+        if (node instanceof ObjectNode object) {
+            for (String name : List.copyOf(object.propertyNames())) {
+                JsonNode value = object.get(name);
+                String ref = value.path("$ref").asString("");
+                if (ref.startsWith("#/$defs/") && defs.has(ref.substring(8))) {
+                    // The shared parts hold no references themselves.
+                    object.set(name, defs.get(ref.substring(8)).deepCopy());
+                }
+                else {
+                    inline(value, defs);
+                }
+            }
+        }
+        else if (node instanceof ArrayNode array) {
+            array.forEach((value) -> inline(value, defs));
+        }
     }
 
     private static List<BoardTool> tools(BoardTools tools) {
