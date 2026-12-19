@@ -29,7 +29,7 @@ assistant_turns (conversation_id, position, role, created_at, body bytea)
 
 `body` is the encrypted JSON of a turn as the panel shows it: text, step lines, state, error code, the ids the turn created or changed, the count of attached pictures, and for a waiting delete only its count (the token is not stored; after a reload the prompt shows as expired). The associated data of the encryption is the conversation id and the position, so a row moved elsewhere does not decrypt. Board and account ids stay readable for deleting; nothing of the content is. Foreign keys with `ON DELETE CASCADE` on board and account.
 
-At most 40 turns are kept per conversation; older ones are deleted when a new one is written. A nightly purge deletes conversations whose `updated_at` is older than 30 days. When a person's membership of a board ends (removed, left, guest link gone), the conversation is deleted in the same transaction as the membership change (`BoardChanged` event).
+At most 40 turns are kept per conversation; older ones are deleted when a new one is written. A nightly purge deletes conversations whose `updated_at` is older than 30 days. When a person's membership of a board ends (removed, left, a shared folder taken back), the conversation is deleted in the same transaction: a trigger on `board_members` does it, so that every place that ends a membership is covered without knowing about the assistant.
 
 ### 2. Writing
 
@@ -65,4 +65,11 @@ The conversation is in the database, so every instance reads the same. The rule 
 
 ## Open Questions
 
-- Marc confirms variant 1 (asked on a card on Dec 19).
+None. Marc chose variant 1 on Dec 19.
+
+## As built
+
+- The purge runs hourly with the other jobs of the server, not nightly.
+- A waiting delete read back from the server shows as expired; one that was confirmed shows how many elements went.
+- The panel asks once before "New conversation" deletes what the server keeps; the admin switch asks before switching off.
+- With keeping on, the panel sends neither `history` nor `lastChanged`, and the server ignores them if they come.
