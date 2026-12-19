@@ -341,7 +341,7 @@ administrator. To run it on a server, see
 | Part       | Technology                                                    |
 | ---------- | ------------------------------------------------------------- |
 | Frontend   | React, TypeScript, Vite, Tailwind CSS, shadcn/ui              |
-| Backend    | Java 25, Spring Boot 4.1, Flyway                              |
+| Backend    | Java 25, Spring Boot 4.2, Flyway                              |
 | Database   | PostgreSQL                                                    |
 | Delivery   | Two container images on GitHub Container Registry, built by CI |
 
