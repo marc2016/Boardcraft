@@ -1910,6 +1910,29 @@ export const messages: Messages = {
         label: 'Selectie samenvatten',
         ask: 'Vat de geselecteerde elementen samen.',
       },
+      themes: { label: 'Thema’s vinden', ask: 'Vind de thema’s op dit bord.' },
+      votes: {
+        label: 'Wat zeggen de stemmen?',
+        ask: 'Wat zeggen de stemmen op dit bord?',
+      },
+      next_steps: {
+        label: 'Volgende stappen afleiden',
+        ask: 'Leid volgende stappen af uit dit bord.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Als takenlijst aanmaken',
+        ask: 'Maak van deze volgende stappen een takenlijst.',
+      },
+      themes: {
+        label: 'Notities op thema sorteren',
+        ask: 'Sorteer de notities op deze thema’s.',
+      },
+      votes: {
+        label: 'Winnaars markeren',
+        ask: 'Markeer de winnaars op het bord.',
+      },
     },
     copy: 'Kopiëren',
     copiedAnswer: 'Antwoord gekopieerd',

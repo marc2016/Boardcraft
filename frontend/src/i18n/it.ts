@@ -1929,6 +1929,29 @@ export const messages: Messages = {
         label: 'Riassumi la selezione',
         ask: 'Riassumi gli elementi selezionati.',
       },
+      themes: { label: 'Trova i temi', ask: 'Trova i temi di questa lavagna.' },
+      votes: {
+        label: 'Che cosa dicono i voti?',
+        ask: 'Che cosa dicono i voti su questa lavagna?',
+      },
+      next_steps: {
+        label: 'Ricava i prossimi passi',
+        ask: 'Ricava i prossimi passi da questa lavagna.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Crea come lista di cose da fare',
+        ask: 'Crea una lista di cose da fare con questi prossimi passi.',
+      },
+      themes: {
+        label: 'Ordina le note per tema',
+        ask: 'Ordina le note secondo questi temi.',
+      },
+      votes: {
+        label: 'Segna i vincitori',
+        ask: 'Segna i vincitori sulla lavagna.',
+      },
     },
     copy: 'Copia',
     copiedAnswer: 'Risposta copiata',

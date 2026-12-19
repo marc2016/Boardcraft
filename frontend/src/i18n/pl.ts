@@ -1987,6 +1987,29 @@ export const messages: Messages = {
         label: 'Podsumuj zaznaczenie',
         ask: 'Podsumuj zaznaczone elementy.',
       },
+      themes: { label: 'Znajdź tematy', ask: 'Znajdź tematy na tej tablicy.' },
+      votes: {
+        label: 'Co mówią głosy?',
+        ask: 'Co mówią głosy na tej tablicy?',
+      },
+      next_steps: {
+        label: 'Wyprowadź kolejne kroki',
+        ask: 'Wyprowadź kolejne kroki z tej tablicy.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Utwórz jako listę zadań',
+        ask: 'Utwórz listę zadań z tych kolejnych kroków.',
+      },
+      themes: {
+        label: 'Posortuj karteczki według tematu',
+        ask: 'Posortuj karteczki według tych tematów.',
+      },
+      votes: {
+        label: 'Oznacz zwycięzców',
+        ask: 'Oznacz zwycięzców na tablicy.',
+      },
     },
     copy: 'Kopiuj',
     copiedAnswer: 'Skopiowano odpowiedź',
