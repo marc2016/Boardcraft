@@ -30,7 +30,7 @@ None.
 
 ## Impact
 
-- Backend `app.boardcraft.mcp`: `BoardTools` grows by the new kinds and is split (`ElementSpecs` for the defaults per kind, `MindMapTools`, `TableTools`); `BoardToolCatalog` gets the new tools. New `app.boardcraft.whiteboard.MindMapLayout` and `TableCells`, ports of the pure layout functions in `frontend/src/whiteboard/mindmap.ts` and `tableLayout.ts`, kept in step by shared test cases. `BoardRooms` gets an entry for to-do changes from tools. `AddressCheck` moves from `mcp` to `web`, used by the new `ImageFetch`.
+- Backend `app.boardcraft.mcp`: `BoardTools` grows by the new kinds and is split (`ElementSpecs` for the defaults per kind, `StructureTools` for mind maps, tables and to-do lists); `BoardToolCatalog` gets the new tools. New `app.boardcraft.whiteboard.MindMapLayout` and `TableCells`, ports of the pure layout functions in `frontend/src/whiteboard/mindmap.ts` and `tableLayout.ts`, kept in step by shared test cases. `BoardRooms` gets an entry for to-do changes from tools. `AddressCheck` moves from `mcp` to `web`, used by the new `ImageFetch`.
 - Frontend: the panel's step lines name the new kinds, in all eight languages; the tab that asked lays out the maps a request touched with measured text sizes, inside the request's undo step.
 - No migration. No new setting: videos follow the existing switch, images the existing storage.
 - Related: #341 starts timers and opens inboxes; #339 formats text; #342 copies elements.

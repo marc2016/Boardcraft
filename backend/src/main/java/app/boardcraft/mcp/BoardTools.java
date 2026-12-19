@@ -93,11 +93,15 @@ public class BoardTools {
 
     private final RateWindows changes;
 
-    BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock) {
+    private final ElementSpecs specs;
+
+    BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock,
+            ElementSpecs specs) {
         this.access = access;
         this.elements = elements;
         this.rooms = rooms;
         this.instance = instance;
+        this.specs = specs;
         this.changes = new RateWindows(clock, Duration.ofMinutes(1), ELEMENTS_PER_MINUTE);
     }
 
@@ -177,11 +181,27 @@ public class BoardTools {
         return result;
     }
 
+    ObjectNode searchIcons(Bearer bearer, JsonNode args) {
+        String query = text(args.get("query"), 100);
+        if (query == null || query.isBlank()) {
+            throw new ToolError("Give a query.");
+        }
+        List<String> words = List.of(query.toLowerCase(Locale.ROOT).trim().split("[\\s-]+"));
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode icons = result.putArray("icons");
+        app.boardcraft.whiteboard.IconNames.search(words, 30).forEach(icons::add);
+        if (icons.isEmpty()) {
+            result.put("note", "No icon has this name. Icon names are English; try another word.");
+        }
+        return result;
+    }
+
     // ---- Editing ---------------------------------------------------------------------
 
     ObjectNode createElements(Bearer bearer, JsonNode args) {
         Board board = board(bearer, args, Role.EDITOR);
         JsonNode specs = list(args.get("elements"));
+        ElementSpecs.requireFewImages(specs);
         List<Element> existing = this.elements.of(board.id());
         Map<UUID, Element> byId = index(existing);
         double z = existing.stream().mapToDouble(Element::z).max().orElse(0);
@@ -212,6 +232,7 @@ public class BoardTools {
             ObjectNode data = JSON.createObjectNode();
             double w;
             double h;
+            boolean hasHeight = !"text".equals(type);
             switch (type == null ? "" : type) {
                 case "note" -> {
                     w = number(spec.get("w"), noteSize);
@@ -240,13 +261,18 @@ public class BoardTools {
                     data.put("size", text(spec.get("size"), 2, "m"));
                     data.put("text", text(spec.get("text"), 10_000, ""));
                 }
-                default -> throw new ToolError(
-                        "Element %d: type must be note, shape, text or arrow, not \"%s\".".formatted(i + 1, type));
+                default -> {
+                    ElementSpecs.Spec special = this.specs.of(bearer, board, type, spec, noteSize, i);
+                    data = special.data();
+                    w = special.w();
+                    h = special.h();
+                    hasHeight = special.hasHeight();
+                }
             }
             double[] place = spec.hasNonNull("x") && spec.hasNonNull("y")
                     ? new double[] { number(spec.get("x"), 0), number(spec.get("y"), 0) } : placer.next(w, h);
             data.put("x", place[0]).put("y", place[1]).put("w", w);
-            if (!type.equals("text")) {
+            if (hasHeight) {
                 data.put("h", h);
             }
             if (!type.equals("shape")) {
@@ -349,6 +375,7 @@ public class BoardTools {
             else {
                 noFormat(change, "Element %s".formatted(element.id()), type);
             }
+            ElementSpecs.change(element, data, change);
             if (type.equals("text") && change.has("size")) {
                 data.put("size", text(change.get("size"), 2, ""));
             }
@@ -531,7 +558,7 @@ public class BoardTools {
 
     // ---- Shared ----------------------------------------------------------------------
 
-    private List<Element> apply(Bearer bearer, Board board, List<Incoming> puts, List<UUID> deletes) {
+    List<Element> apply(Bearer bearer, Board board, List<Incoming> puts, List<UUID> deletes) {
         int count = puts.size() + deletes.size();
         long wait = this.changes.take(bearer.tokenId().toString(), count);
         if (wait > 0) {
@@ -549,7 +576,7 @@ public class BoardTools {
         }
     }
 
-    private Board board(Bearer bearer, JsonNode args, Role minimum) {
+    Board board(Bearer bearer, JsonNode args, Role minimum) {
         if (minimum == Role.EDITOR && !bearer.mayWrite()) {
             throw new ToolError("This connection may only read boards.");
         }
@@ -568,7 +595,7 @@ public class BoardTools {
         }
     }
 
-    private List<Element> members(Board board, JsonNode ids) {
+    List<Element> members(Board board, JsonNode ids) {
         JsonNode list = list(ids);
         Map<UUID, Element> byId = index(this.elements.of(board.id()));
         List<Element> members = new ArrayList<>();
@@ -582,7 +609,7 @@ public class BoardTools {
         return members;
     }
 
-    private static void unlocked(Element element) {
+    static void unlocked(Element element) {
         if (element.data().path("locked").asBoolean(false)) {
             throw new ToolError(("Element %s is locked. It can be unlocked with lock_elements, but only if the person asked "
                     + "for it to be unlocked.").formatted(element.id()));
@@ -596,7 +623,7 @@ public class BoardTools {
         }
     }
 
-    private static Element existing(Map<UUID, Element> byId, JsonNode idNode, int index) {
+    static Element existing(Map<UUID, Element> byId, JsonNode idNode, int index) {
         UUID id = uuid(idNode);
         Element element = id != null ? byId.get(id) : null;
         if (element == null) {
@@ -606,7 +633,7 @@ public class BoardTools {
         return element;
     }
 
-    private static Incoming checked(UUID id, String type, double z, ObjectNode data, int index) {
+    static Incoming checked(UUID id, String type, double z, ObjectNode data, int index) {
         ObjectNode element = JSON.createObjectNode().put("id", id.toString()).put("type", type).put("z", z);
         element.set("data", data);
         try {
@@ -781,11 +808,20 @@ public class BoardTools {
             if (element.type().equals("shape")) {
                 copy(data, node, "align", "valign", "font", "textSize", "bold", "italic", "underline", "strike");
             }
+            copy(data, node, "label", "mode", "seconds", "colors", "named", "provider", "columns", "rows");
             if (element.type().equals("todo")) {
                 ArrayNode entries = node.putArray("entries");
                 data.path("entries").forEach((entry) -> entries.addObject()
+                    .put("id", entry.path("id").asString(""))
                     .put("text", entry.path("text").asString(""))
                     .put("done", entry.path("done").asBoolean(false)));
+                if (data.path("hideDone").asBoolean(false)) {
+                    node.put("hideDone", true);
+                }
+            }
+            if (element.type().equals("note") && data.has("cell")) {
+                ObjectNode cell = node.putObject("cell");
+                copy(data.get("cell"), cell, "table", "column", "row");
             }
             if (element.type().equals("topic")) {
                 copy(data, node, "parent", "side");
@@ -810,7 +846,7 @@ public class BoardTools {
         return node.put("x", Math.round(end.path("x").asDouble())).put("y", Math.round(end.path("y").asDouble()));
     }
 
-    private static void copy(JsonNode from, ObjectNode to, String... fields) {
+    static void copy(JsonNode from, ObjectNode to, String... fields) {
         for (String field : fields) {
             JsonNode value = from.get(field);
             if (value != null && !value.isNull() && !(value.isString() && value.asString().isEmpty())) {
@@ -831,7 +867,7 @@ public class BoardTools {
         return text.toString();
     }
 
-    private static ObjectNode changedResult(String key, List<Element> stored) {
+    static ObjectNode changedResult(String key, List<Element> stored) {
         ObjectNode result = JSON.createObjectNode();
         ArrayNode list = result.putArray(key);
         stored.forEach((element) -> list.add(summary(element)));
@@ -876,7 +912,7 @@ public class BoardTools {
         }
     }
 
-    private static void putRotation(ObjectNode data, JsonNode rotation) {
+    static void putRotation(ObjectNode data, JsonNode rotation) {
         if (rotation == null || rotation.isNull()) {
             data.remove("rotation");
         }
@@ -885,13 +921,13 @@ public class BoardTools {
         }
     }
 
-    private static Map<UUID, Element> index(List<Element> elements) {
+    static Map<UUID, Element> index(List<Element> elements) {
         Map<UUID, Element> byId = new LinkedHashMap<>();
         elements.forEach((element) -> byId.put(element.id(), element));
         return byId;
     }
 
-    private static JsonNode list(JsonNode node) {
+    static JsonNode list(JsonNode node) {
         if (node == null || !node.isArray() || node.isEmpty()) {
             throw new ToolError("Give a non-empty list.");
         }
@@ -917,7 +953,7 @@ public class BoardTools {
         return values;
     }
 
-    private static UUID uuid(JsonNode node) {
+    static UUID uuid(JsonNode node) {
         if (node == null || !node.isString()) {
             return null;
         }
@@ -929,7 +965,7 @@ public class BoardTools {
         }
     }
 
-    private static String text(JsonNode node, int max) {
+    static String text(JsonNode node, int max) {
         if (node == null || node.isNull()) {
             return null;
         }
@@ -940,17 +976,17 @@ public class BoardTools {
         return value;
     }
 
-    private static String text(JsonNode node, int max, String missing) {
+    static String text(JsonNode node, int max, String missing) {
         String value = text(node, max);
         return value != null ? value : missing;
     }
 
-    private static double number(JsonNode node, double missing) {
+    static double number(JsonNode node, double missing) {
         return node != null && node.isNumber() ? node.asDouble() : missing;
     }
 
     /** Places new elements in free space to the right of what is on the board, in rows. */
-    private static final class Placer {
+    static final class Placer {
 
         private final double left;
 

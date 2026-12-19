@@ -1893,6 +1893,24 @@ export const messages: Messages = {
       `Tus peticiones y el contenido de este tablero se envían al servidor de IA en ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      mindMap: (count) =>
+        plural('es', count, {
+          one: 'Mapa mental creado con # tema',
+          other: 'Mapa mental creado con # temas',
+        }),
+      topics: (count) =>
+        plural('es', count, {
+          one: '# tema añadido',
+          other: '# temas añadidos',
+        }),
+      sorted: (count) =>
+        plural('es', count, {
+          one: '# nota adhesiva ordenada en la tabla',
+          other: '# notas adhesivas ordenadas en la tabla',
+        }),
+      table: 'Tabla creada',
+      tableChanged: 'Tabla modificada',
+      todo: 'Lista de tareas modificada',
       locked: (count) =>
         plural('es', count, {
           one: '# elemento bloqueado',
