@@ -2054,6 +2054,19 @@ export const messages: Messages = {
     putDone: 'La risposta è sulla lavagna.',
     putCut:
       'La risposta è sulla lavagna, accorciata alla lunghezza che un testo può avere.',
+    grantRead: (name, where) =>
+      `Permettere all’assistente di leggere «${name}»? Il contenuto viene inviato a ${where}.`,
+    grantWrite: (name, where) =>
+      `Permettere all’assistente di leggere «${name}» e di aggiungervi copie? Il contenuto viene inviato a ${where}.`,
+    grantAllow: 'Consenti',
+    grantNotNow: 'Non ora',
+    grantDeclined: (name) => `«${name}» non è stata toccata.`,
+    grantExpired: (name) =>
+      `La domanda su «${name}» è scaduta. Chiedi di nuovo.`,
+    openBoard: (name) => `Apri la lavagna «${name}»`,
+    otherBoardNote: 'Annulla qui non rimuove le copie su un’altra lavagna.',
+    privacyBoards:
+      'Vengono inviati anche i nomi delle tue altre lavagne, il loro contenuto solo dopo il tuo consenso per una lavagna.',
     privacyOk: 'Ho capito',
     attach: 'Allega immagini',
     removePicture: (number) => `Rimuovi l’immagine ${number}`,
@@ -2104,6 +2117,17 @@ export const messages: Messages = {
           one: '# elemento portato in primo piano',
           other: '# elementi portati in primo piano',
         }),
+      copiedHere: (count) =>
+        plural('it', count, {
+          one: '1 elemento copiato qui da un’altra lavagna',
+          other: '# elementi copiati qui da un’altra lavagna',
+        }),
+      copiedThere: (count) =>
+        plural('it', count, {
+          one: '1 elemento copiato su un’altra lavagna',
+          other: '# elementi copiati su un’altra lavagna',
+        }),
+      boardCreated: 'Lavagna creata',
       sentToBack: (count) =>
         plural('it', count, {
           one: '# elemento portato in secondo piano',

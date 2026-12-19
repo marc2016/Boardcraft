@@ -2112,6 +2112,18 @@ export const messages: Messages = {
     putDone: 'Odpowiedź jest na tablicy.',
     putCut:
       'Odpowiedź jest na tablicy, skrócona do długości, jaką może mieć tekst.',
+    grantRead: (name, where) =>
+      `Czy asystent może przeczytać „${name}”? Jej zawartość zostanie wysłana do ${where}.`,
+    grantWrite: (name, where) =>
+      `Czy asystent może przeczytać „${name}” i dodać tam kopie? Jej zawartość zostanie wysłana do ${where}.`,
+    grantAllow: 'Zezwól',
+    grantNotNow: 'Nie teraz',
+    grantDeclined: (name) => `„${name}” pozostała nietknięta.`,
+    grantExpired: (name) => `Pytanie o „${name}” wygasło. Poproś ponownie.`,
+    openBoard: (name) => `Otwórz tablicę „${name}”`,
+    otherBoardNote: 'Cofnięcie tutaj nie usuwa kopii na innej tablicy.',
+    privacyBoards:
+      'Wysyłane są też nazwy twoich innych tablic, a ich zawartość dopiero wtedy, gdy na to zezwolisz dla danej tablicy.',
     privacyOk: 'Rozumiem',
     attach: 'Załącz obrazy',
     removePicture: (number) => `Usuń obraz ${number}`,
@@ -2171,6 +2183,21 @@ export const messages: Messages = {
           many: 'Przeniesiono # elementów na wierzch',
           other: 'Przeniesiono # elementu na wierzch',
         }),
+      copiedHere: (count) =>
+        plural('pl', count, {
+          one: 'Skopiowano tutaj 1 element z innej tablicy',
+          few: 'Skopiowano tutaj # elementy z innej tablicy',
+          many: 'Skopiowano tutaj # elementów z innej tablicy',
+          other: 'Skopiowano tutaj # elementu z innej tablicy',
+        }),
+      copiedThere: (count) =>
+        plural('pl', count, {
+          one: 'Skopiowano 1 element na inną tablicę',
+          few: 'Skopiowano # elementy na inną tablicę',
+          many: 'Skopiowano # elementów na inną tablicę',
+          other: 'Skopiowano # elementu na inną tablicę',
+        }),
+      boardCreated: 'Utworzono tablicę',
       sentToBack: (count) =>
         plural('pl', count, {
           one: 'Przeniesiono # element na spód',

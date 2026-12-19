@@ -64,6 +64,7 @@ import {
   storePrivacySeen,
   FOLLOW_UPS,
   followUpOf,
+  type AssistantGrant,
   type AssistantKind,
   type SuggestedKind,
   ABILITIES,
@@ -208,6 +209,8 @@ function Assistant({
   const picker = useRef<HTMLInputElement>(null)
   const seesPictures = assistant?.images === true
   const running = useRef<AbortController | null>(null)
+  /** The other boards the person allowed in this conversation, as the server signed them. */
+  const granted = useRef<string[]>([])
   /** What the request before changed, for "make them blue". */
   const lastChanged = useRef<string[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
@@ -331,12 +334,15 @@ function Assistant({
 
   /**
    * Sends a request: what was typed, one of the requests to tap with its
-   * `kind`, or the answer to a question the assistant asked back.
+   * `kind`, or the answer to a question the assistant asked back. With
+   * `continues` it is the request from before, going on after the person
+   * allowed a board: no new turn of the person then.
    */
   function send(
     written: string,
     kind?: AssistantKind,
     reply?: { text: string; to: string },
+    continues = false,
   ) {
     if (written === '' || busy || !seen || assistant?.available !== true) {
       return
@@ -347,16 +353,18 @@ function Assistant({
     const size = { w: window.innerWidth, h: window.innerHeight }
     const corner = store.toBoard({ x: 0, y: 0 })
     const history = historyOf(turns)
-    const pictures = seesPictures ? attached : []
+    const pictures = seesPictures && !continues ? attached : []
     if (pictures.length > 0) {
       const urls = pictures.map((picture) => picture.url)
       setPictured((before) => new Map(before).set(`${request}-ask`, urls))
     }
     setFailure(null)
-    if (kind === undefined && reply === undefined) {
+    if (kind === undefined && reply === undefined && !continues) {
       setText('')
     }
-    setAttached([])
+    if (!continues) {
+      setAttached([])
+    }
     setTurns((before) =>
       [
         ...skippedQuestions(before).map((turn) =>
@@ -374,19 +382,24 @@ function Assistant({
               }
             : turn,
         ),
-        {
-          id: `${request}-ask`,
-          role: 'user' as const,
-          text: written,
-          at: new Date().toISOString(),
-          ...(pictures.length > 0 ? { pictures: pictures.length } : {}),
-        },
+        ...(continues
+          ? []
+          : [
+              {
+                id: `${request}-ask`,
+                role: 'user' as const,
+                text: written,
+                at: new Date().toISOString(),
+                ...(pictures.length > 0 ? { pictures: pictures.length } : {}),
+              },
+            ]),
         {
           id: request,
           role: 'assistant' as const,
           text: '',
           steps: [],
           state: 'running' as const,
+          asked: written,
           at: new Date().toISOString(),
           ...(kind !== undefined ? { kind } : {}),
         },
@@ -421,6 +434,34 @@ function Assistant({
               count: event.count,
               state: 'open',
             },
+          }))
+          break
+        case 'grant':
+          answer(request, (turn) => ({
+            ...turn,
+            grants: [
+              ...(turn.grants ?? []),
+              {
+                board: event.board,
+                name: event.name,
+                mode: event.mode,
+                token: event.token,
+                state: 'open',
+              },
+            ],
+          }))
+          break
+        case 'board':
+          if (event.token !== undefined) {
+            // A board made here is allowed for what follows in this conversation.
+            granted.current = [...granted.current, event.token]
+          }
+          answer(request, (turn) => ({
+            ...turn,
+            boards: [
+              ...(turn.boards ?? []).filter((board) => board.id !== event.id),
+              { id: event.id, name: event.name, did: event.did },
+            ],
           }))
           break
         case 'question':
@@ -471,6 +512,8 @@ function Assistant({
         ...(kept ? {} : { lastChanged: lastChanged.current, history }),
         connection: store.me?.id,
         ...(kind !== undefined ? { kind } : {}),
+        ...(granted.current.length > 0 ? { grants: granted.current } : {}),
+        ...(continues ? { continues: true } : {}),
         ...(reply !== undefined ? { answering: reply.to } : {}),
         ...(pictures.length > 0
           ? { images: pictures.map((picture) => picture.data) }
@@ -558,6 +601,7 @@ function Assistant({
     }
     running.current?.abort()
     lastChanged.current = []
+    granted.current = []
     setClearing(false)
     setFailure(null)
     if (kept) {
@@ -568,6 +612,39 @@ function Assistant({
       setTurns([])
     }
     field.current?.focus()
+  }
+
+  /**
+   * The person's answer to the question about another board. With a yes the
+   * request from before goes on by itself, once every question of it is answered.
+   */
+  function allow(turn: Answer, board: string, yes: boolean) {
+    const grants = (turn.grants ?? []).map((grant) =>
+      grant.board === board && grant.state === 'open'
+        ? {
+            ...grant,
+            state: yes ? ('allowed' as const) : ('declined' as const),
+          }
+        : grant,
+    )
+    const token = turn.grants?.find((grant) => grant.board === board)?.token
+    if (yes && token !== undefined) {
+      granted.current = [...granted.current, token]
+    }
+    setTurns((before) =>
+      before.map((other) =>
+        other.id === turn.id && other.role === 'assistant'
+          ? { ...other, grants }
+          : other,
+      ),
+    )
+    if (
+      grants.every((grant) => grant.state !== 'open') &&
+      grants.some((grant) => grant.state === 'allowed') &&
+      turn.asked !== undefined
+    ) {
+      send(turn.asked, turn.kind, undefined, true)
+    }
   }
 
   /** Puts an answer on the clipboard as plain text. */
@@ -837,6 +914,43 @@ function Assistant({
                             streaming={turn.state === 'running'}
                           />
                         )}
+                        {(turn.grants ?? []).map((grant) => (
+                          <Grant
+                            key={grant.board}
+                            grant={grant}
+                            where={
+                              assistant.provider ?? assistant.address ?? ''
+                            }
+                            // Only the newest answer can go on.
+                            current={turn === turns.at(-1)}
+                            onAnswer={(yes) => allow(turn, grant.board, yes)}
+                          />
+                        ))}
+                        {(turn.boards ?? []).length > 0 && (
+                          <div
+                            data-slot="assistant-boards"
+                            className="grid gap-1 text-sm"
+                          >
+                            {turn.boards!.map((board) => (
+                              <a
+                                key={board.id}
+                                href={`/b/${board.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="justify-self-start rounded-sm font-medium text-primary underline underline-offset-2 focus-ring"
+                              >
+                                {a.openBoard(board.name)}
+                              </a>
+                            ))}
+                            {turn.boards!.some(
+                              (board) => board.did === 'copied_to',
+                            ) && (
+                              <p className="text-muted-foreground">
+                                {a.otherBoardNote}
+                              </p>
+                            )}
+                          </div>
+                        )}
                         {turn.text !== '' && turn.state === 'done' && (
                           <div
                             data-slot="assistant-keep"
@@ -979,6 +1093,7 @@ function Assistant({
               className="grid gap-2 rounded-md border border-border p-3"
             >
               <p className="text-sm">{where}</p>
+              <p className="text-sm">{a.privacyBoards}</p>
               {kept && <p className="text-sm">{a.privacyKept}</p>}
               <Button
                 type="button"
@@ -1338,6 +1453,12 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.sentToBack(step.count)
       case 'duplicate_elements':
         return s.copied(step.count)
+      case 'copy_from_board':
+        return s.copiedHere(step.count)
+      case 'copy_to_board':
+        return s.copiedThere(step.count)
+      case 'create_board':
+        return s.boardCreated
       case 'create_mind_map':
         return s.mindMap(step.count)
       case 'add_topics':
@@ -1362,6 +1483,67 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         </li>
       ))}
     </ul>
+  )
+}
+
+/**
+ * The question whether the assistant may reach another board (#343), and what
+ * became of it. Nothing of that board is read before the person says yes.
+ */
+function Grant({
+  grant,
+  where,
+  current,
+  onAnswer,
+}: {
+  grant: AssistantGrant
+  where: string
+  current: boolean
+  onAnswer: (yes: boolean) => void
+}) {
+  const a = useT().assistant
+  if (grant.state === 'allowed') {
+    return null
+  }
+  if (grant.state === 'declined') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {a.grantDeclined(grant.name)}
+      </p>
+    )
+  }
+  if (grant.state === 'expired' || !current) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {a.grantExpired(grant.name)}
+      </p>
+    )
+  }
+  return (
+    <div
+      role="group"
+      data-slot="assistant-grant"
+      className="grid gap-2 rounded-md border border-border p-3"
+    >
+      <p className="text-sm">
+        {grant.mode === 'write'
+          ? a.grantWrite(grant.name, where)
+          : a.grantRead(grant.name, where)}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={() => onAnswer(true)}>
+          {a.grantAllow}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => onAnswer(false)}
+        >
+          {a.grantNotNow}
+        </Button>
+      </div>
+    </div>
   )
 }
 

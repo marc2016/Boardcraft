@@ -2044,6 +2044,20 @@ export const messages: Messages = {
     putDone: 'Die Antwort liegt auf dem Board.',
     putCut:
       'Die Antwort liegt auf dem Board, gekürzt auf die Länge, die ein Text haben kann.',
+    grantRead: (name, where) =>
+      `Darf der Assistent „${name}“ lesen? Der Inhalt wird an ${where} gesendet.`,
+    grantWrite: (name, where) =>
+      `Darf der Assistent „${name}“ lesen und Kopien dort ablegen? Der Inhalt wird an ${where} gesendet.`,
+    grantAllow: 'Erlauben',
+    grantNotNow: 'Jetzt nicht',
+    grantDeclined: (name) => `„${name}“ wurde nicht angerührt.`,
+    grantExpired: (name) =>
+      `Die Frage zu „${name}“ ist abgelaufen. Frag noch einmal.`,
+    openBoard: (name) => `Board „${name}“ öffnen`,
+    otherBoardNote:
+      'Kopien auf einem anderen Board nimmt Rückgängig hier nicht zurück.',
+    privacyBoards:
+      'Die Namen deiner anderen Boards werden mitgesendet, ihr Inhalt erst, wenn du es für ein Board erlaubst.',
     privacyOk: 'Verstanden',
     attach: 'Bilder anhängen',
     removePicture: (number) => `Bild ${number} entfernen`,
@@ -2094,6 +2108,17 @@ export const messages: Messages = {
           one: '# Element nach vorn geholt',
           other: '# Elemente nach vorn geholt',
         }),
+      copiedHere: (count) =>
+        plural('de', count, {
+          one: '1 Element von einem anderen Board hierher kopiert',
+          other: '# Elemente von einem anderen Board hierher kopiert',
+        }),
+      copiedThere: (count) =>
+        plural('de', count, {
+          one: '1 Element auf ein anderes Board kopiert',
+          other: '# Elemente auf ein anderes Board kopiert',
+        }),
+      boardCreated: 'Board angelegt',
       sentToBack: (count) =>
         plural('de', count, {
           one: '# Element nach hinten gestellt',
