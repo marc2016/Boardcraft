@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: What the assistant may do
-The assistant SHALL change and delete elements only on the board of the panel, with the rights of the person who asked: editors and owners SHALL get the tools that read and change, viewers only those that read. Other boards SHALL be reached only after the person's tap. Every change SHALL pass the checks of an edit in the app, and locked elements SHALL stay unchanged. The assistant SHALL say so when a request needs something its tools cannot build, such as a mind map or a table.
+The assistant SHALL change and delete elements only on the board of the panel, with the board tools of the MCP server, and with the rights of the person who asked: editors and owners SHALL get the tools that read and change, viewers only the tools that read. Every change SHALL pass the same checks as an edit in the app, and locked elements SHALL stay unchanged. The assistant SHALL say so when a request needs something its tools cannot build, such as a pen drawing.
 
 #### Scenario: A viewer asks
 - **WHEN** a viewer sends "what are the open points?"

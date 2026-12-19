@@ -90,7 +90,8 @@ class BoardAssistantController {
     }
 
     record Request(String request, String text, List<String> selection, View view, List<String> lastChanged,
-            List<HistoryTurn> history, String connection, List<String> images, String kind) {
+            List<HistoryTurn> history, String connection, List<String> images, String kind, List<String> grants,
+            Boolean continues) {
     }
 
     record Confirmation(String request, String token, List<String> ids) {
@@ -115,13 +116,16 @@ class BoardAssistantController {
 
     private final AssistantConversations conversations;
 
+    private final GrantTokens grants;
+
     /** Who has a request running on which board, on this instance. */
     private final Set<String> running = ConcurrentHashMap.newKeySet();
 
     BoardAssistantController(BoardAccess access, AssistantAccess assistant, AssistantUsage usage, AssistantRuns runs,
             DeleteTokens tokens, BoardToolCatalog catalog, InstanceSettings instance,
-            AssistantConversations conversations) {
+            AssistantConversations conversations, GrantTokens grants) {
         this.conversations = conversations;
+        this.grants = grants;
         this.access = access;
         this.assistant = assistant;
         this.usage = usage;
@@ -167,7 +171,15 @@ class BoardAssistantController {
         }
         boolean keeping = this.conversations.keeping();
         // Where conversations are kept, what was said before is what the server holds, not what the browser says.
-        Ask ask = ask(body, sees, keeping ? this.conversations.turns(id, principal.id()) : null);
+        // The other boards the person allowed in this conversation: only what this server signed for them counts.
+        Map<UUID, Boolean> allowed = new java.util.HashMap<>();
+        if (body.grants() != null) {
+            body.grants().stream().limit(50).forEach((token) -> this.grants.read(token, principal.id(), id)
+                .ifPresent((grant) -> allowed.merge(grant.board(), grant.write(), Boolean::logicalOr)));
+        }
+        Ask ask = ask(body, sees, keeping ? this.conversations.turns(id, principal.id()) : null, allowed);
+        // After a tap on Allow the same request comes again: it is one turn of the person, not two.
+        boolean continues = Boolean.TRUE.equals(body.continues());
         String slot = principal.id() + "|" + id;
         if (!this.running.add(slot)) {
             throw ApiException.conflict("assistant_busy", "A request of yours is still running on this board.");
@@ -190,7 +202,7 @@ class BoardAssistantController {
             throw ex;
         }
         Stream stream = new Stream(emitter);
-        if (keeping) {
+        if (keeping && !continues) {
             ObjectNode said = JSON.createObjectNode().put("id", ask.request() + "-ask").put("role", "user")
                 .put("text", ask.text());
             if (!ask.pictures().isEmpty()) {
@@ -212,6 +224,25 @@ class BoardAssistantController {
                 if (!outcome.confirm().isEmpty()) {
                     answer.putObject("confirm").put("request", ask.request()).put("count", outcome.confirm().size())
                         .put("state", "open");
+                }
+                for (AssistantRuns.Wanted wanted : outcome.wanted()) {
+                    String mode = wanted.write() ? "write" : "read";
+                    answer.withArray("grants").addObject().put("board", wanted.board().toString())
+                        .put("name", wanted.name()).put("mode", mode).put("state", "open");
+                    stream.send("grant", JSON.createObjectNode().put("board", wanted.board().toString())
+                        .put("name", wanted.name()).put("mode", mode)
+                        .put("token", this.grants.token(principal.id(), id, wanted.board(), wanted.write())));
+                }
+                for (AssistantRuns.Reached reached : outcome.reached()) {
+                    answer.withArray("boards").addObject().put("id", reached.board().toString())
+                        .put("name", reached.name()).put("did", reached.did());
+                    ObjectNode told = JSON.createObjectNode().put("id", reached.board().toString())
+                        .put("name", reached.name()).put("did", reached.did());
+                    if (reached.did().equals("created")) {
+                        // A board made here is the person's own and empty: later requests may copy to it.
+                        told.put("token", this.grants.token(principal.id(), id, reached.board(), true));
+                    }
+                    stream.send("board", told);
                 }
                 if (outcome.failure() != null) {
                     answer.put("code", outcome.failure().key());
@@ -318,6 +349,8 @@ class BoardAssistantController {
                 // The confirmation was for the tab that asked; elsewhere the person asks again.
                 ((ObjectNode) turn.get("confirm")).put("state", "expired");
             }
+            // The same holds for the question about another board.
+            turn.path("grants").forEach((grant) -> ((ObjectNode) grant).put("state", "expired"));
         }
         return new Conversation(true, turns);
     }
@@ -329,7 +362,7 @@ class BoardAssistantController {
         this.conversations.clear(id, principal.id());
     }
 
-    private static Ask ask(Request body, boolean sees, List<ObjectNode> kept) {
+    private static Ask ask(Request body, boolean sees, List<ObjectNode> kept, Map<UUID, Boolean> grants) {
         String text = body.text() != null ? body.text().strip() : "";
         if (text.isEmpty() || text.length() > MAX_TEXT) {
             throw ApiException.badRequest("invalid_text",
@@ -372,7 +405,7 @@ class BoardAssistantController {
                 ? new double[] { view.x(), view.y(), view.w(), view.h() } : null;
         return new Ask(request(body.request()), text, ids(body.selection(), MAX_IDS), visible,
                 ids(lastChanged, MAX_IDS), history, connection(body.connection()),
-                Pictures.attached(body.images()), sees, kind(body.kind()));
+                Pictures.attached(body.images()), sees, kind(body.kind()), Map.copyOf(grants));
     }
 
     /** Which of the requests to tap this is, if any: it decides the paragraph of instructions that goes along. */

@@ -57,6 +57,16 @@ Rights are checked on every call with the person's role there (viewer to read, e
 - **Changes on a board that is not open** cannot be undone from the panel. Limited to adding copies; the history of that board shows them.
 - **A request that is sent twice** (before and after the tap) costs two requests of the daily limit.
 
+## As built
+
+- The grant is not kept on the server: the stored turn of a conversation (#345) holds the question without its token, and read back it shows as expired. After a reload the person asks again.
+- The step lines say "Created a board" and "Copied n elements to another board"; the board's name is in the link "Open board" below the answer, which opens the board in a new tab so that the conversation stays.
+- A new board comes with a grant for writing in the stream event `board`, so later requests of the conversation can copy to it.
+- Uploaded video files are not copied to another board (they belong to their board's store); linked videos are. The answer names how many elements were left out.
+- `list_boards` takes `search` over MCP too.
+- New boards through assistants are limited to ten per person and minute.
+- The privacy note says that the names of other boards are sent, and is shown once more to people who had dismissed it.
+
 ## Open Questions
 
 None.

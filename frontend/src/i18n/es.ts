@@ -1950,6 +1950,19 @@ export const messages: Messages = {
     putDone: 'La respuesta está en el tablero.',
     putCut:
       'La respuesta está en el tablero, acortada a la longitud que puede tener un texto.',
+    grantRead: (name, where) =>
+      `¿Permitir que el asistente lea «${name}»? Su contenido se envía a ${where}.`,
+    grantWrite: (name, where) =>
+      `¿Permitir que el asistente lea «${name}» y añada copias allí? Su contenido se envía a ${where}.`,
+    grantAllow: 'Permitir',
+    grantNotNow: 'Ahora no',
+    grantDeclined: (name) => `«${name}» no se ha tocado.`,
+    grantExpired: (name) =>
+      `La pregunta sobre «${name}» ha caducado. Vuelve a pedirlo.`,
+    openBoard: (name) => `Abrir el tablero «${name}»`,
+    otherBoardNote: 'Deshacer aquí no retira las copias de otro tablero.',
+    privacyBoards:
+      'También se envían los nombres de tus otros tableros, su contenido solo cuando lo permites para un tablero.',
     privacyOk: 'Entendido',
     attach: 'Adjuntar imágenes',
     removePicture: (number) => `Quitar la imagen ${number}`,
@@ -2001,6 +2014,17 @@ export const messages: Messages = {
           one: '# elemento traído al frente',
           other: '# elementos traídos al frente',
         }),
+      copiedHere: (count) =>
+        plural('es', count, {
+          one: '1 elemento copiado aquí desde otro tablero',
+          other: '# elementos copiados aquí desde otro tablero',
+        }),
+      copiedThere: (count) =>
+        plural('es', count, {
+          one: '1 elemento copiado a otro tablero',
+          other: '# elementos copiados a otro tablero',
+        }),
+      boardCreated: 'Tablero creado',
       sentToBack: (count) =>
         plural('es', count, {
           one: '# elemento enviado al fondo',
