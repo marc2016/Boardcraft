@@ -214,7 +214,7 @@ class BoardAssistantController {
             .filter((tool) -> tool.name().equals("delete_elements"))
             .findFirst()
             .orElseThrow();
-        Bearer bearer = Bearer.inApp(principal.id(), true, request(body.request()));
+        Bearer bearer = Bearer.inApp(principal.id(), true, request(body.request()), "");
         int deleted = 0;
         try {
             for (int from = 0; from < ids.size(); from += MAX_IDS) {

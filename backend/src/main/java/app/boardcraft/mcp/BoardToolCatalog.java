@@ -32,6 +32,13 @@ public class BoardToolCatalog {
             Only shapes have a text format, one for their whole text: align, valign, font, textSize, bold, italic, \
             underline and strike. A free text has size and color; sticky notes and mind map topics have none.""";
 
+    private static final String SPECIAL = """
+            Special elements: icon (icon: a name from search_icons, color), emoji (emoji), timer (label, seconds, \
+            mode), parking (a parking lot for open points: label), pad (a pad of sticky notes: color), dotpool \
+            (dots to vote with: colors, named), mood (a mood meter: named), inbox (notes from guests: label), todo \
+            (title, entries), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
+            video (url: a YouTube or Vimeo link). Mind maps and tables have tools of their own.""";
+
     private static final String COLOURS = """
             Note colours: yellow, orange, pink, purple, blue, green. Text and arrow colours: ink, grey, red, \
             orange, green, blue, purple. Shape colours: white, grey, ink, red, orange, yellow, brown, lime, green, \
@@ -59,8 +66,8 @@ public class BoardToolCatalog {
 
     private final List<BoardTool> all;
 
-    BoardToolCatalog(BoardTools tools) {
-        this.all = tools(tools);
+    BoardToolCatalog(BoardTools tools, StructureTools structures) {
+        this.all = tools(tools, structures);
     }
 
     /** Every tool, as the MCP server offers them. */
@@ -151,7 +158,7 @@ public class BoardToolCatalog {
         }
     }
 
-    private static List<BoardTool> tools(BoardTools tools) {
+    private static List<BoardTool> tools(BoardTools tools, StructureTools structures) {
         return List.of(
                 tool("list_boards", "List boards", "The boards you can open, with your role on each.",
                         "{}", true, false, (bearer, args) -> tools.listBoards(bearer)),
@@ -174,15 +181,17 @@ public class BoardToolCatalog {
                          "boardId": {"type": "string", "description": "Optional: only this board."}}
                         """, true, false, tools::searchElements),
                 tool("create_elements", "Create elements", """
-                        Creates up to 200 sticky notes, shapes, free texts and arrows in one step. Elements \
-                        without x and y are placed in free space to the right of what is on the board. Give \
-                        elements a ref to connect arrows to them in the same call; arrows can also connect to \
-                        ids of existing elements. An arrow end without side docks at the side facing the other \
-                        end. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
+                        Creates up to 200 sticky notes, shapes, free texts, arrows and special elements in one \
+                        step. Elements without x and y are placed in free space to the right of what is on the \
+                        board. Give elements a ref to connect arrows to them in the same call; arrows can also \
+                        connect to ids of existing elements. An arrow end without side docks at the side facing \
+                        the other end. %s %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT, SPECIAL), """
                         {%s,
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
                            "properties": {
-                             "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line"]},
+                             "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
+                                      "emoji", "timer", "parking", "pad", "dotpool", "mood", "inbox", "todo",
+                                      "image", "video"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -205,7 +214,23 @@ public class BoardToolCatalog {
                              "bold": {"type": "boolean"}, "italic": {"type": "boolean"},
                              "underline": {"type": "boolean"}, "strike": {"type": "boolean"},
                              "from": {"$ref": "#/$defs/end"}, "to": {"$ref": "#/$defs/end"},
-                             "label": {"type": "string", "description": "Words on an arrow, up to 200 characters."},
+                             "label": {"type": "string",
+                                       "description": "Words on an arrow, a timer, a parking lot or an inbox."},
+                             "icon": {"type": "string", "description": "Name of an icon, from search_icons."},
+                             "emoji": {"type": "string", "description": "The emoji character itself."},
+                             "seconds": {"type": "integer", "description": "Length of a timer."},
+                             "mode": {"type": "string", "enum": ["countdown", "stopwatch"]},
+                             "colors": {"type": "array", "items": {"type": "string"},
+                                        "description": "Dot colours of a dot pool."},
+                             "named": {"type": "boolean",
+                                       "description": "Dot pool or mood meter that shows who voted."},
+                             "title": {"type": "string", "description": "Title of a to-do list or a video."},
+                             "entries": {"type": "array", "items": {"type": "string"},
+                                         "description": "Entries of a new to-do list."},
+                             "hideDone": {"type": "boolean"},
+                             "url": {"type": "string", "description": "Address of an image or a video."},
+                             "together": {"type": "boolean",
+                                          "description": "A video that plays for everybody at once."},
                              "heads": {"type": "string", "enum": ["end", "start", "both", "none"]},
                              "route": {"type": "string", "enum": ["straight", "elbow", "curved"]},
                              "dash": {"type": "string", "enum": ["solid", "dashed", "dotted"]}},
@@ -214,8 +239,9 @@ public class BoardToolCatalog {
                 tool("update_elements", "Change elements", """
                         Changes the given fields of up to 200 elements in one step: text, colour, position, \
                         size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
-                        heads, route and dash. Locked elements cannot be changed here. \
-                        %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
+                        heads, route and dash; of special elements label, title, icon, emoji, seconds, mode, \
+                        colors, named and hideDone, and of mind map topics text, color, icon and emoji. Locked \
+                        elements cannot be changed here. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
                            "properties": {
@@ -234,6 +260,11 @@ public class BoardToolCatalog {
                                           "description": "Size of the text in a shape."},
                              "bold": {"type": "boolean"}, "italic": {"type": "boolean"},
                              "underline": {"type": "boolean"}, "strike": {"type": "boolean"},
+                             "icon": {"type": "string"}, "emoji": {"type": "string"},
+                             "seconds": {"type": "integer"}, "mode": {"type": "string"},
+                             "colors": {"type": "array", "items": {"type": "string"}},
+                             "named": {"type": "boolean"}, "title": {"type": "string"},
+                             "hideDone": {"type": "boolean"},
                              "label": {"type": "string"}, "from": {"$ref": "#/$defs/end"},
                              "to": {"$ref": "#/$defs/end"}, "heads": {"type": "string"},
                              "route": {"type": "string"}, "dash": {"type": "string"}},
@@ -268,7 +299,83 @@ public class BoardToolCatalog {
                          "layout": {"type": "string", "enum": ["row", "column", "grid"]},
                          "columns": {"type": "integer", "minimum": 1, "description": "For a grid."},
                          "gap": {"type": "number", "minimum": 0}}
-                        """.formatted(BOARD_ID), false, false, tools::arrangeElements));
+                        """.formatted(BOARD_ID), false, false, tools::arrangeElements),
+                tool("search_icons", "Search icons", """
+                        Names of icons that match the words of the query, for icon elements and marks of mind \
+                        map topics. Icon names are English.""", """
+                        {"query": {"type": "string"}}
+                        """, true, false, tools::searchIcons),
+                tool("create_mind_map", "Create a mind map", """
+                        Creates a mind map from a tree of topics and lays it out. Topics are objects with text, \
+                        optionally color, mark (an emoji or the name of an icon) and children. At most 200 \
+                        topics and 8 levels. Without x and y the map is placed in free space.""", """
+                        {%s,
+                         "centre": {"$ref": "#/$defs/topic"},
+                         "x": {"type": "number"}, "y": {"type": "number"}}
+                        """.formatted(BOARD_ID), false, false, structures::createMindMap),
+                tool("add_topics", "Add topics to a mind map", """
+                        Adds topics, with their own children, below a topic of an existing mind map and lays \
+                        the map out again. Change the text of a topic with update_elements, remove topics with \
+                        delete_elements.""", """
+                        {%s,
+                         "parent": {"type": "string", "description": "Id of the topic to add below."},
+                         "topics": {"type": "array", "items": {"$ref": "#/$defs/topic"}}}
+                        """.formatted(BOARD_ID), false, false, structures::addTopics),
+                tool("create_table", "Create a table", """
+                        Creates a table to sort sticky notes into: named columns, optionally named rows, and \
+                        new sticky notes in its cells. Columns and rows are named in cells by their position \
+                        from 1 or their name. Without x and y the table is placed in free space.""", """
+                        {%s,
+                         "columns": {"type": "array", "minItems": 1, "items": {"type": "string"},
+                                     "description": "Names of the columns."},
+                         "rows": {"type": "array", "items": {"type": "string"},
+                                  "description": "Names of the rows; leave out for a table of columns only."},
+                         "color": {"type": "string"},
+                         "cells": {"type": "array", "items": {"type": "object", "properties": {
+                             "column": {"type": "string"}, "row": {"type": "string"},
+                             "notes": {"type": "array", "items": {"type": "object", "properties": {
+                                 "text": {"type": "string"}, "color": {"type": "string"}}}}},
+                           "required": ["column", "notes"]}},
+                         "x": {"type": "number"}, "y": {"type": "number"}}
+                        """.formatted(BOARD_ID), false, false, structures::createTable),
+                tool("sort_into_table", "Sort sticky notes into a table", """
+                        Moves existing sticky notes into cells of a table, in the given order. Columns and rows \
+                        are named by their position from 1, their name or their id.""", """
+                        {%s,
+                         "table": {"type": "string", "description": "Id of the table."},
+                         "notes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {
+                             "id": {"type": "string"}, "column": {"type": "string"}, "row": {"type": "string"}},
+                           "required": ["id", "column"]}}}
+                        """.formatted(BOARD_ID), false, false, structures::sortIntoTable),
+                tool("change_table", "Change a table", """
+                        Renames, adds and removes columns and rows of a table. The sticky notes of a removed \
+                        column or row stay on the board next to the table.""", """
+                        {%s,
+                         "table": {"type": "string", "description": "Id of the table."},
+                         "rename": {"type": "array", "items": {"type": "object", "properties": {
+                             "column": {"type": "string"}, "row": {"type": "string"},
+                             "name": {"type": "string"}}, "required": ["name"]}},
+                         "remove": {"type": "array", "items": {"type": "object", "properties": {
+                             "column": {"type": "string"}, "row": {"type": "string"}}}},
+                         "addColumns": {"type": "array", "items": {"type": "string"}},
+                         "addRows": {"type": "array", "items": {"type": "string"}}}
+                        """.formatted(BOARD_ID), false, false, structures::changeTable),
+                tool("change_todo_list", "Change a to-do list", """
+                        Adds, writes, ticks, unticks, removes and moves entries of a to-do list, in the given \
+                        order. Entries are named by their id, as read_board gives them. On a locked list \
+                        entries can only be ticked and unticked.""", """
+                        {%s,
+                         "list": {"type": "string", "description": "Id of the to-do list."},
+                         "ops": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"type": "object",
+                           "properties": {
+                             "op": {"type": "string",
+                                    "enum": ["add", "write", "tick", "untick", "remove", "move"]},
+                             "entry": {"type": "string", "description": "Id of the entry; not for add."},
+                             "text": {"type": "string"},
+                             "after": {"type": "string",
+                                       "description": "Id of the entry to put it after; for add and move."}},
+                           "required": ["op"]}}}
+                        """.formatted(BOARD_ID), false, false, structures::changeTodoList));
     }
 
     private static BoardTool tool(String name, String title, String description, String properties, boolean readOnly,
@@ -280,10 +387,26 @@ public class BoardToolCatalog {
         if (props.has("boardId") && !name.equals("search_elements")) {
             required.add("boardId");
         }
-        for (String field : List.of("elements", "ids", "query", "locked")) {
-            if (props.has(field)) {
+        for (String field : List.of("elements", "ids", "query", "locked", "centre", "parent", "topics", "columns",
+                "table", "notes", "list", "ops")) {
+            if (props.has(field) && !(field.equals("columns") && name.equals("arrange_elements"))) {
                 required.add(field);
             }
+        }
+        if (name.equals("create_mind_map") || name.equals("add_topics")) {
+            // Children are topics again; three levels are spelled out, deeper ones follow the same form.
+            String leaf = """
+                    {"type": "object", "properties": {"text": {"type": "string"}, "color": {"type": "string"},
+                      "mark": {"type": "string", "description": "An emoji, or the name of an icon."},
+                      "children": {"type": "array", "items": {"type": "object",
+                        "description": "A topic of the same form, with children of its own."}}},
+                     "required": ["text"]}""";
+            ObjectNode topic = (ObjectNode) JSON.readTree(leaf);
+            ObjectNode second = (ObjectNode) JSON.readTree(leaf);
+            ((ObjectNode) second.get("properties").get("children")).set("items", JSON.readTree(leaf));
+            ((ObjectNode) topic.get("properties").get("children")).set("items", second);
+            topic.put("description", "A topic: text, optionally color, mark and children.");
+            schema.putObject("$defs").set("topic", topic);
         }
         if (name.equals("create_elements") || name.equals("update_elements")) {
             schema.set("$defs", JSON.readTree("""

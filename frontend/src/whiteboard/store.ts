@@ -543,6 +543,37 @@ export class BoardStore {
   }
 
   /**
+   * Lets this tab finish what a request to the assistant built, such as
+   * measuring the topics of a new mind map. What `work` sets belongs to the
+   * request: it joins the request's step instead of becoming an entry of its own.
+   */
+  finishAssistant(request: string, work: (ids: readonly string[]) => void) {
+    const step = this.assistantSteps.get(request)
+    if (
+      step === undefined ||
+      step.size === 0 ||
+      !this.canEdit ||
+      this.step !== null
+    ) {
+      return
+    }
+    const own = new Map<string, BoardElement | null>()
+    this.step = own
+    this.goneInStep.clear()
+    work([...step.keys()])
+    for (const [id, before] of own) {
+      if (!step.has(id)) {
+        step.set(id, before)
+      }
+    }
+    const top = this.undoStack.at(-1)
+    this.commit()
+    if (this.undoStack.at(-1) !== top) {
+      this.undoStack.pop()
+    }
+  }
+
+  /**
    * Ends following a request to the assistant. Everything it changed becomes one
    * entry of the history, so that one undo takes the whole request back.
    * Returns the elements it changed that are there.

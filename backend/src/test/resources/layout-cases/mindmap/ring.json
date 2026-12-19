@@ -1,0 +1,75 @@
+{
+  "name": "ring",
+  "topics": [
+    {
+      "id": "7f1b103c-df15-42b0-aab4-77d26415479c",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 5,
+      "y": 5,
+      "w": 100,
+      "h": 40,
+      "parent": "230d977e-e225-4159-8720-771f8ca81811"
+    },
+    {
+      "id": "66d22876-72fd-4202-aa96-fb1a14a0f9e7",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 80,
+      "h": 33,
+      "parent": "7f1b103c-df15-42b0-aab4-77d26415479c"
+    },
+    {
+      "id": "230d977e-e225-4159-8720-771f8ca81811",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 80,
+      "h": 33,
+      "parent": "66d22876-72fd-4202-aa96-fb1a14a0f9e7"
+    },
+    {
+      "id": "fc891b4a-6a50-4f4d-b4d6-6a3a47469a4d",
+      "side": "left",
+      "order": 0,
+      "folded": false,
+      "x": 500,
+      "y": 500,
+      "w": 90,
+      "h": 33,
+      "parent": "8cdb305f-dd2e-4609-ae36-aab0d1bc52d9"
+    },
+    {
+      "id": "616499c9-e25a-4605-aec6-f0245bd86d40",
+      "side": "left",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 33,
+      "parent": "fc891b4a-6a50-4f4d-b4d6-6a3a47469a4d"
+    }
+  ],
+  "centre": "230d977e-e225-4159-8720-771f8ca81811",
+  "expected": {
+    "230d977e-e225-4159-8720-771f8ca81811": {
+      "x": 0,
+      "y": 0
+    },
+    "66d22876-72fd-4202-aa96-fb1a14a0f9e7": {
+      "x": 292,
+      "y": 1
+    },
+    "7f1b103c-df15-42b0-aab4-77d26415479c": {
+      "x": 152,
+      "y": -3
+    }
+  }
+}
