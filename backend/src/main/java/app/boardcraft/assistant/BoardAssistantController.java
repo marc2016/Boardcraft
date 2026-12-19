@@ -79,7 +79,7 @@ class BoardAssistantController {
     }
 
     record Request(String request, String text, List<String> selection, View view, List<String> lastChanged,
-            List<HistoryTurn> history) {
+            List<HistoryTurn> history, String connection) {
     }
 
     record Confirmation(String request, String token, List<String> ids) {
@@ -251,7 +251,12 @@ class BoardAssistantController {
         double[] visible = view != null && view.w() > 0 && view.h() > 0 && Double.isFinite(view.x() + view.y() + view.w() + view.h())
                 ? new double[] { view.x(), view.y(), view.w(), view.h() } : null;
         return new Ask(request(body.request()), text, ids(body.selection(), MAX_IDS), visible,
-                ids(body.lastChanged(), MAX_IDS), history);
+                ids(body.lastChanged(), MAX_IDS), history, connection(body.connection()));
+    }
+
+    /** The id of the tab on the board's socket, as the browser names it; the tools check whose it is. */
+    private static String connection(String connection) {
+        return connection != null && connection.length() <= 64 ? connection : null;
     }
 
     /** The id the browser gave its request, by which it finds the request's changes again. */

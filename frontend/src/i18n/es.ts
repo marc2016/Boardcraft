@@ -1888,11 +1888,45 @@ export const messages: Messages = {
     setUpAction: 'Abrir los ajustes del tablero',
     gone: 'El asistente ya no está disponible en este tablero.',
     privacy: (provider) =>
-      `Tus peticiones y el contenido de este tablero se envían a ${provider}, que las responde.`,
+      `Tus peticiones y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían a ${provider}, que las responde.`,
     privacyOwn: (address) =>
-      `Tus peticiones y el contenido de este tablero se envían al servidor de IA en ${address}.`,
+      `Tus peticiones y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían al servidor de IA en ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      timerStarted: (time) =>
+        time === ''
+          ? 'Temporizador iniciado'
+          : `Temporizador iniciado: ${time}`,
+      timerPaused: 'Temporizador en pausa',
+      timerResumed: 'Temporizador reanudado',
+      timerLonger: 'Temporizador: un minuto más',
+      timerStopped: 'Temporizador detenido',
+      timerReset: 'Temporizador restablecido',
+      breakoutAssigned: 'Persona asignada a una sala',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Salas de grupo iniciadas'
+          : `Salas de grupo iniciadas: ${minutes} min`,
+      breakoutEnded: 'Salas de grupo terminadas, todos de vuelta',
+      inboxOpened: 'Buzón abierto',
+      inboxClosed: 'Buzón cerrado',
+      chatSent: 'Mensaje de chat enviado',
+      commented: 'Comentario añadido',
+      breakoutShuffled: (count) =>
+        plural('es', count, {
+          one: '# persona repartida en las salas',
+          other: '# personas repartidas en las salas',
+        }),
+      dotsPlaced: (count) =>
+        plural('es', count, {
+          one: '# punto colocado',
+          other: '# puntos colocados',
+        }),
+      peopleBrought: (count) =>
+        plural('es', count, {
+          one: '# persona traída hasta ti',
+          other: '# personas traídas hasta ti',
+        }),
       broughtToFront: (count) =>
         plural('es', count, {
           one: '# elemento traído al frente',

@@ -9,17 +9,31 @@ import java.util.UUID;
  * @param request the request of the assistant on a board that the changes belong to, told to the browsers with
  * them; null for assistants outside
  * @param typed what the person typed in that request; null for assistants outside
+ * @param view the part of the board the person sees, as x, y, width and height; null when not known
+ * @param connection the id of the tab the person asked from, on the board's socket; null when there is none
  */
-public record Bearer(UUID accountId, Set<String> scopes, UUID tokenId, String request, String typed) {
+public record Bearer(UUID accountId, Set<String> scopes, UUID tokenId, String request, String typed, double[] view,
+        String connection) {
 
     public Bearer(UUID accountId, Set<String> scopes, UUID tokenId) {
-        this(accountId, scopes, tokenId, null, null);
+        this(accountId, scopes, tokenId, null, null, null, null);
+    }
+
+    /** Whether this is the assistant on a board, asked by a person who has the board open. */
+    public boolean onBoard() {
+        return this.request != null;
     }
 
     /** For the assistant on a board: the person, reading or also writing, and the request its changes belong to. */
     public static Bearer inApp(UUID accountId, boolean write, String request, String typed) {
+        return inApp(accountId, write, request, typed, null, null);
+    }
+
+    /** As above, with what the person sees and the tab they asked from. */
+    public static Bearer inApp(UUID accountId, boolean write, String request, String typed, double[] view,
+            String connection) {
         return new Bearer(accountId, write ? Set.of(Scopes.READ, Scopes.WRITE) : Set.of(Scopes.READ), accountId,
-                request, typed == null ? "" : typed);
+                request, typed == null ? "" : typed, view, connection);
     }
 
     /**

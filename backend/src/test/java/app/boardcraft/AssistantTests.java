@@ -172,7 +172,8 @@ class AssistantTests extends IntegrationTest {
 
         // The model was only offered the tools that read; a call of another one ends the request.
         assertThat(answer.events()).containsExactly("error");
-        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons");
+        assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons", "read_people",
+                "count_dots", "read_chat", "read_comments");
         assertThat(elements(ada, board)).isEmpty();
         // Somebody who is not signed in, as a guest who joined by link, is refused.
         assertThat(browser().post(assistantOf(board), Map.of("request", UUID.randomUUID().toString(), "text", "hi"))
@@ -315,6 +316,63 @@ class AssistantTests extends IntegrationTest {
         String stored = elementsJson(ada, board);
         assertThat(JsonPath.<List<String>>read(stored, "$[*].data.text")).containsExactlyInAnyOrder("Note 0", "B", "C",
                 "D");
+    }
+
+    @Test
+    void aTimerIsStartedOnRequestAndASecondOneIsRefused() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        this.models.then(Round.call("control_timer", "{\"action\": \"start\", \"seconds\": 600}"));
+        this.models.then(Round.say("Ten minutes are running."));
+
+        Answer answer = ask(ada, board, "start ten minutes");
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("timer_start");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(600);
+        assertThat(JsonPath.<Integer>read(tab.next("timer"), "$.timer.durationMs")).isEqualTo(600_000);
+
+        this.models.then(Round.call("control_timer", "{\"action\": \"start\", \"seconds\": 300}"));
+        this.models.then(Round.say("A timer is already running."));
+        Answer second = ask(ada, board, "start five minutes");
+        assertThat(second.<Boolean>read("step", "$.failed")).isTrue();
+        assertThat(JsonPath.<Integer>read(ada.socket(board).next("init"), "$.timer.durationMs")).isEqualTo(600_000);
+    }
+
+    @Test
+    void peopleAreBroughtToTheTabThatAsked() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = boardWithKey(ada);
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "editor"))
+            .status()).isEqualTo(201);
+        Socket own = ada.socket(board);
+        String me = JsonPath.read(own.next("init"), "$.you.id");
+        Socket other = bob.socket(board);
+        String them = JsonPath.read(other.next("init"), "$.you.id");
+        this.models.then(Round.call("bring_people", "{\"all\": true}"));
+        this.models.then(Round.say("Everyone is with you."));
+
+        Answer answer = ask(ada, board,
+                Map.of("request", UUID.randomUUID().toString(), "text", "bring everyone to me", "connection", me));
+
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("bring_people");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(1);
+        assertThat(JsonPath.<String>read(other.next("brought"), "$.by")).isEqualTo(me);
+
+        // Without a tab of their own on the board, and with somebody else's tab, nobody is brought.
+        for (Map<String, Object> body : List.of(
+                Map.<String, Object>of("request", UUID.randomUUID().toString(), "text", "bring everyone to me"),
+                Map.<String, Object>of("request", UUID.randomUUID().toString(), "text", "bring everyone to me",
+                        "connection", them))) {
+            this.models.then(Round.call("bring_people", "{\"all\": true}"));
+            this.models.then(Round.say("I could not."));
+            Answer refused = ask(ada, board, body);
+            assertThat(refused.<Boolean>read("step", "$.failed")).isTrue();
+        }
+        assertThat(own.receives("brought", Duration.ofMillis(300))).isFalse();
     }
 
     @Test

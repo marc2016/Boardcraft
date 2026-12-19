@@ -1956,11 +1956,49 @@ export const messages: Messages = {
     setUpAction: 'Otwórz ustawienia tablicy',
     gone: 'Asystent nie jest już dostępny na tej tablicy.',
     privacy: (provider) =>
-      `Twoje prośby i zawartość tej tablicy są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
+      `Twoje prośby i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
     privacyOwn: (address) =>
-      `Twoje prośby i zawartość tej tablicy są wysyłane do serwera AI pod adresem ${address}.`,
+      `Twoje prośby i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do serwera AI pod adresem ${address}.`,
     privacyOk: 'Rozumiem',
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Uruchomiono minutnik' : `Uruchomiono minutnik: ${time}`,
+      timerPaused: 'Wstrzymano minutnik',
+      timerResumed: 'Wznowiono minutnik',
+      timerLonger: 'Minutnik: minuta więcej',
+      timerStopped: 'Zatrzymano minutnik',
+      timerReset: 'Wyzerowano minutnik',
+      breakoutAssigned: 'Przypisano osobę do pokoju',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Rozpoczęto pracę w pokojach'
+          : `Rozpoczęto pracę w pokojach: ${minutes} min`,
+      breakoutEnded: 'Zakończono pracę w pokojach, wszyscy wrócili',
+      inboxOpened: 'Otwarto skrzynkę',
+      inboxClosed: 'Zamknięto skrzynkę',
+      chatSent: 'Wysłano wiadomość na czacie',
+      commented: 'Dodano komentarz',
+      breakoutShuffled: (count) =>
+        plural('pl', count, {
+          one: 'Rozdzielono # osobę do pokojów',
+          few: 'Rozdzielono # osoby do pokojów',
+          many: 'Rozdzielono # osób do pokojów',
+          other: 'Rozdzielono # osoby do pokojów',
+        }),
+      dotsPlaced: (count) =>
+        plural('pl', count, {
+          one: 'Postawiono # kropkę',
+          few: 'Postawiono # kropki',
+          many: 'Postawiono # kropek',
+          other: 'Postawiono # kropki',
+        }),
+      peopleBrought: (count) =>
+        plural('pl', count, {
+          one: 'Sprowadzono do ciebie # osobę',
+          few: 'Sprowadzono do ciebie # osoby',
+          many: 'Sprowadzono do ciebie # osób',
+          other: 'Sprowadzono do ciebie # osoby',
+        }),
       broughtToFront: (count) =>
         plural('pl', count, {
           one: 'Przeniesiono # element na wierzch',

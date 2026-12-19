@@ -117,7 +117,7 @@ test('a request changes the board in one step that undo takes back', async ({
   await expect(panel(page)).toBeVisible()
   await expect(
     panel(page).getByText(
-      'Your requests and the content of this board are sent to Anthropic, which answers them.',
+      'Your requests and the content of this board, with its chat, its comments and the names of the people on it are sent to Anthropic, which answers them.',
     ),
   ).toBeVisible()
   await field(page).fill('Make a retro with two columns')
@@ -429,7 +429,7 @@ test('the assistant speaks German', async ({ page }) => {
   const assistant = page.getByRole('complementary', { name: 'KI-Assistent' })
   await expect(
     assistant.getByText(
-      'Deine Anfragen und der Inhalt dieses Boards werden an Anthropic gesendet und dort beantwortet.',
+      'Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an Anthropic gesendet und dort beantwortet.',
     ),
   ).toBeVisible()
   await assistant.getByRole('button', { name: 'Verstanden' }).click()

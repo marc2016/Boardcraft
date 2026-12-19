@@ -126,6 +126,12 @@ class ElementSpecs {
                 data.putArray("votes");
                 return sized(data, spec, Math.round(noteSize * MOOD_WIDTH), Math.round(noteSize * MOOD_HEIGHT));
             }
+            case "room" -> {
+                // A room of a breakout, as the app makes it.
+                data.put("label", BoardTools.text(spec.get("label"), 40, ""));
+                data.put("color", BoardTools.text(spec.get("color"), 20, "blue"));
+                return sized(data, spec, 1200, 800);
+            }
             case "inbox" -> {
                 data.put("label", BoardTools.text(spec.get("label"), 200, "Your ideas"));
                 data.put("color", BoardTools.text(spec.get("color"), 20, "blue"));
