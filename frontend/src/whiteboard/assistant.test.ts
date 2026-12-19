@@ -9,6 +9,7 @@ import {
   mergedSteps,
   privacySeen,
   readConversation,
+  skippedQuestions,
   storeConversation,
   storePrivacySeen,
   type AssistantTurn,
@@ -106,6 +107,32 @@ describe('the conversation of a tab', () => {
     expect(history).toHaveLength(10)
     expect(history[0]).toEqual({ role: 'user', text: 'Ask 3' })
     expect(history.at(-1)).toEqual({ role: 'assistant', text: 'Done.' })
+  })
+
+  it('sends a question asked back with its options, and skips open ones', () => {
+    const asked: AssistantTurn = {
+      id: 'q',
+      role: 'assistant',
+      text: '',
+      steps: [],
+      state: 'done',
+      question: {
+        question: 'Which layout?',
+        options: [{ label: 'Grid' }, { label: 'Mind map' }],
+        multiple: false,
+        state: 'open',
+      },
+    }
+    expect(historyOf([asked])).toEqual([
+      {
+        role: 'assistant',
+        text: '[You asked: Which layout? Options: Grid | Mind map]',
+      },
+    ])
+    const [skipped] = skippedQuestions([asked])
+    expect(skipped.role === 'assistant' && skipped.question?.state).toBe(
+      'skipped',
+    )
   })
 })
 

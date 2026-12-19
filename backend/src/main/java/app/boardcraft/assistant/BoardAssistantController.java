@@ -185,6 +185,9 @@ class BoardAssistantController {
                     outcome.confirm().forEach((element) -> confirm.withArray("ids").add(element.toString()));
                     stream.send("confirm", confirm);
                 }
+                if (outcome.question() != null) {
+                    stream.send("question", outcome.question());
+                }
                 if (outcome.failure() != null) {
                     stream.send("error", JSON.createObjectNode().put("code", outcome.failure().key()));
                 }

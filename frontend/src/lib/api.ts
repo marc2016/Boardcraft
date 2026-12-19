@@ -1676,6 +1676,13 @@ export type AssistantEvent =
     }
   | { event: 'text'; delta: string }
   | { event: 'confirm'; count: number; token: string; ids: string[] }
+  | {
+      event: 'question'
+      question: string
+      options: { label: string; description?: string }[]
+      recommended?: number
+      multiple: boolean
+    }
   | { event: 'done'; request: string; stopped: boolean }
   | { event: 'error'; code: string }
 

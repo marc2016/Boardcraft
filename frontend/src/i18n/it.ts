@@ -2031,6 +2031,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Elimina',
     confirmKeep: 'Tieni',
+    question: {
+      recommended: 'Consigliato',
+      own: 'La tua risposta',
+      send: 'Invia',
+      choose: 'Invia la scelta',
+      answered: (answer) => `La tua risposta: ${answer}`,
+      skipped: 'Saltata: hai chiesto altro.',
+    },
     deleted: (count) =>
       plural('it', count, {
         one: '# elemento è stato eliminato.',

@@ -2012,6 +2012,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Verwijderen',
     confirmKeep: 'Houden',
+    question: {
+      recommended: 'Aanbevolen',
+      own: 'Je eigen antwoord',
+      send: 'Versturen',
+      choose: 'Mijn keuze versturen',
+      answered: (answer) => `Jouw antwoord: ${answer}`,
+      skipped: 'Overgeslagen: je vroeg iets anders.',
+    },
     deleted: (count) =>
       plural('nl', count, {
         one: '# element is verwijderd.',

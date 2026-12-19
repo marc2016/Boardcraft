@@ -2022,6 +2022,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Eliminar',
     confirmKeep: 'Conservar',
+    question: {
+      recommended: 'Recomendado',
+      own: 'Tu propia respuesta',
+      send: 'Enviar',
+      choose: 'Enviar mi elección',
+      answered: (answer) => `Tu respuesta: ${answer}`,
+      skipped: 'Omitida: preguntaste otra cosa.',
+    },
     deleted: (count) =>
       plural('es', count, {
         one: 'Se ha eliminado # elemento.',
