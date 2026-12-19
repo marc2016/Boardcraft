@@ -1448,6 +1448,129 @@ test.describe('on a phone, speaking', () => {
     expect(
       await german.evaluate((node) => node.scrollWidth <= node.clientWidth),
     ).toBe(true)
-    await page.screenshot({ path: '/tmp/voice-de.png' })
+  })
+})
+
+/** The cards of an empty panel (#362). */
+const starters = (page: Page) =>
+  panel(page).locator('[data-slot="assistant-starters"] [data-starter]')
+
+test('an empty panel offers cards that fit the board', async ({
+  page,
+  boardServer,
+}) => {
+  const asked = await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        ['text', { delta: 'The retrospective is on the board.' }],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    ),
+  )
+  await openAssistant(page)
+  // An empty board gets cards to build something.
+  await expect(starters(page)).toHaveCount(4)
+  expect(
+    await starters(page).evaluateAll((cards) =>
+      cards.map((card) => card.getAttribute('data-starter')),
+    ),
+  ).toEqual(['abilities', 'retro', 'brainstorm', 'mindMap'])
+
+  // "What can you do?" is answered without asking the model.
+  await starters(page).filter({ hasText: 'What can you do?' }).click()
+  const abilities = panel(page).locator('[data-slot="assistant-abilities"]')
+  await expect(abilities).toContainText('What the assistant can do')
+  await expect(abilities.locator('[data-ability]')).toHaveCount(6)
+  await abilities
+    .getByRole('button', { name: 'Tidy up the board by colour.' })
+    .click()
+  await expect(field(page)).toHaveValue('Tidy up the board by colour.')
+  await expect(field(page)).toBeFocused()
+  expect(asked).toHaveLength(0)
+
+  // A card to finish puts the start of a request into the field.
+  await field(page).fill('')
+  await starters(page).filter({ hasText: 'Brainstorm ideas' }).click()
+  await expect(field(page)).toHaveValue(
+    'Brainstorm ten ideas as sticky notes on the topic: ',
+  )
+  expect(asked).toHaveLength(0)
+
+  // A card to send sends its request at once.
+  await field(page).fill('')
+  await starters(page).filter({ hasText: 'Build a retrospective' }).click()
+  await expect(turns(page)).toHaveCount(2)
+  expect(asked[0].text).toContain('Build a retrospective')
+  await expect(starters(page)).toHaveCount(0)
+
+  // In a conversation the cards come back from the header.
+  const again = panel(page).getByRole('button', { name: 'Show suggestions' })
+  await again.click()
+  await expect(starters(page)).toHaveCount(4)
+  await panel(page)
+    .getByRole('button', { name: 'Back to the conversation' })
+    .click()
+  await expect(turns(page)).toHaveCount(2)
+
+  // A full board gets tidying and a summary on a note, a selection its own cards.
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  await page.evaluate(() => sessionStorage.clear())
+  await openBoard(page, BOARD)
+  await button(page).click()
+  await expect(starters(page)).toHaveCount(3)
+  await expect(starters(page).nth(1)).toContainText('Tidy up the board')
+  await expect(starters(page).nth(2)).toContainText(
+    'Summarise on a sticky note',
+  )
+  await element(page, 'n1').click()
+  await expect(starters(page).nth(1)).toContainText('Sort the selection')
+})
+
+test('a viewer gets only the overview card', async ({ page, boardServer }) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  await withAssistant(page, (route) => route.abort(), { write: false })
+  await openAssistant(page)
+  await expect(starters(page)).toHaveCount(1)
+  await expect(starters(page)).toContainText('What can you do?')
+})
+
+test('the cards fit in German', async ({ page }) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        account: { ...ada, admin: false, language: 'de' },
+        registrationOpen: true,
+        oidc: null,
+        emailDelivery: false,
+        videos: true,
+      },
+      headers: { 'Set-Cookie': 'XSRF-TOKEN=e2e-token; Path=/; SameSite=Lax' },
+    }),
+  )
+  await withAssistant(page, (route) => route.abort())
+  await openBoard(page, BOARD)
+  await button(page).click()
+  const assistant = page.getByRole('complementary', { name: 'KI-Assistent' })
+  await assistant.getByRole('button', { name: 'Verstanden' }).click()
+  await expect(assistant.locator('[data-starter]').first()).toContainText(
+    'Was kannst du?',
+  )
+  await page.screenshot({
+    path: process.env.SHOTS
+      ? `${process.env.SHOTS}/assistant-starters-de.png`
+      : undefined,
+  })
+  await assistant.locator('[data-starter]').first().click()
+  await expect(assistant).toContainText('Was der Assistent kann')
+  // Nothing in the panel is wider than the panel.
+  expect(
+    await assistant.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true)
+  await page.screenshot({
+    path: process.env.SHOTS
+      ? `${process.env.SHOTS}/assistant-abilities-de.png`
+      : undefined,
   })
 })

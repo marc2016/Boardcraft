@@ -1884,10 +1884,6 @@ export const messages: Messages = {
     stop: 'Stoppen',
     working: 'Bezig…',
     stopped: 'Gestopt.',
-    intro:
-      'Beschrijf wat je op het bord wilt, bijvoorbeeld ‘Maak een retro met drie kolommen’ of ‘Sorteer de geselecteerde plakbriefjes op onderwerp’.',
-    introReadOnly:
-      'Vraag iets over dit bord, bijvoorbeeld ‘Vat de plakbriefjes samen’. Je kunt hier alleen lezen, dus de assistent verandert niets.',
     undoHint: 'Ongedaan maken draait een hele vraag terug.',
     setUp:
       'De assistent heeft een API-sleutel nodig. Sla er een op voor dit bord in de instellingen.',
@@ -1917,6 +1913,93 @@ export const messages: Messages = {
       'Deze vraag is verlopen. Vraag het opnieuw als je nog steeds wilt verwijderen.',
     showOnBoard: 'Op het bord tonen',
     buttonBack: 'Terug naar het antwoord van de assistent',
+    starters: {
+      greeting: 'Hoi! Wat gaan we op dit bord doen?',
+      greetingReadOnly:
+        'Vraag iets over dit bord, bijvoorbeeld ‘Vat de plakbriefjes samen’. Je kunt hier alleen lezen, dus de assistent verandert niets.',
+      show: 'Suggesties tonen',
+      hide: 'Terug naar het gesprek',
+      items: {
+        abilities: {
+          title: 'Wat kun je?',
+          line: 'Een overzicht met voorbeelden',
+          ask: 'Wat kun je?',
+        },
+        retro: {
+          title: 'Retrospectief maken',
+          line: 'Drie kolommen met koppen',
+          ask: 'Maak een retrospectief met de kolommen ‘Ging goed’, ‘Kan beter’ en ‘Acties’.',
+        },
+        brainstorm: {
+          title: 'Ideeën bedenken',
+          line: 'Plakbriefjes over jouw onderwerp',
+          ask: 'Bedenk tien ideeën als plakbriefjes over het onderwerp: ',
+        },
+        mindMap: {
+          title: 'Mindmap maken',
+          line: 'Onderwerpen en takken over een thema',
+          ask: 'Maak een mindmap over: ',
+        },
+        tidy: {
+          title: 'Bord opruimen',
+          line: 'Ordenen wat bij elkaar hoort',
+          ask: 'Ruim het bord op en groepeer wat bij elkaar hoort.',
+        },
+        summaryNote: {
+          title: 'Samenvatten op een plakbriefje',
+          line: 'De resultaten in een paar punten',
+          ask: 'Vat de inhoud van dit bord in een paar punten samen op een plakbriefje ernaast.',
+        },
+        selectionSort: {
+          title: 'Selectie sorteren',
+          line: 'Geselecteerde briefjes per onderwerp groeperen',
+          ask: 'Sorteer de geselecteerde plakbriefjes per onderwerp.',
+        },
+        selectionMindMap: {
+          title: 'Mindmap van de selectie',
+          line: 'De geselecteerde briefjes als onderwerpen',
+          ask: 'Maak een mindmap van de geselecteerde plakbriefjes.',
+        },
+      },
+    },
+    abilities: {
+      title: 'Wat de assistent kan',
+      intro:
+        'Tik op een voorbeeld om het in het veld te zetten en aan te passen.',
+      back: 'Terug',
+      parts: {
+        create: {
+          title: 'Maken',
+          text: 'Plakbriefjes, vormen, teksten, tabellen, mindmaps, kaders en hele sjablonen.',
+          example: 'Maak een retro met drie kolommen.',
+        },
+        format: {
+          title: 'Wijzigen en opmaken',
+          text: 'Kleuren, maten, tekst, lagen, vergrendelingen en kopieën van elementen.',
+          example: 'Maak alle briefjes over kosten rood.',
+        },
+        tidy: {
+          title: 'Opruimen',
+          text: 'Elementen in rijen en rasters zetten, of een heel bord sorteren op onderwerp of kleur.',
+          example: 'Ruim het bord op per kleur.',
+        },
+        summarise: {
+          title: 'Samenvatten',
+          text: 'Resultaten, open punten, thema’s, stemmen en volgende stappen, hier of op het bord.',
+          example: 'Vat de resultaten samen op een plakbriefje.',
+        },
+        questions: {
+          title: 'Vragen beantwoorden',
+          text: 'Over alles op het bord, met links naar de bedoelde elementen.',
+          example: 'Welke ideeën kregen de meeste stippen?',
+        },
+        workshop: {
+          title: 'Workshops leiden',
+          text: 'Timers, stemmen met stippen, breakoutruimtes en stemmingsmeters.',
+          example: 'Start een timer van vijf minuten.',
+        },
+      },
+    },
     suggestions: 'Suggesties',
     suggest: {
       summary: {

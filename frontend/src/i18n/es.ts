@@ -1894,10 +1894,6 @@ export const messages: Messages = {
     stop: 'Detener',
     working: 'Trabajando…',
     stopped: 'Detenido.',
-    intro:
-      'Describe lo que quieres en el tablero, por ejemplo «Prepara una retro con tres columnas» u «Ordena las notas adhesivas seleccionadas por tema».',
-    introReadOnly:
-      'Pregunta algo sobre este tablero, por ejemplo «Resume las notas adhesivas». Aquí solo puedes leer, así que el asistente no cambia nada.',
     undoHint: 'Deshacer retira una petición entera.',
     setUp:
       'El asistente necesita una clave de API. Guarda una para este tablero en sus ajustes.',
@@ -1927,6 +1923,92 @@ export const messages: Messages = {
       'Esta pregunta ha caducado. Vuelve a pedirlo si aún quieres eliminar.',
     showOnBoard: 'Mostrar en el tablero',
     buttonBack: 'Volver a la respuesta del asistente',
+    starters: {
+      greeting: '¡Hola! ¿Qué hacemos en este tablero?',
+      greetingReadOnly:
+        'Pregunta algo sobre este tablero, por ejemplo «Resume las notas adhesivas». Aquí solo puedes leer, así que el asistente no cambia nada.',
+      show: 'Mostrar sugerencias',
+      hide: 'Volver a la conversación',
+      items: {
+        abilities: {
+          title: '¿Qué sabes hacer?',
+          line: 'Un resumen con ejemplos',
+          ask: '¿Qué sabes hacer?',
+        },
+        retro: {
+          title: 'Crear una retrospectiva',
+          line: 'Tres columnas con títulos',
+          ask: 'Crea una retrospectiva con las columnas «Fue bien», «A mejorar» y «Acciones».',
+        },
+        brainstorm: {
+          title: 'Generar ideas',
+          line: 'Notas adhesivas sobre tu tema',
+          ask: 'Genera diez ideas como notas adhesivas sobre el tema: ',
+        },
+        mindMap: {
+          title: 'Crear un mapa mental',
+          line: 'Temas y ramas sobre un asunto',
+          ask: 'Crea un mapa mental sobre: ',
+        },
+        tidy: {
+          title: 'Ordenar el tablero',
+          line: 'Agrupar lo que va junto',
+          ask: 'Ordena el tablero y agrupa lo que va junto.',
+        },
+        summaryNote: {
+          title: 'Resumir en una nota adhesiva',
+          line: 'Los resultados en pocos puntos',
+          ask: 'Resume el contenido de este tablero en pocos puntos en una nota adhesiva al lado.',
+        },
+        selectionSort: {
+          title: 'Ordenar la selección',
+          line: 'Agrupar las notas seleccionadas por tema',
+          ask: 'Ordena por tema las notas adhesivas seleccionadas.',
+        },
+        selectionMindMap: {
+          title: 'Mapa mental de la selección',
+          line: 'Las notas seleccionadas como temas',
+          ask: 'Crea un mapa mental con las notas adhesivas seleccionadas.',
+        },
+      },
+    },
+    abilities: {
+      title: 'Lo que sabe hacer el asistente',
+      intro: 'Toca un ejemplo para ponerlo en el campo y ajustarlo.',
+      back: 'Volver',
+      parts: {
+        create: {
+          title: 'Crear',
+          text: 'Notas adhesivas, formas, textos, tablas, mapas mentales, marcos y plantillas enteras.',
+          example: 'Crea una retro con tres columnas.',
+        },
+        format: {
+          title: 'Cambiar y dar formato',
+          text: 'Colores, tamaños, texto, capas, bloqueos y copias de elementos.',
+          example: 'Pon en rojo todas las notas sobre costes.',
+        },
+        tidy: {
+          title: 'Ordenar',
+          text: 'Alinear elementos en filas y cuadrículas, u ordenar un tablero entero por tema o color.',
+          example: 'Ordena el tablero por colores.',
+        },
+        summarise: {
+          title: 'Resumir',
+          text: 'Resultados, puntos abiertos, temas, votos y próximos pasos, aquí o en el tablero.',
+          example: 'Resume los resultados en una nota adhesiva.',
+        },
+        questions: {
+          title: 'Responder preguntas',
+          text: 'Sobre todo lo que hay en el tablero, con enlaces a los elementos a los que se refiere.',
+          example: '¿Qué ideas recibieron más puntos?',
+        },
+        workshop: {
+          title: 'Dirigir un taller',
+          text: 'Temporizadores, votación con puntos, salas de grupos y barómetros de ánimo.',
+          example: 'Inicia un temporizador de cinco minutos.',
+        },
+      },
+    },
     suggestions: 'Sugerencias',
     suggest: {
       summary: {

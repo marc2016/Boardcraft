@@ -1866,10 +1866,6 @@ export const en = {
     stop: 'Stop',
     working: 'Working…',
     stopped: 'Stopped.',
-    intro:
-      'Describe what you want on the board, for example “Make a retro with three columns” or “Sort the selected notes by topic”.',
-    introReadOnly:
-      'Ask about this board, for example “Summarise the notes”. You can only read here, so the assistant changes nothing.',
     undoHint: 'Undo takes back a whole request.',
     setUp:
       'The assistant needs an API key. Store one for this board in its settings.',
@@ -1899,6 +1895,92 @@ export const en = {
       'This question has expired. Ask again if you still want to delete.',
     showOnBoard: 'Show on the board',
     buttonBack: 'Back to the assistant’s answer',
+    starters: {
+      greeting: 'Hi! What shall we do on this board?',
+      greetingReadOnly:
+        'Ask about this board, for example “Summarise the notes”. You can only read here, so the assistant changes nothing.',
+      show: 'Show suggestions',
+      hide: 'Back to the conversation',
+      items: {
+        abilities: {
+          title: 'What can you do?',
+          line: 'An overview with examples',
+          ask: 'What can you do?',
+        },
+        retro: {
+          title: 'Build a retrospective',
+          line: 'Three columns with headings',
+          ask: 'Build a retrospective with the columns “Went well”, “To improve” and “Actions”.',
+        },
+        brainstorm: {
+          title: 'Brainstorm ideas',
+          line: 'Sticky notes on a topic of yours',
+          ask: 'Brainstorm ten ideas as sticky notes on the topic: ',
+        },
+        mindMap: {
+          title: 'Create a mind map',
+          line: 'Topics and branches on a theme',
+          ask: 'Create a mind map about: ',
+        },
+        tidy: {
+          title: 'Tidy up the board',
+          line: 'Sort what belongs together',
+          ask: 'Tidy up the board and group what belongs together.',
+        },
+        summaryNote: {
+          title: 'Summarise on a sticky note',
+          line: 'The results in a few points',
+          ask: 'Summarise the content of this board in a few points on a sticky note next to it.',
+        },
+        selectionSort: {
+          title: 'Sort the selection',
+          line: 'Group the selected notes by topic',
+          ask: 'Sort the selected notes by topic.',
+        },
+        selectionMindMap: {
+          title: 'Mind map from the selection',
+          line: 'The selected notes as topics',
+          ask: 'Create a mind map from the selected notes.',
+        },
+      },
+    },
+    abilities: {
+      title: 'What the assistant can do',
+      intro: 'Tap an example to put it into the field and adjust it.',
+      back: 'Back',
+      parts: {
+        create: {
+          title: 'Create',
+          text: 'Sticky notes, shapes, texts, tables, mind maps, frames and whole templates.',
+          example: 'Make a retro with three columns.',
+        },
+        format: {
+          title: 'Change and format',
+          text: 'Colours, sizes, text, layers, locks and copies of elements.',
+          example: 'Colour all notes about costs red.',
+        },
+        tidy: {
+          title: 'Tidy up',
+          text: 'Arrange elements in rows and grids, or sort a whole board by topic or colour.',
+          example: 'Tidy up the board by colour.',
+        },
+        summarise: {
+          title: 'Summarise',
+          text: 'Results, open points, themes, votes and next steps, here or on the board.',
+          example: 'Summarise the results on a sticky note.',
+        },
+        questions: {
+          title: 'Answer questions',
+          text: 'About everything on the board, with links to the elements it means.',
+          example: 'Which ideas got the most dots?',
+        },
+        workshop: {
+          title: 'Run a workshop',
+          text: 'Timers, dot voting, breakout rooms and mood meters.',
+          example: 'Start a five-minute timer.',
+        },
+      },
+    },
     suggestions: 'Suggestions',
     suggest: {
       summary: {

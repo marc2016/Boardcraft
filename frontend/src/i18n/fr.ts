@@ -1888,10 +1888,6 @@ export const messages: Messages = {
     stop: 'Arrêter',
     working: 'Au travail…',
     stopped: 'Arrêté.',
-    intro:
-      'Décris ce que tu veux sur le tableau, par exemple « Prépare une rétro en trois colonnes » ou « Trie les notes adhésives sélectionnées par thème ».',
-    introReadOnly:
-      'Pose une question sur ce tableau, par exemple « Résume les notes adhésives ». Tu ne peux que lire ici, l’assistant ne modifie donc rien.',
     undoHint: 'Annuler l’action défait toute une demande.',
     setUp:
       'L’assistant a besoin d’une clé d’API. Enregistres-en une pour ce tableau dans ses paramètres.',
@@ -1920,6 +1916,92 @@ export const messages: Messages = {
       'Cette question a expiré. Redemande si tu veux toujours supprimer.',
     showOnBoard: 'Montrer sur le tableau',
     buttonBack: 'Retour à la réponse de l’assistant',
+    starters: {
+      greeting: 'Salut ! Que faisons-nous sur ce tableau ?',
+      greetingReadOnly:
+        'Pose une question sur ce tableau, par exemple « Résume les notes adhésives ». Tu ne peux que lire ici, l’assistant ne modifie donc rien.',
+      show: 'Afficher les suggestions',
+      hide: 'Retour à la conversation',
+      items: {
+        abilities: {
+          title: 'Que sais-tu faire ?',
+          line: 'Un aperçu avec des exemples',
+          ask: 'Que sais-tu faire ?',
+        },
+        retro: {
+          title: 'Créer une rétrospective',
+          line: 'Trois colonnes avec des titres',
+          ask: 'Crée une rétrospective avec les colonnes « Bien passé », « À améliorer » et « Actions ».',
+        },
+        brainstorm: {
+          title: 'Trouver des idées',
+          line: 'Des notes adhésives sur ton sujet',
+          ask: 'Trouve dix idées sous forme de notes adhésives sur le sujet : ',
+        },
+        mindMap: {
+          title: 'Créer une carte mentale',
+          line: 'Thèmes et branches sur un sujet',
+          ask: 'Crée une carte mentale sur : ',
+        },
+        tidy: {
+          title: 'Ranger le tableau',
+          line: 'Regrouper ce qui va ensemble',
+          ask: 'Range le tableau et regroupe ce qui va ensemble.',
+        },
+        summaryNote: {
+          title: 'Résumer sur une note adhésive',
+          line: 'Les résultats en quelques points',
+          ask: 'Résume le contenu de ce tableau en quelques points sur une note adhésive à côté.',
+        },
+        selectionSort: {
+          title: 'Trier la sélection',
+          line: 'Regrouper les notes sélectionnées par thème',
+          ask: 'Trie les notes adhésives sélectionnées par thème.',
+        },
+        selectionMindMap: {
+          title: 'Carte mentale de la sélection',
+          line: 'Les notes sélectionnées comme thèmes',
+          ask: 'Crée une carte mentale à partir des notes adhésives sélectionnées.',
+        },
+      },
+    },
+    abilities: {
+      title: 'Ce que sait faire l’assistant',
+      intro: 'Touche un exemple pour le mettre dans le champ et l’adapter.',
+      back: 'Retour',
+      parts: {
+        create: {
+          title: 'Créer',
+          text: 'Notes adhésives, formes, textes, tableaux, cartes mentales, cadres et modèles entiers.',
+          example: 'Crée une rétro avec trois colonnes.',
+        },
+        format: {
+          title: 'Modifier et mettre en forme',
+          text: 'Couleurs, tailles, texte, plans, verrous et copies d’éléments.',
+          example: 'Colore en rouge toutes les notes sur les coûts.',
+        },
+        tidy: {
+          title: 'Ranger',
+          text: 'Aligner des éléments en lignes et en grilles, ou trier tout un tableau par thème ou par couleur.',
+          example: 'Range le tableau par couleur.',
+        },
+        summarise: {
+          title: 'Résumer',
+          text: 'Résultats, points ouverts, thèmes, votes et prochaines étapes, ici ou sur le tableau.',
+          example: 'Résume les résultats sur une note adhésive.',
+        },
+        questions: {
+          title: 'Répondre aux questions',
+          text: 'Sur tout ce qui est sur le tableau, avec des liens vers les éléments concernés.',
+          example: 'Quelles idées ont reçu le plus de points ?',
+        },
+        workshop: {
+          title: 'Animer un atelier',
+          text: 'Minuteurs, vote par points, salles de sous-groupes et baromètres d’humeur.',
+          example: 'Lance un minuteur de cinq minutes.',
+        },
+      },
+    },
     suggestions: 'Suggestions',
     suggest: {
       summary: {

@@ -1903,10 +1903,6 @@ export const messages: Messages = {
     stop: 'Ferma',
     working: 'Al lavoro…',
     stopped: 'Fermato.',
-    intro:
-      'Descrivi cosa vuoi sulla lavagna, per esempio «Prepara una retro con tre colonne» oppure «Ordina le note adesive selezionate per tema».',
-    introReadOnly:
-      'Chiedi qualcosa su questa lavagna, per esempio «Riassumi le note adesive». Qui puoi solo leggere, quindi l’assistente non modifica nulla.',
     undoHint: 'Annulla ritira un’intera richiesta.',
     setUp:
       'All’assistente serve una chiave API. Salvane una per questa lavagna nelle sue impostazioni.',
@@ -1935,6 +1931,92 @@ export const messages: Messages = {
       'Questa domanda è scaduta. Chiedi di nuovo se vuoi ancora eliminare.',
     showOnBoard: 'Mostra sulla lavagna',
     buttonBack: 'Torna alla risposta dell’assistente',
+    starters: {
+      greeting: 'Ciao! Che cosa facciamo su questa lavagna?',
+      greetingReadOnly:
+        'Chiedi qualcosa su questa lavagna, per esempio «Riassumi le note adesive». Qui puoi solo leggere, quindi l’assistente non modifica nulla.',
+      show: 'Mostra i suggerimenti',
+      hide: 'Torna alla conversazione',
+      items: {
+        abilities: {
+          title: 'Che cosa sai fare?',
+          line: 'Una panoramica con esempi',
+          ask: 'Che cosa sai fare?',
+        },
+        retro: {
+          title: 'Crea una retrospettiva',
+          line: 'Tre colonne con titoli',
+          ask: 'Crea una retrospettiva con le colonne «È andato bene», «Da migliorare» e «Azioni».',
+        },
+        brainstorm: {
+          title: 'Raccogli idee',
+          line: 'Note adesive su un tuo tema',
+          ask: 'Raccogli dieci idee come note adesive sul tema: ',
+        },
+        mindMap: {
+          title: 'Crea una mappa mentale',
+          line: 'Argomenti e rami su un tema',
+          ask: 'Crea una mappa mentale su: ',
+        },
+        tidy: {
+          title: 'Riordina la lavagna',
+          line: 'Raggruppa ciò che va insieme',
+          ask: 'Riordina la lavagna e raggruppa ciò che va insieme.',
+        },
+        summaryNote: {
+          title: 'Riassumi su una nota adesiva',
+          line: 'I risultati in pochi punti',
+          ask: 'Riassumi il contenuto di questa lavagna in pochi punti su una nota adesiva accanto.',
+        },
+        selectionSort: {
+          title: 'Ordina la selezione',
+          line: 'Raggruppa per tema le note selezionate',
+          ask: 'Ordina per tema le note adesive selezionate.',
+        },
+        selectionMindMap: {
+          title: 'Mappa mentale dalla selezione',
+          line: 'Le note selezionate come argomenti',
+          ask: 'Crea una mappa mentale dalle note adesive selezionate.',
+        },
+      },
+    },
+    abilities: {
+      title: 'Che cosa sa fare l’assistente',
+      intro: 'Tocca un esempio per metterlo nel campo e adattarlo.',
+      back: 'Indietro',
+      parts: {
+        create: {
+          title: 'Creare',
+          text: 'Note adesive, forme, testi, tabelle, mappe mentali, cornici e interi modelli.',
+          example: 'Crea una retro con tre colonne.',
+        },
+        format: {
+          title: 'Modificare e formattare',
+          text: 'Colori, dimensioni, testo, livelli, blocchi e copie degli elementi.',
+          example: 'Colora di rosso tutte le note sui costi.',
+        },
+        tidy: {
+          title: 'Riordinare',
+          text: 'Allineare elementi in righe e griglie, o ordinare un’intera lavagna per tema o colore.',
+          example: 'Riordina la lavagna per colore.',
+        },
+        summarise: {
+          title: 'Riassumere',
+          text: 'Risultati, punti aperti, temi, voti e prossimi passi, qui o sulla lavagna.',
+          example: 'Riassumi i risultati su una nota adesiva.',
+        },
+        questions: {
+          title: 'Rispondere alle domande',
+          text: 'Su tutto ciò che è sulla lavagna, con link agli elementi a cui si riferisce.',
+          example: 'Quali idee hanno ricevuto più punti?',
+        },
+        workshop: {
+          title: 'Guidare un workshop',
+          text: 'Timer, votazione a punti, stanze di gruppo e barometri dell’umore.',
+          example: 'Avvia un timer di cinque minuti.',
+        },
+      },
+    },
     suggestions: 'Suggerimenti',
     suggest: {
       summary: {

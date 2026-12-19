@@ -1,4 +1,22 @@
-import { mdiClose, mdiCreationOutline, mdiPaperclip, mdiStop } from '@mdi/js'
+import {
+  mdiArrowLeft,
+  mdiBroom,
+  mdiChatQuestionOutline,
+  mdiClose,
+  mdiCreationOutline,
+  mdiFormatListChecks,
+  mdiHelpCircleOutline,
+  mdiLightbulbOutline,
+  mdiNoteTextOutline,
+  mdiPaperclip,
+  mdiPaletteOutline,
+  mdiPlusBoxMultipleOutline,
+  mdiSitemapOutline,
+  mdiSort,
+  mdiStop,
+  mdiTimerOutline,
+  mdiViewColumnOutline,
+} from '@mdi/js'
 import {
   Fragment,
   useEffect,
@@ -47,6 +65,10 @@ import {
   type AssistantGrant,
   type AssistantKind,
   type SuggestedKind,
+  ABILITIES,
+  startersFor,
+  type Starter,
+  type StarterId,
   type AssistantQuestion,
   type AssistantStep,
   type AssistantTurn,
@@ -164,6 +186,10 @@ function Assistant({
   /** Whether a request can be spoken: the server writes it down and the browser records. */
   const voice = assistant?.voice === true
   const [text, setText] = useState('')
+  /** Whether the cards of an empty panel show over a running conversation. */
+  const [starting, setStarting] = useState(false)
+  /** Whether the overview "What can you do?" shows. */
+  const [abilities, setAbilities] = useState(false)
   /** Counts the taps on "Understood", so that the note is looked up again. */
   const [understood, setUnderstood] = useState(0)
   // What the note says depends on where the conversation is kept, which is known a moment after the board.
@@ -654,6 +680,38 @@ function Assistant({
 
   const newDays = dayStarts(turns)
 
+  // The cards of an empty panel (#362), and the overview of what it can do.
+  const writes = assistant?.write === true && store.canEdit
+  const starters = startersFor({
+    elements: store.everything().length,
+    selected: store.selection.length,
+    write: writes,
+  })
+
+  /** Puts the start of a request into the field, to finish there. */
+  function fill(written: string) {
+    setText(written)
+    requestAnimationFrame(() => {
+      const at = field.current
+      at?.focus()
+      at?.setSelectionRange(written.length, written.length)
+    })
+  }
+
+  function start(starter: Starter) {
+    const ask = a.starters.items[starter.id].ask
+    if (starter.does === 'show') {
+      setAbilities(true)
+      return
+    }
+    setStarting(false)
+    if (starter.does === 'fill') {
+      fill(ask)
+    } else {
+      send(ask)
+    }
+  }
+
   const where =
     assistant?.provider != null
       ? a.privacy(assistant.provider)
@@ -702,6 +760,23 @@ function Assistant({
           </h2>
         </div>
         <div className="flex items-center gap-1">
+          {turns.length > 0 && assistant?.available === true && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={starting ? a.starters.hide : a.starters.show}
+              title={starting ? a.starters.hide : a.starters.show}
+              aria-pressed={starting}
+              data-slot="assistant-show-starters"
+              onClick={() => {
+                setAbilities(false)
+                setStarting((shown) => !shown)
+              }}
+            >
+              <Icon path={mdiLightbulbOutline} className="size-5" />
+            </Button>
+          )}
           {turns.length > 0 && (
             <Button type="button" variant="ghost" size="sm" onClick={clear}>
               {a.clear}
@@ -743,10 +818,24 @@ function Assistant({
             tabIndex={0}
             className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 outline-none focus-ring"
           >
-            {turns.length === 0 ? (
-              <p className="m-auto text-center text-sm text-muted-foreground">
-                {assistant.write ? a.intro : a.introReadOnly}
-              </p>
+            {abilities ? (
+              <Abilities
+                onBack={() => setAbilities(false)}
+                onExample={(example) => {
+                  setAbilities(false)
+                  setStarting(false)
+                  fill(example)
+                }}
+              />
+            ) : turns.length === 0 || starting ? (
+              <Starters
+                greeting={
+                  writes ? a.starters.greeting : a.starters.greetingReadOnly
+                }
+                starters={starters}
+                disabled={busy || !seen}
+                onStart={start}
+              />
             ) : (
               <ol className="mt-auto grid gap-3 py-1">
                 {turns.map((turn, index) => [
@@ -1687,5 +1776,136 @@ function TurnTime({ at, className }: { at?: string; className?: string }) {
       <span aria-hidden>{formatTime(at)}</span>
       <span className="sr-only">{formatDateTime(at)}</span>
     </time>
+  )
+}
+
+const STARTER_ICONS: Record<StarterId, string> = {
+  abilities: mdiHelpCircleOutline,
+  retro: mdiViewColumnOutline,
+  brainstorm: mdiLightbulbOutline,
+  mindMap: mdiSitemapOutline,
+  tidy: mdiBroom,
+  summaryNote: mdiNoteTextOutline,
+  selectionSort: mdiSort,
+  selectionMindMap: mdiSitemapOutline,
+}
+
+const ABILITY_ICONS: Record<(typeof ABILITIES)[number], string> = {
+  create: mdiPlusBoxMultipleOutline,
+  format: mdiPaletteOutline,
+  tidy: mdiBroom,
+  summarise: mdiFormatListChecks,
+  questions: mdiChatQuestionOutline,
+  workshop: mdiTimerOutline,
+}
+
+/** The greeting and the cards of an empty panel (#362). */
+function Starters({
+  greeting,
+  starters,
+  disabled,
+  onStart,
+}: {
+  greeting: string
+  starters: readonly Starter[]
+  disabled: boolean
+  onStart: (starter: Starter) => void
+}) {
+  const a = useT().assistant
+  return (
+    <div
+      data-slot="assistant-starters"
+      className="@container my-auto grid gap-3 py-2"
+    >
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <Icon path={mdiCreationOutline} className="size-5 text-primary" />
+        {greeting}
+      </p>
+      <ul className="grid gap-2 @[22rem]:grid-cols-2">
+        {starters.map((starter) => {
+          const item = a.starters.items[starter.id]
+          return (
+            <li key={starter.id}>
+              <button
+                type="button"
+                data-starter={starter.id}
+                disabled={starter.does !== 'show' && disabled}
+                className="flex h-full w-full items-start gap-2.5 rounded-lg border border-border bg-background p-2.5 text-left shadow-xs outline-none hover:bg-accent focus-ring disabled:opacity-50"
+                onClick={() => onStart(starter)}
+              >
+                <Icon
+                  path={STARTER_ICONS[starter.id]}
+                  className="mt-0.5 size-5 shrink-0 text-primary"
+                />
+                <span className="grid min-w-0 gap-0.5">
+                  <span className="text-sm font-medium break-words">
+                    {item.title}
+                  </span>
+                  <span className="text-xs break-words text-muted-foreground">
+                    {item.line}
+                  </span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/** "What can you do?", answered from a fixed overview without asking the model. */
+function Abilities({
+  onBack,
+  onExample,
+}: {
+  onBack: () => void
+  onExample: (example: string) => void
+}) {
+  const a = useT().assistant
+  return (
+    <div data-slot="assistant-abilities" className="grid gap-3 py-2">
+      <div className="flex items-center gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={a.abilities.back}
+          title={a.abilities.back}
+          onClick={onBack}
+        >
+          <Icon path={mdiArrowLeft} className="size-5" />
+        </Button>
+        <h3 className="text-sm font-semibold">{a.abilities.title}</h3>
+      </div>
+      <p className="text-xs text-muted-foreground">{a.abilities.intro}</p>
+      <ul className="grid gap-3">
+        {ABILITIES.map((part) => {
+          const ability = a.abilities.parts[part]
+          return (
+            <li key={part} className="flex gap-2.5">
+              <Icon
+                path={ABILITY_ICONS[part]}
+                className="mt-0.5 size-5 shrink-0 text-primary"
+              />
+              <div className="grid min-w-0 justify-items-start gap-1">
+                <span className="text-sm font-medium">{ability.title}</span>
+                <span className="text-xs text-muted-foreground">
+                  {ability.text}
+                </span>
+                <button
+                  type="button"
+                  data-ability={part}
+                  className="rounded-full border border-border px-2.5 py-0.5 text-left text-xs outline-none hover:bg-accent focus-ring"
+                  onClick={() => onExample(ability.example)}
+                >
+                  {ability.example}
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
   )
 }
