@@ -16,6 +16,9 @@ is made is described in the [README](README.md#releasing).
   Viewers can ask about a board without changing it. It needs an API key of
   Anthropic (Claude), Google Gemini, OpenAI, Mistral or OpenRouter, which the owner
   stores in the board settings; the board then has its own daily limits.
+- The assistant works with Google Gemini: every request ended with "The assistant
+  could not finish the request", because Gemini does not take the description of two
+  tools as it was.
 - Anonymous areas: the new tool _Anonymous area_ (key `O`) draws a frame on the
   board. While someone's pointer is inside it, the others do not see it, nor who
   selected what lies in it. The area is moved, resized and renamed like a room of a
