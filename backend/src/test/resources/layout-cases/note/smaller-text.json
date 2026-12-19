@@ -1,0 +1,9 @@
+{
+  "name": "smaller-text",
+  "text": "Plan a week for bugs and small fixes before the release",
+  "w": 144,
+  "h": 144,
+  "expected": {
+    "h": 144.0
+  }
+}

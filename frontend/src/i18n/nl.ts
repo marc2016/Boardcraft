@@ -2272,4 +2272,9 @@ export const messages: Messages = {
       xl: 'Extra groot',
     },
   },
+  floatingPanel: {
+    move: 'Paneel verplaatsen',
+    resize: 'Paneelgrootte wijzigen',
+    reset: 'Terug naar de rand',
+  },
 }

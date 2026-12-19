@@ -339,6 +339,16 @@ elements tidied.
 - **WHEN** a person asks the assistant to sort the ideas on the board by topic
 - **THEN** the assistant reads the notes, calls tidy_up with named clusters, and the panel shows "Tidied up N elements"
 
+### Requirement: Short sticky notes
+
+The assistant SHALL be told to write one short point on a sticky note, about 3 to 12
+words, and to put longer content into several notes, a shape or a free text.
+
+#### Scenario: Ideas on notes
+
+- **WHEN** a person asks the assistant for ideas on sticky notes
+- **THEN** the model is instructed to write each idea as a short point on its own note
+
 ### Requirement: Asking back with options
 
 The assistant SHALL be able to ask the person one question with two to six options to

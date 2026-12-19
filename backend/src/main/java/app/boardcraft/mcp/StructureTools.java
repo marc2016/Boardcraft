@@ -28,6 +28,7 @@ import app.boardcraft.whiteboard.IconNames;
 import app.boardcraft.whiteboard.MindMapLayout;
 import app.boardcraft.whiteboard.MindMapLayout.Node;
 import app.boardcraft.whiteboard.MindMapLayout.Topic;
+import app.boardcraft.whiteboard.NoteFit;
 import app.boardcraft.whiteboard.Refused;
 import app.boardcraft.whiteboard.TableCells;
 
@@ -340,6 +341,8 @@ class StructureTools {
                 note.put("h", BoardTools.number(spec.get("h"), note.get("w").asDouble()));
                 note.put("color", BoardTools.text(spec.get("color"), 20, "yellow"));
                 note.put("text", BoardTools.text(spec.isObject() ? spec.get("text") : spec, 10_000, ""));
+                note.put("h", NoteFit.height(note.get("text").asString(), note.get("w").asDouble(),
+                        note.get("h").asDouble()));
                 ObjectNode place = cellOf(table, tableId, cell);
                 place.put("order", orders.merge(place.path("column").asString() + place.path("row").asString(""), 1.0,
                         Double::sum));
