@@ -13,6 +13,8 @@ public class AssistantFailure extends RuntimeException {
         PROVIDER_BUSY("provider_busy"),
         /** The request does not fit the model. */
         TOO_LONG("too_long"),
+        /** The model does not read pictures. */
+        NO_IMAGES("no_images"),
         /** The model declined to answer. */
         DECLINED("declined"),
         /** Too many rounds or too much time. */

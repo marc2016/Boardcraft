@@ -243,6 +243,10 @@ export const messages: Messages = {
         'Prośba trwała zbyt długo i została zatrzymana. To, co zrobiono do tej pory, zostaje.',
       failed: 'Asystent nie mógł dokończyć prośby. Spróbuj ponownie.',
       no_key: 'Dla asystenta tej tablicy nie zapisano klucza API.',
+      no_images:
+        'Ten model nie potrafi czytać obrazów. Zapytaj bez nich albo wybierz inny model.',
+      bad_image:
+        'Nie udało się odczytać obrazu. Załącz obrazy PNG, JPEG, WebP lub GIF do 5 MB.',
       assistant_busy: 'Twoja prośba na tej tablicy jeszcze trwa.',
       invalid_confirmation:
         'To potwierdzenie nie jest już ważne. Poproś jeszcze raz.',
@@ -1956,11 +1960,126 @@ export const messages: Messages = {
     setUpAction: 'Otwórz ustawienia tablicy',
     gone: 'Asystent nie jest już dostępny na tej tablicy.',
     privacy: (provider) =>
-      `Twoje prośby i zawartość tej tablicy są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
+      `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
     privacyOwn: (address) =>
-      `Twoje prośby i zawartość tej tablicy są wysyłane do serwera AI pod adresem ${address}.`,
+      `Twoje prośby, załączone obrazy i zawartość tej tablicy wraz z czatem, komentarzami i imionami osób na niej są wysyłane do serwera AI pod adresem ${address}.`,
+    privacyKept:
+      'Twoja rozmowa jest przechowywana dla ciebie przez 30 dni. Tylko ty ją widzisz; możesz ją usunąć w każdej chwili.',
+    clearQuestion: 'Usunąć tę rozmowę na dobre?',
+    clearYes: 'Usuń',
+    confirmExpired:
+      'To pytanie wygasło. Poproś ponownie, jeśli nadal chcesz usunąć.',
     privacyOk: 'Rozumiem',
+    attach: 'Załącz obrazy',
+    removePicture: (number) => `Usuń obraz ${number}`,
+    pictureAlt: (number) => `Obraz ${number}`,
+    tooManyPictures: 'Najwyżej cztery obrazy na prośbę.',
+    pictureUnreadable: 'Nie można odczytać tego obrazu. Spróbuj PNG lub JPEG.',
+    pictures: (count) =>
+      plural('pl', count, {
+        one: '# obraz',
+        few: '# obrazy',
+        many: '# obrazów',
+        other: '# obrazu',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Uruchomiono minutnik' : `Uruchomiono minutnik: ${time}`,
+      timerPaused: 'Wstrzymano minutnik',
+      timerResumed: 'Wznowiono minutnik',
+      timerLonger: 'Minutnik: minuta więcej',
+      timerStopped: 'Zatrzymano minutnik',
+      timerReset: 'Wyzerowano minutnik',
+      breakoutAssigned: 'Przypisano osobę do pokoju',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Rozpoczęto pracę w pokojach'
+          : `Rozpoczęto pracę w pokojach: ${minutes} min`,
+      breakoutEnded: 'Zakończono pracę w pokojach, wszyscy wrócili',
+      inboxOpened: 'Otwarto skrzynkę',
+      inboxClosed: 'Zamknięto skrzynkę',
+      chatSent: 'Wysłano wiadomość na czacie',
+      commented: 'Dodano komentarz',
+      breakoutShuffled: (count) =>
+        plural('pl', count, {
+          one: 'Rozdzielono # osobę do pokojów',
+          few: 'Rozdzielono # osoby do pokojów',
+          many: 'Rozdzielono # osób do pokojów',
+          other: 'Rozdzielono # osoby do pokojów',
+        }),
+      dotsPlaced: (count) =>
+        plural('pl', count, {
+          one: 'Postawiono # kropkę',
+          few: 'Postawiono # kropki',
+          many: 'Postawiono # kropek',
+          other: 'Postawiono # kropki',
+        }),
+      peopleBrought: (count) =>
+        plural('pl', count, {
+          one: 'Sprowadzono do ciebie # osobę',
+          few: 'Sprowadzono do ciebie # osoby',
+          many: 'Sprowadzono do ciebie # osób',
+          other: 'Sprowadzono do ciebie # osoby',
+        }),
+      broughtToFront: (count) =>
+        plural('pl', count, {
+          one: 'Przeniesiono # element na wierzch',
+          few: 'Przeniesiono # elementy na wierzch',
+          many: 'Przeniesiono # elementów na wierzch',
+          other: 'Przeniesiono # elementu na wierzch',
+        }),
+      sentToBack: (count) =>
+        plural('pl', count, {
+          one: 'Przeniesiono # element na spód',
+          few: 'Przeniesiono # elementy na spód',
+          many: 'Przeniesiono # elementów na spód',
+          other: 'Przeniesiono # elementu na spód',
+        }),
+      copied: (count) =>
+        plural('pl', count, {
+          one: 'Skopiowano # element',
+          few: 'Skopiowano # elementy',
+          many: 'Skopiowano # elementów',
+          other: 'Skopiowano # elementu',
+        }),
+      mindMap: (count) =>
+        plural('pl', count, {
+          one: 'Utworzono mapę myśli z # tematem',
+          few: 'Utworzono mapę myśli z # tematami',
+          many: 'Utworzono mapę myśli z # tematami',
+          other: 'Utworzono mapę myśli z # tematu',
+        }),
+      topics: (count) =>
+        plural('pl', count, {
+          one: 'Dodano # temat',
+          few: 'Dodano # tematy',
+          many: 'Dodano # tematów',
+          other: 'Dodano # tematu',
+        }),
+      sorted: (count) =>
+        plural('pl', count, {
+          one: 'Posortowano # karteczkę do tabeli',
+          few: 'Posortowano # karteczki do tabeli',
+          many: 'Posortowano # karteczek do tabeli',
+          other: 'Posortowano # karteczki do tabeli',
+        }),
+      table: 'Utworzono tabelę',
+      tableChanged: 'Zmieniono tabelę',
+      todo: 'Zmieniono listę zadań',
+      locked: (count) =>
+        plural('pl', count, {
+          one: 'Zablokowano # element',
+          few: 'Zablokowano # elementy',
+          many: 'Zablokowano # elementów',
+          other: 'Zablokowano # elementu',
+        }),
+      unlocked: (count) =>
+        plural('pl', count, {
+          one: 'Odblokowano # element',
+          few: 'Odblokowano # elementy',
+          many: 'Odblokowano # elementów',
+          other: 'Odblokowano # elementu',
+        }),
       read: 'Przejrzano tablicę',
       search: 'Przeszukano tablicę',
       created: (count) =>
@@ -2088,6 +2207,14 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Tablice bez własnego klucza korzystają z klucza poniżej. Po wyłączeniu asystenta mają tylko tablice z własnym kluczem.',
       serverKey: 'Klucz serwera',
+      keepConversations: 'Przechowuj rozmowy z asystentem',
+      keepConversationsHint:
+        'Przechowywane w postaci zaszyfrowanej przez 30 dni, widoczne tylko dla danej osoby. Po wyłączeniu rozmowa kończy się wraz z kartą przeglądarki.',
+      keepConversationsOff: 'Wyłączenie usuwa wszystkie przechowywane rozmowy.',
+      keepConversationsOffYes: 'Wyłącz i usuń',
+      readsImages: 'Model czyta obrazy',
+      readsImagesHint:
+        'Dla własnego serwera: można załączać obrazy, a asystent ogląda obrazy na tablicy. Włącz tylko wtedy, gdy model potrafi widzieć.',
       dailyLimit: 'Prośby na osobę dziennie',
       dailyLimitHint:
         'Z kluczem serwera, liczone łącznie na wszystkich tablicach.',

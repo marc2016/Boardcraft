@@ -254,6 +254,10 @@ export const messages: Messages = {
         'El asistente no ha podido terminar la petición. Inténtalo de nuevo.',
       no_key:
         'No hay ninguna clave de API guardada para el asistente de este tablero.',
+      no_images:
+        'Este modelo no puede leer imágenes. Pregunta sin ellas o elige otro modelo.',
+      bad_image:
+        'No se pudo leer una imagen. Adjunta imágenes PNG, JPEG, WebP o GIF de hasta 5 MB.',
       assistant_busy:
         'Todavía hay una petición tuya en marcha en este tablero.',
       invalid_confirmation:
@@ -1888,11 +1892,104 @@ export const messages: Messages = {
     setUpAction: 'Abrir los ajustes del tablero',
     gone: 'El asistente ya no está disponible en este tablero.',
     privacy: (provider) =>
-      `Tus peticiones y el contenido de este tablero se envían a ${provider}, que las responde.`,
+      `Tus peticiones, las imágenes que adjuntas y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían a ${provider}, que las responde.`,
     privacyOwn: (address) =>
-      `Tus peticiones y el contenido de este tablero se envían al servidor de IA en ${address}.`,
+      `Tus peticiones, las imágenes que adjuntas y el contenido de este tablero, con su chat, sus comentarios y los nombres de las personas que están en él, se envían al servidor de IA en ${address}.`,
+    privacyKept:
+      'Tu conversación se guarda para ti durante 30 días. Solo tú puedes verla; puedes borrarla en cualquier momento.',
+    clearQuestion: '¿Eliminar esta conversación definitivamente?',
+    clearYes: 'Eliminar',
+    confirmExpired:
+      'Esta pregunta ha caducado. Vuelve a pedirlo si aún quieres eliminar.',
     privacyOk: 'Entendido',
+    attach: 'Adjuntar imágenes',
+    removePicture: (number) => `Quitar la imagen ${number}`,
+    pictureAlt: (number) => `Imagen ${number}`,
+    tooManyPictures: 'Como máximo cuatro imágenes por petición.',
+    pictureUnreadable: 'No se puede leer esta imagen. Prueba con PNG o JPEG.',
+    pictures: (count) =>
+      plural('es', count, {
+        one: '# imagen',
+        other: '# imágenes',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === ''
+          ? 'Temporizador iniciado'
+          : `Temporizador iniciado: ${time}`,
+      timerPaused: 'Temporizador en pausa',
+      timerResumed: 'Temporizador reanudado',
+      timerLonger: 'Temporizador: un minuto más',
+      timerStopped: 'Temporizador detenido',
+      timerReset: 'Temporizador restablecido',
+      breakoutAssigned: 'Persona asignada a una sala',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Salas de grupo iniciadas'
+          : `Salas de grupo iniciadas: ${minutes} min`,
+      breakoutEnded: 'Salas de grupo terminadas, todos de vuelta',
+      inboxOpened: 'Buzón abierto',
+      inboxClosed: 'Buzón cerrado',
+      chatSent: 'Mensaje de chat enviado',
+      commented: 'Comentario añadido',
+      breakoutShuffled: (count) =>
+        plural('es', count, {
+          one: '# persona repartida en las salas',
+          other: '# personas repartidas en las salas',
+        }),
+      dotsPlaced: (count) =>
+        plural('es', count, {
+          one: '# punto colocado',
+          other: '# puntos colocados',
+        }),
+      peopleBrought: (count) =>
+        plural('es', count, {
+          one: '# persona traída hasta ti',
+          other: '# personas traídas hasta ti',
+        }),
+      broughtToFront: (count) =>
+        plural('es', count, {
+          one: '# elemento traído al frente',
+          other: '# elementos traídos al frente',
+        }),
+      sentToBack: (count) =>
+        plural('es', count, {
+          one: '# elemento enviado al fondo',
+          other: '# elementos enviados al fondo',
+        }),
+      copied: (count) =>
+        plural('es', count, {
+          one: '# elemento copiado',
+          other: '# elementos copiados',
+        }),
+      mindMap: (count) =>
+        plural('es', count, {
+          one: 'Mapa mental creado con # tema',
+          other: 'Mapa mental creado con # temas',
+        }),
+      topics: (count) =>
+        plural('es', count, {
+          one: '# tema añadido',
+          other: '# temas añadidos',
+        }),
+      sorted: (count) =>
+        plural('es', count, {
+          one: '# nota adhesiva ordenada en la tabla',
+          other: '# notas adhesivas ordenadas en la tabla',
+        }),
+      table: 'Tabla creada',
+      tableChanged: 'Tabla modificada',
+      todo: 'Lista de tareas modificada',
+      locked: (count) =>
+        plural('es', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('es', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Tablero consultado',
       search: 'Búsqueda en el tablero',
       created: (count) =>
@@ -2005,6 +2102,15 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Los tableros sin clave propia usan la clave de abajo. Desactivado, solo los tableros con clave propia tienen el asistente.',
       serverKey: 'Clave del servidor',
+      keepConversations: 'Guardar las conversaciones con el asistente',
+      keepConversationsHint:
+        'Se guardan cifradas durante 30 días y solo las ve la propia persona. Desactivado, una conversación termina con la pestaña del navegador.',
+      keepConversationsOff:
+        'Al desactivarlo se eliminan todas las conversaciones guardadas.',
+      keepConversationsOffYes: 'Desactivar y eliminar',
+      readsImages: 'El modelo lee imágenes',
+      readsImagesHint:
+        'Para un servidor propio: se pueden adjuntar imágenes y el asistente mira las imágenes de un tablero. Actívalo solo si el modelo puede ver.',
       dailyLimit: 'Peticiones por persona y día',
       dailyLimitHint:
         'Con la clave del servidor, contadas entre todos los tableros.',

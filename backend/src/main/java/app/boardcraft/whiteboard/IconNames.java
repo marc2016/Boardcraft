@@ -13,7 +13,7 @@ import java.util.stream.Collectors;
  * the icon set it ships; it only ever grows, so that an icon placed once stays
  * valid when the set is updated.
  */
-final class IconNames {
+public final class IconNames {
 
     /** No name in the set is longer. */
     static final int MAX_LENGTH = 64;
@@ -25,8 +25,20 @@ final class IconNames {
     private IconNames() {
     }
 
-    static boolean contains(String name) {
+    public static boolean contains(String name) {
         return NAMES.contains(name);
+    }
+
+    /**
+     * The names that contain every one of the words, shorter names first, at
+     * most {@code limit}: how an assistant finds an icon for a word.
+     */
+    public static java.util.List<String> search(java.util.List<String> words, int limit) {
+        return NAMES.stream()
+            .filter((name) -> words.stream().allMatch(name::contains))
+            .sorted(java.util.Comparator.comparingInt(String::length).thenComparing(java.util.Comparator.naturalOrder()))
+            .limit(limit)
+            .toList();
     }
 
     static int count() {

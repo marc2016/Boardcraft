@@ -70,6 +70,30 @@ export function relayoutMap(store: BoardStore, id: string) {
   }
 }
 
+/**
+ * Measures the given topics and lays out their maps again. The server builds
+ * mind maps for the assistant without being able to measure text; the tab that
+ * asked corrects its estimate here. Inside a step.
+ */
+export function settleMaps(store: BoardStore, ids: readonly string[]) {
+  const centres = new Set<string>()
+  for (const id of ids) {
+    const topic = store.get(id)
+    if (topic?.type !== 'topic') {
+      continue
+    }
+    const sized = sizedTopic(topic)
+    if (sized !== topic) {
+      store.set(sized, { layout: true })
+    }
+    const centre = store.forest().get(id)?.centre
+    if (centre !== undefined) {
+      centres.add(centre)
+    }
+  }
+  centres.forEach((centre) => relayoutMap(store, centre))
+}
+
 /** A new centre with its middle at a point. */
 export function newCentre(at: Point, z: number): TopicElement {
   const topic = sizedTopic({
