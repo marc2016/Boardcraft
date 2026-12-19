@@ -239,6 +239,10 @@ export const en = {
         'The request took too long and was stopped. What was done until then stays.',
       failed: 'The assistant could not finish the request. Try again.',
       no_key: 'No API key is stored for the assistant of this board.',
+      no_images:
+        'This model cannot read pictures. Ask without them or choose another model.',
+      bad_image:
+        'A picture could not be read. Attach PNG, JPEG, WebP or GIF pictures of up to 5 MB.',
       assistant_busy: 'A request of yours is still running on this board.',
       invalid_confirmation:
         'This confirmation is not valid any more. Ask again.',
@@ -1861,11 +1865,102 @@ export const en = {
     setUpAction: 'Open board settings',
     gone: 'The assistant is not available on this board any more.',
     privacy: (provider: string) =>
-      `Your requests and the content of this board are sent to ${provider}, which answers them.`,
+      `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to ${provider}, which answers them.`,
     privacyOwn: (address: string) =>
-      `Your requests and the content of this board are sent to the AI server at ${address}.`,
+      `Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to the AI server at ${address}.`,
+    privacyKept:
+      'Your conversation is kept for you for 30 days. Only you can see it; you can clear it at any time.',
+    clearQuestion: 'Delete this conversation for good?',
+    clearYes: 'Delete',
+    confirmExpired:
+      'This question has expired. Ask again if you still want to delete.',
+    showOnBoard: 'Show on the board',
+    buttonBack: 'Back to the assistant’s answer',
     privacyOk: 'Understood',
+    attach: 'Attach pictures',
+    removePicture: (number: number) => `Remove picture ${number}`,
+    pictureAlt: (number: number) => `Picture ${number}`,
+    tooManyPictures: 'At most four pictures per request.',
+    pictureUnreadable: 'This picture cannot be read. Try a PNG or JPEG.',
+    pictures: (count: number): string =>
+      plural('en', count, {
+        one: '# picture',
+        other: '# pictures',
+      }),
     steps: {
+      timerStarted: (time: string): string =>
+        time === '' ? 'Timer started' : `Timer started: ${time}`,
+      timerPaused: 'Timer paused',
+      timerResumed: 'Timer resumed',
+      timerLonger: 'Timer: one more minute',
+      timerStopped: 'Timer stopped',
+      timerReset: 'Timer reset',
+      breakoutAssigned: 'Person assigned to a room',
+      breakoutStarted: (minutes: number): string =>
+        minutes === 0 ? 'Breakout started' : `Breakout started: ${minutes} min`,
+      breakoutEnded: 'Breakout ended, everyone brought back',
+      inboxOpened: 'Inbox opened',
+      inboxClosed: 'Inbox closed',
+      chatSent: 'Chat message sent',
+      commented: 'Comment added',
+      breakoutShuffled: (count: number): string =>
+        plural('en', count, {
+          one: 'Shuffled # person into the rooms',
+          other: 'Shuffled # people into the rooms',
+        }),
+      dotsPlaced: (count: number): string =>
+        plural('en', count, {
+          one: 'Placed # dot',
+          other: 'Placed # dots',
+        }),
+      peopleBrought: (count: number): string =>
+        plural('en', count, {
+          one: 'Brought # person to you',
+          other: 'Brought # people to you',
+        }),
+      broughtToFront: (count: number): string =>
+        plural('en', count, {
+          one: 'Brought # element to the front',
+          other: 'Brought # elements to the front',
+        }),
+      sentToBack: (count: number): string =>
+        plural('en', count, {
+          one: 'Sent # element to the back',
+          other: 'Sent # elements to the back',
+        }),
+      copied: (count: number): string =>
+        plural('en', count, {
+          one: 'Copied # element',
+          other: 'Copied # elements',
+        }),
+      mindMap: (count: number): string =>
+        plural('en', count, {
+          one: 'Built a mind map with # topic',
+          other: 'Built a mind map with # topics',
+        }),
+      topics: (count: number): string =>
+        plural('en', count, {
+          one: 'Added # topic',
+          other: 'Added # topics',
+        }),
+      sorted: (count: number): string =>
+        plural('en', count, {
+          one: 'Sorted # sticky note into the table',
+          other: 'Sorted # sticky notes into the table',
+        }),
+      table: 'Created a table',
+      tableChanged: 'Changed the table',
+      todo: 'Changed the to-do list',
+      locked: (count: number): string =>
+        plural('en', count, {
+          one: 'Locked # element',
+          other: 'Locked # elements',
+        }),
+      unlocked: (count: number): string =>
+        plural('en', count, {
+          one: 'Unlocked # element',
+          other: 'Unlocked # elements',
+        }),
       read: 'Looked at the board',
       search: 'Searched the board',
       created: (count: number): string =>
@@ -1975,6 +2070,15 @@ export const en = {
       forAllBoardsHint:
         'Boards without a key of their own use the key below. Switched off, only boards with their own key have the assistant.',
       serverKey: 'Key of the server',
+      keepConversations: 'Keep assistant conversations',
+      keepConversationsHint:
+        'Kept encrypted for 30 days, visible only to the person. Switched off, a conversation ends with the browser tab.',
+      keepConversationsOff:
+        'Switching this off deletes every kept conversation.',
+      keepConversationsOffYes: 'Switch off and delete',
+      readsImages: 'The model reads images',
+      readsImagesHint:
+        'For a server of your own: people can attach pictures and the assistant looks at images on a board. Switch it on only if the model can see.',
       dailyLimit: 'Requests per person and day',
       dailyLimitHint: 'With the server’s key, counted over all boards.',
       month: (requests: string, input: string, output: string) =>

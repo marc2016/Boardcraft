@@ -251,6 +251,10 @@ export const messages: Messages = {
       failed: 'De assistent kon de vraag niet afmaken. Probeer het opnieuw.',
       no_key:
         'Er is geen API-sleutel opgeslagen voor de assistent van dit bord.',
+      no_images:
+        'Dit model kan geen afbeeldingen lezen. Vraag het zonder afbeeldingen of kies een ander model.',
+      bad_image:
+        'Een afbeelding kon niet worden gelezen. Voeg PNG-, JPEG-, WebP- of GIF-afbeeldingen tot 5 MB toe.',
       assistant_busy: 'Er loopt nog een vraag van jou op dit bord.',
       invalid_confirmation:
         'Deze bevestiging is niet meer geldig. Vraag het opnieuw.',
@@ -1879,11 +1883,105 @@ export const messages: Messages = {
     setUpAction: 'Bordinstellingen openen',
     gone: 'De assistent is op dit bord niet meer beschikbaar.',
     privacy: (provider) =>
-      `Je vragen en de inhoud van dit bord worden naar ${provider} gestuurd en daar beantwoord.`,
+      `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar ${provider} gestuurd en daar beantwoord.`,
     privacyOwn: (address) =>
-      `Je vragen en de inhoud van dit bord worden naar de AI-server op ${address} gestuurd.`,
+      `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar de AI-server op ${address} gestuurd.`,
+    privacyKept:
+      'Je gesprek wordt 30 dagen voor je bewaard. Alleen jij kunt het zien; je kunt het op elk moment wissen.',
+    clearQuestion: 'Dit gesprek definitief verwijderen?',
+    clearYes: 'Verwijderen',
+    confirmExpired:
+      'Deze vraag is verlopen. Vraag het opnieuw als je nog steeds wilt verwijderen.',
+    showOnBoard: 'Op het bord tonen',
+    buttonBack: 'Terug naar het antwoord van de assistent',
     privacyOk: 'Begrepen',
+    attach: 'Afbeeldingen toevoegen',
+    removePicture: (number) => `Afbeelding ${number} verwijderen`,
+    pictureAlt: (number) => `Afbeelding ${number}`,
+    tooManyPictures: 'Hoogstens vier afbeeldingen per vraag.',
+    pictureUnreadable:
+      'Deze afbeelding kan niet worden gelezen. Probeer PNG of JPEG.',
+    pictures: (count) =>
+      plural('nl', count, {
+        one: '# afbeelding',
+        other: '# afbeeldingen',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer gestart' : `Timer gestart: ${time}`,
+      timerPaused: 'Timer gepauzeerd',
+      timerResumed: 'Timer loopt weer',
+      timerLonger: 'Timer: een minuut erbij',
+      timerStopped: 'Timer gestopt',
+      timerReset: 'Timer teruggezet',
+      breakoutAssigned: 'Persoon aan een ruimte toegewezen',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Break-out gestart'
+          : `Break-out gestart: ${minutes} min`,
+      breakoutEnded: 'Break-out beëindigd, iedereen teruggehaald',
+      inboxOpened: 'Inbox geopend',
+      inboxClosed: 'Inbox gesloten',
+      chatSent: 'Chatbericht verzonden',
+      commented: 'Opmerking toegevoegd',
+      breakoutShuffled: (count) =>
+        plural('nl', count, {
+          one: '# persoon over de ruimtes verdeeld',
+          other: '# personen over de ruimtes verdeeld',
+        }),
+      dotsPlaced: (count) =>
+        plural('nl', count, {
+          one: '# stip geplaatst',
+          other: '# stippen geplaatst',
+        }),
+      peopleBrought: (count) =>
+        plural('nl', count, {
+          one: '# persoon naar je toe gehaald',
+          other: '# personen naar je toe gehaald',
+        }),
+      broughtToFront: (count) =>
+        plural('nl', count, {
+          one: '# element naar voren gehaald',
+          other: '# elementen naar voren gehaald',
+        }),
+      sentToBack: (count) =>
+        plural('nl', count, {
+          one: '# element naar achteren gestuurd',
+          other: '# elementen naar achteren gestuurd',
+        }),
+      copied: (count) =>
+        plural('nl', count, {
+          one: '# element gekopieerd',
+          other: '# elementen gekopieerd',
+        }),
+      mindMap: (count) =>
+        plural('nl', count, {
+          one: 'Mindmap met # onderwerp gebouwd',
+          other: 'Mindmap met # onderwerpen gebouwd',
+        }),
+      topics: (count) =>
+        plural('nl', count, {
+          one: '# onderwerp toegevoegd',
+          other: '# onderwerpen toegevoegd',
+        }),
+      sorted: (count) =>
+        plural('nl', count, {
+          one: '# plakbriefje in de tabel gesorteerd',
+          other: '# plakbriefjes in de tabel gesorteerd',
+        }),
+      table: 'Tabel gemaakt',
+      tableChanged: 'Tabel gewijzigd',
+      todo: 'Takenlijst gewijzigd',
+      locked: (count) =>
+        plural('nl', count, {
+          one: '# element vergrendeld',
+          other: '# elementen vergrendeld',
+        }),
+      unlocked: (count) =>
+        plural('nl', count, {
+          one: '# element ontgrendeld',
+          other: '# elementen ontgrendeld',
+        }),
       read: 'Bord bekeken',
       search: 'Bord doorzocht',
       created: (count) =>
@@ -1995,6 +2093,15 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Borden zonder eigen sleutel gebruiken de sleutel hieronder. Uitgeschakeld hebben alleen borden met een eigen sleutel de assistent.',
       serverKey: 'Sleutel van de server',
+      keepConversations: 'Gesprekken met de assistent bewaren',
+      keepConversationsHint:
+        'Versleuteld bewaard voor 30 dagen, alleen zichtbaar voor de persoon zelf. Uitgeschakeld eindigt een gesprek met het browsertabblad.',
+      keepConversationsOff:
+        'Bij uitschakelen worden alle bewaarde gesprekken verwijderd.',
+      keepConversationsOffYes: 'Uitschakelen en verwijderen',
+      readsImages: 'Het model leest afbeeldingen',
+      readsImagesHint:
+        'Voor een eigen server: mensen kunnen afbeeldingen toevoegen en de assistent bekijkt afbeeldingen op een bord. Zet dit alleen aan als het model kan zien.',
       dailyLimit: 'Vragen per persoon per dag',
       dailyLimitHint: 'Met de sleutel van de server, geteld over alle borden.',
       month: (requests, input, output) =>

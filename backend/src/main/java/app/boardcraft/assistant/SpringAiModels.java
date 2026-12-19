@@ -310,6 +310,12 @@ class SpringAiModels implements AssistantModels {
         if (status == 401 || status == 403) {
             return Code.KEY_REFUSED;
         }
+        // A model without sight refuses a request with pictures; the wording differs per provider.
+        if ((status == 400 || status == 404 || status == 422) && message.contains("image")
+                && (message.contains("support") || message.contains("vision") || message.contains("multimodal")
+                        || message.contains("modalit"))) {
+            return Code.NO_IMAGES;
+        }
         if (status == 404) {
             return Code.MODEL_REFUSED;
         }
