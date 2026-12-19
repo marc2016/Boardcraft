@@ -11,7 +11,7 @@
  */
 
 import { currentMessages } from '@/i18n'
-import type { Role } from '@/lib/api'
+import type { AssistantAvailability, Role } from '@/lib/api'
 
 import type { Countdown } from '@/timer/countdown'
 import { endSound, readTimerSound, storeTimerSound } from '@/timer/endSound'
@@ -305,6 +305,12 @@ export class BoardStore {
   commentsOf: string | null = null
   /** Whether the chat panel is open. */
   chatOpen = false
+  /** Whether the panel of the AI assistant is open. */
+  assistantOpen = false
+  /** What the server says about the assistant on this board; null until it is known, and for guests. */
+  assistant: AssistantAvailability | null = null
+  /** Per request to the assistant that is being followed: how each element it changed was before. */
+  private assistantSteps = new Map<string, Map<string, BoardElement | null>>()
   /** The messages of the chat that are loaded, oldest first. */
   chatMessages: readonly ChatMessage[] = []
   /** Whether the newest messages were loaded since connecting. */
@@ -502,8 +508,12 @@ export class BoardStore {
     this.elementsListeners.forEach((listener) => listener(changes, cause))
   }
 
-  /** Runs what arrived from the server in one message, so that it is reported as one change. */
-  receive(apply: () => void) {
+  /**
+   * Runs what arrived from the server in one message, so that it is reported as
+   * one change. `request` names the request to the assistant that made it, if
+   * one did: what a followed request changes becomes one step of the history.
+   */
+  receive(apply: () => void, request?: string) {
     if (this.received !== null) {
       apply()
       return
@@ -514,8 +524,52 @@ export class BoardStore {
     } finally {
       const changes = this.received
       this.received = null
+      const step =
+        request === undefined ? undefined : this.assistantSteps.get(request)
+      if (step !== undefined) {
+        for (const change of changes) {
+          if (!step.has(change.id)) {
+            step.set(change.id, change.before)
+          }
+        }
+      }
       this.report(changes, 'remote')
     }
+  }
+
+  /** Follows a request of this person to the assistant: its changes are collected for one step. */
+  followAssistant(request: string) {
+    this.assistantSteps.set(request, new Map())
+  }
+
+  /**
+   * Ends following a request to the assistant. Everything it changed becomes one
+   * entry of the history, so that one undo takes the whole request back.
+   * Returns the elements it changed that are there.
+   */
+  closeAssistant(request: string): string[] {
+    const step = this.assistantSteps.get(request)
+    this.assistantSteps.delete(request)
+    if (step === undefined) {
+      return []
+    }
+    const changes: Change[] = []
+    for (const [id, before] of step) {
+      const after = this.elements.get(id) ?? null
+      if (before !== after) {
+        changes.push({ id, before, after })
+      }
+    }
+    if (changes.length === 0) {
+      return []
+    }
+    this.undoStack.push(changes)
+    if (this.undoStack.length > HISTORY_LIMIT) {
+      this.undoStack.shift()
+    }
+    this.redoStack = []
+    this.notify()
+    return changes.flatMap((change) => (change.after === null ? [] : change.id))
   }
 
   get = (id: string): BoardElement | undefined => this.elements.get(id)
@@ -2489,6 +2543,29 @@ export class BoardStore {
     // One panel at a time at the right edge.
     if (id !== null) {
       this.chatOpen = false
+      this.assistantOpen = false
+    }
+    this.notify()
+  }
+
+  /** Takes what the server says about the assistant on this board. */
+  setAssistant(assistant: AssistantAvailability | null) {
+    this.assistant = assistant
+    if (assistant === null || !(assistant.available || assistant.setUp)) {
+      this.assistantOpen = false
+    }
+    this.notify()
+  }
+
+  /** Opens the panel of the assistant, closing the chat and the comments, or closes it. */
+  showAssistant(open: boolean) {
+    if (this.assistantOpen === open) {
+      return
+    }
+    this.assistantOpen = open
+    if (open) {
+      this.commentsOf = null
+      this.chatOpen = false
     }
     this.notify()
   }
@@ -2501,6 +2578,7 @@ export class BoardStore {
     this.chatOpen = open
     if (open) {
       this.commentsOf = null
+      this.assistantOpen = false
       this.chatUnread = 0
     }
     this.notify()

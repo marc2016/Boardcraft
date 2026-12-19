@@ -299,6 +299,70 @@ test.describe('accounts in the administration', () => {
     expect(changes).toContain('PUT settings {"noteSize":120}')
   })
 
+  test('stores a key for the AI assistant of the whole server', async ({
+    page,
+  }) => {
+    const { changes } = await mockAdministration(page)
+    await page.goto('/admin/features')
+    const section = page.getByRole('region', {
+      name: 'AI assistant on boards',
+    })
+
+    // A key the provider refuses is not stored.
+    await section.getByLabel('Provider').selectOption('gemini')
+    await section.getByLabel('API key').fill('wrong')
+    await section.getByRole('button', { name: 'Check key' }).click()
+    await expect(
+      section.getByText(
+        'The provider refuses the API key. Check the key in the settings.',
+      ),
+    ).toBeVisible()
+    await expect(section.getByLabel('Model')).toHaveCount(0)
+
+    // A server of one's own needs its address; the model comes from what the key may use.
+    await section.getByLabel('Provider').selectOption('custom')
+    await expect(section.getByLabel('Address of the server')).toBeVisible()
+    await section.getByLabel('Provider').selectOption('anthropic')
+    await section.getByLabel('API key').fill('sk-ant-secret-key-7Qx2')
+    await section.getByRole('button', { name: 'Check key' }).click()
+    await expect(section.getByLabel('Model')).toHaveValue('claude-opus-5-5')
+    await section.getByLabel('Model').selectOption('claude-sonnet-5-5')
+    await section.getByRole('button', { name: 'Store key' }).click()
+
+    // Only the end of the key is shown again.
+    await expect(
+      section.getByText(
+        'A key for Anthropic (Claude) is stored. It ends in 7Qx2.',
+      ),
+    ).toBeVisible()
+    await expect(section.getByText('sk-ant-secret')).toHaveCount(0)
+    await expect(section.getByLabel('API key')).toHaveCount(0)
+    await expect(
+      section.getByText(
+        'This month with the server’s key: 1,234 requests, 5,600,000 tokens read, 78,000 tokens written.',
+      ),
+    ).toBeVisible()
+
+    const limit = section.getByRole('spinbutton', {
+      name: 'Requests per person and day',
+    })
+    await expect(limit).toHaveValue('50')
+    await limit.fill('20')
+    await section.getByRole('button', { name: 'Save' }).click()
+    await section
+      .getByRole('switch', { name: 'Boards may store their own key' })
+      .click()
+    await section.getByRole('button', { name: 'Remove key' }).click()
+    await expect(section.getByLabel('API key')).toBeVisible()
+
+    expect(changes).toEqual([
+      'PUT assistant key anthropic claude-sonnet-5-5',
+      'PUT assistant {"dailyLimit":20}',
+      'PUT assistant {"boardKeys":false}',
+      'DELETE assistant key',
+    ])
+  })
+
   test('disables an account and enables it again', async ({ page }) => {
     const { changes } = await mockAdministration(page)
     await page.goto('/admin/accounts')

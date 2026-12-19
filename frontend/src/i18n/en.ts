@@ -213,6 +213,37 @@ export const en = {
       invalid_guest_name: 'Give a name of 1 to 40 characters.',
       guest_links_off: 'Guest links are switched off on this instance.',
       guest_not_joined: 'Join the board with a name first.',
+      no_encryption_key:
+        'This server cannot store API keys yet. Its administrator has to set BOARDCRAFT_ENCRYPTION_KEY first.',
+      invalid_provider: 'Choose a provider.',
+      invalid_key: 'Enter the API key.',
+      invalid_address:
+        'Enter the address of the server’s OpenAI API, such as http://ollama:11434/v1.',
+      invalid_model: 'Choose a model.',
+      invalid_limit: 'A limit is a number from 0 to 100,000.',
+      board_keys_off: 'Boards cannot store keys of their own on this server.',
+      key_refused:
+        'The provider refuses the API key. Check the key in the settings.',
+      model_refused:
+        'The provider does not offer the chosen model for this key. Choose another model in the settings.',
+      provider_busy:
+        'The AI provider is busy or cannot be reached. Try again in a moment.',
+      limit_reached:
+        'You have used up your requests to the assistant for today.',
+      board_limit_reached:
+        'This board has used up its requests to the assistant for today.',
+      too_long:
+        'The board and the conversation are too long for the model. Start a new conversation or select fewer elements.',
+      declined: 'The model declined this request.',
+      timeout:
+        'The request took too long and was stopped. What was done until then stays.',
+      failed: 'The assistant could not finish the request. Try again.',
+      no_key: 'No API key is stored for the assistant of this board.',
+      assistant_busy: 'A request of yours is still running on this board.',
+      invalid_confirmation:
+        'This confirmation is not valid any more. Ask again.',
+      delete_refused: 'The elements could not be deleted.',
+      invalid_text: 'A request has 1 to 4000 characters.',
     },
   },
   roles: {
@@ -1805,6 +1836,150 @@ export const en = {
     hint: 'You follow their view until you move.',
     back: 'Go back',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'AI assistant',
+    close: 'Close assistant',
+    title: 'AI assistant',
+    clear: 'New conversation',
+    name: 'Assistant',
+    you: 'You',
+    log: 'Conversation with the assistant',
+    write: 'Describe what you want',
+    placeholder: 'Describe what you want on the board…',
+    send: 'Send',
+    stop: 'Stop',
+    working: 'Working…',
+    stopped: 'Stopped.',
+    intro:
+      'Describe what you want on the board, for example “Make a retro with three columns” or “Sort the selected notes by topic”.',
+    introReadOnly:
+      'Ask about this board, for example “Summarise the notes”. You can only read here, so the assistant changes nothing.',
+    undoHint: 'Undo takes back a whole request.',
+    setUp:
+      'The assistant needs an API key. Store one for this board in its settings.',
+    setUpAction: 'Open board settings',
+    gone: 'The assistant is not available on this board any more.',
+    privacy: (provider: string) =>
+      `Your requests and the content of this board are sent to ${provider}, which answers them.`,
+    privacyOwn: (address: string) =>
+      `Your requests and the content of this board are sent to the AI server at ${address}.`,
+    privacyOk: 'Understood',
+    steps: {
+      read: 'Looked at the board',
+      search: 'Searched the board',
+      created: (count: number): string =>
+        plural('en', count, {
+          one: 'Created # element',
+          other: 'Created # elements',
+        }),
+      changed: (count: number): string =>
+        plural('en', count, {
+          one: 'Changed # element',
+          other: 'Changed # elements',
+        }),
+      deleted: (count: number): string =>
+        plural('en', count, {
+          one: 'Deleted # element',
+          other: 'Deleted # elements',
+        }),
+      grouped: (count: number): string =>
+        plural('en', count, {
+          one: 'Grouped # element',
+          other: 'Grouped # elements',
+        }),
+      ungrouped: 'Ungrouped elements',
+      arranged: (count: number): string =>
+        plural('en', count, {
+          one: 'Arranged # element',
+          other: 'Arranged # elements',
+        }),
+      other: 'Worked on the board',
+      failed: 'A step did not work',
+    },
+    confirm: (count: number): string =>
+      plural('en', count, {
+        one: 'The assistant wants to delete # element. Delete it?',
+        other: 'The assistant wants to delete # elements. Delete them?',
+      }),
+    confirmDelete: 'Delete',
+    confirmKeep: 'Keep',
+    deleted: (count: number): string =>
+      plural('en', count, {
+        one: '# element was deleted.',
+        other: '# elements were deleted.',
+      }),
+    kept: 'Nothing was deleted.',
+    key: {
+      provider: 'Provider',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Own server (OpenAI-compatible)',
+      },
+      address: 'Address of the server',
+      addressHint:
+        'Where the server offers the OpenAI API, for example Ollama. Board content then stays on your own systems.',
+      key: 'API key',
+      keyHint:
+        'Stored encrypted and never shown again. Requests are billed to this key.',
+      keyOptional: 'Only if your server asks for one.',
+      model: 'Model',
+      noModels: 'The server names no models. Type the name of the model.',
+      check: 'Check key',
+      store: 'Store key',
+      replace: 'Replace key',
+      remove: 'Remove key',
+      stored: (provider: string, lastFour: string): string =>
+        lastFour === ''
+          ? `A key for ${provider} is stored.`
+          : `A key for ${provider} is stored. It ends in ${lastFour}.`,
+      noEncryption:
+        'This server cannot store API keys yet. Its administrator has to set BOARDCRAFT_ENCRYPTION_KEY first.',
+    },
+    settings: {
+      title: 'AI assistant',
+      explained:
+        'People on this board describe what they want, and the assistant reads and changes the board for them. It never gets more rights than the person asking.',
+      enabled: 'Assistant on this board',
+      on: 'The assistant is switched on for this board.',
+      off: 'The assistant is switched off for this board.',
+      usesServerKey:
+        'This board uses the API key of the server. With a key of your own the board gets its own limits.',
+      noKey: 'No API key is stored yet, so the assistant cannot be used.',
+      ownKey: 'This board uses an API key of its own.',
+      boardKeysOff:
+        'The administrator of this server does not let boards store keys of their own.',
+      personLimit: 'Requests per person and day',
+      boardLimit: 'Requests on this board per day',
+      limitHint: 'Both limits guard the costs of your key. 0 lets nobody ask.',
+      usedToday: (count: number): string =>
+        plural('en', count, {
+          one: '# request on this board today.',
+          other: '# requests on this board today.',
+        }),
+    },
+    admin: {
+      title: 'AI assistant on boards',
+      description:
+        'A panel on every board in which people describe what they want. It needs an API key of an AI provider: one for the whole server, or one per board.',
+      enabled: 'Offer the assistant',
+      enabledHint: 'Switched off, no board shows the assistant.',
+      boardKeys: 'Boards may store their own key',
+      boardKeysHint:
+        'Owners store a key in the board settings and pay for its requests themselves.',
+      forAllBoards: 'Use the server’s key on all boards',
+      forAllBoardsHint:
+        'Boards without a key of their own use the key below. Switched off, only boards with their own key have the assistant.',
+      serverKey: 'Key of the server',
+      dailyLimit: 'Requests per person and day',
+      dailyLimitHint: 'With the server’s key, counted over all boards.',
+      month: (requests: string, input: string, output: string) =>
+        `This month with the server’s key: ${requests} requests, ${input} tokens read, ${output} tokens written.`,
+    },
   },
   chat: {
     button: 'Chat',

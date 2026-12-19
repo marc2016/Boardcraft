@@ -8,6 +8,14 @@ is made is described in the [README](README.md#releasing).
 
 ### Boards
 
+- An AI assistant on every board: the sparkle button next to the chat opens a panel
+  in which you describe what you want, for example "make a retro with three
+  columns" or "sort the selected notes by topic". The assistant reads and changes
+  the board with your rights and shows its steps as they happen; one undo takes a
+  whole request back, and deleting more than 20 elements waits for your yes.
+  Viewers can ask about a board without changing it. It needs an API key of
+  Anthropic (Claude), Google Gemini, OpenAI, Mistral or OpenRouter, which the owner
+  stores in the board settings; the board then has its own daily limits.
 - Anonymous areas: the new tool _Anonymous area_ (key `O`) draws a frame on the
   board. While someone's pointer is inside it, the others do not see it, nor who
   selected what lies in it. The area is moved, resized and renamed like a room of a
@@ -15,6 +23,10 @@ is made is described in the [README](README.md#releasing).
 
 ### Administration
 
+- _Administration → Features → AI assistant on boards_: switch the assistant on or
+  off for the server, store one API key for all boards (also for an own server that
+  speaks the OpenAI API, such as Ollama), choose its model, set how many requests a
+  person has per day, allow or forbid keys of boards, and see this month's usage.
 - Addresses of disposable email services can no longer be used to register or be
   set later. The list of these domains comes with Boardcraft and is refreshed daily;
   administrators block more domains and allow wrongly listed ones under
@@ -29,6 +41,10 @@ is made is described in the [README](README.md#releasing).
 
 ### Running it
 
+- New setting `BOARDCRAFT_ENCRYPTION_KEY`, under which API keys of the assistant
+  are stored encrypted. `install.sh` creates it and `update.sh` offers a value when
+  it is missing; without it everything works as before, only no key can be stored.
+- The server runs on Spring Boot 4.2.
 - `sh update.sh` in a terminal shows a menu: update now (Enter, as before), switch
   to another version, back up, restore a backup, show the status or the logs, and
   switch automatic updates on or off. With options or from a timer it updates

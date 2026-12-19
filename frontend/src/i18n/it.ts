@@ -223,6 +223,38 @@ export const messages: Messages = {
       invalid_guest_name: 'Inserisci un nome da 1 a 40 caratteri.',
       guest_links_off: 'I link ospite sono disattivati su questa istanza.',
       guest_not_joined: 'Entra prima nella lavagna con un nome.',
+      no_encryption_key:
+        'Questo server non può ancora salvare chiavi API. Il suo amministratore deve prima impostare BOARDCRAFT_ENCRYPTION_KEY.',
+      invalid_provider: 'Scegli un fornitore.',
+      invalid_key: 'Inserisci la chiave API.',
+      invalid_address:
+        'Inserisci l’indirizzo dell’API di OpenAI del server, per esempio http://ollama:11434/v1.',
+      invalid_model: 'Scegli un modello.',
+      invalid_limit: 'Un limite è un numero da 0 a 100.000.',
+      board_keys_off:
+        'Su questo server le lavagne non possono salvare chiavi proprie.',
+      key_refused:
+        'Il fornitore rifiuta la chiave API. Controlla la chiave nelle impostazioni.',
+      model_refused:
+        'Il fornitore non offre il modello scelto per questa chiave. Scegli un altro modello nelle impostazioni.',
+      provider_busy:
+        'Il fornitore di IA è sovraccarico o non raggiungibile. Riprova tra un momento.',
+      limit_reached: 'Hai esaurito le tue richieste all’assistente per oggi.',
+      board_limit_reached:
+        'Questa lavagna ha esaurito le sue richieste all’assistente per oggi.',
+      too_long:
+        'La lavagna e la conversazione sono troppo lunghe per il modello. Inizia una nuova conversazione o seleziona meno elementi.',
+      declined: 'Il modello ha rifiutato questa richiesta.',
+      timeout:
+        'La richiesta ha impiegato troppo tempo ed è stata fermata. Ciò che era fatto fino a quel momento resta.',
+      failed: 'L’assistente non è riuscito a completare la richiesta. Riprova.',
+      no_key:
+        'Non è salvata alcuna chiave API per l’assistente di questa lavagna.',
+      assistant_busy: 'Una tua richiesta è ancora in corso su questa lavagna.',
+      invalid_confirmation:
+        'Questa conferma non è più valida. Chiedi di nuovo.',
+      delete_refused: 'Non è stato possibile eliminare gli elementi.',
+      invalid_text: 'Una richiesta ha da 1 a 4000 caratteri.',
     },
   },
   roles: {
@@ -1841,6 +1873,153 @@ export const messages: Messages = {
     hint: 'Segui la sua vista finché non ti muovi.',
     back: 'Torna indietro',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'Assistente IA',
+    close: 'Chiudi l’assistente',
+    title: 'Assistente IA',
+    clear: 'Nuova conversazione',
+    name: 'Assistente',
+    you: 'Tu',
+    log: 'Conversazione con l’assistente',
+    write: 'Descrivi cosa vuoi',
+    placeholder: 'Descrivi cosa vuoi sulla lavagna…',
+    send: 'Invia',
+    stop: 'Ferma',
+    working: 'Al lavoro…',
+    stopped: 'Fermato.',
+    intro:
+      'Descrivi cosa vuoi sulla lavagna, per esempio «Prepara una retro con tre colonne» oppure «Ordina le note adesive selezionate per tema».',
+    introReadOnly:
+      'Chiedi qualcosa su questa lavagna, per esempio «Riassumi le note adesive». Qui puoi solo leggere, quindi l’assistente non modifica nulla.',
+    undoHint: 'Annulla ritira un’intera richiesta.',
+    setUp:
+      'All’assistente serve una chiave API. Salvane una per questa lavagna nelle sue impostazioni.',
+    setUpAction: 'Apri le impostazioni della lavagna',
+    gone: 'L’assistente non è più disponibile su questa lavagna.',
+    privacy: (provider) =>
+      `Le tue richieste e il contenuto di questa lavagna vengono inviati a ${provider}, che risponde.`,
+    privacyOwn: (address) =>
+      `Le tue richieste e il contenuto di questa lavagna vengono inviati al server IA all’indirizzo ${address}.`,
+    privacyOk: 'Ho capito',
+    steps: {
+      read: 'Lavagna consultata',
+      search: 'Ricerca nella lavagna',
+      created: (count) =>
+        plural('it', count, {
+          one: '# elemento creato',
+          other: '# elementi creati',
+        }),
+      changed: (count) =>
+        plural('it', count, {
+          one: '# elemento modificato',
+          other: '# elementi modificati',
+        }),
+      deleted: (count) =>
+        plural('it', count, {
+          one: '# elemento eliminato',
+          other: '# elementi eliminati',
+        }),
+      grouped: (count) =>
+        plural('it', count, {
+          one: '# elemento raggruppato',
+          other: '# elementi raggruppati',
+        }),
+      ungrouped: 'Elementi separati',
+      arranged: (count) =>
+        plural('it', count, {
+          one: '# elemento disposto',
+          other: '# elementi disposti',
+        }),
+      other: 'Lavoro sulla lavagna',
+      failed: 'Un passaggio non è riuscito',
+    },
+    confirm: (count) =>
+      plural('it', count, {
+        one: 'L’assistente vuole eliminare # elemento. Eliminarlo?',
+        other: 'L’assistente vuole eliminare # elementi. Eliminarli?',
+      }),
+    confirmDelete: 'Elimina',
+    confirmKeep: 'Tieni',
+    deleted: (count) =>
+      plural('it', count, {
+        one: '# elemento è stato eliminato.',
+        other: '# elementi sono stati eliminati.',
+      }),
+    kept: 'Non è stato eliminato nulla.',
+    key: {
+      provider: 'Fornitore',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Server proprio (compatibile con OpenAI)',
+      },
+      address: 'Indirizzo del server',
+      addressHint:
+        'Dove il server offre l’API di OpenAI, per esempio Ollama. Il contenuto delle lavagne resta così sui tuoi sistemi.',
+      key: 'Chiave API',
+      keyHint:
+        'Viene salvata cifrata e non viene più mostrata. Le richieste sono addebitate su questa chiave.',
+      keyOptional: 'Solo se il tuo server ne chiede una.',
+      model: 'Modello di IA',
+      noModels:
+        'Il server non indica alcun modello. Scrivi il nome del modello.',
+      check: 'Verifica la chiave',
+      store: 'Salva la chiave',
+      replace: 'Sostituisci la chiave',
+      remove: 'Rimuovi la chiave',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `È salvata una chiave per ${provider}.`
+          : `È salvata una chiave per ${provider}. Termina con ${lastFour}.`,
+      noEncryption:
+        'Questo server non può ancora salvare chiavi API. Il suo amministratore deve prima impostare BOARDCRAFT_ENCRYPTION_KEY.',
+    },
+    settings: {
+      title: 'Assistente IA',
+      explained:
+        'Chi è su questa lavagna descrive cosa vuole, e l’assistente legge e modifica la lavagna per quella persona. Non ha mai più permessi di chi chiede.',
+      enabled: 'Assistente su questa lavagna',
+      on: 'L’assistente è attivo su questa lavagna.',
+      off: 'L’assistente è disattivato su questa lavagna.',
+      usesServerKey:
+        'Questa lavagna usa la chiave API del server. Con una chiave propria la lavagna ha limiti propri.',
+      noKey:
+        'Non è ancora salvata alcuna chiave API, quindi l’assistente non si può usare.',
+      ownKey: 'Questa lavagna usa una chiave API propria.',
+      boardKeysOff:
+        'L’amministratore di questo server non permette alle lavagne di salvare chiavi proprie.',
+      personLimit: 'Richieste per persona al giorno',
+      boardLimit: 'Richieste su questa lavagna al giorno',
+      limitHint:
+        'Entrambi i limiti proteggono i costi della tua chiave. Con 0 nessuno può chiedere.',
+      usedToday: (count) =>
+        plural('it', count, {
+          one: '# richiesta oggi su questa lavagna.',
+          other: '# richieste oggi su questa lavagna.',
+        }),
+    },
+    admin: {
+      title: 'Assistente IA sulle lavagne',
+      description:
+        'Un pannello su ogni lavagna in cui le persone descrivono cosa vogliono. Serve una chiave API di un fornitore di IA: una per tutto il server oppure una per lavagna.',
+      enabled: 'Offri l’assistente',
+      enabledHint: 'Disattivato, nessuna lavagna mostra l’assistente.',
+      boardKeys: 'Le lavagne possono salvare una chiave propria',
+      boardKeysHint:
+        'I proprietari salvano una chiave nelle impostazioni della lavagna e pagano da sé le sue richieste.',
+      forAllBoards: 'Usa la chiave del server su tutte le lavagne',
+      forAllBoardsHint:
+        'Le lavagne senza chiave propria usano la chiave qui sotto. Disattivato, solo le lavagne con una chiave propria hanno l’assistente.',
+      serverKey: 'Chiave del server',
+      dailyLimit: 'Richieste per persona al giorno',
+      dailyLimitHint: 'Con la chiave del server, contate su tutte le lavagne.',
+      month: (requests, input, output) =>
+        `Questo mese con la chiave del server: ${requests} richieste, ${input} token letti, ${output} token scritti.`,
+    },
   },
   chat: {
     button: 'Chat',

@@ -1,0 +1,652 @@
+import { mdiClose, mdiCreationOutline, mdiStop } from '@mdi/js'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
+
+import { Icon } from '@/components/Icon'
+import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { useT } from '@/i18n/LanguageContext'
+import {
+  ApiError,
+  askAssistant,
+  confirmAssistantDeletion,
+  type AssistantEvent,
+} from '@/lib/api'
+import { describeError, messageForCode } from '@/lib/errors'
+import { cn } from '@/lib/utils'
+
+import {
+  ASK_LENGTH,
+  historyOf,
+  KEPT_TURNS,
+  mergedSteps,
+  privacySeen,
+  readConversation,
+  storeConversation,
+  storePrivacySeen,
+  type AssistantStep,
+  type AssistantTurn,
+} from './assistant'
+import { useBoard } from './BoardContext'
+import { Island } from './Island'
+
+/** How long changes of a request may still arrive on the board's connection after the request ended. */
+const LATE_CHANGES = 500
+
+/** The button in the people island that opens and closes the assistant. */
+export function AssistantButton() {
+  const t = useT()
+  const { store } = useBoard()
+  const assistant = store.assistant
+  if (assistant === null || !(assistant.available || assistant.setUp)) {
+    return null
+  }
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={t.assistant.button}
+      title={t.assistant.button}
+      aria-pressed={store.assistantOpen}
+      aria-controls="board-assistant"
+      data-slot="assistant-button"
+      onClick={() => store.showAssistant(!store.assistantOpen)}
+    >
+      <Icon path={mdiCreationOutline} className="size-5" />
+    </Button>
+  )
+}
+
+/**
+ * The AI assistant of the board (#143), in a panel that slides in from the
+ * right edge; on a phone it covers the board. The person describes what they
+ * want and the assistant reads and changes the board. It stays in the page
+ * once opened, so that it can slide out again and a request goes on meanwhile.
+ */
+export function AssistantPanel({
+  className,
+  onSettings,
+}: {
+  className?: string
+  /** Opens the settings of the board, where an owner stores a key. */
+  onSettings: (opener: HTMLElement) => void
+}) {
+  const { store } = useBoard()
+  const [shown, setShown] = useState(store.assistantOpen)
+  if (store.assistantOpen && !shown) {
+    setShown(true)
+  }
+  if (!shown) {
+    return null
+  }
+  return (
+    <Assistant
+      open={store.assistantOpen}
+      className={className}
+      onSettings={onSettings}
+    />
+  )
+}
+
+function Assistant({
+  open,
+  className,
+  onSettings,
+}: {
+  open: boolean
+  className?: string
+  onSettings: (opener: HTMLElement) => void
+}) {
+  const t = useT()
+  const a = t.assistant
+  const { store, boardId } = useBoard()
+  const assistant = store.assistant
+  const [turns, setTurns] = useState(() => readConversation(boardId))
+  const [text, setText] = useState('')
+  const [seen, setSeen] = useState(() => privacySeen(boardId))
+  const [failure, setFailure] = useState<string | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const running = useRef<AbortController | null>(null)
+  /** What the request before changed, for "make them blue". */
+  const lastChanged = useRef<string[]>([])
+  const field = useRef<HTMLTextAreaElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const headingId = useId()
+  const fieldId = useId()
+  const busy = turns.at(-1)?.role === 'assistant' && isRunning(turns.at(-1)!)
+
+  useEffect(() => {
+    if (open) {
+      field.current?.focus()
+    }
+  }, [open])
+
+  useEffect(() => {
+    storeConversation(boardId, turns)
+  }, [boardId, turns])
+
+  // The newest words stay in sight.
+  useLayoutEffect(() => {
+    if (list.current !== null) {
+      list.current.scrollTop = list.current.scrollHeight
+    }
+  }, [turns, open])
+
+  // Leaving the board stops a request that runs.
+  useEffect(() => () => running.current?.abort(), [])
+
+  function close() {
+    store.showAssistant(false)
+    document
+      .querySelector<HTMLElement>('[data-slot="assistant-button"]')
+      ?.focus()
+  }
+
+  /** Changes the answer that is being written. */
+  function answer(id: string, change: (turn: Answer) => Answer) {
+    setTurns((before) =>
+      before.map((turn) =>
+        turn.id === id && turn.role === 'assistant' ? change(turn) : turn,
+      ),
+    )
+  }
+
+  function submit(event?: FormEvent) {
+    event?.preventDefault()
+    const written = text.trim()
+    if (written === '' || busy || !seen || assistant?.available !== true) {
+      return
+    }
+    const request = crypto.randomUUID()
+    const controller = new AbortController()
+    running.current = controller
+    const size = { w: window.innerWidth, h: window.innerHeight }
+    const corner = store.toBoard({ x: 0, y: 0 })
+    const history = historyOf(turns)
+    setFailure(null)
+    setText('')
+    setTurns((before) =>
+      [
+        ...before,
+        { id: `${request}-ask`, role: 'user' as const, text: written },
+        {
+          id: request,
+          role: 'assistant' as const,
+          text: '',
+          steps: [],
+          state: 'running' as const,
+        },
+      ].slice(-KEPT_TURNS),
+    )
+    store.followAssistant(request)
+    let ended = false
+    const onEvent = (event: AssistantEvent) => {
+      switch (event.event) {
+        case 'text':
+          answer(request, (turn) => ({
+            ...turn,
+            text: turn.text + event.delta,
+          }))
+          break
+        case 'step':
+          answer(request, (turn) => ({
+            ...turn,
+            steps: [
+              ...turn.steps,
+              { tool: event.tool, count: event.count, failed: event.failed },
+            ],
+          }))
+          break
+        case 'confirm':
+          answer(request, (turn) => ({
+            ...turn,
+            confirm: {
+              request,
+              token: event.token,
+              ids: event.ids,
+              count: event.count,
+              state: 'open',
+            },
+          }))
+          break
+        case 'done':
+          ended = true
+          answer(request, (turn) => ({
+            ...turn,
+            state: event.stopped ? 'stopped' : 'done',
+          }))
+          break
+        case 'error':
+          ended = true
+          answer(request, (turn) => ({
+            ...turn,
+            state: 'failed',
+            code: event.code,
+          }))
+          break
+      }
+    }
+    askAssistant(
+      boardId,
+      {
+        request,
+        text: written,
+        selection: store.selection,
+        view: {
+          x: corner.x,
+          y: corner.y,
+          w: size.w / store.view.zoom,
+          h: size.h / store.view.zoom,
+        },
+        lastChanged: lastChanged.current,
+        history,
+      },
+      onEvent,
+      controller.signal,
+    )
+      .then(() => {
+        if (!ended) {
+          // The connection ended without the server saying how the request went.
+          answer(request, (turn) => ({
+            ...turn,
+            state: 'failed',
+            code: 'unreachable',
+          }))
+        }
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          answer(request, (turn) => ({ ...turn, state: 'stopped' }))
+        } else {
+          answer(request, (turn) => ({
+            ...turn,
+            state: 'failed',
+            code: error instanceof ApiError ? error.code : 'failed',
+          }))
+        }
+      })
+      .finally(() => {
+        if (running.current === controller) {
+          running.current = null
+        }
+        // What the request changed arrives on the board's own connection, a moment later at times.
+        window.setTimeout(() => {
+          const changed = store.closeAssistant(request)
+          if (changed.length > 0) {
+            lastChanged.current = changed
+          }
+        }, LATE_CHANGES)
+      })
+  }
+
+  function confirm(turn: Answer, yes: boolean) {
+    const waiting = turn.confirm
+    if (waiting === undefined || waiting.state !== 'open') {
+      return
+    }
+    if (!yes) {
+      answer(turn.id, (now) => ({
+        ...now,
+        confirm: { ...waiting, state: 'kept' },
+      }))
+      return
+    }
+    setConfirming(true)
+    setFailure(null)
+    const request = waiting.request
+    // The deletion carries the request's mark, so it is one step of the history too.
+    store.followAssistant(request)
+    confirmAssistantDeletion(boardId, {
+      request,
+      token: waiting.token,
+      ids: waiting.ids,
+    })
+      .then(({ deleted }) =>
+        answer(turn.id, (now) => ({
+          ...now,
+          confirm: { ...waiting, state: 'deleted', deleted },
+        })),
+      )
+      .catch((error: unknown) => setFailure(describeError(error)))
+      .finally(() => {
+        setConfirming(false)
+        window.setTimeout(() => store.closeAssistant(request), LATE_CHANGES)
+      })
+  }
+
+  function clear() {
+    running.current?.abort()
+    lastChanged.current = []
+    setTurns([])
+    setFailure(null)
+    field.current?.focus()
+  }
+
+  const where =
+    assistant?.provider != null
+      ? a.privacy(assistant.provider)
+      : a.privacyOwn(assistant?.address ?? '')
+
+  return (
+    <Island
+      id="board-assistant"
+      role="complementary"
+      aria-labelledby={headingId}
+      aria-hidden={!open}
+      inert={!open}
+      data-slot="assistant-panel"
+      data-open={open ? '' : undefined}
+      className={cn(
+        'h-[min(36rem,calc(100dvh-10rem))] w-80 max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 p-3',
+        'transition-[translate,visibility] duration-300 ease-out motion-reduce:transition-none',
+        // On a phone the assistant covers the board.
+        'max-md:fixed max-md:inset-0 max-md:z-40 max-md:bg-background max-md:backdrop-filter-none max-md:h-auto max-md:w-auto max-md:max-w-none max-md:rounded-none',
+        !open && 'invisible translate-x-[calc(100%+1.5rem)]',
+        className,
+      )}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          close()
+        }
+      }}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <h2 id={headingId} className="text-sm font-semibold">
+          {a.title}
+        </h2>
+        <div className="flex items-center gap-1">
+          {turns.length > 0 && (
+            <Button type="button" variant="ghost" size="sm" onClick={clear}>
+              {a.clear}
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={a.close}
+            title={a.close}
+            onClick={close}
+          >
+            <Icon path={mdiClose} className="size-5" />
+          </Button>
+        </div>
+      </div>
+      {assistant?.available !== true ? (
+        <div className="m-auto grid justify-items-center gap-3 text-center">
+          <p className="text-sm text-muted-foreground">
+            {assistant?.setUp === true ? a.setUp : a.gone}
+          </p>
+          {assistant?.setUp === true && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={(event) => onSettings(event.currentTarget)}
+            >
+              {a.setUpAction}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <>
+          <div
+            ref={list}
+            role="log"
+            aria-label={a.log}
+            tabIndex={0}
+            className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1 outline-none focus-ring"
+          >
+            {turns.length === 0 ? (
+              <p className="m-auto text-center text-sm text-muted-foreground">
+                {assistant.write ? a.intro : a.introReadOnly}
+              </p>
+            ) : (
+              <ol className="mt-auto grid gap-3 py-1">
+                {turns.map((turn) =>
+                  turn.role === 'user' ? (
+                    <li
+                      key={turn.id}
+                      data-assistant-turn="user"
+                      className="ml-6 justify-self-end rounded-lg bg-secondary px-3 py-2 text-sm break-words whitespace-pre-wrap"
+                    >
+                      <span className="sr-only">{a.you}: </span>
+                      {turn.text}
+                    </li>
+                  ) : (
+                    <li
+                      key={turn.id}
+                      data-assistant-turn="assistant"
+                      className="grid gap-1.5"
+                    >
+                      <span className="sr-only">{a.name}: </span>
+                      <Steps steps={turn.steps} />
+                      {turn.text !== '' && (
+                        <p className="text-sm break-words whitespace-pre-wrap">
+                          {turn.text}
+                        </p>
+                      )}
+                      {turn.state === 'running' && (
+                        <p
+                          role="status"
+                          className="text-sm text-muted-foreground motion-safe:animate-pulse"
+                        >
+                          {a.working}
+                        </p>
+                      )}
+                      {turn.state === 'stopped' && (
+                        <p className="text-sm text-muted-foreground">
+                          {a.stopped}
+                        </p>
+                      )}
+                      {turn.state === 'failed' && (
+                        <Alert variant="destructive">
+                          {messageForCode(turn.code ?? 'failed')}
+                        </Alert>
+                      )}
+                      {turn.confirm !== undefined && (
+                        <Confirmation
+                          confirm={turn.confirm}
+                          pending={confirming}
+                          onAnswer={(yes) => confirm(turn, yes)}
+                        />
+                      )}
+                    </li>
+                  ),
+                )}
+              </ol>
+            )}
+          </div>
+          {failure !== null && <Alert variant="destructive">{failure}</Alert>}
+          {!seen && (
+            <div
+              data-slot="assistant-privacy"
+              className="grid gap-2 rounded-md border border-border p-3"
+            >
+              <p className="text-sm">{where}</p>
+              <Button
+                type="button"
+                size="sm"
+                className="justify-self-start"
+                onClick={() => {
+                  storePrivacySeen(boardId)
+                  setSeen(true)
+                  field.current?.focus()
+                }}
+              >
+                {a.privacyOk}
+              </Button>
+            </div>
+          )}
+          <form className="grid gap-2" onSubmit={submit}>
+            <label htmlFor={fieldId} className="sr-only">
+              {a.write}
+            </label>
+            <textarea
+              ref={field}
+              id={fieldId}
+              rows={3}
+              maxLength={ASK_LENGTH}
+              value={text}
+              placeholder={a.placeholder}
+              aria-describedby={`${fieldId}-hint`}
+              className="w-full resize-none rounded-md border border-input bg-field px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-ring"
+              onChange={(event) => setText(event.target.value)}
+              onKeyDown={(event) => {
+                // Enter sends; Shift+Enter starts a new line.
+                if (
+                  event.key === 'Enter' &&
+                  !event.shiftKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  submit()
+                  event.preventDefault()
+                }
+                // Keys typed here are not the board's shortcuts; Escape closes the panel.
+                if (event.key !== 'Escape') {
+                  event.stopPropagation()
+                }
+              }}
+            />
+            <div className="flex items-center justify-between gap-2">
+              <span
+                id={`${fieldId}-hint`}
+                className="text-xs text-muted-foreground"
+              >
+                {seen ? a.undoHint : ''}
+              </span>
+              {busy ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="ml-auto"
+                  onClick={() => running.current?.abort()}
+                >
+                  <Icon path={mdiStop} />
+                  {a.stop}
+                </Button>
+              ) : (
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="ml-auto"
+                  disabled={text.trim() === '' || !seen}
+                >
+                  {a.send}
+                </Button>
+              )}
+            </div>
+          </form>
+        </>
+      )}
+    </Island>
+  )
+}
+
+type Answer = Extract<AssistantTurn, { role: 'assistant' }>
+
+function isRunning(turn: AssistantTurn): boolean {
+  return turn.role === 'assistant' && turn.state === 'running'
+}
+
+/** What the assistant did on the board, a line per kind of step. */
+function Steps({ steps }: { steps: readonly AssistantStep[] }) {
+  const s = useT().assistant.steps
+  if (steps.length === 0) {
+    return null
+  }
+  const line = (step: AssistantStep) => {
+    if (step.failed) {
+      return s.failed
+    }
+    switch (step.tool) {
+      case 'read_board':
+        return s.read
+      case 'search_elements':
+        return s.search
+      case 'create_elements':
+        return s.created(step.count)
+      case 'update_elements':
+        return s.changed(step.count)
+      case 'delete_elements':
+        return s.deleted(step.count)
+      case 'group_elements':
+        return s.grouped(step.count)
+      case 'ungroup_elements':
+        return s.ungrouped
+      case 'arrange_elements':
+        return s.arranged(step.count)
+      default:
+        return s.other
+    }
+  }
+  return (
+    <ul className="grid gap-0.5 text-xs text-muted-foreground">
+      {mergedSteps(steps).map((step, at) => (
+        <li key={at} data-assistant-step={step.tool}>
+          {line(step)}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A larger deletion waits for the person's yes; afterwards it says what became of it. */
+function Confirmation({
+  confirm,
+  pending,
+  onAnswer,
+}: {
+  confirm: NonNullable<Answer['confirm']>
+  pending: boolean
+  onAnswer: (yes: boolean) => void
+}) {
+  const a = useT().assistant
+  if (confirm.state === 'kept') {
+    return <p className="text-sm text-muted-foreground">{a.kept}</p>
+  }
+  if (confirm.state === 'deleted') {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {a.deleted(confirm.deleted ?? confirm.count)}
+      </p>
+    )
+  }
+  return (
+    <div
+      role="group"
+      data-slot="assistant-confirm"
+      className="grid gap-2 rounded-md border border-border p-3"
+    >
+      <p className="text-sm">{a.confirm(confirm.count)}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="destructive"
+          disabled={pending}
+          onClick={() => onAnswer(true)}
+        >
+          {a.confirmDelete}
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          onClick={() => onAnswer(false)}
+        >
+          {a.confirmKeep}
+        </Button>
+      </div>
+    </div>
+  )
+}

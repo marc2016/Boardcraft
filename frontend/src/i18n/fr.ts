@@ -224,6 +224,39 @@ export const messages: Messages = {
       invalid_guest_name: 'Donne un nom de 1 à 40 caractères.',
       guest_links_off: 'Les liens invités sont désactivés sur cette instance.',
       guest_not_joined: 'Rejoins d’abord le tableau avec un nom.',
+      no_encryption_key:
+        'Ce serveur ne peut pas encore enregistrer de clés d’API. Son administrateur doit d’abord définir BOARDCRAFT_ENCRYPTION_KEY.',
+      invalid_provider: 'Choisis un fournisseur.',
+      invalid_key: 'Saisis la clé d’API.',
+      invalid_address:
+        'Saisis l’adresse de l’API OpenAI du serveur, par exemple http://ollama:11434/v1.',
+      invalid_model: 'Choisis un modèle.',
+      invalid_limit: 'Une limite est un nombre de 0 à 100 000.',
+      board_keys_off:
+        'Sur ce serveur, les tableaux ne peuvent pas enregistrer leur propre clé.',
+      key_refused:
+        'Le fournisseur refuse la clé d’API. Vérifie la clé dans les paramètres.',
+      model_refused:
+        'Le fournisseur ne propose pas le modèle choisi pour cette clé. Choisis un autre modèle dans les paramètres.',
+      provider_busy:
+        'Le fournisseur d’IA est surchargé ou injoignable. Réessaie dans un instant.',
+      limit_reached:
+        'Tu as utilisé toutes tes demandes à l’assistant pour aujourd’hui.',
+      board_limit_reached:
+        'Ce tableau a utilisé toutes ses demandes à l’assistant pour aujourd’hui.',
+      too_long:
+        'Le tableau et la conversation sont trop longs pour le modèle. Commence une nouvelle conversation ou sélectionne moins d’éléments.',
+      declined: 'Le modèle a refusé cette demande.',
+      timeout:
+        'La demande a pris trop de temps et a été arrêtée. Ce qui était fait jusque-là reste.',
+      failed: 'L’assistant n’a pas pu terminer la demande. Réessaie.',
+      no_key:
+        'Aucune clé d’API n’est enregistrée pour l’assistant de ce tableau.',
+      assistant_busy: 'Une de tes demandes est encore en cours sur ce tableau.',
+      invalid_confirmation:
+        'Cette confirmation n’est plus valable. Demande à nouveau.',
+      delete_refused: 'Les éléments n’ont pas pu être supprimés.',
+      invalid_text: 'Une demande compte de 1 à 4000 caractères.',
     },
   },
   roles: {
@@ -1825,6 +1858,152 @@ export const messages: Messages = {
     hint: 'Tu suis sa vue jusqu’à ce que tu bouges.',
     back: 'Revenir',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'Assistant IA',
+    close: 'Fermer l’assistant',
+    title: 'Assistant IA',
+    clear: 'Nouvelle conversation',
+    name: 'Assistant',
+    you: 'Toi',
+    log: 'Conversation avec l’assistant',
+    write: 'Décris ce que tu veux',
+    placeholder: 'Décris ce que tu veux sur le tableau…',
+    send: 'Envoyer',
+    stop: 'Arrêter',
+    working: 'Au travail…',
+    stopped: 'Arrêté.',
+    intro:
+      'Décris ce que tu veux sur le tableau, par exemple « Prépare une rétro en trois colonnes » ou « Trie les notes adhésives sélectionnées par thème ».',
+    introReadOnly:
+      'Pose une question sur ce tableau, par exemple « Résume les notes adhésives ». Tu ne peux que lire ici, l’assistant ne modifie donc rien.',
+    undoHint: 'Annuler l’action défait toute une demande.',
+    setUp:
+      'L’assistant a besoin d’une clé d’API. Enregistres-en une pour ce tableau dans ses paramètres.',
+    setUpAction: 'Ouvrir les paramètres du tableau',
+    gone: 'L’assistant n’est plus disponible sur ce tableau.',
+    privacy: (provider) =>
+      `Tes demandes et le contenu de ce tableau sont envoyés à ${provider}, qui y répond.`,
+    privacyOwn: (address) =>
+      `Tes demandes et le contenu de ce tableau sont envoyés au serveur d’IA à l’adresse ${address}.`,
+    privacyOk: 'Compris',
+    steps: {
+      read: 'Tableau consulté',
+      search: 'Recherche dans le tableau',
+      created: (count) =>
+        plural('fr', count, {
+          one: '# élément créé',
+          other: '# éléments créés',
+        }),
+      changed: (count) =>
+        plural('fr', count, {
+          one: '# élément modifié',
+          other: '# éléments modifiés',
+        }),
+      deleted: (count) =>
+        plural('fr', count, {
+          one: '# élément supprimé',
+          other: '# éléments supprimés',
+        }),
+      grouped: (count) =>
+        plural('fr', count, {
+          one: '# élément groupé',
+          other: '# éléments groupés',
+        }),
+      ungrouped: 'Éléments dégroupés',
+      arranged: (count) =>
+        plural('fr', count, {
+          one: '# élément disposé',
+          other: '# éléments disposés',
+        }),
+      other: 'Travail sur le tableau',
+      failed: 'Une étape n’a pas fonctionné',
+    },
+    confirm: (count) =>
+      plural('fr', count, {
+        one: 'L’assistant veut supprimer # élément. Le supprimer ?',
+        other: 'L’assistant veut supprimer # éléments. Les supprimer ?',
+      }),
+    confirmDelete: 'Supprimer',
+    confirmKeep: 'Garder',
+    deleted: (count) =>
+      plural('fr', count, {
+        one: '# élément a été supprimé.',
+        other: '# éléments ont été supprimés.',
+      }),
+    kept: 'Rien n’a été supprimé.',
+    key: {
+      provider: 'Fournisseur',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Serveur à toi (compatible OpenAI)',
+      },
+      address: 'Adresse du serveur',
+      addressHint:
+        'Là où le serveur propose l’API OpenAI, par exemple Ollama. Le contenu des tableaux reste alors sur tes propres systèmes.',
+      key: 'Clé d’API',
+      keyHint:
+        'Enregistrée chiffrée et plus jamais affichée. Les demandes sont facturées sur cette clé.',
+      keyOptional: 'Seulement si ton serveur en demande une.',
+      model: 'Modèle d’IA',
+      noModels: 'Le serveur n’indique aucun modèle. Saisis le nom du modèle.',
+      check: 'Vérifier la clé',
+      store: 'Enregistrer la clé',
+      replace: 'Remplacer la clé',
+      remove: 'Retirer la clé',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `Une clé pour ${provider} est enregistrée.`
+          : `Une clé pour ${provider} est enregistrée. Elle se termine par ${lastFour}.`,
+      noEncryption:
+        'Ce serveur ne peut pas encore enregistrer de clés d’API. Son administrateur doit d’abord définir BOARDCRAFT_ENCRYPTION_KEY.',
+    },
+    settings: {
+      title: 'Assistant IA',
+      explained:
+        'Les personnes sur ce tableau décrivent ce qu’elles veulent, et l’assistant lit et modifie le tableau pour elles. Il n’a jamais plus de droits que la personne qui demande.',
+      enabled: 'Assistant sur ce tableau',
+      on: 'L’assistant est activé pour ce tableau.',
+      off: 'L’assistant est désactivé pour ce tableau.',
+      usesServerKey:
+        'Ce tableau utilise la clé d’API du serveur. Avec sa propre clé, le tableau a ses propres limites.',
+      noKey:
+        'Aucune clé d’API n’est encore enregistrée, l’assistant ne peut donc pas être utilisé.',
+      ownKey: 'Ce tableau utilise sa propre clé d’API.',
+      boardKeysOff:
+        'L’administrateur de ce serveur ne permet pas aux tableaux d’enregistrer leur propre clé.',
+      personLimit: 'Demandes par personne et par jour',
+      boardLimit: 'Demandes sur ce tableau par jour',
+      limitHint:
+        'Les deux limites protègent les coûts de ta clé. Avec 0, personne ne peut demander.',
+      usedToday: (count) =>
+        plural('fr', count, {
+          one: '# demande sur ce tableau aujourd’hui.',
+          other: '# demandes sur ce tableau aujourd’hui.',
+        }),
+    },
+    admin: {
+      title: 'Assistant IA sur les tableaux',
+      description:
+        'Un panneau sur chaque tableau où les gens décrivent ce qu’ils veulent. Il lui faut une clé d’API d’un fournisseur d’IA : une pour tout le serveur, ou une par tableau.',
+      enabled: 'Proposer l’assistant',
+      enabledHint: 'Désactivé, aucun tableau ne montre l’assistant.',
+      boardKeys: 'Les tableaux peuvent enregistrer leur propre clé',
+      boardKeysHint:
+        'Les propriétaires enregistrent une clé dans les paramètres du tableau et paient eux-mêmes ses demandes.',
+      forAllBoards: 'Utiliser la clé du serveur sur tous les tableaux',
+      forAllBoardsHint:
+        'Les tableaux sans clé propre utilisent la clé ci-dessous. Désactivé, seuls les tableaux avec leur propre clé ont l’assistant.',
+      serverKey: 'Clé du serveur',
+      dailyLimit: 'Demandes par personne et par jour',
+      dailyLimitHint: 'Avec la clé du serveur, comptées sur tous les tableaux.',
+      month: (requests, input, output) =>
+        `Ce mois-ci avec la clé du serveur : ${requests} demandes, ${input} tokens lus, ${output} tokens écrits.`,
+    },
   },
   chat: {
     button: 'Chat',

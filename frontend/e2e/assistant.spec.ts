@@ -1,0 +1,455 @@
+import type { Page, Route } from '@playwright/test'
+
+import { elements, history, openBoard } from './board'
+import { note } from './boardServer'
+import { ada, expect, test } from './fixtures'
+
+/** The AI assistant on a board (#143). The provider is never asked: the server's answers are made up here. */
+
+const BOARD = 'b-roadmap'
+const ASSISTANT = `**/api/boards/${BOARD}/assistant`
+
+const panel = (page: Page) =>
+  page.getByRole('complementary', { name: 'AI assistant' })
+const field = (page: Page) => panel(page).getByLabel('Describe what you want')
+const button = (page: Page) => page.locator('[data-slot="assistant-button"]')
+const turns = (page: Page) => panel(page).locator('[data-assistant-turn]')
+
+/** What the server sends while a request runs, as one stream of events. */
+function stream(...events: [name: string, data: object][]) {
+  return {
+    contentType: 'text/event-stream',
+    body: events
+      .map(([name, data]) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`)
+      .join(':\n\n'),
+  }
+}
+
+interface Ask {
+  request: string
+  text: string
+  selection: string[]
+  view: { x: number; y: number; w: number; h: number }
+  lastChanged: string[]
+  history: { role: string; text: string }[]
+}
+
+/**
+ * A board with an assistant. `answer` plays the server for each request;
+ * returns the requests that were sent.
+ */
+async function withAssistant(
+  page: Page,
+  answer: (route: Route, ask: Ask) => Promise<void> | void,
+  availability: object = {},
+) {
+  const asked: Ask[] = []
+  await page.route(ASSISTANT, async (route) => {
+    if (route.request().method() === 'GET') {
+      return route.fulfill({
+        json: {
+          available: true,
+          write: true,
+          setUp: false,
+          provider: 'Anthropic',
+          address: null,
+          ...availability,
+        },
+      })
+    }
+    const ask = route.request().postDataJSON() as Ask
+    asked.push(ask)
+    await answer(route, ask)
+  })
+  return asked
+}
+
+/** Opens the panel and takes note of where the content goes. */
+async function openAssistant(page: Page) {
+  await openBoard(page, BOARD)
+  await button(page).click()
+  await expect(panel(page)).toBeVisible()
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+}
+
+test('a request changes the board in one step that undo takes back', async ({
+  page,
+  boardServer,
+}) => {
+  const asked = await withAssistant(page, (route, ask) => {
+    boardServer.assistantChange(BOARD, ask.request, [
+      note(`${ask.request}-1`, { x: 0, y: 0, text: 'Went well' }),
+      note(`${ask.request}-2`, { x: 200, y: 0, text: 'To improve' }),
+    ])
+    return route.fulfill(
+      stream(
+        ['step', { tool: 'read_board', count: 0, kinds: {}, failed: false }],
+        [
+          'step',
+          {
+            tool: 'create_elements',
+            count: 1,
+            kinds: { note: 1 },
+            failed: false,
+          },
+        ],
+        [
+          'step',
+          {
+            tool: 'create_elements',
+            count: 1,
+            kinds: { note: 1 },
+            failed: false,
+          },
+        ],
+        ['text', { delta: 'Two columns ' }],
+        ['text', { delta: 'are ready.' }],
+        ['done', { request: ask.request, stopped: false, usage: {} }],
+      ),
+    )
+  })
+  await openBoard(page, BOARD)
+  const before = await elements(page).count()
+
+  // The panel says once where the content goes; until then nothing is sent.
+  await expect(panel(page)).toHaveCount(0)
+  await button(page).click()
+  await expect(panel(page)).toBeVisible()
+  await expect(
+    panel(page).getByText(
+      'Your requests and the content of this board are sent to Anthropic, which answers them.',
+    ),
+  ).toBeVisible()
+  await field(page).fill('Make a retro with two columns')
+  await expect(panel(page).getByRole('button', { name: 'Send' })).toBeDisabled()
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+  await expect(panel(page).getByText('are sent to Anthropic')).toHaveCount(0)
+
+  await field(page).press('Enter')
+  await expect(turns(page)).toHaveCount(2)
+  await expect(turns(page).first()).toContainText(
+    'Make a retro with two columns',
+  )
+  await expect(turns(page).last()).toContainText('Looked at the board')
+  await expect(turns(page).last()).toContainText('Created 2 elements')
+  await expect(turns(page).last()).toContainText('Two columns are ready.')
+  await expect(field(page)).toHaveValue('')
+  await expect(elements(page)).toHaveCount(before + 2)
+
+  // The request carries its id, what is in sight and nothing of an earlier conversation.
+  expect(asked).toHaveLength(1)
+  expect(asked[0].request).toMatch(/^[0-9a-f-]{36}$/)
+  expect(asked[0].text).toBe('Make a retro with two columns')
+  expect(asked[0].view.w).toBeGreaterThan(0)
+  expect(asked[0].view.h).toBeGreaterThan(0)
+  expect(asked[0].history).toEqual([])
+  expect(asked[0].lastChanged).toEqual([])
+
+  // Everything the request made is one step of the history.
+  await expect(
+    history(page).getByRole('button', { name: 'Undo' }),
+  ).toBeEnabled()
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(elements(page)).toHaveCount(before)
+  await expect.poll(() => boardServer.elements(BOARD).length).toBe(before)
+  await history(page).getByRole('button', { name: 'Redo' }).click()
+  await expect(elements(page)).toHaveCount(before + 2)
+
+  // The next request tells what was said and what the one before changed.
+  await field(page).fill('Make them blue')
+  await panel(page).getByRole('button', { name: 'Send' }).click()
+  await expect(turns(page)).toHaveCount(4)
+  expect(asked[1].history).toEqual([
+    { role: 'user', text: 'Make a retro with two columns' },
+    { role: 'assistant', text: 'Two columns are ready.' },
+  ])
+  expect(asked[1].lastChanged.sort()).toEqual(
+    [`${asked[0].request}-1`, `${asked[0].request}-2`].sort(),
+  )
+
+  // The conversation stays in the tab over a reload and goes with "New conversation".
+  await page.reload()
+  await button(page).click()
+  await expect(turns(page)).toHaveCount(4)
+  await panel(page).getByRole('button', { name: 'New conversation' }).click()
+  await expect(turns(page)).toHaveCount(0)
+})
+
+test('a larger deletion waits for a yes', async ({ page, boardServer }) => {
+  boardServer.has(BOARD, note('old-1'), note('old-2', { x: 300 }))
+  const confirmed: unknown[] = []
+  await page.route(`${ASSISTANT}/confirm`, (route) => {
+    const body = route.request().postDataJSON() as {
+      request: string
+      ids: string[]
+    }
+    confirmed.push(body)
+    boardServer.assistantChange(BOARD, body.request, [], body.ids)
+    return route.fulfill({ json: { deleted: body.ids.length } })
+  })
+  await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        [
+          'confirm',
+          { count: 2, token: 'signed-token', ids: ['old-1', 'old-2'] },
+        ],
+        ['text', { delta: 'I would delete both old notes.' }],
+        ['done', { request: ask.request, stopped: false, usage: {} }],
+      ),
+    ),
+  )
+  await openAssistant(page)
+  const before = await elements(page).count()
+  await field(page).fill('Remove the old notes')
+  await field(page).press('Enter')
+
+  await expect(
+    panel(page).getByText(
+      'The assistant wants to delete 2 elements. Delete them?',
+    ),
+  ).toBeVisible()
+  await expect(elements(page)).toHaveCount(before)
+  await panel(page).getByRole('button', { name: 'Delete' }).click()
+  await expect(panel(page).getByText('2 elements were deleted.')).toBeVisible()
+  await expect(elements(page)).toHaveCount(before - 2)
+  expect(confirmed).toEqual([
+    {
+      request: expect.any(String),
+      token: 'signed-token',
+      ids: ['old-1', 'old-2'],
+    },
+  ])
+
+  // The deletion is a step of the history too.
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(elements(page)).toHaveCount(before)
+})
+
+test('refusals and failures are said in words', async ({ page }) => {
+  let turn = 0
+  await withAssistant(page, (route, ask) => {
+    turn += 1
+    if (turn === 1) {
+      return route.fulfill({
+        status: 429,
+        json: { code: 'limit_reached', message: 'Limit reached.' },
+      })
+    }
+    if (turn === 2) {
+      return route.fulfill(
+        stream(
+          [
+            'step',
+            { tool: 'update_elements', count: 0, kinds: {}, failed: true },
+          ],
+          ['error', { code: 'provider_busy' }],
+        ),
+      )
+    }
+    return route.fulfill(
+      stream(['done', { request: ask.request, stopped: true, usage: {} }]),
+    )
+  })
+  await openAssistant(page)
+
+  await field(page).fill('Tidy up')
+  await field(page).press('Enter')
+  await expect(
+    panel(page).getByText(
+      'You have used up your requests to the assistant for today.',
+    ),
+  ).toBeVisible()
+
+  await field(page).fill('Tidy up again')
+  await field(page).press('Enter')
+  await expect(panel(page).getByText('A step did not work')).toBeVisible()
+  await expect(
+    panel(page).getByText(
+      'The AI provider is busy or cannot be reached. Try again in a moment.',
+    ),
+  ).toBeVisible()
+
+  await field(page).fill('And once more')
+  await field(page).press('Enter')
+  await expect(panel(page).getByText('Stopped.')).toBeVisible()
+})
+
+test('a request that runs can be stopped', async ({ page }) => {
+  let release: () => void = () => undefined
+  await withAssistant(page, async (route) => {
+    // The server does not answer until the test lets it.
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await route.abort().catch(() => undefined)
+  })
+  await openAssistant(page)
+  await field(page).fill('Sort everything')
+  await field(page).press('Enter')
+  await expect(panel(page).getByText('Working…')).toBeVisible()
+  await expect(panel(page).getByRole('button', { name: 'Send' })).toHaveCount(0)
+  await panel(page).getByRole('button', { name: 'Stop' }).click()
+  await expect(panel(page).getByText('Stopped.')).toBeVisible()
+  await expect(panel(page).getByRole('button', { name: 'Send' })).toBeVisible()
+  release()
+})
+
+test('an owner without a key is led to the board settings', async ({
+  page,
+}) => {
+  await withAssistant(page, (route) => route.abort(), {
+    available: false,
+    setUp: true,
+    provider: null,
+  })
+  await page.route(`${ASSISTANT}/settings`, (route) =>
+    route.fulfill({
+      json: {
+        enabled: true,
+        personLimit: 200,
+        boardLimit: 1000,
+        usedToday: 0,
+        key: null,
+        canChange: true,
+        boardKeys: true,
+        encryption: true,
+        serverKey: false,
+      },
+    }),
+  )
+  await openBoard(page, BOARD)
+  await button(page).click()
+  await expect(
+    panel(page).getByText(
+      'The assistant needs an API key. Store one for this board in its settings.',
+    ),
+  ).toBeVisible()
+  await expect(field(page)).toHaveCount(0)
+  await panel(page).getByRole('button', { name: 'Open board settings' }).click()
+  const settings = page.getByRole('dialog', { name: 'Board settings' })
+  await expect(
+    settings.getByRole('heading', { name: 'AI assistant' }),
+  ).toBeVisible()
+})
+
+test('a viewer asks but the panel says that nothing changes', async ({
+  page,
+}) => {
+  await withAssistant(page, (route) => route.abort(), { write: false })
+  await openBoard(page, BOARD)
+  await button(page).click()
+  await expect(
+    panel(page).getByText('You can only read here', { exact: false }),
+  ).toBeVisible()
+})
+
+test('a board without an assistant has no button', async ({ page }) => {
+  await withAssistant(page, (route) => route.abort(), {
+    available: false,
+    setUp: false,
+    provider: null,
+  })
+  await openBoard(page, BOARD)
+  await expect(page.locator('[data-slot="chat-button"]')).toBeVisible()
+  await expect(button(page)).toHaveCount(0)
+})
+
+test('one panel at a time at the right edge', async ({ page }) => {
+  await withAssistant(page, (route) => route.abort())
+  await openBoard(page, BOARD)
+  await button(page).click()
+  await expect(panel(page)).toBeVisible()
+  await page.locator('[data-slot="chat-button"]').click()
+  await expect(page.getByRole('complementary', { name: 'Chat' })).toBeVisible()
+  await expect(panel(page)).toBeHidden()
+  await button(page).click()
+  await expect(panel(page)).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Chat' })).toBeHidden()
+  await field(page).press('Escape')
+  await expect(panel(page)).toBeHidden()
+  await expect(button(page)).toBeFocused()
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('the assistant covers the board', async ({ page }) => {
+    await withAssistant(page, (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: 'There are no notes yet.' }],
+          ['done', { request: ask.request, stopped: false, usage: {} }],
+        ),
+      ),
+    )
+    await openAssistant(page)
+    expect(await panel(page).boundingBox()).toEqual({
+      x: 0,
+      y: 0,
+      width: 390,
+      height: 844,
+    })
+    await field(page).fill('Summarise the notes')
+    await panel(page).getByRole('button', { name: 'Send' }).click()
+    await expect(turns(page).last()).toContainText('There are no notes yet.')
+    await panel(page).getByRole('button', { name: 'Close assistant' }).click()
+    await expect(panel(page)).toBeHidden()
+  })
+})
+
+test('the assistant speaks German', async ({ page }) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        account: { ...ada, admin: false, language: 'de' },
+        registrationOpen: true,
+        oidc: null,
+        emailDelivery: false,
+        videos: true,
+      },
+      headers: { 'Set-Cookie': 'XSRF-TOKEN=e2e-token; Path=/; SameSite=Lax' },
+    }),
+  )
+  await withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        [
+          'step',
+          { tool: 'create_elements', count: 12, kinds: {}, failed: false },
+        ],
+        ['confirm', { count: 25, token: 'signed-token', ids: ['a'] }],
+        ['text', { delta: 'Die Retro steht.' }],
+        ['done', { request: ask.request, stopped: false, usage: {} }],
+      ),
+    ),
+  )
+  await openBoard(page, BOARD)
+  await button(page).click()
+  const assistant = page.getByRole('complementary', { name: 'KI-Assistent' })
+  await expect(
+    assistant.getByText(
+      'Deine Anfragen und der Inhalt dieses Boards werden an Anthropic gesendet und dort beantwortet.',
+    ),
+  ).toBeVisible()
+  await assistant.getByRole('button', { name: 'Verstanden' }).click()
+  await assistant
+    .getByPlaceholder('Beschreibe, was du auf dem Board möchtest…')
+    .fill('Lege eine Retro mit drei Spalten an')
+  await assistant.getByRole('button', { name: 'Senden' }).click()
+  await expect(assistant.getByText('12 Elemente erstellt')).toBeVisible()
+  await expect(
+    assistant.getByText('Der Assistent möchte 25 Elemente löschen. Löschen?'),
+  ).toBeVisible()
+  // Nothing in the panel is wider than the panel.
+  expect(
+    await assistant.evaluate(
+      (element) => element.scrollWidth <= element.clientWidth,
+    ),
+  ).toBe(true)
+  await page.screenshot({
+    path: process.env.SHOTS
+      ? `${process.env.SHOTS}/assistant-de.png`
+      : undefined,
+  })
+})

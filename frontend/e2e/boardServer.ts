@@ -236,6 +236,34 @@ export class BoardServer {
     broadcast(room, { type: 'elements', by: 'guest', elements: [note] })
   }
 
+  /**
+   * The AI assistant changes a board for a request (#143): everybody gets the
+   * elements, marked with the request, as the real server sends them.
+   */
+  assistantChange(
+    boardId: string,
+    request: string,
+    puts: StoredElement[],
+    deletes: string[] = [],
+  ) {
+    const room = this.room(boardId)
+    const gone = deletes.flatMap((id) => {
+      const stored = room.elements.get(id)
+      if (stored === undefined) {
+        return []
+      }
+      const deleted = { ...stored, version: stored.version + 1, deleted: true }
+      room.elements.set(id, deleted)
+      return [deleted]
+    })
+    puts.forEach((element) => room.elements.set(element.id, { ...element }))
+    broadcast(room, {
+      type: 'elements',
+      by: `assistant:${request}`,
+      elements: [...puts, ...gone],
+    })
+  }
+
   /** The pointer positions sent on a board, oldest first. */
   cursors(boardId: string) {
     return this.room(boardId).cursors

@@ -117,7 +117,9 @@ class AssistantSettingsController {
     @PutMapping("/api/boards/{id}/assistant/settings")
     BoardView changeBoard(@PathVariable UUID id, @RequestBody BoardChange change,
             @AuthenticationPrincipal AccountPrincipal principal) {
-        owner(id, principal);
+        // Switching the assistant off and its limits do not depend on boards storing keys.
+        this.access.require(id, principal.id(), Role.OWNER);
+        requireOn();
         BoardSettings now = this.usage.settings(id);
         this.usage.set(id, new BoardSettings(change.enabled() != null ? change.enabled() : now.enabled(),
                 change.personLimit() != null ? limit(change.personLimit()) : now.personLimit(),

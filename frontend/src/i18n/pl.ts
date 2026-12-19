@@ -218,6 +218,36 @@ export const messages: Messages = {
       invalid_guest_name: 'Podaj imię od 1 do 40 znaków.',
       guest_links_off: 'Linki dla gości są wyłączone w tej instancji.',
       guest_not_joined: 'Najpierw dołącz do tablicy z imieniem.',
+      no_encryption_key:
+        'Ten serwer nie może jeszcze zapisywać kluczy API. Jego administrator musi najpierw ustawić BOARDCRAFT_ENCRYPTION_KEY.',
+      invalid_provider: 'Wybierz dostawcę.',
+      invalid_key: 'Wpisz klucz API.',
+      invalid_address:
+        'Wpisz adres API OpenAI serwera, na przykład http://ollama:11434/v1.',
+      invalid_model: 'Wybierz model.',
+      invalid_limit: 'Limit to liczba od 0 do 100 000.',
+      board_keys_off:
+        'Na tym serwerze tablice nie mogą zapisywać własnych kluczy.',
+      key_refused: 'Dostawca odrzuca klucz API. Sprawdź klucz w ustawieniach.',
+      model_refused:
+        'Dostawca nie oferuje wybranego modelu dla tego klucza. Wybierz inny model w ustawieniach.',
+      provider_busy:
+        'Dostawca AI jest przeciążony albo nieosiągalny. Spróbuj ponownie za chwilę.',
+      limit_reached: 'Wykorzystałeś już dzisiejsze prośby do asystenta.',
+      board_limit_reached:
+        'Ta tablica wykorzystała już dzisiejsze prośby do asystenta.',
+      too_long:
+        'Tablica i rozmowa są za długie dla modelu. Zacznij nową rozmowę albo zaznacz mniej elementów.',
+      declined: 'Model odrzucił tę prośbę.',
+      timeout:
+        'Prośba trwała zbyt długo i została zatrzymana. To, co zrobiono do tej pory, zostaje.',
+      failed: 'Asystent nie mógł dokończyć prośby. Spróbuj ponownie.',
+      no_key: 'Dla asystenta tej tablicy nie zapisano klucza API.',
+      assistant_busy: 'Twoja prośba na tej tablicy jeszcze trwa.',
+      invalid_confirmation:
+        'To potwierdzenie nie jest już ważne. Poproś jeszcze raz.',
+      delete_refused: 'Nie udało się usunąć elementów.',
+      invalid_text: 'Prośba ma od 1 do 4000 znaków.',
     },
   },
   roles: {
@@ -1901,6 +1931,169 @@ export const messages: Messages = {
     hint: 'Śledzisz ten widok, dopóki sam się nie ruszysz.',
     back: 'Wróć',
     ok: 'OK',
+  },
+  assistant: {
+    button: 'Asystent AI',
+    close: 'Zamknij asystenta',
+    title: 'Asystent AI',
+    clear: 'Nowa rozmowa',
+    name: 'Asystent',
+    you: 'Ty',
+    log: 'Rozmowa z asystentem',
+    write: 'Opisz, czego chcesz',
+    placeholder: 'Opisz, czego chcesz na tablicy…',
+    send: 'Wyślij',
+    stop: 'Zatrzymaj',
+    working: 'Pracuje…',
+    stopped: 'Zatrzymano.',
+    intro:
+      'Opisz, czego chcesz na tablicy, na przykład „Przygotuj retro z trzema kolumnami” albo „Posortuj zaznaczone karteczki według tematu”.',
+    introReadOnly:
+      'Zapytaj o tę tablicę, na przykład „Streść karteczki”. Możesz tu tylko czytać, więc asystent niczego nie zmienia.',
+    undoHint: 'Cofnięcie wycofuje całą prośbę.',
+    setUp:
+      'Asystent potrzebuje klucza API. Zapisz go dla tej tablicy w jej ustawieniach.',
+    setUpAction: 'Otwórz ustawienia tablicy',
+    gone: 'Asystent nie jest już dostępny na tej tablicy.',
+    privacy: (provider) =>
+      `Twoje prośby i zawartość tej tablicy są wysyłane do ${provider}, gdzie powstaje odpowiedź.`,
+    privacyOwn: (address) =>
+      `Twoje prośby i zawartość tej tablicy są wysyłane do serwera AI pod adresem ${address}.`,
+    privacyOk: 'Rozumiem',
+    steps: {
+      read: 'Przejrzano tablicę',
+      search: 'Przeszukano tablicę',
+      created: (count) =>
+        plural('pl', count, {
+          one: 'Utworzono # element',
+          few: 'Utworzono # elementy',
+          many: 'Utworzono # elementów',
+          other: 'Utworzono # elementu',
+        }),
+      changed: (count) =>
+        plural('pl', count, {
+          one: 'Zmieniono # element',
+          few: 'Zmieniono # elementy',
+          many: 'Zmieniono # elementów',
+          other: 'Zmieniono # elementu',
+        }),
+      deleted: (count) =>
+        plural('pl', count, {
+          one: 'Usunięto # element',
+          few: 'Usunięto # elementy',
+          many: 'Usunięto # elementów',
+          other: 'Usunięto # elementu',
+        }),
+      grouped: (count) =>
+        plural('pl', count, {
+          one: 'Zgrupowano # element',
+          few: 'Zgrupowano # elementy',
+          many: 'Zgrupowano # elementów',
+          other: 'Zgrupowano # elementu',
+        }),
+      ungrouped: 'Rozgrupowano elementy',
+      arranged: (count) =>
+        plural('pl', count, {
+          one: 'Ułożono # element',
+          few: 'Ułożono # elementy',
+          many: 'Ułożono # elementów',
+          other: 'Ułożono # elementu',
+        }),
+      other: 'Praca na tablicy',
+      failed: 'Jeden krok się nie udał',
+    },
+    confirm: (count) =>
+      plural('pl', count, {
+        one: 'Asystent chce usunąć # element. Usunąć?',
+        few: 'Asystent chce usunąć # elementy. Usunąć?',
+        many: 'Asystent chce usunąć # elementów. Usunąć?',
+        other: 'Asystent chce usunąć # elementu. Usunąć?',
+      }),
+    confirmDelete: 'Usuń',
+    confirmKeep: 'Zostaw',
+    deleted: (count) =>
+      plural('pl', count, {
+        one: 'Usunięto # element.',
+        few: 'Usunięto # elementy.',
+        many: 'Usunięto # elementów.',
+        other: 'Usunięto # elementu.',
+      }),
+    kept: 'Niczego nie usunięto.',
+    key: {
+      provider: 'Dostawca',
+      providers: {
+        anthropic: 'Anthropic (Claude)',
+        gemini: 'Google Gemini',
+        openai: 'OpenAI',
+        mistral: 'Mistral',
+        openrouter: 'OpenRouter',
+        custom: 'Własny serwer (zgodny z OpenAI)',
+      },
+      address: 'Adres serwera',
+      addressHint:
+        'Tam, gdzie serwer udostępnia API OpenAI, na przykład Ollama. Zawartość tablic zostaje wtedy w twoich własnych systemach.',
+      key: 'Klucz API',
+      keyHint:
+        'Zapisywany w postaci zaszyfrowanej i nigdy więcej niepokazywany. Prośby są rozliczane na ten klucz.',
+      keyOptional: 'Tylko jeśli twój serwer go wymaga.',
+      model: 'Model',
+      noModels: 'Serwer nie podaje żadnych modeli. Wpisz nazwę modelu.',
+      check: 'Sprawdź klucz',
+      store: 'Zapisz klucz',
+      replace: 'Zastąp klucz',
+      remove: 'Usuń klucz',
+      stored: (provider, lastFour) =>
+        lastFour === ''
+          ? `Zapisano klucz dla ${provider}.`
+          : `Zapisano klucz dla ${provider}. Kończy się na ${lastFour}.`,
+      noEncryption:
+        'Ten serwer nie może jeszcze zapisywać kluczy API. Jego administrator musi najpierw ustawić BOARDCRAFT_ENCRYPTION_KEY.',
+    },
+    settings: {
+      title: 'Asystent AI',
+      explained:
+        'Osoby na tej tablicy opisują, czego chcą, a asystent czyta i zmienia tablicę za nie. Nigdy nie ma większych uprawnień niż osoba, która prosi.',
+      enabled: 'Asystent na tej tablicy',
+      on: 'Asystent jest włączony na tej tablicy.',
+      off: 'Asystent jest wyłączony na tej tablicy.',
+      usesServerKey:
+        'Ta tablica korzysta z klucza API serwera. Z własnym kluczem tablica ma własne limity.',
+      noKey:
+        'Nie zapisano jeszcze klucza API, więc z asystenta nie można korzystać.',
+      ownKey: 'Ta tablica korzysta z własnego klucza API.',
+      boardKeysOff:
+        'Administrator tego serwera nie pozwala tablicom zapisywać własnych kluczy.',
+      personLimit: 'Prośby na osobę dziennie',
+      boardLimit: 'Prośby na tej tablicy dziennie',
+      limitHint:
+        'Oba limity chronią koszty twojego klucza. Przy 0 nikt nie może pytać.',
+      usedToday: (count) =>
+        plural('pl', count, {
+          one: '# prośba dzisiaj na tej tablicy.',
+          few: '# prośby dzisiaj na tej tablicy.',
+          many: '# próśb dzisiaj na tej tablicy.',
+          other: '# prośby dzisiaj na tej tablicy.',
+        }),
+    },
+    admin: {
+      title: 'Asystent AI na tablicach',
+      description:
+        'Panel na każdej tablicy, w którym ludzie opisują, czego chcą. Potrzebuje klucza API dostawcy AI: jednego dla całego serwera albo po jednym na tablicę.',
+      enabled: 'Udostępnij asystenta',
+      enabledHint: 'Po wyłączeniu żadna tablica nie pokazuje asystenta.',
+      boardKeys: 'Tablice mogą zapisywać własny klucz',
+      boardKeysHint:
+        'Właściciele zapisują klucz w ustawieniach tablicy i sami płacą za jego prośby.',
+      forAllBoards: 'Używaj klucza serwera na wszystkich tablicach',
+      forAllBoardsHint:
+        'Tablice bez własnego klucza korzystają z klucza poniżej. Po wyłączeniu asystenta mają tylko tablice z własnym kluczem.',
+      serverKey: 'Klucz serwera',
+      dailyLimit: 'Prośby na osobę dziennie',
+      dailyLimitHint:
+        'Z kluczem serwera, liczone łącznie na wszystkich tablicach.',
+      month: (requests, input, output) =>
+        `W tym miesiącu z kluczem serwera: prośby: ${requests}, tokeny odczytane: ${input}, tokeny zapisane: ${output}.`,
+    },
   },
   chat: {
     button: 'Czat',
