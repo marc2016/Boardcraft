@@ -18,19 +18,19 @@ Non-goals: a search index or embeddings (boards fit into a model's context in pa
 
 The model marks an element in its answer as `[[<id>|<words>]]`, or several as `[[<id>,<id>|<words>]]`. The instructions say: point to the elements an answer rests on, at most ten pointers per answer, words in the language of the answer. The server passes the text on as it comes. The panel parses complete pointers while streaming (an unfinished `[[` is held back until it closes or the stream ends) and shows the words as a link. Ids that are not on the board show as plain words. In the stored or sent history the pointer is kept as written, so that follow-ups know what was meant.
 
-A tap selects nothing and changes nothing: the view glides so that the elements fit, and they light up locally for two seconds with the look of a highlight. On a phone the panel covers the board, so the tap also closes the panel; the assistant button shows a dot to come back.
+A tap selects nothing and changes nothing: the view glides so that the elements fit, and they light up locally with the look and the duration of a highlight (three seconds). On a phone the panel covers the board, so the tap also closes the panel; the assistant button shows a dot to come back.
 
 A structured side channel (a tool `point_to`) was considered: it would separate text and pointers and lose where in the sentence a pointer belongs.
 
 ### 2. Results in what is read
 
 - A note's summary gets `reactions: {"thumbs-up": 4, "heart": 1}` when it has any. Counts only; who reacted is not sent.
-- A mood meter's summary gets `answers` (count), `average`, `lowest`, `highest`, and on a named meter the list of name and value. An anonymous meter never gives single values when fewer than three sliders exist, so that a value cannot be tied to a person.
+- A mood meter's summary gets `answers` (count), `average`, `lowest`, `highest`, and on a named meter `values` with name and value. An anonymous meter never gives single values, and with fewer than three sliders only `answers` and `tooFew`, so that a value cannot be tied to a person.
 - `read_board` reads the reactions of the returned notes with one query (`ElementReactions.of(boardId, ids)`).
 
 ### 3. The size of the board
 
-The prompt gets a line before the summary: "The board has 742 elements (510 notes, 80 shapes, …). The 300 nearest to the view are listed; 442 are not." and the bounding box of everything. Instructions: "For a question about the whole board, a count or a summary, read what is not listed before you answer." `read_board` gets `offset`, and its note names the next offset when elements are left out.
+The prompt gets a line before the summary: "The board has 742 elements (510 notes, 80 shapes, …). The 300 nearest to the view are listed; 442 are not." and the bounding box of everything. Instructions: "For a question about the whole board, a count or a summary, read what is not listed before you answer." `read_board` gets `offset`, answers with `kinds` and `bounds` for the whole board, and names `nextOffset` when elements are left out.
 
 ### 4. Instructions for questions
 

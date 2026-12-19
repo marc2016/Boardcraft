@@ -173,6 +173,8 @@ class AssistantTests extends IntegrationTest {
         // The model got the request, the view and only this board's tools.
         String sent = this.models.prompts.getFirst().getInstructions().getLast().getText();
         assertThat(sent).contains("<request>\nmake a flow chart: idea, build\n</request>").contains("<visible_part x=\"0\"");
+        assertThat(sent).contains("<board_size>The board has 0 elements. All of them are listed above.</board_size>");
+        assertThat(this.models.prompts.getFirst().getInstructions().getFirst().getText()).contains("[[<id>|<words>]]");
         assertThat(this.models.offered).contains("read_board", "create_elements", "delete_elements")
             .doesNotContain("list_boards");
         assertThat(ada.get(assistantOf(board) + "/settings").<Integer>read("$.usedToday")).isEqualTo(1);

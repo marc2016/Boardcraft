@@ -1892,6 +1892,8 @@ export const messages: Messages = {
     clearYes: 'Verwijderen',
     confirmExpired:
       'Deze vraag is verlopen. Vraag het opnieuw als je nog steeds wilt verwijderen.',
+    showOnBoard: 'Op het bord tonen',
+    buttonBack: 'Terug naar het antwoord van de assistent',
     privacyOk: 'Begrepen',
     attach: 'Afbeeldingen toevoegen',
     removePicture: (number) => `Afbeelding ${number} verwijderen`,

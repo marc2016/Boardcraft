@@ -307,6 +307,8 @@ export class BoardStore {
   chatOpen = false
   /** Whether the panel of the AI assistant is open. */
   assistantOpen = false
+  /** Whether the panel of the assistant closed itself to show elements of an answer, which waits behind the board. */
+  assistantWaiting = false
   /** What the server says about the assistant on this board; null until it is known, and for guests. */
   assistant: AssistantAvailability | null = null
   /** Per request to the assistant that is being followed: how each element it changed was before. */
@@ -2244,6 +2246,34 @@ export class BoardStore {
     this.notify()
   }
 
+  /**
+   * Leads this person to elements an answer of the assistant is about: the
+   * view glides to `target` and the elements glow here. Nobody else is told,
+   * and nothing is selected. With `closing` the panel of the assistant gives
+   * way, where it covers the board.
+   */
+  pointTo(
+    ids: readonly string[],
+    target: View,
+    duration = GLIDE_DURATION,
+    closing = false,
+  ) {
+    const present = [...new Set(ids)]
+      .filter((id) => this.get(id) !== undefined)
+      .slice(0, HIGHLIGHT_MOST)
+    if (present.length === 0) {
+      return
+    }
+    this.stopFollowing()
+    this.glideTo(target, duration)
+    this.glow(present, this.me ?? { name: '', color: 0 }, true)
+    if (closing && this.assistantOpen) {
+      this.assistantOpen = false
+      this.assistantWaiting = true
+    }
+    this.notify()
+  }
+
   /** Moves the view to `target`, gliding for `duration` milliseconds; at once without one. */
   glideTo(target: View, duration = GLIDE_DURATION) {
     this.stopGlide()
@@ -2595,6 +2625,7 @@ export class BoardStore {
     }
     this.assistantOpen = open
     if (open) {
+      this.assistantWaiting = false
       this.commentsOf = null
       this.chatOpen = false
     }
