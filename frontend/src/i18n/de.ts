@@ -1875,6 +1875,8 @@ export const messages: Messages = {
     ok: 'OK',
   },
   assistant: {
+    today: 'Heute',
+    yesterday: 'Gestern',
     button: 'KI-Assistent',
     close: 'Assistent schließen',
     title: 'KI-Assistent',

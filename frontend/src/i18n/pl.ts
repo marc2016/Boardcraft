@@ -1946,6 +1946,8 @@ export const messages: Messages = {
     ok: 'OK',
   },
   assistant: {
+    today: 'Dzisiaj',
+    yesterday: 'Wczoraj',
     button: 'Asystent AI',
     close: 'Zamknij asystenta',
     title: 'Asystent AI',
