@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { grownToFitText } from './geometry'
 import { forestOf, layoutOf } from './mindmap'
 import type { NoteElement, TableElement, TopicElement } from './model'
 import { tableLayout } from './tableLayout'
@@ -50,6 +51,15 @@ interface MapCase {
   topics: (TopicElement['data'] & { id: string })[]
   centre: string
   expected?: Record<string, { x: number; y: number }>
+}
+
+interface NoteCase {
+  name: string
+  text: string
+  w: number
+  h: number
+  /** The height the server gives the note (`NoteFit` in Java); the server's tests write and check it. */
+  expected: { h: number }
 }
 
 interface TableCase {
@@ -131,6 +141,27 @@ describe('layout cases shared with the server', () => {
         h: layout.h,
         notes: Object.fromEntries(places.sort()),
       })
+    })
+  }
+
+  for (const { data } of cases<NoteCase>('note')) {
+    it(`note: ${data.name} is high enough as the server sizes it`, () => {
+      const note: NoteElement = {
+        id: 'note',
+        type: 'note',
+        z: 1,
+        version: 1,
+        data: {
+          x: 0,
+          y: 0,
+          w: data.w,
+          h: data.expected.h,
+          color: 'yellow',
+          text: data.text,
+        },
+      }
+      // The app would not make a note the server sized any taller.
+      expect(grownToFitText(note).data.h).toBe(data.expected.h)
     })
   }
 })

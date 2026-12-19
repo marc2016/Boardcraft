@@ -30,6 +30,7 @@ import app.boardcraft.whiteboard.Element;
 import app.boardcraft.whiteboard.ElementCheck;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
 import app.boardcraft.whiteboard.ElementReactions;
+import app.boardcraft.whiteboard.NoteFit;
 import app.boardcraft.whiteboard.Refused;
 
 /**
@@ -264,6 +265,8 @@ public class BoardTools {
         Map<UUID, ObjectNode> made = new HashMap<>();
         List<Integer> lines = new ArrayList<>();
         int noteSize = this.instance.noteSize();
+        Map<Integer, Double> grown = new HashMap<>();
+        List<Pending> pending = new ArrayList<>();
         for (int i = 0; i < specs.size(); i++) {
             JsonNode spec = specs.get(i);
             String type = text(spec.get("type"), 20);
@@ -281,6 +284,11 @@ public class BoardTools {
                     h = number(spec.get("h"), w);
                     data.put("color", text(spec.get("color"), 20, "yellow"));
                     data.put("text", text(spec.get("text"), 10_000, ""));
+                    double fit = NoteFit.height(data.get("text").asString(), w, h);
+                    if (fit > h) {
+                        grown.put(i, fit - h);
+                        h = fit;
+                    }
                 }
                 case "shape" -> {
                     String shape = text(spec.get("shape"), 20, "rectangle");
@@ -311,7 +319,8 @@ public class BoardTools {
                     hasHeight = special.hasHeight();
                 }
             }
-            double[] place = spec.hasNonNull("x") && spec.hasNonNull("y")
+            boolean placed = spec.hasNonNull("x") && spec.hasNonNull("y");
+            double[] place = placed
                     ? new double[] { number(spec.get("x"), 0), number(spec.get("y"), 0) } : placer.next(w, h);
             data.put("x", place[0]).put("y", place[1]).put("w", w);
             if (hasHeight) {
@@ -322,7 +331,11 @@ public class BoardTools {
             }
             putRotation(data, spec.get("rotation"));
             z += 1;
-            Incoming element = checked(ids.get(i), type, z, data, i);
+            pending.add(new Pending(i, type, z, data, placed));
+        }
+        makeRoomBelow(pending, grown);
+        for (Pending one : pending) {
+            Incoming element = checked(ids.get(one.index()), one.type(), one.z(), one.data(), one.index());
             incoming.add(element);
             made.put(element.id(), element.data());
         }
@@ -361,7 +374,46 @@ public class BoardTools {
                 created.add(node);
             }
         }
+        if (!grown.isEmpty()) {
+            result.put("note", ("%d sticky notes were made taller to fit their text at a readable size; elements "
+                    + "of this call below them moved down. Plan with their heights from now on, and keep the text "
+                    + "of a note short.").formatted(grown.size()));
+        }
         return result;
+    }
+
+    /** An element of a create_elements call before it is checked. */
+    private record Pending(int index, String type, double z, ObjectNode data, boolean placed) {
+    }
+
+    /**
+     * Moves the elements of one call that were placed below a note that grew
+     * for its text down by as much as it grew, so that a column of notes the
+     * model laid out for their usual size does not overlap. Elements placed in
+     * free space by the server already had the grown height.
+     */
+    private static void makeRoomBelow(List<Pending> pending, Map<Integer, Double> grown) {
+        List<Pending> taller = pending.stream().filter((one) -> one.placed() && grown.containsKey(one.index()))
+                .sorted(java.util.Comparator.comparingDouble((Pending one) -> one.data().get("y").asDouble()))
+                .toList();
+        for (Pending note : taller) {
+            double by = grown.get(note.index());
+            ObjectNode data = note.data();
+            double left = data.get("x").asDouble();
+            double right = left + data.get("w").asDouble();
+            double oldBottom = data.get("y").asDouble() + data.get("h").asDouble() - by;
+            for (Pending other : pending) {
+                ObjectNode at = other.data();
+                if (other == note || !other.placed() || !at.has("x") || !at.has("y")) {
+                    continue;
+                }
+                double x = at.get("x").asDouble();
+                double w = at.path("w").asDouble(0);
+                if (at.get("y").asDouble() >= oldBottom - 1 && x < right && x + w > left) {
+                    at.put("y", at.get("y").asDouble() + by);
+                }
+            }
+        }
     }
 
     ObjectNode updateElements(Bearer bearer, JsonNode args) {
@@ -418,6 +470,10 @@ public class BoardTools {
                 noFormat(change, "Element %s".formatted(element.id()), type);
             }
             ElementSpecs.change(element, data, change);
+            if (type.equals("note") && !change.hasNonNull("h") && (change.has("text") || change.hasNonNull("w"))) {
+                data.put("h", NoteFit.height(data.path("text").asString(""), data.path("w").asDouble(),
+                        data.path("h").asDouble()));
+            }
             if (type.equals("text") && change.has("size")) {
                 data.put("size", text(change.get("size"), 2, ""));
             }

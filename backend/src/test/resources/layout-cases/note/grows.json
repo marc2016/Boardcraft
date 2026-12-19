@@ -1,0 +1,9 @@
+{
+  "name": "grows",
+  "text": "Wir sollten vor dem nächsten Release eine Woche nur für Fehler und kleine Verbesserungen einplanen, damit die Rückmeldungen aus der Beta nicht liegen bleiben und alle wissen, was als Nächstes kommt.",
+  "w": 144,
+  "h": 144,
+  "expected": {
+    "h": 167.0
+  }
+}

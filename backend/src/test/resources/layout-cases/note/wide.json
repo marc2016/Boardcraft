@@ -1,0 +1,9 @@
+{
+  "name": "wide",
+  "text": "Ein breiter Zettel mit einem längeren Text, der auf einem schmalen Zettel nicht mehr passen würde, aber hier schon, weil er doppelt so breit ist wie üblich und viel Platz hat.",
+  "w": 288,
+  "h": 144,
+  "expected": {
+    "h": 144.0
+  }
+}

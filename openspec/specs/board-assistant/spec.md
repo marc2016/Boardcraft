@@ -328,6 +328,16 @@ The attach button SHALL be hidden where the administrator has not said that the 
 - **WHEN** the server's key points to an own server and the switch "The model reads images" is off
 - **THEN** the panel shows no attach button
 
+### Requirement: Short sticky notes
+
+The assistant SHALL be told to write one short point on a sticky note, about 3 to 12
+words, and to put longer content into several notes, a shape or a free text.
+
+#### Scenario: Ideas on notes
+
+- **WHEN** a person asks the assistant for ideas on sticky notes
+- **THEN** the model is instructed to write each idea as a short point on its own note
+
 ### Requirement: Asking back with options
 
 The assistant SHALL be able to ask the person one question with two to six options to

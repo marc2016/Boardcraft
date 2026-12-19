@@ -1,0 +1,9 @@
+{
+  "name": "lines",
+  "text": "Kurz\nmit\nvielen\nZeilen\nuntereinander\nund\nnoch\nmehr\nZeilen\nhier\nunten\nund\nweiter",
+  "w": 144,
+  "h": 144,
+  "expected": {
+    "h": 193.0
+  }
+}
