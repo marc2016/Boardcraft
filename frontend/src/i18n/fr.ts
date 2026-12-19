@@ -252,6 +252,10 @@ export const messages: Messages = {
       failed: 'L’assistant n’a pas pu terminer la demande. Réessaie.',
       no_key:
         'Aucune clé d’API n’est enregistrée pour l’assistant de ce tableau.',
+      no_images:
+        'Ce modèle ne sait pas lire les images. Demande sans images ou choisis un autre modèle.',
+      bad_image:
+        'Une image n’a pas pu être lue. Joins des images PNG, JPEG, WebP ou GIF de 5 Mo au plus.',
       assistant_busy: 'Une de tes demandes est encore en cours sur ce tableau.',
       invalid_confirmation:
         'Cette confirmation n’est plus valable. Demande à nouveau.',
@@ -1883,10 +1887,21 @@ export const messages: Messages = {
     setUpAction: 'Ouvrir les paramètres du tableau',
     gone: 'L’assistant n’est plus disponible sur ce tableau.',
     privacy: (provider) =>
-      `Tes demandes et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés à ${provider}, qui y répond.`,
+      `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés à ${provider}, qui y répond.`,
     privacyOwn: (address) =>
-      `Tes demandes et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés au serveur d’IA à l’adresse ${address}.`,
+      `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés au serveur d’IA à l’adresse ${address}.`,
     privacyOk: 'Compris',
+    attach: 'Joindre des images',
+    removePicture: (number) => `Retirer l’image ${number}`,
+    pictureAlt: (number) => `Image ${number}`,
+    tooManyPictures: 'Quatre images au plus par demande.',
+    pictureUnreadable:
+      'Cette image ne peut pas être lue. Essaie un PNG ou un JPEG.',
+    pictures: (count) =>
+      plural('fr', count, {
+        one: '# image',
+        other: '# images',
+      }),
     steps: {
       timerStarted: (time) =>
         time === '' ? 'Minuteur lancé' : `Minuteur lancé : ${time}`,
@@ -2074,6 +2089,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Les tableaux sans clé propre utilisent la clé ci-dessous. Désactivé, seuls les tableaux avec leur propre clé ont l’assistant.',
       serverKey: 'Clé du serveur',
+      readsImages: 'Le modèle lit les images',
+      readsImagesHint:
+        'Pour ton propre serveur : on peut joindre des images et l’assistant regarde les images d’un tableau. À activer seulement si le modèle sait voir.',
       dailyLimit: 'Demandes par personne et par jour',
       dailyLimitHint: 'Avec la clé du serveur, comptées sur tous les tableaux.',
       month: (requests, input, output) =>

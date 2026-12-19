@@ -24,7 +24,7 @@ The conversation shows the previews with the turn while the tab lives; what is k
 
 ### 2. The request
 
-With pictures the panel sends `multipart/form-data`: a part `ask` with the JSON of today and one part `image` per picture. Without pictures nothing changes. The server takes at most four parts of at most 5 MB each, decides the format with `ImageFormat` (SVG refused here), and refuses the whole request with `bad_image` otherwise. The pictures become media of the user message, after the text. Viewers may attach pictures too; they only read.
+With pictures the panel adds `images` to the JSON body of today: a list of pictures as base64. Without pictures nothing changes. (First planned as `multipart/form-data`; the JSON field keeps one way of reading the request, the CSRF handling and the stream as they are, and four pictures scaled in the panel stay well below the body limit.) The server takes at most four pictures of at most 5 MB each, decides the format from the content (SVG refused here), and refuses the whole request with `bad_image` otherwise. The pictures become media of the user message, after the text. Viewers may attach pictures too; they only read.
 
 ### 3. Looking at images of the board
 

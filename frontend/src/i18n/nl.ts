@@ -251,6 +251,10 @@ export const messages: Messages = {
       failed: 'De assistent kon de vraag niet afmaken. Probeer het opnieuw.',
       no_key:
         'Er is geen API-sleutel opgeslagen voor de assistent van dit bord.',
+      no_images:
+        'Dit model kan geen afbeeldingen lezen. Vraag het zonder afbeeldingen of kies een ander model.',
+      bad_image:
+        'Een afbeelding kon niet worden gelezen. Voeg PNG-, JPEG-, WebP- of GIF-afbeeldingen tot 5 MB toe.',
       assistant_busy: 'Er loopt nog een vraag van jou op dit bord.',
       invalid_confirmation:
         'Deze bevestiging is niet meer geldig. Vraag het opnieuw.',
@@ -1879,10 +1883,21 @@ export const messages: Messages = {
     setUpAction: 'Bordinstellingen openen',
     gone: 'De assistent is op dit bord niet meer beschikbaar.',
     privacy: (provider) =>
-      `Je vragen en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar ${provider} gestuurd en daar beantwoord.`,
+      `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar ${provider} gestuurd en daar beantwoord.`,
     privacyOwn: (address) =>
-      `Je vragen en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar de AI-server op ${address} gestuurd.`,
+      `Je vragen, de afbeeldingen die je toevoegt en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar de AI-server op ${address} gestuurd.`,
     privacyOk: 'Begrepen',
+    attach: 'Afbeeldingen toevoegen',
+    removePicture: (number) => `Afbeelding ${number} verwijderen`,
+    pictureAlt: (number) => `Afbeelding ${number}`,
+    tooManyPictures: 'Hoogstens vier afbeeldingen per vraag.',
+    pictureUnreadable:
+      'Deze afbeelding kan niet worden gelezen. Probeer PNG of JPEG.',
+    pictures: (count) =>
+      plural('nl', count, {
+        one: '# afbeelding',
+        other: '# afbeeldingen',
+      }),
     steps: {
       timerStarted: (time) =>
         time === '' ? 'Timer gestart' : `Timer gestart: ${time}`,
@@ -2070,6 +2085,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Borden zonder eigen sleutel gebruiken de sleutel hieronder. Uitgeschakeld hebben alleen borden met een eigen sleutel de assistent.',
       serverKey: 'Sleutel van de server',
+      readsImages: 'Het model leest afbeeldingen',
+      readsImagesHint:
+        'Voor een eigen server: mensen kunnen afbeeldingen toevoegen en de assistent bekijkt afbeeldingen op een bord. Zet dit alleen aan als het model kan zien.',
       dailyLimit: 'Vragen per persoon per dag',
       dailyLimitHint: 'Met de sleutel van de server, geteld over alle borden.',
       month: (requests, input, output) =>

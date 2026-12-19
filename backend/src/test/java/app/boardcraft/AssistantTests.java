@@ -105,6 +105,21 @@ class AssistantTests extends IntegrationTest {
         assertThat(ask(ada, board, "hello").events()).contains("done");
         assertThat(this.models.lastKey.ofServer()).isTrue();
 
+        // Whether the model of an own server reads images is for the administrator to say.
+        String picture = java.util.Base64.getEncoder().encodeToString(Images.png(40, 30));
+        assertThat(available.<Boolean>read("$.images")).isFalse();
+        Browser.Response blind = ada.post(assistantOf(board),
+                Map.of("request", UUID.randomUUID().toString(), "text", "what is this?", "images", List.of(picture)));
+        assertThat(blind.status()).isEqualTo(409);
+        assertThat(blind.<String>read("$.code")).isEqualTo("no_images");
+        assertThat(ada.put("/api/admin/assistant", Map.of("readsImages", true)).status()).isEqualTo(403);
+        assertThat(admin.put("/api/admin/assistant", Map.of("readsImages", true)).<Boolean>read("$.readsImages"))
+            .isTrue();
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.images")).isTrue();
+        assertThat(ask(ada, board,
+                Map.of("request", UUID.randomUUID().toString(), "text", "what is this?", "images", List.of(picture)))
+            .events()).contains("done");
+
         // The board's own key comes first.
         ada.put(assistantOf(board) + "/key", Map.of("provider", "anthropic", "key", KEY, "model", "claude-opus-5-5"));
         ask(ada, board, "hello");
@@ -173,7 +188,7 @@ class AssistantTests extends IntegrationTest {
         // The model was only offered the tools that read; a call of another one ends the request.
         assertThat(answer.events()).containsExactly("error");
         assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons", "read_people",
-                "count_dots", "read_chat", "read_comments");
+                "count_dots", "read_chat", "read_comments", "view_images");
         assertThat(elements(ada, board)).isEmpty();
         // Somebody who is not signed in, as a guest who joined by link, is refused.
         assertThat(browser().post(assistantOf(board), Map.of("request", UUID.randomUUID().toString(), "text", "hi"))
@@ -373,6 +388,94 @@ class AssistantTests extends IntegrationTest {
             assertThat(refused.<Boolean>read("step", "$.failed")).isTrue();
         }
         assertThat(own.receives("brought", Duration.ofMillis(300))).isFalse();
+    }
+
+    @Test
+    void picturesGoToTheModelWithTheRequestAndAreNotKept() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = boardWithKey(ada);
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        assertThat(ada.get(assistantOf(board)).<Boolean>read("$.images")).isTrue();
+        String photo = java.util.Base64.getEncoder().encodeToString(Images.jpeg(320, 200));
+        String shot = java.util.Base64.getEncoder().encodeToString(Images.png(64, 48));
+        this.models.then(Round.call("create_elements", "{\"elements\": [{\"type\": \"note\", \"text\": \"Point\"}]}"));
+        this.models.then(Round.say("One point."));
+
+        Answer answer = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text",
+                "turn this into sticky notes", "images", List.of(photo, shot)));
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        var first = (org.springframework.ai.chat.messages.UserMessage) this.models.prompts.getFirst()
+            .getInstructions()
+            .getLast();
+        assertThat(first.getMedia()).hasSize(2);
+        assertThat(first.getMedia().getFirst().getMimeType().toString()).isEqualTo("image/jpeg");
+        assertThat(first.getMedia().getLast().getDataAsByteArray()).isEqualTo(Images.png(64, 48));
+        // Nothing of the pictures is kept: the board has no image, only the note.
+        assertThat(JsonPath.<List<String>>read(elementsJson(ada, board), "$[*].type")).containsExactly("note");
+
+        // A viewer may show a picture too, and still only reads.
+        this.models.then(Round.say("A photo of a flip chart."));
+        assertThat(ask(bob, board, Map.of("request", UUID.randomUUID().toString(), "text", "what is this?", "images",
+                List.of(photo)))
+            .events()).contains("done");
+
+        // Five pictures, a file that is no picture, and an SVG are refused before anything reaches the provider.
+        int asked = this.models.prompts.size();
+        String pdf = java.util.Base64.getEncoder().encodeToString("%PDF-1.7 no picture".getBytes());
+        String svg = java.util.Base64.getEncoder()
+            .encodeToString("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1\" height=\"1\"/>".getBytes());
+        for (List<String> bad : List.of(List.of(photo, photo, photo, photo, photo), List.of(pdf), List.of(svg),
+                List.of("not base64 !"))) {
+            Browser.Response refused = ada.post(assistantOf(board),
+                    Map.of("request", UUID.randomUUID().toString(), "text", "look", "images", bad));
+            assertThat(refused.status()).isEqualTo(400);
+            assertThat(refused.<String>read("$.code")).isEqualTo("bad_image");
+        }
+        assertThat(this.models.prompts).hasSize(asked);
+    }
+
+    @Test
+    void theAssistantLooksAtImagesOfTheBoard() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        String stored = ada.postBytes("/api/boards/" + board + "/images", Images.png(3000, 1500), "image/png")
+            .read("$.id");
+        String drawing = ada
+            .postBytes("/api/boards/" + board + "/images",
+                    "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"/>".getBytes(),
+                    "image/svg+xml")
+            .read("$.id");
+        String image = UUID.randomUUID().toString();
+        String svg = UUID.randomUUID().toString();
+        String note = UUID.randomUUID().toString();
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        tab.put(Map.of("id", image, "type", "image", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 300, "h", 150, "image", stored, "name", "slide.png")),
+                Map.of("id", svg, "type", "image", "z", 2, "data",
+                        Map.of("x", 400, "y", 0, "w", 100, "h", 100, "image", drawing, "name", "drawing.svg")),
+                Map.of("id", note, "type", "note", "z", 3, "data",
+                        Map.of("x", 0, "y", 300, "w", 144, "h", 144, "color", "yellow", "text", "Slide")));
+        tab.next("elements");
+        this.models.then(Round.call("view_images", "{\"ids\": [\"%s\", \"%s\", \"%s\"]}".formatted(image, svg, note)));
+        this.models.then(Round.say("It shows a slide."));
+
+        Answer answer = ask(ada, board, "what does this picture show?");
+
+        // Looking is no step of the board, like reading.
+        assertThat(answer.events()).containsExactly("text", "done");
+        assertThat(this.models.offered).contains("view_images");
+        var shown = (org.springframework.ai.chat.messages.UserMessage) this.models.prompts.getLast()
+            .getInstructions()
+            .getLast();
+        // Only the image that can be drawn follows, scaled down to what a model reads.
+        assertThat(shown.getMedia()).hasSize(1);
+        assertThat(app.boardcraft.images.BoardImages.raster(shown.getMedia().getFirst().getDataAsByteArray())
+            .orElseThrow()
+            .width()).isEqualTo(1568);
     }
 
     @Test

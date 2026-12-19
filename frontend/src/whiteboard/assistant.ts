@@ -22,7 +22,13 @@ export interface AssistantConfirmation {
 }
 
 export type AssistantTurn =
-  | { id: string; role: 'user'; text: string }
+  | {
+      id: string
+      role: 'user'
+      text: string
+      /** How many pictures went with it; the pictures themselves are not kept. */
+      pictures?: number
+    }
   | {
       id: string
       role: 'assistant'
@@ -112,7 +118,14 @@ export function historyOf(
   return turns
     .filter((turn) => turn.text.trim() !== '')
     .slice(-SENT_TURNS)
-    .map((turn) => ({ role: turn.role, text: turn.text }))
+    .map((turn) => ({
+      role: turn.role,
+      // Pictures are not sent again: the model is told that there were some.
+      text:
+        turn.role === 'user' && (turn.pictures ?? 0) > 0
+          ? `${turn.text}\n[${turn.pictures} ${turn.pictures === 1 ? 'picture' : 'pictures'}]`
+          : turn.text,
+    }))
 }
 
 /** Steps as they are shown: the same thing done several times in a row is one line. */

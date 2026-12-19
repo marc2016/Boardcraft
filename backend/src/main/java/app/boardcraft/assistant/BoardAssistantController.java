@@ -69,7 +69,8 @@ class BoardAssistantController {
      * @param provider the provider that gets the board's content; null for an own server
      * @param address the address of an own server
      */
-    record Availability(boolean available, boolean write, boolean setUp, String provider, String address) {
+    record Availability(boolean available, boolean write, boolean setUp, String provider, String address,
+            boolean images) {
     }
 
     record View(double x, double y, double w, double h) {
@@ -79,7 +80,7 @@ class BoardAssistantController {
     }
 
     record Request(String request, String text, List<String> selection, View view, List<String> lastChanged,
-            List<HistoryTurn> history, String connection) {
+            List<HistoryTurn> history, String connection, List<String> images) {
     }
 
     record Confirmation(String request, String token, List<String> ids) {
@@ -121,14 +122,20 @@ class BoardAssistantController {
         Board board = this.access.require(id, principal.id(), Role.VIEWER);
         if (!this.assistant.on(id)) {
             // An owner can switch the board's assistant on again, but only where the server offers it.
-            return new Availability(false, false, false, null, null);
+            return new Availability(false, false, false, null, null, false);
         }
         Optional<Stored> key = this.assistant.stored(id);
         boolean owner = board.role() == Role.OWNER;
         return new Availability(key.isPresent(), board.role().atLeast(Role.EDITOR),
                 key.isEmpty() && owner && this.assistant.boardKeys(),
                 key.map((stored) -> stored.provider().label()).orElse(null),
-                key.filter((stored) -> stored.provider() == Provider.CUSTOM).map(Stored::address).orElse(null));
+                key.filter((stored) -> stored.provider() == Provider.CUSTOM).map(Stored::address).orElse(null),
+                key.map((stored) -> sees(stored.provider())).orElse(false));
+    }
+
+    /** Whether the model behind a key is shown pictures: an own server only where the administrator said so. */
+    private boolean sees(Provider provider) {
+        return provider != Provider.CUSTOM || this.instance.assistantOwnReadsImages();
     }
 
     @PostMapping
@@ -138,9 +145,13 @@ class BoardAssistantController {
         if (!this.assistant.on(id)) {
             throw ApiException.notFound();
         }
-        Ask ask = ask(body);
         Key key = this.assistant.key(id)
             .orElseThrow(() -> ApiException.conflict("no_key", "No API key is stored for the assistant of this board."));
+        boolean sees = sees(key.provider());
+        if (!sees && body.images() != null && !body.images().isEmpty()) {
+            throw ApiException.conflict("no_images", "The model of this board does not read pictures.");
+        }
+        Ask ask = ask(body, sees);
         String slot = principal.id() + "|" + id;
         if (!this.running.add(slot)) {
             throw ApiException.conflict("assistant_busy", "A request of yours is still running on this board.");
@@ -230,7 +241,7 @@ class BoardAssistantController {
         return new Deleted(deleted);
     }
 
-    private static Ask ask(Request body) {
+    private static Ask ask(Request body, boolean sees) {
         String text = body.text() != null ? body.text().strip() : "";
         if (text.isEmpty() || text.length() > MAX_TEXT) {
             throw ApiException.badRequest("invalid_text",
@@ -251,7 +262,8 @@ class BoardAssistantController {
         double[] visible = view != null && view.w() > 0 && view.h() > 0 && Double.isFinite(view.x() + view.y() + view.w() + view.h())
                 ? new double[] { view.x(), view.y(), view.w(), view.h() } : null;
         return new Ask(request(body.request()), text, ids(body.selection(), MAX_IDS), visible,
-                ids(body.lastChanged(), MAX_IDS), history, connection(body.connection()));
+                ids(body.lastChanged(), MAX_IDS), history, connection(body.connection()),
+                Pictures.attached(body.images()), sees);
     }
 
     /** The id of the tab on the board's socket, as the browser names it; the tools check whose it is. */

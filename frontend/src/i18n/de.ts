@@ -254,6 +254,10 @@ export const messages: Messages = {
         'Der Assistent konnte die Anfrage nicht abschließen. Versuch es noch einmal.',
       no_key:
         'Für den Assistenten dieses Boards ist kein API-Schlüssel hinterlegt.',
+      no_images:
+        'Dieses Modell kann keine Bilder lesen. Frag ohne Bilder oder wähle ein anderes Modell.',
+      bad_image:
+        'Ein Bild konnte nicht gelesen werden. Hänge PNG-, JPEG-, WebP- oder GIF-Bilder bis 5 MB an.',
       assistant_busy: 'Eine Anfrage von dir läuft noch auf diesem Board.',
       invalid_confirmation:
         'Diese Bestätigung gilt nicht mehr. Frag noch einmal.',
@@ -1884,10 +1888,21 @@ export const messages: Messages = {
     setUpAction: 'Board-Einstellungen öffnen',
     gone: 'Der Assistent ist auf diesem Board nicht mehr verfügbar.',
     privacy: (provider) =>
-      `Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an ${provider} gesendet und dort beantwortet.`,
+      `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an ${provider} gesendet und dort beantwortet.`,
     privacyOwn: (address) =>
-      `Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
+      `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
     privacyOk: 'Verstanden',
+    attach: 'Bilder anhängen',
+    removePicture: (number) => `Bild ${number} entfernen`,
+    pictureAlt: (number) => `Bild ${number}`,
+    tooManyPictures: 'Höchstens vier Bilder pro Anfrage.',
+    pictureUnreadable:
+      'Dieses Bild kann nicht gelesen werden. Versuch es mit PNG oder JPEG.',
+    pictures: (count) =>
+      plural('de', count, {
+        one: '# Bild',
+        other: '# Bilder',
+      }),
     steps: {
       timerStarted: (time) =>
         time === '' ? 'Timer gestartet' : `Timer gestartet: ${time}`,
@@ -2076,6 +2091,9 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Boards ohne eigenen Schlüssel nutzen den Schlüssel unten. Ausgeschaltet haben nur Boards mit eigenem Schlüssel den Assistenten.',
       serverKey: 'Schlüssel des Servers',
+      readsImages: 'Das Modell liest Bilder',
+      readsImagesHint:
+        'Für einen eigenen Server: Man kann Bilder anhängen, und der Assistent sieht sich Bilder auf einem Board an. Nur einschalten, wenn das Modell sehen kann.',
       dailyLimit: 'Anfragen pro Person und Tag',
       dailyLimitHint:
         'Mit dem Schlüssel des Servers, über alle Boards gezählt.',

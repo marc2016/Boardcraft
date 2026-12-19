@@ -27,6 +27,6 @@ None.
 
 ## Impact
 
-- Backend `app.boardcraft.assistant`: the request endpoint also takes `multipart/form-data` (the request as JSON plus the pictures); pictures become media of the user message in `AssistantRuns`; `view_images` as a tool of the assistant only (not MCP), which adds the pictures to the next round; a new error code `no_images`; image tokens are counted like all tokens. `ImageFormat` is reused for the check; a scaler for stored images.
+- Backend `app.boardcraft.assistant`: the request's JSON body also takes `images`, a list of pictures as base64; pictures become media of the user message in `AssistantRuns`; `view_images` as a tool of the assistant only (not MCP), which adds the pictures to the next round; a new error code `no_images`; image tokens are counted like all tokens. `ImageFormat` is reused for the check; a scaler for stored images.
 - Frontend `AssistantPanel.tsx`: attach, paste, drop, previews, scaling in a canvas, texts in eight languages. Admin section: one switch for an own server.
 - No migration (the switch is an instance setting in the existing table).

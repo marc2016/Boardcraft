@@ -1644,6 +1644,8 @@ export interface AssistantAvailability {
   provider: string | null
   /** The address of a server of one's own. */
   address: string | null
+  /** Whether pictures can go with a request; missing from a server before them. */
+  images?: boolean
 }
 
 /** One request to the assistant, with what the person looks at. */
@@ -1659,6 +1661,8 @@ export interface AssistantAsk {
   history: readonly { role: 'user' | 'assistant'; text: string }[]
   /** This tab on the board's connection, for what brings people to its view. */
   connection?: string
+  /** Pictures that go with the request, in base64. */
+  images?: readonly string[]
 }
 
 /** What the server tells while a request runs. */
@@ -1838,6 +1842,8 @@ export interface ServerAssistantSettings {
   forAllBoards: boolean
   dailyLimit: number
   encryption: boolean
+  /** Whether the model of an own server reads images. */
+  readsImages: boolean
   key: AssistantKey | null
   month: { requests: number; inputTokens: number; outputTokens: number }
 }
@@ -1905,7 +1911,7 @@ export function changeServerAssistantSettings(
   change: Partial<
     Pick<
       ServerAssistantSettings,
-      'enabled' | 'boardKeys' | 'forAllBoards' | 'dailyLimit'
+      'enabled' | 'boardKeys' | 'forAllBoards' | 'dailyLimit' | 'readsImages'
     >
   >,
 ) {
