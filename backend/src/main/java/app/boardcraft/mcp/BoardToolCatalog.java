@@ -172,15 +172,20 @@ public class BoardToolCatalog {
                         "{}", true, false, (bearer, args) -> tools.listBoards(bearer)),
                 tool("read_board", "Read a board", """
                         What is on a board: every element with id, type, position and size, text, colour, \
-                        connections of arrows, lock and group. At most 1000 elements; give an area or types \
-                        to read part of a large board. %s""".formatted(COORDINATES), """
+                        connections of arrows, lock and group, and how many elements of which type the board \
+                        has. A sticky note comes with its reactions as counts per kind, a mood meter with the \
+                        number of its answers and their average, lowest and highest value from 0 to 100. At \
+                        most 1000 elements; give an area or types to read part of a large board, or an offset \
+                        to read on. %s""".formatted(COORDINATES), """
                         {%s,
                          "area": {"type": "object", "description": "Only elements overlapping this rectangle.",
                                   "properties": {"x": {"type": "number"}, "y": {"type": "number"},
                                                  "w": {"type": "number"}, "h": {"type": "number"}},
                                   "required": ["x", "y", "w", "h"]},
                          "types": {"type": "array", "items": {"type": "string"},
-                                   "description": "Only these types, such as note, shape, text, line."}}
+                                   "description": "Only these types, such as note, shape, text, line."},
+                         "offset": {"type": "integer", "minimum": 0,
+                                    "description": "Skip this many matching elements: the nextOffset of the answer before."}}
                         """.formatted(BOARD_ID), true, false, tools::readBoard),
                 tool("search_elements", "Search elements", """
                         Elements whose text, label or title contains all words of the query, on one board or, \

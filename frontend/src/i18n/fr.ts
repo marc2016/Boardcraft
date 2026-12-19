@@ -1896,6 +1896,8 @@ export const messages: Messages = {
     clearYes: 'Supprimer',
     confirmExpired:
       'Cette question a expiré. Redemande si tu veux toujours supprimer.',
+    showOnBoard: 'Montrer sur le tableau',
+    buttonBack: 'Retour à la réponse de l’assistant',
     privacyOk: 'Compris',
     attach: 'Joindre des images',
     removePicture: (number) => `Retirer l’image ${number}`,
@@ -2027,6 +2029,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Supprimer',
     confirmKeep: 'Garder',
+    question: {
+      recommended: 'Recommandé',
+      own: 'Ta propre réponse',
+      send: 'Envoyer',
+      choose: 'Envoyer mon choix',
+      answered: (answer) => `Ta réponse: ${answer}`,
+      skipped: 'Ignorée : tu as demandé autre chose.',
+    },
     deleted: (count) =>
       plural('fr', count, {
         one: '# élément a été supprimé.',

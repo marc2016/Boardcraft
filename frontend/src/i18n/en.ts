@@ -1874,6 +1874,8 @@ export const en = {
     clearYes: 'Delete',
     confirmExpired:
       'This question has expired. Ask again if you still want to delete.',
+    showOnBoard: 'Show on the board',
+    buttonBack: 'Back to the assistant’s answer',
     privacyOk: 'Understood',
     attach: 'Attach pictures',
     removePicture: (number: number) => `Remove picture ${number}`,
@@ -2002,6 +2004,14 @@ export const en = {
       }),
     confirmDelete: 'Delete',
     confirmKeep: 'Keep',
+    question: {
+      recommended: 'Recommended',
+      own: 'Your own answer',
+      send: 'Send',
+      choose: 'Send my choice',
+      answered: (answer: string): string => `You answered: ${answer}`,
+      skipped: 'Skipped: you asked something else.',
+    },
     deleted: (count: number): string =>
       plural('en', count, {
         one: '# element was deleted.',

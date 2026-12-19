@@ -1897,6 +1897,8 @@ export const messages: Messages = {
     clearYes: 'Löschen',
     confirmExpired:
       'Diese Rückfrage ist abgelaufen. Frag noch einmal, wenn du weiterhin löschen möchtest.',
+    showOnBoard: 'Auf dem Board zeigen',
+    buttonBack: 'Zurück zur Antwort des Assistenten',
     privacyOk: 'Verstanden',
     attach: 'Bilder anhängen',
     removePicture: (number) => `Bild ${number} entfernen`,
@@ -2028,6 +2030,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Löschen',
     confirmKeep: 'Behalten',
+    question: {
+      recommended: 'Empfohlen',
+      own: 'Eigene Antwort',
+      send: 'Senden',
+      choose: 'Auswahl senden',
+      answered: (answer) => `Deine Antwort: ${answer}`,
+      skipped: 'Übersprungen: Du hast etwas anderes gefragt.',
+    },
     deleted: (count) =>
       plural('de', count, {
         one: '# Element wurde gelöscht.',

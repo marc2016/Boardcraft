@@ -1665,6 +1665,8 @@ export interface AssistantAsk {
   connection?: string
   /** Pictures that go with the request, in base64. */
   images?: readonly string[]
+  /** The assistant turn whose question this request answers (#359). */
+  answering?: string
 }
 
 /** What the server tells while a request runs. */
@@ -1678,6 +1680,13 @@ export type AssistantEvent =
     }
   | { event: 'text'; delta: string }
   | { event: 'confirm'; count: number; token: string; ids: string[] }
+  | {
+      event: 'question'
+      question: string
+      options: { label: string; description?: string }[]
+      recommended?: number
+      multiple: boolean
+    }
   | { event: 'done'; request: string; stopped: boolean }
   | { event: 'error'; code: string }
 

@@ -1969,6 +1969,8 @@ export const messages: Messages = {
     clearYes: 'Usuń',
     confirmExpired:
       'To pytanie wygasło. Poproś ponownie, jeśli nadal chcesz usunąć.',
+    showOnBoard: 'Pokaż na tablicy',
+    buttonBack: 'Wróć do odpowiedzi asystenta',
     privacyOk: 'Rozumiem',
     attach: 'Załącz obrazy',
     removePicture: (number) => `Usuń obraz ${number}`,
@@ -2137,6 +2139,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Usuń',
     confirmKeep: 'Zostaw',
+    question: {
+      recommended: 'Polecane',
+      own: 'Twoja własna odpowiedź',
+      send: 'Wyślij',
+      choose: 'Wyślij wybór',
+      answered: (answer) => `Twoja odpowiedź: ${answer}`,
+      skipped: 'Pominięte: padło inne pytanie.',
+    },
     deleted: (count) =>
       plural('pl', count, {
         one: 'Usunięto # element.',

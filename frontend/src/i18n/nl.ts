@@ -1892,6 +1892,8 @@ export const messages: Messages = {
     clearYes: 'Verwijderen',
     confirmExpired:
       'Deze vraag is verlopen. Vraag het opnieuw als je nog steeds wilt verwijderen.',
+    showOnBoard: 'Op het bord tonen',
+    buttonBack: 'Terug naar het antwoord van de assistent',
     privacyOk: 'Begrepen',
     attach: 'Afbeeldingen toevoegen',
     removePicture: (number) => `Afbeelding ${number} verwijderen`,
@@ -2023,6 +2025,14 @@ export const messages: Messages = {
       }),
     confirmDelete: 'Verwijderen',
     confirmKeep: 'Houden',
+    question: {
+      recommended: 'Aanbevolen',
+      own: 'Je eigen antwoord',
+      send: 'Versturen',
+      choose: 'Mijn keuze versturen',
+      answered: (answer) => `Jouw antwoord: ${answer}`,
+      skipped: 'Overgeslagen: je vroeg iets anders.',
+    },
     deleted: (count) =>
       plural('nl', count, {
         one: '# element is verwijderd.',
