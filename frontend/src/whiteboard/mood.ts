@@ -266,6 +266,28 @@ export function isAnonymousMood(element: BoardElement | undefined): boolean {
   return element?.type === 'mood' && element.data.named !== true
 }
 
+/** How far around an anonymous meter the pointer is hidden already, in board units, so that nobody sees it come close. */
+export const HIDE_AROUND = 16
+
+/**
+ * Whether a point of the board lies on, or just around, an anonymous meter:
+ * there the others do not see the pointer, before a press as well.
+ */
+export function onAnonymousMeter(
+  point: Point,
+  elements: readonly BoardElement[],
+): boolean {
+  return elements.some(
+    (element) =>
+      isAnonymousMood(element) &&
+      element.type === 'mood' &&
+      point.x >= element.data.x - HIDE_AROUND &&
+      point.x <= element.data.x + element.data.w + HIDE_AROUND &&
+      point.y >= element.data.y - HIDE_AROUND &&
+      point.y <= element.data.y + element.data.h + HIDE_AROUND,
+  )
+}
+
 /** The one selected meter, if exactly one element is selected and it is a meter. */
 export function selectedMeter(store: BoardStore): MoodElement | undefined {
   const selected = store.selected()

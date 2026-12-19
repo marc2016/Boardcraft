@@ -51,7 +51,7 @@ import {
   liesInAnonymousArea,
 } from './anonymousAreas'
 import { isAnonymousDot } from './dots'
-import { isAnonymousMood, type MoodOp } from './mood'
+import { isAnonymousMood, onAnonymousMeter, type MoodOp } from './mood'
 import type { TodoOp } from './todo'
 import type { Playback } from './playback'
 
@@ -826,8 +826,11 @@ export class BoardSync implements ChangeListener {
 
   /** Where the person's pointer is on the board. Sent at most 20 times a second. */
   pointerAt(point: Point) {
-    // In an anonymous area, the others do not see the pointer, until it leaves it.
-    const inArea = inAnonymousArea(point, anonymousAreas(this.store.all()))
+    // In an anonymous area or over an anonymous mood meter, the others do not see the pointer, until it leaves.
+    const elements = this.store.all()
+    const inArea =
+      inAnonymousArea(point, anonymousAreas(elements)) ||
+      onAnonymousMeter(point, elements)
     if (inArea !== this.pointerInArea) {
       this.pointerInArea = inArea
       if (inArea && Date.now() >= this.pointerHiddenUntil) {
@@ -1414,10 +1417,11 @@ export class BoardSync implements ChangeListener {
         store.personLeft(message.id)
         break
       case 'cursor':
-        // A pointer in an anonymous area is not shown, also when an older app still sends it.
+        // A pointer in an anonymous area or over an anonymous meter is not shown, also when an older app still sends it.
         if (
           message.hidden === true ||
-          inAnonymousArea(message, anonymousAreas(store.all()))
+          inAnonymousArea(message, anonymousAreas(store.all())) ||
+          onAnonymousMeter(message, store.all())
         ) {
           store.cursorHidden(message.id)
           break

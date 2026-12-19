@@ -51,7 +51,7 @@ For one selected meter, the selection bar SHALL offer the toggle "Show names on 
 - **THEN** the slider carries no name and shows no initials
 
 ### Requirement: Answering anonymously unseen
-While a person presses or drags on the scale of an anonymous meter, and for 1.5 seconds after they let go, the others SHALL NOT see that person's pointer. An anonymous meter SHALL never be shown to the others as selected by someone. The board's history SHALL record a change of a slider on an anonymous meter without naming a person. A slider's key SHALL NOT tell who it belongs to.
+While a person's pointer lies on an anonymous meter or within 16 board units around it, and while they press or drag on its scale and for 1.5 seconds after they let go, the others SHALL NOT see that person's pointer. An anonymous meter SHALL never be shown to the others as selected by someone. The board's history SHALL record a change of a slider on an anonymous meter without naming a person. A slider's key SHALL NOT tell who it belongs to.
 
 #### Scenario: The pointer is hidden
 - **WHEN** Ada drags her slider on an anonymous meter while Bob watches
@@ -60,6 +60,10 @@ While a person presses or drags on the scale of an anonymous meter, and for 1.5 
 #### Scenario: History without a name
 - **WHEN** Ada answers on an anonymous meter and Bob opens the time machine at that step
 - **THEN** the step names nobody
+
+#### Scenario: Hidden before the press
+- **WHEN** Ada moves her pointer over an anonymous meter without pressing while Bob watches
+- **THEN** Bob does not see Ada's pointer until it leaves the meter
 
 ### Requirement: Meter settings
 For one selected meter, the selection bar SHALL offer the person's own slider as a slider control that the keyboard moves, "Take my slider back", the named toggle, and "Take all sliders back". Taking all back SHALL NOT work on a locked meter. Changing named or anonymous SHALL NOT change sliders already placed.

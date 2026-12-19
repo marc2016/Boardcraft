@@ -168,6 +168,42 @@ describe('mood meters', () => {
     ).toBe(false)
   })
 
+  it('hide the pointer as soon as it is over an anonymous meter, before any press', async () => {
+    await openBoard('owner', meter('m'))
+    pointer('pointerMove', 200, 200)
+    await waitFor(() =>
+      expect(boardServer.last.sentOf('cursor')).toHaveLength(1),
+    )
+
+    pointer('pointerMove', at(30).x, at(30).y)
+    pointer('pointerMove', at(60).x, at(60).y)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+
+    expect(boardServer.last.sentOf('cursor').slice(1)).toEqual([
+      { type: 'cursor', hidden: true },
+    ])
+    // Away from the meter, it shows again.
+    pointer('pointerMove', 200, 200)
+    await waitFor(() =>
+      expect(boardServer.last.sentOf('cursor').at(-1)).toMatchObject({
+        x: expect.any(Number),
+      }),
+    )
+  })
+
+  it('show the pointer over a named meter', async () => {
+    await openBoard('owner', meter('m', { named: true }))
+
+    pointer('pointerMove', at(30).x, at(30).y)
+
+    await waitFor(() =>
+      expect(boardServer.last.sentOf('cursor')).toHaveLength(1),
+    )
+    expect(boardServer.last.sentOf('cursor')[0]).toMatchObject({
+      x: expect.any(Number),
+    })
+  })
+
   it('write the name onto sliders of a named meter, without hiding the pointer', async () => {
     await openBoard('owner', meter('m', { named: true }))
 
