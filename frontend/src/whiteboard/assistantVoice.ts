@@ -133,7 +133,10 @@ export interface Recording {
 export async function startRecording(): Promise<Recording> {
   // Made first, while the tap still counts: browsers let sound run only after one.
   const context = new AudioContext()
-  const running = context.resume().catch(() => undefined)
+  const running = Promise.race([
+    context.resume().catch(() => undefined),
+    new Promise((done) => window.setTimeout(done, 2000)),
+  ])
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -156,21 +159,34 @@ export async function startRecording(): Promise<Recording> {
       new Blob([LISTENER], { type: 'text/javascript' }),
     )
     try {
-      await context.audioWorklet.addModule(module)
+      // Never waited for without end: the person is told when sound does not start.
+      await Promise.race([
+        context.audioWorklet.addModule(module),
+        new Promise((_, refuse) =>
+          window.setTimeout(
+            () => refuse(new Error('The audio worklet does not load.')),
+            8000,
+          ),
+        ),
+      ])
     } finally {
       URL.revokeObjectURL(module)
     }
-    // A browser that does not let the sound run leaves this waiting for good.
-    await Promise.race([
-      running,
-      new Promise((done) => window.setTimeout(done, 2000)),
-    ])
+    // A browser that does not let the sound run leaves this waiting for good;
+    // a busy one can take some seconds.
+    await running
     if (context.state !== 'running') {
-      // Once more now that the microphone is granted, which is what some browsers wait for.
-      await Promise.race([
-        context.resume().catch(() => undefined),
-        new Promise((done) => window.setTimeout(done, 2000)),
-      ])
+      await new Promise<void>((done) => {
+        const giveUp = window.setTimeout(done, 8000)
+        context.addEventListener('statechange', () => {
+          if (context.state === 'running') {
+            window.clearTimeout(giveUp)
+            done()
+          }
+        })
+        // Once more now that the microphone is granted, which is what some browsers wait for.
+        void context.resume().catch(() => undefined)
+      })
     }
     if (context.state !== 'running') {
       throw new Error('The audio context does not run.')
