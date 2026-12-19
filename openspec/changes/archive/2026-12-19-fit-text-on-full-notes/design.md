@@ -18,3 +18,11 @@ needed height with the layout's size, so it grows a note only when 10 px does no
 
 The size is never stored, so every client and every export agrees on it without a model
 change, and old boards need no migration.
+
+## Notes made elsewhere
+
+Notes from the assistant and MCP tools (`BoardTools.createElements`), Miro imports and
+old clients are stored with any height; nothing grows them, because growing happens
+where text is typed. So the drawn layout goes on shrinking below 10 px, down to 4 px,
+until the text fits, while `grownToFitText` stops at 10 px and grows the note from
+there. Such a note never spills its text; made larger, its text grows back.

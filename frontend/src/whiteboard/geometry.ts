@@ -112,23 +112,33 @@ function textArea(element: TextBoxElement): Box {
 export const NOTE_MIN_FONT_SIZE = 10
 
 /**
- * The text of a sticky note in the largest size, from the usual one down to the
- * smallest in steps of a pixel, at which it fits the note; past the smallest it
- * stays there, and the note grows to fit it.
+ * The smallest size of all for the text of a note that was made elsewhere too
+ * small for it, by the assistant, an import or an older client: it is drawn this
+ * small rather than spill out of the note, until someone makes the note larger.
  */
-function noteLayout(text: string, box: Box): TextLayout {
+const NOTE_LAST_FONT_SIZE = 4
+
+/**
+ * The text of a sticky note in the largest size, from the usual one down to
+ * `floor` in steps of a pixel, at which it fits the note; past `floor` it stays
+ * there.
+ */
+function noteLayout(text: string, box: Box, floor: number): TextLayout {
   let fontSize = ELEMENT_FONT_SIZE
   let lines = wrapText(text, box.w, fontSize)
-  while (
-    fontSize > NOTE_MIN_FONT_SIZE &&
-    linesHeight(lines.length, fontSize) > box.h
-  ) {
+  while (fontSize > floor && linesHeight(lines.length, fontSize) > box.h) {
     fontSize -= 1
     lines = wrapText(text, box.w, fontSize)
   }
   return { lines, fontSize, box, face: PLAIN_FACE }
 }
 
+/**
+ * How the text of an element is set. The text of a sticky note gets smaller
+ * until it fits; a note that does not even fit it at the smallest usual size is
+ * grown by `grownToFitText` where its text is typed, and drawn smaller still
+ * where it was made elsewhere.
+ */
 export function textLayout(element: TextBoxElement): TextLayout {
   const box = textArea(element)
   if (element.type === 'shape') {
@@ -139,7 +149,7 @@ export function textLayout(element: TextBoxElement): TextLayout {
     return { lines, fontSize, box, face, format }
   }
   if (element.type === 'note') {
-    return noteLayout(element.data.text, box)
+    return noteLayout(element.data.text, box, NOTE_LAST_FONT_SIZE)
   }
   const fontSize =
     element.type === 'text'
@@ -189,7 +199,10 @@ export function grownToFitText<T extends BoardElement>(element: T): T {
   if (element.type !== 'note' && element.type !== 'shape') {
     return element
   }
-  const layout = textLayout(element)
+  const layout =
+    element.type === 'note'
+      ? noteLayout(element.data.text, textArea(element), NOTE_MIN_FONT_SIZE)
+      : textLayout(element)
   const needed =
     (linesHeight(layout.lines.length, layout.fontSize) + 2 * TEXT_PADDING) /
     textShare(element)

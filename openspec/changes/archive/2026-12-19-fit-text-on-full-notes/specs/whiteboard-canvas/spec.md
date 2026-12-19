@@ -2,11 +2,10 @@
 
 ### Requirement: Text fits on sticky notes
 
-The text of a sticky note SHALL be set in the usual size while it fits inside the note.
-Text that does not fit SHALL be set smaller, in steps of a pixel, until it fits, down to a
-smallest size of 10 px. Only text that does not fit at the smallest size SHALL make the
-note taller. The size SHALL follow from the note's size and text alone and SHALL be the
-same for everyone on the board and in exports.
+The text of a sticky note SHALL be set in the usual size while it fits. Text that does
+not fit SHALL be set smaller, a pixel at a time, down to 10 px; only past that SHALL typing
+make the note taller. A note made elsewhere too small for its text SHALL show it smaller
+still, inside the note. The size SHALL follow from the note alone, the same for everyone.
 
 #### Scenario: Short text
 
@@ -27,3 +26,8 @@ same for everyone on the board and in exports.
 
 - **WHEN** an editor makes a sticky note with shrunk text larger
 - **THEN** its text grows back towards the usual size
+
+#### Scenario: Note made elsewhere too small for its text
+
+- **WHEN** the assistant, an import or another tool puts a sticky note on the board whose text does not fit even at the smallest size
+- **THEN** the text is drawn smaller still so that it stays inside the note, and grows back when the note is made larger

@@ -824,6 +824,13 @@ describe('text on elements', () => {
     expect(grownToFitText(full)).toBe(full)
   })
 
+  it('draws a note made too small elsewhere with smaller text still, rather than spill out', () => {
+    const made = note('a', { text: 'word '.repeat(40).trim() })
+    const layout = textLayout(made)
+    expect(layout.fontSize).toBeLessThan(NOTE_MIN_FONT_SIZE)
+    expect(layout.lines.length * layout.fontSize * 1.3).toBeLessThanOrEqual(76)
+  })
+
   it('makes a note higher only when the smallest size does not fit', () => {
     const long = note('a', { text: 'word '.repeat(40).trim() })
     const grown = grownToFitText(long)

@@ -15,6 +15,8 @@ when a note gets full; Boardcraft should do the same.
 - Only text that does not fit even at 10 px makes the note taller, as all text does today.
 - Making a note larger lets its text grow back towards 16 px; making it smaller shrinks
   the text first and the note only stops at the smallest size.
+- A note made by the assistant, an MCP tool or an import too small for its text shows the
+  text smaller still instead of letting it spill out of the note.
 - Shapes, free text and mind map topics keep their sizes as they are.
 
 ## Capabilities
