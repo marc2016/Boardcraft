@@ -2023,6 +2023,20 @@ export const messages: Messages = {
     putDone: 'Het antwoord staat op het bord.',
     putCut:
       'Het antwoord staat op het bord, ingekort tot de lengte die een tekst kan hebben.',
+    grantRead: (name, where) =>
+      `Mag de assistent ‘${name}’ lezen? De inhoud wordt naar ${where} gestuurd.`,
+    grantWrite: (name, where) =>
+      `Mag de assistent ‘${name}’ lezen en er kopieën aan toevoegen? De inhoud wordt naar ${where} gestuurd.`,
+    grantAllow: 'Toestaan',
+    grantNotNow: 'Nu niet',
+    grantDeclined: (name) => `‘${name}’ is met rust gelaten.`,
+    grantExpired: (name) =>
+      `De vraag over ‘${name}’ is verlopen. Vraag het opnieuw.`,
+    openBoard: (name) => `Bord ‘${name}’ openen`,
+    otherBoardNote:
+      'Ongedaan maken hier haalt kopieën op een ander bord niet weg.',
+    privacyBoards:
+      'De namen van je andere borden worden meegestuurd, hun inhoud pas nadat je het voor een bord toestaat.',
     privacyOk: 'Begrepen',
     attach: 'Afbeeldingen toevoegen',
     removePicture: (number) => `Afbeelding ${number} verwijderen`,
@@ -2073,6 +2087,17 @@ export const messages: Messages = {
           one: '# element naar voren gehaald',
           other: '# elementen naar voren gehaald',
         }),
+      copiedHere: (count) =>
+        plural('nl', count, {
+          one: '1 element van een ander bord hierheen gekopieerd',
+          other: '# elementen van een ander bord hierheen gekopieerd',
+        }),
+      copiedThere: (count) =>
+        plural('nl', count, {
+          one: '1 element naar een ander bord gekopieerd',
+          other: '# elementen naar een ander bord gekopieerd',
+        }),
+      boardCreated: 'Bord aangemaakt',
       sentToBack: (count) =>
         plural('nl', count, {
           one: '# element naar achteren gestuurd',

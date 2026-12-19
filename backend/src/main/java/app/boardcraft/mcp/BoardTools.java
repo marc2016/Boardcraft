@@ -24,6 +24,8 @@ import app.boardcraft.boards.Board;
 import app.boardcraft.boards.BoardAccess;
 import app.boardcraft.boards.Role;
 import app.boardcraft.web.ApiException;
+import app.boardcraft.boards.Boards;
+import app.boardcraft.images.BoardImages;
 import app.boardcraft.whiteboard.BoardElements;
 import app.boardcraft.whiteboard.BoardRooms;
 import app.boardcraft.whiteboard.Element;
@@ -95,27 +97,48 @@ public class BoardTools {
 
     private final RateWindows changes;
 
+    private final RateWindows newBoards;
+
     private final ElementSpecs specs;
 
     private final ElementReactions reactions;
 
+    private final Boards boards;
+
+    private final BoardImages images;
+
     BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock,
-            ElementSpecs specs, ElementReactions reactions) {
+            ElementSpecs specs, ElementReactions reactions, Boards boards, BoardImages images) {
         this.reactions = reactions;
+        this.boards = boards;
+        this.images = images;
         this.access = access;
         this.elements = elements;
         this.rooms = rooms;
         this.instance = instance;
         this.specs = specs;
         this.changes = new RateWindows(clock, Duration.ofMinutes(1), ELEMENTS_PER_MINUTE);
+        this.newBoards = new RateWindows(clock, Duration.ofMinutes(1), BOARDS_PER_MINUTE);
     }
 
     // ---- Reading ---------------------------------------------------------------------
 
     ObjectNode listBoards(Bearer bearer) {
+        return listBoards(bearer, JSON.createObjectNode());
+    }
+
+    /** The boards of the person, all of them or those whose name contains every word of {@code query}. */
+    ObjectNode listBoards(Bearer bearer, JsonNode args) {
+        String query = text(args.get("query"), 200);
+        List<String> words = query == null || query.isBlank() ? List.of()
+                : List.of(query.toLowerCase(Locale.ROOT).strip().split("\\s+"));
         ObjectNode result = JSON.createObjectNode();
         ArrayNode list = result.putArray("boards");
         for (Board board : this.access.overview(bearer.accountId())) {
+            String name = board.name().toLowerCase(Locale.ROOT);
+            if (!words.stream().allMatch(name::contains)) {
+                continue;
+            }
             list.addObject()
                 .put("id", board.id().toString())
                 .put("name", board.name())
@@ -762,6 +785,170 @@ public class BoardTools {
             }
         }
         return result;
+    }
+
+    // ---- Across boards ---------------------------------------------------------------
+
+    /** The most boards one person creates through assistants in a minute. */
+    static final int BOARDS_PER_MINUTE = 10;
+
+    ObjectNode createBoard(Bearer bearer, JsonNode args) {
+        if (!bearer.mayWrite()) {
+            throw new ToolError("This connection may only read boards.");
+        }
+        String name = text(args.get("name"), 200);
+        if (name == null || name.isBlank()) {
+            throw new ToolError("Give the board a name.");
+        }
+        if (this.newBoards.take(bearer.accountId().toString(), 1) > 0) {
+            throw new ToolError("Too many new boards in a short time. Wait a minute.");
+        }
+        Board board;
+        try {
+            board = this.boards.create(bearer.accountId(), name.strip(), null);
+        }
+        catch (ApiException ex) {
+            throw new ToolError("The board could not be created: " + ex.getMessage());
+        }
+        ObjectNode result = JSON.createObjectNode();
+        result.putObject("created").put("id", board.id().toString()).put("name", board.name()).put("role", "owner");
+        return result;
+    }
+
+    /**
+     * Copies elements of one board of the person to another one they may edit: with what belongs to them, as a
+     * duplicate takes it along, unlocked and under new ids, with their images. Nothing on the target is changed.
+     */
+    ObjectNode copyToBoard(Bearer bearer, JsonNode args) {
+        if (!bearer.mayWrite()) {
+            throw new ToolError("This connection may only read boards.");
+        }
+        Board from = boardNamed(bearer, args.get("fromBoard"), Role.VIEWER, "fromBoard");
+        Board to = boardNamed(bearer, args.get("toBoard"), Role.EDITOR, "toBoard");
+        if (from.id().equals(to.id())) {
+            throw new ToolError("Both are the same board. Use duplicate_elements to copy within a board.");
+        }
+        List<Element> everything = this.elements.of(from.id());
+        Set<UUID> ids = new LinkedHashSet<>();
+        members(from, args.get("ids")).forEach((element) -> ids.add(element.id()));
+        List<Element> originals = new ArrayList<>(ElementCopies.originals(everything, ids));
+        // A video file belongs to its board's store and does not travel; a linked video does.
+        int leftOut = originals.size();
+        originals.removeIf((element) -> element.type().equals("video")
+                && element.data().path("provider").asString("").equals("file"));
+        leftOut -= originals.size();
+        if (originals.isEmpty()) {
+            throw new ToolError("None of these elements can be copied to another board.");
+        }
+        if (originals.size() > MOST_PER_CALL) {
+            throw new ToolError("That would create %d elements; at most %d per call. Copy fewer elements."
+                .formatted(originals.size(), MOST_PER_CALL));
+        }
+        // Where the copies go: to the place named, or into free space to the right of what is on the target.
+        double[] box = null;
+        for (Element element : originals) {
+            if (!element.type().equals("line") && !element.type().equals("pen")) {
+                double[] one = bounds(element);
+                box = box == null ? new double[] { one[0], one[1] }
+                        : new double[] { Math.min(box[0], one[0]), Math.min(box[1], one[1]) };
+            }
+        }
+        List<Element> there = this.elements.of(to.id());
+        double right = 0;
+        double top = 0;
+        boolean any = false;
+        for (Element element : there) {
+            if (!element.type().equals("line") && !element.type().equals("pen")) {
+                double[] one = bounds(element);
+                right = any ? Math.max(right, one[0] + one[2]) : one[0] + one[2];
+                top = any ? Math.min(top, one[1]) : one[1];
+                any = true;
+            }
+        }
+        double x = args.hasNonNull("x") ? args.get("x").asDouble() : any ? right + 96 : 0;
+        double y = args.hasNonNull("y") ? args.get("y").asDouble() : top;
+        double dx = box != null ? Math.round(x - box[0]) : 0;
+        double dy = box != null ? Math.round(y - box[1]) : 0;
+        Map<UUID, Element> byId = index(everything);
+        List<ElementCopies.Copy> copies = ElementCopies.of(originals, everything, 1, 1, dx, dy);
+        Set<UUID> copied = new HashSet<>();
+        originals.forEach((element) -> copied.add(element.id()));
+        Set<UUID> pictures = new LinkedHashSet<>();
+        for (ElementCopies.Copy copy : copies) {
+            UUID image = uuid(copy.data().get("image"));
+            if (copy.type().equals("image") && image != null) {
+                pictures.add(image);
+            }
+        }
+        Map<UUID, UUID> images = pictures.isEmpty() ? Map.of()
+                : this.images.copyImages(pictures, to.id(), bearer.accountId());
+        double z = there.stream().mapToDouble(Element::z).max().orElse(0);
+        List<Incoming> incoming = new ArrayList<>();
+        for (ElementCopies.Copy copy : copies) {
+            ObjectNode data = copy.data();
+            if (copy.type().equals("line")) {
+                // An end at an element that stays behind becomes a free end where that element was.
+                for (String side : List.of("from", "to")) {
+                    UUID at = uuid(data.path(side).path("element"));
+                    Element stays = at != null && !copied.contains(at) ? byId.get(at) : null;
+                    if (at != null && !copied.contains(at)) {
+                        double[] one = stays != null && !stays.type().equals("line") ? bounds(stays)
+                                : new double[] { 0, 0, 0, 0 };
+                        ObjectNode end = data.putObject(side);
+                        end.put("x", Math.round(one[0] + one[2] / 2 + dx)).put("y", Math.round(one[1] + one[3] / 2 + dy));
+                    }
+                }
+            }
+            if (copy.type().equals("topic") && copy.sibling() != null) {
+                // A branch without its parent is a map of its own on the other board.
+                Element original = byId.get(copy.original());
+                data.remove(List.of("parent", "order", "side"));
+                data.put("x", original.data().path("x").asDouble() + dx).put("y", original.data().path("y").asDouble() + dy);
+            }
+            if (copy.type().equals("image")) {
+                UUID image = images.get(uuid(data.get("image")));
+                if (image == null) {
+                    leftOut++;
+                    continue;
+                }
+                data.put("image", image.toString());
+            }
+            z += 1;
+            incoming.add(checked(copy.id(), copy.type(), z, data, incoming.size()));
+        }
+        List<Element> changed = apply(bearer, to, incoming, List.of());
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode list = result.putArray("copied");
+        Map<UUID, Element> stored = index(changed);
+        for (ElementCopies.Copy copy : copies) {
+            Element element = stored.get(copy.id());
+            if (element != null && !element.type().equals("pen")) {
+                list.add(summary(element).put("copyOf", copy.original().toString()));
+            }
+        }
+        result.putObject("board").put("id", to.id().toString()).put("name", to.name());
+        if (leftOut > 0) {
+            result.put("leftOut", leftOut);
+            result.put("note", "%d elements were not copied: uploaded video files and images that are gone stay on their board."
+                .formatted(leftOut));
+        }
+        return result;
+    }
+
+    private Board boardNamed(Bearer bearer, JsonNode id, Role minimum, String field) {
+        UUID board = uuid(id);
+        if (board == null) {
+            throw new ToolError("Give %s, a board id as list_boards shows it.".formatted(field));
+        }
+        try {
+            return this.access.require(board, bearer.accountId(), minimum);
+        }
+        catch (ApiException ex) {
+            if (ex.status().value() == 404) {
+                throw new ToolError("Board not found.");
+            }
+            throw new ToolError("Your role on the board to copy to does not allow editing.");
+        }
     }
 
     // ---- Shared ----------------------------------------------------------------------

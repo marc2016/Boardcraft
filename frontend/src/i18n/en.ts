@@ -2007,6 +2007,19 @@ export const en = {
     putDone: 'The answer is on the board.',
     putCut:
       'The answer is on the board, shortened to the length a text can have.',
+    grantRead: (name: string, where: string) =>
+      `Let the assistant read “${name}”? Its content is sent to ${where}.`,
+    grantWrite: (name: string, where: string) =>
+      `Let the assistant read “${name}” and add copies to it? Its content is sent to ${where}.`,
+    grantAllow: 'Allow',
+    grantNotNow: 'Not now',
+    grantDeclined: (name: string) => `“${name}” was left alone.`,
+    grantExpired: (name: string) =>
+      `The question about “${name}” has expired. Ask again.`,
+    openBoard: (name: string) => `Open board “${name}”`,
+    otherBoardNote: 'Copies on another board are not taken back by undo here.',
+    privacyBoards:
+      'The names of your other boards are sent too, their content only after you allow it for a board.',
     privacyOk: 'Understood',
     attach: 'Attach pictures',
     removePicture: (number: number) => `Remove picture ${number}`,
@@ -2054,6 +2067,17 @@ export const en = {
           one: 'Brought # element to the front',
           other: 'Brought # elements to the front',
         }),
+      copiedHere: (count: number): string =>
+        plural('en', count, {
+          one: 'Copied # element here from another board',
+          other: 'Copied # elements here from another board',
+        }),
+      copiedThere: (count: number): string =>
+        plural('en', count, {
+          one: 'Copied # element to another board',
+          other: 'Copied # elements to another board',
+        }),
+      boardCreated: 'Created a board',
       sentToBack: (count: number): string =>
         plural('en', count, {
           one: 'Sent # element to the back',

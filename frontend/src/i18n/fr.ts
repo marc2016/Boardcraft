@@ -2029,6 +2029,19 @@ export const messages: Messages = {
     putDone: 'La réponse est sur le tableau.',
     putCut:
       'La réponse est sur le tableau, raccourcie à la longueur qu’un texte peut avoir.',
+    grantRead: (name, where) =>
+      `Autoriser l’assistant à lire « ${name} » ? Son contenu est envoyé à ${where}.`,
+    grantWrite: (name, where) =>
+      `Autoriser l’assistant à lire « ${name} » et à y ajouter des copies ? Son contenu est envoyé à ${where}.`,
+    grantAllow: 'Autoriser',
+    grantNotNow: 'Pas maintenant',
+    grantDeclined: (name) => `« ${name} » n’a pas été touché.`,
+    grantExpired: (name) => `La question sur « ${name} » a expiré. Redemande.`,
+    openBoard: (name) => `Ouvrir le tableau « ${name} »`,
+    otherBoardNote:
+      'Annuler ici ne retire pas les copies sur un autre tableau.',
+    privacyBoards:
+      'Les noms de tes autres tableaux sont envoyés aussi, leur contenu seulement après ton accord pour un tableau.',
     privacyOk: 'Compris',
     attach: 'Joindre des images',
     removePicture: (number) => `Retirer l’image ${number}`,
@@ -2079,6 +2092,17 @@ export const messages: Messages = {
           one: '# élément mis au premier plan',
           other: '# éléments mis au premier plan',
         }),
+      copiedHere: (count) =>
+        plural('fr', count, {
+          one: '1 élément copié ici depuis un autre tableau',
+          other: '# éléments copiés ici depuis un autre tableau',
+        }),
+      copiedThere: (count) =>
+        plural('fr', count, {
+          one: '1 élément copié vers un autre tableau',
+          other: '# éléments copiés vers un autre tableau',
+        }),
+      boardCreated: 'Tableau créé',
       sentToBack: (count) =>
         plural('fr', count, {
           one: '# élément mis à l’arrière-plan',

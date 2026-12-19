@@ -78,7 +78,46 @@ public class BoardToolCatalog {
         every.add(tidyTool(tidy));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
-        this.all = every.stream().filter((tool) -> !tool.name().equals("bring_people")).toList();
+        List<BoardTool> served = new ArrayList<>(
+                every.stream().filter((tool) -> !tool.name().equals("bring_people")).toList());
+        served.addAll(acrossBoards(tools));
+        this.all = List.copyOf(served);
+    }
+
+    /** A tool as the MCP server offers it, with the board named in its arguments. */
+    public BoardTool named(String name) {
+        return this.all.stream().filter((tool) -> tool.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    /** The tools that reach from one board to another. They are not bound to a board. */
+    private static List<BoardTool> acrossBoards(BoardTools tools) {
+        return List.of(required(tool("create_board", "Create a board", """
+                Creates an empty board that you own, at the top level of your boards. Answers with its id.""", """
+                {"name": {"type": "string", "description": "The name of the new board."}}
+                """, false, false, tools::createBoard), "name"),
+                required(tool("copy_elements_to_board", "Copy elements to another board", """
+                        Copies elements of one board to another board that you may edit: with what belongs to \
+                        them (the arrows between them, the notes of a table, the topics below a topic), under \
+                        new ids and unlocked, with their images. Without x and y the copies go into free space \
+                        to the right of what is on the target board. Nothing on either board is changed or \
+                        deleted. Answers with the copies.""", """
+                        {"fromBoard": {"type": "string", "description": "The id of the board to copy from."},
+                         "toBoard": {"type": "string", "description": "The id of the board to copy to."},
+                         "ids": {"type": "array", "items": {"type": "string"}, "maxItems": 200},
+                         "x": {"type": "number", "description": "Left edge of the copies on the target board."},
+                         "y": {"type": "number", "description": "Top edge of the copies on the target board."}}
+                        """, false, false, tools::copyToBoard), "fromBoard", "toBoard", "ids"));
+    }
+
+    /** The same tool with exactly these fields required. */
+    private static BoardTool required(BoardTool tool, String... fields) {
+        ObjectNode schema = tool.schema().deepCopy();
+        ArrayNode required = schema.putArray("required");
+        for (String field : fields) {
+            required.add(field);
+        }
+        return new BoardTool(tool.name(), tool.title(), tool.description(), schema, tool.readOnly(),
+                tool.destructive(), tool.handler());
     }
 
     /** Every tool, as the MCP server offers them. */
@@ -171,8 +210,11 @@ public class BoardToolCatalog {
 
     private static List<BoardTool> tools(BoardTools tools, StructureTools structures) {
         return List.of(
-                tool("list_boards", "List boards", "The boards you can open, with your role on each.",
-                        "{}", true, false, (bearer, args) -> tools.listBoards(bearer)),
+                tool("list_boards", "List boards", "The boards you can open, with your role on each.", """
+                        {"search": {"type": "string",
+                                    "description": "Optional: only boards whose name contains all these words."}}
+                        """, true, false, (bearer, args) -> tools.listBoards(bearer,
+                                JSON.createObjectNode().set("query", args.path("search")))),
                 tool("read_board", "Read a board", """
                         What is on a board: every element with id, type, position and size, text, colour, \
                         connections of arrows, lock and group, and how many elements of which type the board \
