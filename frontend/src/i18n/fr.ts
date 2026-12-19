@@ -1888,6 +1888,49 @@ export const messages: Messages = {
       `Tes demandes et le contenu de ce tableau sont envoyés au serveur d’IA à l’adresse ${address}.`,
     privacyOk: 'Compris',
     steps: {
+      broughtToFront: (count) =>
+        plural('fr', count, {
+          one: '# élément mis au premier plan',
+          other: '# éléments mis au premier plan',
+        }),
+      sentToBack: (count) =>
+        plural('fr', count, {
+          one: '# élément mis à l’arrière-plan',
+          other: '# éléments mis à l’arrière-plan',
+        }),
+      copied: (count) =>
+        plural('fr', count, {
+          one: '# élément copié',
+          other: '# éléments copiés',
+        }),
+      mindMap: (count) =>
+        plural('fr', count, {
+          one: 'Carte mentale créée avec # sujet',
+          other: 'Carte mentale créée avec # sujets',
+        }),
+      topics: (count) =>
+        plural('fr', count, {
+          one: '# sujet ajouté',
+          other: '# sujets ajoutés',
+        }),
+      sorted: (count) =>
+        plural('fr', count, {
+          one: '# note adhésive rangée dans le tableau',
+          other: '# notes adhésives rangées dans le tableau',
+        }),
+      table: 'Tableau créé',
+      tableChanged: 'Tableau modifié',
+      todo: 'Liste de tâches modifiée',
+      locked: (count) =>
+        plural('fr', count, {
+          one: '# élément verrouillé',
+          other: '# éléments verrouillés',
+        }),
+      unlocked: (count) =>
+        plural('fr', count, {
+          one: '# élément déverrouillé',
+          other: '# éléments déverrouillés',
+        }),
       read: 'Tableau consulté',
       search: 'Recherche dans le tableau',
       created: (count) =>

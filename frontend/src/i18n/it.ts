@@ -1903,6 +1903,49 @@ export const messages: Messages = {
       `Le tue richieste e il contenuto di questa lavagna vengono inviati al server IA all’indirizzo ${address}.`,
     privacyOk: 'Ho capito',
     steps: {
+      broughtToFront: (count) =>
+        plural('it', count, {
+          one: '# elemento portato in primo piano',
+          other: '# elementi portati in primo piano',
+        }),
+      sentToBack: (count) =>
+        plural('it', count, {
+          one: '# elemento portato in secondo piano',
+          other: '# elementi portati in secondo piano',
+        }),
+      copied: (count) =>
+        plural('it', count, {
+          one: '# elemento copiato',
+          other: '# elementi copiati',
+        }),
+      mindMap: (count) =>
+        plural('it', count, {
+          one: 'Mappa mentale creata con # argomento',
+          other: 'Mappa mentale creata con # argomenti',
+        }),
+      topics: (count) =>
+        plural('it', count, {
+          one: '# argomento aggiunto',
+          other: '# argomenti aggiunti',
+        }),
+      sorted: (count) =>
+        plural('it', count, {
+          one: '# nota adesiva ordinata nella tabella',
+          other: '# note adesive ordinate nella tabella',
+        }),
+      table: 'Tabella creata',
+      tableChanged: 'Tabella modificata',
+      todo: 'Lista di cose da fare modificata',
+      locked: (count) =>
+        plural('it', count, {
+          one: '# elemento bloccato',
+          other: '# elementi bloccati',
+        }),
+      unlocked: (count) =>
+        plural('it', count, {
+          one: '# elemento sbloccato',
+          other: '# elementi sbloccati',
+        }),
       read: 'Lavagna consultata',
       search: 'Ricerca nella lavagna',
       created: (count) =>

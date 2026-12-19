@@ -1,0 +1,130 @@
+{
+  "name": "folded-and-ties",
+  "topics": [
+    {
+      "id": "10a3d6b2-aa05-411a-b271-5945795e8229",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 10,
+      "y": 10,
+      "w": 140,
+      "h": 50
+    },
+    {
+      "id": "4f426dcb-b394-4b36-bb2d-420f0f88080b",
+      "side": "right",
+      "order": 1,
+      "folded": true,
+      "x": 0,
+      "y": 0,
+      "w": 90,
+      "h": 33,
+      "parent": "10a3d6b2-aa05-411a-b271-5945795e8229"
+    },
+    {
+      "id": "ae658f33-fe3b-490b-93f4-48b3a5aa3c81",
+      "side": "right",
+      "order": 1,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 90,
+      "h": 33,
+      "parent": "10a3d6b2-aa05-411a-b271-5945795e8229"
+    },
+    {
+      "id": "b774eb52-48db-40af-b215-8370d269a9a5",
+      "side": "left",
+      "order": 0,
+      "folded": true,
+      "x": 0,
+      "y": 0,
+      "w": 110,
+      "h": 54,
+      "parent": "10a3d6b2-aa05-411a-b271-5945795e8229"
+    },
+    {
+      "id": "58d5563d-ab2c-431e-a315-128862c33a4f",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 70,
+      "h": 33,
+      "parent": "4f426dcb-b394-4b36-bb2d-420f0f88080b"
+    },
+    {
+      "id": "5affb229-7631-4992-b0ce-583505c6af07",
+      "side": "right",
+      "order": 1,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 70,
+      "h": 33,
+      "parent": "4f426dcb-b394-4b36-bb2d-420f0f88080b"
+    },
+    {
+      "id": "7e62aa0a-1df9-4d78-9c65-39382b0537e6",
+      "side": "right",
+      "order": 2,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 70,
+      "h": 33,
+      "parent": "4f426dcb-b394-4b36-bb2d-420f0f88080b"
+    },
+    {
+      "id": "49952399-c4aa-4ac1-b7dc-76fb0f17a300",
+      "side": "right",
+      "order": 5,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 70,
+      "h": 33,
+      "parent": "ae658f33-fe3b-490b-93f4-48b3a5aa3c81"
+    },
+    {
+      "id": "65dc9f50-3f63-4f83-bd05-61e6211c70cf",
+      "side": "right",
+      "order": 5,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 70,
+      "h": 33,
+      "parent": "ae658f33-fe3b-490b-93f4-48b3a5aa3c81"
+    }
+  ],
+  "centre": "10a3d6b2-aa05-411a-b271-5945795e8229",
+  "expected": {
+    "10a3d6b2-aa05-411a-b271-5945795e8229": {
+      "x": 10,
+      "y": 10
+    },
+    "49952399-c4aa-4ac1-b7dc-76fb0f17a300": {
+      "x": 352,
+      "y": 26
+    },
+    "4f426dcb-b394-4b36-bb2d-420f0f88080b": {
+      "x": 222,
+      "y": -31
+    },
+    "65dc9f50-3f63-4f83-bd05-61e6211c70cf": {
+      "x": 352,
+      "y": 69
+    },
+    "ae658f33-fe3b-490b-93f4-48b3a5aa3c81": {
+      "x": 222,
+      "y": 47
+    },
+    "b774eb52-48db-40af-b215-8370d269a9a5": {
+      "x": -172,
+      "y": 8
+    }
+  }
+}

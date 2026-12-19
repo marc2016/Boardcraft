@@ -67,6 +67,12 @@ public class BoardTools {
 
     private static final Set<String> WITH_TEXT = Set.of("note", "shape", "text", "topic");
 
+    /** The format of the text in a shape: each part with the value that is stored as no value at all. */
+    private static final Map<String, String> SHAPE_FORMAT = Map.of("align", "center", "valign", "middle", "font",
+            "sans", "textSize", "m");
+
+    private static final List<String> SHAPE_FLAGS = List.of("bold", "italic", "underline", "strike");
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     /** A tool call that cannot be done; the message goes to the assistant. */
@@ -87,11 +93,15 @@ public class BoardTools {
 
     private final RateWindows changes;
 
-    BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock) {
+    private final ElementSpecs specs;
+
+    BoardTools(BoardAccess access, BoardElements elements, BoardRooms rooms, InstanceSettings instance, Clock clock,
+            ElementSpecs specs) {
         this.access = access;
         this.elements = elements;
         this.rooms = rooms;
         this.instance = instance;
+        this.specs = specs;
         this.changes = new RateWindows(clock, Duration.ofMinutes(1), ELEMENTS_PER_MINUTE);
     }
 
@@ -171,11 +181,27 @@ public class BoardTools {
         return result;
     }
 
+    ObjectNode searchIcons(Bearer bearer, JsonNode args) {
+        String query = text(args.get("query"), 100);
+        if (query == null || query.isBlank()) {
+            throw new ToolError("Give a query.");
+        }
+        List<String> words = List.of(query.toLowerCase(Locale.ROOT).trim().split("[\\s-]+"));
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode icons = result.putArray("icons");
+        app.boardcraft.whiteboard.IconNames.search(words, 30).forEach(icons::add);
+        if (icons.isEmpty()) {
+            result.put("note", "No icon has this name. Icon names are English; try another word.");
+        }
+        return result;
+    }
+
     // ---- Editing ---------------------------------------------------------------------
 
     ObjectNode createElements(Bearer bearer, JsonNode args) {
         Board board = board(bearer, args, Role.EDITOR);
         JsonNode specs = list(args.get("elements"));
+        ElementSpecs.requireFewImages(specs);
         List<Element> existing = this.elements.of(board.id());
         Map<UUID, Element> byId = index(existing);
         double z = existing.stream().mapToDouble(Element::z).max().orElse(0);
@@ -206,6 +232,7 @@ public class BoardTools {
             ObjectNode data = JSON.createObjectNode();
             double w;
             double h;
+            boolean hasHeight = !"text".equals(type);
             switch (type == null ? "" : type) {
                 case "note" -> {
                     w = number(spec.get("w"), noteSize);
@@ -225,6 +252,7 @@ public class BoardTools {
                     data.put("fill", fill);
                     data.put("fillOpacity", spec.hasNonNull("fillOpacity") ? spec.get("fillOpacity").asInt() : 20);
                     data.put("text", text(spec.get("text"), 10_000, ""));
+                    putFormat(data, spec);
                 }
                 case "text" -> {
                     w = number(spec.get("w"), TEXT_WIDTH);
@@ -233,14 +261,22 @@ public class BoardTools {
                     data.put("size", text(spec.get("size"), 2, "m"));
                     data.put("text", text(spec.get("text"), 10_000, ""));
                 }
-                default -> throw new ToolError(
-                        "Element %d: type must be note, shape, text or arrow, not \"%s\".".formatted(i + 1, type));
+                default -> {
+                    ElementSpecs.Spec special = this.specs.of(bearer, board, type, spec, noteSize, i);
+                    data = special.data();
+                    w = special.w();
+                    h = special.h();
+                    hasHeight = special.hasHeight();
+                }
             }
             double[] place = spec.hasNonNull("x") && spec.hasNonNull("y")
                     ? new double[] { number(spec.get("x"), 0), number(spec.get("y"), 0) } : placer.next(w, h);
             data.put("x", place[0]).put("y", place[1]).put("w", w);
-            if (!type.equals("text")) {
+            if (hasHeight) {
                 data.put("h", h);
+            }
+            if (!type.equals("shape")) {
+                noFormat(spec, "Element %d".formatted(i + 1), type);
             }
             putRotation(data, spec.get("rotation"));
             z += 1;
@@ -334,7 +370,12 @@ public class BoardTools {
                 if (change.has("fillOpacity")) {
                     data.put("fillOpacity", change.get("fillOpacity").asInt());
                 }
+                putFormat(data, change);
             }
+            else {
+                noFormat(change, "Element %s".formatted(element.id()), type);
+            }
+            ElementSpecs.change(element, data, change);
             if (type.equals("text") && change.has("size")) {
                 data.put("size", text(change.get("size"), 2, ""));
             }
@@ -434,6 +475,42 @@ public class BoardTools {
         return changedResult("ungrouped", apply(bearer, board, incoming, List.of()));
     }
 
+    /**
+     * Locks or unlocks elements and changes nothing else. Elements that are in
+     * the wanted state already are left out and named.
+     */
+    ObjectNode lockElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        JsonNode wanted = args.get("locked");
+        if (wanted == null || !wanted.isBoolean()) {
+            throw new ToolError("Say locked: true to lock or locked: false to unlock.");
+        }
+        boolean lock = wanted.asBoolean();
+        List<Incoming> incoming = new ArrayList<>();
+        List<Element> asWanted = new ArrayList<>();
+        for (Element element : members(board, args.get("ids"))) {
+            if (element.data().path("locked").asBoolean(false) == lock) {
+                asWanted.add(element);
+                continue;
+            }
+            ObjectNode data = element.data().deepCopy();
+            if (lock) {
+                data.put("locked", true);
+            }
+            else {
+                data.remove("locked");
+            }
+            incoming.add(checked(element.id(), element.type(), element.z(), data, 0));
+        }
+        ObjectNode result = changedResult(lock ? "locked" : "unlocked",
+                incoming.isEmpty() ? List.of() : apply(bearer, board, incoming, List.of()));
+        if (!asWanted.isEmpty()) {
+            ArrayNode already = result.putArray(lock ? "alreadyLocked" : "alreadyUnlocked");
+            asWanted.forEach((element) -> already.add(element.id().toString()));
+        }
+        return result;
+    }
+
     ObjectNode arrangeElements(Bearer bearer, JsonNode args) {
         Board board = board(bearer, args, Role.EDITOR);
         List<Element> members = members(board, args.get("ids"));
@@ -479,9 +556,119 @@ public class BoardTools {
         return changedResult("arranged", apply(bearer, board, incoming, List.of()));
     }
 
+    /** Brings elements to the front or sends them to the back, as the two actions of the app do. */
+    ObjectNode orderElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        String to = text(args.get("to"), 10, "");
+        if (!to.equals("front") && !to.equals("back")) {
+            throw new ToolError("to must be front or back.");
+        }
+        List<Element> existing = this.elements.of(board.id());
+        Set<UUID> wanted = new HashSet<>();
+        members(board, args.get("ids")).forEach((element) -> wanted.add(element.id()));
+        List<Element> moving = new ArrayList<>();
+        List<Element> locked = new ArrayList<>();
+        existing.stream().sorted(java.util.Comparator.comparingDouble(Element::z)).forEach((element) -> {
+            if (wanted.contains(element.id())) {
+                (element.data().path("locked").asBoolean(false) ? locked : moving).add(element);
+            }
+        });
+        double top = existing.stream().mapToDouble(Element::z).max().orElse(0) + 1;
+        double bottom = existing.stream().mapToDouble(Element::z).min().orElse(0) - moving.size();
+        List<Incoming> incoming = new ArrayList<>();
+        for (int i = 0; i < moving.size(); i++) {
+            Element element = moving.get(i);
+            incoming.add(checked(element.id(), element.type(), (to.equals("front") ? top : bottom) + i,
+                    element.data().deepCopy(), i));
+        }
+        ObjectNode result = changedResult(to.equals("front") ? "broughtToFront" : "sentToBack",
+                incoming.isEmpty() ? List.of() : apply(bearer, board, incoming, List.of()));
+        if (!locked.isEmpty()) {
+            ArrayNode skipped = result.putArray("lockedAndLeft");
+            locked.forEach((element) -> skipped.add(element.id().toString()));
+        }
+        return result;
+    }
+
+    /** Copies elements beside themselves, once or several times, as "Duplicate" does in the app. */
+    ObjectNode duplicateElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        int copies = args.hasNonNull("copies") ? args.get("copies").asInt() : 1;
+        if (copies < 1 || copies > 20) {
+            throw new ToolError("copies must be between 1 and 20.");
+        }
+        double dx = args.hasNonNull("dx") ? args.get("dx").asDouble() : args.hasNonNull("dy") ? 0 : 24;
+        double dy = args.hasNonNull("dy") ? args.get("dy").asDouble() : args.hasNonNull("dx") ? 0 : 24;
+        List<Element> everything = this.elements.of(board.id());
+        Set<UUID> ids = new LinkedHashSet<>();
+        members(board, args.get("ids")).forEach((element) -> ids.add(element.id()));
+        List<Element> originals = ElementCopies.originals(everything, ids);
+        if (originals.size() * copies > MOST_PER_CALL) {
+            throw new ToolError(("That would create %d elements; at most %d per call. Copy fewer elements or make "
+                    + "fewer copies.").formatted(originals.size() * copies, MOST_PER_CALL));
+        }
+        double z = everything.stream().mapToDouble(Element::z).max().orElse(0);
+        List<Incoming> incoming = new ArrayList<>();
+        Map<UUID, UUID> originalOf = new HashMap<>();
+        Map<UUID, ObjectNode> topics = new LinkedHashMap<>();
+        Map<UUID, Element> stored = new HashMap<>();
+        for (Element element : everything) {
+            if (element.type().equals("topic")) {
+                topics.put(element.id(), element.data().deepCopy());
+                stored.put(element.id(), element);
+            }
+        }
+        Set<UUID> maps = new LinkedHashSet<>();
+        Map<UUID, Double> zOf = new HashMap<>();
+        List<ElementCopies.Copy> made = new ArrayList<>();
+        for (int number = 1; number <= copies; number++) {
+            for (ElementCopies.Copy copy : ElementCopies.of(originals, everything, number, copies, dx * number,
+                    dy * number)) {
+                z += 1;
+                zOf.put(copy.id(), z);
+                originalOf.put(copy.id(), copy.original());
+                made.add(copy);
+                if (copy.type().equals("topic")) {
+                    topics.put(copy.id(), copy.data());
+                }
+                if (copy.sibling() != null) {
+                    maps.add(copy.sibling());
+                }
+            }
+        }
+        // A map that got a topic beside an existing one is laid out again; this moves its other topics too.
+        for (UUID centre : maps) {
+            StructureTools.places(topics, centre).forEach((id, at) -> {
+                ObjectNode data = topics.get(id);
+                Element was = stored.get(id);
+                boolean moved = data.path("x").asDouble() != at[0] || data.path("y").asDouble() != at[1];
+                data.put("x", at[0]).put("y", at[1]);
+                if (was != null && moved) {
+                    incoming.add(checked(id, "topic", was.z(), data, 0));
+                }
+            });
+        }
+        for (ElementCopies.Copy copy : made) {
+            incoming.add(checked(copy.id(), copy.type(), zOf.get(copy.id()), copy.data(), incoming.size(),
+                    copy.original()));
+        }
+        List<Element> changed = apply(bearer, board, incoming, List.of());
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode list = result.putArray("copied");
+        Map<UUID, Element> byId = index(changed);
+        for (ElementCopies.Copy copy : made) {
+            Element element = byId.get(copy.id());
+            // Ink and the notes of a table come along without being listed.
+            if (element != null && !element.type().equals("pen")) {
+                list.add(summary(element).put("copyOf", copy.original().toString()));
+            }
+        }
+        return result;
+    }
+
     // ---- Shared ----------------------------------------------------------------------
 
-    private List<Element> apply(Bearer bearer, Board board, List<Incoming> puts, List<UUID> deletes) {
+    List<Element> apply(Bearer bearer, Board board, List<Incoming> puts, List<UUID> deletes) {
         int count = puts.size() + deletes.size();
         long wait = this.changes.take(bearer.tokenId().toString(), count);
         if (wait > 0) {
@@ -499,7 +686,7 @@ public class BoardTools {
         }
     }
 
-    private Board board(Bearer bearer, JsonNode args, Role minimum) {
+    Board board(Bearer bearer, JsonNode args, Role minimum) {
         if (minimum == Role.EDITOR && !bearer.mayWrite()) {
             throw new ToolError("This connection may only read boards.");
         }
@@ -518,7 +705,7 @@ public class BoardTools {
         }
     }
 
-    private List<Element> members(Board board, JsonNode ids) {
+    List<Element> members(Board board, JsonNode ids) {
         JsonNode list = list(ids);
         Map<UUID, Element> byId = index(this.elements.of(board.id()));
         List<Element> members = new ArrayList<>();
@@ -532,9 +719,10 @@ public class BoardTools {
         return members;
     }
 
-    private static void unlocked(Element element) {
+    static void unlocked(Element element) {
         if (element.data().path("locked").asBoolean(false)) {
-            throw new ToolError("Element %s is locked. Somebody has to unlock it in the app first.".formatted(element.id()));
+            throw new ToolError(("Element %s is locked. It can be unlocked with lock_elements, but only if the person asked "
+                    + "for it to be unlocked.").formatted(element.id()));
         }
     }
 
@@ -545,7 +733,7 @@ public class BoardTools {
         }
     }
 
-    private static Element existing(Map<UUID, Element> byId, JsonNode idNode, int index) {
+    static Element existing(Map<UUID, Element> byId, JsonNode idNode, int index) {
         UUID id = uuid(idNode);
         Element element = id != null ? byId.get(id) : null;
         if (element == null) {
@@ -555,8 +743,16 @@ public class BoardTools {
         return element;
     }
 
-    private static Incoming checked(UUID id, String type, double z, ObjectNode data, int index) {
+    static Incoming checked(UUID id, String type, double z, ObjectNode data, int index) {
+        return checked(id, type, z, data, index, null);
+    }
+
+    /** @param copyOf the note a new note is a copy of, whose reactions it takes along; or null */
+    static Incoming checked(UUID id, String type, double z, ObjectNode data, int index, UUID copyOf) {
         ObjectNode element = JSON.createObjectNode().put("id", id.toString()).put("type", type).put("z", z);
+        if (copyOf != null && type.equals("note")) {
+            element.put("copyOf", copyOf.toString());
+        }
         element.set("data", data);
         try {
             return ElementCheck.check(element);
@@ -727,11 +923,23 @@ public class BoardTools {
                 node.put("h", Math.round(box[3]));
             }
             copy(data, node, "text", "title", "color", "shape", "size", "rotation", "emoji", "icon", "name", "fill");
+            if (element.type().equals("shape")) {
+                copy(data, node, "align", "valign", "font", "textSize", "bold", "italic", "underline", "strike");
+            }
+            copy(data, node, "label", "mode", "seconds", "colors", "named", "provider", "columns", "rows");
             if (element.type().equals("todo")) {
                 ArrayNode entries = node.putArray("entries");
                 data.path("entries").forEach((entry) -> entries.addObject()
+                    .put("id", entry.path("id").asString(""))
                     .put("text", entry.path("text").asString(""))
                     .put("done", entry.path("done").asBoolean(false)));
+                if (data.path("hideDone").asBoolean(false)) {
+                    node.put("hideDone", true);
+                }
+            }
+            if (element.type().equals("note") && data.has("cell")) {
+                ObjectNode cell = node.putObject("cell");
+                copy(data.get("cell"), cell, "table", "column", "row");
             }
             if (element.type().equals("topic")) {
                 copy(data, node, "parent", "side");
@@ -756,7 +964,7 @@ public class BoardTools {
         return node.put("x", Math.round(end.path("x").asDouble())).put("y", Math.round(end.path("y").asDouble()));
     }
 
-    private static void copy(JsonNode from, ObjectNode to, String... fields) {
+    static void copy(JsonNode from, ObjectNode to, String... fields) {
         for (String field : fields) {
             JsonNode value = from.get(field);
             if (value != null && !value.isNull() && !(value.isString() && value.asString().isEmpty())) {
@@ -777,14 +985,52 @@ public class BoardTools {
         return text.toString();
     }
 
-    private static ObjectNode changedResult(String key, List<Element> stored) {
+    static ObjectNode changedResult(String key, List<Element> stored) {
         ObjectNode result = JSON.createObjectNode();
         ArrayNode list = result.putArray(key);
         stored.forEach((element) -> list.add(summary(element)));
         return result;
     }
 
-    private static void putRotation(ObjectNode data, JsonNode rotation) {
+    /**
+     * Sets the parts of a shape's text format that are named. A part set to its
+     * default goes, so that the shape is stored as one that never had it.
+     */
+    private static void putFormat(ObjectNode data, JsonNode from) {
+        SHAPE_FORMAT.forEach((field, standard) -> {
+            if (from.has(field)) {
+                String value = text(from.get(field), 20);
+                if (value == null || value.equals(standard)) {
+                    data.remove(field);
+                }
+                else {
+                    data.put(field, value);
+                }
+            }
+        });
+        for (String flag : SHAPE_FLAGS) {
+            if (from.has(flag)) {
+                if (from.get(flag).asBoolean(false)) {
+                    data.put(flag, true);
+                }
+                else {
+                    data.remove(flag);
+                }
+            }
+        }
+    }
+
+    /** Only shapes have a text format: says so for any other kind that is given one. */
+    private static void noFormat(JsonNode from, String which, String type) {
+        for (String field : List.of("align", "valign", "font", "textSize", "bold", "italic", "underline", "strike")) {
+            if (from.has(field)) {
+                throw new ToolError(("%s (%s) has no text format: only shapes take %s. A free text has size and "
+                        + "color, a sticky note has color only.").formatted(which, type, field));
+            }
+        }
+    }
+
+    static void putRotation(ObjectNode data, JsonNode rotation) {
         if (rotation == null || rotation.isNull()) {
             data.remove("rotation");
         }
@@ -793,13 +1039,13 @@ public class BoardTools {
         }
     }
 
-    private static Map<UUID, Element> index(List<Element> elements) {
+    static Map<UUID, Element> index(List<Element> elements) {
         Map<UUID, Element> byId = new LinkedHashMap<>();
         elements.forEach((element) -> byId.put(element.id(), element));
         return byId;
     }
 
-    private static JsonNode list(JsonNode node) {
+    static JsonNode list(JsonNode node) {
         if (node == null || !node.isArray() || node.isEmpty()) {
             throw new ToolError("Give a non-empty list.");
         }
@@ -825,7 +1071,7 @@ public class BoardTools {
         return values;
     }
 
-    private static UUID uuid(JsonNode node) {
+    static UUID uuid(JsonNode node) {
         if (node == null || !node.isString()) {
             return null;
         }
@@ -837,7 +1083,7 @@ public class BoardTools {
         }
     }
 
-    private static String text(JsonNode node, int max) {
+    static String text(JsonNode node, int max) {
         if (node == null || node.isNull()) {
             return null;
         }
@@ -848,17 +1094,17 @@ public class BoardTools {
         return value;
     }
 
-    private static String text(JsonNode node, int max, String missing) {
+    static String text(JsonNode node, int max, String missing) {
         String value = text(node, max);
         return value != null ? value : missing;
     }
 
-    private static double number(JsonNode node, double missing) {
+    static double number(JsonNode node, double missing) {
         return node != null && node.isNumber() ? node.asDouble() : missing;
     }
 
     /** Places new elements in free space to the right of what is on the board, in rows. */
-    private static final class Placer {
+    static final class Placer {
 
         private final double left;
 

@@ -1893,6 +1893,49 @@ export const messages: Messages = {
       `Tus peticiones y el contenido de este tablero se envían al servidor de IA en ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      broughtToFront: (count) =>
+        plural('es', count, {
+          one: '# elemento traído al frente',
+          other: '# elementos traídos al frente',
+        }),
+      sentToBack: (count) =>
+        plural('es', count, {
+          one: '# elemento enviado al fondo',
+          other: '# elementos enviados al fondo',
+        }),
+      copied: (count) =>
+        plural('es', count, {
+          one: '# elemento copiado',
+          other: '# elementos copiados',
+        }),
+      mindMap: (count) =>
+        plural('es', count, {
+          one: 'Mapa mental creado con # tema',
+          other: 'Mapa mental creado con # temas',
+        }),
+      topics: (count) =>
+        plural('es', count, {
+          one: '# tema añadido',
+          other: '# temas añadidos',
+        }),
+      sorted: (count) =>
+        plural('es', count, {
+          one: '# nota adhesiva ordenada en la tabla',
+          other: '# notas adhesivas ordenadas en la tabla',
+        }),
+      table: 'Tabla creada',
+      tableChanged: 'Tabla modificada',
+      todo: 'Lista de tareas modificada',
+      locked: (count) =>
+        plural('es', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('es', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Tablero consultado',
       search: 'Búsqueda en el tablero',
       created: (count) =>

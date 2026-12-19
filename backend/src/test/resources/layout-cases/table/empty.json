@@ -1,0 +1,19 @@
+{
+  "name": "empty",
+  "table": {
+    "id": "153e7c2a-26a2-40bd-bb12-87fff52ddf5d",
+    "x": 40,
+    "y": 60,
+    "columns": [
+      "a8948c89-3b61-4676-a6bb-7dbd2d1c9af0",
+      "d4c28c2e-7c26-447f-8316-909e3bbbe9ea"
+    ],
+    "rows": []
+  },
+  "notes": [],
+  "expected": {
+    "w": 672,
+    "h": 224,
+    "notes": {}
+  }
+}
