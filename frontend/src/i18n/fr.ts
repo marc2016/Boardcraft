@@ -252,6 +252,10 @@ export const messages: Messages = {
       failed: 'L’assistant n’a pas pu terminer la demande. Réessaie.',
       no_key:
         'Aucune clé d’API n’est enregistrée pour l’assistant de ce tableau.',
+      no_images:
+        'Ce modèle ne sait pas lire les images. Demande sans images ou choisis un autre modèle.',
+      bad_image:
+        'Une image n’a pas pu être lue. Joins des images PNG, JPEG, WebP ou GIF de 5 Mo au plus.',
       assistant_busy: 'Une de tes demandes est encore en cours sur ce tableau.',
       invalid_confirmation:
         'Cette confirmation n’est plus valable. Demande à nouveau.',
@@ -1883,11 +1887,126 @@ export const messages: Messages = {
     setUpAction: 'Ouvrir les paramètres du tableau',
     gone: 'L’assistant n’est plus disponible sur ce tableau.',
     privacy: (provider) =>
-      `Tes demandes et le contenu de ce tableau sont envoyés à ${provider}, qui y répond.`,
+      `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés à ${provider}, qui y répond.`,
     privacyOwn: (address) =>
-      `Tes demandes et le contenu de ce tableau sont envoyés au serveur d’IA à l’adresse ${address}.`,
+      `Tes demandes, les images que tu joins et le contenu de ce tableau, avec son chat, ses commentaires et les noms des personnes présentes, sont envoyés au serveur d’IA à l’adresse ${address}.`,
+    privacyKept:
+      'Ta conversation est conservée pour toi pendant 30 jours. Toi seul peux la voir ; tu peux l’effacer à tout moment.',
+    clearQuestion: 'Supprimer définitivement cette conversation ?',
+    clearYes: 'Supprimer',
+    confirmExpired:
+      'Cette question a expiré. Redemande si tu veux toujours supprimer.',
+    showOnBoard: 'Montrer sur le tableau',
+    buttonBack: 'Retour à la réponse de l’assistant',
+    suggestions: 'Suggestions',
+    suggest: {
+      summary: {
+        label: 'Résumer les résultats',
+        ask: 'Résume les résultats de ce tableau.',
+      },
+      open: {
+        label: 'Qu’est-ce qui reste ouvert ?',
+        ask: 'Qu’est-ce qui reste ouvert sur ce tableau ?',
+      },
+      selection: {
+        label: 'Résumer la sélection',
+        ask: 'Résume les éléments sélectionnés.',
+      },
+    },
+    copy: 'Copier',
+    copiedAnswer: 'Réponse copiée',
+    putOnBoard: 'Mettre sur le tableau',
+    putDone: 'La réponse est sur le tableau.',
+    putCut:
+      'La réponse est sur le tableau, raccourcie à la longueur qu’un texte peut avoir.',
     privacyOk: 'Compris',
+    attach: 'Joindre des images',
+    removePicture: (number) => `Retirer l’image ${number}`,
+    pictureAlt: (number) => `Image ${number}`,
+    tooManyPictures: 'Quatre images au plus par demande.',
+    pictureUnreadable:
+      'Cette image ne peut pas être lue. Essaie un PNG ou un JPEG.',
+    pictures: (count) =>
+      plural('fr', count, {
+        one: '# image',
+        other: '# images',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Minuteur lancé' : `Minuteur lancé : ${time}`,
+      timerPaused: 'Minuteur en pause',
+      timerResumed: 'Minuteur relancé',
+      timerLonger: 'Minuteur : une minute de plus',
+      timerStopped: 'Minuteur arrêté',
+      timerReset: 'Minuteur réinitialisé',
+      breakoutAssigned: 'Personne placée dans une salle',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Sous-groupes lancés'
+          : `Sous-groupes lancés : ${minutes} min`,
+      breakoutEnded: 'Sous-groupes terminés, tout le monde est revenu',
+      inboxOpened: 'Boîte de réception ouverte',
+      inboxClosed: 'Boîte de réception fermée',
+      chatSent: 'Message envoyé dans le chat',
+      commented: 'Commentaire ajouté',
+      breakoutShuffled: (count) =>
+        plural('fr', count, {
+          one: '# personne répartie dans les salles',
+          other: '# personnes réparties dans les salles',
+        }),
+      dotsPlaced: (count) =>
+        plural('fr', count, {
+          one: '# point placé',
+          other: '# points placés',
+        }),
+      peopleBrought: (count) =>
+        plural('fr', count, {
+          one: '# personne amenée à toi',
+          other: '# personnes amenées à toi',
+        }),
+      broughtToFront: (count) =>
+        plural('fr', count, {
+          one: '# élément mis au premier plan',
+          other: '# éléments mis au premier plan',
+        }),
+      sentToBack: (count) =>
+        plural('fr', count, {
+          one: '# élément mis à l’arrière-plan',
+          other: '# éléments mis à l’arrière-plan',
+        }),
+      copied: (count) =>
+        plural('fr', count, {
+          one: '# élément copié',
+          other: '# éléments copiés',
+        }),
+      mindMap: (count) =>
+        plural('fr', count, {
+          one: 'Carte mentale créée avec # sujet',
+          other: 'Carte mentale créée avec # sujets',
+        }),
+      topics: (count) =>
+        plural('fr', count, {
+          one: '# sujet ajouté',
+          other: '# sujets ajoutés',
+        }),
+      sorted: (count) =>
+        plural('fr', count, {
+          one: '# note adhésive rangée dans le tableau',
+          other: '# notes adhésives rangées dans le tableau',
+        }),
+      table: 'Tableau créé',
+      tableChanged: 'Tableau modifié',
+      todo: 'Liste de tâches modifiée',
+      locked: (count) =>
+        plural('fr', count, {
+          one: '# élément verrouillé',
+          other: '# éléments verrouillés',
+        }),
+      unlocked: (count) =>
+        plural('fr', count, {
+          one: '# élément déverrouillé',
+          other: '# éléments déverrouillés',
+        }),
       read: 'Tableau consulté',
       search: 'Recherche dans le tableau',
       created: (count) =>
@@ -1999,6 +2118,15 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Les tableaux sans clé propre utilisent la clé ci-dessous. Désactivé, seuls les tableaux avec leur propre clé ont l’assistant.',
       serverKey: 'Clé du serveur',
+      keepConversations: 'Conserver les conversations avec l’assistant',
+      keepConversationsHint:
+        'Conservées chiffrées pendant 30 jours, visibles uniquement par la personne. Désactivé, une conversation se termine avec l’onglet du navigateur.',
+      keepConversationsOff:
+        'La désactivation supprime toutes les conversations conservées.',
+      keepConversationsOffYes: 'Désactiver et supprimer',
+      readsImages: 'Le modèle lit les images',
+      readsImagesHint:
+        'Pour ton propre serveur : on peut joindre des images et l’assistant regarde les images d’un tableau. À activer seulement si le modèle sait voir.',
       dailyLimit: 'Demandes par personne et par jour',
       dailyLimitHint: 'Avec la clé du serveur, comptées sur tous les tableaux.',
       month: (requests, input, output) =>

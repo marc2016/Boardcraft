@@ -1,6 +1,7 @@
 /**
- * What the panel of the AI assistant (#143) keeps of a conversation, and where:
- * in the tab only, so that it ends with the tab. The server keeps none of it.
+ * What the panel of the AI assistant (#143) shows of a conversation. The
+ * server keeps it for the person (#345); where an administrator switched that
+ * off, it lives in the tab only and ends with it.
  */
 
 /** What the assistant did on the board in one step. */
@@ -16,23 +17,35 @@ export interface AssistantConfirmation {
   token: string
   ids: string[]
   count: number
-  state: 'open' | 'deleted' | 'kept'
+  /** `expired`: asked in another tab or before a reload, where the confirmation is gone. */
+  state: 'open' | 'deleted' | 'kept' | 'expired'
   /** How many elements were deleted, once they were. */
   deleted?: number
 }
 
 export type AssistantTurn =
-  | { id: string; role: 'user'; text: string }
+  | {
+      id: string
+      role: 'user'
+      text: string
+      /** How many pictures went with it; the pictures themselves are not kept. */
+      pictures?: number
+    }
   | {
       id: string
       role: 'assistant'
       text: string
       steps: AssistantStep[]
       state: 'running' | 'done' | 'stopped' | 'failed'
+      /** Which of the requests to tap it answers, if any. */
+      kind?: AssistantKind
       /** Why it failed, as the server or the connection said. */
       code?: string
       confirm?: AssistantConfirmation
     }
+
+/** The requests the panel offers to tap (#347); the server knows how each is answered. */
+export type AssistantKind = 'summary' | 'open' | 'selection'
 
 /** The most turns kept and shown; older ones go. */
 export const KEPT_TURNS = 40
@@ -89,17 +102,21 @@ export function storeConversation(
 }
 
 /** Whether the person has read on this device where the content of this board goes. */
-export function privacySeen(boardId: string): boolean {
+export function privacySeen(boardId: string, kept: boolean): boolean {
   try {
-    return localStorage.getItem(privacyKey(boardId)) === 'seen'
+    // Who read the note before conversations were kept reads it once more: it says something new.
+    return (
+      localStorage.getItem(privacyKey(boardId)) ===
+      (kept ? 'seen-kept' : 'seen')
+    )
   } catch {
     return false
   }
 }
 
-export function storePrivacySeen(boardId: string) {
+export function storePrivacySeen(boardId: string, kept: boolean) {
   try {
-    localStorage.setItem(privacyKey(boardId), 'seen')
+    localStorage.setItem(privacyKey(boardId), kept ? 'seen-kept' : 'seen')
   } catch {
     // The note then comes again after a reload.
   }
@@ -112,7 +129,14 @@ export function historyOf(
   return turns
     .filter((turn) => turn.text.trim() !== '')
     .slice(-SENT_TURNS)
-    .map((turn) => ({ role: turn.role, text: turn.text }))
+    .map((turn) => ({
+      role: turn.role,
+      // Pictures are not sent again: the model is told that there were some.
+      text:
+        turn.role === 'user' && (turn.pictures ?? 0) > 0
+          ? `${turn.text}\n[${turn.pictures} ${turn.pictures === 1 ? 'picture' : 'pictures'}]`
+          : turn.text,
+    }))
 }
 
 /** Steps as they are shown: the same thing done several times in a row is one line. */

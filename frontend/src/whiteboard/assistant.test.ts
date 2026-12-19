@@ -13,6 +13,8 @@ import {
   storePrivacySeen,
   type AssistantTurn,
 } from './assistant'
+import { settleMaps } from './mindmapActions'
+import type { TopicData } from './model'
 import { BoardStore } from './store'
 
 describe('the stream of a request', () => {
@@ -88,10 +90,14 @@ describe('the conversation of a tab', () => {
   })
 
   it('remembers per board that the note on privacy was read', () => {
-    expect(privacySeen('b1')).toBe(false)
-    storePrivacySeen('b1')
-    expect(privacySeen('b1')).toBe(true)
-    expect(privacySeen('b2')).toBe(false)
+    expect(privacySeen('b1', false)).toBe(false)
+    storePrivacySeen('b1', false)
+    expect(privacySeen('b1', false)).toBe(true)
+    expect(privacySeen('b2', false)).toBe(false)
+    // The note says something new once conversations are kept, so it is read once more.
+    expect(privacySeen('b1', true)).toBe(false)
+    storePrivacySeen('b1', true)
+    expect(privacySeen('b1', true)).toBe(true)
   })
 
   it('sends the last turns that have words', () => {
@@ -167,6 +173,46 @@ describe('what a request changes on the board', () => {
     expect(store.get('new')).toBeDefined()
     expect(store.get('old')?.data).toMatchObject({ text: 'After' })
     expect(store.get('gone')).toBeUndefined()
+  })
+
+  it('takes in what this tab finishes, such as laying out a mind map', () => {
+    const store = board()
+    const topic = (id: string, parent: string | undefined, text: string) => ({
+      id,
+      type: 'topic' as const,
+      z: 5,
+      version: 1,
+      data: {
+        x: 0,
+        y: 0,
+        w: 10,
+        h: 10,
+        text,
+        side: 'right' as const,
+        order: 0,
+        folded: false,
+        ...(parent === undefined ? {} : { parent }),
+      },
+    })
+    store.followAssistant('r1')
+    store.receive(() => {
+      store.applyRemote(topic('centre', undefined, 'Launch'), false)
+      store.applyRemote(topic('child', 'centre', 'Marketing'), false)
+    }, 'r1')
+
+    store.finishAssistant('r1', (ids) => settleMaps(store, ids))
+
+    // Measured and laid out: the child is no longer on top of the centre.
+    const centre = store.get('centre')!.data as TopicData
+    const child = store.get('child')!.data as TopicData
+    expect(centre.w).toBeGreaterThan(10)
+    expect(child.x).toBeGreaterThanOrEqual(centre.x + centre.w)
+    expect(store.canUndo).toBe(false)
+    expect(store.closeAssistant('r1').sort()).toEqual(['centre', 'child'])
+    store.undo()
+    expect(store.get('centre')).toBeUndefined()
+    expect(store.get('child')).toBeUndefined()
+    expect(store.canUndo).toBe(false)
   })
 
   it('is no step for those who did not ask, and none when nothing changed', () => {

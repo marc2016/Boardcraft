@@ -210,7 +210,13 @@ public class BoardRooms {
         /** When this connection last brought people to its view, the oldest first. */
         private final ArrayDeque<Long> bringSentAt = new ArrayDeque<>();
         /** When this connection sent its last chat messages, the oldest first. */
-        private final ArrayDeque<Long> chatSentAt = new ArrayDeque<>();
+        private final ArrayDeque<Long> chatSentAt;
+
+        /**
+         * What was sent to a connection without a socket: one that stands in for a person whose assistant
+         * runs a command of the board. Null for a connection of a browser.
+         */
+        private final List<JsonNode> told;
 
         private Connection(WebSocketSession socket, UUID boardId, UUID accountId, String httpSessionId, String name,
                 Role role) {
@@ -226,6 +232,21 @@ public class BoardRooms {
             this.httpSessionId = httpSessionId;
             this.name = name;
             this.role = role;
+            this.chatSentAt = new ArrayDeque<>();
+            this.told = null;
+        }
+
+        /** Stands in for a person whose assistant runs a command; nothing is sent anywhere. */
+        private Connection(UUID boardId, UUID accountId, String name, Role role, ArrayDeque<Long> chatSentAt) {
+            this.socket = null;
+            this.boardId = boardId;
+            this.accountId = accountId;
+            this.guestId = null;
+            this.httpSessionId = null;
+            this.name = name;
+            this.role = role;
+            this.chatSentAt = chatSentAt;
+            this.told = new ArrayList<>();
         }
 
         boolean guest() {
@@ -1865,6 +1886,267 @@ public class BoardRooms {
         }
     }
 
+    /** The messages of the board's socket that a tool may run for a person: what a moderator does by hand. */
+    private static final Set<String> COMMANDS = Set.of("timer", "breakout", "inbox", "chat", "comment");
+
+    /** When the assistants of a person sent their last chat messages, by account; the limit of a connection. */
+    private final Map<UUID, ArrayDeque<Long>> chatOfTools = new ConcurrentHashMap<>();
+
+    /**
+     * What a command did.
+     * @param refused the code the board refused it with, or null
+     * @param stale whether nothing changed because the board was not in the state the command was for
+     * @param state the timer, the breakout or the inbox as it is afterwards
+     */
+    public record Outcome(String refused, boolean stale, ObjectNode state) {
+    }
+
+    /**
+     * Runs a message of the board's socket ({@code timer}, {@code breakout},
+     * {@code inbox}, {@code chat}, {@code comment}) for a person whose assistant
+     * asks for it, with the rules, roles and limits the message has when a
+     * browser sends it. The board need not be open. A command for a timer that
+     * names no run is meant for the run that is there.
+     */
+    public Outcome command(UUID boardId, UUID accountId, String name, Role role, ObjectNode message) {
+        String type = string(message.get("type"));
+        if (type == null || !COMMANDS.contains(type)) {
+            throw new Refused("invalid_message");
+        }
+        ArrayDeque<Long> chatSentAt = this.chatOfTools.computeIfAbsent(accountId, (id) -> new ArrayDeque<>());
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                try {
+                    Connection standIn = new Connection(boardId, accountId, name, role, chatSentAt);
+                    Instant now = this.clock.instant();
+                    String refused = null;
+                    try {
+                        switch (type) {
+                            case "timer" -> timer(room, standIn, null, withRun(room, message, now));
+                            case "breakout" -> breakout(room, standIn, null, message);
+                            case "inbox" -> inbox(room, standIn, null, message);
+                            case "chat" -> chat(room, standIn, null, message);
+                            default -> comment(room, standIn, null, message);
+                        }
+                    }
+                    catch (Refused ex) {
+                        refused = ex.code();
+                    }
+                    boolean stale = false;
+                    for (JsonNode told : standIn.told) {
+                        if ("refused".equals(told.path("type").asString(""))) {
+                            refused = told.path("code").asString("refused");
+                        }
+                        else {
+                            stale = true;
+                        }
+                    }
+                    ObjectNode state = JSON.createObjectNode();
+                    switch (type) {
+                        case "timer" -> {
+                            UUID element = uuid(message.get("element"));
+                            if (element == null) {
+                                putTimer(state, room.timer, now);
+                            }
+                            else {
+                                putElementTimer(state, room.elementTimers.get(element), now);
+                            }
+                        }
+                        case "breakout" -> putBreakout(state, room.breakout);
+                        case "inbox" -> {
+                            Instant closesAt = room.openInboxes.get(uuid(message.get("element")));
+                            state.put("open", closesAt != null);
+                            if (closesAt != null) {
+                                state.put("closesAt", closesAt.toEpochMilli());
+                            }
+                        }
+                        default -> {
+                        }
+                    }
+                    state.put("now", now.toEpochMilli());
+                    return new Outcome(refused, refused == null && stale && !type.equals("chat"), state);
+                }
+                finally {
+                    if (room.connections.isEmpty()) {
+                        room.closed = true;
+                        this.rooms.remove(boardId, room);
+                    }
+                }
+            }
+        }
+    }
+
+    /** The command with the run of the timer it is for, when it names none. */
+    private static JsonNode withRun(Room room, ObjectNode message, Instant now) {
+        if (message.has("run")) {
+            return message;
+        }
+        ObjectNode filled = message.deepCopy();
+        UUID element = uuid(message.get("element"));
+        if (element != null) {
+            ElementTimer current = room.elementTimers.get(element);
+            if (current != null) {
+                filled.put("run", current.run().toString());
+            }
+            else {
+                filled.putNull("run");
+            }
+        }
+        else {
+            // Without a timer the command is for a run that is not there, and changes nothing.
+            filled.put("run", (room.timer != null && !room.timer.forgotten(now) ? room.timer.countdown().run()
+                    : UUID.randomUUID())
+                .toString());
+        }
+        return filled;
+    }
+
+    /**
+     * A person on a board now.
+     * @param connection the id of the tab, which bringing names
+     * @param person the account or the guest: the same on every tab, and what a breakout assigns
+     * @param room the room of the breakout the person is assigned to, or null
+     */
+    public record Present(String connection, UUID person, String name, String role, boolean guest, UUID room) {
+    }
+
+    /** The people who have the board open now, one entry per tab. */
+    public List<Present> people(UUID boardId) {
+        Room room = this.rooms.get(boardId);
+        if (room == null) {
+            return List.of();
+        }
+        synchronized (room) {
+            Breakout breakout = room.breakout;
+            return room.connections.stream()
+                .map((connection) -> new Present(connection.id, connection.person(), connection.name,
+                        connection.role.key(), connection.guest(),
+                        breakout != null && breakout.members().containsKey(connection.person())
+                                ? breakout.members().get(connection.person()).room() : null))
+                .toList();
+        }
+    }
+
+    /** The timer and the breakout of a board as they are now, and its open inboxes. */
+    public ObjectNode workshopState(UUID boardId) {
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                try {
+                    Instant now = this.clock.instant();
+                    ObjectNode state = JSON.createObjectNode().put("now", now.toEpochMilli());
+                    putTimer(state, room.timer, now);
+                    putBreakout(state, room.breakout);
+                    ArrayNode timers = state.putArray("elementTimers");
+                    room.elementTimers.values()
+                        .forEach((timer) -> putElementTimer(timers.addObject().put("element", timer.element().toString()),
+                                timer, now));
+                    ArrayNode open = state.putArray("openInboxes");
+                    room.openInboxes.keySet().forEach((element) -> open.add(element.toString()));
+                    return state;
+                }
+                finally {
+                    if (room.connections.isEmpty()) {
+                        room.closed = true;
+                        this.rooms.remove(boardId, room);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Brings everybody on the board, or the named tabs, to the view of a tab of
+     * the person, as "Bring everyone to me" does: with its limit, and only for
+     * a tab of this person that has the board open as an editor.
+     * @return how many tabs were asked to come; -1 when the tab is not there, -2 when brought too often
+     */
+    public int bringTo(UUID boardId, UUID accountId, String connectionId, List<String> tabs) {
+        Room room = this.rooms.get(boardId);
+        Connection own = room == null ? null
+                : room.connections.stream()
+                    .filter((connection) -> connection.id.equals(connectionId) && !connection.guest()
+                            && accountId.equals(connection.accountId) && connection.role.atLeast(Role.EDITOR))
+                    .findFirst()
+                    .orElse(null);
+        if (own == null) {
+            return -1;
+        }
+        List<Connection> targets = room.connections.stream()
+            .filter((other) -> other != own && (tabs == null || tabs.contains(other.id)))
+            .toList();
+        if (targets.isEmpty()) {
+            return 0;
+        }
+        if (!withinLimit(own.bringSentAt, BRING_LIMIT)) {
+            return -2;
+        }
+        ObjectNode brought = message("brought").put("by", own.id);
+        targets.forEach((other) -> send(other, brought));
+        return targets.size();
+    }
+
+    /**
+     * Changes entries of a to-do list for somebody who does not have the board
+     * open, one change after the other as {@link TodoChanges} takes them, with
+     * the rule of the web app for locked lists: they can be ticked, not written.
+     * Everybody on the board sees the list at once.
+     * @return the list as stored now, or nothing when no change changed it
+     * @throws Refused {@code invalid_todo} when the element is no list of the
+     * board or a change is none, {@code locked} for writing in a locked list;
+     * nothing is stored then
+     */
+    public List<Element> applyTodo(UUID boardId, UUID accountId, UUID elementId, List<JsonNode> ops, String request) {
+        String by = request != null ? ASSISTANT + ":" + request : ASSISTANT;
+        while (true) {
+            Room room = this.rooms.computeIfAbsent(boardId, this::newRoom);
+            synchronized (room) {
+                if (room.closed) {
+                    continue;
+                }
+                try {
+                    Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId)
+                            : null;
+                    if (stored == null || !stored.type().equals("todo")) {
+                        throw new Refused("invalid_todo");
+                    }
+                    ObjectNode data = stored.data();
+                    boolean changed = false;
+                    for (JsonNode op : ops) {
+                        if (LockCheck.locked(stored) && !"done".equals(op.path("op").asString(null))) {
+                            throw new Refused("locked");
+                        }
+                        ObjectNode next = TodoChanges.apply(data, op);
+                        if (next != null) {
+                            data = next;
+                            changed = true;
+                        }
+                    }
+                    if (!changed) {
+                        return List.of();
+                    }
+                    List<Element> put = this.elements.put(room.boardId, accountId, null,
+                            List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+                    changed(room, accountId, by, null, null, put);
+                    return put;
+                }
+                finally {
+                    if (room.connections.isEmpty()) {
+                        room.closed = true;
+                        this.rooms.remove(boardId, room);
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Adds a sticky note from a guest to the landing zone of an open inbox: in
      * the first free cell, the inbox growing by a row when none is free, on top
@@ -2623,6 +2905,10 @@ public class BoardRooms {
     }
 
     private void send(Connection connection, TextMessage message) {
+        if (connection.socket == null) {
+            connection.told.add(JSON.readTree(message.getPayload()));
+            return;
+        }
         try {
             connection.socket.sendMessage(message);
         }

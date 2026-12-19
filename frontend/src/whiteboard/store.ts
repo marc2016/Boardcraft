@@ -307,6 +307,8 @@ export class BoardStore {
   chatOpen = false
   /** Whether the panel of the AI assistant is open. */
   assistantOpen = false
+  /** Whether the panel of the assistant closed itself to show elements of an answer, which waits behind the board. */
+  assistantWaiting = false
   /** What the server says about the assistant on this board; null until it is known, and for guests. */
   assistant: AssistantAvailability | null = null
   /** Per request to the assistant that is being followed: how each element it changed was before. */
@@ -540,6 +542,37 @@ export class BoardStore {
   /** Follows a request of this person to the assistant: its changes are collected for one step. */
   followAssistant(request: string) {
     this.assistantSteps.set(request, new Map())
+  }
+
+  /**
+   * Lets this tab finish what a request to the assistant built, such as
+   * measuring the topics of a new mind map. What `work` sets belongs to the
+   * request: it joins the request's step instead of becoming an entry of its own.
+   */
+  finishAssistant(request: string, work: (ids: readonly string[]) => void) {
+    const step = this.assistantSteps.get(request)
+    if (
+      step === undefined ||
+      step.size === 0 ||
+      !this.canEdit ||
+      this.step !== null
+    ) {
+      return
+    }
+    const own = new Map<string, BoardElement | null>()
+    this.step = own
+    this.goneInStep.clear()
+    work([...step.keys()])
+    for (const [id, before] of own) {
+      if (!step.has(id)) {
+        step.set(id, before)
+      }
+    }
+    const top = this.undoStack.at(-1)
+    this.commit()
+    if (this.undoStack.at(-1) !== top) {
+      this.undoStack.pop()
+    }
   }
 
   /**
@@ -2213,6 +2246,34 @@ export class BoardStore {
     this.notify()
   }
 
+  /**
+   * Leads this person to elements an answer of the assistant is about: the
+   * view glides to `target` and the elements glow here. Nobody else is told,
+   * and nothing is selected. With `closing` the panel of the assistant gives
+   * way, where it covers the board.
+   */
+  pointTo(
+    ids: readonly string[],
+    target: View,
+    duration = GLIDE_DURATION,
+    closing = false,
+  ) {
+    const present = [...new Set(ids)]
+      .filter((id) => this.get(id) !== undefined)
+      .slice(0, HIGHLIGHT_MOST)
+    if (present.length === 0) {
+      return
+    }
+    this.stopFollowing()
+    this.glideTo(target, duration)
+    this.glow(present, this.me ?? { name: '', color: 0 }, true)
+    if (closing && this.assistantOpen) {
+      this.assistantOpen = false
+      this.assistantWaiting = true
+    }
+    this.notify()
+  }
+
   /** Moves the view to `target`, gliding for `duration` milliseconds; at once without one. */
   glideTo(target: View, duration = GLIDE_DURATION) {
     this.stopGlide()
@@ -2564,6 +2625,7 @@ export class BoardStore {
     }
     this.assistantOpen = open
     if (open) {
+      this.assistantWaiting = false
       this.commentsOf = null
       this.chatOpen = false
     }

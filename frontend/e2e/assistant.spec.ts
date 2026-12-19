@@ -1,6 +1,6 @@
 import type { Page, Route } from '@playwright/test'
 
-import { elements, history, openBoard } from './board'
+import { centreOf, element, elements, history, openBoard } from './board'
 import { note } from './boardServer'
 import { ada, expect, test } from './fixtures'
 
@@ -30,8 +30,10 @@ interface Ask {
   text: string
   selection: string[]
   view: { x: number; y: number; w: number; h: number }
-  lastChanged: string[]
-  history: { role: string; text: string }[]
+  lastChanged?: string[]
+  history?: { role: string; text: string }[]
+  images?: string[]
+  kind?: string
 }
 
 /**
@@ -117,7 +119,7 @@ test('a request changes the board in one step that undo takes back', async ({
   await expect(panel(page)).toBeVisible()
   await expect(
     panel(page).getByText(
-      'Your requests and the content of this board are sent to Anthropic, which answers them.',
+      'Your requests, the pictures you attach and the content of this board, with its chat, its comments and the names of the people on it are sent to Anthropic, which answers them.',
     ),
   ).toBeVisible()
   await field(page).fill('Make a retro with two columns')
@@ -163,7 +165,7 @@ test('a request changes the board in one step that undo takes back', async ({
     { role: 'user', text: 'Make a retro with two columns' },
     { role: 'assistant', text: 'Two columns are ready.' },
   ])
-  expect(asked[1].lastChanged.sort()).toEqual(
+  expect(asked[1].lastChanged?.sort()).toEqual(
     [`${asked[0].request}-1`, `${asked[0].request}-2`].sort(),
   )
 
@@ -398,6 +400,92 @@ test.describe('on a phone', () => {
   })
 })
 
+test('pictures go with a request and are shown with the turn', async ({
+  page,
+}) => {
+  const asked = await withAssistant(
+    page,
+    (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: 'Six points.' }],
+          ['done', { request: ask.request, stopped: false, usage: {} }],
+        ),
+      ),
+    { images: true },
+  )
+  await openAssistant(page)
+  // A picture of 2000 by 1000 pixels, drawn in the page.
+  const png = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 2000
+    canvas.height = 1000
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#c33'
+    context.fillRect(0, 0, 2000, 1000)
+    const blob = await new Promise<Blob>((done) =>
+      canvas.toBlob((made) => done(made!), 'image/png'),
+    )
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  const file = (name: string) => ({
+    name,
+    mimeType: 'image/png',
+    buffer: Buffer.from(png),
+  })
+  const picker = panel(page).locator('[data-slot="assistant-picker"]')
+  await picker.setInputFiles([file('one.png'), file('two.png')])
+  const attached = panel(page).locator('[data-slot="assistant-attached"] img')
+  await expect(attached).toHaveCount(2)
+  await panel(page).getByRole('button', { name: 'Remove picture 2' }).click()
+  await expect(attached).toHaveCount(1)
+  // Four is the most.
+  await picker.setInputFiles([
+    file('a.png'),
+    file('b.png'),
+    file('c.png'),
+    file('d.png'),
+  ])
+  await expect(attached).toHaveCount(4)
+  await expect(
+    panel(page).getByText('At most four pictures per request.'),
+  ).toBeVisible()
+
+  await panel(page).getByRole('textbox').fill('turn this into sticky notes')
+  await panel(page).getByRole('button', { name: 'Send' }).click()
+  await expect(panel(page).getByText('Six points.')).toBeVisible()
+  expect(asked[0].images).toHaveLength(4)
+  // Scaled to 1568 pixels on the longest side before it left the browser.
+  const size = await page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/jpeg;base64,${data}`
+    await image.decode()
+    return [image.naturalWidth, image.naturalHeight]
+  }, asked[0].images![0])
+  expect(size).toEqual([1568, 784])
+  await expect(
+    panel(page).locator('[data-assistant-turn="user"] img'),
+  ).toHaveCount(4)
+  await expect(attached).toHaveCount(0)
+
+  // A later request does not send them again, and says that there were some.
+  await panel(page).getByRole('textbox').fill('make them blue')
+  await panel(page).getByRole('button', { name: 'Send' }).click()
+  await expect.poll(() => asked.length).toBe(2)
+  expect(asked[1].images).toBeUndefined()
+  expect(asked[1].history?.[0].text).toContain('[4 pictures]')
+})
+
+test('a model that reads no pictures offers no button for them', async ({
+  page,
+}) => {
+  await withAssistant(page, (route) => route.abort())
+  await openAssistant(page)
+  await expect(
+    panel(page).getByRole('button', { name: 'Attach pictures' }),
+  ).toHaveCount(0)
+})
+
 test('the assistant speaks German', async ({ page }) => {
   await page.route('**/api/session', (route) =>
     route.fulfill({
@@ -429,7 +517,7 @@ test('the assistant speaks German', async ({ page }) => {
   const assistant = page.getByRole('complementary', { name: 'KI-Assistent' })
   await expect(
     assistant.getByText(
-      'Deine Anfragen und der Inhalt dieses Boards werden an Anthropic gesendet und dort beantwortet.',
+      'Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an Anthropic gesendet und dort beantwortet.',
     ),
   ).toBeVisible()
   await assistant.getByRole('button', { name: 'Verstanden' }).click()
@@ -452,4 +540,276 @@ test('the assistant speaks German', async ({ page }) => {
       ? `${process.env.SHOTS}/assistant-de.png`
       : undefined,
   })
+})
+
+test('a kept conversation is there again in a new tab and can be cleared', async ({
+  page,
+}) => {
+  // The server's memory of the conversation, shared by both tabs.
+  let kept: object[] = []
+  const serve = async (tab: Page) => {
+    const asked = await withAssistant(
+      tab,
+      async (route, ask) => {
+        kept = [
+          ...kept,
+          { id: `${ask.request}-ask`, role: 'user', text: ask.text },
+          {
+            id: ask.request,
+            role: 'assistant',
+            text: 'Three risks stand out.',
+            steps: [],
+            state: 'done',
+          },
+        ]
+        await route.fulfill(
+          stream(
+            ['text', { delta: 'Three risks stand out.' }],
+            ['done', { request: ask.request, stopped: false }],
+          ),
+        )
+      },
+      { kept: true },
+    )
+    await tab.route(`${ASSISTANT}/conversation`, (route) => {
+      if (route.request().method() === 'DELETE') {
+        kept = []
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({ json: { kept: true, turns: kept } })
+    })
+    return asked
+  }
+  const asked = await serve(page)
+  await openBoard(page, BOARD)
+  await button(page).click()
+  // The note says how long the conversation is kept and who sees it.
+  await expect(panel(page)).toContainText(
+    'Your conversation is kept for you for 30 days.',
+  )
+  await panel(page).getByRole('button', { name: 'Understood' }).click()
+  await field(page).fill('what are the risks?')
+  await field(page).press('Enter')
+  await expect(turns(page)).toHaveCount(2)
+  // What was said before is the server's to know.
+  expect(asked[0].history).toBeUndefined()
+  expect(asked[0].lastChanged).toBeUndefined()
+
+  // A new tab starts without anything of its own and reads the conversation from the server.
+  await page.evaluate(() => sessionStorage.clear())
+  await openBoard(page, BOARD)
+  await button(page).click()
+  const other = page
+  await expect(turns(other)).toHaveCount(2)
+  await expect(turns(other).nth(0)).toContainText('what are the risks?')
+  await expect(turns(other).nth(1)).toContainText('Three risks stand out.')
+
+  // Clearing asks once, since what the server keeps is gone for good.
+  await panel(other).getByRole('button', { name: 'New conversation' }).click()
+  await expect(panel(other)).toContainText('Delete this conversation for good?')
+  await expect(turns(other)).toHaveCount(2)
+  await panel(other).getByRole('button', { name: 'Delete' }).click()
+  await expect(turns(other)).toHaveCount(0)
+  expect(kept).toEqual([])
+})
+
+const FAR = '11111111-1111-4111-8111-111111111111'
+const GONE = '22222222-2222-4222-8222-222222222222'
+
+/** An answer about a note far outside the view, and about one that is not on the board. */
+function pointing(page: Page) {
+  return withAssistant(page, (route, ask) =>
+    route.fulfill(
+      stream(
+        [
+          'text',
+          {
+            delta: `Still open: [[${FAR}|the pricing page]] and [[${GONE}|the old plan]].`,
+          },
+        ],
+        ['done', { request: ask.request, stopped: false }],
+      ),
+    ),
+  )
+}
+
+test('an answer leads to the elements it is about', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(
+    BOARD,
+    note('near'),
+    note(FAR, { x: 9000, y: 7000, text: 'Pricing page' }),
+  )
+  await pointing(page)
+  await openAssistant(page)
+  await field(page).fill('what is still open?')
+  await field(page).press('Enter')
+
+  const answer = turns(page).nth(1)
+  await expect(answer).toContainText(
+    'Still open: the pricing page and the old plan.',
+  )
+  // What is not on the board is plain words.
+  const pointers = answer.locator('[data-slot="assistant-pointer"]')
+  await expect(pointers).toHaveText(['the pricing page'])
+  // The board opens with everything in sight, the note far from the middle.
+  const width = page.viewportSize()!.width
+  expect(
+    Math.abs((await centreOf(element(page, FAR))).x - width / 2),
+  ).toBeGreaterThan(200)
+
+  await pointers.first().click()
+
+  await expect
+    .poll(async () =>
+      Math.abs((await centreOf(element(page, FAR))).x - width / 2),
+    )
+    .toBeLessThan(20)
+  await expect(page.locator('[data-highlight-glow]')).toHaveAttribute(
+    'data-highlight-ids',
+    FAR,
+  )
+  // Nothing is selected and the panel stays where there is room for it.
+  await expect(page.locator('[data-selected]')).toHaveCount(0)
+  await expect(panel(page)).toBeVisible()
+})
+
+test.describe('on a phone, pointers', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('give way to the board and leave a way back', async ({
+    page,
+    boardServer,
+  }) => {
+    boardServer.has(
+      BOARD,
+      note(FAR, { x: 9000, y: 7000, text: 'Pricing page' }),
+    )
+    await pointing(page)
+    await openAssistant(page)
+    await field(page).fill('what is still open?')
+    await field(page).press('Enter')
+    await turns(page).nth(1).locator('[data-slot="assistant-pointer"]').click()
+
+    await expect(panel(page)).toBeHidden()
+    await expect(element(page, FAR)).toBeInViewport()
+    const back = page.getByRole('button', {
+      name: 'Back to the assistant’s answer',
+    })
+    await back.click()
+    await expect(panel(page)).toBeVisible()
+    await expect(turns(page)).toHaveCount(2)
+    await expect(page.locator('[data-slot="assistant-waiting"]')).toHaveCount(0)
+  })
+})
+
+/** A summary with what the panel formats, and what it must show as typed. */
+const SUMMARY = [
+  '## Results',
+  '',
+  'The board is about the **roadmap**.',
+  '',
+  '- Pricing page',
+  '- *Onboarding*',
+  '- Mobile app',
+  '',
+  '<img src=x onerror=alert(1)>',
+].join('\n')
+
+function summarising(page: Page, availability: object = {}) {
+  return withAssistant(
+    page,
+    (route, ask) =>
+      route.fulfill(
+        stream(
+          ['text', { delta: SUMMARY }],
+          ['done', { request: ask.request, stopped: false }],
+        ),
+      ),
+    availability,
+  )
+}
+
+test('a summary takes one tap, reads well and goes onto the board', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  const asked = await summarising(page)
+  await openAssistant(page)
+  const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
+  await expect(suggestions.getByRole('button')).toHaveText([
+    'Summarise the results',
+    'What is still open?',
+  ])
+
+  await suggestions
+    .getByRole('button', { name: 'Summarise the results' })
+    .click()
+
+  // The tap is the person's turn in words; what shapes the answer is the server's.
+  await expect(turns(page).nth(0)).toContainText(
+    'Summarise the results of this board.',
+  )
+  expect(asked[0]).toMatchObject({
+    text: 'Summarise the results of this board.',
+    kind: 'summary',
+  })
+  const answer = turns(page).nth(1)
+  await expect(answer.getByRole('heading', { name: 'Results' })).toBeVisible()
+  await expect(answer.getByRole('listitem')).toHaveText([
+    'Pricing page',
+    'Onboarding',
+    'Mobile app',
+  ])
+  await expect(answer.locator('strong')).toHaveText('roadmap')
+  // Nothing of an answer is taken for HTML.
+  await expect(answer).toContainText('<img src=x onerror=alert(1)>')
+  await expect(answer.locator('img')).toHaveCount(0)
+
+  await expect(elements(page, 'text')).toHaveCount(0)
+  await answer.getByRole('button', { name: 'Put on the board' }).click()
+
+  // The model is not asked again: the answer becomes a text of the person's own.
+  expect(asked).toHaveLength(1)
+  await expect(elements(page, 'text')).toHaveCount(1)
+  await expect(elements(page, 'text')).toContainText('• Pricing page')
+  await expect(elements(page, 'text')).toContainText('Results')
+  await expect(elements(page, 'text')).not.toContainText('**')
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(elements(page, 'text')).toHaveCount(0)
+})
+
+test('with a selection the suggestion is about the selection', async ({
+  page,
+  boardServer,
+}) => {
+  boardServer.has(BOARD, note('n1', { text: 'Pricing page' }))
+  const asked = await summarising(page)
+  await openAssistant(page)
+  await element(page, 'n1').click()
+
+  const suggestions = panel(page).getByRole('group', { name: 'Suggestions' })
+  await expect(suggestions.getByRole('button')).toHaveText([
+    'Summarise the selection',
+  ])
+  await suggestions.getByRole('button').click()
+  await expect(turns(page)).toHaveCount(2)
+  expect(asked[0]).toMatchObject({ kind: 'selection', selection: ['n1'] })
+})
+
+test('a viewer can copy an answer but not put it on the board', async ({
+  page,
+}) => {
+  await summarising(page, { write: false })
+  await openAssistant(page)
+  await panel(page).getByRole('button', { name: 'What is still open?' }).click()
+
+  const answer = turns(page).nth(1)
+  await expect(answer.getByRole('button', { name: 'Copy' })).toBeVisible()
+  await expect(
+    answer.getByRole('button', { name: 'Put on the board' }),
+  ).toHaveCount(0)
 })

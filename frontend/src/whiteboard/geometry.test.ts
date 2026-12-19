@@ -39,6 +39,7 @@ import {
   inkWidth,
   strokeOutline,
   textLayout,
+  NOTE_MIN_FONT_SIZE,
   trimmedPath,
   union,
   type Point,
@@ -810,12 +811,35 @@ describe('text on elements', () => {
     expect(round.box.x).toBeCloseTo((200 - round.box.w) / 2)
   })
 
-  it('makes a note higher when it does not fit', () => {
+  it('keeps the usual size on a note while the text fits', () => {
+    expect(textLayout(note('a', { text: 'Hi' })).fontSize).toBe(16)
+  })
+
+  it('sets the text of a full note smaller until it fits', () => {
+    const full = note('a', { text: 'word '.repeat(8).trim() })
+    const layout = textLayout(full)
+    expect(layout.fontSize).toBeLessThan(16)
+    expect(layout.fontSize).toBeGreaterThanOrEqual(NOTE_MIN_FONT_SIZE)
+    expect(layout.lines.length * layout.fontSize * 1.3).toBeLessThanOrEqual(76)
+    expect(grownToFitText(full)).toBe(full)
+  })
+
+  it('draws a note made too small elsewhere with smaller text still, rather than spill out', () => {
+    const made = note('a', { text: 'word '.repeat(40).trim() })
+    const layout = textLayout(made)
+    expect(layout.fontSize).toBeLessThan(NOTE_MIN_FONT_SIZE)
+    expect(layout.lines.length * layout.fontSize * 1.3).toBeLessThanOrEqual(76)
+  })
+
+  it('makes a note higher only when the smallest size does not fit', () => {
     const long = note('a', { text: 'word '.repeat(40).trim() })
     const grown = grownToFitText(long)
     expect(grown.data.h).toBeGreaterThan(100)
-    const lines = textLayout(grown).lines.length
-    expect(grown.data.h).toBeGreaterThanOrEqual(lines * 16 * 1.3 + 24)
+    const layout = textLayout(grown)
+    expect(layout.fontSize).toBe(NOTE_MIN_FONT_SIZE)
+    expect(grown.data.h).toBeGreaterThanOrEqual(
+      layout.lines.length * NOTE_MIN_FONT_SIZE * 1.3 + 24,
+    )
   })
 
   it('leaves a note alone when its text fits', () => {
