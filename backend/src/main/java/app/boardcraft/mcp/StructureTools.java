@@ -299,7 +299,7 @@ class StructureTools {
     }
 
     /** Where the topics of the map go; the marker of new topics is taken off their data. */
-    private static Map<UUID, double[]> places(Map<UUID, ObjectNode> all, UUID centre) {
+    static Map<UUID, double[]> places(Map<UUID, ObjectNode> all, UUID centre) {
         all.values().forEach((data) -> data.remove("new"));
         return MindMapLayout.layoutOf(MindMapLayout.forestOf(topicsOf(all)), centre);
     }

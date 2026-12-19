@@ -300,6 +300,23 @@ public class BoardToolCatalog {
                          "columns": {"type": "integer", "minimum": 1, "description": "For a grid."},
                          "gap": {"type": "number", "minimum": 0}}
                         """.formatted(BOARD_ID), false, false, tools::arrangeElements),
+                tool("order_elements", "Bring to front or send to back", """
+                        Brings elements to the front of the board or sends them behind everything else; among \
+                        themselves they keep their order. Locked elements keep their place. Send a shape that \
+                        frames other elements to the back.""", """
+                        {%s, "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}},
+                         "to": {"type": "string", "enum": ["front", "back"]}}
+                        """.formatted(BOARD_ID), false, false, tools::orderElements),
+                tool("duplicate_elements", "Duplicate elements", """
+                        Copies elements with their content, once or up to 20 times. Copy number k lies k times \
+                        dx and dy from the original (24 and 24 if neither is given). Copies are unlocked; lines \
+                        between copied elements join the copies; groups become groups of their own; a topic \
+                        brings its branch and a table its notes; sticky notes keep their reactions. The result \
+                        names the original of each copy in copyOf. At most 200 new elements per call.""", """
+                        {%s, "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}},
+                         "copies": {"type": "integer", "minimum": 1, "maximum": 20},
+                         "dx": {"type": "number"}, "dy": {"type": "number"}}
+                        """.formatted(BOARD_ID), false, false, tools::duplicateElements),
                 tool("search_icons", "Search icons", """
                         Names of icons that match the words of the query, for icon elements and marks of mind \
                         map topics. Icon names are English.""", """
@@ -388,7 +405,7 @@ public class BoardToolCatalog {
             required.add("boardId");
         }
         for (String field : List.of("elements", "ids", "query", "locked", "centre", "parent", "topics", "columns",
-                "table", "notes", "list", "ops")) {
+                "table", "notes", "list", "ops", "to")) {
             if (props.has(field) && !(field.equals("columns") && name.equals("arrange_elements"))) {
                 required.add(field);
             }

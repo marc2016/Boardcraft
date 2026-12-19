@@ -26,15 +26,14 @@ A tool that sets `z` to a number, or places an element "above element X", was co
 
 `{ids, copies?: 1..20, dx?, dy?}`; at most 200 new elements per call in all. Copy number `k` lies `k * dx`, `k * dy` from the original; without `dx` and `dy` the offset is 24, 24 as in the app. The result lists the copies with the id of their original, in the order of `ids`.
 
-`ElementCopies.of(originals, everything, ids)` holds the rules, written from `duplicateSelection` and tested against cases that mirror its tests:
+`ElementCopies.originals(everything, ids)` and `ElementCopies.of(originals, everything, number, copies, dx, dy)` holds the rules, written from `duplicateSelection` and tested against cases that mirror its tests:
 
 - ink of a copied note is copied and points to the copy;
 - a line end on a copied element points to the copy, other ends stay;
 - `locked` is removed; a group gets a new id per copy; a stack stays a stack of the copies;
 - a topic brings its branch; a copied centre is a new map, another topic becomes the next sibling of its original, and the map is laid out with `MindMapLayout` (#338);
-- a note in a table cell gets the next order in the same cell, and the table is laid out with `TableCells` (#338); a copied table brings its notes into the copy's cells;
-- to-do entries get new ids; a mood meter is copied without sliders; a dot is copied as a dot;
-- timers, inboxes and parking lots are copied as elements, not running, closed and empty;
+- a note in a table cell leaves the cell when it is copied alone, as in the app; a copied table brings its notes into the copy's cells;
+- every other kind is copied with its data as the app copies it; what lives beside the element (a running timer, votes, sliders, guest notes) is not copied;
 - an image or video is copied as an element that shows the same stored file of the board;
 - notes carry `copyOf`, so that reactions follow as in the app.
 

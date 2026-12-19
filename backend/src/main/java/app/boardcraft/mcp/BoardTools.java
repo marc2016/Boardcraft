@@ -556,6 +556,116 @@ public class BoardTools {
         return changedResult("arranged", apply(bearer, board, incoming, List.of()));
     }
 
+    /** Brings elements to the front or sends them to the back, as the two actions of the app do. */
+    ObjectNode orderElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        String to = text(args.get("to"), 10, "");
+        if (!to.equals("front") && !to.equals("back")) {
+            throw new ToolError("to must be front or back.");
+        }
+        List<Element> existing = this.elements.of(board.id());
+        Set<UUID> wanted = new HashSet<>();
+        members(board, args.get("ids")).forEach((element) -> wanted.add(element.id()));
+        List<Element> moving = new ArrayList<>();
+        List<Element> locked = new ArrayList<>();
+        existing.stream().sorted(java.util.Comparator.comparingDouble(Element::z)).forEach((element) -> {
+            if (wanted.contains(element.id())) {
+                (element.data().path("locked").asBoolean(false) ? locked : moving).add(element);
+            }
+        });
+        double top = existing.stream().mapToDouble(Element::z).max().orElse(0) + 1;
+        double bottom = existing.stream().mapToDouble(Element::z).min().orElse(0) - moving.size();
+        List<Incoming> incoming = new ArrayList<>();
+        for (int i = 0; i < moving.size(); i++) {
+            Element element = moving.get(i);
+            incoming.add(checked(element.id(), element.type(), (to.equals("front") ? top : bottom) + i,
+                    element.data().deepCopy(), i));
+        }
+        ObjectNode result = changedResult(to.equals("front") ? "broughtToFront" : "sentToBack",
+                incoming.isEmpty() ? List.of() : apply(bearer, board, incoming, List.of()));
+        if (!locked.isEmpty()) {
+            ArrayNode skipped = result.putArray("lockedAndLeft");
+            locked.forEach((element) -> skipped.add(element.id().toString()));
+        }
+        return result;
+    }
+
+    /** Copies elements beside themselves, once or several times, as "Duplicate" does in the app. */
+    ObjectNode duplicateElements(Bearer bearer, JsonNode args) {
+        Board board = board(bearer, args, Role.EDITOR);
+        int copies = args.hasNonNull("copies") ? args.get("copies").asInt() : 1;
+        if (copies < 1 || copies > 20) {
+            throw new ToolError("copies must be between 1 and 20.");
+        }
+        double dx = args.hasNonNull("dx") ? args.get("dx").asDouble() : args.hasNonNull("dy") ? 0 : 24;
+        double dy = args.hasNonNull("dy") ? args.get("dy").asDouble() : args.hasNonNull("dx") ? 0 : 24;
+        List<Element> everything = this.elements.of(board.id());
+        Set<UUID> ids = new LinkedHashSet<>();
+        members(board, args.get("ids")).forEach((element) -> ids.add(element.id()));
+        List<Element> originals = ElementCopies.originals(everything, ids);
+        if (originals.size() * copies > MOST_PER_CALL) {
+            throw new ToolError(("That would create %d elements; at most %d per call. Copy fewer elements or make "
+                    + "fewer copies.").formatted(originals.size() * copies, MOST_PER_CALL));
+        }
+        double z = everything.stream().mapToDouble(Element::z).max().orElse(0);
+        List<Incoming> incoming = new ArrayList<>();
+        Map<UUID, UUID> originalOf = new HashMap<>();
+        Map<UUID, ObjectNode> topics = new LinkedHashMap<>();
+        Map<UUID, Element> stored = new HashMap<>();
+        for (Element element : everything) {
+            if (element.type().equals("topic")) {
+                topics.put(element.id(), element.data().deepCopy());
+                stored.put(element.id(), element);
+            }
+        }
+        Set<UUID> maps = new LinkedHashSet<>();
+        Map<UUID, Double> zOf = new HashMap<>();
+        List<ElementCopies.Copy> made = new ArrayList<>();
+        for (int number = 1; number <= copies; number++) {
+            for (ElementCopies.Copy copy : ElementCopies.of(originals, everything, number, copies, dx * number,
+                    dy * number)) {
+                z += 1;
+                zOf.put(copy.id(), z);
+                originalOf.put(copy.id(), copy.original());
+                made.add(copy);
+                if (copy.type().equals("topic")) {
+                    topics.put(copy.id(), copy.data());
+                }
+                if (copy.sibling() != null) {
+                    maps.add(copy.sibling());
+                }
+            }
+        }
+        // A map that got a topic beside an existing one is laid out again; this moves its other topics too.
+        for (UUID centre : maps) {
+            StructureTools.places(topics, centre).forEach((id, at) -> {
+                ObjectNode data = topics.get(id);
+                Element was = stored.get(id);
+                boolean moved = data.path("x").asDouble() != at[0] || data.path("y").asDouble() != at[1];
+                data.put("x", at[0]).put("y", at[1]);
+                if (was != null && moved) {
+                    incoming.add(checked(id, "topic", was.z(), data, 0));
+                }
+            });
+        }
+        for (ElementCopies.Copy copy : made) {
+            incoming.add(checked(copy.id(), copy.type(), zOf.get(copy.id()), copy.data(), incoming.size(),
+                    copy.original()));
+        }
+        List<Element> changed = apply(bearer, board, incoming, List.of());
+        ObjectNode result = JSON.createObjectNode();
+        ArrayNode list = result.putArray("copied");
+        Map<UUID, Element> byId = index(changed);
+        for (ElementCopies.Copy copy : made) {
+            Element element = byId.get(copy.id());
+            // Ink and the notes of a table come along without being listed.
+            if (element != null && !element.type().equals("pen")) {
+                list.add(summary(element).put("copyOf", copy.original().toString()));
+            }
+        }
+        return result;
+    }
+
     // ---- Shared ----------------------------------------------------------------------
 
     List<Element> apply(Bearer bearer, Board board, List<Incoming> puts, List<UUID> deletes) {
@@ -634,7 +744,15 @@ public class BoardTools {
     }
 
     static Incoming checked(UUID id, String type, double z, ObjectNode data, int index) {
+        return checked(id, type, z, data, index, null);
+    }
+
+    /** @param copyOf the note a new note is a copy of, whose reactions it takes along; or null */
+    static Incoming checked(UUID id, String type, double z, ObjectNode data, int index, UUID copyOf) {
         ObjectNode element = JSON.createObjectNode().put("id", id.toString()).put("type", type).put("z", z);
+        if (copyOf != null && type.equals("note")) {
+            element.put("copyOf", copyOf.toString());
+        }
         element.set("data", data);
         try {
             return ElementCheck.check(element);

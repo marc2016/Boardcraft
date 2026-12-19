@@ -1871,6 +1871,21 @@ export const messages: Messages = {
       `Os teus pedidos e o conteúdo deste quadro são enviados para o servidor de IA em ${address}.`,
     privacyOk: 'Entendido',
     steps: {
+      broughtToFront: (count) =>
+        plural('pt', count, {
+          one: '# elemento trazido para a frente',
+          other: '# elementos trazidos para a frente',
+        }),
+      sentToBack: (count) =>
+        plural('pt', count, {
+          one: '# elemento enviado para trás',
+          other: '# elementos enviados para trás',
+        }),
+      copied: (count) =>
+        plural('pt', count, {
+          one: '# elemento copiado',
+          other: '# elementos copiados',
+        }),
       mindMap: (count) =>
         plural('pt', count, {
           one: 'Mapa mental criado com # tópico',

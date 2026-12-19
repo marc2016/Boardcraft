@@ -1866,6 +1866,21 @@ export const en = {
       `Your requests and the content of this board are sent to the AI server at ${address}.`,
     privacyOk: 'Understood',
     steps: {
+      broughtToFront: (count: number): string =>
+        plural('en', count, {
+          one: 'Brought # element to the front',
+          other: 'Brought # elements to the front',
+        }),
+      sentToBack: (count: number): string =>
+        plural('en', count, {
+          one: 'Sent # element to the back',
+          other: 'Sent # elements to the back',
+        }),
+      copied: (count: number): string =>
+        plural('en', count, {
+          one: 'Copied # element',
+          other: 'Copied # elements',
+        }),
       mindMap: (count: number): string =>
         plural('en', count, {
           one: 'Built a mind map with # topic',

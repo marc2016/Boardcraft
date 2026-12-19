@@ -1903,6 +1903,21 @@ export const messages: Messages = {
       `Le tue richieste e il contenuto di questa lavagna vengono inviati al server IA all’indirizzo ${address}.`,
     privacyOk: 'Ho capito',
     steps: {
+      broughtToFront: (count) =>
+        plural('it', count, {
+          one: '# elemento portato in primo piano',
+          other: '# elementi portati in primo piano',
+        }),
+      sentToBack: (count) =>
+        plural('it', count, {
+          one: '# elemento portato in secondo piano',
+          other: '# elementi portati in secondo piano',
+        }),
+      copied: (count) =>
+        plural('it', count, {
+          one: '# elemento copiato',
+          other: '# elementi copiati',
+        }),
       mindMap: (count) =>
         plural('it', count, {
           one: 'Mappa mentale creata con # argomento',
