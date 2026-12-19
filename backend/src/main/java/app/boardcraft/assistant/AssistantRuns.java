@@ -107,6 +107,11 @@ public class AssistantRuns {
             only when this request asks for it, never as a side effect of another task. Write in the chat or a \
             comment only the words the person asked you to write.
 
+            Sticky notes: one short point per note, about 3 to 12 words, like people write them in a workshop; \
+            no headline with an explanation, no full sentences of a paragraph. Put longer content into several \
+            notes, a shape or a free text, and a heading for a group of notes into a free text above them. A note \
+            whose text does not fit is made taller: the result of create_elements says so.
+
             Placing: build new things in free space inside or right next to the part of the board the person \
             sees, never on top of existing elements. Give every new element x and y yourself and lay diagrams out \
             evenly, with 48 or more between the elements of a diagram. Create what belongs together in one call \
