@@ -40,6 +40,10 @@ public class InstanceSettings {
 
     private static final String ASSISTANT_DAILY_LIMIT = "assistant_daily_limit";
 
+    private static final String ASSISTANT_OWN_READS_IMAGES = "assistant_own_reads_images";
+
+    private static final String ASSISTANT_KEEP_CONVERSATIONS = "assistant_keep_conversations";
+
     /** Requests a person may make per day on the server's key, until an administrator changes it. */
     public static final int DEFAULT_ASSISTANT_DAILY_LIMIT = 50;
 
@@ -208,6 +212,35 @@ public class InstanceSettings {
 
     public void setAssistantForAllBoards(boolean on) {
         setFlag(ASSISTANT_FOR_ALL_BOARDS, on);
+    }
+
+    /**
+     * Whether the model of an own server reads images: off unless an administrator said so, because the list of
+     * models of such a server does not tell.
+     */
+    public boolean assistantOwnReadsImages() {
+        return this.jdbc.sql("SELECT value FROM instance_settings WHERE key = ?")
+            .param(ASSISTANT_OWN_READS_IMAGES)
+            .query(String.class)
+            .optional()
+            .map(Boolean::parseBoolean)
+            .orElse(false);
+    }
+
+    public void setAssistantOwnReadsImages(boolean on) {
+        setFlag(ASSISTANT_OWN_READS_IMAGES, on);
+    }
+
+    /**
+     * Whether a person's conversation with the assistant is kept on the server, for that person only: on unless an
+     * administrator switched it off.
+     */
+    public boolean assistantKeepsConversations() {
+        return flag(ASSISTANT_KEEP_CONVERSATIONS);
+    }
+
+    public void setAssistantKeepsConversations(boolean on) {
+        setFlag(ASSISTANT_KEEP_CONVERSATIONS, on);
     }
 
     /** Requests a person may make per day on the server's key. */

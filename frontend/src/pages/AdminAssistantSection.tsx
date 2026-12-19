@@ -5,6 +5,7 @@ import {
   AssistantLimit,
 } from '@/boards/AssistantKeySettings'
 import { Alert } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useT } from '@/i18n/LanguageContext'
 import {
@@ -29,6 +30,8 @@ export function AdminAssistantSection() {
   const s = t.assistant.admin
   const { pending, error, setError, run } = useAction()
   const [settings, setSettings] = useState<ServerAssistantSettings | null>(null)
+  /** Whether switching keeping off waits for its yes. */
+  const [askingOff, setAskingOff] = useState(false)
   const calls = useMemo(() => serverAssistantKey(), [])
 
   useEffect(() => {
@@ -53,6 +56,12 @@ export function AdminAssistantSection() {
     { id: 'enabled', label: s.enabled, hint: s.enabledHint },
     { id: 'boardKeys', label: s.boardKeys, hint: s.boardKeysHint },
     { id: 'forAllBoards', label: s.forAllBoards, hint: s.forAllBoardsHint },
+    { id: 'readsImages', label: s.readsImages, hint: s.readsImagesHint },
+    {
+      id: 'keepConversations',
+      label: s.keepConversations,
+      hint: s.keepConversationsHint,
+    },
   ] as const
 
   return (
@@ -63,6 +72,11 @@ export function AdminAssistantSection() {
           <>
             {switches
               .filter(({ id }) => id === 'enabled' || settings.enabled)
+              // Only a server of one's own needs to be told whether its model sees.
+              .filter(
+                ({ id }) =>
+                  id !== 'readsImages' || settings.key?.provider === 'custom',
+              )
               .map(({ id, label, hint }) => (
                 <div
                   key={id}
@@ -86,11 +100,50 @@ export function AdminAssistantSection() {
                     id={`assistant-${id}`}
                     checked={settings[id]}
                     disabled={pending}
-                    onCheckedChange={(on) => change({ [id]: on })}
+                    onCheckedChange={(on) => {
+                      if (id === 'keepConversations' && !on) {
+                        // Switching off deletes what is kept, so it asks first.
+                        setAskingOff(true)
+                      } else {
+                        setAskingOff(false)
+                        change({ [id]: on })
+                      }
+                    }}
                     aria-describedby={`assistant-${id}-description`}
                   />
                 </div>
               ))}
+            {askingOff && settings.enabled && (
+              <div
+                role="group"
+                data-slot="admin-assistant-keep-off"
+                className="grid gap-2 rounded-md border border-border p-3"
+              >
+                <p className="text-sm">{s.keepConversationsOff}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    disabled={pending}
+                    onClick={() => {
+                      setAskingOff(false)
+                      change({ keepConversations: false })
+                    }}
+                  >
+                    {s.keepConversationsOffYes}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAskingOff(false)}
+                  >
+                    {t.common.cancel}
+                  </Button>
+                </div>
+              </div>
+            )}
             {settings.enabled && (
               <>
                 <h3 className="text-sm font-semibold">{s.serverKey}</h3>

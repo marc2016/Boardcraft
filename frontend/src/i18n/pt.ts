@@ -249,6 +249,10 @@ export const messages: Messages = {
       failed: 'O assistente não conseguiu concluir o pedido. Tenta de novo.',
       no_key:
         'Não está guardada nenhuma chave de API para o assistente deste quadro.',
+      no_images:
+        'Este modelo não consegue ler imagens. Pergunta sem elas ou escolhe outro modelo.',
+      bad_image:
+        'Não foi possível ler uma imagem. Anexa imagens PNG, JPEG, WebP ou GIF até 5 MB.',
       assistant_busy: 'Ainda há um pedido teu a decorrer neste quadro.',
       invalid_confirmation: 'Esta confirmação já não é válida. Pede de novo.',
       delete_refused: 'Não foi possível eliminar os elementos.',
@@ -1866,11 +1870,154 @@ export const messages: Messages = {
     setUpAction: 'Abrir as definições do quadro',
     gone: 'O assistente já não está disponível neste quadro.',
     privacy: (provider) =>
-      `Os teus pedidos e o conteúdo deste quadro são enviados para ${provider}, que lhes responde.`,
+      `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para ${provider}, que lhes responde.`,
     privacyOwn: (address) =>
-      `Os teus pedidos e o conteúdo deste quadro são enviados para o servidor de IA em ${address}.`,
+      `Os teus pedidos, as imagens que anexas e o conteúdo deste quadro, com o chat, os comentários e os nomes das pessoas nele, são enviados para o servidor de IA em ${address}.`,
+    privacyKept:
+      'A tua conversa fica guardada para ti durante 30 dias. Só tu a podes ver; podes apagá-la a qualquer momento.',
+    clearQuestion: 'Eliminar esta conversa de vez?',
+    clearYes: 'Eliminar',
+    confirmExpired:
+      'Esta pergunta expirou. Pede de novo se ainda quiseres eliminar.',
+    showOnBoard: 'Mostrar no quadro',
+    buttonBack: 'Voltar à resposta do assistente',
+    suggestions: 'Sugestões',
+    suggest: {
+      summary: {
+        label: 'Resumir os resultados',
+        ask: 'Resume os resultados deste quadro.',
+      },
+      open: {
+        label: 'O que ainda está em aberto?',
+        ask: 'O que ainda está em aberto neste quadro?',
+      },
+      selection: {
+        label: 'Resumir a seleção',
+        ask: 'Resume os elementos selecionados.',
+      },
+      themes: {
+        label: 'Encontrar os temas',
+        ask: 'Encontra os temas deste quadro.',
+      },
+      votes: {
+        label: 'O que dizem os votos?',
+        ask: 'O que dizem os votos neste quadro?',
+      },
+      next_steps: {
+        label: 'Derivar os próximos passos',
+        ask: 'Deriva os próximos passos deste quadro.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Criar como lista de tarefas',
+        ask: 'Cria uma lista de tarefas com estes próximos passos.',
+      },
+      themes: {
+        label: 'Ordenar as notas por tema',
+        ask: 'Ordena as notas por estes temas.',
+      },
+      votes: {
+        label: 'Marcar os vencedores',
+        ask: 'Marca os vencedores no quadro.',
+      },
+    },
+    copy: 'Copiar',
+    copiedAnswer: 'Resposta copiada',
+    putOnBoard: 'Pôr no quadro',
+    putDone: 'A resposta está no quadro.',
+    putCut:
+      'A resposta está no quadro, encurtada para o comprimento que um texto pode ter.',
     privacyOk: 'Entendido',
+    attach: 'Anexar imagens',
+    removePicture: (number) => `Remover a imagem ${number}`,
+    pictureAlt: (number) => `Imagem ${number}`,
+    tooManyPictures: 'No máximo quatro imagens por pedido.',
+    pictureUnreadable:
+      'Não é possível ler esta imagem. Experimenta PNG ou JPEG.',
+    pictures: (count) =>
+      plural('pt', count, {
+        one: '# imagem',
+        other: '# imagens',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === ''
+          ? 'Temporizador iniciado'
+          : `Temporizador iniciado: ${time}`,
+      timerPaused: 'Temporizador em pausa',
+      timerResumed: 'Temporizador retomado',
+      timerLonger: 'Temporizador: mais um minuto',
+      timerStopped: 'Temporizador parado',
+      timerReset: 'Temporizador reposto',
+      breakoutAssigned: 'Pessoa atribuída a uma sala',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Salas de grupo iniciadas'
+          : `Salas de grupo iniciadas: ${minutes} min`,
+      breakoutEnded: 'Salas de grupo terminadas, todos de volta',
+      inboxOpened: 'Caixa de entrada aberta',
+      inboxClosed: 'Caixa de entrada fechada',
+      chatSent: 'Mensagem de chat enviada',
+      commented: 'Comentário adicionado',
+      breakoutShuffled: (count) =>
+        plural('pt', count, {
+          one: '# pessoa distribuída pelas salas',
+          other: '# pessoas distribuídas pelas salas',
+        }),
+      dotsPlaced: (count) =>
+        plural('pt', count, {
+          one: '# ponto colocado',
+          other: '# pontos colocados',
+        }),
+      peopleBrought: (count) =>
+        plural('pt', count, {
+          one: '# pessoa trazida até ti',
+          other: '# pessoas trazidas até ti',
+        }),
+      broughtToFront: (count) =>
+        plural('pt', count, {
+          one: '# elemento trazido para a frente',
+          other: '# elementos trazidos para a frente',
+        }),
+      sentToBack: (count) =>
+        plural('pt', count, {
+          one: '# elemento enviado para trás',
+          other: '# elementos enviados para trás',
+        }),
+      copied: (count) =>
+        plural('pt', count, {
+          one: '# elemento copiado',
+          other: '# elementos copiados',
+        }),
+      mindMap: (count) =>
+        plural('pt', count, {
+          one: 'Mapa mental criado com # tópico',
+          other: 'Mapa mental criado com # tópicos',
+        }),
+      topics: (count) =>
+        plural('pt', count, {
+          one: '# tópico adicionado',
+          other: '# tópicos adicionados',
+        }),
+      sorted: (count) =>
+        plural('pt', count, {
+          one: '# nota adesiva ordenada na tabela',
+          other: '# notas adesivas ordenadas na tabela',
+        }),
+      table: 'Tabela criada',
+      tableChanged: 'Tabela alterada',
+      todo: 'Lista de tarefas alterada',
+      locked: (count) =>
+        plural('pt', count, {
+          one: '# elemento bloqueado',
+          other: '# elementos bloqueados',
+        }),
+      unlocked: (count) =>
+        plural('pt', count, {
+          one: '# elemento desbloqueado',
+          other: '# elementos desbloqueados',
+        }),
       read: 'Quadro consultado',
       search: 'Pesquisa no quadro',
       created: (count) =>
@@ -1983,6 +2130,15 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Os quadros sem chave própria usam a chave abaixo. Desligado, só os quadros com chave própria têm o assistente.',
       serverKey: 'Chave do servidor',
+      keepConversations: 'Guardar as conversas com o assistente',
+      keepConversationsHint:
+        'Guardadas cifradas durante 30 dias, visíveis apenas para a própria pessoa. Desligado, uma conversa termina com o separador do navegador.',
+      keepConversationsOff:
+        'Ao desligar, todas as conversas guardadas são eliminadas.',
+      keepConversationsOffYes: 'Desligar e eliminar',
+      readsImages: 'O modelo lê imagens',
+      readsImagesHint:
+        'Para um servidor próprio: é possível anexar imagens e o assistente vê as imagens de um quadro. Liga só se o modelo conseguir ver.',
       dailyLimit: 'Pedidos por pessoa e por dia',
       dailyLimitHint: 'Com a chave do servidor, contados em todos os quadros.',
       month: (requests, input, output) =>

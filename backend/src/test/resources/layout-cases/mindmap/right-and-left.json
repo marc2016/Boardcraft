@@ -1,0 +1,187 @@
+{
+  "name": "right-and-left",
+  "topics": [
+    {
+      "id": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 160,
+      "h": 50
+    },
+    {
+      "id": "9531985d-5d9d-49f8-9818-e811892f902b",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 80,
+      "h": 33,
+      "parent": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450"
+    },
+    {
+      "id": "36f675cc-81e7-4ef5-a8e2-5d940ed90475",
+      "side": "right",
+      "order": 1,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 90,
+      "h": 53,
+      "parent": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450"
+    },
+    {
+      "id": "6b0d549b-6f03-475a-9600-a35a099950d8",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 33,
+      "parent": "36f675cc-81e7-4ef5-a8e2-5d940ed90475"
+    },
+    {
+      "id": "8d116ece-1738-47d9-bd9c-172411e20b8f",
+      "side": "left",
+      "order": 2,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 100,
+      "h": 33,
+      "parent": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450"
+    },
+    {
+      "id": "90c192cf-d3ac-44af-8f21-ddb66cad4a26",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 33,
+      "parent": "8d116ece-1738-47d9-bd9c-172411e20b8f"
+    },
+    {
+      "id": "a170b338-3926-4059-b28c-105d1fb17c23",
+      "side": "right",
+      "order": 1,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 75,
+      "h": 33,
+      "parent": "8d116ece-1738-47d9-bd9c-172411e20b8f"
+    },
+    {
+      "id": "0fd630f1-f29d-4da9-953f-48f1a09f76b5",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 90,
+      "h": 54,
+      "parent": "a170b338-3926-4059-b28c-105d1fb17c23"
+    },
+    {
+      "id": "0cb1e29c-658c-4a14-95e6-0af593bd04cf",
+      "side": "right",
+      "order": 1,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 70,
+      "h": 33,
+      "parent": "a170b338-3926-4059-b28c-105d1fb17c23"
+    },
+    {
+      "id": "8e81973e-0bec-47b0-b898-d190f9ebdacc",
+      "side": "right",
+      "order": 3,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 110,
+      "h": 33,
+      "parent": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450"
+    },
+    {
+      "id": "6b4cb242-4a23-4596-a217-beaddbc496cb",
+      "side": "left",
+      "order": 4,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 120,
+      "h": 33,
+      "parent": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450"
+    },
+    {
+      "id": "92276658-1e27-41c0-8a6a-63ec24ede6a4",
+      "side": "right",
+      "order": 0,
+      "folded": false,
+      "x": 0,
+      "y": 0,
+      "w": 60,
+      "h": 33,
+      "parent": "6b4cb242-4a23-4596-a217-beaddbc496cb"
+    }
+  ],
+  "centre": "d23f0824-128b-4f33-8c5c-7fd0a6a3a450",
+  "expected": {
+    "0cb1e29c-658c-4a14-95e6-0af593bd04cf": {
+      "x": -397,
+      "y": 34
+    },
+    "0fd630f1-f29d-4da9-953f-48f1a09f76b5": {
+      "x": -417,
+      "y": -30
+    },
+    "36f675cc-81e7-4ef5-a8e2-5d940ed90475": {
+      "x": 232,
+      "y": -1
+    },
+    "6b0d549b-6f03-475a-9600-a35a099950d8": {
+      "x": 362,
+      "y": 9
+    },
+    "6b4cb242-4a23-4596-a217-beaddbc496cb": {
+      "x": -192,
+      "y": 91
+    },
+    "8d116ece-1738-47d9-bd9c-172411e20b8f": {
+      "x": -172,
+      "y": -20
+    },
+    "8e81973e-0bec-47b0-b898-d190f9ebdacc": {
+      "x": 232,
+      "y": 76
+    },
+    "90c192cf-d3ac-44af-8f21-ddb66cad4a26": {
+      "x": -272,
+      "y": -73
+    },
+    "92276658-1e27-41c0-8a6a-63ec24ede6a4": {
+      "x": -292,
+      "y": 91
+    },
+    "9531985d-5d9d-49f8-9818-e811892f902b": {
+      "x": 232,
+      "y": -58
+    },
+    "a170b338-3926-4059-b28c-105d1fb17c23": {
+      "x": -287,
+      "y": 2
+    },
+    "d23f0824-128b-4f33-8c5c-7fd0a6a3a450": {
+      "x": 0,
+      "y": 0
+    }
+  }
+}

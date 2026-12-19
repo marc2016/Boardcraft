@@ -254,6 +254,10 @@ export const messages: Messages = {
         'Der Assistent konnte die Anfrage nicht abschließen. Versuch es noch einmal.',
       no_key:
         'Für den Assistenten dieses Boards ist kein API-Schlüssel hinterlegt.',
+      no_images:
+        'Dieses Modell kann keine Bilder lesen. Frag ohne Bilder oder wähle ein anderes Modell.',
+      bad_image:
+        'Ein Bild konnte nicht gelesen werden. Hänge PNG-, JPEG-, WebP- oder GIF-Bilder bis 5 MB an.',
       assistant_busy: 'Eine Anfrage von dir läuft noch auf diesem Board.',
       invalid_confirmation:
         'Diese Bestätigung gilt nicht mehr. Frag noch einmal.',
@@ -1884,11 +1888,152 @@ export const messages: Messages = {
     setUpAction: 'Board-Einstellungen öffnen',
     gone: 'Der Assistent ist auf diesem Board nicht mehr verfügbar.',
     privacy: (provider) =>
-      `Deine Anfragen und der Inhalt dieses Boards werden an ${provider} gesendet und dort beantwortet.`,
+      `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an ${provider} gesendet und dort beantwortet.`,
     privacyOwn: (address) =>
-      `Deine Anfragen und der Inhalt dieses Boards werden an den KI-Server unter ${address} gesendet.`,
+      `Deine Anfragen, angehängte Bilder und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
+    privacyKept:
+      'Dein Verlauf wird 30 Tage für dich aufbewahrt. Nur du kannst ihn sehen; du kannst ihn jederzeit löschen.',
+    clearQuestion: 'Diesen Verlauf endgültig löschen?',
+    clearYes: 'Löschen',
+    confirmExpired:
+      'Diese Rückfrage ist abgelaufen. Frag noch einmal, wenn du weiterhin löschen möchtest.',
+    showOnBoard: 'Auf dem Board zeigen',
+    buttonBack: 'Zurück zur Antwort des Assistenten',
+    suggestions: 'Vorschläge',
+    suggest: {
+      summary: {
+        label: 'Ergebnisse zusammenfassen',
+        ask: 'Fasse die Ergebnisse dieses Boards zusammen.',
+      },
+      open: {
+        label: 'Was ist noch offen?',
+        ask: 'Was ist auf diesem Board noch offen?',
+      },
+      selection: {
+        label: 'Auswahl zusammenfassen',
+        ask: 'Fasse die ausgewählten Elemente zusammen.',
+      },
+      themes: {
+        label: 'Themen finden',
+        ask: 'Finde die Themen auf diesem Board.',
+      },
+      votes: {
+        label: 'Was sagen die Stimmen?',
+        ask: 'Was sagen die Stimmen auf diesem Board?',
+      },
+      next_steps: {
+        label: 'Nächste Schritte ableiten',
+        ask: 'Leite nächste Schritte aus diesem Board ab.',
+      },
+    },
+    follow: {
+      next_steps: {
+        label: 'Als To-do-Liste anlegen',
+        ask: 'Lege aus diesen nächsten Schritten eine To-do-Liste an.',
+      },
+      themes: {
+        label: 'Haftnotizen nach Thema sortieren',
+        ask: 'Sortiere die Haftnotizen nach diesen Themen.',
+      },
+      votes: {
+        label: 'Gewinner markieren',
+        ask: 'Markiere die Gewinner auf dem Board.',
+      },
+    },
+    copy: 'Kopieren',
+    copiedAnswer: 'Antwort kopiert',
+    putOnBoard: 'Aufs Board legen',
+    putDone: 'Die Antwort liegt auf dem Board.',
+    putCut:
+      'Die Antwort liegt auf dem Board, gekürzt auf die Länge, die ein Text haben kann.',
     privacyOk: 'Verstanden',
+    attach: 'Bilder anhängen',
+    removePicture: (number) => `Bild ${number} entfernen`,
+    pictureAlt: (number) => `Bild ${number}`,
+    tooManyPictures: 'Höchstens vier Bilder pro Anfrage.',
+    pictureUnreadable:
+      'Dieses Bild kann nicht gelesen werden. Versuch es mit PNG oder JPEG.',
+    pictures: (count) =>
+      plural('de', count, {
+        one: '# Bild',
+        other: '# Bilder',
+      }),
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer gestartet' : `Timer gestartet: ${time}`,
+      timerPaused: 'Timer angehalten',
+      timerResumed: 'Timer läuft weiter',
+      timerLonger: 'Timer: eine Minute mehr',
+      timerStopped: 'Timer beendet',
+      timerReset: 'Timer zurückgesetzt',
+      breakoutAssigned: 'Person einem Raum zugeteilt',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Breakout gestartet'
+          : `Breakout gestartet: ${minutes} Min.`,
+      breakoutEnded: 'Breakout beendet, alle zurückgeholt',
+      inboxOpened: 'Eingang geöffnet',
+      inboxClosed: 'Eingang geschlossen',
+      chatSent: 'Chat-Nachricht gesendet',
+      commented: 'Kommentar hinzugefügt',
+      breakoutShuffled: (count) =>
+        plural('de', count, {
+          one: '# Person auf die Räume verteilt',
+          other: '# Personen auf die Räume verteilt',
+        }),
+      dotsPlaced: (count) =>
+        plural('de', count, {
+          one: '# Punkt gesetzt',
+          other: '# Punkte gesetzt',
+        }),
+      peopleBrought: (count) =>
+        plural('de', count, {
+          one: '# Person zu dir geholt',
+          other: '# Personen zu dir geholt',
+        }),
+      broughtToFront: (count) =>
+        plural('de', count, {
+          one: '# Element nach vorn geholt',
+          other: '# Elemente nach vorn geholt',
+        }),
+      sentToBack: (count) =>
+        plural('de', count, {
+          one: '# Element nach hinten gestellt',
+          other: '# Elemente nach hinten gestellt',
+        }),
+      copied: (count) =>
+        plural('de', count, {
+          one: '# Element kopiert',
+          other: '# Elemente kopiert',
+        }),
+      mindMap: (count) =>
+        plural('de', count, {
+          one: 'Mindmap mit # Thema gebaut',
+          other: 'Mindmap mit # Themen gebaut',
+        }),
+      topics: (count) =>
+        plural('de', count, {
+          one: '# Thema ergänzt',
+          other: '# Themen ergänzt',
+        }),
+      sorted: (count) =>
+        plural('de', count, {
+          one: '# Haftnotiz in die Tabelle sortiert',
+          other: '# Haftnotizen in die Tabelle sortiert',
+        }),
+      table: 'Tabelle angelegt',
+      tableChanged: 'Tabelle geändert',
+      todo: 'To-do-Liste geändert',
+      locked: (count) =>
+        plural('de', count, {
+          one: '# Element gesperrt',
+          other: '# Elemente gesperrt',
+        }),
+      unlocked: (count) =>
+        plural('de', count, {
+          one: '# Element entsperrt',
+          other: '# Elemente entsperrt',
+        }),
       read: 'Board angesehen',
       search: 'Board durchsucht',
       created: (count) =>
@@ -2001,6 +2146,15 @@ export const messages: Messages = {
       forAllBoardsHint:
         'Boards ohne eigenen Schlüssel nutzen den Schlüssel unten. Ausgeschaltet haben nur Boards mit eigenem Schlüssel den Assistenten.',
       serverKey: 'Schlüssel des Servers',
+      keepConversations: 'Verläufe mit dem Assistenten aufbewahren',
+      keepConversationsHint:
+        'Verschlüsselt für 30 Tage aufbewahrt, nur für die jeweilige Person sichtbar. Ausgeschaltet endet ein Verlauf mit dem Browser-Tab.',
+      keepConversationsOff:
+        'Beim Ausschalten werden alle aufbewahrten Verläufe gelöscht.',
+      keepConversationsOffYes: 'Ausschalten und löschen',
+      readsImages: 'Das Modell liest Bilder',
+      readsImagesHint:
+        'Für einen eigenen Server: Man kann Bilder anhängen, und der Assistent sieht sich Bilder auf einem Board an. Nur einschalten, wenn das Modell sehen kann.',
       dailyLimit: 'Anfragen pro Person und Tag',
       dailyLimitHint:
         'Mit dem Schlüssel des Servers, über alle Boards gezählt.',
