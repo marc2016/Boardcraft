@@ -2,8 +2,8 @@
 
 ## 1. Ground work
 
-- [ ] 1.1 `Actor` in `BoardRooms`; split `timer`, `breakout`, `inbox`, `bring`, `chat`, `comment` into reading the message and doing the work, existing tests green
-- [ ] 1.2 Public entries for tools that open the room like `apply`; limits per person for chat and bring
+- [ ] 1.1 A connection that stands in for a person in `BoardRooms`, existing tests green
+- [ ] 1.2 `BoardRooms.command`, `people`, `workshopState` and `bringTo`, which open the room like `apply`; the chat limit per person
 - [ ] 1.3 The request carries the tab's connection id; the server checks it and hands it to the tools
 - [ ] 1.4 `BoardToolCatalog`: tools that need presence, left out over MCP; steps that are actions
 
@@ -24,6 +24,6 @@
 ## 4. Checks
 
 - [ ] 4.1 Backend tests per tool with the scripted model: an editor, a viewer, the refusals of the app (second timer, no rooms), no presence
-- [ ] 4.2 Two-browser e2e: "start 5 minutes" shows the timer for both; "bring everyone to me" moves the second view
+- [ ] 4.2 Tests with two connections on the board's socket: a started timer and "bring everyone to me" reach the other tab
 - [ ] 4.3 MCP tests: listed tools, scopes, `bring_people` absent
 - [ ] 4.4 `openspec validate assistant-workshop-tools --strict` and `scripts/check-openspec-issues.sh`

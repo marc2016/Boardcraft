@@ -14,13 +14,13 @@ Non-goals: live reactions and reactions on notes; deleting chat messages and com
 
 ## Decisions
 
-### 1. An actor instead of a connection
+### 1. A stand-in instead of a connection
 
-The handlers are split into what reads the message and what does the work. The work takes an `Actor(accountId, name, role, connection)`; `connection` is null for a tool without presence. Answers that went to the sender's connection go there only when there is one. The tools enter through new public methods (`timerCommand`, `breakoutCommand`, `inboxCommand`, `bringTo`, `chatAs`, `commentAs`) that open the room as `apply` does, so they work when nobody has the board open. Limits per connection (chat, bring) become limits per person for tools, counted in the same windows.
+The handlers stay as they are. `BoardRooms.command(boardId, accountId, name, role, message)` runs a message of the socket (`timer`, `breakout`, `inbox`, `chat`, `comment`) with a connection that stands in for the person: it has their account, name and role, no socket, and keeps what the handler would have sent to it. So a tool follows exactly the rules of the app, a refusal comes back with its code, and the room is opened as `apply` opens it, so the tools work when nobody has the board open. A timer command that names no run is meant for the run that is there. The chat limit of a connection becomes a limit per person for tools. Splitting every handler around an `Actor` was considered and left out: it would touch all of them for the same result.
 
 ### 2. Presence
 
-The panel sends the id of its board connection with each request. The server checks that this connection is in the room and belongs to the account, and hands it to the tools as the actor's connection. `bring_people` and `run_breakout` with `end` need it, because people are brought to that connection's view; without it they answer "open the board to do this". Over MCP these two are not listed.
+The panel sends the id of its board connection and its view with each request. `bring_people` needs the connection: `BoardRooms.bringTo` checks that it is in the room, belongs to the account and is an editor's, and brings people to it with the limit of the app; without it the tool says that this works only from the board. Ending a breakout brings people back to the view of the request when there is one. Over MCP `bring_people` is not listed.
 
 ### 3. The tools
 
@@ -56,11 +56,11 @@ The panel shows a step line per action with its outcome: "Timer started: 10:00",
 
 ### 6. MCP
 
-`control_timer`, `read_people`, `run_breakout` without `end`, `place_dots`, `count_dots`, `open_inbox`, `read_chat`, `send_chat_message`, `read_comments` and `add_comment` are listed over MCP, reading ones with `boards:read`, the others with `boards:write`. The link of an opened inbox is not returned to any model; people take it from the QR element.
+`control_timer`, `read_people`, `run_breakout`, `place_dots`, `count_dots`, `open_inbox`, `read_chat`, `send_chat_message`, `read_comments` and `add_comment` are listed over MCP, reading ones with `boards:read`, the others with `boards:write`. The link of an opened inbox is not returned to any model; people take it from the QR element.
 
 ## Risks / Trade-offs
 
-- **Refactoring `BoardRooms`** (2,600 lines) for the actor. Done handler by handler, each with its existing tests green before the tool is added.
+- **A connection without a socket** in `BoardRooms`. Only `send` knows about it; the existing tests of timers, breakouts, chat and comments stay green.
 - **A model that starts things unasked.** Instructions, the visible step line, and for timers and breakouts the stop that every editor has. Board text cannot ask for it.
 - **Messages in a person's name that the person did not word.** They wrote the request; the chat shows them as theirs. A mark "via assistant" belongs to #196.
 

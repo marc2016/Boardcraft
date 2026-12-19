@@ -248,6 +248,7 @@ function Assistant({
         },
         lastChanged: lastChanged.current,
         history,
+        connection: store.me?.id,
       },
       onEvent,
       controller.signal,
@@ -590,6 +591,42 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.locked(step.count)
       case 'unlock_elements':
         return s.unlocked(step.count)
+      case 'timer_start':
+        return s.timerStarted(
+          step.count > 0
+            ? `${Math.floor(step.count / 60)}:${String(step.count % 60).padStart(2, '0')}`
+            : '',
+        )
+      case 'timer_pause':
+        return s.timerPaused
+      case 'timer_resume':
+        return s.timerResumed
+      case 'timer_add_minute':
+        return s.timerLonger
+      case 'timer_stop':
+        return s.timerStopped
+      case 'timer_reset':
+        return s.timerReset
+      case 'breakout_assign':
+        return s.breakoutAssigned
+      case 'breakout_shuffle':
+        return s.breakoutShuffled(step.count)
+      case 'breakout_start':
+        return s.breakoutStarted(step.count)
+      case 'breakout_end':
+        return s.breakoutEnded
+      case 'place_dots':
+        return s.dotsPlaced(step.count)
+      case 'inbox_opened':
+        return s.inboxOpened
+      case 'inbox_closed':
+        return s.inboxClosed
+      case 'bring_people':
+        return s.peopleBrought(step.count)
+      case 'send_chat_message':
+        return s.chatSent
+      case 'add_comment':
+        return s.commented
       case 'bring_to_front':
         return s.broughtToFront(step.count)
       case 'send_to_back':

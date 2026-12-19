@@ -1884,11 +1884,43 @@ export const messages: Messages = {
     setUpAction: 'Board-Einstellungen öffnen',
     gone: 'Der Assistent ist auf diesem Board nicht mehr verfügbar.',
     privacy: (provider) =>
-      `Deine Anfragen und der Inhalt dieses Boards werden an ${provider} gesendet und dort beantwortet.`,
+      `Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an ${provider} gesendet und dort beantwortet.`,
     privacyOwn: (address) =>
-      `Deine Anfragen und der Inhalt dieses Boards werden an den KI-Server unter ${address} gesendet.`,
+      `Deine Anfragen und der Inhalt dieses Boards samt Chat, Kommentaren und den Namen der Personen darauf werden an den KI-Server unter ${address} gesendet.`,
     privacyOk: 'Verstanden',
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer gestartet' : `Timer gestartet: ${time}`,
+      timerPaused: 'Timer angehalten',
+      timerResumed: 'Timer läuft weiter',
+      timerLonger: 'Timer: eine Minute mehr',
+      timerStopped: 'Timer beendet',
+      timerReset: 'Timer zurückgesetzt',
+      breakoutAssigned: 'Person einem Raum zugeteilt',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Breakout gestartet'
+          : `Breakout gestartet: ${minutes} Min.`,
+      breakoutEnded: 'Breakout beendet, alle zurückgeholt',
+      inboxOpened: 'Eingang geöffnet',
+      inboxClosed: 'Eingang geschlossen',
+      chatSent: 'Chat-Nachricht gesendet',
+      commented: 'Kommentar hinzugefügt',
+      breakoutShuffled: (count) =>
+        plural('de', count, {
+          one: '# Person auf die Räume verteilt',
+          other: '# Personen auf die Räume verteilt',
+        }),
+      dotsPlaced: (count) =>
+        plural('de', count, {
+          one: '# Punkt gesetzt',
+          other: '# Punkte gesetzt',
+        }),
+      peopleBrought: (count) =>
+        plural('de', count, {
+          one: '# Person zu dir geholt',
+          other: '# Personen zu dir geholt',
+        }),
       broughtToFront: (count) =>
         plural('de', count, {
           one: '# Element nach vorn geholt',

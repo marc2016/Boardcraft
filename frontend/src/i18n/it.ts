@@ -1898,11 +1898,43 @@ export const messages: Messages = {
     setUpAction: 'Apri le impostazioni della lavagna',
     gone: 'L’assistente non è più disponibile su questa lavagna.',
     privacy: (provider) =>
-      `Le tue richieste e il contenuto di questa lavagna vengono inviati a ${provider}, che risponde.`,
+      `Le tue richieste e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati a ${provider}, che risponde.`,
     privacyOwn: (address) =>
-      `Le tue richieste e il contenuto di questa lavagna vengono inviati al server IA all’indirizzo ${address}.`,
+      `Le tue richieste e il contenuto di questa lavagna, con la chat, i commenti e i nomi delle persone presenti, vengono inviati al server IA all’indirizzo ${address}.`,
     privacyOk: 'Ho capito',
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer avviato' : `Timer avviato: ${time}`,
+      timerPaused: 'Timer in pausa',
+      timerResumed: 'Timer ripreso',
+      timerLonger: 'Timer: un minuto in più',
+      timerStopped: 'Timer fermato',
+      timerReset: 'Timer azzerato',
+      breakoutAssigned: 'Persona assegnata a una stanza',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Stanze di gruppo avviate'
+          : `Stanze di gruppo avviate: ${minutes} min`,
+      breakoutEnded: 'Stanze di gruppo terminate, tutti richiamati',
+      inboxOpened: 'Casella aperta',
+      inboxClosed: 'Casella chiusa',
+      chatSent: 'Messaggio inviato in chat',
+      commented: 'Commento aggiunto',
+      breakoutShuffled: (count) =>
+        plural('it', count, {
+          one: '# persona distribuita nelle stanze',
+          other: '# persone distribuite nelle stanze',
+        }),
+      dotsPlaced: (count) =>
+        plural('it', count, {
+          one: '# punto piazzato',
+          other: '# punti piazzati',
+        }),
+      peopleBrought: (count) =>
+        plural('it', count, {
+          one: '# persona portata da te',
+          other: '# persone portate da te',
+        }),
       broughtToFront: (count) =>
         plural('it', count, {
           one: '# elemento portato in primo piano',

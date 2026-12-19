@@ -1879,11 +1879,43 @@ export const messages: Messages = {
     setUpAction: 'Bordinstellingen openen',
     gone: 'De assistent is op dit bord niet meer beschikbaar.',
     privacy: (provider) =>
-      `Je vragen en de inhoud van dit bord worden naar ${provider} gestuurd en daar beantwoord.`,
+      `Je vragen en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar ${provider} gestuurd en daar beantwoord.`,
     privacyOwn: (address) =>
-      `Je vragen en de inhoud van dit bord worden naar de AI-server op ${address} gestuurd.`,
+      `Je vragen en de inhoud van dit bord, met de chat, de opmerkingen en de namen van de mensen erop, worden naar de AI-server op ${address} gestuurd.`,
     privacyOk: 'Begrepen',
     steps: {
+      timerStarted: (time) =>
+        time === '' ? 'Timer gestart' : `Timer gestart: ${time}`,
+      timerPaused: 'Timer gepauzeerd',
+      timerResumed: 'Timer loopt weer',
+      timerLonger: 'Timer: een minuut erbij',
+      timerStopped: 'Timer gestopt',
+      timerReset: 'Timer teruggezet',
+      breakoutAssigned: 'Persoon aan een ruimte toegewezen',
+      breakoutStarted: (minutes) =>
+        minutes === 0
+          ? 'Break-out gestart'
+          : `Break-out gestart: ${minutes} min`,
+      breakoutEnded: 'Break-out beëindigd, iedereen teruggehaald',
+      inboxOpened: 'Inbox geopend',
+      inboxClosed: 'Inbox gesloten',
+      chatSent: 'Chatbericht verzonden',
+      commented: 'Opmerking toegevoegd',
+      breakoutShuffled: (count) =>
+        plural('nl', count, {
+          one: '# persoon over de ruimtes verdeeld',
+          other: '# personen over de ruimtes verdeeld',
+        }),
+      dotsPlaced: (count) =>
+        plural('nl', count, {
+          one: '# stip geplaatst',
+          other: '# stippen geplaatst',
+        }),
+      peopleBrought: (count) =>
+        plural('nl', count, {
+          one: '# persoon naar je toe gehaald',
+          other: '# personen naar je toe gehaald',
+        }),
       broughtToFront: (count) =>
         plural('nl', count, {
           one: '# element naar voren gehaald',
