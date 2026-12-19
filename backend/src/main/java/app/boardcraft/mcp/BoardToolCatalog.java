@@ -213,8 +213,9 @@ public class BoardToolCatalog {
                         """.formatted(BOARD_ID), false, false, tools::createElements),
                 tool("update_elements", "Change elements", """
                         Changes the given fields of up to 200 elements in one step: text, colour, position, \
-                        size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, heads, route and dash. \
-                        Locked elements cannot be changed. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
+                        size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
+                        heads, route and dash. Locked elements cannot be changed here. \
+                        %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
                            "properties": {
@@ -253,6 +254,13 @@ public class BoardToolCatalog {
                         single elements. Stacks of sticky notes stay.""", """
                         {%s, "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}}}
                         """.formatted(BOARD_ID), false, false, tools::ungroupElements),
+                tool("lock_elements", "Lock or unlock elements", """
+                        Locks elements against changes, or unlocks them, and changes nothing else. Unlock only \
+                        when the person asked for these elements to be unlocked, never just because another \
+                        change was refused.""", """
+                        {%s, "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}},
+                         "locked": {"type": "boolean", "description": "true locks, false unlocks."}}
+                        """.formatted(BOARD_ID), false, false, tools::lockElements),
                 tool("arrange_elements", "Arrange elements", """
                         Lines up elements in the given order in a row, a column or a grid, starting at the top \
                         left of where they are now, with a gap between them (24 if not given).""", """
@@ -272,7 +280,7 @@ public class BoardToolCatalog {
         if (props.has("boardId") && !name.equals("search_elements")) {
             required.add("boardId");
         }
-        for (String field : List.of("elements", "ids", "query")) {
+        for (String field : List.of("elements", "ids", "query", "locked")) {
             if (props.has(field)) {
                 required.add(field);
             }

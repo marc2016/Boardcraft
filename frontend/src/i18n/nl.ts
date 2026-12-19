@@ -1884,6 +1884,16 @@ export const messages: Messages = {
       `Je vragen en de inhoud van dit bord worden naar de AI-server op ${address} gestuurd.`,
     privacyOk: 'Begrepen',
     steps: {
+      locked: (count) =>
+        plural('nl', count, {
+          one: '# element vergrendeld',
+          other: '# elementen vergrendeld',
+        }),
+      unlocked: (count) =>
+        plural('nl', count, {
+          one: '# element ontgrendeld',
+          other: '# elementen ontgrendeld',
+        }),
       read: 'Bord bekeken',
       search: 'Bord doorzocht',
       created: (count) =>

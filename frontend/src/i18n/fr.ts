@@ -1888,6 +1888,16 @@ export const messages: Messages = {
       `Tes demandes et le contenu de ce tableau sont envoyés au serveur d’IA à l’adresse ${address}.`,
     privacyOk: 'Compris',
     steps: {
+      locked: (count) =>
+        plural('fr', count, {
+          one: '# élément verrouillé',
+          other: '# éléments verrouillés',
+        }),
+      unlocked: (count) =>
+        plural('fr', count, {
+          one: '# élément déverrouillé',
+          other: '# éléments déverrouillés',
+        }),
       read: 'Tableau consulté',
       search: 'Recherche dans le tableau',
       created: (count) =>

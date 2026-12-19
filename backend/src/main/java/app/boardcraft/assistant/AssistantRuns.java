@@ -85,6 +85,10 @@ public class AssistantRuns {
             size and a colour, and sticky notes and mind map topics have no format: say so when asked, and do not \
             rebuild them as shapes.
 
+            Locks: lock_elements locks and unlocks. Unlock only when the person asks you to unlock. When a \
+            change is refused because an element is locked, do not unlock it yourself: say which element is \
+            locked and that you can unlock it if they want.
+
             Placing: build new things in free space inside or right next to the part of the board the person \
             sees, never on top of existing elements. Give every new element x and y yourself and lay diagrams out \
             evenly, with 48 or more between the elements of a diagram. Create what belongs together in one call \
@@ -397,7 +401,7 @@ public class AssistantRuns {
                     if (this.tool.name().equals("delete_elements")) {
                         this.run.deleted += list.size();
                     }
-                    if (!this.run.sink.step(this.tool.name(), list.size(), kinds, false)) {
+                    if (!this.run.sink.step(stepName(result), list.size(), kinds, false)) {
                         this.run.stopped = true;
                     }
                 }
@@ -413,6 +417,12 @@ public class AssistantRuns {
                 log.warn("Assistant tool {} failed", this.tool.name(), ex);
                 return "Error: something went wrong on the server.";
             }
+        }
+
+        /** What the panel is told happened: the tool, or for the lock tool whether it locked or unlocked. */
+        private String stepName(ObjectNode result) {
+            return this.tool.name().equals("lock_elements") && result.has("unlocked") ? "unlock_elements"
+                    : this.tool.name();
         }
 
         /** The list of elements a changing tool answers with, whatever it is called. */
