@@ -1078,7 +1078,8 @@ async function withMicrophone(page: Page, allowed = true) {
   await page.addInitScript((allowed) => {
     const state = { asked: 0, live: 0 }
     ;(window as unknown as { microphone: typeof state }).microphone = state
-    navigator.mediaDevices.getUserMedia = () => {
+    // On the prototype: WebKit does not take it on the object itself.
+    MediaDevices.prototype.getUserMedia = () => {
       state.asked++
       if (!allowed) {
         return Promise.reject(new DOMException('Denied', 'NotAllowedError'))
@@ -1110,6 +1111,18 @@ const microphone = (page: Page) =>
 const voice = (page: Page) =>
   panel(page).locator('[data-slot="assistant-voice"]')
 
+/**
+ * Playwright's Firefox has no sound device in a container, so its audio
+ * context never runs and nothing can be recorded there; a Firefox with a
+ * sound card records like the others.
+ */
+function needsSound(browserName: string) {
+  test.skip(
+    browserName === 'firefox',
+    'Firefox without a sound device runs no audio context',
+  )
+}
+
 /** Plays the server that writes down a recording; returns what it was sent. */
 async function hearing(page: Page, text: string) {
   const heard: { type: string; riff: string; bytes: number; url: string }[] = []
@@ -1130,7 +1143,9 @@ async function hearing(page: Page, text: string) {
 
 test('a spoken request is written into the field and sent by hand', async ({
   page,
+  browserName,
 }) => {
+  needsSound(browserName)
   await withMicrophone(page)
   const asked = await withAssistant(
     page,
@@ -1158,10 +1173,13 @@ test('a spoken request is written into the field and sent by hand', async ({
   expect(asked).toHaveLength(0)
   expect(heard).toHaveLength(1)
   expect(heard[0].type).toBe('audio/wav')
-  expect(heard[0].riff).toBe('RIFFWAVE')
-  // More than the header, and far less than the two minutes that are allowed.
-  expect(heard[0].bytes).toBeGreaterThan(44 + 3200)
-  expect(heard[0].bytes).toBeLessThan(400_000)
+  // Playwright's WebKit does not show the body of a request that is a file.
+  if (browserName !== 'webkit') {
+    expect(heard[0].riff).toBe('RIFFWAVE')
+    // More than the header, and far less than the two minutes that are allowed.
+    expect(heard[0].bytes).toBeGreaterThan(44 + 3200)
+    expect(heard[0].bytes).toBeLessThan(400_000)
+  }
   expect(heard[0].url).toContain('language=en')
   // The microphone is let go when the recording ends.
   expect(await microphone(page)).toEqual({ asked: 1, live: 0 })
@@ -1173,7 +1191,9 @@ test('a spoken request is written into the field and sent by hand', async ({
 
 test('with “Send right away” a spoken request goes straight to the assistant', async ({
   page,
+  browserName,
 }) => {
+  needsSound(browserName)
   await withMicrophone(page)
   const asked = await withAssistant(
     page,
@@ -1202,7 +1222,9 @@ test('with “Send right away” a spoken request goes straight to the assistant
 
 test('a recording can be discarded, and silence or a refused microphone is said', async ({
   page,
+  browserName,
 }) => {
+  needsSound(browserName)
   await withMicrophone(page)
   await withAssistant(page, (route) => route.fulfill(stream(['done', {}])), {
     voice: true,
@@ -1257,7 +1279,8 @@ test('a refused microphone is said, and no microphone is offered without a speec
 test.describe('on a phone, speaking', () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
-  test('the recording row fits in German', async ({ page }) => {
+  test('the recording row fits in German', async ({ page, browserName }) => {
+    needsSound(browserName)
     await page.route('**/api/session', (route) =>
       route.fulfill({
         json: {

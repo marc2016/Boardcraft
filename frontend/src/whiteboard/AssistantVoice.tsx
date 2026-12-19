@@ -65,7 +65,9 @@ export function AssistantVoice({
     setState('starting')
     try {
       recording.current = await startRecording()
-    } catch {
+    } catch (error) {
+      // Why, for whoever looks into it; the person is told what to do.
+      console.warn('The recording did not start.', error)
       setState('idle')
       onFailure(a.noMicrophone)
       return

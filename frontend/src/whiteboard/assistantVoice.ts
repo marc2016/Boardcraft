@@ -133,6 +133,7 @@ export interface Recording {
 export async function startRecording(): Promise<Recording> {
   // Made first, while the tap still counts: browsers let sound run only after one.
   const context = new AudioContext()
+  const running = context.resume().catch(() => undefined)
   let stream: MediaStream
   try {
     stream = await navigator.mediaDevices.getUserMedia({ audio: true })
@@ -161,9 +162,16 @@ export async function startRecording(): Promise<Recording> {
     }
     // A browser that does not let the sound run leaves this waiting for good.
     await Promise.race([
-      context.resume(),
+      running,
       new Promise((done) => window.setTimeout(done, 2000)),
     ])
+    if (context.state !== 'running') {
+      // Once more now that the microphone is granted, which is what some browsers wait for.
+      await Promise.race([
+        context.resume().catch(() => undefined),
+        new Promise((done) => window.setTimeout(done, 2000)),
+      ])
+    }
     if (context.state !== 'running') {
       throw new Error('The audio context does not run.')
     }
