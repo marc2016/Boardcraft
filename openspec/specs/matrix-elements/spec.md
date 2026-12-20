@@ -1,15 +1,21 @@
-## ADDED Requirements
+# matrix-elements Specification
+
+## Purpose
+
+2×2 matrices (#387): two named axes and four quadrants that sticky notes are dropped into; what lies in a matrix keeps its free place and moves with it.
+
+## Requirements
 
 ### Requirement: Placing a matrix
-An editor SHALL be able to place a 2×2 matrix with the tool "Matrix" (key X). A new matrix SHALL use the template "Effort / value" in the language shown and be selected. A matrix SHALL show an axis along the bottom with an arrow to the right and an axis up the left side with an arrow up, each with its name, and four quadrants, each with its title and its colour.
+An editor SHALL be able to place a 2×2 matrix with the tool "2×2 matrix" (key X). A new matrix SHALL use the template "Effort / value" in the language shown and be selected. A matrix SHALL show an axis along the bottom with an arrow to the right and an axis up the left side with an arrow up, each with its name, and four quadrants, each with its title and its colour.
 
 #### Scenario: Placing a matrix
-- **WHEN** an editor chooses Matrix and clicks on the board
+- **WHEN** an editor chooses 2×2 matrix and clicks on the board
 - **THEN** a matrix with the axes "Effort" and "Value" and the quadrants "Quick wins", "Big bets", "Fill-ins" and "Time sinks" lies there, selected
 
 #### Scenario: A viewer
 - **WHEN** a viewer opens the board
-- **THEN** the tool Matrix is not offered
+- **THEN** the tool 2×2 matrix is not offered
 
 ### Requirement: Templates
 For one selected matrix the selection bar SHALL offer the templates "Effort / value", "Urgent / important", "Probability / impact" and "Blank". Choosing one SHALL set the axis names, the quadrant titles and the quadrant colours in one step that can be undone, and SHALL leave the contents where they are.
