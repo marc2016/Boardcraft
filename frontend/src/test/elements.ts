@@ -20,6 +20,8 @@ import type {
   DotPoolElement,
   MoodData,
   MoodElement,
+  PollData,
+  PollElement,
   TableData,
   TableElement,
   PadElement,
@@ -375,6 +377,29 @@ export function anonymousArea(
       label: '',
       color: 'blue',
       anonymous: true,
+      ...data,
+    },
+  }
+}
+
+/** A poll: an open, anonymous one of 320 by 200 at the origin asking "Go?" with the answers yes and no, without votes unless the test says otherwise. */
+export function poll(id: string, data: Partial<PollData> = {}): PollElement {
+  return {
+    id,
+    type: 'poll',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 320,
+      h: 200,
+      question: 'Go?',
+      options: [
+        { id: 'yes', text: 'Yes' },
+        { id: 'no', text: 'No' },
+      ],
+      votes: [],
       ...data,
     },
   }

@@ -147,6 +147,7 @@ describe('the board screen', () => {
       'Note pad',
       'Dot pool',
       'Mood meter',
+      'Poll',
       'Table',
       '2×2 matrix',
       'Anonymous area',

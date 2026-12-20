@@ -1233,6 +1233,7 @@ export const messages: Messages = {
       pad: 'Blocchetto di note',
       dotpool: 'Riserva di bollini',
       mood: 'Barometro dell’umore',
+      poll: 'Sondaggio',
       table: 'Tabella',
       matrix: 'Matrice 2×2',
       mindmap: 'Mappa mentale',
@@ -1437,6 +1438,8 @@ export const messages: Messages = {
       pad: (color) => `Blocchetto di note (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barometro dell’umore, ${named ? 'con nomi' : 'anonimo'}, ${plural('it', count, { one: '1 risposta', other: '# risposte' })}${average === null ? '' : `, media ${average} su 100`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Sondaggio «${question}», ${named ? 'con i nomi' : 'anonimo'}, ${plural('it', count, { one: '1 voto', other: '# voti' })}${leading === null ? '' : `, in testa: ${leading}`}${closed ? ', chiuso' : ''}`,
       dotPool: (colors, named) =>
         `Riserva di bollini (${colors.toLowerCase()}), ${named ? 'con nomi' : 'anonima'}`,
       dot: (color, name) =>
@@ -1477,6 +1480,35 @@ export const messages: Messages = {
         total === 0
           ? ''
           : `${done} di ${total}` + (hidden > 0 ? ` · ${hidden} nascoste` : ''),
+    },
+    poll: {
+      newQuestion: 'Domanda?',
+      yes: 'Sì',
+      no: 'No',
+      votes: (count) => plural('it', count, { one: '1 voto', other: '# voti' }),
+      result: (count, percent) =>
+        `${plural('it', count, { one: '1 voto', other: '# voti' })}, ${percent}`,
+      closed: 'Chiuso',
+      votedBy: (names) => `Scelta da ${names}`,
+      yourChoice: 'La tua scelta',
+      settings: 'Impostazioni del sondaggio',
+      question: 'Domanda',
+      answers: 'Risposte',
+      answer: (n) => `Risposta ${n}`,
+      addAnswer: 'Aggiungi una risposta',
+      removeAnswer: (n) => `Rimuovi la risposta ${n}`,
+      multi: 'Più risposte per persona',
+      names: 'Mostra chi ha votato',
+      namesOn: 'Ogni risposta mostra chi l’ha scelta.',
+      namesOff: 'Nessuno vede chi ha votato cosa.',
+      hide: 'Nascondi il risultato',
+      hideOn: 'Si vede solo il numero dei voti finché non mostri il risultato.',
+      hideOff: 'Tutti vedono il risultato mentre si vota.',
+      close: 'Chiudi il sondaggio',
+      open: 'Riapri il sondaggio',
+      restart: 'Ricomincia',
+      yourVote: 'Il tuo voto',
+      closedHint: 'Il sondaggio è chiuso: nessuno può votare.',
     },
     menu: {
       board: 'Lavagna',
