@@ -631,6 +631,44 @@ class ElementCheckTests {
     }
 
     @Test
+    void linkCardsKeepTheirCheckedParts() {
+        String image = UUID.randomUUID().toString();
+        Incoming link = check("link", "{'x':0,'y':0,'w':320,'h':264,'url':'https://example.com/a?b=1#c',"
+                + "'title':'A page','description':'About it','site':'Example','image':'" + image + "',"
+                + "'favicon':'data:image/png;base64,iVBORw0KGgo=','extra':1}");
+        assertThat(link.data().toString()).isEqualTo("{\"x\":0.0,\"y\":0.0,\"w\":320.0,\"h\":264.0,"
+                + "\"url\":\"https://example.com/a?b=1#c\",\"title\":\"A page\",\"description\":\"About it\","
+                + "\"site\":\"Example\",\"image\":\"" + image + "\",\"favicon\":\"data:image/png;base64,iVBORw0KGgo=\"}");
+        assertThat(ElementCheck.imageOf(link)).hasToString(image);
+        Incoming plain = check("link", "{'x':0,'y':0,'w':320,'h':104,'url':'http://example.com',"
+                + "'title':'','description':'','site':'example.com','image':null,'favicon':null}");
+        assertThat(ElementCheck.imageOf(plain)).isNull();
+    }
+
+    @Test
+    void refusesLinkCardsWithAddressesThatAreNoWebPages() {
+        String rest = "'x':0,'y':0,'w':320,'h':104,'title':'','description':'','site':'','image':null,"
+                + "'favicon':null";
+        refused("link", "{" + rest + ",'url':'javascript:alert(1)'}");
+        refused("link", "{" + rest + ",'url':'data:text/html,hi'}");
+        refused("link", "{" + rest + ",'url':'ftp://example.com/'}");
+        refused("link", "{" + rest + ",'url':'https://user:secret@example.com/'}");
+        refused("link", "{" + rest + ",'url':' https://example.com/'}");
+        refused("link", "{" + rest + ",'url':'https://example.com/" + "x".repeat(2000) + "'}");
+        String url = "'url':'https://example.com/'";
+        refused("link", "{'x':0,'y':0,'w':100,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':null,'favicon':null}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'" + "x".repeat(201) + "',"
+                + "'description':'','site':'','image':null,'favicon':null}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':'nope','favicon':null}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':null,'favicon':'https://example.com/favicon.png'}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':null,'favicon':'data:image/svg+xml;base64,PHN2Zz4='}");
+    }
+
+    @Test
     void refusesVideosThatAreNotOfYoutubeOrVimeo() {
         String valid = "'x':0,'y':0,'w':480,'h':270,'start':0,'title':'','image':null,'together':false";
         refused("video", "{" + valid + ",'provider':'example.com','video':'dQw4w9WgXcQ'}");

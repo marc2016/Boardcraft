@@ -67,7 +67,7 @@ public class BoardTools {
             "ellipse", new double[] { 160, 112 }, "diamond", new double[] { 152, 152 });
 
     private static final Set<String> BOX_TYPES = Set.of("note", "shape", "icon", "emoji", "image", "video", "timer",
-            "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "poll", "matrix");
+            "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "poll", "link", "matrix");
 
     private static final Set<String> WITH_TEXT = Set.of("note", "shape", "text", "topic");
 

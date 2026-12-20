@@ -116,7 +116,7 @@ test.describe('own video files on the board', () => {
     await openBoard(page)
 
     await page.getByRole('button', { name: 'Video', exact: true }).click()
-    await expect(page.getByLabel('Link')).toBeVisible()
+    await expect(page.getByRole('textbox', { name: 'Link' })).toBeVisible()
     await expect(page.getByLabel('Or upload a video file')).toHaveCount(0)
   })
 

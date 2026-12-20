@@ -133,6 +133,7 @@ import {
 } from './text'
 import { useFace } from './fonts'
 import { TimerBody } from './TimerView'
+import { LinkBody } from './LinkCard'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
 
 /** The colour of done entries and of the progress: dark enough to read on every note colour. */
@@ -978,6 +979,20 @@ export const ElementView = memo(function ElementView({
           data-provider={element.data.provider}
         >
           <VideoBody element={element} href={href} />
+        </g>
+      )
+    }
+    case 'link': {
+      const image = element.data.image
+      const href =
+        image === null
+          ? null
+          : images === undefined
+            ? imageUrl(image)
+            : (images.get(image) ?? null)
+      return (
+        <g data-element={elementId} data-type="link">
+          <LinkBody element={element} href={href} />
         </g>
       )
     }

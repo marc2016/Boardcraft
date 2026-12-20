@@ -190,6 +190,8 @@ export const en = {
       not_a_video: 'Only videos of YouTube and Vimeo can be shown.',
       video_unavailable: 'This video is not available to the public.',
       videos_off: 'Videos are switched off on this instance.',
+      not_a_link:
+        'Only web addresses starting with http:// or https:// can be added.',
       video_too_large: 'The video is larger than this instance allows.',
       unsupported_video: 'Only MP4 and WebM videos can be put on a board.',
       video_uploads_off: 'This instance takes no video files.',
@@ -1213,6 +1215,7 @@ export const en = {
       anonymous: 'Anonymous area',
       image: 'Image',
       video: 'Video',
+      link: 'Link',
     },
     table: {
       column: (n: number) => `Column ${n}`,
@@ -1355,6 +1358,8 @@ export const en = {
       todoToggled: (text: string, done: boolean) =>
         `${text || 'Entry'} ${done ? 'done' : 'not done'}`,
       chooseFirst: 'Choose an emoji or an icon in the picker first',
+      linkPlaced: 'Link card placed',
+      linkChanged: 'Link changed',
       videoPlaced: 'Video placed',
       listFull: (count: number) => `A list holds at most ${count} entries`,
       chosen: (name: string) =>
@@ -1387,6 +1392,7 @@ export const en = {
       icon: (color: string, icon: string) => `${color} icon “${icon}”`,
       emoji: (emoji: string) => `Emoji ${emoji}`,
       image: 'Image',
+      link: (site: string) => `Link to ${site}`,
       video: (provider: string) => `${provider} video`,
       timer: (color: string, mode: string) => `${color} ${mode.toLowerCase()}`,
       centre: 'Mind map centre',
@@ -1520,6 +1526,7 @@ export const en = {
       iconColour: 'Colour of the icon',
       comments: (count: number) =>
         count === 0 ? 'Comments' : `Comments (${count})`,
+      editLink: 'Edit link',
       playTogether: 'Play for everybody',
       dotPool: 'Dot pool settings',
       dotColours: 'Colours of the dots',
@@ -1740,6 +1747,18 @@ export const en = {
         'This browser cannot play the file. Only MP4 and WebM videos are accepted.',
       cannotPlayHere: 'This video cannot be played here.',
       dropHint: 'Drop a video file to upload it',
+    },
+    link: {
+      open: (name: string) => `Open ${name} in a new tab`,
+      openShort: 'Open link',
+      onlyWeb:
+        'Only web addresses starting with http:// or https:// can be added.',
+      dialogDescription:
+        'Paste the address of a web page. Boardcraft reads its title, description and preview picture once; your browser does not load the page.',
+      address: 'Address',
+      add: 'Add link',
+      editTitle: 'Edit link',
+      reading: 'Reading the page …',
     },
     pdf: {
       title: 'Export as PDF',

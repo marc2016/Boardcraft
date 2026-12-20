@@ -9,6 +9,7 @@ import { formatList } from '@/lib/format'
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
+import { hostOf } from './linkAddress'
 import { moodAverage } from './mood'
 import { pollResult } from './poll'
 import { countBelow, isFolded, type Forest } from './mindmap'
@@ -153,6 +154,12 @@ function name(element: BoardElement, longest: number): string {
     case 'video':
       return withText(
         words.video(videoSourceName(element.data.provider)),
+        element.data.title,
+        longest,
+      )
+    case 'link':
+      return withText(
+        words.link(element.data.site || hostOf(element.data.url)),
         element.data.title,
         longest,
       )

@@ -154,7 +154,9 @@ test.describe('videos on the board', () => {
     await openBoard(page)
 
     await page.getByRole('button', { name: 'Video', exact: true }).click()
-    await page.getByLabel('Link').fill('https://youtu.be/dQw4w9WgXcQ')
+    await page
+      .getByRole('textbox', { name: 'Link' })
+      .fill('https://youtu.be/dQw4w9WgXcQ')
     await page.getByRole('button', { name: 'Add video' }).click()
 
     await expect(elements(page, 'video')).toHaveCount(1)

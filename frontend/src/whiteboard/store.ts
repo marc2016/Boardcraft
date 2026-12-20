@@ -469,6 +469,8 @@ export class BoardStore {
   private timerEndSignalled: string | null = null
   /** The timer whose settings are open in the bar at the selection, or null. */
   timerSettingsFor: string | null = null
+  /** The link card whose address is being changed in a dialog, or null. */
+  linkEditingFor: string | null = null
   /** How the timer elements run, by element, as the server sent it last. A timer that was reset has none. */
   elementTimers: ReadonlyMap<string, ElementTimer> = new Map()
   /** Where the videos played for everybody are, by element, as the server sent it last. */
@@ -1486,6 +1488,19 @@ export class BoardStore {
       return
     }
     this.timerSettingsFor = id
+    this.notify()
+  }
+
+  /** Opens the dialog that changes a link card's address, or closes it with null. */
+  setLinkEditing(id: string | null) {
+    const card = id !== null ? this.get(id) : undefined
+    if (
+      id !== null &&
+      (!this.canEdit || card?.type !== 'link' || isLocked(card))
+    ) {
+      return
+    }
+    this.linkEditingFor = id
     this.notify()
   }
 

@@ -893,6 +893,23 @@ for example `https://files.example.org`. A reverse proxy in front of Boardcraft 
 let large uploads through (for nginx `client_max_body_size 0;`); the frontend
 container already does.
 
+
+### Link cards
+
+Pasting a web address onto a board, or choosing "Link" in the toolbar, makes a card with
+the page's title, description, site icon and preview picture (Open Graph and Twitter card
+data). The server reads the page once, when the card is added or its address changed,
+and keeps the preview picture with the images of the board; browsers never load the
+linked site to show a card, only when somebody presses the card's open button.
+
+To read pages the server needs outgoing HTTP and HTTPS to the linked sites. It connects
+directly, not through the proxy of the JVM, and only to public addresses on ports 80
+and 443: addresses of the own machine, of private networks (10/8, 172.16/12,
+192.168/16, fc00::/7), link-local addresses such as the cloud metadata service
+169.254.169.254, and other reserved ranges are refused, also after a redirect (at most
+four). It waits at most 5 seconds and reads at most 1 MB of a page, 2 MB of a picture
+and 200 KB of an icon. Where the server should not reach other sites at all, set
+`BOARDCRAFT_LINKS_PREVIEWS=false`: cards then show the domain and the address only.
 ### Import from Miro
 
 The import is hidden in the app for now, because connecting Miro does not work yet
