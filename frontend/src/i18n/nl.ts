@@ -194,6 +194,8 @@ export const messages: Messages = {
       not_a_video: 'Alleen video’s van YouTube en Vimeo kunnen worden getoond.',
       video_unavailable: 'Deze video is niet openbaar.',
       videos_off: 'Video’s zijn uitgeschakeld op deze instantie.',
+      not_a_link:
+        'Alleen webadressen die met http:// of https:// beginnen, kunnen worden toegevoegd.',
       video_too_large: 'De video is groter dan deze instantie toestaat.',
       unsupported_video: 'Alleen MP4- en WebM-video’s kunnen op een bord.',
       video_uploads_off: 'Deze instantie neemt geen videobestanden aan.',
@@ -1226,6 +1228,7 @@ export const messages: Messages = {
       anonymous: 'Anoniem gebied',
       image: 'Afbeelding',
       video: 'Video',
+      link: 'Link',
     },
     table: {
       column: (n) => `Kolom ${n}`,
@@ -1338,6 +1341,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Item'} ${done ? 'klaar' : 'niet klaar'}`,
       chooseFirst: 'Kies eerst een emoji of een pictogram',
+      linkPlaced: 'Linkkaart geplaatst',
+      linkChanged: 'Link gewijzigd',
       videoPlaced: 'Video geplaatst',
       listFull: (count) => `Een lijst bevat hoogstens ${count} items`,
       chosen: (name) => `${name} gekozen. Klik op het bord om het te plaatsen.`,
@@ -1369,6 +1374,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Pictogram ‘${icon}’ (${color.toLowerCase()})`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Afbeelding',
+      link: (site) => `Link naar ${site}`,
       video: (provider) => `${provider}-video`,
       timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
       centre: 'Midden van de mindmap',
@@ -1545,6 +1551,7 @@ export const messages: Messages = {
       iconColour: 'Kleur van het pictogram',
       comments: (count) =>
         count === 0 ? 'Opmerkingen' : `Opmerkingen (${count})`,
+      editLink: 'Link bewerken',
       playTogether: 'Voor iedereen afspelen',
       dotPool: 'Instellingen van de stippenbak',
       dotColours: 'Kleuren van de stippen',
@@ -1756,6 +1763,18 @@ export const messages: Messages = {
         'Deze browser kan het bestand niet afspelen. Alleen MP4- en WebM-video’s worden aangenomen.',
       cannotPlayHere: 'Deze video kan hier niet worden afgespeeld.',
       dropHint: 'Laat een videobestand los om het te uploaden',
+    },
+    link: {
+      open: (name) => `${name} openen in een nieuw tabblad`,
+      openShort: 'Link openen',
+      onlyWeb:
+        'Alleen webadressen die met http:// of https:// beginnen, kunnen worden toegevoegd.',
+      dialogDescription:
+        'Plak het adres van een webpagina. Boardcraft leest één keer de titel, de beschrijving en de voorbeeldafbeelding; je browser laadt de pagina niet.',
+      address: 'Adres',
+      add: 'Link toevoegen',
+      editTitle: 'Link bewerken',
+      reading: 'Pagina wordt gelezen …',
     },
     pdf: {
       title: 'Exporteren als pdf',

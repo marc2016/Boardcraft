@@ -154,6 +154,7 @@ describe('the board screen', () => {
       'Mind map',
       'Image',
       'Video',
+      'Link',
       'Two rows',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')
