@@ -112,7 +112,7 @@ test.describe('settings page', () => {
     expect(loads).toBe(0)
   })
 
-  test('the control has exactly two states and can be used with the keyboard', async ({
+  test('the control has two states, a strength, and can be used with the keyboard', async ({
     page,
   }) => {
     await page.goto('/settings')
@@ -124,10 +124,10 @@ test.describe('settings page', () => {
     await expect(control).toHaveAttribute('aria-checked', 'false')
     await page.keyboard.press('Enter')
     await expect(control).toHaveAttribute('aria-checked', 'true')
-    // One switch and nothing else to set a level with.
+    // One switch, and one slider for how strong the glass is.
     const appearance = page.getByRole('region', { name: 'Appearance' })
     await expect(appearance.getByRole('switch')).toHaveCount(1)
-    await expect(appearance.getByRole('slider')).toHaveCount(0)
+    await expect(appearance.getByRole('slider')).toHaveCount(1)
     // The colour scheme is a choice of three, not a level.
     await expect(appearance.getByRole('radio')).toHaveCount(3)
     await expect(appearance.getByRole('combobox')).toHaveCount(0)

@@ -443,6 +443,9 @@ export const messages: Messages = {
         'Flächen sind durchscheinend und lassen das Zeichenbrett durchschimmern.',
       glassOverride:
         'Dein System wünscht weniger Transparenz, darum bleibt die Glas-Optik aus.',
+      glassStrength: 'Stärke',
+      glassStrengthHint:
+        'Wie viel von dem, was darunter liegt, durch die Flächen scheint.',
     },
     toolbar: {
       title: 'Werkzeugleiste',

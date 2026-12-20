@@ -430,6 +430,9 @@ export const messages: Messages = {
         'Vlakken zijn doorschijnend en laten de tekentafel doorschemeren.',
       glassOverride:
         'Je systeem vraagt om minder transparantie, dus de glaslook blijft uit.',
+      glassStrength: 'Sterkte',
+      glassStrengthHint:
+        'Hoeveel van wat eronder ligt door de vlakken heen schijnt.',
     },
     toolbar: {
       title: 'Werkbalk',

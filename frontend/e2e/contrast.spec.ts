@@ -57,9 +57,22 @@ async function withoutBlurDark(page: Page) {
   })
 }
 
+/** The glass look at its strongest: the most see-through the slider allows. */
+async function fullStrength(page: Page) {
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty('--glass-strength', '1'),
+  )
+}
+
 const looks = [
   { name: 'glass on', stored: 'on', scheme: null, prepare: async () => {} },
   { name: 'glass off', stored: 'off', scheme: null, prepare: async () => {} },
+  {
+    name: 'glass on at full strength',
+    stored: 'on',
+    scheme: null,
+    prepare: fullStrength,
+  },
   {
     name: 'glass on without blur',
     stored: 'on',
@@ -71,6 +84,12 @@ const looks = [
     stored: 'on',
     scheme: 'dark',
     prepare: async () => {},
+  },
+  {
+    name: 'dark, glass on at full strength',
+    stored: 'on',
+    scheme: 'dark',
+    prepare: fullStrength,
   },
   {
     name: 'dark, glass off',

@@ -437,6 +437,9 @@ export const messages: Messages = {
         'Le superfici sono traslucide e lasciano intravedere il tavolo da disegno.',
       glassOverride:
         'Il tuo sistema chiede meno trasparenza, quindi l’effetto vetro resta spento.',
+      glassStrength: 'Intensità',
+      glassStrengthHint:
+        'Quanto di ciò che sta sotto traspare attraverso le superfici.',
     },
     toolbar: {
       title: 'Barra degli strumenti',

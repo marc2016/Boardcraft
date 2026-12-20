@@ -1,15 +1,25 @@
 import { useAppearance } from '@/appearance/AppearanceContext'
-import type { SchemeChoice } from '@/appearance/appearance'
+import { GLASS_STRENGTH_STEP, type SchemeChoice } from '@/appearance/appearance'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import { useT } from '@/i18n/LanguageContext'
+import { formatPercent } from '@/lib/format'
 
 import { SettingsSection } from './SettingsSection'
 
 const SCHEMES: SchemeChoice[] = ['light', 'dark', 'system']
 
 export function AppearanceSection() {
-  const { glass, systemOverride, setGlass, scheme, setScheme } = useAppearance()
+  const {
+    glass,
+    systemOverride,
+    setGlass,
+    glassStrength,
+    setGlassStrength,
+    scheme,
+    setScheme,
+  } = useAppearance()
   const t = useT()
 
   return (
@@ -73,6 +83,36 @@ export function AppearanceSection() {
               : 'glass-look-description'
           }
         />
+      </div>
+      <div className="mt-4 grid gap-2">
+        <div className="flex items-baseline justify-between gap-4">
+          <span id="glass-strength-label" className="text-sm font-medium">
+            {t.settings.appearance.glassStrength}
+          </span>
+          <span
+            className="text-sm text-muted-foreground tabular-nums"
+            aria-hidden="true"
+          >
+            {formatPercent(glassStrength)}
+          </span>
+        </div>
+        <Slider
+          aria-label={t.settings.appearance.glassStrength}
+          aria-valuetext={formatPercent(glassStrength)}
+          aria-describedby="glass-strength-description"
+          min={0}
+          max={100}
+          step={GLASS_STRENGTH_STEP}
+          value={[glassStrength]}
+          disabled={!glass}
+          onValueChange={([value]) => setGlassStrength(value)}
+        />
+        <p
+          id="glass-strength-description"
+          className="text-sm text-muted-foreground"
+        >
+          {t.settings.appearance.glassStrengthHint}
+        </p>
       </div>
     </SettingsSection>
   )

@@ -440,6 +440,9 @@ export const messages: Messages = {
         'Les surfaces sont translucides et laissent transparaître la planche à dessin.',
       glassOverride:
         'Ton système demande moins de transparence, l’effet verre reste donc désactivé.',
+      glassStrength: 'Intensité',
+      glassStrengthHint:
+        'Ce qui se trouve dessous transparaît plus ou moins à travers les surfaces.',
     },
     toolbar: {
       title: 'Barre d’outils',

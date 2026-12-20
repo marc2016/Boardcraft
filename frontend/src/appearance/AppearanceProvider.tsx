@@ -10,12 +10,16 @@ import {
 import { AppearanceContext } from './AppearanceContext'
 import {
   applyGlass,
+  applyGlassStrength,
+  normaliseGlassStrength,
   applyScheme,
   effectiveGlass,
   effectiveScheme,
   readGlassChoice,
+  readGlassStrength,
   readSchemeChoice,
   storeGlassChoice,
+  storeGlassStrength,
   storeSchemeChoice,
   systemPrefersDark,
   systemReducesTransparency,
@@ -60,9 +64,40 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     setChoice(next)
   }, [])
 
+  const [glassStrength, setStrength] = useState(readGlassStrength)
+
+  useLayoutEffect(() => {
+    applyGlassStrength(glassStrength)
+  }, [glassStrength])
+
+  const setGlassStrength = useCallback((next: number) => {
+    const strength = normaliseGlassStrength(next)
+    if (strength === null) return
+    storeGlassStrength(strength)
+    setStrength(strength)
+  }, [])
+
   const appearance = useMemo(
-    () => ({ glass, systemOverride, setGlass, scheme, shownScheme, setScheme }),
-    [glass, systemOverride, setGlass, scheme, shownScheme, setScheme],
+    () => ({
+      glass,
+      systemOverride,
+      setGlass,
+      glassStrength,
+      setGlassStrength,
+      scheme,
+      shownScheme,
+      setScheme,
+    }),
+    [
+      glass,
+      systemOverride,
+      setGlass,
+      glassStrength,
+      setGlassStrength,
+      scheme,
+      shownScheme,
+      setScheme,
+    ],
   )
 
   return <AppearanceContext value={appearance}>{children}</AppearanceContext>
