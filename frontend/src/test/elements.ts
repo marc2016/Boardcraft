@@ -37,6 +37,8 @@ import type {
   TodoElement,
   VideoData,
   VideoElement,
+  RankingData,
+  RankingElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
@@ -373,6 +375,36 @@ export function anonymousArea(
       label: '',
       color: 'blue',
       anonymous: true,
+      ...data,
+    },
+  }
+}
+
+/**
+ * A ranking (#391): a blue one of 300 wide at the origin, sorted together,
+ * with the entries A, B, C and D (ids a to d), unless the test says otherwise.
+ */
+export function ranking(
+  id: string,
+  data: Partial<RankingData> = {},
+): RankingElement {
+  return {
+    id,
+    type: 'ranking',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 300,
+      color: 'blue',
+      title: 'Priorities',
+      entries: ['a', 'b', 'c', 'd'].map((entry) => ({
+        id: entry,
+        text: entry.toUpperCase(),
+      })),
+      top: 3,
+      ranks: [],
       ...data,
     },
   }

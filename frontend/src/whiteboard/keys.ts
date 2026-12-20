@@ -35,6 +35,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   b: 'pad',
   d: 'dotpool',
   u: 'mood',
+  r: 'ranking',
   s: 'shape',
   t: 'text',
   p: 'pen',
@@ -272,6 +273,13 @@ export function useBoardKeys(store: BoardStore) {
             event.preventDefault()
             store.select([element.id])
             store.startEditingTodo(element.id)
+          } else if (element?.type === 'ranking') {
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingRanking(
+              element.id,
+              element.data.entries[0]?.id ?? 'title',
+            )
           }
           break
         }

@@ -1233,6 +1233,7 @@ export const messages: Messages = {
       pad: 'Blocchetto di note',
       dotpool: 'Riserva di bollini',
       mood: 'Barometro dell’umore',
+      ranking: 'Classifica',
       table: 'Tabella',
       mindmap: 'Mappa mentale',
       room: 'Stanza',
@@ -1393,6 +1394,8 @@ export const messages: Messages = {
       pad: (color) => `Blocchetto di note (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barometro dell’umore, ${named ? 'con nomi' : 'anonimo'}, ${plural('it', count, { one: '1 risposta', other: '# risposte' })}${average === null ? '' : `, media ${average} su 100`}`,
+      ranking: (color, title, count, first) =>
+        `Classifica (${color.toLowerCase()})${title === '' ? '' : ` «${title}»`}, ${plural('it', count, { one: '1 voce', other: '# voci' })}${first === '' ? '' : `, in testa: ${first}`}`,
       dotPool: (colors, named) =>
         `Riserva di bollini (${colors.toLowerCase()}), ${named ? 'con nomi' : 'anonima'}`,
       dot: (color, name) =>
@@ -1427,6 +1430,51 @@ export const messages: Messages = {
       timesUp: 'tempo scaduto',
       left: (time, paused) => `mancano ${time}${paused ? ', in pausa' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', in pausa' : ''}`,
+    },
+    ranking: {
+      mine: 'La mia',
+      result: 'Risultato',
+      ownHint: 'Trascina per ordinare il tuo ordine',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nessuno ha ancora ordinato'
+          : plural('it', count, {
+              one: '1 persona ha ordinato',
+              other: '# persone hanno ordinato',
+            }),
+      sortedBy: (names) => `Ordinato da ${names}`,
+      label: (title) => (title === '' ? 'Classifica' : `Classifica ${title}`),
+      editing: (ranking) => `Modifica di ${ranking}`,
+      titleField: 'Titolo della classifica',
+      entry: (place) => `Posto ${place}`,
+      emptyEntry: 'Voce vuota',
+      moveHint: 'Trascina per spostare, oppure Alt + frecce',
+      move: (entry) => `Sposta ${entry === '' ? 'la voce' : entry}`,
+      frozen: 'Bloccata',
+      settings: 'Impostazioni della classifica',
+      own: 'Ognuno ordina per conto suo',
+      ownOn:
+        'Ogni persona ordina il proprio ordine; la classifica mostra il risultato.',
+      ownOff: 'Tutti ordinano una lista comune.',
+      names: 'Mostra i nomi',
+      namesOn: 'Il risultato indica chi ha ordinato.',
+      namesOff: 'Nessuno vede chi ha ordinato come.',
+      top: 'Posti in evidenza',
+      fewer: 'Evidenzia meno posti',
+      more: 'Evidenzia più posti',
+      freeze: 'Blocca l’ordine',
+      thaw: 'Sblocca l’ordine',
+      showMine: 'Mostra il mio ordine',
+      showResult: 'Mostra il risultato',
+      unrank: 'Ritira il mio ordine',
+      clear: 'Ritira tutti gli ordini',
+      addEntry: 'Aggiungi voce',
+      full: (max) => `Una classifica contiene al massimo ${max} voci.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Voce' : entry} spostata al posto ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Nota' : entry} aggiunta alla classifica`,
+      average: (average) => `posto medio ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>

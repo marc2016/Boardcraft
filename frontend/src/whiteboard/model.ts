@@ -485,6 +485,43 @@ export interface MoodData extends Lockable {
   votes: MoodVote[]
 }
 
+/** One entry of a ranking: its text, and the colour of the note it came from, if it came from one. */
+export interface RankEntry {
+  id: string
+  text: string
+  color?: NoteColor
+}
+
+/** One person's own order of the entries of a ranking: whose (a key only the person can tell), the entry ids, and their name on a named ranking. */
+export interface OwnRank {
+  /** 32 hex digits, derived by the server from the person and the ranking, as for mood meters. */
+  key: string
+  order: string[]
+  name?: string
+}
+
+/**
+ * A ranking (#391): a numbered list of entries that people sort together, or
+ * with `own` each person on their own, shown combined by average place. Its
+ * height follows from its title and entries at its width, as that of a to-do
+ * list. The entries and own orders change one at a time, through the
+ * `ranking` message, never with the ranking as a whole. See `ranking.ts`.
+ */
+export interface RankingData extends Lockable {
+  x: number
+  y: number
+  w: number
+  color: NoteColor
+  title: string
+  entries: RankEntry[]
+  /** How many places are highlighted, 0 to 10. */
+  top: number
+  frozen?: boolean
+  own?: boolean
+  named?: boolean
+  ranks: OwnRank[]
+}
+
 /**
  * A room: a named frame that marks an area of the board, which a group works in
  * during a breakout (#270). It lies below every other element; what lies in it,
@@ -705,6 +742,7 @@ export type PadElement = Common & { type: 'pad'; data: PadData }
 export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
+export type RankingElement = Common & { type: 'ranking'; data: RankingData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
@@ -726,6 +764,7 @@ export type BoardElement =
   | DotPoolElement
   | DotElement
   | MoodElement
+  | RankingElement
   | TableElement
   | RoomElement
 export type ElementType = BoardElement['type']
@@ -853,6 +892,14 @@ export const MAX_TODO_ENTRIES = 200
 export const MAX_TODO_TEXT = 1_000
 /** The longest title of a to-do list, as the server allows. */
 export const MAX_TODO_TITLE = 200
+/** The most entries of a ranking, as the server allows them. */
+export const MAX_RANKING_ENTRIES = 50
+/** The longest text of an entry of a ranking. */
+export const MAX_RANKING_TEXT = 200
+/** The longest title of a ranking. */
+export const MAX_RANKING_TITLE = 80
+/** The most places a ranking highlights. */
+export const MAX_RANKING_TOP = 10
 /** The side of a new icon. */
 export const ICON_SIZE = 48
 /** The side of a new emoji: a little larger than an icon, as emoji carry detail. */
@@ -911,7 +958,10 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 
 /** The colour names an element of this type can take: none for an image or an emoji. */
 export function colorsFor(type: ElementType): readonly string[] {
-  return type === 'note' || type === 'todo' || type === 'pad'
+  return type === 'note' ||
+    type === 'todo' ||
+    type === 'pad' ||
+    type === 'ranking'
     ? Object.keys(NOTE_COLORS)
     : type === 'shape' ||
         type === 'icon' ||

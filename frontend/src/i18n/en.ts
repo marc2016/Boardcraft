@@ -1205,6 +1205,7 @@ export const en = {
       pad: 'Note pad',
       dotpool: 'Dot pool',
       mood: 'Mood meter',
+      ranking: 'Ranking',
       table: 'Table',
       mindmap: 'Mind map',
       room: 'Room',
@@ -1359,6 +1360,13 @@ export const en = {
       pad: (color: string) => `${color} note pad`,
       mood: (count: number, average: number | null, named: boolean): string =>
         `Mood meter, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 answer', other: '# answers' })}${average === null ? '' : `, average ${average} of 100`}`,
+      ranking: (
+        color: string,
+        title: string,
+        count: number,
+        first: string,
+      ): string =>
+        `${color} ranking${title === '' ? '' : ` “${title}”`}, ${plural('en', count, { one: '1 entry', other: '# entries' })}${first === '' ? '' : `, first: ${first}`}`,
       dotPool: (colors: string, named: boolean): string =>
         `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
       dot: (color: string, name?: string) =>
@@ -1393,6 +1401,51 @@ export const en = {
         `${time} left${paused ? ', paused' : ''}`,
       counted: (time: string, paused: boolean) =>
         `${time}${paused ? ', paused' : ''}`,
+    },
+    ranking: {
+      mine: 'Mine',
+      result: 'Result',
+      ownHint: 'Drag to sort your own order',
+      sortedCount: (count: number): string =>
+        count === 0
+          ? 'Nobody has sorted yet'
+          : plural('en', count, {
+              one: '1 person sorted',
+              other: '# people sorted',
+            }),
+      sortedBy: (names: string) => `Sorted by ${names}`,
+      label: (title: string): string =>
+        title === '' ? 'Ranking' : `Ranking ${title}`,
+      editing: (ranking: string) => `Editing ${ranking}`,
+      titleField: 'Title of the ranking',
+      entry: (place: number) => `Place ${place}`,
+      emptyEntry: 'Empty entry',
+      moveHint: 'Drag to move, or Alt + arrow keys',
+      move: (entry: string) => `Move ${entry === '' ? 'entry' : entry}`,
+      frozen: 'Frozen',
+      settings: 'Ranking settings',
+      own: 'Everyone sorts on their own',
+      ownOn: 'Each person sorts their own order; the ranking shows the result.',
+      ownOff: 'Everybody sorts one shared list.',
+      names: 'Show names',
+      namesOn: 'The result lists who sorted.',
+      namesOff: 'Nobody sees who sorted how.',
+      top: 'Highlighted places',
+      fewer: 'Highlight fewer places',
+      more: 'Highlight more places',
+      freeze: 'Freeze order',
+      thaw: 'Thaw order',
+      showMine: 'Show my order',
+      showResult: 'Show result',
+      unrank: 'Take back my order',
+      clear: 'Take all orders back',
+      addEntry: 'Add entry',
+      full: (max: number) => `A ranking holds at most ${max} entries.`,
+      moved: (entry: string, place: number) =>
+        `${entry === '' ? 'Entry' : entry} moved to place ${place}`,
+      added: (entry: string) =>
+        `${entry === '' ? 'Note' : entry} added to the ranking`,
+      average: (average: string) => `average place ${average}`,
     },
     todo: {
       progress: (done: number, total: number, hidden: number) =>

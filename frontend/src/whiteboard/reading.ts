@@ -9,6 +9,7 @@ import { formatList } from '@/lib/format'
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
 import { moodAverage } from './mood'
+import { shownRows, viewOf } from './ranking'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
@@ -196,6 +197,15 @@ function name(element: BoardElement, longest: number): string {
       return (
         element.data.anonymous === true ? words.anonymousArea : words.room
       )(COLOR_NAMES[element.data.color], roomName(element))
+    case 'ranking': {
+      const rows = shownRows(element.data, viewOf(element.data, 'result'), null)
+      return words.ranking(
+        COLOR_NAMES[element.data.color],
+        element.data.title.trim().slice(0, longest),
+        element.data.entries.length,
+        (rows[0]?.entry.text ?? '').trim().slice(0, longest),
+      )
+    }
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(

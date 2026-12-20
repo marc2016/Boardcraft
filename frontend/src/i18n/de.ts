@@ -1228,6 +1228,7 @@ export const messages: Messages = {
       pad: 'Notizblock',
       dotpool: 'Punkte-Pool',
       mood: 'Stimmungsbarometer',
+      ranking: 'Rangliste',
       table: 'Tabelle',
       mindmap: 'Mindmap',
       room: 'Raum',
@@ -1383,6 +1384,8 @@ export const messages: Messages = {
       pad: (color) => `Notizblock in ${color}`,
       mood: (count, average, named) =>
         `Stimmungsbarometer, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Antwort', other: '# Antworten' })}${average === null ? '' : `, Durchschnitt ${average} von 100`}`,
+      ranking: (color, title, count, first) =>
+        `Rangliste in ${color}${title === '' ? '' : ` „${title}“`}, ${plural('de', count, { one: '1 Eintrag', other: '# Einträge' })}${first === '' ? '' : `, vorne: ${first}`}`,
       dotPool: (colors, named) =>
         `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
       dot: (color, name) =>
@@ -1416,6 +1419,51 @@ export const messages: Messages = {
       timesUp: 'Zeit um',
       left: (time, paused) => `noch ${time}${paused ? ', pausiert' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', pausiert' : ''}`,
+    },
+    ranking: {
+      mine: 'Meine',
+      result: 'Ergebnis',
+      ownHint: 'Zieh Einträge in deine eigene Reihenfolge',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Noch hat niemand sortiert'
+          : plural('de', count, {
+              one: '1 Person hat sortiert',
+              other: '# Personen haben sortiert',
+            }),
+      sortedBy: (names) => `Sortiert von ${names}`,
+      label: (title) => (title === '' ? 'Rangliste' : `Rangliste ${title}`),
+      editing: (ranking) => `${ranking} bearbeiten`,
+      titleField: 'Titel der Rangliste',
+      entry: (place) => `Platz ${place}`,
+      emptyEntry: 'Leerer Eintrag',
+      moveHint: 'Zum Verschieben ziehen, oder Alt + Pfeiltasten',
+      move: (entry) => `${entry === '' ? 'Eintrag' : entry} verschieben`,
+      frozen: 'Eingefroren',
+      settings: 'Einstellungen der Rangliste',
+      own: 'Jede Person sortiert selbst',
+      ownOn:
+        'Jede Person sortiert ihre eigene Reihenfolge; die Rangliste zeigt das Ergebnis.',
+      ownOff: 'Alle sortieren eine gemeinsame Liste.',
+      names: 'Namen zeigen',
+      namesOn: 'Das Ergebnis nennt, wer sortiert hat.',
+      namesOff: 'Niemand sieht, wer wie sortiert hat.',
+      top: 'Hervorgehobene Plätze',
+      fewer: 'Weniger Plätze hervorheben',
+      more: 'Mehr Plätze hervorheben',
+      freeze: 'Reihenfolge einfrieren',
+      thaw: 'Reihenfolge auftauen',
+      showMine: 'Meine Reihenfolge zeigen',
+      showResult: 'Ergebnis zeigen',
+      unrank: 'Meine Reihenfolge zurücknehmen',
+      clear: 'Alle Reihenfolgen zurücknehmen',
+      addEntry: 'Eintrag hinzufügen',
+      full: (max) => `Eine Rangliste fasst höchstens ${max} Einträge.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Eintrag' : entry} auf Platz ${place} verschoben`,
+      added: (entry) =>
+        `${entry === '' ? 'Haftnotiz' : entry} in die Rangliste übernommen`,
+      average: (average) => `durchschnittlicher Platz ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>

@@ -1231,6 +1231,7 @@ export const messages: Messages = {
       pad: 'Bloc de notas',
       dotpool: 'Reserva de puntos',
       mood: 'Barómetro de ánimo',
+      ranking: 'Clasificación',
       table: 'Tabla',
       mindmap: 'Mapa mental',
       room: 'Sala',
@@ -1387,6 +1388,8 @@ export const messages: Messages = {
       pad: (color) => `Bloc de notas (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barómetro de ánimo, ${named ? 'con nombres' : 'anónimo'}, ${plural('es', count, { one: '1 respuesta', other: '# respuestas' })}${average === null ? '' : `, media ${average} de 100`}`,
+      ranking: (color, title, count, first) =>
+        `Clasificación (${color.toLowerCase()})${title === '' ? '' : ` «${title}»`}, ${plural('es', count, { one: '1 entrada', other: '# entradas' })}${first === '' ? '' : `, primera: ${first}`}`,
       dotPool: (colors, named) =>
         `Reserva de puntos (${colors.toLowerCase()}), ${named ? 'con nombres' : 'anónima'}`,
       dot: (color, name) =>
@@ -1418,6 +1421,52 @@ export const messages: Messages = {
       timesUp: 'se acabó el tiempo',
       left: (time, paused) => `quedan ${time}${paused ? ', en pausa' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', en pausa' : ''}`,
+    },
+    ranking: {
+      mine: 'Mía',
+      result: 'Resultado',
+      ownHint: 'Arrastra para ordenar tu propio orden',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nadie ha ordenado todavía'
+          : plural('es', count, {
+              one: '1 persona ha ordenado',
+              other: '# personas han ordenado',
+            }),
+      sortedBy: (names) => `Ordenado por ${names}`,
+      label: (title) =>
+        title === '' ? 'Clasificación' : `Clasificación ${title}`,
+      editing: (ranking) => `Editando ${ranking}`,
+      titleField: 'Título de la clasificación',
+      entry: (place) => `Puesto ${place}`,
+      emptyEntry: 'Entrada vacía',
+      moveHint: 'Arrastra para mover, o Alt + flechas',
+      move: (entry) => `Mover ${entry === '' ? 'la entrada' : entry}`,
+      frozen: 'Congelada',
+      settings: 'Ajustes de la clasificación',
+      own: 'Cada persona ordena por su cuenta',
+      ownOn:
+        'Cada persona ordena su propio orden; la clasificación muestra el resultado.',
+      ownOff: 'Todos ordenan una lista común.',
+      names: 'Mostrar nombres',
+      namesOn: 'El resultado indica quién ha ordenado.',
+      namesOff: 'Nadie ve quién ha ordenado cómo.',
+      top: 'Puestos destacados',
+      fewer: 'Destacar menos puestos',
+      more: 'Destacar más puestos',
+      freeze: 'Congelar el orden',
+      thaw: 'Descongelar el orden',
+      showMine: 'Mostrar mi orden',
+      showResult: 'Mostrar el resultado',
+      unrank: 'Retirar mi orden',
+      clear: 'Retirar todos los órdenes',
+      addEntry: 'Añadir entrada',
+      full: (max) => `Una clasificación admite como máximo ${max} entradas.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Entrada' : entry} movida al puesto ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Nota' : entry} añadida a la clasificación`,
+      average: (average) => `puesto medio ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>

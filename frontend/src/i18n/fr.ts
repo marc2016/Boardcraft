@@ -1226,6 +1226,7 @@ export const messages: Messages = {
       pad: 'Bloc-notes',
       dotpool: 'Réserve de gommettes',
       mood: 'Baromètre d’humeur',
+      ranking: 'Classement',
       table: 'Tableau à colonnes',
       mindmap: 'Carte mentale',
       room: 'Salle',
@@ -1378,6 +1379,8 @@ export const messages: Messages = {
       pad: (color) => `Bloc-notes (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Baromètre d’humeur, ${named ? 'avec noms' : 'anonyme'}, ${plural('fr', count, { one: '1 réponse', other: '# réponses' })}${average === null ? '' : `, moyenne ${average} sur 100`}`,
+      ranking: (color, title, count, first) =>
+        `Classement (${color.toLowerCase()})${title === '' ? '' : ` « ${title} »`}, ${plural('fr', count, { one: '1 entrée', other: '# entrées' })}${first === '' ? '' : `, en tête : ${first}`}`,
       dotPool: (colors, named) =>
         `Réserve de gommettes (${colors.toLowerCase()}), ${named ? 'avec noms' : 'anonyme'}`,
       dot: (color, name) =>
@@ -1412,6 +1415,51 @@ export const messages: Messages = {
       timesUp: 'temps écoulé',
       left: (time, paused) => `encore ${time}${paused ? ', en pause' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', en pause' : ''}`,
+    },
+    ranking: {
+      mine: 'Le mien',
+      result: 'Résultat',
+      ownHint: 'Fais glisser pour trier ton propre ordre',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Personne n’a encore trié'
+          : plural('fr', count, {
+              one: '1 personne a trié',
+              other: '# personnes ont trié',
+            }),
+      sortedBy: (names) => `Trié par ${names}`,
+      label: (title) => (title === '' ? 'Classement' : `Classement ${title}`),
+      editing: (ranking) => `Modification : ${ranking}`,
+      titleField: 'Titre du classement',
+      entry: (place) => `Place ${place}`,
+      emptyEntry: 'Entrée vide',
+      moveHint: 'Fais glisser pour déplacer, ou Alt + flèches',
+      move: (entry) => `Déplacer ${entry === '' ? 'l’entrée' : entry}`,
+      frozen: 'Figé',
+      settings: 'Réglages du classement',
+      own: 'Chacun trie de son côté',
+      ownOn:
+        'Chaque personne trie son propre ordre ; le classement montre le résultat.',
+      ownOff: 'Tout le monde trie une liste commune.',
+      names: 'Afficher les noms',
+      namesOn: 'Le résultat indique qui a trié.',
+      namesOff: 'Personne ne voit qui a trié comment.',
+      top: 'Places mises en avant',
+      fewer: 'Mettre moins de places en avant',
+      more: 'Mettre plus de places en avant',
+      freeze: 'Figer l’ordre',
+      thaw: 'Défiger l’ordre',
+      showMine: 'Afficher mon ordre',
+      showResult: 'Afficher le résultat',
+      unrank: 'Retirer mon ordre',
+      clear: 'Retirer tous les ordres',
+      addEntry: 'Ajouter une entrée',
+      full: (max) => `Un classement contient au plus ${max} entrées.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Entrée' : entry} déplacée à la place ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Note' : entry} ajoutée au classement`,
+      average: (average) => `place moyenne ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>
