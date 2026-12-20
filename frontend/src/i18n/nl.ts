@@ -1218,6 +1218,7 @@ export const messages: Messages = {
       pad: 'Notitieblok',
       dotpool: 'Stippenbak',
       mood: 'Stemmingsmeter',
+      poll: 'Peiling',
       table: 'Tabel',
       mindmap: 'Mindmap',
       room: 'Ruimte',
@@ -1377,6 +1378,8 @@ export const messages: Messages = {
       pad: (color) => `Notitieblok (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Stemmingsmeter, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 antwoord', other: '# antwoorden' })}${average === null ? '' : `, gemiddeld ${average} van 100`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Peiling ‘${question}’, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 stem', other: '# stemmen' })}${leading === null ? '' : `, voorop: ${leading}`}${closed ? ', gesloten' : ''}`,
       dotPool: (colors, named) =>
         `Stippenbak (${colors.toLowerCase()}), ${named ? 'met namen' : 'anoniem'}`,
       dot: (color, name) =>
@@ -1418,6 +1421,37 @@ export const messages: Messages = {
           ? ''
           : `${done} van ${total}` +
             (hidden > 0 ? ` · ${hidden} verborgen` : ''),
+    },
+    poll: {
+      newQuestion: 'Vraag?',
+      yes: 'Ja',
+      no: 'Nee',
+      votes: (count) =>
+        plural('nl', count, { one: '1 stem', other: '# stemmen' }),
+      result: (count, percent) =>
+        `${plural('nl', count, { one: '1 stem', other: '# stemmen' })}, ${percent}`,
+      closed: 'Gesloten',
+      votedBy: (names) => `Gekozen door ${names}`,
+      yourChoice: 'Jouw keuze',
+      settings: 'Instellingen van de peiling',
+      question: 'Vraag',
+      answers: 'Antwoorden',
+      answer: (n) => `Antwoord ${n}`,
+      addAnswer: 'Antwoord toevoegen',
+      removeAnswer: (n) => `Antwoord ${n} verwijderen`,
+      multi: 'Meerdere antwoorden per persoon',
+      names: 'Laten zien wie heeft gestemd',
+      namesOn: 'Elk antwoord laat zien wie het koos.',
+      namesOff: 'Niemand ziet wie wat heeft gestemd.',
+      hide: 'Uitslag verbergen',
+      hideOn:
+        'Alleen het aantal stemmen is te zien tot je de uitslag laat zien.',
+      hideOff: 'Iedereen ziet de uitslag terwijl er wordt gestemd.',
+      close: 'Peiling sluiten',
+      open: 'Peiling weer openen',
+      restart: 'Opnieuw beginnen',
+      yourVote: 'Jouw stem',
+      closedHint: 'De peiling is gesloten: niemand kan stemmen.',
     },
     menu: {
       board: 'Bord',

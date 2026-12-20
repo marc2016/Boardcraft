@@ -14,7 +14,8 @@ import type { Playback } from '@/whiteboard/playback'
 import type { SocketLike } from '@/whiteboard/sync'
 import { applyTodoOp, type TodoOp } from '@/whiteboard/todo'
 import { moodKey, withMoodOp, type MoodOp } from '@/whiteboard/mood'
-import type { MoodData } from '@/whiteboard/model'
+import type { MoodData, PollData } from '@/whiteboard/model'
+import { withPollOp, type PollOp } from '@/whiteboard/poll'
 
 import { ADA } from './server'
 
@@ -94,6 +95,8 @@ export class FakeBoardServer {
   readonly sockets: FakeSocket[] = []
   /** Every `mood` message that came in, the first first. */
   readonly moodMessages: Record<string, unknown>[] = []
+  /** Every `poll` message that came in, the first first. */
+  readonly pollMessages: Record<string, unknown>[] = []
   name = 'Sprint planning'
   background: Background = 'grid'
   /** The role the next person to connect gets. */
@@ -869,6 +872,62 @@ export class FakeBoardServer {
         }
         this.elements.set(stored.id, next)
         this.broadcast({ type: 'elements', by, elements: [next] }, from)
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: [next],
+        })
+        break
+      }
+      case 'poll': {
+        if (from.role === 'viewer') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
+          return
+        }
+        this.pollMessages.push(message)
+        const stored = this.elements.get(message.element as string)
+        if (stored === undefined || stored.deleted || stored.type !== 'poll') {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [],
+          })
+          return
+        }
+        const data = stored.data as PollData
+        const op = message.op as PollOp
+        if (op.op === 'clear' ? data.locked === true : data.closed === true) {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: op.op === 'clear' ? 'locked' : 'closed',
+          })
+          return
+        }
+        const votes = withPollOp(
+          data,
+          op,
+          moodKey(voterOf(from.person!.accountId), stored.id),
+          from.person!.name,
+        )
+        const next =
+          votes === data.votes
+            ? stored
+            : {
+                ...stored,
+                data: { ...data, votes },
+                version: stored.version + 1,
+              }
+        this.elements.set(stored.id, next)
+        if (next !== stored) {
+          this.broadcast({ type: 'elements', by, elements: [next] }, from)
+        }
         this.send(from, {
           type: 'elements',
           by,
