@@ -1258,6 +1258,7 @@ export const messages: Messages = {
       mood: 'Barometr nastroju',
       poll: 'Ankieta',
       table: 'Tabela',
+      matrix: 'Macierz 2×2',
       mindmap: 'Mapa myśli',
       room: 'Pokój',
       anonymous: 'Obszar anonimowy',
@@ -1282,6 +1283,49 @@ export const messages: Messages = {
       theRow: 'wiersz',
       added: (name) => `Dodano: ${name}`,
       removed: (name) => `Usunięto: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Wysiłek / wartość',
+          x: 'Wysiłek',
+          y: 'Wartość',
+          quadrants: [
+            'Szybkie wygrane',
+            'Duże zakłady',
+            'Wypełniacze',
+            'Pożeracze czasu',
+          ],
+        },
+        urgent: {
+          name: 'Pilne / ważne',
+          x: 'Pilność',
+          y: 'Ważność',
+          quadrants: ['Zaplanuj', 'Zrób teraz', 'Porzuć', 'Deleguj'],
+        },
+        risk: {
+          name: 'Prawdopodobieństwo / wpływ',
+          x: 'Prawdopodobieństwo',
+          y: 'Wpływ',
+          quadrants: ['Obserwuj', 'Działaj teraz', 'Zaakceptuj', 'Ogranicz'],
+        },
+        blank: {
+          name: 'Pusta',
+          x: 'Oś 1',
+          y: 'Oś 2',
+        },
+      },
+      where: [
+        'u góry po lewej',
+        'u góry po prawej',
+        'na dole po lewej',
+        'na dole po prawej',
+      ],
+      untitled: 'bez tytułu',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('pl', count, { one: '1 karteczka', few: '# karteczki', many: '# karteczek', other: '# karteczki' })}`,
+      name: (x, y, quadrants) =>
+        `Macierz 2×2, ${x} w prawo, ${y} w górę; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1579,6 +1623,12 @@ export const messages: Messages = {
       moodNamesOn: 'Każdy suwak pokazuje, czyj jest.',
       moodNamesOff: 'Nikt nie widzi, czyj jest który suwak.',
       moodHint: 'Naciśnij skalę, aby ustawić swój suwak',
+      matrixSettings: 'Ustawienia macierzy',
+      matrixTemplate: 'Szablon',
+      matrixTemplateHint:
+        'Ustawia osie, tytuły i kolory. Karteczki zostają na swoim miejscu.',
+      matrixCounts: 'Pokaż liczbę',
+      matrixCountsHint: 'Każda ćwiartka pokazuje, ile karteczek w niej leży.',
       textSize: 'Rozmiar tekstu',
       showDone: 'Pokaż zrobione',
       hideDone: 'Ukryj zrobione',
@@ -1653,6 +1703,8 @@ export const messages: Messages = {
       label: 'Tytuł',
       columnName: 'Nazwa kolumny',
       rowName: 'Nazwa wiersza',
+      quadrantTitle: 'Tytuł ćwiartki',
+      axisName: 'Nazwa osi',
       list: (title) => (title === '' ? 'Lista zadań' : `Lista zadań ${title}`),
       editing: (list) => `Edycja: ${list}`,
       emptyEntry: 'Pusta pozycja',

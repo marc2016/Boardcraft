@@ -40,6 +40,8 @@ import { selectedMeter } from './mood'
 import { MoodSettings } from './MoodSettings'
 import { selectedPoll } from './poll'
 import { PollSettings } from './PollSettings'
+import { selectedMatrix } from './matrix'
+import { MatrixSettings } from './MatrixSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -247,6 +249,7 @@ export function SelectionBar() {
       element.type === 'icon' ||
       element.type === 'timer' ||
       element.type === 'table' ||
+      element.type === 'matrix' ||
       element.type === 'dot',
   )
   const timer =
@@ -261,6 +264,7 @@ export function SelectionBar() {
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
   const poll = store.canEdit ? selectedPoll(store) : undefined
+  const matrix = store.canEdit ? selectedMatrix(store) : undefined
 
   return (
     <Island
@@ -428,6 +432,7 @@ export function SelectionBar() {
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
       {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
+      {matrix !== undefined && <MatrixSettings matrix={matrix} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

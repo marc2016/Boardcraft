@@ -1232,6 +1232,7 @@ export const messages: Messages = {
       mood: 'Stimmungsbarometer',
       poll: 'Umfrage',
       table: 'Tabelle',
+      matrix: '2×2-Matrix',
       mindmap: 'Mindmap',
       room: 'Raum',
       anonymous: 'Anonymer Bereich',
@@ -1256,6 +1257,49 @@ export const messages: Messages = {
       theRow: 'die Zeile',
       added: (name) => `Hinzugefügt: ${name}`,
       removed: (name) => `Entfernt: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Aufwand / Nutzen',
+          x: 'Aufwand',
+          y: 'Nutzen',
+          quadrants: [
+            'Schnelle Erfolge',
+            'Große Vorhaben',
+            'Lückenfüller',
+            'Zeitfresser',
+          ],
+        },
+        urgent: {
+          name: 'Dringend / wichtig',
+          x: 'Dringlichkeit',
+          y: 'Wichtigkeit',
+          quadrants: ['Einplanen', 'Sofort erledigen', 'Streichen', 'Abgeben'],
+        },
+        risk: {
+          name: 'Wahrscheinlichkeit / Auswirkung',
+          x: 'Wahrscheinlichkeit',
+          y: 'Auswirkung',
+          quadrants: [
+            'Beobachten',
+            'Sofort handeln',
+            'Hinnehmen',
+            'Verringern',
+          ],
+        },
+        blank: {
+          name: 'Leer',
+          x: 'Achse 1',
+          y: 'Achse 2',
+        },
+      },
+      where: ['oben links', 'oben rechts', 'unten links', 'unten rechts'],
+      untitled: 'ohne Titel',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('de', count, { one: '1 Haftnotiz', other: '# Haftnotizen' })}`,
+      name: (x, y, quadrants) =>
+        `2×2-Matrix, ${x} nach rechts, ${y} nach oben; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1526,6 +1570,13 @@ export const messages: Messages = {
       moodNamesOn: 'Jeder Regler zeigt, wem er gehört.',
       moodNamesOff: 'Niemand sieht, wem welcher Regler gehört.',
       moodHint: 'Tippe auf die Skala, um deinen Regler zu setzen',
+      matrixSettings: 'Einstellungen der Matrix',
+      matrixTemplate: 'Vorlage',
+      matrixTemplateHint:
+        'Setzt Achsen, Titel und Farben. Die Haftnotizen bleiben, wo sie sind.',
+      matrixCounts: 'Anzahl zeigen',
+      matrixCountsHint:
+        'Jeder Quadrant zeigt, wie viele Haftnotizen in ihm liegen.',
       textSize: 'Textgröße',
       showDone: 'Erledigte zeigen',
       hideDone: 'Erledigte ausblenden',
@@ -1600,6 +1651,8 @@ export const messages: Messages = {
       label: 'Beschriftung',
       columnName: 'Name der Spalte',
       rowName: 'Name der Zeile',
+      quadrantTitle: 'Titel des Quadranten',
+      axisName: 'Name der Achse',
       list: (title) => (title === '' ? 'To-do-Liste' : `To-do-Liste ${title}`),
       editing: (list) => `${list} bearbeiten`,
       emptyEntry: 'Leerer Eintrag',

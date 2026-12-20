@@ -521,6 +521,42 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAMatrixsAxesQuadrantsAndColours() {
+        Incoming matrix = check("matrix", "{'x':1,'y':2,'w':980,'h':736,'color':'blue','xAxis':'Effort','yAxis':'Value',"
+                + "'quadrants':[{'title':'Quick wins','color':'green'},{'title':'','extra':1},{'title':'C'},"
+                + "{'title':'D','color':null}],'hideCounts':true,'extra':1}");
+
+        assertThat(matrix.data().toString()).isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":980.0,\"h\":736.0,\"color\":\"blue\","
+                + "\"xAxis\":\"Effort\",\"yAxis\":\"Value\",\"quadrants\":[{\"title\":\"Quick wins\",\"color\":\"green\"},"
+                + "{\"title\":\"\"},{\"title\":\"C\"},{\"title\":\"D\"}],\"hideCounts\":true}");
+        assertThat(check("matrix", "{'x':1,'y':2,'w':980,'h':736,'color':'blue','xAxis':'','yAxis':'',"
+                + "'quadrants':[{'title':''},{'title':''},{'title':''},{'title':''}],'hideCounts':false}").data()
+            .has("hideCounts")).isFalse();
+    }
+
+    @Test
+    void refusesAMatrixThatIsTooSmallOrHasBadNamesQuadrantsOrColours() {
+        String quadrants = "'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'},{'title':'D'}]";
+        String axes = "'xAxis':'X','yAxis':'Y'";
+        refused("matrix", "{'x':0,'y':0,'w':399,'h':600,'color':'blue'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':299,'color':'blue'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'bluish'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue','xAxis':'" + "x".repeat(81) + "','yAxis':'Y',"
+                + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue','xAxis':'X','yAxis':'Two\\nlines',"
+                + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'},{'title':'" + "x".repeat(81) + "'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A','color':'beige'},{'title':'B'},{'title':'C'},{'title':'D'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':['A',{'title':'B'},{'title':'C'},{'title':'D'}]}");
+    }
+
+    @Test
     void keepsAnInboxsBoxLabelAndColour() {
         Incoming inbox = check("inbox", "{'x':1,'y':2,'w':752,'h':568,'label':'Ideas','color':'blue','token':'x'}");
 

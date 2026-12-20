@@ -38,6 +38,14 @@ import { onStrip, placePad, tornNote } from './pads'
 import { isAnonymousMood, moodValueAt, onMoodStrip, placeMeter } from './mood'
 import { isAnonymousPoll, placePoll, pollOptionAt, tapOp } from './poll'
 import {
+  keptInPlace,
+  placeMatrix,
+  quadrantCounts,
+  quadrantDrop,
+} from './matrix'
+import { matrixPartAt } from './matrixLayout'
+import { isContainer } from './roomContents'
+import {
   columnColorAt,
   HIDE_POINTER_AFTER,
   isAnonymousPool,
@@ -139,6 +147,7 @@ import {
   type PadElement,
   type DotPoolElement,
   type ShapeColor,
+  type MatrixElement,
   type TableElement,
   type AttachableElement,
   type BoxElement,
@@ -270,6 +279,8 @@ type Gesture =
       originals: BoardElement[]
       started: boolean
       targets: SnapTarget[]
+      /** A single matrix resized: it and what lay in it when the resize began, which keeps its place among the quadrants. */
+      matrix?: { before: MatrixElement; carried: BoardElement[] }
     }
   | {
       kind: 'rotate'
@@ -1830,6 +1841,7 @@ export function Canvas() {
         case 'mood':
         case 'poll':
         case 'table':
+        case 'matrix':
         case 'text':
         case 'icon':
         case 'mindmap':
@@ -2007,7 +2019,7 @@ export function Canvas() {
           }
           // What lies in a moved room goes with it; found once, so that a room dragged over others takes nothing on the way.
           current.carried = current.originals.flatMap((element) =>
-            element.type === 'room'
+            isContainer(element)
               ? carriedByRoom(element, store.everything(), store.scene)
               : [],
           )
@@ -2062,8 +2074,8 @@ export function Canvas() {
         }
         for (const original of current.originals) {
           const next = moved(original, round(dx), round(dy))
-          // A room's contents move on their own below, from where they were.
-          if (next.type === 'room') {
+          // A room's or a matrix's contents move on their own below, from where they were.
+          if (isContainer(next)) {
             store.set(next)
           } else {
             setCarrying(store, next)
@@ -2073,12 +2085,12 @@ export function Canvas() {
           moveCarried(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
+        const now = current.originals.flatMap(
+          (element) => store.get(element.id) ?? [],
+        )
         setCellDrop(
-          dropTarget(
-            store,
-            current.originals.flatMap((element) => store.get(element.id) ?? []),
-            point,
-          )?.cell.box ?? null,
+          dropTarget(store, now, point)?.cell.box ??
+            quadrantDrop(store, now, point),
         )
         break
       }
@@ -2089,6 +2101,13 @@ export function Canvas() {
             current.turned !== null
               ? []
               : targetsApartFrom(current.originals.map((element) => element.id))
+          const only = current.originals[0]
+          if (current.originals.length === 1 && only.type === 'matrix') {
+            current.matrix = {
+              before: only,
+              carried: carriedByRoom(only, store.everything(), store.scene),
+            }
+          }
           store.begin()
         }
         if (current.turned !== null) {
@@ -2152,6 +2171,24 @@ export function Canvas() {
             store.set(next)
           } else {
             setCarrying(store, next)
+          }
+        }
+        // What lies in a resized matrix keeps its place among the quadrants.
+        const resizedMatrix =
+          current.matrix !== undefined
+            ? store.get(current.matrix.before.id)
+            : undefined
+        if (current.matrix !== undefined && resizedMatrix?.type === 'matrix') {
+          for (const original of current.matrix.carried) {
+            moveCarried(
+              store,
+              keptInPlace(
+                original,
+                current.matrix.before,
+                resizedMatrix,
+                store.scene,
+              ),
+            )
           }
         }
         break
@@ -2525,6 +2562,8 @@ export function Canvas() {
             placePoll(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
+          } else if (store.tool === 'matrix') {
+            placeMatrix(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -2598,6 +2637,7 @@ export function Canvas() {
         hit.type === 'timer' ||
         hit.type === 'todo' ||
         hit.type === 'table' ||
+        hit.type === 'matrix' ||
         (hit.type === 'link' && store.canEdit)) &&
       before !== null &&
       before.id === hit.id &&
@@ -2608,6 +2648,8 @@ export function Canvas() {
       store.select([hit.id])
       if (hit.type === 'table') {
         editTableName(hit, point)
+      } else if (hit.type === 'matrix') {
+        editMatrixName(hit, point)
       } else if (hit.type === 'todo') {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
       } else if (hit.type === 'timer') {
@@ -2673,6 +2715,14 @@ export function Canvas() {
     }
   }
 
+  function editMatrixName(matrix: MatrixElement, point: Point) {
+    const part = matrixPartAt(matrix, point)
+    store.select([matrix.id])
+    if (part !== undefined) {
+      store.startEditingPart(matrix.id, { kind: 'matrix', id: part })
+    }
+  }
+
   function onDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
     // Two taps are a double tap already; the double click a browser makes of them comes too late.
     if (
@@ -2686,6 +2736,8 @@ export function Canvas() {
     const hit = elementUnder(point)
     if (hit?.type === 'table') {
       editTableName(hit, point)
+    } else if (hit?.type === 'matrix') {
+      editMatrixName(hit, point)
     } else if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
@@ -2890,7 +2942,9 @@ export function Canvas() {
                       key={element.id}
                       element={element}
                       hideText={
-                        store.editing === element.id && element.type !== 'table'
+                        store.editing === element.id &&
+                        element.type !== 'table' &&
+                        element.type !== 'matrix'
                       }
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
@@ -2907,6 +2961,11 @@ export function Canvas() {
                       table={
                         element.type === 'table'
                           ? tableLayout(element, notesOf(element, everything))
+                          : undefined
+                      }
+                      counts={
+                        element.type === 'matrix'
+                          ? quadrantCounts(element, everything, store.scene)
                           : undefined
                       }
                       ink={

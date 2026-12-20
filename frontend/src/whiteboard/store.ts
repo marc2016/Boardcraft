@@ -109,6 +109,7 @@ export type Tool =
   | 'mood'
   | 'poll'
   | 'table'
+  | 'matrix'
   | 'shape'
   | 'text'
   | 'pen'
@@ -387,7 +388,7 @@ export class BoardStore {
   /** The element whose text is being typed. */
   editing: string | null = null
   /** While the name of a column or a row of a table is typed: which one. The table is `editing`. */
-  editingPart: { kind: 'column' | 'row'; id: string } | null = null
+  editingPart: { kind: 'column' | 'row' | 'matrix'; id: string } | null = null
   /** Where typing starts in the to-do list that is opened: an entry's id, or `title`. Null for the last entry. */
   todoFocus: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
@@ -1848,9 +1849,15 @@ export class BoardStore {
    * change a step of its own, so no step is opened here. `focus` is the entry
    * where typing starts, or `title`.
    */
-  startEditingPart(id: string, part: { kind: 'column' | 'row'; id: string }) {
-    const table = this.elements.get(id)
-    if (table?.type !== 'table') {
+  startEditingPart(
+    id: string,
+    part: { kind: 'column' | 'row' | 'matrix'; id: string },
+  ) {
+    const element = this.elements.get(id)
+    if (
+      (part.kind === 'matrix' ? 'matrix' : 'table') !== element?.type ||
+      (element.type === 'matrix' && element.data.locked === true)
+    ) {
       return
     }
     this.startEditing(id)

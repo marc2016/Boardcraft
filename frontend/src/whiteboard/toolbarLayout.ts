@@ -20,6 +20,7 @@ import {
   mdiPencilOutline,
   mdiQrcode,
   mdiTableLarge,
+  mdiViewGridOutline,
   mdiShapeOutline,
   mdiTimerOutline,
 } from '@mdi/js'
@@ -79,6 +80,7 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = (
     { item: 'mood', shortcut: 'U', icon: mdiGauge },
     { item: 'poll', shortcut: 'Y', icon: mdiPoll },
     { item: 'table', shortcut: 'G', icon: mdiTableLarge },
+    { item: 'matrix', shortcut: 'X', icon: mdiViewGridOutline },
     { item: 'anonymous', shortcut: 'O', icon: mdiIncognito },
     { item: 'mindmap', shortcut: 'M', icon: mdiGraphOutline },
     { item: 'image', icon: mdiImageOutline },

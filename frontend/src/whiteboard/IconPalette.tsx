@@ -13,6 +13,7 @@ import {
   type DotElement,
   type IconElement,
   type ShapeColor,
+  type MatrixElement,
   type TableElement,
   type TimerElement,
 } from './model'
@@ -84,10 +85,16 @@ export function IconPalette() {
     .filter(
       (
         element,
-      ): element is IconElement | TimerElement | TableElement | DotElement =>
+      ): element is
+        | IconElement
+        | TimerElement
+        | TableElement
+        | MatrixElement
+        | DotElement =>
         element.type === 'icon' ||
         element.type === 'timer' ||
         element.type === 'table' ||
+        element.type === 'matrix' ||
         element.type === 'dot',
     )
   const first = icons[0]?.data.color

@@ -1,3 +1,4 @@
+import { quadrantCounts } from './matrix'
 import { notesOf, tableLayout } from './tableLayout'
 import { ElementView, NoteInk } from './ElementView'
 import { drawGroups } from './ink'
@@ -108,6 +109,11 @@ export function BoardPicture({
               table={
                 element.type === 'table'
                   ? tableLayout(element, notesOf(element, store.everything()))
+                  : undefined
+              }
+              counts={
+                element.type === 'matrix'
+                  ? quadrantCounts(element, store.everything(), store.scene)
                   : undefined
               }
               ink={

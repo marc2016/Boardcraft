@@ -33,6 +33,7 @@ import {
 } from './textFormat'
 import { INBOX_MIN } from './inbox'
 import { ROOM_EDGE, ROOM_HEADER, ROOM_MIN } from './roomLayout'
+import { grabsMatrix, MATRIX_EDGE, MATRIX_MIN } from './matrixLayout'
 import { todoLayout } from './todo'
 
 export interface Point {
@@ -338,6 +339,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'poll':
     case 'table':
     case 'room':
+    case 'matrix':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -1014,6 +1016,9 @@ export function hits(
         intoFrame(element, point, scene),
         tolerance / 2,
       )
+    case 'matrix':
+      // A matrix is grabbed by its axes, its edge and the titles of its quadrants: inside, the board stays free.
+      return grabsMatrix(element, point, tolerance / 2 + MATRIX_EDGE)
     case 'room': {
       // A room is grabbed by its name or its edge: inside, the board stays free to select and pan.
       const frame = frameOf(element, scene)
@@ -1101,6 +1106,7 @@ export function moved<T extends BoardElement>(
     case 'table':
     case 'todo':
     case 'room':
+    case 'matrix':
       return {
         ...element,
         data: {
@@ -1281,6 +1287,18 @@ export function resized<T extends BoardElement>(
           ...element.data,
           x: mapX(element.data.x),
           y: mapY(element.data.y),
+        },
+      }
+    case 'matrix':
+      // A matrix keeps room for its axes and a note in each quadrant.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), MATRIX_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), MATRIX_MIN.h),
         },
       }
     case 'room':

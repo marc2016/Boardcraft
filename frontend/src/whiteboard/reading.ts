@@ -3,6 +3,7 @@
  * elements are read and what each of them is called.
  */
 
+import { matrixName, quadrantCounts } from './matrix'
 import { currentMessages } from '@/i18n'
 import { formatList } from '@/lib/format'
 
@@ -74,8 +75,9 @@ export function describeElement(
   scene: Scene,
   inked: ReadonlySet<string> = new Set(),
   forest?: Forest,
+  all: readonly BoardElement[] = [],
 ): string {
-  const described = describeUnlocked(element, scene, inked, forest)
+  const described = describeUnlocked(element, scene, inked, forest, all)
   return isLocked(element)
     ? currentMessages().board.reading.locked(described)
     : described
@@ -85,10 +87,15 @@ function describeUnlocked(
   element: BoardElement,
   scene: Scene,
   inked: ReadonlySet<string>,
-  forest?: Forest,
+  forest: Forest | undefined,
+  all: readonly BoardElement[],
 ): string {
   if (element.type === 'line') {
     return describeLine(element, scene)
+  }
+  if (element.type === 'matrix') {
+    // A matrix says how many notes lie in each quadrant.
+    return matrixName(element, quadrantCounts(element, all, scene))
   }
   if (element.type === 'topic' && forest !== undefined) {
     return describeTopic(element.id, forest)
@@ -210,6 +217,8 @@ function name(element: BoardElement, longest: number): string {
     }
     case 'table':
       return tableName(element)
+    case 'matrix':
+      return matrixName(element, [0, 0, 0, 0])
     case 'room':
       return (
         element.data.anonymous === true ? words.anonymousArea : words.room

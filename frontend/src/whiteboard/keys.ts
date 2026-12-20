@@ -48,6 +48,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   k: 'todo',
   q: 'inbox',
   g: 'table',
+  x: 'matrix',
   o: 'anonymous',
 }
 
@@ -257,6 +258,11 @@ export function useBoardKeys(store: BoardStore) {
               kind: 'column',
               id: element.data.columns[0].id,
             })
+          } else if (element?.type === 'matrix' && store.canEdit) {
+            // Enter opens the title of the first quadrant; Tab in it goes on to the next name.
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingPart(element.id, { kind: 'matrix', id: 'q0' })
           } else if (element?.type === 'pad' && store.canEdit) {
             event.preventDefault()
             store.select([element.id])

@@ -1209,6 +1209,7 @@ export const en = {
       mood: 'Mood meter',
       poll: 'Poll',
       table: 'Table',
+      matrix: '2×2 matrix',
       mindmap: 'Mind map',
       room: 'Room',
       anonymous: 'Anonymous area',
@@ -1238,6 +1239,42 @@ export const en = {
       theRow: 'the row',
       added: (name: string) => `Added ${name}`,
       removed: (name: string) => `Removed ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Effort / value',
+          x: 'Effort',
+          y: 'Value',
+          quadrants: ['Quick wins', 'Big bets', 'Fill-ins', 'Time sinks'],
+        },
+        urgent: {
+          name: 'Urgent / important',
+          x: 'Urgency',
+          y: 'Importance',
+          quadrants: ['Schedule', 'Do now', 'Drop', 'Delegate'],
+        },
+        risk: {
+          name: 'Probability / impact',
+          x: 'Probability',
+          y: 'Impact',
+          quadrants: ['Watch', 'Act now', 'Accept', 'Reduce'],
+        },
+        blank: {
+          name: 'Blank',
+          x: 'Axis 1',
+          y: 'Axis 2',
+        },
+      } as Record<
+        'effort' | 'urgent' | 'risk' | 'blank',
+        { name: string; x: string; y: string; quadrants?: string[] }
+      >,
+      where: ['top left', 'top right', 'bottom left', 'bottom right'],
+      untitled: 'untitled',
+      quadrant: (where: string, title: string, count: number): string =>
+        `${where}: ${title}, ${plural('en', count, { one: '1 note', other: '# notes' })}`,
+      name: (x: string, y: string, quadrants: string): string =>
+        `2×2 matrix, ${x} across, ${y} up; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1507,6 +1544,12 @@ export const en = {
       moodNamesOn: 'Each slider shows whose it is.',
       moodNamesOff: 'Nobody sees whose slider is whose.',
       moodHint: 'Press the scale to place your slider',
+      matrixSettings: 'Matrix settings',
+      matrixTemplate: 'Template',
+      matrixTemplateHint:
+        'Sets the axes, titles and colours. Notes stay where they are.',
+      matrixCounts: 'Show counts',
+      matrixCountsHint: 'Each quadrant shows how many notes lie in it.',
       textSize: 'Text size',
       showDone: 'Show done',
       hideDone: 'Hide done',
@@ -1581,6 +1624,8 @@ export const en = {
       label: 'Label',
       columnName: 'Column name',
       rowName: 'Row name',
+      quadrantTitle: 'Title of the quadrant',
+      axisName: 'Name of the axis',
       list: (title: string) =>
         title === '' ? 'To-do list' : `To-do list ${title}`,
       editing: (list: string) => `Editing ${list.toLowerCase()}`,
