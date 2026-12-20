@@ -195,6 +195,8 @@ export const messages: Messages = {
       not_a_video: 'Só se podem mostrar vídeos do YouTube e do Vimeo.',
       video_unavailable: 'Este vídeo não é público.',
       videos_off: 'Os vídeos estão desativados nesta instância.',
+      not_a_link:
+        'Só podem ser adicionados endereços web que comecem por http:// ou https://.',
       video_too_large: 'O vídeo é maior do que esta instância permite.',
       unsupported_video: 'Só é possível pôr vídeos MP4 e WebM num quadro.',
       video_uploads_off: 'Esta instância não aceita ficheiros de vídeo.',
@@ -1222,6 +1224,7 @@ export const messages: Messages = {
       anonymous: 'Área anónima',
       image: 'Imagem',
       video: 'Vídeo',
+      link: 'Ligação',
     },
     table: {
       column: (n) => `Coluna ${n}`,
@@ -1330,6 +1333,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Entrada'} ${done ? 'feita' : 'por fazer'}`,
       chooseFirst: 'Escolhe primeiro um emoji ou um ícone',
+      linkPlaced: 'Cartão de ligação colocado',
+      linkChanged: 'Ligação alterada',
       videoPlaced: 'Vídeo colocado',
       listFull: (count) => `Uma lista tem no máximo ${count} entradas`,
       chosen: (name) => `${name} escolhido. Clica no quadro para o colocar.`,
@@ -1361,6 +1366,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Ícone «${icon}» (${color.toLowerCase()})`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Imagem',
+      link: (site) => `Ligação para ${site}`,
       video: (provider) => `Vídeo do ${provider}`,
       timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
       centre: 'Centro do mapa mental',
@@ -1485,6 +1491,7 @@ export const messages: Messages = {
       iconColour: 'Cor do ícone',
       comments: (count) =>
         count === 0 ? 'Comentários' : `Comentários (${count})`,
+      editLink: 'Editar ligação',
       playTogether: 'Reproduzir para todos',
       dotPool: 'Definições da reserva',
       dotColours: 'Cores dos pontos',
@@ -1697,6 +1704,18 @@ export const messages: Messages = {
         'Este navegador não consegue reproduzir o ficheiro. Só são aceites vídeos MP4 e WebM.',
       cannotPlayHere: 'Este vídeo não pode ser reproduzido aqui.',
       dropHint: 'Larga um ficheiro de vídeo para o carregar',
+    },
+    link: {
+      open: (name) => `Abrir ${name} num novo separador`,
+      openShort: 'Abrir ligação',
+      onlyWeb:
+        'Só podem ser adicionados endereços web que comecem por http:// ou https://.',
+      dialogDescription:
+        'Cola o endereço de uma página web. O Boardcraft lê uma vez o título, a descrição e a imagem de pré-visualização; o teu navegador não carrega a página.',
+      address: 'Endereço',
+      add: 'Adicionar ligação',
+      editTitle: 'Editar ligação',
+      reading: 'A ler a página …',
     },
     pdf: {
       title: 'Exportar como PDF',

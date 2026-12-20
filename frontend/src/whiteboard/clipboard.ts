@@ -126,7 +126,7 @@ function imageOf(element: BoardElement): string | null {
   if (element.type === 'image') {
     return element.data.image
   }
-  if (element.type === 'video') {
+  if (element.type === 'video' || element.type === 'link') {
     return element.data.image
   }
   return null
@@ -213,6 +213,12 @@ export function pastedElements(
               ...copy,
               data: { ...copy.data, image: images.get(copy.data.image)! },
             }
+      case 'link': {
+        const image = copy.data.image
+        return image === null || images === null
+          ? copy
+          : { ...copy, data: { ...copy.data, image: images.get(image)! } }
+      }
       case 'video': {
         const image = copy.data.image
         return image === null || images === null

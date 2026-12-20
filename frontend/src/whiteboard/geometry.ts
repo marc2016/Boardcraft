@@ -9,6 +9,7 @@ import {
   MIN_SIZE,
   TIMER_MIN_SIZE,
   VIDEO_MIN_SIZE,
+  LINK_MIN_SIZE,
   PARKING_MIN,
   routeOf,
   TEXT_SIZES,
@@ -326,6 +327,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'dot':
     case 'image':
     case 'video':
+    case 'link':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -996,6 +998,7 @@ export function hits(
     case 'dot':
     case 'image':
     case 'video':
+    case 'link':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -1086,6 +1089,7 @@ export function moved<T extends BoardElement>(
     case 'dot':
     case 'image':
     case 'video':
+    case 'link':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -1244,6 +1248,17 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
           w: Math.max(neat(element.data.w * scaleX), VIDEO_MIN_SIZE.w),
           h: Math.max(neat(element.data.h * scaleY), VIDEO_MIN_SIZE.h),
+        },
+      }
+    case 'link':
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), LINK_MIN_SIZE.w),
+          h: Math.max(neat(element.data.h * scaleY), LINK_MIN_SIZE.h),
         },
       }
     case 'timer':

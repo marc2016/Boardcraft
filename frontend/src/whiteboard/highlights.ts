@@ -119,6 +119,7 @@ const NAMES = {
   image: 'image',
   timer: 'timer',
   video: 'video',
+  link: 'link',
   topic: 'mindmap',
   parking: 'parking',
   todo: 'todo',

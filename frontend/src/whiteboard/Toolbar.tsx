@@ -108,6 +108,7 @@ export function Toolbar({
   onMove,
   onImages,
   onVideo,
+  onLink,
   uploading = false,
 }: {
   edge: Edge
@@ -120,6 +121,8 @@ export function Toolbar({
   onImages?: (files: File[]) => void
   /** Opens the dialog that puts a video on the board. Without it, there is no "Video" button. */
   onVideo?: (opener: HTMLElement | null) => void
+  /** Asks for the address of a link card. */
+  onLink?: (opener: HTMLElement | null) => void
   /** Images are being uploaded. */
   uploading?: boolean
 }) {
@@ -204,7 +207,9 @@ export function Toolbar({
       ? store.canEdit && onImages !== undefined
       : item === 'video'
         ? store.canEdit && onVideo !== undefined
-        : store.canEdit || item === 'select' || item === 'hand',
+        : item === 'link'
+          ? store.canEdit && onLink !== undefined
+          : store.canEdit || item === 'select' || item === 'hand',
   )
   // Viewers keep the bar as it is; editors get the order and the choice they saved.
   const arranged = store.canEdit
@@ -225,6 +230,8 @@ export function Toolbar({
       fileInput.current?.click()
     } else if (item === 'video') {
       onVideo?.(opener)
+    } else if (item === 'link') {
+      onLink?.(opener)
     } else if (store.tool === item && WITH_FLYOUT.has(item)) {
       setFolded(!folded)
     } else {
@@ -391,7 +398,8 @@ export function Toolbar({
       )}
       {shown.map((entry) => {
         const { item, name, shortcut, icon } = entry
-        const tool = item === 'image' || item === 'video' ? null : item
+        const tool =
+          item === 'image' || item === 'video' || item === 'link' ? null : item
         return (
           <IconButton
             key={item}

@@ -70,6 +70,8 @@ import {
   storeSpot,
   type Edge,
 } from './toolbarEdge'
+import { LinkDialog } from './LinkDialog'
+import { changeLink, pastedWebAddress, placeLink } from './links'
 import { useBoardPreview } from './usePreview'
 import { VideoDialog } from './VideoDialog'
 import {
@@ -246,7 +248,14 @@ export function BoardScreen({
 }
 
 type OpenDialog = {
-  kind: 'rename' | 'settings' | 'timer' | 'breakout' | 'video' | 'export-pdf'
+  kind:
+    | 'rename'
+    | 'settings'
+    | 'timer'
+    | 'breakout'
+    | 'video'
+    | 'link'
+    | 'export-pdf'
   opener: HTMLElement | null
 }
 
@@ -288,6 +297,10 @@ function Screen({
   // Servers before videos do not say; they have none.
   const videosEnabled = guest ? guestVideos === true : videos === true
   const canPlaceVideos = videosEnabled && store.canEdit && !guest
+  // Guests open link cards but cannot add them: the server reads the page for members only.
+  const canPlaceLinks = store.canEdit && !guest
+  const editedLink =
+    store.linkEditingFor !== null ? store.get(store.linkEditingFor) : undefined
   // The largest video file that may be uploaded here, or 0.
   const uploadLimit = canPlaceVideos ? (videoUploadLimit ?? 0) : 0
 
@@ -456,13 +469,22 @@ function Screen({
         void pasteElements(store, boardId, copied, pasteTarget(store))
         return
       }
-      if (!(canPlaceImages || canPlaceVideos)) {
+      if (!(canPlaceImages || canPlaceVideos || canPlaceLinks)) {
         return
       }
       const link = canPlaceVideos ? pastedVideoLink(data) : null
       if (link !== null) {
         event.preventDefault()
         placeVideo(store, boardId, link)
+          .then(() => setFailure(null))
+          .catch((error: unknown) => setFailure(describeError(error)))
+        return
+      }
+      // Any other web address becomes a link card.
+      const address = canPlaceLinks ? pastedWebAddress(data) : null
+      if (address !== null) {
+        event.preventDefault()
+        placeLink(store, boardId, address)
           .then(() => setFailure(null))
           .catch((error: unknown) => setFailure(describeError(error)))
         return
@@ -687,6 +709,11 @@ function Screen({
             ? (opener) => setDialog({ kind: 'video', opener })
             : undefined
         }
+        onLink={
+          canPlaceLinks
+            ? (opener) => setDialog({ kind: 'link', opener })
+            : undefined
+        }
         uploading={uploading > 0}
         onMove={(next, nextSpot) => {
           setChosenEdge(next)
@@ -767,6 +794,22 @@ function Screen({
               onProgress,
             })
           }
+        />
+      )}
+      {dialog?.kind === 'link' && (
+        <LinkDialog
+          opener={dialog.opener}
+          onClose={() => setDialog(null)}
+          onSubmit={(url) => placeLink(store, boardId, url)}
+        />
+      )}
+      {editedLink?.type === 'link' && (
+        <LinkDialog
+          key={editedLink.id}
+          editing
+          initial={editedLink.data.url}
+          onClose={() => store.setLinkEditing(null)}
+          onSubmit={(url) => changeLink(store, boardId, editedLink.id, url)}
         />
       )}
       {dialog?.kind === 'settings' && (

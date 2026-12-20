@@ -167,6 +167,7 @@ import { TimerControls } from './TimerControls'
 import { LockBadges } from './LockBadges'
 import { CommentBadges } from './CommentBadges'
 import { VideoPlayers } from './VideoPlayers'
+import { LinkButtons } from './LinkButtons'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -2596,7 +2597,8 @@ export function Canvas() {
       (isEditable(hit) ||
         hit.type === 'timer' ||
         hit.type === 'todo' ||
-        hit.type === 'table') &&
+        hit.type === 'table' ||
+        (hit.type === 'link' && store.canEdit)) &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -2610,6 +2612,8 @@ export function Canvas() {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
       } else if (hit.type === 'timer') {
         store.setTimerSettings(hit.id)
+      } else if (hit.type === 'link') {
+        store.setLinkEditing(hit.id)
       } else {
         store.startEditing(hit.id)
       }
@@ -2691,6 +2695,9 @@ export function Canvas() {
     } else if (hit?.type === 'todo') {
       store.select([hit.id])
       store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+    } else if (hit?.type === 'link') {
+      store.select([hit.id])
+      store.setLinkEditing(hit.id)
     }
   }
 
@@ -3221,6 +3228,7 @@ export function Canvas() {
       <ReactionChips />
       <TimerControls />
       <VideoPlayers />
+      <LinkButtons />
       <LockBadges hovered={hovered} />
       <CommentBadges />
       <ParkingLots />

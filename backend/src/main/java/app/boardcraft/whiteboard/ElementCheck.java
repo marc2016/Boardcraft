@@ -5,12 +5,14 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
+import app.boardcraft.links.LinkPages;
 import app.boardcraft.videos.VideoLinks;
 
 /**
@@ -113,6 +115,16 @@ public final class ElementCheck {
 
     private static final Set<String> TIMER_MODES = Set.of("countdown", "stopwatch");
 
+    /** The smallest link card, so that its open button and a line of text fit. */
+    static final double MIN_LINK_WIDTH = 120;
+
+    static final double MIN_LINK_HEIGHT = 48;
+
+    /** The longest site icon of a link card, as a data address of a small PNG. */
+    static final int MAX_LINK_FAVICON = 8_192;
+
+    private static final Pattern LINK_FAVICON = Pattern.compile("data:image/png;base64,[A-Za-z0-9+/]+={0,2}");
+
     /** The longest title of a video. */
     static final int MAX_VIDEO_TITLE = 200;
 
@@ -184,6 +196,7 @@ public final class ElementCheck {
             case "poll" -> poll(data);
             case "table" -> table(data);
             case "room" -> room(data);
+            case "link" -> link(data);
             default -> throw invalid();
         };
         JsonNode locked = data.get("locked");
@@ -714,6 +727,46 @@ public final class ElementCheck {
     }
 
     /**
+     * A link card (#390): its box, the address (http or https only, so that a
+     * card never carries a script), what the page says about itself, its
+     * preview picture as an image of the board (or null) and its site icon as
+     * a small PNG data address (or null). Nothing of it is fetched by browsers.
+     */
+    private static ObjectNode link(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_LINK_WIDTH || clean.get("h").doubleValue() < MIN_LINK_HEIGHT) {
+            throw invalid();
+        }
+        String url = string(data.get("url"), LinkPages.MAX_URL);
+        if (LinkPages.checkUrl(url).filter((uri) -> uri.toString().equals(url)).isEmpty()) {
+            throw invalid();
+        }
+        clean.put("url", url);
+        clean.put("title", string(data.get("title"), LinkPages.MAX_TITLE));
+        clean.put("description", string(data.get("description"), LinkPages.MAX_DESCRIPTION));
+        clean.put("site", string(data.get("site"), LinkPages.MAX_SITE));
+        JsonNode image = data.get("image");
+        if (image == null || image.isNull()) {
+            clean.putNull("image");
+        }
+        else {
+            clean.put("image", id(image).toString());
+        }
+        JsonNode favicon = data.get("favicon");
+        if (favicon == null || favicon.isNull()) {
+            clean.putNull("favicon");
+        }
+        else {
+            String value = string(favicon, MAX_LINK_FAVICON);
+            if (!LINK_FAVICON.matcher(value).matches()) {
+                throw invalid();
+            }
+            clean.put("favicon", value);
+        }
+        return clean;
+    }
+
+    /**
      * A timer: its box, label, colour, mode and the time a countdown is set to,
      * in whole seconds. A stopwatch keeps that time too, for when it becomes a
      * countdown again. Whether it runs is not part of the element.
@@ -858,7 +911,7 @@ public final class ElementCheck {
     }
 
     /** The types of elements whose data may name an image of the board under {@code image}. */
-    static final Set<String> SHOWS_IMAGE = Set.of("image", "video");
+    static final Set<String> SHOWS_IMAGE = Set.of("image", "video", "link");
 
     /**
      * A topic of a mind map: its box, its text, the side and order among its

@@ -194,6 +194,8 @@ export const messages: Messages = {
       not_a_video: 'Si possono mostrare solo video di YouTube e Vimeo.',
       video_unavailable: 'Questo video non è pubblico.',
       videos_off: 'I video sono disattivati su questa istanza.',
+      not_a_link:
+        'Si possono aggiungere solo indirizzi web che iniziano con http:// o https://.',
       video_too_large:
         'Il video è più grande di quanto consenta questa istanza.',
       unsupported_video:
@@ -1240,6 +1242,7 @@ export const messages: Messages = {
       anonymous: 'Area anonima',
       image: 'Immagine',
       video: 'Video',
+      link: 'Link',
     },
     table: {
       column: (n) => `Colonna ${n}`,
@@ -1352,6 +1355,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Voce'} ${done ? 'fatta' : 'da fare'}`,
       chooseFirst: 'Scegli prima un’emoji o un’icona',
+      linkPlaced: 'Scheda link posizionata',
+      linkChanged: 'Link modificato',
       videoPlaced: 'Video posizionato',
       listFull: (count) => `Una lista contiene al massimo ${count} voci`,
       chosen: (name) =>
@@ -1384,6 +1389,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Icona «${icon}» (${color.toLowerCase()})`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Immagine',
+      link: (site) => `Link a ${site}`,
       video: (provider) => `Video di ${provider}`,
       timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
       centre: 'Centro della mappa mentale',
@@ -1509,6 +1515,7 @@ export const messages: Messages = {
       timerColour: 'Colore del timer',
       iconColour: 'Colore dell’icona',
       comments: (count) => (count === 0 ? 'Commenti' : `Commenti (${count})`),
+      editLink: 'Modifica link',
       playTogether: 'Riproduci per tutti',
       dotPool: 'Impostazioni della riserva',
       dotColours: 'Colori dei bollini',
@@ -1726,6 +1733,18 @@ export const messages: Messages = {
         'Questo browser non può riprodurre il file. Sono accettati solo video MP4 e WebM.',
       cannotPlayHere: 'Questo video non può essere riprodotto qui.',
       dropHint: 'Rilascia un file video per caricarlo',
+    },
+    link: {
+      open: (name) => `Apri ${name} in una nuova scheda`,
+      openShort: 'Apri link',
+      onlyWeb:
+        'Si possono aggiungere solo indirizzi web che iniziano con http:// o https://.',
+      dialogDescription:
+        'Incolla l’indirizzo di una pagina web. Boardcraft legge una volta il suo titolo, la descrizione e l’immagine di anteprima; il tuo browser non carica la pagina.',
+      address: 'Indirizzo',
+      add: 'Aggiungi link',
+      editTitle: 'Modifica link',
+      reading: 'Lettura della pagina …',
     },
     pdf: {
       title: 'Esporta come PDF',
