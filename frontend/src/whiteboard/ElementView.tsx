@@ -97,6 +97,7 @@ import {
   moodX,
 } from './mood'
 import { currentMessages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 import { formatPercent, initials } from '@/lib/format'
 import { pollLayout, pollResult, POLL_SHOWN_VOTERS } from './poll'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
@@ -1934,7 +1935,8 @@ function PollBody({
   const result = pollResult(element)
   const own = element.data.votes.find((vote) => vote.key === mine)
   const chosen = new Set(own?.choices ?? [])
-  const words = currentMessages().board.poll
+  // From the context, so that the poll is drawn again when the language arrives.
+  const words = useT().board.poll
   const stripSize = Math.max(4, Math.min(strip * 0.5, 14))
   const status = [
     words.votes(result.voters),
