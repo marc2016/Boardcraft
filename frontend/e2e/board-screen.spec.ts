@@ -217,13 +217,15 @@ test.describe('toolbar', () => {
     expect(reloaded.x).toBeCloseTo(floating.x, 0)
     expect(reloaded.y).toBeCloseTo(floating.y, 0)
 
-    // Made smaller, the window keeps it inside.
-    await page.setViewportSize({ width: 900, height: 700 })
+    // Made smaller, the window keeps it inside. Still wide enough for the whole bar,
+    // which no longer shrinks below its buttons at 900 now that it holds so many tools.
+    const narrower = Math.ceil(floating.width) + 100
+    await page.setViewportSize({ width: narrower, height: 700 })
     await settled(page)
     const smaller = await boxOf(tools(page))
-    expect(smaller.x + smaller.width).toBeLessThanOrEqual(900)
+    expect(smaller.x + smaller.width).toBeLessThanOrEqual(narrower)
     expect(smaller.y + smaller.height).toBeLessThanOrEqual(700)
-    expect(width).toBeGreaterThan(900)
+    expect(width).toBeGreaterThan(narrower)
   })
 
   test('docks along an edge where it is let go, and in the middle near the middle', async ({
