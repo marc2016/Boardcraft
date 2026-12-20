@@ -1,4 +1,5 @@
 import {
+  boxOf,
   canvas,
   centreOf,
   clickAt,
@@ -110,13 +111,13 @@ test('places a timeline, sets its range, scale, milestones and phases, and takes
 
   // 62 days of 16 and the margins.
   await expect.poll(() => stored(boardServer, id).w).toBe(62 * 16 + 64)
-  const box = (await element(page, id).boundingBox())!
+  const box = await boxOf(element(page, id))
   const scale = box.width / (62 * 16 + 64)
   const xOf = (date: string) =>
     box.x + scale * (32 + (days('2026-12-01', date) + 0.5) * 16)
 
   // A note let go over 4 January belongs to it; it is grabbed where the timeline does not cover it.
-  const free = (await element(page, 'a').boundingBox())!
+  const free = await boxOf(element(page, 'a'))
   await drag(
     page,
     { x: free.x + free.width / 2, y: free.y + free.height - 12 },
@@ -155,7 +156,7 @@ test('places a timeline, sets its range, scale, milestones and phases, and takes
   await page.mouse.click(60, 700)
 
   // Dragged off, the note is free again.
-  const grown = (await element(page, id).boundingBox())!
+  const grown = await boxOf(element(page, id))
   await drag(page, await centreOf(element(page, 'a')), {
     x: grown.x + 120,
     y: Math.min(grown.y + grown.height + 120, origin.y * 2 - 120),
@@ -283,7 +284,7 @@ test('a timeline in German', async ({ page, boardServer }) => {
     }),
   )
   await openBoard(page)
-  const box = (await element(page, 't').boundingBox())!
+  const box = await boxOf(element(page, 't'))
   await page.mouse.click(box.x + 20, box.y + box.height - 12)
   await page
     .getByRole('button', { name: 'Einstellungen des Zeitstrahls' })
