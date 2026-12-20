@@ -176,6 +176,14 @@ export interface NoteData extends Lockable {
   stacked?: true
   /** The cell of a table the note is sorted into; missing on free notes. See `tables.ts`. */
   cell?: NoteCell
+  /** The date on a timeline the note belongs to; missing on free notes. See `timelines.ts`. */
+  dated?: NoteDate
+}
+
+/** Where a note lies on a timeline: the timeline and the day, as `YYYY-MM-DD`. */
+export interface NoteDate {
+  timeline: string
+  date: string
 }
 
 /**
@@ -529,6 +537,47 @@ export interface TableData extends Lockable {
   color: ShapeColor
 }
 
+/** The unit a timeline is divided into. */
+export type TimelineScale = 'day' | 'week' | 'month' | 'quarter'
+
+/** A marker on a timeline. Its id stays with it when it is renamed or moved. */
+export interface TimelineMilestone {
+  id: string
+  title: string
+  /** `YYYY-MM-DD`. */
+  date: string
+}
+
+/** A bar on a timeline from its first to its last day, both included, in one of its lanes. */
+export interface TimelinePhase {
+  id: string
+  title: string
+  from: string
+  to: string
+  /** 0 is the lane right below the axis. */
+  lane: number
+}
+
+/**
+ * A timeline (#389): an axis from `start` to `end`, both included, in a scale,
+ * with milestones and phases. Notes name the date they belong to
+ * (`NoteData.dated`). Its size follows from its dates, scale and notes, written
+ * by the layout; see `timelineLayout.ts`.
+ */
+export interface TimelineData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  start: string
+  end: string
+  scale: TimelineScale
+  milestones: TimelineMilestone[]
+  phases: TimelinePhase[]
+  /** Tints the timeline and its phases. */
+  color: ShapeColor
+}
+
 /** One entry of a to-do list. Its id stays with it when it is moved, written or ticked. */
 export interface TodoEntry {
   id: string
@@ -706,6 +755,7 @@ export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
 export type TableElement = Common & { type: 'table'; data: TableData }
+export type TimelineElement = Common & { type: 'timeline'; data: TimelineData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
   | NoteElement
@@ -727,6 +777,7 @@ export type BoardElement =
   | DotElement
   | MoodElement
   | TableElement
+  | TimelineElement
   | RoomElement
 export type ElementType = BoardElement['type']
 
@@ -920,6 +971,7 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'timer' ||
         type === 'topic' ||
         type === 'table' ||
+        type === 'timeline' ||
         type === 'room' ||
         type === 'dot'
       ? Object.keys(SHAPE_COLORS)
@@ -952,6 +1004,8 @@ export function inboxLabel(): string {
 export const INBOX_COLOR: ShapeColor = 'blue'
 /** The colour of a new table. */
 export const TABLE_COLOR: ShapeColor = 'blue'
+/** The colour of a new timeline. */
+export const TIMELINE_COLOR: ShapeColor = 'blue'
 /** The longest name a guest signs a note with. */
 export const GUEST_NAME_MAX = 40
 

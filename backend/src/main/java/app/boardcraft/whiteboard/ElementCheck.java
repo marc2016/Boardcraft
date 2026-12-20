@@ -181,6 +181,7 @@ public final class ElementCheck {
             case "dot" -> dot(data);
             case "mood" -> mood(data);
             case "table" -> table(data);
+            case "timeline" -> timeline(data);
             case "room" -> room(data);
             default -> throw invalid();
         };
@@ -245,6 +246,140 @@ public final class ElementCheck {
         ObjectNode cell = cell(data.get("cell"));
         if (cell != null) {
             clean.set("cell", cell);
+        }
+        else {
+            // A note is in a table or on a timeline, never both; the cell wins.
+            ObjectNode dated = dated(data.get("dated"));
+            if (dated != null) {
+                clean.set("dated", dated);
+            }
+        }
+        return clean;
+    }
+
+    /**
+     * The date on a timeline a note belongs to: the id of the timeline and a
+     * day. Null where there is none or it is malformed: the note is then free.
+     * Whether the timeline exists is not checked.
+     */
+    private static ObjectNode dated(JsonNode node) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        UUID timeline = optionalId(node.get("timeline"));
+        JsonNode date = node.get("date");
+        if (timeline == null || date == null || !date.isString() || parseDate(date.stringValue()) == null) {
+            return null;
+        }
+        ObjectNode clean = NODES.objectNode();
+        clean.put("timeline", timeline.toString());
+        clean.put("date", date.stringValue());
+        return clean;
+    }
+
+    /** The scales of a timeline. */
+    private static final Set<String> TIMELINE_SCALES = Set.of("day", "week", "month", "quarter");
+
+    /** The longest span of a timeline, in days: ten years. */
+    static final long MAX_TIMELINE_SPAN = 3_660;
+
+    /** The most milestones and phases of a timeline, the longest title and the lanes of phases. */
+    static final int MAX_MILESTONES = 100;
+
+    static final int MAX_PHASES = 50;
+
+    static final int MAX_TIMELINE_TITLE = 80;
+
+    static final int TIMELINE_LANES = 8;
+
+    private static final java.util.regex.Pattern ISO_DATE = java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /** A calendar day written as {@code YYYY-MM-DD}, or null for anything else. */
+    private static java.time.LocalDate parseDate(String value) {
+        if (value == null || !ISO_DATE.matcher(value).matches()) {
+            return null;
+        }
+        try {
+            return java.time.LocalDate.parse(value);
+        }
+        catch (java.time.format.DateTimeParseException ex) {
+            return null;
+        }
+    }
+
+    private static java.time.LocalDate date(JsonNode node) {
+        java.time.LocalDate date = node != null && node.isString() ? parseDate(node.stringValue()) : null;
+        if (date == null) {
+            throw invalid();
+        }
+        return date;
+    }
+
+    /**
+     * A timeline (#389): its box, a start and an end day (end included, at most
+     * {@link #MAX_TIMELINE_SPAN} days), a scale, a colour of shapes, up to
+     * {@link #MAX_MILESTONES} milestones and {@link #MAX_PHASES} phases with
+     * unique ids, one-line titles and valid days. The notes on it are elements
+     * of their own that name it.
+     */
+    private static ObjectNode timeline(JsonNode data) {
+        ObjectNode clean = box(data);
+        java.time.LocalDate start = date(data.get("start"));
+        java.time.LocalDate end = date(data.get("end"));
+        long span = java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1;
+        if (span < 1 || span > MAX_TIMELINE_SPAN) {
+            throw invalid();
+        }
+        clean.put("start", start.toString());
+        clean.put("end", end.toString());
+        clean.put("scale", oneOf(data.get("scale"), TIMELINE_SCALES));
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        JsonNode milestones = data.get("milestones");
+        if (milestones == null || !milestones.isArray() || milestones.size() > MAX_MILESTONES) {
+            throw invalid();
+        }
+        ArrayNode cleanMilestones = clean.putArray("milestones");
+        Set<String> seen = new HashSet<>();
+        for (JsonNode milestone : milestones) {
+            if (milestone == null || !milestone.isObject()) {
+                throw invalid();
+            }
+            String id = id(milestone.get("id")).toString();
+            if (!seen.add(id)) {
+                throw invalid();
+            }
+            ObjectNode cleanMilestone = cleanMilestones.addObject();
+            cleanMilestone.put("id", id);
+            cleanMilestone.put("title", oneLine(string(milestone.get("title"), MAX_TIMELINE_TITLE)));
+            cleanMilestone.put("date", date(milestone.get("date")).toString());
+        }
+        JsonNode phases = data.get("phases");
+        if (phases == null || !phases.isArray() || phases.size() > MAX_PHASES) {
+            throw invalid();
+        }
+        ArrayNode cleanPhases = clean.putArray("phases");
+        seen.clear();
+        for (JsonNode phase : phases) {
+            if (phase == null || !phase.isObject()) {
+                throw invalid();
+            }
+            String id = id(phase.get("id")).toString();
+            if (!seen.add(id)) {
+                throw invalid();
+            }
+            java.time.LocalDate from = date(phase.get("from"));
+            java.time.LocalDate to = date(phase.get("to"));
+            JsonNode lane = phase.get("lane");
+            if (to.isBefore(from) || lane == null || !lane.isIntegralNumber() || lane.intValue() < 0
+                    || lane.intValue() >= TIMELINE_LANES) {
+                throw invalid();
+            }
+            ObjectNode cleanPhase = cleanPhases.addObject();
+            cleanPhase.put("id", id);
+            cleanPhase.put("title", oneLine(string(phase.get("title"), MAX_TIMELINE_TITLE)));
+            cleanPhase.put("from", from.toString());
+            cleanPhase.put("to", to.toString());
+            cleanPhase.put("lane", lane.intValue());
         }
         return clean;
     }

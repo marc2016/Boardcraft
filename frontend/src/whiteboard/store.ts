@@ -20,6 +20,11 @@ import type { ElementTimer } from '@/timer/elementTimer'
 
 import { readMinimap, storeMinimap } from './minimap'
 import { notesOf, tablesTouched, tableWrites } from './tableLayout'
+import {
+  notesOnTimeline,
+  timelinesTouched,
+  timelineWrites,
+} from './timelineLayout'
 import { detachedFrom, type Box, type Point, type Scene } from './geometry'
 import type { OpenInbox } from './inbox'
 import type { BoardComment } from './comments'
@@ -106,6 +111,7 @@ export type Tool =
   | 'dotpool'
   | 'mood'
   | 'table'
+  | 'timeline'
   | 'shape'
   | 'text'
   | 'pen'
@@ -925,12 +931,12 @@ export class BoardStore {
    */
   private layOutTables() {
     const step = this.step!
-    const touched = tablesTouched(
-      [...step].map(([id, before]) => ({
-        before,
-        after: this.elements.get(id) ?? null,
-      })),
-    )
+    const changes = [...step].map(([id, before]) => ({
+      before,
+      after: this.elements.get(id) ?? null,
+    }))
+    this.layOutTimelines(timelinesTouched(changes))
+    const touched = tablesTouched(changes)
     if (touched.size === 0) {
       return
     }
@@ -949,6 +955,32 @@ export class BoardStore {
       for (const note of notes.sort((a, b) => a.z - b.z)) {
         const now = this.elements.get(note.id)
         if (now !== undefined && now.z <= table.z) {
+          this.set({ ...now, z: top++ }, { layout: true })
+        }
+      }
+    }
+  }
+
+  /** Lays out the timelines like the tables: their notes at their dates, the timeline fitting them. Inside the step. */
+  private layOutTimelines(touched: ReadonlySet<string>) {
+    if (touched.size === 0) {
+      return
+    }
+    const elements = [...this.elements.values()]
+    for (const id of touched) {
+      const timeline = this.elements.get(id)
+      if (timeline?.type !== 'timeline') {
+        continue
+      }
+      const notes = notesOnTimeline(timeline, elements)
+      for (const write of timelineWrites(timeline, notes)) {
+        this.set(write, { layout: true })
+      }
+      // The notes of a timeline lie above it.
+      let top = this.top()
+      for (const note of notes.sort((a, b) => a.z - b.z)) {
+        const now = this.elements.get(note.id)
+        if (now !== undefined && now.z <= timeline.z) {
           this.set({ ...now, z: top++ }, { layout: true })
         }
       }

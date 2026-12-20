@@ -814,6 +814,86 @@ class ElementCheckTests {
             .has("cell")).isFalse();
     }
 
+    private static final String TIMELINE = "'x':0,'y':0,'w':400,'h':300,'color':'blue','scale':'month'";
+
+    private static String milestones(int count) {
+        StringBuilder list = new StringBuilder("[");
+        for (int index = 0; index < count; index++) {
+            list.append(index == 0 ? "" : ",")
+                .append("{'id':'")
+                .append(UUID.randomUUID())
+                .append("','title':'M")
+                .append(index)
+                .append("','date':'2027-01-15'}");
+        }
+        return list.append("]").toString();
+    }
+
+    @Test
+    void keepsATimelineWithItsMilestonesAndPhases() {
+        String milestone = UUID.randomUUID().toString();
+        String phase = UUID.randomUUID().toString();
+        ObjectNode data = check("timeline", "{" + TIMELINE + ",'start':'2026-12-01','end':'2027-05-31','rotation':30,"
+                + "'milestones':[{'id':'" + milestone + "','title':'Beta','date':'2027-02-10','extra':1}],"
+                + "'phases':[{'id':'" + phase + "','title':'Build','from':'2027-01-01','to':'2027-03-31','lane':2}]}")
+            .data();
+        assertThat(data.get("start").stringValue()).isEqualTo("2026-12-01");
+        assertThat(data.get("end").stringValue()).isEqualTo("2027-05-31");
+        assertThat(data.get("scale").stringValue()).isEqualTo("month");
+        assertThat(data.get("milestones").get(0).get("title").stringValue()).isEqualTo("Beta");
+        assertThat(data.get("milestones").get(0).has("extra")).isFalse();
+        assertThat(data.get("phases").get(0).get("lane").intValue()).isEqualTo(2);
+        assertThat(data.get("phases").get(0).get("to").stringValue()).isEqualTo("2027-03-31");
+        assertThat(data.has("rotation")).isFalse();
+        // One day and ten years are fine.
+        check("timeline", "{" + TIMELINE + ",'start':'2027-01-01','end':'2027-01-01','milestones':[],'phases':[]}");
+        check("timeline", "{" + TIMELINE + ",'start':'2027-01-01','end':'2037-01-07','milestones':"
+                + milestones(100) + ",'phases':[]}");
+    }
+
+    @Test
+    void refusesTimelinesOutOfShape() {
+        String range = ",'start':'2027-01-01','end':'2027-06-30'";
+        String phase = "{'id':'" + UUID.randomUUID() + "','title':'P','from':'2027-02-01','to':'2027-03-01','lane':0}";
+        refused("timeline", "{" + TIMELINE + ",'start':'2027-01-01','end':'2026-12-31','milestones':[],'phases':[]}");
+        refused("timeline", "{" + TIMELINE + ",'start':'2027-01-01','end':'2037-01-08','milestones':[],'phases':[]}");
+        refused("timeline", "{" + TIMELINE + ",'start':'2027-02-30','end':'2027-03-01','milestones':[],'phases':[]}");
+        refused("timeline", "{" + TIMELINE + ",'start':'1.1.2027','end':'2027-03-01','milestones':[],'phases':[]}");
+        refused("timeline", "{" + TIMELINE.replace("month", "year") + range + ",'milestones':[],'phases':[]}");
+        refused("timeline", "{" + TIMELINE + range + ",'milestones':" + milestones(101) + ",'phases':[]}");
+        refused("timeline", "{" + TIMELINE + range + ",'milestones':[{'id':'x','title':'M','date':'2027-01-02'}],"
+                + "'phases':[]}");
+        refused("timeline", "{" + TIMELINE + range + ",'milestones':[{'id':'" + UUID.randomUUID() + "','title':'"
+                + "x".repeat(81) + "','date':'2027-01-02'}],'phases':[]}");
+        refused("timeline", "{" + TIMELINE + range + ",'milestones':[],'phases':[" + phase.replace("'lane':0",
+                "'lane':8") + "]}");
+        refused("timeline", "{" + TIMELINE + range + ",'milestones':[],'phases':[" + phase.replace("2027-03-01",
+                "2027-01-01") + "]}");
+        refused("timeline", "{" + TIMELINE + range + ",'milestones':[]}");
+    }
+
+    @Test
+    void keepsTheDateOfANoteOnlyWhenItIsWellFormed() {
+        String note = "{'x':0,'y':0,'w':160,'h':160,'color':'yellow','text':''";
+        String timeline = UUID.randomUUID().toString();
+        ObjectNode dated = (ObjectNode) check("note", note + ",'dated':{'timeline':'" + timeline
+                + "','date':'2027-03-10','extra':1}}")
+            .data()
+            .get("dated");
+        assertThat(dated.get("timeline").stringValue()).isEqualTo(timeline);
+        assertThat(dated.get("date").stringValue()).isEqualTo("2027-03-10");
+        assertThat(dated.has("extra")).isFalse();
+        assertThat(check("note", note + ",'dated':{'timeline':'x','date':'2027-03-10'}}").data().has("dated"))
+            .isFalse();
+        assertThat(check("note", note + ",'dated':{'timeline':'" + timeline + "','date':'2027-13-10'}}").data()
+            .has("dated")).isFalse();
+        // A note in a table is not on a timeline too.
+        assertThat(check("note", note + ",'cell':{'table':'" + UUID.randomUUID() + "','column':'"
+                + UUID.randomUUID() + "','order':0},'dated':{'timeline':'" + timeline + "','date':'2027-03-10'}}")
+            .data()
+            .has("dated")).isFalse();
+    }
+
     private static String parts(int count) {
         StringBuilder parts = new StringBuilder("[");
         for (int index = 0; index < count; index++) {

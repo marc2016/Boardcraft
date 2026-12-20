@@ -55,6 +55,15 @@ import {
   removeRow,
   settleTables,
 } from './tables'
+import { placeTimeline, settleTimelines, timelineDrop } from './timelines'
+import {
+  dayAt,
+  dropBox,
+  timelineLayout,
+  timelinePartAt,
+  withPartMoved,
+  type TimelinePart,
+} from './timelineLayout'
 import {
   notesOf,
   partAt,
@@ -139,6 +148,7 @@ import {
   type DotPoolElement,
   type ShapeColor,
   type TableElement,
+  type TimelineElement,
   type AttachableElement,
   type BoxElement,
   type LineEnd,
@@ -308,6 +318,15 @@ type Gesture =
     }
   /** Pressed on the scale of a mood meter: the person's own slider follows until it is let go. */
   | { kind: 'mood'; id: string; value: number }
+  /** Pressed on a milestone or a phase of a timeline: it follows by whole days; without a drag, the timeline is selected. */
+  | {
+      kind: 'timeline'
+      original: TimelineElement
+      part: TimelinePart
+      grabDay: number
+      startScreen: Point
+      started: boolean
+    }
   /** Tools that act where the pointer is let go without having been dragged. */
   | { kind: 'click'; startScreen: Point }
   | { kind: 'none' }
@@ -1622,6 +1641,27 @@ export function Canvas() {
       }
       return { kind: 'mood', id: hit.id, value }
     }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'timeline' &&
+      !isLocked(hit) &&
+      rotationOf(hit) === 0
+    ) {
+      // A milestone or a phase is dragged along the axis; the rest of the timeline moves it.
+      const layout = timelineLayout(hit)
+      const part = timelinePartAt(layout, point)
+      if (part !== undefined) {
+        return {
+          kind: 'timeline',
+          original: hit,
+          part,
+          grabDay: dayAt(layout, point.x),
+          startScreen: screen,
+          started: false,
+        }
+      }
+    }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
       store.select(pickFor(store, hit.id, false))
@@ -1806,6 +1846,7 @@ export function Canvas() {
         case 'dotpool':
         case 'mood':
         case 'table':
+        case 'timeline':
         case 'text':
         case 'icon':
         case 'mindmap':
@@ -2049,13 +2090,24 @@ export function Canvas() {
           moveCarried(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
-        setCellDrop(
-          dropTarget(
-            store,
-            current.originals.flatMap((element) => store.get(element.id) ?? []),
-            point,
-          )?.cell.box ?? null,
-        )
+        {
+          const moving = current.originals.flatMap(
+            (element) => store.get(element.id) ?? [],
+          )
+          const cell = dropTarget(store, moving, point)?.cell.box
+          const onTimeline =
+            cell === undefined ? timelineDrop(store, moving, point) : undefined
+          setCellDrop(
+            cell ??
+              (onTimeline === undefined
+                ? null
+                : dropBox(
+                    onTimeline.layout,
+                    onTimeline.day,
+                    onTimeline.timeline.data.y + onTimeline.timeline.data.h,
+                  )),
+          )
+        }
         break
       }
       case 'resize': {
@@ -2286,6 +2338,23 @@ export function Canvas() {
         })
         break
       }
+      case 'timeline': {
+        if (
+          !current.started &&
+          distance(screen, current.startScreen) < DRAG_THRESHOLD
+        ) {
+          break
+        }
+        if (!current.started) {
+          current.started = true
+          store.begin()
+          store.select([current.original.id])
+        }
+        const days =
+          dayAt(timelineLayout(current.original), point.x) - current.grabDay
+        store.set(withPartMoved(current.original, current.part, days))
+        break
+      }
       case 'mood': {
         const meter = store.get(current.id)
         if (meter?.type === 'mood') {
@@ -2349,12 +2418,20 @@ export function Canvas() {
             current.originals.map((element) => element.id),
             point,
           )
+          // Notes let go over a timeline belong to a date there; notes of a timeline let go elsewhere leave it.
+          const dated = settleTimelines(
+            store,
+            current.originals
+              .map((element) => element.id)
+              .filter((id) => !sorted.has(id)),
+            point,
+          )
           // Notes let go on a note are piled on it; notes pulled off a stack leave it.
           settleStacks(
             store,
             current.originals
               .map((element) => element.id)
-              .filter((id) => !sorted.has(id)),
+              .filter((id) => !sorted.has(id) && !dated.has(id)),
             point,
           )
           // A stroke moved on its own belongs to the note it now lies in, or to none.
@@ -2498,6 +2575,8 @@ export function Canvas() {
             placeMeter(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
+          } else if (store.tool === 'timeline') {
+            placeTimeline(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -2531,6 +2610,13 @@ export function Canvas() {
             // The browser asked for the menu at the press: it opens now, where the button came up.
             openMenuAt(event)
           }
+        }
+        break
+      case 'timeline':
+        if (current.started) {
+          store.commit()
+        } else {
+          store.select([current.original.id])
         }
         break
       case 'mood':
@@ -2590,7 +2676,8 @@ export function Canvas() {
       (event.pointerType === 'pen' &&
         (gesture.current?.kind === 'pen' ||
           gesture.current?.kind === 'erase')) ||
-      gesture.current?.kind === 'mood'
+      gesture.current?.kind === 'mood' ||
+      gesture.current?.kind === 'timeline'
     ) {
       onPointerUp(event)
       return

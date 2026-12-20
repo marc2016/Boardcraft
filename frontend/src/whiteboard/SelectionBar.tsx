@@ -36,6 +36,7 @@ import { selectedPad, tearOffBeside } from './pads'
 import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
+import { TimelineSettings } from './TimelineSettings'
 import { MoodSettings } from './MoodSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
@@ -244,6 +245,7 @@ export function SelectionBar() {
       element.type === 'icon' ||
       element.type === 'timer' ||
       element.type === 'table' ||
+      element.type === 'timeline' ||
       element.type === 'dot',
   )
   const timer =
@@ -257,6 +259,13 @@ export function SelectionBar() {
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
+  const timeline =
+    store.canEdit &&
+    selected.length === 1 &&
+    selected[0].type === 'timeline' &&
+    !isLocked(selected[0])
+      ? selected[0]
+      : undefined
 
   return (
     <Island
@@ -414,6 +423,7 @@ export function SelectionBar() {
         </>
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
+      {timeline !== undefined && <TimelineSettings timeline={timeline} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

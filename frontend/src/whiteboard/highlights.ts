@@ -128,6 +128,7 @@ const NAMES = {
   dot: 'dotpool',
   mood: 'mood',
   table: 'table',
+  timeline: 'timeline',
   room: 'room',
 } as const satisfies Record<ElementType, string>
 

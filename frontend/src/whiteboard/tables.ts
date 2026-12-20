@@ -94,6 +94,8 @@ function withCell(note: NoteElement, cell: NoteCell | undefined): NoteElement {
     delete data.cell
   } else {
     data.cell = cell
+    // A note is in a table or on a timeline, never both.
+    delete data.dated
   }
   return { ...note, data }
 }

@@ -18,6 +18,7 @@ import {
   mdiPencilOutline,
   mdiQrcode,
   mdiTableLarge,
+  mdiChartTimelineVariant,
   mdiShapeOutline,
   mdiTimerOutline,
 } from '@mdi/js'
@@ -76,6 +77,7 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = (
     { item: 'dotpool', shortcut: 'D', icon: mdiChartBubble },
     { item: 'mood', shortcut: 'U', icon: mdiGauge },
     { item: 'table', shortcut: 'G', icon: mdiTableLarge },
+    { item: 'timeline', shortcut: 'Z', icon: mdiChartTimelineVariant },
     { item: 'anonymous', shortcut: 'O', icon: mdiIncognito },
     { item: 'mindmap', shortcut: 'M', icon: mdiGraphOutline },
     { item: 'image', icon: mdiImageOutline },
