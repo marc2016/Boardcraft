@@ -23,6 +23,7 @@ import {
   watchSystemTransparency,
   type SchemeChoice,
 } from './appearance'
+import { refreshGlassBackdrops } from './glassRefresh'
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [choice, setChoice] = useState(readGlassChoice)
@@ -50,6 +51,9 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     applyGlass(glass)
   }, [glass])
+
+  // Safari would leave the glass showing an old picture of what lies beneath.
+  useEffect(() => (glass ? refreshGlassBackdrops() : undefined), [glass])
 
   const setGlass = useCallback((next: boolean) => {
     storeGlassChoice(next)
