@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,49 @@ class McpReadingResultsTests extends IntegrationTest {
             .read(claude.call("read_board", Map.of("boardId", board, "types", List.of("mood"))).result(), "$.elements[0]");
         assertThat(three).containsEntry("answers", 3).containsEntry("average", 50).containsEntry("lowest", 20)
             .containsEntry("highest", 80).doesNotContainKeys("values", "tooFew");
+    }
+
+    @Test
+    void aMatrixListsTheNotesInEachQuadrantAndTheNotesNameTheirQuadrant() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Priorities");
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        String matrix = UUID.randomUUID().toString();
+        String quickWin = UUID.randomUUID().toString();
+        String timeSink = UUID.randomUUID().toString();
+        String outside = UUID.randomUUID().toString();
+        // A matrix of 1044 by 844: its quadrants are 500 by 400 beside the axis band of 44.
+        tab.put(Map.of("id", matrix, "type", "matrix", "z", 1, "data", Map.of("x", 0, "y", 0, "w", 1044, "h", 844,
+                "color", "blue", "xAxis", "Effort", "yAxis", "Value", "quadrants",
+                List.of(Map.of("title", "Quick wins", "color", "green"), Map.of("title", "Big bets"),
+                        Map.of("title", "Fill-ins"), Map.of("title", "Time sinks")))),
+                note(quickWin, 100, 100, "Dark mode"), note(timeSink, 900, 700, "Rewrite"),
+                note(outside, 2000, 100, "Elsewhere"));
+        tab.next("elements");
+        Assistant claude = assistant(personalToken(ada, "read"));
+
+        String read = claude.call("read_board", Map.of("boardId", board)).result();
+
+        String at = "$.elements[?(@.id == '%s')]";
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(matrix) + ".xAxis")).containsExactly("Effort");
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(matrix) + ".quadrants[*].title").toString())
+            .isEqualTo("[\"Quick wins\",\"Big bets\",\"Fill-ins\",\"Time sinks\"]");
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(matrix) + ".quadrants[0].notes[*]"))
+            .containsExactly(quickWin);
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(matrix) + ".quadrants[3].notes[*]"))
+            .containsExactly(timeSink);
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(matrix) + ".quadrants[1].notes")).isEmpty();
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(quickWin) + ".matrix.quadrant"))
+            .containsExactly("top-left");
+        assertThat(JsonPath.<List<String>>read(read, at.formatted(timeSink) + ".matrix.id")).containsExactly(matrix);
+        assertThat(JsonPath.<List<Object>>read(read, at.formatted(outside) + ".matrix")).isEmpty();
+    }
+
+    /** A note of 100 whose middle lies at the point. */
+    private static Map<String, Object> note(String id, int x, int y, String text) {
+        return Map.of("id", id, "type", "note", "z", 2, "data",
+                Map.of("x", x - 50, "y", y - 50, "w", 100, "h", 100, "color", "yellow", "text", text));
     }
 
     @Test

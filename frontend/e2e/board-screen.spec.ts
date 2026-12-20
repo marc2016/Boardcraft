@@ -69,7 +69,7 @@ test.describe('layout of the board screen', () => {
     page,
   }) => {
     // Wide enough for the island with undo and zoom to share the bottom with the toolbar.
-    await page.setViewportSize({ width: 1656, height: 900 })
+    await page.setViewportSize({ width: 1700, height: 900 })
     await openBoard(page)
     const { width, height } = page.viewportSize()!
 
@@ -194,8 +194,8 @@ test.describe('toolbar', () => {
     const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
     await settled(page)
     const before = await boxOf(tools(page))
-    // Far enough to leave the bottom, not so far that it docks at the left edge: the bar grows with every tool.
-    const shift = Math.min(200, before.x - 100)
+    // Far enough from the left edge that the bar does not turn and dock there, however many tools it has.
+    const shift = Math.min(200, before.x - 150)
 
     await drag(page, await centreOf(handle), {
       x: (await centreOf(handle)).x - shift,
@@ -1976,11 +1976,11 @@ test.describe('board screen on a window of medium width', () => {
   test('the island with undo and zoom shares the bottom only where the toolbar leaves room', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1652, height: 800 })
+    await page.setViewportSize({ width: 1696, height: 800 })
     await openBoard(page)
     await expect(history(page)).toHaveAttribute('data-place', 'bottom')
     await expectApart(page, 4)
-    await page.setViewportSize({ width: 1651, height: 800 })
+    await page.setViewportSize({ width: 1695, height: 800 })
     await expect(history(page)).toHaveAttribute('data-place', 'top')
     await expectApart(page, 4)
   })

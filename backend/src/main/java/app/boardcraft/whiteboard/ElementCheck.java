@@ -54,6 +54,14 @@ public final class ElementCheck {
 
     static final int MAX_TABLE_NAME = 80;
 
+    /** The longest name of an axis or title of a quadrant of a 2×2 matrix. */
+    static final int MAX_MATRIX_NAME = 80;
+
+    /** The smallest 2×2 matrix: room for its axes and a note in each quadrant. */
+    static final double MIN_MATRIX_WIDTH = 400;
+
+    static final double MIN_MATRIX_HEIGHT = 300;
+
     /** The longest label of a note inbox. */
     static final int MAX_INBOX_LABEL = 80;
 
@@ -197,6 +205,7 @@ public final class ElementCheck {
             case "poll" -> poll(data);
             case "table" -> table(data);
             case "room" -> room(data);
+            case "matrix" -> matrix(data);
             case "link" -> link(data);
             default -> throw invalid();
         };
@@ -822,6 +831,41 @@ public final class ElementCheck {
         JsonNode anonymous = data.get("anonymous");
         if (anonymous != null && anonymous.isBoolean() && anonymous.booleanValue()) {
             clean.put("anonymous", true);
+        }
+        return clean;
+    }
+
+    /**
+     * A 2×2 matrix (#387): a box in a shape colour with two axis names and four
+     * quadrants, each a title and, from a template, an own shape colour. What
+     * lies in it is found by position; it holds no ids of other elements.
+     */
+    private static ObjectNode matrix(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_MATRIX_WIDTH || clean.get("h").doubleValue() < MIN_MATRIX_HEIGHT) {
+            throw invalid();
+        }
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        clean.put("xAxis", oneLine(string(data.get("xAxis"), MAX_MATRIX_NAME)));
+        clean.put("yAxis", oneLine(string(data.get("yAxis"), MAX_MATRIX_NAME)));
+        JsonNode quadrants = data.get("quadrants");
+        if (quadrants == null || !quadrants.isArray() || quadrants.size() != 4) {
+            throw invalid();
+        }
+        ArrayNode cleanQuadrants = clean.putArray("quadrants");
+        for (JsonNode quadrant : quadrants) {
+            if (quadrant == null || !quadrant.isObject()) {
+                throw invalid();
+            }
+            ObjectNode cleanQuadrant = cleanQuadrants.addObject();
+            cleanQuadrant.put("title", oneLine(string(quadrant.get("title"), MAX_MATRIX_NAME)));
+            if (quadrant.hasNonNull("color")) {
+                cleanQuadrant.put("color", oneOf(quadrant.get("color"), SHAPE_COLOURS));
+            }
+        }
+        JsonNode hideCounts = data.get("hideCounts");
+        if (hideCounts != null && hideCounts.isBoolean() && hideCounts.booleanValue()) {
+            clean.put("hideCounts", true);
         }
         return clean;
     }

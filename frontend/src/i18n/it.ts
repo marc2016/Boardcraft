@@ -1238,6 +1238,7 @@ export const messages: Messages = {
       ranking: 'Classifica',
       poll: 'Sondaggio',
       table: 'Tabella',
+      matrix: 'Matrice 2×2',
       mindmap: 'Mappa mentale',
       room: 'Stanza',
       anonymous: 'Area anonima',
@@ -1262,6 +1263,49 @@ export const messages: Messages = {
       theRow: 'la riga',
       added: (name) => `Aggiunta: ${name}`,
       removed: (name) => `Rimossa: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Sforzo / valore',
+          x: 'Sforzo',
+          y: 'Valore',
+          quadrants: [
+            'Vittorie rapide',
+            'Grandi scommesse',
+            'Riempitivi',
+            'Perdite di tempo',
+          ],
+        },
+        urgent: {
+          name: 'Urgente / importante',
+          x: 'Urgenza',
+          y: 'Importanza',
+          quadrants: ['Pianificare', 'Fare subito', 'Eliminare', 'Delegare'],
+        },
+        risk: {
+          name: 'Probabilità / impatto',
+          x: 'Probabilità',
+          y: 'Impatto',
+          quadrants: ['Osservare', 'Agire subito', 'Accettare', 'Ridurre'],
+        },
+        blank: {
+          name: 'Vuota',
+          x: 'Asse 1',
+          y: 'Asse 2',
+        },
+      },
+      where: [
+        'in alto a sinistra',
+        'in alto a destra',
+        'in basso a sinistra',
+        'in basso a destra',
+      ],
+      untitled: 'senza titolo',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('it', count, { one: '1 nota adesiva', other: '# note adesive' })}`,
+      name: (x, y, quadrants) =>
+        `Matrice 2×2, ${x} verso destra, ${y} verso l’alto; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1581,6 +1625,12 @@ export const messages: Messages = {
       moodNamesOn: 'Ogni cursore mostra di chi è.',
       moodNamesOff: 'Nessuno vede di chi è ogni cursore.',
       moodHint: 'Premi la scala per posizionare il tuo cursore',
+      matrixSettings: 'Impostazioni della matrice',
+      matrixTemplate: 'Modello',
+      matrixTemplateHint:
+        'Imposta assi, titoli e colori. Le note adesive restano dove sono.',
+      matrixCounts: 'Mostra il conteggio',
+      matrixCountsHint: 'Ogni quadrante mostra quante note adesive contiene.',
       textSize: 'Dimensione del testo',
       showDone: 'Mostra fatte',
       hideDone: 'Nascondi fatte',
@@ -1654,6 +1704,8 @@ export const messages: Messages = {
       label: 'Titolo',
       columnName: 'Nome della colonna',
       rowName: 'Nome della riga',
+      quadrantTitle: 'Titolo del quadrante',
+      axisName: 'Nome dell’asse',
       list: (title) =>
         title === ''
           ? 'Lista di cose da fare'

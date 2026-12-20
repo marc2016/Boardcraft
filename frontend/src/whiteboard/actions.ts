@@ -823,6 +823,7 @@ export function moveKeyboardFocus(
         store.scene,
         inkedNotes(store.all(), store.scene),
         store.forest(),
+        store.all(),
       ),
       next + 1,
       order.length,

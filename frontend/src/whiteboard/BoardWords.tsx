@@ -68,7 +68,7 @@ export function BoardContent() {
   const words = useMemo(() => {
     const inked = inkedNotes(shown, store.scene)
     return readingOrder(shown, store.scene).map((element) =>
-      describeElement(element, store.scene, inked, store.forest()),
+      describeElement(element, store.scene, inked, store.forest(), store.all()),
     )
   }, [shown, store])
 

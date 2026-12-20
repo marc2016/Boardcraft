@@ -28,6 +28,12 @@ is made is described in the [README](README.md#releasing).
   board. While someone's pointer is inside it, the others do not see it, nor who
   selected what lies in it. The area is moved, resized and renamed like a room of a
   breakout and takes what lies in it along.
+- 2×2 matrices: the new tool _2×2 matrix_ (key `X`) places two named axes and four
+  quadrants, ready as "Effort / value"; "Urgent / important", "Probability / impact"
+  and a blank one are in its settings. Sticky notes dropped on it keep their place,
+  move along with it and stay among the quadrants when it is resized; each quadrant
+  shows how many notes it holds. A double click renames a quadrant or an axis, and
+  the assistant reads which notes lie in which quadrant.
 
 ### Administration
 
