@@ -38,6 +38,8 @@ import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
 import { TimelineSettings } from './TimelineSettings'
 import { MoodSettings } from './MoodSettings'
+import { selectedPoll } from './poll'
+import { PollSettings } from './PollSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -266,6 +268,7 @@ export function SelectionBar() {
     !isLocked(selected[0])
       ? selected[0]
       : undefined
+  const poll = store.canEdit ? selectedPoll(store) : undefined
 
   return (
     <Island
@@ -424,6 +427,7 @@ export function SelectionBar() {
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
       {timeline !== undefined && <TimelineSettings timeline={timeline} />}
+      {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

@@ -71,6 +71,7 @@ import {
   type ShapeColor,
   type ShapeKind,
   type MoodVote,
+  type PollVote,
   isLocked,
   onlyTheLock,
 } from './model'
@@ -96,6 +97,7 @@ import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import { moodKey, withMoodOp, type MoodOp } from './mood'
+import { withPollOp, type PollOp } from './poll'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -110,6 +112,7 @@ export type Tool =
   | 'pad'
   | 'dotpool'
   | 'mood'
+  | 'poll'
   | 'table'
   | 'timeline'
   | 'shape'
@@ -252,6 +255,8 @@ export interface ChangeListener {
   changedTodo?(element: string, op: TodoOp): void
   /** The person set or took back their slider on a mood meter, or took all back. */
   changedMood?(element: string, op: MoodOp): void
+  /** The person voted on a poll, took their vote back, or took all votes back. */
+  changedPoll?(element: string, op: PollOp): void
   /**
    * The person changed an element. `created` says that it was not there
    * before this change, so that it can be stored before it is moved.
@@ -1930,6 +1935,41 @@ export class BoardStore {
     }
   }
 
+  /** The person's own vote on a poll, if they voted. */
+  ownPollVote(id: string): PollVote | undefined {
+    const poll = this.elements.get(id)
+    const key = this.moodKey(id)
+    return poll?.type === 'poll' && key !== null
+      ? poll.data.votes.find((vote) => vote.key === key)
+      : undefined
+  }
+
+  /**
+   * Changes the votes of a poll: shows it at once and has it sent. Editors
+   * may; a closed poll takes no votes, a locked one takes votes but is not
+   * cleared. It is no step of the history: one's vote is not undone with the
+   * board.
+   */
+  changePollVotes(id: string, op: PollOp) {
+    const poll = this.elements.get(id)
+    const key = this.moodKey(id)
+    if (
+      !this.canEdit ||
+      poll?.type !== 'poll' ||
+      key === null ||
+      (op.op === 'clear' ? isLocked(poll) : poll.data.closed === true)
+    ) {
+      return
+    }
+    const votes = withPollOp(poll.data, op, key, this.me?.name)
+    if (votes !== poll.data.votes) {
+      this.elements.set(id, { ...poll, data: { ...poll.data, votes } })
+      this.ordered = null
+      this.notify()
+    }
+    this.listener?.changedPoll?.(id, op)
+  }
+
   startEditingTodo(id: string, focus: string | null = null) {
     this.stopEditing()
     const list = this.elements.get(id)
@@ -2653,7 +2693,7 @@ export class BoardStore {
     this.notify()
   }
 
-  /** Whether people voted on this board in some way: with dots, reactions or the sliders of a mood meter. */
+  /** Whether people voted on this board in some way: with dots, reactions, the sliders of a mood meter or a poll. */
   get hasVotes(): boolean {
     for (const emoji of this.reactions.values()) {
       for (const people of emoji.values()) {
@@ -2665,7 +2705,8 @@ export class BoardStore {
     return this.everything().some(
       (element) =>
         element.type === 'dot' ||
-        (element.type === 'mood' && element.data.votes.length > 0),
+        (element.type === 'mood' && element.data.votes.length > 0) ||
+        (element.type === 'poll' && element.data.votes.length > 0),
     )
   }
 

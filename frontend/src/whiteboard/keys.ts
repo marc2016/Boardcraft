@@ -35,6 +35,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   b: 'pad',
   d: 'dotpool',
   u: 'mood',
+  y: 'poll',
   s: 'shape',
   t: 'text',
   p: 'pen',
