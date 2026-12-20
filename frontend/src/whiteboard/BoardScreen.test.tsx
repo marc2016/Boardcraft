@@ -147,12 +147,15 @@ describe('the board screen', () => {
       'Note pad',
       'Dot pool',
       'Mood meter',
+      'Poll',
       'Wheel of fortune',
       'Table',
+      '2×2 matrix',
       'Anonymous area',
       'Mind map',
       'Image',
       'Video',
+      'Link',
       'Two rows',
     ])
     expect(tool('Select')).toHaveAttribute('aria-pressed', 'true')

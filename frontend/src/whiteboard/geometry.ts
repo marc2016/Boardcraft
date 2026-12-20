@@ -9,6 +9,7 @@ import {
   MIN_SIZE,
   TIMER_MIN_SIZE,
   VIDEO_MIN_SIZE,
+  LINK_MIN_SIZE,
   PARKING_MIN,
   routeOf,
   TEXT_SIZES,
@@ -32,6 +33,7 @@ import {
 } from './textFormat'
 import { INBOX_MIN } from './inbox'
 import { ROOM_EDGE, ROOM_HEADER, ROOM_MIN } from './roomLayout'
+import { grabsMatrix, MATRIX_EDGE, MATRIX_MIN } from './matrixLayout'
 import { todoLayout } from './todo'
 
 export interface Point {
@@ -326,6 +328,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'dot':
     case 'image':
     case 'video':
+    case 'link':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -334,8 +337,10 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'dotpool':
     case 'mood':
     case 'wheel':
+    case 'poll':
     case 'table':
     case 'room':
+    case 'matrix':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -996,6 +1001,7 @@ export function hits(
     case 'dot':
     case 'image':
     case 'video':
+    case 'link':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -1004,6 +1010,7 @@ export function hits(
     case 'dotpool':
     case 'mood':
     case 'wheel':
+    case 'poll':
     case 'table':
     case 'todo':
       return contains(
@@ -1011,6 +1018,9 @@ export function hits(
         intoFrame(element, point, scene),
         tolerance / 2,
       )
+    case 'matrix':
+      // A matrix is grabbed by its axes, its edge and the titles of its quadrants: inside, the board stays free.
+      return grabsMatrix(element, point, tolerance / 2 + MATRIX_EDGE)
     case 'room': {
       // A room is grabbed by its name or its edge: inside, the board stays free to select and pan.
       const frame = frameOf(element, scene)
@@ -1086,6 +1096,7 @@ export function moved<T extends BoardElement>(
     case 'dot':
     case 'image':
     case 'video':
+    case 'link':
     case 'timer':
     case 'topic':
     case 'parking':
@@ -1094,9 +1105,11 @@ export function moved<T extends BoardElement>(
     case 'dotpool':
     case 'mood':
     case 'wheel':
+    case 'poll':
     case 'table':
     case 'todo':
     case 'room':
+    case 'matrix':
       return {
         ...element,
         data: {
@@ -1222,6 +1235,7 @@ export function resized<T extends BoardElement>(
     case 'dotpool':
     case 'mood':
     case 'wheel':
+    case 'poll':
     case 'shape':
     case 'image':
       return {
@@ -1246,6 +1260,17 @@ export function resized<T extends BoardElement>(
           h: Math.max(neat(element.data.h * scaleY), VIDEO_MIN_SIZE.h),
         },
       }
+    case 'link':
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), LINK_MIN_SIZE.w),
+          h: Math.max(neat(element.data.h * scaleY), LINK_MIN_SIZE.h),
+        },
+      }
     case 'timer':
       return {
         ...element,
@@ -1266,6 +1291,18 @@ export function resized<T extends BoardElement>(
           ...element.data,
           x: mapX(element.data.x),
           y: mapY(element.data.y),
+        },
+      }
+    case 'matrix':
+      // A matrix keeps room for its axes and a note in each quadrant.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), MATRIX_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), MATRIX_MIN.h),
         },
       }
     case 'room':

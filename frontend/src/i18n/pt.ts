@@ -195,6 +195,8 @@ export const messages: Messages = {
       not_a_video: 'Só se podem mostrar vídeos do YouTube e do Vimeo.',
       video_unavailable: 'Este vídeo não é público.',
       videos_off: 'Os vídeos estão desativados nesta instância.',
+      not_a_link:
+        'Só podem ser adicionados endereços web que comecem por http:// ou https://.',
       video_too_large: 'O vídeo é maior do que esta instância permite.',
       unsupported_video: 'Só é possível pôr vídeos MP4 e WebM num quadro.',
       video_uploads_off: 'Esta instância não aceita ficheiros de vídeo.',
@@ -1216,12 +1218,15 @@ export const messages: Messages = {
       dotpool: 'Reserva de pontos',
       mood: 'Barómetro de humor',
       wheel: 'Roda da sorte',
+      poll: 'Sondagem',
       table: 'Tabela',
+      matrix: 'Matriz 2×2',
       mindmap: 'Mapa mental',
       room: 'Sala',
       anonymous: 'Área anónima',
       image: 'Imagem',
       video: 'Vídeo',
+      link: 'Ligação',
     },
     table: {
       column: (n) => `Coluna ${n}`,
@@ -1240,6 +1245,49 @@ export const messages: Messages = {
       theRow: 'a linha',
       added: (name) => `Adicionado: ${name}`,
       removed: (name) => `Removido: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Esforço / valor',
+          x: 'Esforço',
+          y: 'Valor',
+          quadrants: [
+            'Ganhos rápidos',
+            'Grandes apostas',
+            'Tapa-buracos',
+            'Sorvedouros de tempo',
+          ],
+        },
+        urgent: {
+          name: 'Urgente / importante',
+          x: 'Urgência',
+          y: 'Importância',
+          quadrants: ['Planear', 'Fazer já', 'Descartar', 'Delegar'],
+        },
+        risk: {
+          name: 'Probabilidade / impacto',
+          x: 'Probabilidade',
+          y: 'Impacto',
+          quadrants: ['Vigiar', 'Agir já', 'Aceitar', 'Reduzir'],
+        },
+        blank: {
+          name: 'Em branco',
+          x: 'Eixo 1',
+          y: 'Eixo 2',
+        },
+      },
+      where: [
+        'em cima à esquerda',
+        'em cima à direita',
+        'em baixo à esquerda',
+        'em baixo à direita',
+      ],
+      untitled: 'sem título',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('pt', count, { one: '1 nota adesiva', other: '# notas adesivas' })}`,
+      name: (x, y, quadrants) =>
+        `Matriz 2×2, ${x} para a direita, ${y} para cima; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1331,6 +1379,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Entrada'} ${done ? 'feita' : 'por fazer'}`,
       chooseFirst: 'Escolhe primeiro um emoji ou um ícone',
+      linkPlaced: 'Cartão de ligação colocado',
+      linkChanged: 'Ligação alterada',
       videoPlaced: 'Vídeo colocado',
       listFull: (count) => `Uma lista tem no máximo ${count} entradas`,
       chosen: (name) => `${name} escolhido. Clica no quadro para o colocar.`,
@@ -1362,6 +1412,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Ícone «${icon}» (${color.toLowerCase()})`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Imagem',
+      link: (site) => `Ligação para ${site}`,
       video: (provider) => `Vídeo do ${provider}`,
       timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
       centre: 'Centro do mapa mental',
@@ -1372,6 +1423,8 @@ export const messages: Messages = {
       pad: (color) => `Bloco de notas (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barómetro de humor, ${named ? 'com nomes' : 'anónimo'}, ${plural('pt', count, { one: '1 resposta', other: '# respostas' })}${average === null ? '' : `, média ${average} de 100`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Sondagem «${question}», ${named ? 'com nomes' : 'anónima'}, ${plural('pt', count, { one: '1 voto', other: '# votos' })}${leading === null ? '' : `, à frente: ${leading}`}${closed ? ', fechada' : ''}`,
       dotPool: (colors, named) =>
         `Reserva de pontos (${colors.toLowerCase()}), ${named ? 'com nomes' : 'anónima'}`,
       wheel: (count, pick) =>
@@ -1411,6 +1464,36 @@ export const messages: Messages = {
         total === 0
           ? ''
           : `${done} de ${total}` + (hidden > 0 ? ` · ${hidden} ocultas` : ''),
+    },
+    poll: {
+      newQuestion: 'Pergunta?',
+      yes: 'Sim',
+      no: 'Não',
+      votes: (count) =>
+        plural('pt', count, { one: '1 voto', other: '# votos' }),
+      result: (count, percent) =>
+        `${plural('pt', count, { one: '1 voto', other: '# votos' })}, ${percent}`,
+      closed: 'Fechada',
+      votedBy: (names) => `Escolhida por ${names}`,
+      yourChoice: 'A tua escolha',
+      settings: 'Definições da sondagem',
+      question: 'Pergunta',
+      answers: 'Respostas',
+      answer: (n) => `Resposta ${n}`,
+      addAnswer: 'Adicionar uma resposta',
+      removeAnswer: (n) => `Remover a resposta ${n}`,
+      multi: 'Várias respostas por pessoa',
+      names: 'Mostrar quem votou',
+      namesOn: 'Cada resposta mostra quem a escolheu.',
+      namesOff: 'Ninguém vê quem votou em quê.',
+      hide: 'Ocultar o resultado',
+      hideOn: 'Só se vê o número de votos até mostrares o resultado.',
+      hideOff: 'Todos veem o resultado enquanto se vota.',
+      close: 'Fechar a sondagem',
+      open: 'Reabrir a sondagem',
+      restart: 'Recomeçar',
+      yourVote: 'O teu voto',
+      closedHint: 'A sondagem está fechada: ninguém pode votar.',
     },
     menu: {
       board: 'Quadro',
@@ -1456,6 +1539,7 @@ export const messages: Messages = {
       iconColour: 'Cor do ícone',
       comments: (count) =>
         count === 0 ? 'Comentários' : `Comentários (${count})`,
+      editLink: 'Editar ligação',
       playTogether: 'Reproduzir para todos',
       dotPool: 'Definições da reserva',
       dotColours: 'Cores dos pontos',
@@ -1491,6 +1575,12 @@ export const messages: Messages = {
       wheelTap: 'Carrega no centro para girar',
       wheelEmpty: 'Adiciona entradas para girar',
       wheelAllPicked: 'Já saiu tudo',
+      matrixSettings: 'Definições da matriz',
+      matrixTemplate: 'Modelo',
+      matrixTemplateHint:
+        'Define os eixos, os títulos e as cores. As notas adesivas ficam onde estão.',
+      matrixCounts: 'Mostrar contagem',
+      matrixCountsHint: 'Cada quadrante mostra quantas notas adesivas contém.',
       textSize: 'Tamanho do texto',
       showDone: 'Mostrar feitas',
       hideDone: 'Ocultar feitas',
@@ -1564,6 +1654,8 @@ export const messages: Messages = {
       label: 'Título',
       columnName: 'Nome da coluna',
       rowName: 'Nome da linha',
+      quadrantTitle: 'Título do quadrante',
+      axisName: 'Nome do eixo',
       list: (title) =>
         title === '' ? 'Lista de tarefas' : `Lista de tarefas ${title}`,
       editing: (list) => `A editar: ${list}`,
@@ -1686,6 +1778,18 @@ export const messages: Messages = {
         'Este navegador não consegue reproduzir o ficheiro. Só são aceites vídeos MP4 e WebM.',
       cannotPlayHere: 'Este vídeo não pode ser reproduzido aqui.',
       dropHint: 'Larga um ficheiro de vídeo para o carregar',
+    },
+    link: {
+      open: (name) => `Abrir ${name} num novo separador`,
+      openShort: 'Abrir ligação',
+      onlyWeb:
+        'Só podem ser adicionados endereços web que comecem por http:// ou https://.',
+      dialogDescription:
+        'Cola o endereço de uma página web. O Boardcraft lê uma vez o título, a descrição e a imagem de pré-visualização; o teu navegador não carrega a página.',
+      address: 'Endereço',
+      add: 'Adicionar ligação',
+      editTitle: 'Editar ligação',
+      reading: 'A ler a página …',
     },
     pdf: {
       title: 'Exportar como PDF',

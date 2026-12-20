@@ -14,7 +14,7 @@ import app.boardcraft.whiteboard.ElementCheck.Incoming;
  * Which changes a locked element takes. A lock is against accidents: it stops
  * changes to what the element is and says, and its deletion. What follows from
  * other elements still has to happen to it, as the web app does it: a mind map
- * places its topics, a room carries what lies in it, a table places its notes
+ * places its topics, a room or a 2×2 matrix carries what lies in it, a table places its notes
  * and grows with them, and a line whose element is gone gets a free end. The
  * server cannot tell such a move from a drag, so it lets a locked element be
  * moved as a whole and brought forward or back, and the web app stops drags.

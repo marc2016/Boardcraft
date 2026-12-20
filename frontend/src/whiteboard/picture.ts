@@ -240,7 +240,10 @@ export async function embeddedImages(
   for (const element of store.all()) {
     if (element.type === 'image') {
       ids.add(element.data.image)
-    } else if (element.type === 'video' && element.data.image !== null) {
+    } else if (
+      (element.type === 'video' || element.type === 'link') &&
+      element.data.image !== null
+    ) {
       ids.add(element.data.image)
     }
   }

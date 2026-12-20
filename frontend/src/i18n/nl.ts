@@ -194,6 +194,8 @@ export const messages: Messages = {
       not_a_video: 'Alleen video’s van YouTube en Vimeo kunnen worden getoond.',
       video_unavailable: 'Deze video is niet openbaar.',
       videos_off: 'Video’s zijn uitgeschakeld op deze instantie.',
+      not_a_link:
+        'Alleen webadressen die met http:// of https:// beginnen, kunnen worden toegevoegd.',
       video_too_large: 'De video is groter dan deze instantie toestaat.',
       unsupported_video: 'Alleen MP4- en WebM-video’s kunnen op een bord.',
       video_uploads_off: 'Deze instantie neemt geen videobestanden aan.',
@@ -1219,12 +1221,15 @@ export const messages: Messages = {
       dotpool: 'Stippenbak',
       mood: 'Stemmingsmeter',
       wheel: 'Rad van fortuin',
+      poll: 'Peiling',
       table: 'Tabel',
+      matrix: '2×2-matrix',
       mindmap: 'Mindmap',
       room: 'Ruimte',
       anonymous: 'Anoniem gebied',
       image: 'Afbeelding',
       video: 'Video',
+      link: 'Link',
     },
     table: {
       column: (n) => `Kolom ${n}`,
@@ -1243,6 +1248,49 @@ export const messages: Messages = {
       theRow: 'de rij',
       added: (name) => `Toegevoegd: ${name}`,
       removed: (name) => `Verwijderd: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Moeite / waarde',
+          x: 'Moeite',
+          y: 'Waarde',
+          quadrants: [
+            'Snelle winst',
+            'Grote projecten',
+            'Opvullers',
+            'Tijdvreters',
+          ],
+        },
+        urgent: {
+          name: 'Urgent / belangrijk',
+          x: 'Urgentie',
+          y: 'Belang',
+          quadrants: ['Inplannen', 'Nu doen', 'Schrappen', 'Delegeren'],
+        },
+        risk: {
+          name: 'Kans / impact',
+          x: 'Kans',
+          y: 'Impact',
+          quadrants: [
+            'In de gaten houden',
+            'Nu handelen',
+            'Accepteren',
+            'Verkleinen',
+          ],
+        },
+        blank: {
+          name: 'Leeg',
+          x: 'As 1',
+          y: 'As 2',
+        },
+      },
+      where: ['linksboven', 'rechtsboven', 'linksonder', 'rechtsonder'],
+      untitled: 'zonder titel',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('nl', count, { one: '1 plakbriefje', other: '# plakbriefjes' })}`,
+      name: (x, y, quadrants) =>
+        `2×2-matrix, ${x} naar rechts, ${y} naar boven; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1338,6 +1386,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Item'} ${done ? 'klaar' : 'niet klaar'}`,
       chooseFirst: 'Kies eerst een emoji of een pictogram',
+      linkPlaced: 'Linkkaart geplaatst',
+      linkChanged: 'Link gewijzigd',
       videoPlaced: 'Video geplaatst',
       listFull: (count) => `Een lijst bevat hoogstens ${count} items`,
       chosen: (name) => `${name} gekozen. Klik op het bord om het te plaatsen.`,
@@ -1369,6 +1419,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Pictogram ‘${icon}’ (${color.toLowerCase()})`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Afbeelding',
+      link: (site) => `Link naar ${site}`,
       video: (provider) => `${provider}-video`,
       timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
       centre: 'Midden van de mindmap',
@@ -1379,6 +1430,8 @@ export const messages: Messages = {
       pad: (color) => `Notitieblok (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Stemmingsmeter, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 antwoord', other: '# antwoorden' })}${average === null ? '' : `, gemiddeld ${average} van 100`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Peiling ‘${question}’, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 stem', other: '# stemmen' })}${leading === null ? '' : `, voorop: ${leading}`}${closed ? ', gesloten' : ''}`,
       dotPool: (colors, named) =>
         `Stippenbak (${colors.toLowerCase()}), ${named ? 'met namen' : 'anoniem'}`,
       wheel: (count, pick) =>
@@ -1422,6 +1475,37 @@ export const messages: Messages = {
           ? ''
           : `${done} van ${total}` +
             (hidden > 0 ? ` · ${hidden} verborgen` : ''),
+    },
+    poll: {
+      newQuestion: 'Vraag?',
+      yes: 'Ja',
+      no: 'Nee',
+      votes: (count) =>
+        plural('nl', count, { one: '1 stem', other: '# stemmen' }),
+      result: (count, percent) =>
+        `${plural('nl', count, { one: '1 stem', other: '# stemmen' })}, ${percent}`,
+      closed: 'Gesloten',
+      votedBy: (names) => `Gekozen door ${names}`,
+      yourChoice: 'Jouw keuze',
+      settings: 'Instellingen van de peiling',
+      question: 'Vraag',
+      answers: 'Antwoorden',
+      answer: (n) => `Antwoord ${n}`,
+      addAnswer: 'Antwoord toevoegen',
+      removeAnswer: (n) => `Antwoord ${n} verwijderen`,
+      multi: 'Meerdere antwoorden per persoon',
+      names: 'Laten zien wie heeft gestemd',
+      namesOn: 'Elk antwoord laat zien wie het koos.',
+      namesOff: 'Niemand ziet wie wat heeft gestemd.',
+      hide: 'Uitslag verbergen',
+      hideOn:
+        'Alleen het aantal stemmen is te zien tot je de uitslag laat zien.',
+      hideOff: 'Iedereen ziet de uitslag terwijl er wordt gestemd.',
+      close: 'Peiling sluiten',
+      open: 'Peiling weer openen',
+      restart: 'Opnieuw beginnen',
+      yourVote: 'Jouw stem',
+      closedHint: 'De peiling is gesloten: niemand kan stemmen.',
     },
     menu: {
       board: 'Bord',
@@ -1467,6 +1551,7 @@ export const messages: Messages = {
       iconColour: 'Kleur van het pictogram',
       comments: (count) =>
         count === 0 ? 'Opmerkingen' : `Opmerkingen (${count})`,
+      editLink: 'Link bewerken',
       playTogether: 'Voor iedereen afspelen',
       dotPool: 'Instellingen van de stippenbak',
       dotColours: 'Kleuren van de stippen',
@@ -1502,6 +1587,12 @@ export const messages: Messages = {
       wheelTap: 'Druk op het midden om te draaien',
       wheelEmpty: 'Voeg items toe om te draaien',
       wheelAllPicked: 'Alles is gekozen',
+      matrixSettings: 'Instellingen van de matrix',
+      matrixTemplate: 'Sjabloon',
+      matrixTemplateHint:
+        'Stelt de assen, titels en kleuren in. De plakbriefjes blijven waar ze zijn.',
+      matrixCounts: 'Aantal tonen',
+      matrixCountsHint: 'Elk kwadrant toont hoeveel plakbriefjes erin liggen.',
       textSize: 'Tekstgrootte',
       showDone: 'Afgeronde tonen',
       hideDone: 'Afgeronde verbergen',
@@ -1576,6 +1667,8 @@ export const messages: Messages = {
       label: 'Titel',
       columnName: 'Naam van de kolom',
       rowName: 'Naam van de rij',
+      quadrantTitle: 'Titel van het kwadrant',
+      axisName: 'Naam van de as',
       list: (title) => (title === '' ? 'Takenlijst' : `Takenlijst ${title}`),
       editing: (list) => `${list} bewerken`,
       emptyEntry: 'Leeg item',
@@ -1696,6 +1789,18 @@ export const messages: Messages = {
         'Deze browser kan het bestand niet afspelen. Alleen MP4- en WebM-video’s worden aangenomen.',
       cannotPlayHere: 'Deze video kan hier niet worden afgespeeld.',
       dropHint: 'Laat een videobestand los om het te uploaden',
+    },
+    link: {
+      open: (name) => `${name} openen in een nieuw tabblad`,
+      openShort: 'Link openen',
+      onlyWeb:
+        'Alleen webadressen die met http:// of https:// beginnen, kunnen worden toegevoegd.',
+      dialogDescription:
+        'Plak het adres van een webpagina. Boardcraft leest één keer de titel, de beschrijving en de voorbeeldafbeelding; je browser laadt de pagina niet.',
+      address: 'Adres',
+      add: 'Link toevoegen',
+      editTitle: 'Link bewerken',
+      reading: 'Pagina wordt gelezen …',
     },
     pdf: {
       title: 'Exporteren als pdf',

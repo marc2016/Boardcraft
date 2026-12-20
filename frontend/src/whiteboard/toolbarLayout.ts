@@ -9,16 +9,19 @@ import {
   mdiGraphOutline,
   mdiHandBackRightOutline,
   mdiImageOutline,
+  mdiLinkVariant,
   mdiIncognito,
   mdiNoteMultipleOutline,
   mdiChartBubble,
-  mdiGauge,
   mdiChartPie,
+  mdiGauge,
+  mdiPoll,
   mdiNoteOutline,
   mdiParking,
   mdiPencilOutline,
   mdiQrcode,
   mdiTableLarge,
+  mdiViewGridOutline,
   mdiShapeOutline,
   mdiTimerOutline,
 } from '@mdi/js'
@@ -27,8 +30,8 @@ import { currentMessages } from '@/i18n'
 
 import type { Tool } from './store'
 
-/** What a button of the toolbar does: choose a tool, or put an image or a video on the board. */
-export type ToolbarItem = Tool | 'image' | 'video'
+/** What a button of the toolbar does: choose a tool, or put an image, a video or a link card on the board. */
+export type ToolbarItem = Tool | 'image' | 'video' | 'link'
 
 export type ToolbarEntry = {
   item: ToolbarItem
@@ -76,12 +79,15 @@ export const TOOLBAR_ENTRIES: readonly ToolbarEntry[] = (
     },
     { item: 'dotpool', shortcut: 'D', icon: mdiChartBubble },
     { item: 'mood', shortcut: 'U', icon: mdiGauge },
+    { item: 'poll', shortcut: 'Y', icon: mdiPoll },
     { item: 'wheel', shortcut: 'W', icon: mdiChartPie },
     { item: 'table', shortcut: 'G', icon: mdiTableLarge },
+    { item: 'matrix', shortcut: 'X', icon: mdiViewGridOutline },
     { item: 'anonymous', shortcut: 'O', icon: mdiIncognito },
     { item: 'mindmap', shortcut: 'M', icon: mdiGraphOutline },
     { item: 'image', icon: mdiImageOutline },
     { item: 'video', icon: mdiFilmstrip },
+    { item: 'link', icon: mdiLinkVariant },
   ] satisfies Omit<ToolbarEntry, 'name'>[]
 ).map((entry) => ({
   ...entry,

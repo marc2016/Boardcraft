@@ -15,11 +15,15 @@ import type {
   DotPoolData,
   RoomData,
   RoomElement,
+  MatrixData,
+  MatrixElement,
   DotPoolElement,
-  MoodData,
-  MoodElement,
   WheelData,
   WheelElement,
+  MoodData,
+  MoodElement,
+  PollData,
+  PollElement,
   TableData,
   TableElement,
   PadElement,
@@ -397,6 +401,62 @@ export function anonymousArea(
       label: '',
       color: 'blue',
       anonymous: true,
+      ...data,
+    },
+  }
+}
+
+/** A poll: an open, anonymous one of 320 by 200 at the origin asking "Go?" with the answers yes and no, without votes unless the test says otherwise. */
+export function poll(id: string, data: Partial<PollData> = {}): PollElement {
+  return {
+    id,
+    type: 'poll',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 320,
+      h: 200,
+      question: 'Go?',
+      options: [
+        { id: 'yes', text: 'Yes' },
+        { id: 'no', text: 'No' },
+      ],
+      votes: [],
+      ...data,
+    },
+  }
+}
+
+/**
+ * A 2×2 matrix (#387): a blue one of 1044 by 844 at the origin, so that its
+ * quadrant area is 1000 by 800 and each quadrant 500 by 400, with the axes "X"
+ * and "Y" and the titles "A" to "D", unless the test says otherwise.
+ */
+export function matrix(
+  id: string,
+  data: Partial<MatrixData> = {},
+): MatrixElement {
+  return {
+    id,
+    type: 'matrix',
+    z: 0,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 1044,
+      h: 844,
+      color: 'blue',
+      xAxis: 'X',
+      yAxis: 'Y',
+      quadrants: [
+        { title: 'A' },
+        { title: 'B' },
+        { title: 'C' },
+        { title: 'D' },
+      ],
       ...data,
     },
   }

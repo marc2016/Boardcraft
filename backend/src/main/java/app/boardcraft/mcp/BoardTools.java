@@ -67,7 +67,7 @@ public class BoardTools {
             "ellipse", new double[] { 160, 112 }, "diamond", new double[] { 152, 152 });
 
     private static final Set<String> BOX_TYPES = Set.of("note", "shape", "icon", "emoji", "image", "video", "timer",
-            "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "wheel");
+            "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "poll", "link", "matrix", "wheel");
 
     private static final Set<String> WITH_TEXT = Set.of("note", "shape", "text", "topic");
 
@@ -180,6 +180,7 @@ public class BoardTools {
         }
         ArrayNode list = result.putArray("elements");
         Map<UUID, ObjectNode> notes = new HashMap<>();
+        Map<UUID, ObjectNode> matrices = new HashMap<>();
         int skipped = 0;
         int left = 0;
         for (Element element : all) {
@@ -201,8 +202,12 @@ public class BoardTools {
             if (element.type().equals("note")) {
                 notes.put(element.id(), node);
             }
+            if (element.type().equals("matrix")) {
+                matrices.put(element.id(), node);
+            }
             list.add(node);
         }
+        quadrants(all, matrices, notes);
         // What people thought of a note, as counts: who reacted is nobody's business here.
         for (ElementReactions.Reaction reaction : this.reactions.of(board.id(), notes.keySet())) {
             ObjectNode node = notes.get(reaction.elementId());
@@ -1232,6 +1237,14 @@ public class BoardTools {
             if (element.type().equals("mood")) {
                 mood(data, node);
             }
+            if (element.type().equals("matrix")) {
+                copy(data, node, "xAxis", "yAxis");
+                ArrayNode quadrants = node.putArray("quadrants");
+                for (int index = 0; index < QUADRANTS.size(); index++) {
+                    quadrants.addObject().put("position", QUADRANTS.get(index))
+                        .put("title", data.path("quadrants").path(index).path("title").asString(""));
+                }
+            }
             if (element.type().equals("wheel")) {
                 ArrayNode texts = node.putArray("entries");
                 String winner = data.path("spin").path("winner").asString(null);
@@ -1248,6 +1261,62 @@ public class BoardTools {
         }
         copy(data, node, "group");
         return node;
+    }
+
+    /** The quadrants of a 2×2 matrix, in the order the matrix keeps them. */
+    static final List<String> QUADRANTS = List.of("top-left", "top-right", "bottom-left", "bottom-right");
+
+    /** The band at the left and the bottom of a 2×2 matrix that holds its axes, as the web app draws it. */
+    static final double AXIS_BAND = 44;
+
+    /**
+     * The quadrant of a 2×2 matrix that a point lies in, as the web app finds it: inside the matrix's frame, split
+     * at the middle of the part without the axis bands. -1 outside the frame.
+     */
+    static int quadrantOf(JsonNode matrix, double x, double y) {
+        double left = matrix.path("x").asDouble();
+        double top = matrix.path("y").asDouble();
+        double w = matrix.path("w").asDouble();
+        double h = matrix.path("h").asDouble();
+        if (x < left || x > left + w || y < top || y > top + h) {
+            return -1;
+        }
+        boolean right = x >= left + AXIS_BAND + Math.round(Math.max(w - AXIS_BAND, 0) / 2);
+        boolean below = y >= top + Math.round(Math.max(h - AXIS_BAND, 0) / 2);
+        return (below ? 2 : 0) + (right ? 1 : 0);
+    }
+
+    /**
+     * Which sticky notes lie in which quadrant of each 2×2 matrix, by their middle: listed on the matrices that are
+     * read, and named on the notes that are read.
+     */
+    private static void quadrants(List<Element> all, Map<UUID, ObjectNode> matrices, Map<UUID, ObjectNode> notes) {
+        for (Element matrix : all) {
+            if (!matrix.type().equals("matrix")) {
+                continue;
+            }
+            ObjectNode matrixNode = matrices.get(matrix.id());
+            for (Element note : all) {
+                if (!note.type().equals("note")) {
+                    continue;
+                }
+                double[] box = bounds(note);
+                int index = quadrantOf(matrix.data(), box[0] + box[2] / 2, box[1] + box[3] / 2);
+                if (index < 0) {
+                    continue;
+                }
+                if (matrixNode != null) {
+                    JsonNode quadrant = matrixNode.path("quadrants").get(index);
+                    if (quadrant instanceof ObjectNode listed) {
+                        listed.withArray("notes").add(note.id().toString());
+                    }
+                }
+                ObjectNode noteNode = notes.get(note.id());
+                if (noteNode != null && !noteNode.has("matrix")) {
+                    noteNode.putObject("matrix").put("id", matrix.id().toString()).put("quadrant", QUADRANTS.get(index));
+                }
+            }
+        }
     }
 
     /** The fewest sliders of an anonymous mood meter whose values are told: fewer could be tied to a person. */

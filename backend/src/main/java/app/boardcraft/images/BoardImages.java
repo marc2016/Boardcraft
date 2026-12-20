@@ -192,7 +192,7 @@ public class BoardImages {
                 SELECT i.id, i.board_id, i.content_type, i.size, i.width, i.height FROM board_images i
                 WHERE i.board_id = ? AND EXISTS (
                     SELECT 1 FROM board_elements e
-                    WHERE e.board_id = i.board_id AND e.type IN ('image', 'video') AND NOT e.deleted
+                    WHERE e.board_id = i.board_id AND e.type IN ('image', 'video', 'link') AND NOT e.deleted
                       AND e.data ->> 'image' = i.id::text)
                 ORDER BY i.created_at
                 """)
@@ -326,7 +326,7 @@ public class BoardImages {
                 WHERE NOT EXISTS (SELECT 1 FROM boards b WHERE b.id = i.board_id)
                    OR (i.created_at < ? AND NOT EXISTS (
                         SELECT 1 FROM board_elements e
-                        WHERE e.type IN ('image', 'video') AND e.data ->> 'image' = i.id::text AND e.board_id = i.board_id)
+                        WHERE e.type IN ('image', 'video', 'link') AND e.data ->> 'image' = i.id::text AND e.board_id = i.board_id)
                     AND NOT EXISTS (
                         SELECT 1 FROM board_history_steps s, jsonb_array_elements(s.elements) h
                         WHERE s.board_id = i.board_id AND h -> 'data' ->> 'image' = i.id::text)

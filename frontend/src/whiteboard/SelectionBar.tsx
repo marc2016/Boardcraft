@@ -30,15 +30,20 @@ import {
   mdiThumbsUpDownOutline,
   mdiCloseCircleOutline,
   mdiTrashCanOutline,
+  mdiLinkEdit,
 } from '@mdi/js'
 
 import { selectedPad, tearOffBeside } from './pads'
 import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
-import { MoodSettings } from './MoodSettings'
 import { selectedWheel } from './wheel'
 import { WheelSettings } from './WheelSettings'
+import { MoodSettings } from './MoodSettings'
+import { selectedPoll } from './poll'
+import { PollSettings } from './PollSettings'
+import { selectedMatrix } from './matrix'
+import { MatrixSettings } from './MatrixSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -246,6 +251,7 @@ export function SelectionBar() {
       element.type === 'icon' ||
       element.type === 'timer' ||
       element.type === 'table' ||
+      element.type === 'matrix' ||
       element.type === 'dot',
   )
   const timer =
@@ -253,13 +259,15 @@ export function SelectionBar() {
       ? open[0]
       : null
   const videos = open.filter((element) => element.type === 'video')
+  const wheel = store.canEdit ? selectedWheel(store) : undefined
   const allTogether =
     videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
-  const wheel = store.canEdit ? selectedWheel(store) : undefined
+  const poll = store.canEdit ? selectedPoll(store) : undefined
+  const matrix = store.canEdit ? selectedMatrix(store) : undefined
 
   return (
     <Island
@@ -362,6 +370,15 @@ export function SelectionBar() {
           onClick={() => setPlayedTogether(store, !allTogether)}
         />
       )}
+      {open.length === 1 &&
+        selected.length === 1 &&
+        open[0].type === 'link' && (
+          <IconButton
+            icon={mdiLinkEdit}
+            name={t.board.bar.editLink}
+            onClick={() => store.setLinkEditing(open[0].id)}
+          />
+        )}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}
@@ -417,9 +434,11 @@ export function SelectionBar() {
         </>
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
+      {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
       {wheel !== undefined && (
         <WheelSettings wheel={wheel.wheel} notes={wheel.notes} />
       )}
+      {matrix !== undefined && <MatrixSettings matrix={matrix} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

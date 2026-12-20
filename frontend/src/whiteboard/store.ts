@@ -66,6 +66,7 @@ import {
   type ShapeColor,
   type ShapeKind,
   type MoodVote,
+  type PollVote,
   isLocked,
   onlyTheLock,
 } from './model'
@@ -90,8 +91,9 @@ import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
-import { moodKey, withMoodOp, type MoodOp } from './mood'
 import { canSpin, type WheelOp } from './wheel'
+import { moodKey, withMoodOp, type MoodOp } from './mood'
+import { withPollOp, type PollOp } from './poll'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -104,10 +106,12 @@ export type Tool =
   | 'hand'
   | 'note'
   | 'pad'
+  | 'wheel'
   | 'dotpool'
   | 'mood'
-  | 'wheel'
+  | 'poll'
   | 'table'
+  | 'matrix'
   | 'shape'
   | 'text'
   | 'pen'
@@ -244,12 +248,14 @@ export interface ChangeListener {
   parked?(element: string, on: boolean): void
   /** The person took everybody out of a lot. */
   unparkedAll?(element: string): void
+  /** The person spun a wheel of fortune, or brought its entries back. */
+  changedWheel?(element: string, op: WheelOp): void
   /** The person changed one entry of a to-do list. */
   changedTodo?(element: string, op: TodoOp): void
   /** The person set or took back their slider on a mood meter, or took all back. */
   changedMood?(element: string, op: MoodOp): void
-  /** The person spun a wheel of fortune, or brought its entries back. */
-  changedWheel?(element: string, op: WheelOp): void
+  /** The person voted on a poll, took their vote back, or took all votes back. */
+  changedPoll?(element: string, op: PollOp): void
   /**
    * The person changed an element. `created` says that it was not there
    * before this change, so that it can be stored before it is moved.
@@ -386,7 +392,7 @@ export class BoardStore {
   /** The element whose text is being typed. */
   editing: string | null = null
   /** While the name of a column or a row of a table is typed: which one. The table is `editing`. */
-  editingPart: { kind: 'column' | 'row'; id: string } | null = null
+  editingPart: { kind: 'column' | 'row' | 'matrix'; id: string } | null = null
   /** Where typing starts in the to-do list that is opened: an entry's id, or `title`. Null for the last entry. */
   todoFocus: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
@@ -467,6 +473,8 @@ export class BoardStore {
   private timerEndSignalled: string | null = null
   /** The timer whose settings are open in the bar at the selection, or null. */
   timerSettingsFor: string | null = null
+  /** The link card whose address is being changed in a dialog, or null. */
+  linkEditingFor: string | null = null
   /** How the timer elements run, by element, as the server sent it last. A timer that was reset has none. */
   elementTimers: ReadonlyMap<string, ElementTimer> = new Map()
   /** Where the videos played for everybody are, by element, as the server sent it last. */
@@ -1487,6 +1495,19 @@ export class BoardStore {
     this.notify()
   }
 
+  /** Opens the dialog that changes a link card's address, or closes it with null. */
+  setLinkEditing(id: string | null) {
+    const card = id !== null ? this.get(id) : undefined
+    if (
+      id !== null &&
+      (!this.canEdit || card?.type !== 'link' || isLocked(card))
+    ) {
+      return
+    }
+    this.linkEditingFor = id
+    this.notify()
+  }
+
   /** How a timer element runs now, or null when it was reset or is no timer. */
   elementTimerOf(element: string): ElementTimer | null {
     return this.elementTimers.get(element) ?? null
@@ -1832,9 +1853,15 @@ export class BoardStore {
    * change a step of its own, so no step is opened here. `focus` is the entry
    * where typing starts, or `title`.
    */
-  startEditingPart(id: string, part: { kind: 'column' | 'row'; id: string }) {
-    const table = this.elements.get(id)
-    if (table?.type !== 'table') {
+  startEditingPart(
+    id: string,
+    part: { kind: 'column' | 'row' | 'matrix'; id: string },
+  ) {
+    const element = this.elements.get(id)
+    if (
+      (part.kind === 'matrix' ? 'matrix' : 'table') !== element?.type ||
+      (element.type === 'matrix' && element.data.locked === true)
+    ) {
       return
     }
     this.startEditing(id)
@@ -1900,6 +1927,41 @@ export class BoardStore {
     if (send) {
       this.listener?.changedMood?.(id, op)
     }
+  }
+
+  /** The person's own vote on a poll, if they voted. */
+  ownPollVote(id: string): PollVote | undefined {
+    const poll = this.elements.get(id)
+    const key = this.moodKey(id)
+    return poll?.type === 'poll' && key !== null
+      ? poll.data.votes.find((vote) => vote.key === key)
+      : undefined
+  }
+
+  /**
+   * Changes the votes of a poll: shows it at once and has it sent. Editors
+   * may; a closed poll takes no votes, a locked one takes votes but is not
+   * cleared. It is no step of the history: one's vote is not undone with the
+   * board.
+   */
+  changePollVotes(id: string, op: PollOp) {
+    const poll = this.elements.get(id)
+    const key = this.moodKey(id)
+    if (
+      !this.canEdit ||
+      poll?.type !== 'poll' ||
+      key === null ||
+      (op.op === 'clear' ? isLocked(poll) : poll.data.closed === true)
+    ) {
+      return
+    }
+    const votes = withPollOp(poll.data, op, key, this.me?.name)
+    if (votes !== poll.data.votes) {
+      this.elements.set(id, { ...poll, data: { ...poll.data, votes } })
+      this.ordered = null
+      this.notify()
+    }
+    this.listener?.changedPoll?.(id, op)
   }
 
   /**
@@ -2642,7 +2704,7 @@ export class BoardStore {
     this.notify()
   }
 
-  /** Whether people voted on this board in some way: with dots, reactions or the sliders of a mood meter. */
+  /** Whether people voted on this board in some way: with dots, reactions, the sliders of a mood meter or a poll. */
   get hasVotes(): boolean {
     for (const emoji of this.reactions.values()) {
       for (const people of emoji.values()) {
@@ -2654,7 +2716,8 @@ export class BoardStore {
     return this.everything().some(
       (element) =>
         element.type === 'dot' ||
-        (element.type === 'mood' && element.data.votes.length > 0),
+        (element.type === 'mood' && element.data.votes.length > 0) ||
+        (element.type === 'poll' && element.data.votes.length > 0),
     )
   }
 

@@ -321,6 +321,29 @@ export interface VideoData extends Lockable {
   together: boolean
 }
 
+/**
+ * A card for a web page (#390): its address and what the page says about itself, read
+ * once by the server. The preview picture is an image of the board; the site icon a
+ * small PNG kept inline. Browsers never load the linked site to show the card.
+ */
+export interface LinkData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** An http or https address, as the person gave it. */
+  url: string
+  /** The page's title; empty where it gave none, and the card shows the domain. */
+  title: string
+  description: string
+  /** The site's name, or its host. */
+  site: string
+  /** The preview picture, an image of the board, or null. */
+  image: string | null
+  /** The site's icon as a PNG data address, or null. */
+  favicon: string | null
+}
+
 /** Whether a timer counts down from its set time or up from nothing. */
 export type TimerMode = 'countdown' | 'stopwatch'
 export const TIMER_MODE_NAMES: Record<TimerMode, string> = translated(
@@ -485,6 +508,45 @@ export interface MoodData extends Lockable {
   votes: MoodVote[]
 }
 
+/** One answer of a poll. */
+export interface PollOption {
+  /** Up to 36 letters, digits, `-` or `_`, unique in the poll. */
+  id: string
+  /** One line of up to 100 characters. */
+  text: string
+}
+
+/** One person's vote on a poll: whose (a key only the person can tell), the answers chosen, and their name on a named poll. */
+export interface PollVote {
+  /** 32 hex digits, derived by the server from the person and the poll, as for mood meters. */
+  key: string
+  /** The ids of the chosen answers: one, or several where the poll allows it. */
+  choices: string[]
+  name?: string
+}
+
+/**
+ * A poll (#386): a question with two to ten answers, on which everybody has
+ * one vote. `multi` allows several answers per person, `named` shows who
+ * voted, `hidden` hides the result until it is shown, `closed` takes no
+ * votes. The votes change one at a time, through the `poll` message, never
+ * with the poll as a whole. See `poll.ts`.
+ */
+export interface PollData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line of up to 200 characters. */
+  question: string
+  options: PollOption[]
+  multi?: boolean
+  named?: boolean
+  hidden?: boolean
+  closed?: boolean
+  votes: PollVote[]
+}
+
 /** One entry of a wheel of fortune: a name or a topic. */
 export interface WheelEntry {
   id: string
@@ -538,6 +600,35 @@ export interface RoomData extends Lockable {
    * see the pointer or the selection of whoever works in it. See `anonymousAreas.ts`.
    */
   anonymous?: boolean
+}
+
+/** A quadrant of a 2×2 matrix: its title and, from a template, its own colour. */
+export interface MatrixQuadrant {
+  /** One line of up to 80 characters; may be blank. */
+  title: string
+  /** Wins over the matrix's colour; missing when the quadrant takes the matrix's. */
+  color?: ShapeColor
+}
+
+/**
+ * A 2×2 matrix (#387): two named axes and four quadrants. It lies below every
+ * element apart from rooms; what lies in it, by its middle, moves with it and
+ * keeps its free place. The quadrants are, in order, top left, top right,
+ * bottom left and bottom right. See `matrix.ts`.
+ */
+export interface MatrixData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  color: ShapeColor
+  /** The name of the axis along the bottom, growing to the right. */
+  xAxis: string
+  /** The name of the axis up the left side, growing upwards. */
+  yAxis: string
+  quadrants: MatrixQuadrant[]
+  /** The counts of notes in the quadrants are hidden. */
+  hideCounts?: true
 }
 
 /** A column or a row of a table. Its id stays with it when it is renamed or others are removed. */
@@ -731,6 +822,7 @@ export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type TimerElement = Common & { type: 'timer'; data: TimerData }
 export type VideoElement = Common & { type: 'video'; data: VideoData }
+export type LinkElement = Common & { type: 'link'; data: LinkData }
 export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
@@ -739,9 +831,11 @@ export type PadElement = Common & { type: 'pad'; data: PadData }
 export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
+export type PollElement = Common & { type: 'poll'; data: PollData }
 export type WheelElement = Common & { type: 'wheel'; data: WheelData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
+export type MatrixElement = Common & { type: 'matrix'; data: MatrixData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -753,6 +847,7 @@ export type BoardElement =
   | ImageElement
   | TimerElement
   | VideoElement
+  | LinkElement
   | TopicElement
   | ParkingElement
   | TodoElement
@@ -761,9 +856,11 @@ export type BoardElement =
   | DotPoolElement
   | DotElement
   | MoodElement
+  | PollElement
   | WheelElement
   | TableElement
   | RoomElement
+  | MatrixElement
 export type ElementType = BoardElement['type']
 
 /** Whether the element is locked against changes. */
@@ -853,9 +950,14 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), images, videos, timers and to-do lists. */
+/** Elements that lines attach and dock to: boxes (with text, and icons), images, videos, link cards, timers and to-do lists. */
 export type AttachableElement =
-  BoxElement | ImageElement | VideoElement | TimerElement | TodoElement
+  | BoxElement
+  | ImageElement
+  | VideoElement
+  | LinkElement
+  | TimerElement
+  | TodoElement
 
 export function isAttachable(
   element: BoardElement,
@@ -864,6 +966,7 @@ export function isAttachable(
     isBox(element) ||
     element.type === 'image' ||
     element.type === 'video' ||
+    element.type === 'link' ||
     element.type === 'timer' ||
     element.type === 'todo'
   )
@@ -925,16 +1028,20 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
+/** The layer an element lies in: rooms lowest, then matrices, then the rest. */
+function layerOf(element: BoardElement): number {
+  return element.type === 'room' ? 0 : element.type === 'matrix' ? 1 : 2
+}
+
 /**
  * The elements from the lowest to the highest. Rooms lie below everything
- * else, whatever their order. Equal orders fall back on the id, the same for everybody.
+ * else, whatever their order, and matrices below everything but rooms. Equal
+ * orders fall back on the id, the same for everybody.
  */
 export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   return [...elements].sort((a, b) =>
-    (a.type === 'room') !== (b.type === 'room')
-      ? a.type === 'room'
-        ? -1
-        : 1
+    layerOf(a) !== layerOf(b)
+      ? layerOf(a) - layerOf(b)
       : a.z !== b.z
         ? a.z - b.z
         : a.id < b.id
@@ -957,13 +1064,16 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'topic' ||
         type === 'table' ||
         type === 'room' ||
+        type === 'matrix' ||
         type === 'dot'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' ||
           type === 'emoji' ||
           type === 'video' ||
+          type === 'link' ||
           type === 'dotpool' ||
           type === 'mood' ||
+          type === 'poll' ||
           type === 'wheel'
         ? []
         : Object.keys(INK_COLORS)
@@ -1003,6 +1113,14 @@ export const IMAGE_MAX_SIZE = 640
 
 /** The box of a new video: 16 to 9. */
 export const VIDEO_SIZE = { w: 480, h: 270 }
+/**
+ * A new link card with a preview picture, one with a title but no picture, one with
+ * nothing read from the page; and the smallest the server takes.
+ */
+export const LINK_SIZE = { w: 320, h: 288 }
+export const LINK_PLAIN_SIZE = { w: 320, h: 120 }
+export const LINK_BARE_SIZE = { w: 320, h: 72 }
+export const LINK_MIN_SIZE = { w: 120, h: 48 }
 /** The height of the frame at the top of a video, with its title, in board units. It selects and moves the video. */
 export const VIDEO_FRAME = 28
 /** No video is made smaller than this, so that its frame and play button stay usable. */
@@ -1033,6 +1151,17 @@ export function videoFileUrl(video: string): string {
 export function withColor(element: BoardElement, color: string): BoardElement {
   if (!colorsFor(element.type).includes(color)) {
     return element
+  }
+  if (element.type === 'matrix') {
+    // One colour for the whole matrix: the quadrants' own colours from a template go.
+    return {
+      ...element,
+      data: {
+        ...element.data,
+        color: color as ShapeColor,
+        quadrants: element.data.quadrants.map(({ title }) => ({ title })),
+      },
+    }
   }
   return { ...element, data: { ...element.data, color } } as BoardElement
 }

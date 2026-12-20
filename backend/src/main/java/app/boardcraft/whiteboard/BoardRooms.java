@@ -89,7 +89,7 @@ public class BoardRooms {
     /** What a guest may send; everything else is refused. Editing is checked as for members. */
     private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
             "selection", "timer", "video", "todo", "highlight", "ping", "chat", "unchat", "chat_more",
-            "chat_unread", "react", "mood", "wheel");
+            "chat_unread", "react", "mood", "poll", "wheel");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -521,6 +521,7 @@ public class BoardRooms {
                 case "todo" -> todo(room, connection, seq, message);
                 case "mood" -> mood(room, connection, seq, message);
                 case "wheel" -> wheel(room, connection, seq, message);
+                case "poll" -> poll(room, connection, seq, message);
                 case "inbox" -> inbox(room, connection, seq, message);
                 case "breakout" -> breakout(room, connection, seq, message);
                 case "ping" -> send(connection, message("pong").put("now", this.clock.millis()));
@@ -596,8 +597,9 @@ public class BoardRooms {
             throw new Refused("videos_off");
         }
         incoming = keepTodoEntries(room, incoming);
-        incoming = keepMoodVotes(room, incoming);
         incoming = keepWheelSpins(room, incoming);
+        incoming = keepMoodVotes(room, incoming);
+        incoming = keepPollVotes(room, incoming);
         requireUnlocked(room, incoming);
         List<UUID> unsettled = unsettledTimers(room, incoming);
         List<UUID> stoppedVideos = unsettledVideos(room, incoming);
@@ -776,6 +778,74 @@ public class BoardRooms {
             kept.add(element);
         }
         return kept;
+    }
+
+    /**
+     * A poll on the board that is stored again as a whole keeps the votes it
+     * has, as far as they fit its answers: votes change only one at a time,
+     * through {@code poll}. A new poll, such as a copy, starts without votes;
+     * one brought back keeps those sent.
+     */
+    private List<Incoming> keepPollVotes(Room room, List<Incoming> incoming) {
+        List<Incoming> kept = new ArrayList<>(incoming.size());
+        for (Incoming element : incoming) {
+            if (element.type().equals("poll") && !element.restore()) {
+                ObjectNode data = element.data().deepCopy();
+                Element stored = room.live.contains(element.id()) ? this.elements.find(room.boardId, element.id())
+                        : null;
+                if (stored != null && stored.type().equals("poll")) {
+                    data.set("votes", PollVotes.fitting(data, stored.data().path("votes")));
+                }
+                else if (!room.live.contains(element.id())) {
+                    data.putArray("votes");
+                }
+                element = new Incoming(element.id(), element.type(), element.z(), data, false, element.copyOf());
+            }
+            kept.add(element);
+        }
+        return kept;
+    }
+
+    /**
+     * Votes on a poll, takes one's vote back, or takes all votes back (#386).
+     * Editors may, guests who may edit too. The key of the sender's vote is
+     * computed here, as for mood meters. A closed poll takes no votes; a locked
+     * one takes votes but is not cleared. On an anonymous poll the history
+     * names nobody.
+     */
+    private void poll(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID elementId;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_poll");
+        }
+        String key = MoodVotes.key(voterOf(connection), elementId);
+        synchronized (room) {
+            Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId) : null;
+            if (stored == null || !stored.type().equals("poll")) {
+                if (stored != null) {
+                    throw new Refused("invalid_poll");
+                }
+                changed(room, connection, seq, List.of());
+                return;
+            }
+            if (LockCheck.locked(stored) && "clear".equals(message.path("op").path("op").asString(null))) {
+                throw new Refused("locked");
+            }
+            ObjectNode data = PollVotes.apply(stored.data(), message.get("op"), key, connection.name);
+            if (data == null) {
+                send(connection, elementsMessage(connection.id, seq, List.of(stored)));
+                return;
+            }
+            boolean anonymous = ElementCheck.anonymousPoll(stored.type(), stored.data());
+            List<Element> changed = this.elements.put(room.boardId, anonymous ? null : connection.accountId,
+                    anonymous ? null : connection.guestName(),
+                    List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+            changed(room, connection, seq, changed);
+        }
     }
 
     /**

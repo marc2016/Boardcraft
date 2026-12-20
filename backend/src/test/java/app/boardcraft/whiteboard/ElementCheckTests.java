@@ -521,6 +521,42 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAMatrixsAxesQuadrantsAndColours() {
+        Incoming matrix = check("matrix", "{'x':1,'y':2,'w':980,'h':736,'color':'blue','xAxis':'Effort','yAxis':'Value',"
+                + "'quadrants':[{'title':'Quick wins','color':'green'},{'title':'','extra':1},{'title':'C'},"
+                + "{'title':'D','color':null}],'hideCounts':true,'extra':1}");
+
+        assertThat(matrix.data().toString()).isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":980.0,\"h\":736.0,\"color\":\"blue\","
+                + "\"xAxis\":\"Effort\",\"yAxis\":\"Value\",\"quadrants\":[{\"title\":\"Quick wins\",\"color\":\"green\"},"
+                + "{\"title\":\"\"},{\"title\":\"C\"},{\"title\":\"D\"}],\"hideCounts\":true}");
+        assertThat(check("matrix", "{'x':1,'y':2,'w':980,'h':736,'color':'blue','xAxis':'','yAxis':'',"
+                + "'quadrants':[{'title':''},{'title':''},{'title':''},{'title':''}],'hideCounts':false}").data()
+            .has("hideCounts")).isFalse();
+    }
+
+    @Test
+    void refusesAMatrixThatIsTooSmallOrHasBadNamesQuadrantsOrColours() {
+        String quadrants = "'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'},{'title':'D'}]";
+        String axes = "'xAxis':'X','yAxis':'Y'";
+        refused("matrix", "{'x':0,'y':0,'w':399,'h':600,'color':'blue'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':299,'color':'blue'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'bluish'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue','xAxis':'" + "x".repeat(81) + "','yAxis':'Y',"
+                + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue','xAxis':'X','yAxis':'Two\\nlines',"
+                + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'},{'title':'" + "x".repeat(81) + "'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A','color':'beige'},{'title':'B'},{'title':'C'},{'title':'D'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':['A',{'title':'B'},{'title':'C'},{'title':'D'}]}");
+    }
+
+    @Test
     void keepsAnInboxsBoxLabelAndColour() {
         Incoming inbox = check("inbox", "{'x':1,'y':2,'w':752,'h':568,'label':'Ideas','color':'blue','token':'x'}");
 
@@ -592,6 +628,44 @@ class ElementCheckTests {
                 + "'hash':'8272103f6e','start':0,'title':'','image':null,'together':false}");
         assertThat(vimeo.data().get("hash").stringValue()).isEqualTo("8272103f6e");
         assertThat(ElementCheck.imageOf(vimeo)).isNull();
+    }
+
+    @Test
+    void linkCardsKeepTheirCheckedParts() {
+        String image = UUID.randomUUID().toString();
+        Incoming link = check("link", "{'x':0,'y':0,'w':320,'h':264,'url':'https://example.com/a?b=1#c',"
+                + "'title':'A page','description':'About it','site':'Example','image':'" + image + "',"
+                + "'favicon':'data:image/png;base64,iVBORw0KGgo=','extra':1}");
+        assertThat(link.data().toString()).isEqualTo("{\"x\":0.0,\"y\":0.0,\"w\":320.0,\"h\":264.0,"
+                + "\"url\":\"https://example.com/a?b=1#c\",\"title\":\"A page\",\"description\":\"About it\","
+                + "\"site\":\"Example\",\"image\":\"" + image + "\",\"favicon\":\"data:image/png;base64,iVBORw0KGgo=\"}");
+        assertThat(ElementCheck.imageOf(link)).hasToString(image);
+        Incoming plain = check("link", "{'x':0,'y':0,'w':320,'h':104,'url':'http://example.com',"
+                + "'title':'','description':'','site':'example.com','image':null,'favicon':null}");
+        assertThat(ElementCheck.imageOf(plain)).isNull();
+    }
+
+    @Test
+    void refusesLinkCardsWithAddressesThatAreNoWebPages() {
+        String rest = "'x':0,'y':0,'w':320,'h':104,'title':'','description':'','site':'','image':null,"
+                + "'favicon':null";
+        refused("link", "{" + rest + ",'url':'javascript:alert(1)'}");
+        refused("link", "{" + rest + ",'url':'data:text/html,hi'}");
+        refused("link", "{" + rest + ",'url':'ftp://example.com/'}");
+        refused("link", "{" + rest + ",'url':'https://user:secret@example.com/'}");
+        refused("link", "{" + rest + ",'url':' https://example.com/'}");
+        refused("link", "{" + rest + ",'url':'https://example.com/" + "x".repeat(2000) + "'}");
+        String url = "'url':'https://example.com/'";
+        refused("link", "{'x':0,'y':0,'w':100,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':null,'favicon':null}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'" + "x".repeat(201) + "',"
+                + "'description':'','site':'','image':null,'favicon':null}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':'nope','favicon':null}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':null,'favicon':'https://example.com/favicon.png'}");
+        refused("link", "{'x':0,'y':0,'w':320,'h':104," + url + ",'title':'','description':'','site':'',"
+                + "'image':null,'favicon':'data:image/svg+xml;base64,PHN2Zz4='}");
     }
 
     @Test
@@ -711,6 +785,44 @@ class ElementCheckTests {
         refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':[{'key':'" + key + "','value':1},{'key':'" + key
                 + "','value':2}]}");
         refused("mood", "{'x':0,'y':0,'w':360,'h':120,'votes':{}}");
+    }
+
+    @Test
+    void keepsAPollWithItsAnswersAndVotes() {
+        String key = "0123456789abcdef0123456789abcdef";
+        String options = "'options':[{'id':'yes','text':'Yes'},{'id':'no','text':'No','extra':1}]";
+        ObjectNode data = check("poll", "{'x':10,'y':20,'w':320,'h':200,'question':'Go?'," + options
+                + ",'named':true,'hidden':true,'closed':false,'multi':true,'votes':[{'key':'" + key
+                + "','choices':['no','gone','no','yes'],'name':'Ada'},{'key':'" + "1".repeat(32)
+                + "','choices':['gone']}]}")
+            .data();
+        assertThat(data.get("question").stringValue()).isEqualTo("Go?");
+        assertThat(data.get("options").get(1).has("extra")).isFalse();
+        assertThat(data.get("named").booleanValue()).isTrue();
+        assertThat(data.get("hidden").booleanValue()).isTrue();
+        assertThat(data.has("closed")).isFalse();
+        // Choices of answers that are gone are dropped, each choice is kept once, and a vote without any is dropped.
+        assertThat(data.get("votes").size()).isEqualTo(1);
+        assertThat(data.get("votes").get(0).get("choices").toString()).isEqualTo("[\"no\",\"yes\"]");
+        assertThat(data.get("votes").get(0).get("name").stringValue()).isEqualTo("Ada");
+        // A poll for one answer keeps the first choice.
+        ObjectNode single = check("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?'," + options
+                + ",'votes':[{'key':'" + key + "','choices':['no','yes']}]}")
+            .data();
+        assertThat(single.get("votes").get(0).get("choices").toString()).isEqualTo("[\"no\"]");
+        assertThat(check("poll", "{'x':0,'y':0,'w':320,'h':200,'question':''," + options + "}").data()
+            .get("votes").isEmpty()).isTrue();
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'yes','text':'Yes'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'a','text':'A'},"
+                + "{'id':'a','text':'B'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'a b','text':'A'},"
+                + "{'id':'b','text':'B'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'" + "q".repeat(201) + "'," + options + "}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'a','text':'"
+                + "a".repeat(101) + "'},{'id':'b','text':'B'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200," + options + "}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?'," + options + ",'votes':[{'key':'nothex',"
+                + "'choices':['yes']}]}");
     }
 
     @Test

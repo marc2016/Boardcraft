@@ -190,6 +190,8 @@ export const en = {
       not_a_video: 'Only videos of YouTube and Vimeo can be shown.',
       video_unavailable: 'This video is not available to the public.',
       videos_off: 'Videos are switched off on this instance.',
+      not_a_link:
+        'Only web addresses starting with http:// or https:// can be added.',
       video_too_large: 'The video is larger than this instance allows.',
       unsupported_video: 'Only MP4 and WebM videos can be put on a board.',
       video_uploads_off: 'This instance takes no video files.',
@@ -1206,12 +1208,15 @@ export const en = {
       dotpool: 'Dot pool',
       mood: 'Mood meter',
       wheel: 'Wheel of fortune',
+      poll: 'Poll',
       table: 'Table',
+      matrix: '2×2 matrix',
       mindmap: 'Mind map',
       room: 'Room',
       anonymous: 'Anonymous area',
       image: 'Image',
       video: 'Video',
+      link: 'Link',
     },
     table: {
       column: (n: number) => `Column ${n}`,
@@ -1235,6 +1240,42 @@ export const en = {
       theRow: 'the row',
       added: (name: string) => `Added ${name}`,
       removed: (name: string) => `Removed ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Effort / value',
+          x: 'Effort',
+          y: 'Value',
+          quadrants: ['Quick wins', 'Big bets', 'Fill-ins', 'Time sinks'],
+        },
+        urgent: {
+          name: 'Urgent / important',
+          x: 'Urgency',
+          y: 'Importance',
+          quadrants: ['Schedule', 'Do now', 'Drop', 'Delegate'],
+        },
+        risk: {
+          name: 'Probability / impact',
+          x: 'Probability',
+          y: 'Impact',
+          quadrants: ['Watch', 'Act now', 'Accept', 'Reduce'],
+        },
+        blank: {
+          name: 'Blank',
+          x: 'Axis 1',
+          y: 'Axis 2',
+        },
+      } as Record<
+        'effort' | 'urgent' | 'risk' | 'blank',
+        { name: string; x: string; y: string; quadrants?: string[] }
+      >,
+      where: ['top left', 'top right', 'bottom left', 'bottom right'],
+      untitled: 'untitled',
+      quadrant: (where: string, title: string, count: number): string =>
+        `${where}: ${title}, ${plural('en', count, { one: '1 note', other: '# notes' })}`,
+      name: (x: string, y: string, quadrants: string): string =>
+        `2×2 matrix, ${x} across, ${y} up; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1319,6 +1360,8 @@ export const en = {
       todoToggled: (text: string, done: boolean) =>
         `${text || 'Entry'} ${done ? 'done' : 'not done'}`,
       chooseFirst: 'Choose an emoji or an icon in the picker first',
+      linkPlaced: 'Link card placed',
+      linkChanged: 'Link changed',
       videoPlaced: 'Video placed',
       listFull: (count: number) => `A list holds at most ${count} entries`,
       chosen: (name: string) =>
@@ -1351,6 +1394,7 @@ export const en = {
       icon: (color: string, icon: string) => `${color} icon “${icon}”`,
       emoji: (emoji: string) => `Emoji ${emoji}`,
       image: 'Image',
+      link: (site: string) => `Link to ${site}`,
       video: (provider: string) => `${provider} video`,
       timer: (color: string, mode: string) => `${color} ${mode.toLowerCase()}`,
       centre: 'Mind map centre',
@@ -1361,6 +1405,14 @@ export const en = {
       pad: (color: string) => `${color} note pad`,
       mood: (count: number, average: number | null, named: boolean): string =>
         `Mood meter, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 answer', other: '# answers' })}${average === null ? '' : `, average ${average} of 100`}`,
+      poll: (
+        question: string,
+        count: number,
+        leading: string | null,
+        named: boolean,
+        closed: boolean,
+      ): string =>
+        `Poll “${question}”, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 vote', other: '# votes' })}${leading === null ? '' : `, leading: ${leading}`}${closed ? ', closed' : ''}`,
       dotPool: (colors: string, named: boolean): string =>
         `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
       wheel: (count: number, pick?: string): string =>
@@ -1403,6 +1455,36 @@ export const en = {
         total === 0
           ? ''
           : `${done} of ${total}` + (hidden > 0 ? ` · ${hidden} hidden` : ''),
+    },
+    poll: {
+      newQuestion: 'Question?',
+      yes: 'Yes',
+      no: 'No',
+      votes: (count: number): string =>
+        plural('en', count, { one: '1 vote', other: '# votes' }),
+      result: (count: number, percent: string): string =>
+        `${plural('en', count, { one: '1 vote', other: '# votes' })}, ${percent}`,
+      closed: 'Closed',
+      votedBy: (names: string) => `Voted by ${names}`,
+      yourChoice: 'Your choice',
+      settings: 'Poll settings',
+      question: 'Question',
+      answers: 'Answers',
+      answer: (n: number) => `Answer ${n}`,
+      addAnswer: 'Add an answer',
+      removeAnswer: (n: number) => `Remove answer ${n}`,
+      multi: 'Several answers per person',
+      names: 'Show who voted',
+      namesOn: 'Each answer shows who chose it.',
+      namesOff: 'Nobody sees who voted for what.',
+      hide: 'Hide the result',
+      hideOn: 'Only the number of votes shows until you show the result.',
+      hideOff: 'Everybody sees the result as the votes come in.',
+      close: 'Close the poll',
+      open: 'Open the poll again',
+      restart: 'Start again',
+      yourVote: 'Your vote',
+      closedHint: 'The poll is closed: nobody can vote.',
     },
     menu: {
       board: 'Board',
@@ -1448,6 +1530,7 @@ export const en = {
       iconColour: 'Colour of the icon',
       comments: (count: number) =>
         count === 0 ? 'Comments' : `Comments (${count})`,
+      editLink: 'Edit link',
       playTogether: 'Play for everybody',
       dotPool: 'Dot pool settings',
       dotColours: 'Colours of the dots',
@@ -1483,6 +1566,12 @@ export const en = {
       wheelTap: 'Press the middle to spin',
       wheelEmpty: 'Add entries to spin',
       wheelAllPicked: 'Everything was picked',
+      matrixSettings: 'Matrix settings',
+      matrixTemplate: 'Template',
+      matrixTemplateHint:
+        'Sets the axes, titles and colours. Notes stay where they are.',
+      matrixCounts: 'Show counts',
+      matrixCountsHint: 'Each quadrant shows how many notes lie in it.',
       textSize: 'Text size',
       showDone: 'Show done',
       hideDone: 'Hide done',
@@ -1557,6 +1646,8 @@ export const en = {
       label: 'Label',
       columnName: 'Column name',
       rowName: 'Row name',
+      quadrantTitle: 'Title of the quadrant',
+      axisName: 'Name of the axis',
       list: (title: string) =>
         title === '' ? 'To-do list' : `To-do list ${title}`,
       editing: (list: string) => `Editing ${list.toLowerCase()}`,
@@ -1678,6 +1769,18 @@ export const en = {
         'This browser cannot play the file. Only MP4 and WebM videos are accepted.',
       cannotPlayHere: 'This video cannot be played here.',
       dropHint: 'Drop a video file to upload it',
+    },
+    link: {
+      open: (name: string) => `Open ${name} in a new tab`,
+      openShort: 'Open link',
+      onlyWeb:
+        'Only web addresses starting with http:// or https:// can be added.',
+      dialogDescription:
+        'Paste the address of a web page. Boardcraft reads its title, description and preview picture once; your browser does not load the page.',
+      address: 'Address',
+      add: 'Add link',
+      editTitle: 'Edit link',
+      reading: 'Reading the page …',
     },
     pdf: {
       title: 'Export as PDF',

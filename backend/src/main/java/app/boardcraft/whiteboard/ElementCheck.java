@@ -1,15 +1,18 @@
 package app.boardcraft.whiteboard;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
+import app.boardcraft.links.LinkPages;
 import app.boardcraft.videos.VideoLinks;
 
 /**
@@ -50,6 +53,14 @@ public final class ElementCheck {
     static final int MAX_TABLE_ROWS = 50;
 
     static final int MAX_TABLE_NAME = 80;
+
+    /** The longest name of an axis or title of a quadrant of a 2×2 matrix. */
+    static final int MAX_MATRIX_NAME = 80;
+
+    /** The smallest 2×2 matrix: room for its axes and a note in each quadrant. */
+    static final double MIN_MATRIX_WIDTH = 400;
+
+    static final double MIN_MATRIX_HEIGHT = 300;
 
     /** The longest label of a note inbox. */
     static final int MAX_INBOX_LABEL = 80;
@@ -111,6 +122,16 @@ public final class ElementCheck {
     private static final Set<String> DASHES = Set.of("solid", "dashed", "dotted");
 
     private static final Set<String> TIMER_MODES = Set.of("countdown", "stopwatch");
+
+    /** The smallest link card, so that its open button and a line of text fit. */
+    static final double MIN_LINK_WIDTH = 120;
+
+    static final double MIN_LINK_HEIGHT = 48;
+
+    /** The longest site icon of a link card, as a data address of a small PNG. */
+    static final int MAX_LINK_FAVICON = 8_192;
+
+    private static final Pattern LINK_FAVICON = Pattern.compile("data:image/png;base64,[A-Za-z0-9+/]+={0,2}");
 
     /** The longest title of a video. */
     static final int MAX_VIDEO_TITLE = 200;
@@ -180,9 +201,12 @@ public final class ElementCheck {
             case "dotpool" -> dotPool(data);
             case "dot" -> dot(data);
             case "mood" -> mood(data);
+            case "poll" -> poll(data);
             case "wheel" -> wheel(data);
             case "table" -> table(data);
             case "room" -> room(data);
+            case "matrix" -> matrix(data);
+            case "link" -> link(data);
             default -> throw invalid();
         };
         JsonNode locked = data.get("locked");
@@ -431,6 +455,133 @@ public final class ElementCheck {
         return node.intValue();
     }
 
+    /** The longest question of a poll. */
+    static final int MAX_POLL_QUESTION = 200;
+
+    /** The longest answer of a poll. */
+    static final int MAX_POLL_OPTION = 100;
+
+    /** The fewest and the most answers of a poll. */
+    static final int MIN_POLL_OPTIONS = 2;
+
+    static final int MAX_POLL_OPTIONS = 10;
+
+    /** The id of an answer of a poll. */
+    private static final java.util.regex.Pattern POLL_OPTION_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,36}");
+
+    /**
+     * A poll (#386): a box, a question, two to ten answers with unique ids,
+     * the flags {@code multi}, {@code named}, {@code hidden} and {@code closed}
+     * (kept only when true), and up to {@link #MAX_MOOD_VOTES} votes, each a
+     * key (see {@link MoodVotes}), the ids of the chosen answers and an
+     * optional name. Choices of answers that are not there are dropped, and a
+     * vote left without choices; a poll for one answer keeps the first.
+     */
+    private static ObjectNode poll(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("question", oneLine(string(data.get("question"), MAX_POLL_QUESTION)));
+        JsonNode options = data.get("options");
+        if (options == null || !options.isArray() || options.size() < MIN_POLL_OPTIONS
+                || options.size() > MAX_POLL_OPTIONS) {
+            throw invalid();
+        }
+        ArrayNode cleanOptions = clean.putArray("options");
+        Set<String> ids = new HashSet<>();
+        for (JsonNode option : options) {
+            if (!option.isObject()) {
+                throw invalid();
+            }
+            String id = string(option.get("id"), 36);
+            if (!POLL_OPTION_ID.matcher(id).matches() || !ids.add(id)) {
+                throw invalid();
+            }
+            cleanOptions.addObject().put("id", id).put("text", oneLine(string(option.get("text"), MAX_POLL_OPTION)));
+        }
+        boolean multi = flag(clean, data, "multi");
+        flag(clean, data, "named");
+        flag(clean, data, "hidden");
+        flag(clean, data, "closed");
+        JsonNode votes = data.get("votes");
+        ArrayNode list = clean.putArray("votes");
+        if (votes == null) {
+            return clean;
+        }
+        if (!votes.isArray() || votes.size() > MAX_MOOD_VOTES) {
+            throw invalid();
+        }
+        Set<String> seen = new HashSet<>();
+        for (JsonNode vote : votes) {
+            if (!vote.isObject()) {
+                throw invalid();
+            }
+            String key = string(vote.get("key"), 32);
+            if (!MOOD_KEY.matcher(key).matches() || !seen.add(key)) {
+                throw invalid();
+            }
+            List<String> choices = pollChoices(vote.get("choices"), ids, multi, true);
+            if (choices.isEmpty()) {
+                continue;
+            }
+            ObjectNode entry = list.addObject().put("key", key);
+            ArrayNode chosen = entry.putArray("choices");
+            choices.forEach(chosen::add);
+            JsonNode name = vote.get("name");
+            if (name != null) {
+                String value = oneLine(string(name, MAX_DOT_NAME));
+                if (!value.isBlank()) {
+                    entry.put("name", value);
+                }
+            }
+        }
+        return clean;
+    }
+
+    /** Copies a flag that is true. */
+    private static boolean flag(ObjectNode clean, JsonNode data, String name) {
+        JsonNode value = data.get(name);
+        if (value != null && value.isBoolean() && value.booleanValue()) {
+            clean.put(name, true);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The chosen answers of a vote, each once, in the order given. With
+     * {@code lenient}, choices of answers that are not there are dropped and a
+     * poll for one answer keeps the first; without, both are refused.
+     */
+    static List<String> pollChoices(JsonNode node, Set<String> ids, boolean multi, boolean lenient) {
+        if (node == null || !node.isArray() || node.size() > MAX_POLL_OPTIONS) {
+            throw invalid();
+        }
+        List<String> choices = new ArrayList<>();
+        for (JsonNode choice : node) {
+            String id = string(choice, 36);
+            if (!ids.contains(id)) {
+                if (lenient) {
+                    continue;
+                }
+                throw invalid();
+            }
+            if (!choices.contains(id)) {
+                choices.add(id);
+            }
+        }
+        if (!multi && choices.size() > 1) {
+            if (!lenient) {
+                throw invalid();
+            }
+            return List.of(choices.get(0));
+        }
+        return choices;
+    }
+
+    /** Whether a checked element is a poll that does not show who voted. */
+    static boolean anonymousPoll(String type, JsonNode data) {
+        return type.equals("poll") && data != null && !(data.has("named") && data.get("named").asBoolean(false));
+    }
+
     /** Whether a checked element is a mood meter whose sliders carry no names. */
     static boolean anonymousMood(String type, JsonNode data) {
         return type.equals("mood") && data != null && !(data.has("named") && data.get("named").asBoolean(false));
@@ -670,6 +821,46 @@ public final class ElementCheck {
     }
 
     /**
+     * A link card (#390): its box, the address (http or https only, so that a
+     * card never carries a script), what the page says about itself, its
+     * preview picture as an image of the board (or null) and its site icon as
+     * a small PNG data address (or null). Nothing of it is fetched by browsers.
+     */
+    private static ObjectNode link(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_LINK_WIDTH || clean.get("h").doubleValue() < MIN_LINK_HEIGHT) {
+            throw invalid();
+        }
+        String url = string(data.get("url"), LinkPages.MAX_URL);
+        if (LinkPages.checkUrl(url).filter((uri) -> uri.toString().equals(url)).isEmpty()) {
+            throw invalid();
+        }
+        clean.put("url", url);
+        clean.put("title", string(data.get("title"), LinkPages.MAX_TITLE));
+        clean.put("description", string(data.get("description"), LinkPages.MAX_DESCRIPTION));
+        clean.put("site", string(data.get("site"), LinkPages.MAX_SITE));
+        JsonNode image = data.get("image");
+        if (image == null || image.isNull()) {
+            clean.putNull("image");
+        }
+        else {
+            clean.put("image", id(image).toString());
+        }
+        JsonNode favicon = data.get("favicon");
+        if (favicon == null || favicon.isNull()) {
+            clean.putNull("favicon");
+        }
+        else {
+            String value = string(favicon, MAX_LINK_FAVICON);
+            if (!LINK_FAVICON.matcher(value).matches()) {
+                throw invalid();
+            }
+            clean.put("favicon", value);
+        }
+        return clean;
+    }
+
+    /**
      * A timer: its box, label, colour, mode and the time a countdown is set to,
      * in whole seconds. A stopwatch keeps that time too, for when it becomes a
      * countdown again. Whether it runs is not part of the element.
@@ -724,6 +915,41 @@ public final class ElementCheck {
         JsonNode anonymous = data.get("anonymous");
         if (anonymous != null && anonymous.isBoolean() && anonymous.booleanValue()) {
             clean.put("anonymous", true);
+        }
+        return clean;
+    }
+
+    /**
+     * A 2×2 matrix (#387): a box in a shape colour with two axis names and four
+     * quadrants, each a title and, from a template, an own shape colour. What
+     * lies in it is found by position; it holds no ids of other elements.
+     */
+    private static ObjectNode matrix(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_MATRIX_WIDTH || clean.get("h").doubleValue() < MIN_MATRIX_HEIGHT) {
+            throw invalid();
+        }
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        clean.put("xAxis", oneLine(string(data.get("xAxis"), MAX_MATRIX_NAME)));
+        clean.put("yAxis", oneLine(string(data.get("yAxis"), MAX_MATRIX_NAME)));
+        JsonNode quadrants = data.get("quadrants");
+        if (quadrants == null || !quadrants.isArray() || quadrants.size() != 4) {
+            throw invalid();
+        }
+        ArrayNode cleanQuadrants = clean.putArray("quadrants");
+        for (JsonNode quadrant : quadrants) {
+            if (quadrant == null || !quadrant.isObject()) {
+                throw invalid();
+            }
+            ObjectNode cleanQuadrant = cleanQuadrants.addObject();
+            cleanQuadrant.put("title", oneLine(string(quadrant.get("title"), MAX_MATRIX_NAME)));
+            if (quadrant.hasNonNull("color")) {
+                cleanQuadrant.put("color", oneOf(quadrant.get("color"), SHAPE_COLOURS));
+            }
+        }
+        JsonNode hideCounts = data.get("hideCounts");
+        if (hideCounts != null && hideCounts.isBoolean() && hideCounts.booleanValue()) {
+            clean.put("hideCounts", true);
         }
         return clean;
     }
@@ -814,7 +1040,7 @@ public final class ElementCheck {
     }
 
     /** The types of elements whose data may name an image of the board under {@code image}. */
-    static final Set<String> SHOWS_IMAGE = Set.of("image", "video");
+    static final Set<String> SHOWS_IMAGE = Set.of("image", "video", "link");
 
     /**
      * A topic of a mind map: its box, its text, the side and order among its

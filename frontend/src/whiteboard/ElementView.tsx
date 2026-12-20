@@ -2,6 +2,7 @@ import {
   mdiAccountOutline,
   mdiEmoticonHappyOutline,
   mdiEmoticonSadOutline,
+  mdiEyeOffOutline,
   mdiHelpBoxOutline,
   mdiIncognito,
   mdiImageOutline,
@@ -59,7 +60,9 @@ import {
   type DotElement,
   type DotPoolElement,
   type MoodElement,
+  type PollElement,
   paletteEdge,
+  type MatrixElement,
   type TableElement,
   type ShapeColor,
   type TextBoxElement,
@@ -85,6 +88,15 @@ import {
   roomNameBox,
 } from './roomLayout'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
+import {
+  AXIS_BAND,
+  MATRIX_AXIS_SIZE,
+  MATRIX_TITLE_SIZE,
+  QUADRANT_PADDING,
+  quadrantArea,
+  quadrantBoxes,
+  TITLE_LINE,
+} from './matrixLayout'
 import { contrast, overWhite, rgbOf } from './contrast'
 import { pilesOf, poolStripHeight } from './dots'
 import {
@@ -95,8 +107,11 @@ import {
   moodX,
 } from './mood'
 import { currentMessages } from '@/i18n'
-import { initials } from '@/lib/format'
+import { useT } from '@/i18n/LanguageContext'
+import { formatPercent, initials } from '@/lib/format'
+import { pollLayout, pollResult, POLL_SHOWN_VOTERS } from './poll'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
+import { WheelBody } from './WheelView'
 import {
   COLUMN_WIDTH,
   columnCounts,
@@ -109,10 +124,17 @@ import {
   tableLayout,
   type TableLayout,
 } from './tableLayout'
-import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
+import {
+  FONT_FAMILY,
+  LINE_HEIGHT,
+  PLAIN_FACE,
+  textWidth,
+  wrapText,
+  type Face,
+} from './text'
 import { useFace } from './fonts'
 import { TimerBody } from './TimerView'
-import { WheelBody } from './WheelView'
+import { LinkBody } from './LinkCard'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
 
 /** The colour of done entries and of the progress: dark enough to read on every note colour. */
@@ -728,11 +750,12 @@ export const ElementView = memo(function ElementView({
   topicColor = 'ink',
   stack,
   table,
+  counts,
   moodKey = null,
   canVote = false,
 }: {
   element: BoardElement
-  /** For a mood meter: the key of the person's own slider, to ring it. */
+  /** For a mood meter or a poll: the key of the person's own slider or vote, to mark it. */
   moodKey?: string | null
   /** For a mood meter: whether the person may answer, so that their slider shows before they do. */
   canVote?: boolean
@@ -760,6 +783,8 @@ export const ElementView = memo(function ElementView({
   topicColor?: ShapeColor
   /** For a table: where its columns, rows and cells lie, with its notes. */
   table?: TableLayout
+  /** For a matrix: how many sticky notes lie in each quadrant. */
+  counts?: readonly number[]
 }) {
   const elementId = leaving ? undefined : element.id
   switch (element.type) {
@@ -867,6 +892,16 @@ export const ElementView = memo(function ElementView({
           <DotPoolBody element={element} />
         </g>
       )
+    case 'matrix':
+      return (
+        <g data-element={elementId} data-type="matrix">
+          <MatrixBody
+            element={element}
+            counts={counts ?? NO_COUNTS}
+            hideText={hideText}
+          />
+        </g>
+      )
     case 'mood':
       return (
         <g
@@ -875,6 +910,18 @@ export const ElementView = memo(function ElementView({
           data-named={element.data.named === true ? '' : undefined}
         >
           <MoodBody element={element} mine={moodKey} canVote={canVote} />
+        </g>
+      )
+    case 'poll':
+      return (
+        <g
+          data-element={elementId}
+          data-type="poll"
+          data-named={element.data.named === true ? '' : undefined}
+          data-hidden={element.data.hidden === true ? '' : undefined}
+          data-closed={element.data.closed === true ? '' : undefined}
+        >
+          <PollBody element={element} mine={moodKey} canVote={canVote} />
         </g>
       )
     case 'wheel':
@@ -939,6 +986,20 @@ export const ElementView = memo(function ElementView({
           data-provider={element.data.provider}
         >
           <VideoBody element={element} href={href} />
+        </g>
+      )
+    }
+    case 'link': {
+      const image = element.data.image
+      const href =
+        image === null
+          ? null
+          : images === undefined
+            ? imageUrl(image)
+            : (images.get(image) ?? null)
+      return (
+        <g data-element={elementId} data-type="link">
+          <LinkBody element={element} href={href} />
         </g>
       )
     }
@@ -1869,6 +1930,385 @@ function MoodBody({
   )
 }
 
+/** A row's fill for its share, and the edge of a chosen answer: the app's blue. */
+const POLL_FILL = 'rgb(47 91 234 / 0.16)'
+const POLL_MINE = '#2f5bea'
+const POLL_MUTED = 'rgb(17 24 39 / 0.6)'
+
+/** The text cut to fit a width, with an ellipsis where it was cut. */
+function fitLine(
+  text: string,
+  width: number,
+  size: number,
+  face?: Face,
+): string {
+  if (textWidth(text, size, face) <= width) {
+    return text
+  }
+  let fits = text.length
+  while (fits > 0 && textWidth(text.slice(0, fits) + '…', size, face) > width) {
+    fits--
+  }
+  return fits === 0 ? '' : text.slice(0, fits).trimEnd() + '…'
+}
+
+const BOLD_FACE: Face = { ...PLAIN_FACE, weight: 600 }
+
+/**
+ * A poll: a tray like a mood meter's, with a strip on top that says how many
+ * voted, then the question, and a row for each answer. A row fills from the
+ * left for its share and shows its count and percent, unless the result is
+ * hidden. The person's own choices carry a filled mark and a blue edge; on a
+ * named poll, the initials of the first voters follow the count.
+ */
+function PollBody({
+  element,
+  mine,
+  canVote,
+}: {
+  element: PollElement
+  mine: string | null
+  canVote: boolean
+}) {
+  const { x, y, w, h, question, options, hidden, closed, named, multi } =
+    element.data
+  const layout = pollLayout(element)
+  const { strip, fontSize, questionSize } = layout
+  const r = Math.min(12, w / 8, h / 8)
+  const grip = Math.min(strip / 2, 3)
+  const mark = Math.min(strip - 4, 16)
+  const result = pollResult(element)
+  const own = element.data.votes.find((vote) => vote.key === mine)
+  const chosen = new Set(own?.choices ?? [])
+  // From the context, so that the poll is drawn again when the language arrives.
+  const words = useT().board.poll
+  const stripSize = Math.max(4, Math.min(strip * 0.5, 14))
+  const status = [
+    words.votes(result.voters),
+    ...(closed === true ? [words.closed] : []),
+  ].join(' · ')
+  const lineHeight = questionSize * LINE_HEIGHT
+  const fitting = Math.max(1, Math.floor(layout.question.h / lineHeight - 0.2))
+  let lines = wrapText(question, layout.question.w, questionSize, BOLD_FACE)
+  if (lines.length > fitting) {
+    lines = [
+      ...lines.slice(0, fitting - 1),
+      fitLine(
+        lines.slice(fitting - 1).join(' ') + '…',
+        layout.question.w,
+        questionSize,
+        BOLD_FACE,
+      ),
+    ]
+  }
+  const questionTop =
+    layout.question.y +
+    (layout.question.h - lines.length * lineHeight) / 2 +
+    lineHeight / 2
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={r}
+        fill="rgb(17 24 39 / 0.12)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={r}
+        fill="#f8fafc"
+        stroke={POOL_EDGE}
+        strokeWidth={1}
+      />
+      <path
+        d={`M${x} ${y + strip} V${y + r} A${r} ${r} 0 0 1 ${x + r} ${y} H${x + w - r} A${r} ${r} 0 0 1 ${x + w} ${y + r} V${y + strip} Z`}
+        fill="rgb(17 24 39 / 0.06)"
+        data-poll-strip=""
+      />
+      <line
+        x1={x}
+        y1={y + strip}
+        x2={x + w}
+        y2={y + strip}
+        stroke={POOL_EDGE}
+        strokeWidth={1}
+      />
+      <g fill="rgb(17 24 39 / 0.28)">
+        {[-1, 0, 1].map((step) => (
+          <circle
+            key={step}
+            cx={x + w / 2 + step * grip * 3}
+            cy={y + strip / 2}
+            r={grip / 2}
+          />
+        ))}
+      </g>
+      <text
+        data-poll-status={result.voters}
+        x={x + Math.max(6, r)}
+        y={y + strip / 2}
+        dominantBaseline="central"
+        fontFamily={FONT_FAMILY}
+        fontSize={stripSize}
+        fill={POLL_MUTED}
+        style={{ userSelect: 'none' }}
+      >
+        {fitLine(status, w / 2 - Math.max(6, r) - grip * 5, stripSize)}
+      </text>
+      {mark > 4 &&
+        [
+          named === true ? mdiAccountOutline : mdiIncognito,
+          ...(hidden === true ? [mdiEyeOffOutline] : []),
+        ].map((icon, index) => (
+          <svg
+            key={icon}
+            data-poll-mark={
+              icon === mdiEyeOffOutline
+                ? 'hidden'
+                : named === true
+                  ? 'named'
+                  : 'anonymous'
+            }
+            x={x + w - (mark + 2) * (index + 1) - Math.max(4, r / 2)}
+            y={y + strip / 2 - mark / 2}
+            width={mark}
+            height={mark}
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path d={icon} fill="rgb(17 24 39 / 0.45)" />
+          </svg>
+        ))}
+      <text
+        data-poll-question=""
+        fontFamily={FONT_FAMILY}
+        fontSize={questionSize}
+        fontWeight={600}
+        fill={TEXT_COLOR}
+        style={{ userSelect: 'none' }}
+      >
+        {lines.map((line, index) => (
+          <tspan
+            key={index}
+            x={layout.question.x}
+            y={questionTop + index * lineHeight}
+            dominantBaseline="central"
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>
+      {layout.rows.map((row, index) => {
+        const option = options[index]
+        const entry = result.counts.get(row.id)!
+        const isMine = chosen.has(row.id)
+        const rowR = Math.min(row.h * 0.3, 10)
+        const box = row.h * 0.36
+        const middle = row.y + row.h / 2
+        const inset = row.h * 0.25
+        const count =
+          hidden === true
+            ? ''
+            : `${entry.count} · ${formatPercent(entry.percent)}`
+        const countWidth = count === '' ? 0 : textWidth(count, fontSize) + inset
+        const voters = hidden === true ? [] : entry.names
+        const faces = voters.slice(0, POLL_SHOWN_VOTERS)
+        const more = voters.length - faces.length
+        const face = row.h * 0.27
+        const step = face * 1.7
+        const moreText = more > 0 ? `+${more}` : ''
+        const moreWidth =
+          moreText === '' ? 0 : textWidth(moreText, face * 0.9) + face * 0.4
+        const facesWidth =
+          faces.length === 0
+            ? 0
+            : step * (faces.length - 1) + face * 2 + moreWidth + inset / 2
+        const facesLeft = row.x + row.w - inset - countWidth - facesWidth
+        const textLeft = row.x + inset + box + inset * 0.8
+        const textRoom = Math.max(
+          0,
+          row.x + row.w - inset - countWidth - facesWidth - textLeft,
+        )
+        const clip = `poll-row-${element.id}-${index}`
+        return (
+          <g
+            key={row.id}
+            data-poll-option={row.id}
+            data-count={hidden === true ? undefined : entry.count}
+            data-chosen={isMine ? '' : undefined}
+            style={
+              canVote && closed !== true ? { cursor: 'pointer' } : undefined
+            }
+          >
+            <title>
+              {[
+                option.text,
+                ...(hidden === true
+                  ? []
+                  : [words.result(entry.count, formatPercent(entry.percent))]),
+                ...(entry.names.length > 0 && hidden !== true
+                  ? [words.votedBy(entry.names.join(', '))]
+                  : []),
+                ...(isMine ? [words.yourChoice] : []),
+              ].join(' · ')}
+            </title>
+            <clipPath id={clip}>
+              <rect
+                x={row.x}
+                y={row.y}
+                width={row.w}
+                height={row.h}
+                rx={rowR}
+              />
+            </clipPath>
+            <rect
+              data-poll-row=""
+              x={row.x}
+              y={row.y}
+              width={row.w}
+              height={row.h}
+              rx={rowR}
+              fill="#ffffff"
+            />
+            {hidden !== true && entry.percent > 0 && (
+              <rect
+                data-poll-bar={entry.percent}
+                clipPath={`url(#${clip})`}
+                x={row.x}
+                y={row.y}
+                width={(row.w * entry.percent) / 100}
+                height={row.h}
+                fill={POLL_FILL}
+              />
+            )}
+            <rect
+              x={row.x}
+              y={row.y}
+              width={row.w}
+              height={row.h}
+              rx={rowR}
+              fill="none"
+              stroke={isMine ? POLL_MINE : POOL_EDGE}
+              strokeWidth={isMine ? Math.max(1.5, row.h / 20) : 1}
+            />
+            {multi === true ? (
+              <rect
+                x={row.x + inset}
+                y={middle - box / 2}
+                width={box}
+                height={box}
+                rx={box * 0.2}
+                fill={isMine ? POLL_MINE : '#ffffff'}
+                stroke={isMine ? POLL_MINE : 'rgb(17 24 39 / 0.4)'}
+                strokeWidth={1}
+              />
+            ) : (
+              <circle
+                cx={row.x + inset + box / 2}
+                cy={middle}
+                r={box / 2}
+                fill="#ffffff"
+                stroke={isMine ? POLL_MINE : 'rgb(17 24 39 / 0.4)'}
+                strokeWidth={isMine ? Math.max(1.5, box / 8) : 1}
+              />
+            )}
+            {isMine && multi !== true && (
+              <circle
+                cx={row.x + inset + box / 2}
+                cy={middle}
+                r={box / 4}
+                fill={POLL_MINE}
+              />
+            )}
+            {isMine && multi === true && (
+              <path
+                d={`M${row.x + inset + box * 0.22} ${middle} L${row.x + inset + box * 0.42} ${middle + box * 0.2} L${row.x + inset + box * 0.78} ${middle - box * 0.22}`}
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth={Math.max(1, box / 7)}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+            <text
+              x={textLeft}
+              y={middle}
+              dominantBaseline="central"
+              fontFamily={FONT_FAMILY}
+              fontSize={fontSize}
+              fill={TEXT_COLOR}
+              style={{ userSelect: 'none' }}
+            >
+              {fitLine(option.text, textRoom, fontSize)}
+            </text>
+            {faces.map((name, at) => (
+              <g key={at}>
+                <circle
+                  cx={facesLeft + face + step * at}
+                  cy={middle}
+                  r={face}
+                  fill="#e5e7eb"
+                  stroke="#ffffff"
+                  strokeWidth={1.5}
+                />
+                <text
+                  x={facesLeft + face + step * at}
+                  y={middle}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={face * 0.8}
+                  fontWeight={600}
+                  fill={TEXT_COLOR}
+                  style={{ userSelect: 'none' }}
+                >
+                  {initials(name)}
+                </text>
+              </g>
+            ))}
+            {moreText !== '' && (
+              <text
+                x={
+                  facesLeft + step * (faces.length - 1) + face * 2 + face * 0.3
+                }
+                y={middle}
+                dominantBaseline="central"
+                fontFamily={FONT_FAMILY}
+                fontSize={face * 0.9}
+                fill={POLL_MUTED}
+                style={{ userSelect: 'none' }}
+              >
+                {moreText}
+              </text>
+            )}
+            {count !== '' && (
+              <text
+                x={row.x + row.w - inset}
+                y={middle}
+                textAnchor="end"
+                dominantBaseline="central"
+                fontFamily={FONT_FAMILY}
+                fontSize={fontSize}
+                fontWeight={600}
+                fill={POLL_MUTED}
+                style={{ userSelect: 'none' }}
+              >
+                {count}
+              </text>
+            )}
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
 const TABLE_RADIUS = 12
 /** The app's blue, for the cells of a white table. */
 const TABLE_PRIMARY = '#2f5bea'
@@ -2028,6 +2468,189 @@ function TableName({
       >
         {name}
       </text>
+    </>
+  )
+}
+
+const NO_COUNTS: readonly number[] = [0, 0, 0, 0]
+const MATRIX_RADIUS = 12
+/** The app's blue, for a white quadrant. */
+const MATRIX_PRIMARY = '#2f5bea'
+/** The colour of the axes and their names. */
+const AXIS_COLOR = '#374151'
+const ARROW = 9
+
+/** The colour of a quadrant's edge and count: its colour, dark enough to stand out (3:1). */
+function quadrantAccent(color: ShapeColor): string {
+  return color === 'white' ? MATRIX_PRIMARY : ICON_COLORS[color]
+}
+
+/**
+ * A 2×2 matrix, in the look of a table: a card tinted in its colour with a soft
+ * shadow, an axis with an arrow along the bottom and one up the left side, each
+ * with its name, and four pale bays with a dashed edge, each tinted in its
+ * quadrant's colour, with its title and the number of notes in it. The notes
+ * are elements of their own, drawn above it.
+ */
+function MatrixBody({
+  element,
+  counts,
+  hideText,
+}: {
+  element: MatrixElement
+  counts: readonly number[]
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, quadrants, xAxis, yAxis } = element.data
+  const area = quadrantArea(element)
+  const boxes = quadrantBoxes(element)
+  const background = shapeBackground(color, 20)
+  const clip = `matrix-${element.id}`
+  const inset = 4
+  const showCounts = element.data.hideCounts !== true
+  const corner = { x: area.x, y: area.y + area.h }
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={MATRIX_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={MATRIX_RADIUS}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
+      />
+      {boxes.map((box, index) => {
+        const tint = quadrants[index]?.color ?? color
+        const accent = quadrantAccent(tint)
+        const fill = shapeBackground(tint, 20)
+        const title = quadrants[index]?.title ?? ''
+        const count = counts[index] ?? 0
+        const chipW = countChipWidth(count)
+        const titleW =
+          box.w - 2 * QUADRANT_PADDING - (showCounts ? chipW + 8 : 0)
+        return (
+          <g key={index} data-slot="matrix-quadrant" data-quadrant={index}>
+            <rect
+              x={box.x + inset}
+              y={box.y + inset}
+              width={Math.max(box.w - 2 * inset, 0)}
+              height={Math.max(box.h - 2 * inset, 0)}
+              rx={8}
+              fill={`rgb(${fill.map(Math.round).join(' ')})`}
+              stroke={accent}
+              strokeOpacity={0.5}
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+            />
+            {!hideText && title.trim() !== '' && (
+              <>
+                <clipPath id={`${clip}-q${index}`}>
+                  <rect
+                    x={box.x + QUADRANT_PADDING}
+                    y={box.y}
+                    width={Math.max(titleW, 0)}
+                    height={TITLE_LINE + 4}
+                  />
+                </clipPath>
+                <text
+                  data-slot="matrix-title"
+                  clipPath={`url(#${clip}-q${index})`}
+                  x={box.x + QUADRANT_PADDING}
+                  y={box.y + 4 + (TITLE_LINE - 4) / 2}
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={MATRIX_TITLE_SIZE}
+                  fontWeight={600}
+                  fill={TEXT_COLOR}
+                  style={{ whiteSpace: 'pre' }}
+                >
+                  {title}
+                </text>
+              </>
+            )}
+            {showCounts && (
+              <g data-slot="matrix-count">
+                <rect
+                  x={box.x + box.w - QUADRANT_PADDING - chipW}
+                  y={box.y + 4 + (TITLE_LINE - 4) / 2 - 11}
+                  width={chipW}
+                  height={22}
+                  rx={11}
+                  fill="#ffffff"
+                  fillOpacity={0.85}
+                />
+                <text
+                  x={box.x + box.w - QUADRANT_PADDING - chipW / 2}
+                  y={box.y + 4 + (TITLE_LINE - 4) / 2}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={13}
+                  fontWeight={600}
+                  fill={accent}
+                >
+                  {count}
+                </text>
+              </g>
+            )}
+          </g>
+        )
+      })}
+      <g
+        data-slot="matrix-axes"
+        stroke={AXIS_COLOR}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        <path
+          d={`M ${corner.x} ${corner.y} H ${area.x + area.w - 6} M ${area.x + area.w - 6 - ARROW} ${corner.y - ARROW * 0.6} L ${area.x + area.w - 6} ${corner.y} L ${area.x + area.w - 6 - ARROW} ${corner.y + ARROW * 0.6}`}
+        />
+        <path
+          d={`M ${corner.x} ${corner.y} V ${area.y + 6} M ${corner.x - ARROW * 0.6} ${area.y + 6 + ARROW} L ${corner.x} ${area.y + 6} L ${corner.x + ARROW * 0.6} ${area.y + 6 + ARROW}`}
+        />
+      </g>
+      {!hideText && (
+        <>
+          <text
+            data-slot="matrix-x-axis"
+            x={area.x + area.w / 2}
+            y={y + h - AXIS_BAND / 2 + 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontFamily={FONT_FAMILY}
+            fontSize={MATRIX_AXIS_SIZE}
+            fontWeight={600}
+            fill={AXIS_COLOR}
+            style={{ whiteSpace: 'pre' }}
+          >
+            {xAxis}
+          </text>
+          <text
+            data-slot="matrix-y-axis"
+            transform={`translate(${x + AXIS_BAND / 2 - 2} ${area.y + area.h / 2}) rotate(-90)`}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontFamily={FONT_FAMILY}
+            fontSize={MATRIX_AXIS_SIZE}
+            fontWeight={600}
+            fill={AXIS_COLOR}
+            style={{ whiteSpace: 'pre' }}
+          >
+            {yAxis}
+          </text>
+        </>
+      )}
     </>
   )
 }

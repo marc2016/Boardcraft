@@ -3,13 +3,16 @@
  * elements are read and what each of them is called.
  */
 
+import { matrixName, quadrantCounts } from './matrix'
 import { currentMessages } from '@/i18n'
 import { formatList } from '@/lib/format'
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
-import { moodAverage } from './mood'
 import { winnerOf } from './wheel'
+import { hostOf } from './linkAddress'
+import { moodAverage } from './mood'
+import { pollResult } from './poll'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
@@ -73,8 +76,9 @@ export function describeElement(
   scene: Scene,
   inked: ReadonlySet<string> = new Set(),
   forest?: Forest,
+  all: readonly BoardElement[] = [],
 ): string {
-  const described = describeUnlocked(element, scene, inked, forest)
+  const described = describeUnlocked(element, scene, inked, forest, all)
   return isLocked(element)
     ? currentMessages().board.reading.locked(described)
     : described
@@ -84,10 +88,15 @@ function describeUnlocked(
   element: BoardElement,
   scene: Scene,
   inked: ReadonlySet<string>,
-  forest?: Forest,
+  forest: Forest | undefined,
+  all: readonly BoardElement[],
 ): string {
   if (element.type === 'line') {
     return describeLine(element, scene)
+  }
+  if (element.type === 'matrix') {
+    // A matrix says how many notes lie in each quadrant.
+    return matrixName(element, quadrantCounts(element, all, scene))
   }
   if (element.type === 'topic' && forest !== undefined) {
     return describeTopic(element.id, forest)
@@ -149,6 +158,12 @@ function name(element: BoardElement, longest: number): string {
         element.data.title,
         longest,
       )
+    case 'link':
+      return withText(
+        words.link(element.data.site || hostOf(element.data.url)),
+        element.data.title,
+        longest,
+      )
     case 'timer':
       return withText(
         words.timer(
@@ -176,6 +191,11 @@ function name(element: BoardElement, longest: number): string {
         element.data.label,
         longest,
       )
+    case 'wheel':
+      return words.wheel(
+        element.data.entries.length,
+        winnerOf(element.data)?.text,
+      )
     case 'pad':
       return words.pad(COLOR_NAMES[element.data.color])
     case 'dotpool':
@@ -191,13 +211,20 @@ function name(element: BoardElement, longest: number): string {
         moodAverage(element),
         element.data.named === true,
       )
-    case 'wheel':
-      return words.wheel(
-        element.data.entries.length,
-        winnerOf(element.data)?.text,
+    case 'poll': {
+      const result = pollResult(element)
+      return words.poll(
+        element.data.question,
+        result.voters,
+        element.data.hidden === true ? null : (result.leading?.text ?? null),
+        element.data.named === true,
+        element.data.closed === true,
       )
+    }
     case 'table':
       return tableName(element)
+    case 'matrix':
+      return matrixName(element, [0, 0, 0, 0])
     case 'room':
       return (
         element.data.anonymous === true ? words.anonymousArea : words.room

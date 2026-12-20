@@ -37,6 +37,15 @@ import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
 import { isAnonymousMood, moodValueAt, onMoodStrip, placeMeter } from './mood'
 import { onWheelHub, placeWheel } from './wheel'
+import { isAnonymousPoll, placePoll, pollOptionAt, tapOp } from './poll'
+import {
+  keptInPlace,
+  placeMatrix,
+  quadrantCounts,
+  quadrantDrop,
+} from './matrix'
+import { matrixPartAt } from './matrixLayout'
+import { isContainer } from './roomContents'
 import {
   columnColorAt,
   HIDE_POINTER_AFTER,
@@ -139,6 +148,7 @@ import {
   type PadElement,
   type DotPoolElement,
   type ShapeColor,
+  type MatrixElement,
   type TableElement,
   type AttachableElement,
   type BoxElement,
@@ -167,6 +177,7 @@ import { TimerControls } from './TimerControls'
 import { LockBadges } from './LockBadges'
 import { CommentBadges } from './CommentBadges'
 import { VideoPlayers } from './VideoPlayers'
+import { LinkButtons } from './LinkButtons'
 import { LiveTimers } from './timerReading'
 import { RemoteCursors } from './RemoteCursors'
 import {
@@ -269,6 +280,8 @@ type Gesture =
       originals: BoardElement[]
       started: boolean
       targets: SnapTarget[]
+      /** A single matrix resized: it and what lay in it when the resize began, which keeps its place among the quadrants. */
+      matrix?: { before: MatrixElement; carried: BoardElement[] }
     }
   | {
       kind: 'rotate'
@@ -309,6 +322,8 @@ type Gesture =
     }
   /** Pressed on the scale of a mood meter: the person's own slider follows until it is let go. */
   | { kind: 'mood'; id: string; value: number }
+  /** Pressed on an answer of a poll: letting go on it votes for it, or takes the vote back. */
+  | { kind: 'poll'; id: string; option: string }
   /** Tools that act where the pointer is let go without having been dragged. */
   | { kind: 'click'; startScreen: Point }
   | { kind: 'none' }
@@ -1626,6 +1641,25 @@ export function Canvas() {
     if (
       !adding &&
       store.canEdit &&
+      hit.type === 'poll' &&
+      hit.data.closed !== true &&
+      rotationOf(hit) === 0 &&
+      store.moodKey(hit.id) !== null
+    ) {
+      // An answer of an open poll, locked or not: letting go on it votes. The poll is not
+      // selected, which would tell who votes.
+      const option = pollOptionAt(hit, point)
+      if (option !== null) {
+        if (isAnonymousPoll(hit)) {
+          sync?.hidePointer(Number.POSITIVE_INFINITY)
+          pullHidesPointer.current = true
+        }
+        return { kind: 'poll', id: hit.id, option }
+      }
+    }
+    if (
+      !adding &&
+      store.canEdit &&
       hit.type === 'wheel' &&
       rotationOf(hit) === 0 &&
       onWheelHub(hit, point)
@@ -1818,7 +1852,9 @@ export function Canvas() {
         case 'dotpool':
         case 'mood':
         case 'wheel':
+        case 'poll':
         case 'table':
+        case 'matrix':
         case 'text':
         case 'icon':
         case 'mindmap':
@@ -1996,7 +2032,7 @@ export function Canvas() {
           }
           // What lies in a moved room goes with it; found once, so that a room dragged over others takes nothing on the way.
           current.carried = current.originals.flatMap((element) =>
-            element.type === 'room'
+            isContainer(element)
               ? carriedByRoom(element, store.everything(), store.scene)
               : [],
           )
@@ -2051,8 +2087,8 @@ export function Canvas() {
         }
         for (const original of current.originals) {
           const next = moved(original, round(dx), round(dy))
-          // A room's contents move on their own below, from where they were.
-          if (next.type === 'room') {
+          // A room's or a matrix's contents move on their own below, from where they were.
+          if (isContainer(next)) {
             store.set(next)
           } else {
             setCarrying(store, next)
@@ -2062,12 +2098,12 @@ export function Canvas() {
           moveCarried(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
+        const now = current.originals.flatMap(
+          (element) => store.get(element.id) ?? [],
+        )
         setCellDrop(
-          dropTarget(
-            store,
-            current.originals.flatMap((element) => store.get(element.id) ?? []),
-            point,
-          )?.cell.box ?? null,
+          dropTarget(store, now, point)?.cell.box ??
+            quadrantDrop(store, now, point),
         )
         break
       }
@@ -2078,6 +2114,13 @@ export function Canvas() {
             current.turned !== null
               ? []
               : targetsApartFrom(current.originals.map((element) => element.id))
+          const only = current.originals[0]
+          if (current.originals.length === 1 && only.type === 'matrix') {
+            current.matrix = {
+              before: only,
+              carried: carriedByRoom(only, store.everything(), store.scene),
+            }
+          }
           store.begin()
         }
         if (current.turned !== null) {
@@ -2141,6 +2184,24 @@ export function Canvas() {
             store.set(next)
           } else {
             setCarrying(store, next)
+          }
+        }
+        // What lies in a resized matrix keeps its place among the quadrants.
+        const resizedMatrix =
+          current.matrix !== undefined
+            ? store.get(current.matrix.before.id)
+            : undefined
+        if (current.matrix !== undefined && resizedMatrix?.type === 'matrix') {
+          for (const original of current.matrix.carried) {
+            moveCarried(
+              store,
+              keptInPlace(
+                original,
+                current.matrix.before,
+                resizedMatrix,
+                store.scene,
+              ),
+            )
           }
         }
         break
@@ -2310,6 +2371,7 @@ export function Canvas() {
         }
         break
       }
+      case 'poll':
       case 'click':
       case 'none':
         break
@@ -2509,10 +2571,14 @@ export function Canvas() {
             placePool(store, point, snap)
           } else if (store.tool === 'mood') {
             placeMeter(store, point, snap)
+          } else if (store.tool === 'poll') {
+            placePoll(store, point, snap)
           } else if (store.tool === 'wheel') {
             placeWheel(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
+          } else if (store.tool === 'matrix') {
+            placeMatrix(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
           } else if (store.tool === 'mindmap') {
@@ -2552,6 +2618,20 @@ export function Canvas() {
         // Let go: the slider is placed for everybody.
         store.changeMood(current.id, { op: 'set', value: current.value })
         break
+      case 'poll': {
+        // Let go on the answer pressed: the vote changes for everybody.
+        const poll = store.get(current.id)
+        if (
+          poll?.type === 'poll' &&
+          pollOptionAt(poll, point) === current.option
+        ) {
+          store.changePollVotes(
+            current.id,
+            tapOp(poll, store.ownPollVote(current.id), current.option),
+          )
+        }
+        break
+      }
       case 'none':
         break
     }
@@ -2571,7 +2651,9 @@ export function Canvas() {
       (isEditable(hit) ||
         hit.type === 'timer' ||
         hit.type === 'todo' ||
-        hit.type === 'table') &&
+        hit.type === 'table' ||
+        hit.type === 'matrix' ||
+        (hit.type === 'link' && store.canEdit)) &&
       before !== null &&
       before.id === hit.id &&
       now - before.time <= DOUBLE_TAP_TIME &&
@@ -2581,10 +2663,14 @@ export function Canvas() {
       store.select([hit.id])
       if (hit.type === 'table') {
         editTableName(hit, point)
+      } else if (hit.type === 'matrix') {
+        editMatrixName(hit, point)
       } else if (hit.type === 'todo') {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
       } else if (hit.type === 'timer') {
         store.setTimerSettings(hit.id)
+      } else if (hit.type === 'link') {
+        store.setLinkEditing(hit.id)
       } else {
         store.startEditing(hit.id)
       }
@@ -2644,6 +2730,14 @@ export function Canvas() {
     }
   }
 
+  function editMatrixName(matrix: MatrixElement, point: Point) {
+    const part = matrixPartAt(matrix, point)
+    store.select([matrix.id])
+    if (part !== undefined) {
+      store.startEditingPart(matrix.id, { kind: 'matrix', id: part })
+    }
+  }
+
   function onDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
     // Two taps are a double tap already; the double click a browser makes of them comes too late.
     if (
@@ -2657,6 +2751,8 @@ export function Canvas() {
     const hit = elementUnder(point)
     if (hit?.type === 'table') {
       editTableName(hit, point)
+    } else if (hit?.type === 'matrix') {
+      editMatrixName(hit, point)
     } else if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
@@ -2666,6 +2762,9 @@ export function Canvas() {
     } else if (hit?.type === 'todo') {
       store.select([hit.id])
       store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+    } else if (hit?.type === 'link') {
+      store.select([hit.id])
+      store.setLinkEditing(hit.id)
     }
   }
 
@@ -2858,20 +2957,30 @@ export function Canvas() {
                       key={element.id}
                       element={element}
                       hideText={
-                        store.editing === element.id && element.type !== 'table'
+                        store.editing === element.id &&
+                        element.type !== 'table' &&
+                        element.type !== 'matrix'
                       }
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
                       stack={stacks.get(element.id)}
                       moodKey={
-                        element.type === 'mood'
+                        element.type === 'mood' || element.type === 'poll'
                           ? store.moodKey(element.id)
                           : undefined
                       }
-                      canVote={element.type === 'mood' && store.canEdit}
+                      canVote={
+                        (element.type === 'mood' || element.type === 'poll') &&
+                        store.canEdit
+                      }
                       table={
                         element.type === 'table'
                           ? tableLayout(element, notesOf(element, everything))
+                          : undefined
+                      }
+                      counts={
+                        element.type === 'matrix'
+                          ? quadrantCounts(element, everything, store.scene)
                           : undefined
                       }
                       ink={
@@ -3193,6 +3302,7 @@ export function Canvas() {
       <ReactionChips />
       <TimerControls />
       <VideoPlayers />
+      <LinkButtons />
       <LockBadges hovered={hovered} />
       <CommentBadges />
       <ParkingLots />
