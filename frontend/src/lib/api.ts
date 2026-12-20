@@ -1054,6 +1054,25 @@ export function resolveBoardVideo(boardId: string, url: string) {
   })
 }
 
+/** What a link card shows, as the server read it from the page (#390). */
+export interface ResolvedLink {
+  url: string
+  title: string
+  description: string
+  site: string
+  /** The preview picture, kept as an image of the board, or null. */
+  image: string | null
+  /** The site's icon as a small PNG data address, or null. */
+  favicon: string | null
+}
+
+/** Asks the server to read a web page for a link card of the board. */
+export function resolveBoardLink(boardId: string, url: string) {
+  return request<ResolvedLink>('POST', `/api/boards/${boardId}/links`, {
+    body: { url },
+  })
+}
+
 /** A video file as the server took it. */
 export interface UploadedVideo {
   id: string

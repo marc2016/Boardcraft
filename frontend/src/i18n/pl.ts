@@ -193,6 +193,8 @@ export const messages: Messages = {
       not_a_video: 'Można pokazywać tylko filmy z YouTube i Vimeo.',
       video_unavailable: 'Ten film nie jest publiczny.',
       videos_off: 'Filmy są wyłączone na tej instancji.',
+      not_a_link:
+        'Można dodawać tylko adresy internetowe zaczynające się od http:// lub https://.',
       video_too_large: 'Film jest większy, niż pozwala ta instancja.',
       unsupported_video: 'Na tablicę można dodać tylko filmy MP4 i WebM.',
       video_uploads_off: 'Ta instancja nie przyjmuje plików wideo.',
@@ -1260,6 +1262,7 @@ export const messages: Messages = {
       anonymous: 'Obszar anonimowy',
       image: 'Obraz',
       video: 'Wideo',
+      link: 'Link',
     },
     table: {
       column: (n) => `Kolumna ${n}`,
@@ -1388,6 +1391,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Pozycja'}: ${done ? 'zrobione' : 'niezrobione'}`,
       chooseFirst: 'Najpierw wybierz emoji albo ikonę',
+      linkPlaced: 'Karta linku umieszczona',
+      linkChanged: 'Link zmieniony',
       videoPlaced: 'Umieszczono wideo',
       listFull: (count) => `Lista może mieć najwyżej ${count} pozycji`,
       chosen: (name) => `Wybrano: ${name}. Kliknij tablicę, aby to umieścić.`,
@@ -1419,6 +1424,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Ikona „${icon}” (${color.toLowerCase()})`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Obraz',
+      link: (site) => `Link do ${site}`,
       video: (provider) => `Wideo z ${provider}`,
       timer: (color, mode) => `${mode} (${color.toLowerCase()})`,
       centre: 'Środek mapy myśli',
@@ -1517,6 +1523,7 @@ export const messages: Messages = {
       iconColour: 'Kolor ikony',
       comments: (count) =>
         count === 0 ? 'Komentarze' : `Komentarze (${count})`,
+      editLink: 'Edytuj link',
       playTogether: 'Odtwórz dla wszystkich',
       dotPool: 'Ustawienia puli kropek',
       dotColours: 'Kolory kropek',
@@ -1726,6 +1733,18 @@ export const messages: Messages = {
         'Ta przeglądarka nie może odtworzyć pliku. Przyjmowane są tylko filmy MP4 i WebM.',
       cannotPlayHere: 'Tego filmu nie można tu odtworzyć.',
       dropHint: 'Upuść plik wideo, aby go przesłać',
+    },
+    link: {
+      open: (name) => `Otwórz ${name} w nowej karcie`,
+      openShort: 'Otwórz link',
+      onlyWeb:
+        'Można dodawać tylko adresy internetowe zaczynające się od http:// lub https://.',
+      dialogDescription:
+        'Wklej adres strony internetowej. Boardcraft raz odczytuje jej tytuł, opis i obraz podglądu; twoja przeglądarka nie wczytuje strony.',
+      address: 'Adres',
+      add: 'Dodaj link',
+      editTitle: 'Edytuj link',
+      reading: 'Odczytywanie strony …',
     },
     pdf: {
       title: 'Eksportuj jako PDF',

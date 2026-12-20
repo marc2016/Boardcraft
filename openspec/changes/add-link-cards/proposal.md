@@ -15,8 +15,8 @@ easier to scan, and one tap takes you there.
 - Pasting a single web address onto the board makes a link card (a video link still makes
   a video). A toolbar entry "Link" asks for the address.
 - The server reads the page once, with a time limit, a size limit and protection against
-  requests into the internal network (SSRF), and keeps the preview picture and the site
-  icon as images of the board, so that browsers never load foreign pages or pictures.
+  requests into the internal network (SSRF), and keeps the preview picture as an image of
+  the board and the site icon as a small PNG in the card, so that browsers never load foreign pages or pictures.
 - A button on the card opens the link in a new tab, for everybody who can see the board.
   Editors change the address from the selection bar or with a double click; the preview
   is fetched again.
@@ -40,8 +40,9 @@ have for images of the board.
 
 ## Impact
 
-- Backend: new `links` package (`LinkPreviews`, `SafeFetcher`, `LinkPages`), endpoint
-  `POST /api/boards/{id}/links`, element check for `link`, image cleanup and copies count
-  the card's `image` and `favicon`, board files.
+- Backend: new `links` package (`LinkPreviews`, `SafeFetcher`, `LinkPages`,
+  `PublicAddresses`, `Favicons`), Apache HttpClient 5 as a dependency, endpoint
+  `POST /api/boards/{id}/links`, element check for `link`, image cleanup, copies and
+  board files count the card's `image`; MCP tools move and resize cards.
 - Frontend: model type, drawing, open button overlay, dialog, paste, toolbar item, selection bar, pictures, texts in all eight languages.
 - No database migration: elements keep their data as JSON.

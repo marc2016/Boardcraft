@@ -16,7 +16,7 @@ The web app SHALL let editors add a link card from the toolbar entry "Link", whi
 - **THEN** the dialog says that only web addresses can be added and no card appears
 
 ### Requirement: The server fetches the preview
-The server SHALL read the linked page once when a card is added or its address changed, and SHALL take the title, description, site name, preview picture and site icon from its Open Graph and Twitter card data, falling back to the page title and the host name. Pictures SHALL be kept as images of the board, so that browsers never load the linked site.
+The server SHALL read the linked page once when a card is added or its address changed, and SHALL take the title, description, site name, preview picture and site icon from its Open Graph and Twitter card data, falling back to the page title and the host name. The preview picture SHALL be kept as an image of the board and the icon as a small PNG in the card, so that browsers never load the linked site to show it.
 
 #### Scenario: Page with Open Graph data
 - **WHEN** a card is added for a page with `og:title`, `og:description`, `og:site_name` and `og:image`
@@ -55,14 +55,14 @@ Editors SHALL be able to change a card's address from the selection bar or with 
 - **THEN** the card shows the new page's preview, and undo brings back the old card
 
 ### Requirement: Link cards are checked by the server
-The server SHALL accept a link element only with an http or https address of at most 2,000 characters without user information, texts within their limits, and pictures that are images of the same board or null.
+The server SHALL accept a link element only with an http or https address of at most 2,000 characters without user information, texts within their limits, a preview picture that is an image of the same board or null, and an icon that is a PNG data address of at most 8 KB or null.
 
 #### Scenario: Script address refused
 - **WHEN** a client sends a link element with the address `javascript:alert(1)`
 - **THEN** the server refuses the change
 
 ### Requirement: Link cards in pictures, exports and copies
-Link cards SHALL be drawn with their pictures in the board picture, the overview preview and PNG and PDF export, and their pictures SHALL be kept, copied and exported like those of image elements.
+Link cards SHALL be drawn with their pictures in the board picture, the overview preview and PNG and PDF export, and their preview pictures SHALL be kept, copied and exported like those of image elements.
 
 #### Scenario: Export
 - **WHEN** a member exports a board with a link card as PNG

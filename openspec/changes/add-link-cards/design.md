@@ -20,9 +20,14 @@ open cards, not create them, as for videos); embedding the page itself.
 ### Element data
 
 `link` is a box element: `x, y, w, h`, `url` (http or https, no user info, at most 2,000
-characters), `title` (≤ 200), `description` (≤ 300), `site` (≤ 100), `image` and `favicon`
-(ids of images of the same board, or null). Sizes: 320 × 264 with a picture, 320 × 104
-without; smallest 200 × 72; resized freely.
+characters), `title` (≤ 200), `description` (≤ 300), `site` (≤ 100), `image` (id of an image of the same board, or
+null) and `favicon` (a PNG data address of at most 8 KB, or null). Sizes: 320 × 264 with
+a picture, 320 × 104 without; smallest 120 × 48; resized freely.
+
+The site icon is drawn again by the server as a PNG of at most 32 pixels a side and kept
+inline in the element, instead of as a second image of the board. That keeps every rule
+that knows the one `image` field (cleanup, copies, board files, pasting across boards)
+as it is, and an icon of a few hundred bytes costs nothing in the element.
 
 The server checks the address with `LinkPages.checkUrl` in `ElementCheck`; the browser uses
 the same rule (`linkUrl.ts`). Only `http:` and `https:` are kept, so a card can never
@@ -53,13 +58,14 @@ HTML library): `og:title` → `twitter:title` → `<title>`; `og:description` �
 then `/favicon.ico`. HTML entities are decoded, whitespace collapsed, texts cut with "…".
 Relative addresses are resolved against the final page address. Charset from the
 `Content-Type` header or `<meta charset>`, UTF-8 otherwise. Pictures are kept only if
-`BoardImages` accepts their format (PNG, JPEG, GIF, WebP); an `.ico` icon is skipped
-unless it holds a PNG.
+`BoardImages` accepts their format (PNG, JPEG, GIF, WebP); icons only if Java can read
+them (PNG, JPEG, GIF), so `.ico` files are skipped. At most three icons are tried and a
+whole preview takes at most 12 seconds.
 
 ### Endpoint
 
 `POST /api/boards/{id}/links` with `{url}`, editors only, answers `{url, title,
-description, site, image, favicon}`; `url` is the address as checked (the final address
+description, site, image, favicon}`, with `favicon` as the data address; `url` is the address as checked (the final address
 after redirects is not used, so the card keeps what was pasted). Errors: `not_a_link` for
 anything but an http(s) address. A page that cannot be read is no error: the answer has
 empty texts and null pictures, and the card shows the fallback.
@@ -75,9 +81,9 @@ data as one undoable change.
 
 ### Pictures and files
 
-`ElementCheck.imageOf` and the cleanup and copy queries learn `link`, with both `image` and
-`favicon`; `BoardFiles` exports and imports the pictures like those of images and videos.
-`picture.ts` embeds both pictures as data addresses.
+`ElementCheck.imageOf` (`SHOWS_IMAGE`) and the cleanup and copy queries learn `link`;
+`BoardFiles` exports and imports its picture like those of images and videos.
+`picture.ts` embeds the picture as a data address; the icon is one already.
 
 ## Risks / Trade-offs
 

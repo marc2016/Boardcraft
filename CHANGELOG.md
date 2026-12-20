@@ -8,6 +8,11 @@ is made is described in the [README](README.md#releasing).
 
 ### Boards
 
+- Link cards: paste a web address onto a board, or choose "Link" in the toolbar, and
+  a card shows the page's title, description, site icon and preview picture. The
+  server reads the page once and keeps the picture; the button in the card's corner
+  opens the page in a new tab. Administrators can turn the reading off with
+  `BOARDCRAFT_LINKS_PREVIEWS=false`.
 - An AI assistant on every board: the sparkle button next to the chat opens a panel
   in which you describe what you want, for example "make a retro with three
   columns" or "sort the selected notes by topic". The assistant reads and changes

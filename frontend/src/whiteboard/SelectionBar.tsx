@@ -30,6 +30,7 @@ import {
   mdiThumbsUpDownOutline,
   mdiCloseCircleOutline,
   mdiTrashCanOutline,
+  mdiLinkEdit,
 } from '@mdi/js'
 
 import { selectedPad, tearOffBeside } from './pads'
@@ -359,6 +360,15 @@ export function SelectionBar() {
           onClick={() => setPlayedTogether(store, !allTogether)}
         />
       )}
+      {open.length === 1 &&
+        selected.length === 1 &&
+        open[0].type === 'link' && (
+          <IconButton
+            icon={mdiLinkEdit}
+            name={t.board.bar.editLink}
+            onClick={() => store.setLinkEditing(open[0].id)}
+          />
+        )}
       {texts.length > 0 && (
         <IconButton
           icon={mdiFormatSize}
