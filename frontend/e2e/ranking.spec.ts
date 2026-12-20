@@ -87,8 +87,8 @@ test('everyone sorts on their own and sees the result', async ({
     .poll(
       () =>
         (
-          boardServer.elements(BOARD).find((one) => one.id === 'r')?.data
-            ?.ranks as unknown[]
+          (boardServer.elements(BOARD).find((one) => one.id === 'r')?.data
+            ?.ranks ?? []) as unknown[]
         ).length,
     )
     .toBe(3)
