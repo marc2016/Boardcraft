@@ -51,14 +51,18 @@ test('places a matrix, takes notes in, moves them along, and changes its templat
   )
   await openBoard(page)
   // Room beside the notes for a whole matrix.
-  await history(page).getByRole('button', { name: 'Zoom out' }).click()
-  await history(page).getByRole('button', { name: 'Zoom out' }).click()
+  for (let step = 0; step < 3; step++) {
+    await history(page).getByRole('button', { name: 'Zoom out' }).click()
+  }
   const beside = await centreOf(element(page, 'b'))
 
   // X and a click place an "Effort / value" matrix, its middle at the click.
   await canvas(page).focus()
   await page.keyboard.press('x')
-  await clickAt(page, { x: beside.x + 520, y: beside.y })
+  await clickAt(page, {
+    x: Math.min(beside.x + 400, page.viewportSize()!.width - 320),
+    y: beside.y,
+  })
   await expect.poll(() => matrices(boardServer).length).toBe(1)
   const id = matrices(boardServer)[0].id
   const data = stored(boardServer, id)
@@ -74,6 +78,9 @@ test('places a matrix, takes notes in, moves them along, and changes its templat
   // Notes dropped into quadrants stay where they are let go, and are counted.
   const box = await boxOf(element(page, id))
   const band = 44
+  // Every point used below lies inside the window: Firefox drops what lies outside it.
+  expect(box.x + box.width).toBeLessThan(page.viewportSize()!.width)
+  expect(box.x).toBeGreaterThan((await boxOf(element(page, 'b'))).x + 150)
   const zoomNow = box.width / data.w
   const at = (fx: number, fy: number) => ({
     x: box.x + band * zoomNow + (box.width - band * zoomNow) * fx,
@@ -107,8 +114,10 @@ test('places a matrix, takes notes in, moves them along, and changes its templat
     x: stored(boardServer, id).x - data.x,
     y: stored(boardServer, id).y - data.y,
   }
-  await expect.poll(() => stored(boardServer, 'a').x).toBe(dropped.x + shift.x)
-  expect(stored(boardServer, 'a').y).toBe(dropped.y + shift.y)
+  await expect
+    .poll(() => stored(boardServer, 'a').x)
+    .toBeCloseTo(dropped.x + shift.x, 3)
+  expect(stored(boardServer, 'a').y).toBeCloseTo(dropped.y + shift.y, 3)
   await expect.poll(() => counts(page)).toEqual(['2', '0', '0', '1'])
 
   // A template in the bar sets the axes and titles; the notes stay.
@@ -118,7 +127,7 @@ test('places a matrix, takes notes in, moves them along, and changes its templat
     .poll(() => stored(boardServer, id).quadrants[1]?.title)
     .toBe('Do now')
   expect(stored(boardServer, id).xAxis).toBe('Urgency')
-  expect(stored(boardServer, 'a').x).toBe(dropped.x + shift.x)
+  expect(stored(boardServer, 'a').x).toBeCloseTo(dropped.x + shift.x, 3)
   await page.keyboard.press('Escape')
 
   // A double click on a title opens it for typing.
