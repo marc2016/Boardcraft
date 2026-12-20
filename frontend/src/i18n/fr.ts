@@ -1227,6 +1227,7 @@ export const messages: Messages = {
       dotpool: 'Réserve de gommettes',
       mood: 'Baromètre d’humeur',
       ranking: 'Classement',
+      poll: 'Sondage',
       table: 'Tableau à colonnes',
       mindmap: 'Carte mentale',
       room: 'Salle',
@@ -1381,6 +1382,8 @@ export const messages: Messages = {
         `Baromètre d’humeur, ${named ? 'avec noms' : 'anonyme'}, ${plural('fr', count, { one: '1 réponse', other: '# réponses' })}${average === null ? '' : `, moyenne ${average} sur 100`}`,
       ranking: (color, title, count, first) =>
         `Classement (${color.toLowerCase()})${title === '' ? '' : ` « ${title} »`}, ${plural('fr', count, { one: '1 entrée', other: '# entrées' })}${first === '' ? '' : `, en tête : ${first}`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Sondage « ${question} », ${named ? 'avec noms' : 'anonyme'}, ${plural('fr', count, { one: '1 vote', other: '# votes' })}${leading === null ? '' : `, en tête : ${leading}`}${closed ? ', fermé' : ''}`,
       dotPool: (colors, named) =>
         `Réserve de gommettes (${colors.toLowerCase()}), ${named ? 'avec noms' : 'anonyme'}`,
       dot: (color, name) =>
@@ -1467,6 +1470,37 @@ export const messages: Messages = {
           ? ''
           : `${done} sur ${total}` +
             (hidden > 0 ? ` · ${hidden} masquées` : ''),
+    },
+    poll: {
+      newQuestion: 'Question ?',
+      yes: 'Oui',
+      no: 'Non',
+      votes: (count) =>
+        plural('fr', count, { one: '1 vote', other: '# votes' }),
+      result: (count, percent) =>
+        `${plural('fr', count, { one: '1 vote', other: '# votes' })}, ${percent}`,
+      closed: 'Fermé',
+      votedBy: (names) => `Choisi par ${names}`,
+      yourChoice: 'Ton choix',
+      settings: 'Réglages du sondage',
+      question: 'Question',
+      answers: 'Réponses',
+      answer: (n) => `Réponse ${n}`,
+      addAnswer: 'Ajouter une réponse',
+      removeAnswer: (n) => `Retirer la réponse ${n}`,
+      multi: 'Plusieurs réponses par personne',
+      names: 'Montrer qui a voté',
+      namesOn: 'Chaque réponse montre qui l’a choisie.',
+      namesOff: 'Personne ne voit qui a voté pour quoi.',
+      hide: 'Masquer le résultat',
+      hideOn:
+        'Seul le nombre de votes s’affiche jusqu’à ce que tu montres le résultat.',
+      hideOff: 'Tout le monde voit le résultat pendant le vote.',
+      close: 'Fermer le sondage',
+      open: 'Rouvrir le sondage',
+      restart: 'Recommencer',
+      yourVote: 'Ton vote',
+      closedHint: 'Le sondage est fermé : personne ne peut voter.',
     },
     menu: {
       board: 'Tableau',

@@ -57,6 +57,7 @@ import {
   onAnonymousRanking,
   type RankingOp,
 } from './ranking'
+import { isAnonymousPoll, onAnonymousPoll, type PollOp } from './poll'
 import type { TodoOp } from './todo'
 import type { Playback } from './playback'
 
@@ -718,6 +719,13 @@ export class BoardSync implements ChangeListener {
     this.reportSettled()
   }
 
+  /** The person voted on a poll or took votes back. What waits for its turn goes first. */
+  changedPoll(element: string, op: PollOp) {
+    this.flush()
+    this.enqueue({ type: 'poll', element, op }, [element], [])
+    this.reportSettled()
+  }
+
   /** Sends what was typed into entries of lists. Every other change of entries waits behind it. */
   private flushTyped() {
     clearTimeout(this.typedTimer)
@@ -830,6 +838,7 @@ export class BoardSync implements ChangeListener {
         !isAnonymousDot(element) &&
         !isAnonymousMood(element) &&
         !isAnonymousRanking(element) &&
+        !isAnonymousPoll(element) &&
         !liesInAnonymousArea(element, areas, this.store.scene)
       )
     })
@@ -863,6 +872,7 @@ export class BoardSync implements ChangeListener {
     const inArea =
       inAnonymousArea(point, anonymousAreas(elements)) ||
       onAnonymousMeter(point, elements) ||
+      onAnonymousPoll(point, elements) ||
       onAnonymousRanking(point, elements)
     if (inArea !== this.pointerInArea) {
       this.pointerInArea = inArea
@@ -1457,6 +1467,7 @@ export class BoardSync implements ChangeListener {
           message.hidden === true ||
           inAnonymousArea(message, anonymousAreas(store.all())) ||
           onAnonymousMeter(message, store.all()) ||
+          onAnonymousPoll(message, store.all()) ||
           onAnonymousRanking(message, store.all())
         ) {
           store.cursorHidden(message.id)

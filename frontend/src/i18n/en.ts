@@ -1206,6 +1206,7 @@ export const en = {
       dotpool: 'Dot pool',
       mood: 'Mood meter',
       ranking: 'Ranking',
+      poll: 'Poll',
       table: 'Table',
       mindmap: 'Mind map',
       room: 'Room',
@@ -1367,6 +1368,14 @@ export const en = {
         first: string,
       ): string =>
         `${color} ranking${title === '' ? '' : ` “${title}”`}, ${plural('en', count, { one: '1 entry', other: '# entries' })}${first === '' ? '' : `, first: ${first}`}`,
+      poll: (
+        question: string,
+        count: number,
+        leading: string | null,
+        named: boolean,
+        closed: boolean,
+      ): string =>
+        `Poll “${question}”, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 vote', other: '# votes' })}${leading === null ? '' : `, leading: ${leading}`}${closed ? ', closed' : ''}`,
       dotPool: (colors: string, named: boolean): string =>
         `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
       dot: (color: string, name?: string) =>
@@ -1452,6 +1461,36 @@ export const en = {
         total === 0
           ? ''
           : `${done} of ${total}` + (hidden > 0 ? ` · ${hidden} hidden` : ''),
+    },
+    poll: {
+      newQuestion: 'Question?',
+      yes: 'Yes',
+      no: 'No',
+      votes: (count: number): string =>
+        plural('en', count, { one: '1 vote', other: '# votes' }),
+      result: (count: number, percent: string): string =>
+        `${plural('en', count, { one: '1 vote', other: '# votes' })}, ${percent}`,
+      closed: 'Closed',
+      votedBy: (names: string) => `Voted by ${names}`,
+      yourChoice: 'Your choice',
+      settings: 'Poll settings',
+      question: 'Question',
+      answers: 'Answers',
+      answer: (n: number) => `Answer ${n}`,
+      addAnswer: 'Add an answer',
+      removeAnswer: (n: number) => `Remove answer ${n}`,
+      multi: 'Several answers per person',
+      names: 'Show who voted',
+      namesOn: 'Each answer shows who chose it.',
+      namesOff: 'Nobody sees who voted for what.',
+      hide: 'Hide the result',
+      hideOn: 'Only the number of votes shows until you show the result.',
+      hideOff: 'Everybody sees the result as the votes come in.',
+      close: 'Close the poll',
+      open: 'Open the poll again',
+      restart: 'Start again',
+      yourVote: 'Your vote',
+      closedHint: 'The poll is closed: nobody can vote.',
     },
     menu: {
       board: 'Board',

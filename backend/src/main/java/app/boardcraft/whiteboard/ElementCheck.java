@@ -1,5 +1,6 @@
 package app.boardcraft.whiteboard;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -181,6 +182,7 @@ public final class ElementCheck {
             case "dot" -> dot(data);
             case "mood" -> mood(data);
             case "ranking" -> ranking(data);
+            case "poll" -> poll(data);
             case "table" -> table(data);
             case "room" -> room(data);
             default -> throw invalid();
@@ -429,6 +431,133 @@ public final class ElementCheck {
             throw invalid();
         }
         return node.intValue();
+    }
+
+    /** The longest question of a poll. */
+    static final int MAX_POLL_QUESTION = 200;
+
+    /** The longest answer of a poll. */
+    static final int MAX_POLL_OPTION = 100;
+
+    /** The fewest and the most answers of a poll. */
+    static final int MIN_POLL_OPTIONS = 2;
+
+    static final int MAX_POLL_OPTIONS = 10;
+
+    /** The id of an answer of a poll. */
+    private static final java.util.regex.Pattern POLL_OPTION_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,36}");
+
+    /**
+     * A poll (#386): a box, a question, two to ten answers with unique ids,
+     * the flags {@code multi}, {@code named}, {@code hidden} and {@code closed}
+     * (kept only when true), and up to {@link #MAX_MOOD_VOTES} votes, each a
+     * key (see {@link MoodVotes}), the ids of the chosen answers and an
+     * optional name. Choices of answers that are not there are dropped, and a
+     * vote left without choices; a poll for one answer keeps the first.
+     */
+    private static ObjectNode poll(JsonNode data) {
+        ObjectNode clean = box(data);
+        clean.put("question", oneLine(string(data.get("question"), MAX_POLL_QUESTION)));
+        JsonNode options = data.get("options");
+        if (options == null || !options.isArray() || options.size() < MIN_POLL_OPTIONS
+                || options.size() > MAX_POLL_OPTIONS) {
+            throw invalid();
+        }
+        ArrayNode cleanOptions = clean.putArray("options");
+        Set<String> ids = new HashSet<>();
+        for (JsonNode option : options) {
+            if (!option.isObject()) {
+                throw invalid();
+            }
+            String id = string(option.get("id"), 36);
+            if (!POLL_OPTION_ID.matcher(id).matches() || !ids.add(id)) {
+                throw invalid();
+            }
+            cleanOptions.addObject().put("id", id).put("text", oneLine(string(option.get("text"), MAX_POLL_OPTION)));
+        }
+        boolean multi = flag(clean, data, "multi");
+        flag(clean, data, "named");
+        flag(clean, data, "hidden");
+        flag(clean, data, "closed");
+        JsonNode votes = data.get("votes");
+        ArrayNode list = clean.putArray("votes");
+        if (votes == null) {
+            return clean;
+        }
+        if (!votes.isArray() || votes.size() > MAX_MOOD_VOTES) {
+            throw invalid();
+        }
+        Set<String> seen = new HashSet<>();
+        for (JsonNode vote : votes) {
+            if (!vote.isObject()) {
+                throw invalid();
+            }
+            String key = string(vote.get("key"), 32);
+            if (!MOOD_KEY.matcher(key).matches() || !seen.add(key)) {
+                throw invalid();
+            }
+            List<String> choices = pollChoices(vote.get("choices"), ids, multi, true);
+            if (choices.isEmpty()) {
+                continue;
+            }
+            ObjectNode entry = list.addObject().put("key", key);
+            ArrayNode chosen = entry.putArray("choices");
+            choices.forEach(chosen::add);
+            JsonNode name = vote.get("name");
+            if (name != null) {
+                String value = oneLine(string(name, MAX_DOT_NAME));
+                if (!value.isBlank()) {
+                    entry.put("name", value);
+                }
+            }
+        }
+        return clean;
+    }
+
+    /** Copies a flag that is true. */
+    private static boolean flag(ObjectNode clean, JsonNode data, String name) {
+        JsonNode value = data.get(name);
+        if (value != null && value.isBoolean() && value.booleanValue()) {
+            clean.put(name, true);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The chosen answers of a vote, each once, in the order given. With
+     * {@code lenient}, choices of answers that are not there are dropped and a
+     * poll for one answer keeps the first; without, both are refused.
+     */
+    static List<String> pollChoices(JsonNode node, Set<String> ids, boolean multi, boolean lenient) {
+        if (node == null || !node.isArray() || node.size() > MAX_POLL_OPTIONS) {
+            throw invalid();
+        }
+        List<String> choices = new ArrayList<>();
+        for (JsonNode choice : node) {
+            String id = string(choice, 36);
+            if (!ids.contains(id)) {
+                if (lenient) {
+                    continue;
+                }
+                throw invalid();
+            }
+            if (!choices.contains(id)) {
+                choices.add(id);
+            }
+        }
+        if (!multi && choices.size() > 1) {
+            if (!lenient) {
+                throw invalid();
+            }
+            return List.of(choices.get(0));
+        }
+        return choices;
+    }
+
+    /** Whether a checked element is a poll that does not show who voted. */
+    static boolean anonymousPoll(String type, JsonNode data) {
+        return type.equals("poll") && data != null && !(data.has("named") && data.get("named").asBoolean(false));
     }
 
     /** Whether a checked element is a mood meter whose sliders carry no names. */

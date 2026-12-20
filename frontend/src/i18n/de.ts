@@ -1229,6 +1229,7 @@ export const messages: Messages = {
       dotpool: 'Punkte-Pool',
       mood: 'Stimmungsbarometer',
       ranking: 'Rangliste',
+      poll: 'Umfrage',
       table: 'Tabelle',
       mindmap: 'Mindmap',
       room: 'Raum',
@@ -1386,6 +1387,8 @@ export const messages: Messages = {
         `Stimmungsbarometer, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Antwort', other: '# Antworten' })}${average === null ? '' : `, Durchschnitt ${average} von 100`}`,
       ranking: (color, title, count, first) =>
         `Rangliste in ${color}${title === '' ? '' : ` „${title}“`}, ${plural('de', count, { one: '1 Eintrag', other: '# Einträge' })}${first === '' ? '' : `, vorne: ${first}`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Umfrage „${question}“, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Stimme', other: '# Stimmen' })}${leading === null ? '' : `, vorn: ${leading}`}${closed ? ', geschlossen' : ''}`,
       dotPool: (colors, named) =>
         `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
       dot: (color, name) =>
@@ -1471,6 +1474,37 @@ export const messages: Messages = {
           ? ''
           : `${done} von ${total}` +
             (hidden > 0 ? ` · ${hidden} verborgen` : ''),
+    },
+    poll: {
+      newQuestion: 'Frage?',
+      yes: 'Ja',
+      no: 'Nein',
+      votes: (count) =>
+        plural('de', count, { one: '1 Stimme', other: '# Stimmen' }),
+      result: (count, percent) =>
+        `${plural('de', count, { one: '1 Stimme', other: '# Stimmen' })}, ${percent}`,
+      closed: 'Geschlossen',
+      votedBy: (names) => `Gewählt von ${names}`,
+      yourChoice: 'Deine Wahl',
+      settings: 'Umfrage-Einstellungen',
+      question: 'Frage',
+      answers: 'Antworten',
+      answer: (n) => `Antwort ${n}`,
+      addAnswer: 'Antwort hinzufügen',
+      removeAnswer: (n) => `Antwort ${n} entfernen`,
+      multi: 'Mehrere Antworten pro Person',
+      names: 'Zeigen, wer gewählt hat',
+      namesOn: 'Jede Antwort zeigt, wer sie gewählt hat.',
+      namesOff: 'Niemand sieht, wer was gewählt hat.',
+      hide: 'Ergebnis verbergen',
+      hideOn:
+        'Nur die Zahl der Stimmen ist zu sehen, bis du das Ergebnis zeigst.',
+      hideOff: 'Alle sehen das Ergebnis, während abgestimmt wird.',
+      close: 'Umfrage schließen',
+      open: 'Umfrage wieder öffnen',
+      restart: 'Neu starten',
+      yourVote: 'Deine Stimme',
+      closedHint: 'Die Umfrage ist geschlossen: Niemand kann abstimmen.',
     },
     menu: {
       board: 'Board',

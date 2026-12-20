@@ -2,7 +2,12 @@ import { createHash } from 'node:crypto'
 
 import type { Page, WebSocketRoute } from '@playwright/test'
 
-import type { MoodVote, RankingData, TodoEntry } from '../src/whiteboard/model'
+import type {
+  MoodVote,
+  PollVote,
+  RankingData,
+  TodoEntry,
+} from '../src/whiteboard/model'
 import { applyTodoOp, type TodoOp } from '../src/whiteboard/todo'
 import { withRankingOp, type RankingOp } from '../src/whiteboard/ranking'
 
@@ -721,6 +726,48 @@ export class BoardServer {
         if (next !== stored) {
           broadcast(room, { type: 'elements', by, elements: [next] }, from)
         }
+        send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
+        break
+      }
+      case 'poll': {
+        // As the real server: the key of the sender's vote follows from their voter value and the poll.
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const stored = room.elements.get(message.element as string)
+        if (stored === undefined || stored.deleted || stored.type !== 'poll') {
+          send(from, { type: 'elements', by, seq: message.seq, elements: [] })
+          return
+        }
+        const op = message.op as { op: string; choices?: string[] }
+        if (op.op !== 'clear' && stored.data?.closed === true) {
+          send(from, { type: 'refused', seq: message.seq, code: 'closed' })
+          return
+        }
+        const key = sha256(`${voterOf(from.person)}:${stored.id}`).slice(0, 32)
+        const before = (stored.data?.votes ?? []) as PollVote[]
+        let votes: PollVote[] = before.filter((vote) => vote.key !== key)
+        if (op.op === 'set') {
+          const vote: PollVote = { key, choices: [...(op.choices ?? [])] }
+          if (stored.data?.named === true) {
+            vote.name = String(from.person.name)
+          }
+          const index = before.findIndex((other) => other.key === key)
+          votes =
+            index === -1
+              ? [...before, vote]
+              : before.map((other, at) => (at === index ? vote : other))
+        } else if (op.op === 'clear') {
+          votes = []
+        }
+        const next = {
+          ...stored,
+          data: { ...stored.data, votes },
+          version: stored.version + 1,
+        }
+        room.elements.set(stored.id, next)
+        broadcast(room, { type: 'elements', by, elements: [next] }, from)
         send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
         break
       }

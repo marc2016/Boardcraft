@@ -10,6 +10,7 @@ import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
 import { moodAverage } from './mood'
 import { shownRows, viewOf } from './ranking'
+import { pollResult } from './poll'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
@@ -191,6 +192,16 @@ function name(element: BoardElement, longest: number): string {
         moodAverage(element),
         element.data.named === true,
       )
+    case 'poll': {
+      const result = pollResult(element)
+      return words.poll(
+        element.data.question,
+        result.voters,
+        element.data.hidden === true ? null : (result.leading?.text ?? null),
+        element.data.named === true,
+        element.data.closed === true,
+      )
+    }
     case 'table':
       return tableName(element)
     case 'room':

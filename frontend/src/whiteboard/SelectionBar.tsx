@@ -39,6 +39,8 @@ import { selectedMeter } from './mood'
 import { MoodSettings } from './MoodSettings'
 import { selectedRanking } from './rankingActions'
 import { RankingSettings } from './RankingSettings'
+import { selectedPoll } from './poll'
+import { PollSettings } from './PollSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -260,6 +262,7 @@ export function SelectionBar() {
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
   const ranking = store.canEdit ? selectedRanking(store) : undefined
+  const poll = store.canEdit ? selectedPoll(store) : undefined
 
   return (
     <Island
@@ -418,6 +421,7 @@ export function SelectionBar() {
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
       {ranking !== undefined && <RankingSettings ranking={ranking} />}
+      {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

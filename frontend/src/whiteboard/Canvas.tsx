@@ -36,6 +36,7 @@ import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
 import { isAnonymousMood, moodValueAt, onMoodStrip, placeMeter } from './mood'
+import { isAnonymousPoll, placePoll, pollOptionAt, tapOp } from './poll'
 import {
   columnColorAt,
   HIDE_POINTER_AFTER,
@@ -343,6 +344,8 @@ type Gesture =
       /** The place before which the entry lands, as an index of `order`. */
       to: number
     }
+  /** Pressed on an answer of a poll: letting go on it votes for it, or takes the vote back. */
+  | { kind: 'poll'; id: string; option: string }
   /** Tools that act where the pointer is let go without having been dragged. */
   | { kind: 'click'; startScreen: Point }
   | { kind: 'none' }
@@ -1714,6 +1717,25 @@ export function Canvas() {
         }
       }
     }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'poll' &&
+      hit.data.closed !== true &&
+      rotationOf(hit) === 0 &&
+      store.moodKey(hit.id) !== null
+    ) {
+      // An answer of an open poll, locked or not: letting go on it votes. The poll is not
+      // selected, which would tell who votes.
+      const option = pollOptionAt(hit, point)
+      if (option !== null) {
+        if (isAnonymousPoll(hit)) {
+          sync?.hidePointer(Number.POSITIVE_INFINITY)
+          pullHidesPointer.current = true
+        }
+        return { kind: 'poll', id: hit.id, option }
+      }
+    }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
       store.select(pickFor(store, hit.id, false))
@@ -1897,6 +1919,7 @@ export function Canvas() {
         case 'pad':
         case 'dotpool':
         case 'mood':
+        case 'poll':
         case 'table':
         case 'text':
         case 'icon':
@@ -2431,6 +2454,7 @@ export function Canvas() {
         }
         break
       }
+      case 'poll':
       case 'click':
       case 'none':
         break
@@ -2642,6 +2666,8 @@ export function Canvas() {
             placePool(store, point, snap)
           } else if (store.tool === 'mood') {
             placeMeter(store, point, snap)
+          } else if (store.tool === 'poll') {
+            placePoll(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
           } else if (store.tool === 'todo') {
@@ -2720,6 +2746,20 @@ export function Canvas() {
                 ?.text ?? '')
             : ''
         store.announce(t.board.ranking.moved(text.trim(), place + 1))
+        break
+      }
+      case 'poll': {
+        // Let go on the answer pressed: the vote changes for everybody.
+        const poll = store.get(current.id)
+        if (
+          poll?.type === 'poll' &&
+          pollOptionAt(poll, point) === current.option
+        ) {
+          store.changePollVotes(
+            current.id,
+            tapOp(poll, store.ownPollVote(current.id), current.option),
+          )
+        }
         break
       }
       case 'none':
@@ -3043,11 +3083,14 @@ export function Canvas() {
                       lifted={lifted.has(element.id)}
                       stack={stacks.get(element.id)}
                       moodKey={
-                        element.type === 'mood'
+                        element.type === 'mood' || element.type === 'poll'
                           ? store.moodKey(element.id)
                           : undefined
                       }
-                      canVote={element.type === 'mood' && store.canEdit}
+                      canVote={
+                        (element.type === 'mood' || element.type === 'poll') &&
+                        store.canEdit
+                      }
                       ranking={
                         element.type === 'ranking'
                           ? shownRanking(store, element)
