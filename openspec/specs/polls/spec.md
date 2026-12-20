@@ -1,4 +1,10 @@
-## ADDED Requirements
+# polls Specification
+
+## Purpose
+
+Polls on a board: a question with fixed answers, on which everybody votes and sees the result live, with names or anonymously.
+
+## Requirements
 
 ### Requirement: Placing a poll
 An editor SHALL be able to place a poll with the tool "Poll" (key Y). A new poll SHALL ask "Question?" with the answers "Yes" and "No" in the language of the person who places it, and SHALL be anonymous, allow one answer per person, show its result and be open. A poll SHALL show a strip on top, its question, and a row for each answer.
@@ -41,7 +47,7 @@ An editor SHALL be able to hide a poll's result. While it is hidden, the rows SH
 - **THEN** everybody sees the counts and the shares of the five votes
 
 ### Requirement: Named or anonymous
-A poll's settings SHALL choose whether it shows who voted. On a named poll, each answer row SHALL show the initials of up to five of its voters, with their names to screen readers. On an anonymous poll, the others SHALL NOT see the pointer of a person over the poll or while voting, the poll SHALL NOT be shown to others as selected by someone, and the board's history SHALL name nobody for a vote.
+A poll's settings SHALL choose whether it shows who voted. On a named poll, each answer row SHALL show the initials of up to three of its voters and how many more, with their names to screen readers. On an anonymous poll, the others SHALL NOT see the pointer of a person over the poll or while voting, the poll SHALL NOT be shown to others as selected by someone, and the board's history SHALL name nobody for a vote.
 
 #### Scenario: Anonymous vote in the history
 - **WHEN** Ada votes on an anonymous poll

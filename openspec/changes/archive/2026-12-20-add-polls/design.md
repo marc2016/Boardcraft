@@ -29,7 +29,7 @@ Mood meters (#323) brought votes that live inside an element: a `mood` message c
 
 ### 3. Look and hit areas
 
-A light tray with rounded corners: a strip on top (a sixth of a new poll's height, at least 14) with grip dots, a person or mask mark, the number of votes, and marks for hidden and closed. Below it the question, bold, then one row per answer: a rounded box with a fill from the left for its share, the text, and on the right the count and the percent (on a hidden result nothing). The person's own choices carry a filled circle (or a ticked box when several are allowed) and a blue border. On a named poll, the initials of up to five voters follow the count. A new poll is two notes wide; its height follows the number of answers. A press on the strip or the question moves the poll; a tap on an answer row votes, without selecting the poll.
+A light tray with rounded corners: a strip on top (a sixth of a new poll's height, at least 14) with grip dots, a person or mask mark, the number of votes, and marks for hidden and closed. Below it the question, bold, then one row per answer: a rounded box with a fill from the left for its share, the text, and on the right the count and the percent (on a hidden result nothing). The person's own choices carry a filled circle (or a ticked box when several are allowed) and a blue border. On a named poll, the initials of up to three voters and "+n" for the rest follow the count. A new poll is two notes wide; its height follows the number of answers. A press on the strip or the question moves the poll; a tap on an answer row votes, without selecting the poll.
 
 ### 4. Editing
 

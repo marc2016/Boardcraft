@@ -485,6 +485,45 @@ export interface MoodData extends Lockable {
   votes: MoodVote[]
 }
 
+/** One answer of a poll. */
+export interface PollOption {
+  /** Up to 36 letters, digits, `-` or `_`, unique in the poll. */
+  id: string
+  /** One line of up to 100 characters. */
+  text: string
+}
+
+/** One person's vote on a poll: whose (a key only the person can tell), the answers chosen, and their name on a named poll. */
+export interface PollVote {
+  /** 32 hex digits, derived by the server from the person and the poll, as for mood meters. */
+  key: string
+  /** The ids of the chosen answers: one, or several where the poll allows it. */
+  choices: string[]
+  name?: string
+}
+
+/**
+ * A poll (#386): a question with two to ten answers, on which everybody has
+ * one vote. `multi` allows several answers per person, `named` shows who
+ * voted, `hidden` hides the result until it is shown, `closed` takes no
+ * votes. The votes change one at a time, through the `poll` message, never
+ * with the poll as a whole. See `poll.ts`.
+ */
+export interface PollData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** One line of up to 200 characters. */
+  question: string
+  options: PollOption[]
+  multi?: boolean
+  named?: boolean
+  hidden?: boolean
+  closed?: boolean
+  votes: PollVote[]
+}
+
 /**
  * A room: a named frame that marks an area of the board, which a group works in
  * during a breakout (#270). It lies below every other element; what lies in it,
@@ -705,6 +744,7 @@ export type PadElement = Common & { type: 'pad'; data: PadData }
 export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
+export type PollElement = Common & { type: 'poll'; data: PollData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
@@ -726,6 +766,7 @@ export type BoardElement =
   | DotPoolElement
   | DotElement
   | MoodElement
+  | PollElement
   | TableElement
   | RoomElement
 export type ElementType = BoardElement['type']
@@ -927,7 +968,8 @@ export function colorsFor(type: ElementType): readonly string[] {
           type === 'emoji' ||
           type === 'video' ||
           type === 'dotpool' ||
-          type === 'mood'
+          type === 'mood' ||
+          type === 'poll'
         ? []
         : Object.keys(INK_COLORS)
 }
