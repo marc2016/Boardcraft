@@ -489,6 +489,7 @@ export function connectedBlank(
 ): BoxElement {
   return source.type === 'image' ||
     source.type === 'video' ||
+    source.type === 'link' ||
     source.type === 'timer' ||
     source.type === 'todo'
     ? newNote({ x: 0, y: 0 }, noteColor, z, undefined, noteSize)

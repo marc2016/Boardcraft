@@ -196,6 +196,8 @@ export const messages: Messages = {
       not_a_video: 'Es lassen sich nur Videos von YouTube und Vimeo zeigen.',
       video_unavailable: 'Dieses Video ist nicht öffentlich verfügbar.',
       videos_off: 'Videos sind auf dieser Instanz ausgeschaltet.',
+      not_a_link:
+        'Nur Webadressen, die mit http:// oder https:// beginnen, können hinzugefügt werden.',
       video_too_large: 'Das Video ist größer, als diese Instanz erlaubt.',
       unsupported_video: 'Nur MP4- und WebM-Videos können auf ein Board.',
       video_uploads_off: 'Diese Instanz nimmt keine Videodateien an.',
@@ -1236,6 +1238,7 @@ export const messages: Messages = {
       anonymous: 'Anonymer Bereich',
       image: 'Bild',
       video: 'Video',
+      link: 'Link',
     },
     table: {
       column: (n) => `Spalte ${n}`,
@@ -1378,6 +1381,8 @@ export const messages: Messages = {
       todoToggled: (text, done) =>
         `${text || 'Eintrag'} ${done ? 'erledigt' : 'nicht erledigt'}`,
       chooseFirst: 'Wähle zuerst ein Emoji oder ein Symbol aus',
+      linkPlaced: 'Link-Karte platziert',
+      linkChanged: 'Link geändert',
       videoPlaced: 'Video platziert',
       listFull: (count) => `Eine Liste hat höchstens ${count} Einträge`,
       chosen: (name) =>
@@ -1409,6 +1414,7 @@ export const messages: Messages = {
       icon: (color, icon) => `Symbol „${icon}“ in ${color}`,
       emoji: (emoji) => `Emoji ${emoji}`,
       image: 'Bild',
+      link: (site) => `Link zu ${site}`,
       video: (provider) => `${provider}-Video`,
       timer: (color, mode) => `${mode} in ${color}`,
       centre: 'Mitte der Mindmap',
@@ -1537,6 +1543,7 @@ export const messages: Messages = {
       iconColour: 'Farbe des Symbols',
       comments: (count) =>
         count === 0 ? 'Kommentare' : `Kommentare (${count})`,
+      editLink: 'Link bearbeiten',
       playTogether: 'Für alle abspielen',
       dotPool: 'Einstellungen des Punkte-Pools',
       dotColours: 'Farben der Punkte',
@@ -1747,6 +1754,18 @@ export const messages: Messages = {
         'Dieser Browser kann die Datei nicht abspielen. Nur MP4- und WebM-Videos werden angenommen.',
       cannotPlayHere: 'Dieses Video kann hier nicht abgespielt werden.',
       dropHint: 'Lass eine Videodatei los, um sie hochzuladen',
+    },
+    link: {
+      open: (name) => `${name} in neuem Tab öffnen`,
+      openShort: 'Link öffnen',
+      onlyWeb:
+        'Nur Webadressen, die mit http:// oder https:// beginnen, können hinzugefügt werden.',
+      dialogDescription:
+        'Füge die Adresse einer Webseite ein. Boardcraft liest einmal ihren Titel, ihre Beschreibung und ihr Vorschaubild; dein Browser lädt die Seite nicht.',
+      address: 'Adresse',
+      add: 'Link hinzufügen',
+      editTitle: 'Link bearbeiten',
+      reading: 'Seite wird gelesen …',
     },
     pdf: {
       title: 'Als PDF exportieren',

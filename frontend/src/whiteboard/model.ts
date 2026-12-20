@@ -329,6 +329,29 @@ export interface VideoData extends Lockable {
   together: boolean
 }
 
+/**
+ * A card for a web page (#390): its address and what the page says about itself, read
+ * once by the server. The preview picture is an image of the board; the site icon a
+ * small PNG kept inline. Browsers never load the linked site to show the card.
+ */
+export interface LinkData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  /** An http or https address, as the person gave it. */
+  url: string
+  /** The page's title; empty where it gave none, and the card shows the domain. */
+  title: string
+  description: string
+  /** The site's name, or its host. */
+  site: string
+  /** The preview picture, an image of the board, or null. */
+  image: string | null
+  /** The site's icon as a PNG data address, or null. */
+  favicon: string | null
+}
+
 /** Whether a timer counts down from its set time or up from nothing. */
 export type TimerMode = 'countdown' | 'stopwatch'
 export const TIMER_MODE_NAMES: Record<TimerMode, string> = translated(
@@ -785,6 +808,7 @@ export type EmojiElement = Common & { type: 'emoji'; data: EmojiData }
 export type ImageElement = Common & { type: 'image'; data: ImageData }
 export type TimerElement = Common & { type: 'timer'; data: TimerData }
 export type VideoElement = Common & { type: 'video'; data: VideoData }
+export type LinkElement = Common & { type: 'link'; data: LinkData }
 export type TopicElement = Common & { type: 'topic'; data: TopicData }
 export type ParkingElement = Common & { type: 'parking'; data: ParkingData }
 export type TodoElement = Common & { type: 'todo'; data: TodoData }
@@ -808,6 +832,7 @@ export type BoardElement =
   | ImageElement
   | TimerElement
   | VideoElement
+  | LinkElement
   | TopicElement
   | ParkingElement
   | TodoElement
@@ -909,9 +934,14 @@ export function isBox(element: BoardElement): element is BoxElement {
   return hasText(element) || isGlyph(element)
 }
 
-/** Elements that lines attach and dock to: boxes (with text, and icons), images, videos, timers and to-do lists. */
+/** Elements that lines attach and dock to: boxes (with text, and icons), images, videos, link cards, timers and to-do lists. */
 export type AttachableElement =
-  BoxElement | ImageElement | VideoElement | TimerElement | TodoElement
+  | BoxElement
+  | ImageElement
+  | VideoElement
+  | LinkElement
+  | TimerElement
+  | TodoElement
 
 export function isAttachable(
   element: BoardElement,
@@ -920,6 +950,7 @@ export function isAttachable(
     isBox(element) ||
     element.type === 'image' ||
     element.type === 'video' ||
+    element.type === 'link' ||
     element.type === 'timer' ||
     element.type === 'todo'
   )
@@ -1019,6 +1050,7 @@ export function colorsFor(type: ElementType): readonly string[] {
       : type === 'image' ||
           type === 'emoji' ||
           type === 'video' ||
+          type === 'link' ||
           type === 'dotpool' ||
           type === 'mood' ||
           type === 'poll'
@@ -1062,6 +1094,14 @@ export const IMAGE_MAX_SIZE = 640
 
 /** The box of a new video: 16 to 9. */
 export const VIDEO_SIZE = { w: 480, h: 270 }
+/**
+ * A new link card with a preview picture, one with a title but no picture, one with
+ * nothing read from the page; and the smallest the server takes.
+ */
+export const LINK_SIZE = { w: 320, h: 288 }
+export const LINK_PLAIN_SIZE = { w: 320, h: 120 }
+export const LINK_BARE_SIZE = { w: 320, h: 72 }
+export const LINK_MIN_SIZE = { w: 120, h: 48 }
 /** The height of the frame at the top of a video, with its title, in board units. It selects and moves the video. */
 export const VIDEO_FRAME = 28
 /** No video is made smaller than this, so that its frame and play button stay usable. */
