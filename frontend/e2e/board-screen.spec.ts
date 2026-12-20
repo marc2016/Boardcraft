@@ -237,8 +237,10 @@ test.describe('toolbar', () => {
     await settled(page)
     const before = await boxOf(tools(page))
 
+    // Not so near the left edge that it turns and docks there: the bar is wide with all its tools.
+    const shift = Math.min(250, before.x - 150)
     let from = await centreOf(handle)
-    await drag(page, from, { x: from.x - 250, y: from.y - 10 })
+    await drag(page, from, { x: from.x - shift, y: from.y - 10 })
     await expect(tools(page)).toHaveAttribute('data-spot', 'docked')
     await settled(page)
     const docked = await boxOf(tools(page))
