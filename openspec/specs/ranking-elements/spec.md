@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-ranking-elements. Update Purpose after archive.
+Rankings (#391): a numbered list of entries that people sort together, or each on their own with a combined result by average place, named or anonymous, with highlighted top places and freezing.
 
 ## Requirements
 
