@@ -1205,6 +1205,7 @@ export const en = {
       pad: 'Note pad',
       dotpool: 'Dot pool',
       mood: 'Mood meter',
+      wheel: 'Wheel of fortune',
       table: 'Table',
       mindmap: 'Mind map',
       room: 'Room',
@@ -1243,6 +1244,7 @@ export const en = {
       } as Record<string, string>,
     },
     announce: {
+      wheelPicked: (text: string) => `The wheel picked ${text}.`,
       pasted: (count: number) =>
         plural('en', count, {
           one: 'Pasted 1 element.',
@@ -1361,6 +1363,8 @@ export const en = {
         `Mood meter, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 answer', other: '# answers' })}${average === null ? '' : `, average ${average} of 100`}`,
       dotPool: (colors: string, named: boolean): string =>
         `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
+      wheel: (count: number, pick?: string): string =>
+        `Wheel of fortune, ${plural('en', count, { one: '1 entry', other: '# entries' })}${pick === undefined ? '' : `, last pick: ${pick}`}`,
       dot: (color: string, name?: string) =>
         `${color} dot${name === undefined ? '' : ` from ${name}`}`,
       room: (color: string, name: string) => `${color} room “${name}”`,
@@ -1461,6 +1465,24 @@ export const en = {
       moodNamesOn: 'Each slider shows whose it is.',
       moodNamesOff: 'Nobody sees whose slider is whose.',
       moodHint: 'Press the scale to place your slider',
+      wheelSettings: 'Wheel settings',
+      wheelEntries: 'Entries',
+      wheelEntriesHint: 'One per line, up to 100.',
+      wheelPeople: 'Add people on the board',
+      wheelNotes: (count: number) =>
+        plural('en', count, {
+          one: 'Add the selected note',
+          other: 'Add the # selected notes',
+        }),
+      wheelOnce: 'Each only once',
+      wheelOnceOn: 'A pick is taken out until you start over.',
+      wheelOnceOff: 'Every entry can come up again.',
+      wheelSpin: 'Spin',
+      wheelReset: 'Start over',
+      wheelLeft: (left: number, all: number) => `${left} of ${all} left`,
+      wheelTap: 'Press the middle to spin',
+      wheelEmpty: 'Add entries to spin',
+      wheelAllPicked: 'Everything was picked',
       textSize: 'Text size',
       showDone: 'Show done',
       hideDone: 'Hide done',

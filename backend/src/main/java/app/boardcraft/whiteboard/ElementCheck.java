@@ -180,6 +180,7 @@ public final class ElementCheck {
             case "dotpool" -> dotPool(data);
             case "dot" -> dot(data);
             case "mood" -> mood(data);
+            case "wheel" -> wheel(data);
             case "table" -> table(data);
             case "room" -> room(data);
             default -> throw invalid();
@@ -433,6 +434,90 @@ public final class ElementCheck {
     /** Whether a checked element is a mood meter whose sliders carry no names. */
     static boolean anonymousMood(String type, JsonNode data) {
         return type.equals("mood") && data != null && !(data.has("named") && data.get("named").asBoolean(false));
+    }
+
+    /** The most entries a wheel of fortune holds. */
+    static final int MAX_WHEEL_ENTRIES = 100;
+
+    /** The longest text of an entry of a wheel. */
+    static final int MAX_WHEEL_TEXT = 80;
+
+    /** The id of an entry of a wheel. */
+    private static final java.util.regex.Pattern WHEEL_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
+
+    /**
+     * A wheel of fortune (#388): a box, its entries, each with an id and one
+     * line of text, whether picks are taken out ({@code once}, kept only when
+     * true), the ids taken out, and the last spin. {@link BoardRooms} keeps the
+     * stored spin and the ids taken out when a wheel on the board is stored
+     * again: only the server spins.
+     */
+    private static ObjectNode wheel(JsonNode data) {
+        ObjectNode clean = box(data);
+        JsonNode entries = data.get("entries");
+        ArrayNode list = clean.putArray("entries");
+        if (entries != null) {
+            if (!entries.isArray() || entries.size() > MAX_WHEEL_ENTRIES) {
+                throw invalid();
+            }
+            Set<String> seen = new HashSet<>();
+            for (JsonNode entry : entries) {
+                if (!entry.isObject()) {
+                    throw invalid();
+                }
+                String id = wheelId(entry.get("id"));
+                String text = oneLine(string(entry.get("text"), MAX_WHEEL_TEXT)).strip();
+                if (!seen.add(id) || text.isEmpty()) {
+                    throw invalid();
+                }
+                list.addObject().put("id", id).put("text", text);
+            }
+        }
+        JsonNode once = data.get("once");
+        if (once != null && once.isBoolean() && once.booleanValue()) {
+            clean.put("once", true);
+        }
+        JsonNode out = data.get("out");
+        if (out != null) {
+            if (!out.isArray() || out.size() > MAX_WHEEL_ENTRIES) {
+                throw invalid();
+            }
+            Set<String> seen = new HashSet<>();
+            ArrayNode ids = clean.putArray("out");
+            for (JsonNode id : out) {
+                if (!seen.add(wheelId(id))) {
+                    throw invalid();
+                }
+                ids.add(id.stringValue());
+            }
+        }
+        JsonNode spin = data.get("spin");
+        if (spin != null) {
+            if (!spin.isObject() || !spin.path("at").isIntegralNumber() || spin.get("at").longValue() < 0
+                    || !spin.path("turns").isIntegralNumber()) {
+                throw invalid();
+            }
+            int turns = spin.get("turns").intValue();
+            double offset = number(spin.get("offset"), 1);
+            if (turns < WheelSpins.FEWEST_TURNS || turns > WheelSpins.MOST_TURNS || offset < WheelSpins.LOWEST_OFFSET
+                    || offset > WheelSpins.HIGHEST_OFFSET) {
+                throw invalid();
+            }
+            clean.putObject("spin")
+                .put("winner", wheelId(spin.get("winner")))
+                .put("at", spin.get("at").longValue())
+                .put("turns", turns)
+                .put("offset", offset);
+        }
+        return clean;
+    }
+
+    private static String wheelId(JsonNode node) {
+        String id = string(node, 40);
+        if (!WHEEL_ID.matcher(id).matches()) {
+            throw invalid();
+        }
+        return id;
     }
 
     /** Whether a checked element is a voting dot without a name, whose placing tells nobody who placed it. */

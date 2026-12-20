@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 
 import type { Page, WebSocketRoute } from '@playwright/test'
 
-import type { MoodVote, TodoEntry } from '../src/whiteboard/model'
+import type { MoodVote, TodoEntry, WheelData } from '../src/whiteboard/model'
 import { applyTodoOp, type TodoOp } from '../src/whiteboard/todo'
+import { withWheelOp, type WheelOp } from '../src/whiteboard/wheelSpin'
 
 export type Role = 'owner' | 'editor' | 'viewer'
 export type Background = 'grid' | 'plain'
@@ -656,6 +657,40 @@ export class BoardServer {
         if (next !== stored) {
           broadcast(room, { type: 'elements', by, elements: [next] }, from)
         }
+        send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
+        break
+      }
+      case 'wheel': {
+        // As the real server: it picks, and nobody else does.
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const stored = room.elements.get(message.element as string)
+        const data =
+          stored === undefined || stored.deleted || stored.type !== 'wheel'
+            ? null
+            : withWheelOp(
+                stored.data as unknown as WheelData,
+                message.op as WheelOp,
+                Date.now(),
+              )
+        if (stored === undefined || data === null) {
+          send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: stored === undefined ? [] : [stored],
+          })
+          return
+        }
+        const next = {
+          ...stored,
+          data: data as unknown as Record<string, unknown>,
+          version: stored.version + 1,
+        }
+        room.elements.set(stored.id, next)
+        broadcast(room, { type: 'elements', by, elements: [next] }, from)
         send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
         break
       }

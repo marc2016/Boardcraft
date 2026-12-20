@@ -14,7 +14,8 @@ import type { Playback } from '@/whiteboard/playback'
 import type { SocketLike } from '@/whiteboard/sync'
 import { applyTodoOp, type TodoOp } from '@/whiteboard/todo'
 import { moodKey, withMoodOp, type MoodOp } from '@/whiteboard/mood'
-import type { MoodData } from '@/whiteboard/model'
+import { withWheelOp, type WheelOp } from '@/whiteboard/wheelSpin'
+import type { MoodData, WheelData } from '@/whiteboard/model'
 
 import { ADA } from './server'
 
@@ -92,6 +93,8 @@ export class FakeBoardServer {
   /** Per parking lot, who is parked in it, the first first. */
   readonly parkings = new Map<string, Reactor[]>()
   readonly sockets: FakeSocket[] = []
+  /** Numbers from 0 to below 1 for the picks of wheels; a test may set them. */
+  wheelRandom: () => number = Math.random
   /** Every `mood` message that came in, the first first. */
   readonly moodMessages: Record<string, unknown>[] = []
   name = 'Sprint planning'
@@ -867,6 +870,46 @@ export class FakeBoardServer {
           data: { ...stored.data, entries: [...entries] },
           version: stored.version + 1,
         }
+        this.elements.set(stored.id, next)
+        this.broadcast({ type: 'elements', by, elements: [next] }, from)
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: [next],
+        })
+        break
+      }
+      case 'wheel': {
+        // As the real server: it picks, and a put never sets the pick.
+        if (from.role === 'viewer') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
+          return
+        }
+        const stored = this.elements.get(message.element as string)
+        const data =
+          stored === undefined || stored.deleted || stored.type !== 'wheel'
+            ? null
+            : withWheelOp(
+                stored.data as WheelData,
+                message.op as WheelOp,
+                this.now(),
+                this.wheelRandom,
+              )
+        if (stored === undefined || data === null) {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: stored === undefined ? [] : [stored],
+          })
+          return
+        }
+        const next = { ...stored, data, version: stored.version + 1 }
         this.elements.set(stored.id, next)
         this.broadcast({ type: 'elements', by, elements: [next] }, from)
         this.send(from, {

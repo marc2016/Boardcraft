@@ -37,6 +37,8 @@ import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
 import { MoodSettings } from './MoodSettings'
+import { selectedWheel } from './wheel'
+import { WheelSettings } from './WheelSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -257,6 +259,7 @@ export function SelectionBar() {
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
+  const wheel = store.canEdit ? selectedWheel(store) : undefined
 
   return (
     <Island
@@ -414,6 +417,9 @@ export function SelectionBar() {
         </>
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
+      {wheel !== undefined && (
+        <WheelSettings wheel={wheel.wheel} notes={wheel.notes} />
+      )}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

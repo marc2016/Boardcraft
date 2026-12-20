@@ -9,6 +9,7 @@ import { formatList } from '@/lib/format'
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
 import { moodAverage } from './mood'
+import { winnerOf } from './wheel'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
   COLOR_NAMES,
@@ -189,6 +190,11 @@ function name(element: BoardElement, longest: number): string {
         element.data.votes.length,
         moodAverage(element),
         element.data.named === true,
+      )
+    case 'wheel':
+      return words.wheel(
+        element.data.entries.length,
+        winnerOf(element.data)?.text,
       )
     case 'table':
       return tableName(element)

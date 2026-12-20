@@ -112,6 +112,7 @@ import {
 import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
 import { useFace } from './fonts'
 import { TimerBody } from './TimerView'
+import { WheelBody } from './WheelView'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
 
 /** The colour of done entries and of the progress: dark enough to read on every note colour. */
@@ -874,6 +875,12 @@ export const ElementView = memo(function ElementView({
           data-named={element.data.named === true ? '' : undefined}
         >
           <MoodBody element={element} mine={moodKey} canVote={canVote} />
+        </g>
+      )
+    case 'wheel':
+      return (
+        <g data-element={elementId} data-type="wheel">
+          <WheelBody element={element} />
         </g>
       )
     case 'dot':

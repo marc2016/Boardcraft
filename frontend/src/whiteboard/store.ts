@@ -91,6 +91,7 @@ import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
 import { moodKey, withMoodOp, type MoodOp } from './mood'
+import { canSpin, type WheelOp } from './wheel'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -105,6 +106,7 @@ export type Tool =
   | 'pad'
   | 'dotpool'
   | 'mood'
+  | 'wheel'
   | 'table'
   | 'shape'
   | 'text'
@@ -246,6 +248,8 @@ export interface ChangeListener {
   changedTodo?(element: string, op: TodoOp): void
   /** The person set or took back their slider on a mood meter, or took all back. */
   changedMood?(element: string, op: MoodOp): void
+  /** The person spun a wheel of fortune, or brought its entries back. */
+  changedWheel?(element: string, op: WheelOp): void
   /**
    * The person changed an element. `created` says that it was not there
    * before this change, so that it can be stored before it is moved.
@@ -1896,6 +1900,23 @@ export class BoardStore {
     if (send) {
       this.listener?.changedMood?.(id, op)
     }
+  }
+
+  /**
+   * Asks the server to spin a wheel, or to bring its entries back. Editors
+   * may, also on a locked wheel. Nothing changes here: the server picks, and
+   * everybody sees the spin when it tells. It is no step of the history.
+   */
+  changeWheel(id: string, op: WheelOp) {
+    const wheel = this.elements.get(id)
+    if (
+      !this.canEdit ||
+      wheel?.type !== 'wheel' ||
+      (op.op === 'spin' && !canSpin(wheel.data, this.clock.now()))
+    ) {
+      return
+    }
+    this.listener?.changedWheel?.(id, op)
   }
 
   startEditingTodo(id: string, focus: string | null = null) {

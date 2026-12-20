@@ -38,7 +38,8 @@ public class BoardToolCatalog {
     private static final String SPECIAL = """
             Special elements: icon (icon: a name from search_icons, color), emoji (emoji), timer (label, seconds, \
             mode), parking (a parking lot for open points: label), pad (a pad of sticky notes: color), dotpool \
-            (dots to vote with: colors, named), mood (a mood meter: named), inbox (notes from guests: label), todo \
+            (dots to vote with: colors, named), mood (a mood meter: named), wheel (a wheel of fortune that the \
+            people on the board spin: entries, up to 100 short texts), inbox (notes from guests: label), todo \
             (title, entries), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
             video (url: a YouTube or Vimeo link) and room (a room of a breakout: label, 1200 by 800, at least 400 by \
             300). Mind maps and tables have tools of their own.""";
@@ -248,7 +249,7 @@ public class BoardToolCatalog {
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
-                                      "emoji", "timer", "parking", "pad", "dotpool", "mood", "inbox", "todo",
+                                      "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
                                       "image", "video", "room"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},

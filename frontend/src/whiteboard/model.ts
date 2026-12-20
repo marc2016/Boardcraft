@@ -485,6 +485,40 @@ export interface MoodData extends Lockable {
   votes: MoodVote[]
 }
 
+/** One entry of a wheel of fortune: a name or a topic. */
+export interface WheelEntry {
+  id: string
+  text: string
+}
+
+/** The last spin of a wheel, as the server made it; see `wheel.ts`. */
+export interface WheelSpin {
+  /** The id of the picked entry. */
+  winner: string
+  /** The server's time of the spin, in milliseconds since 1970. */
+  at: number
+  /** Whole turns before the wheel stops, 4 to 6. */
+  turns: number
+  /** Where in the winner's slice the pointer stops, from 0.15 to 0.85. */
+  offset: number
+}
+
+/**
+ * A wheel of fortune (#388): entries as equal slices, spun by the server,
+ * which picks one. With `once`, picked entries are taken out (`out`). `spin`
+ * and `out` are set only by the server, through the `wheel` message.
+ */
+export interface WheelData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  entries: WheelEntry[]
+  once?: boolean
+  out?: string[]
+  spin?: WheelSpin
+}
+
 /**
  * A room: a named frame that marks an area of the board, which a group works in
  * during a breakout (#270). It lies below every other element; what lies in it,
@@ -705,6 +739,7 @@ export type PadElement = Common & { type: 'pad'; data: PadData }
 export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
+export type WheelElement = Common & { type: 'wheel'; data: WheelData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
 export type BoardElement =
@@ -726,6 +761,7 @@ export type BoardElement =
   | DotPoolElement
   | DotElement
   | MoodElement
+  | WheelElement
   | TableElement
   | RoomElement
 export type ElementType = BoardElement['type']
@@ -927,7 +963,8 @@ export function colorsFor(type: ElementType): readonly string[] {
           type === 'emoji' ||
           type === 'video' ||
           type === 'dotpool' ||
-          type === 'mood'
+          type === 'mood' ||
+          type === 'wheel'
         ? []
         : Object.keys(INK_COLORS)
 }
