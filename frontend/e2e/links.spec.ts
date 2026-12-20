@@ -78,13 +78,10 @@ async function paste(page: Page, text: string) {
   await page.evaluate((text) => {
     const data = new DataTransfer()
     data.setData('text/plain', text)
-    document.dispatchEvent(
-      new ClipboardEvent('paste', {
-        clipboardData: data,
-        bubbles: true,
-        cancelable: true,
-      }),
-    )
+    // Firefox leaves out the data given to a ClipboardEvent made by a page.
+    const event = new Event('paste', { bubbles: true, cancelable: true })
+    Object.defineProperty(event, 'clipboardData', { value: data })
+    document.dispatchEvent(event)
   }, text)
 }
 
