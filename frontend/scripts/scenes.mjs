@@ -550,3 +550,228 @@ export const votingScene = (() => {
     },
   }
 })()
+
+/**
+ * Elements with ids as the server makes them, for the videos of the newer
+ * workshop tools: dots, mood meters, anonymous areas, rooms and the assistant.
+ */
+function maker(prefix) {
+  let serial = 0
+  const made = (type, data) => {
+    serial += 1
+    return {
+      id: `${prefix}-0000-4000-8000-${String(serial).padStart(12, '0')}`,
+      type,
+      z: serial,
+      version: 1,
+      data,
+    }
+  }
+  const card = (x, y, color, content) =>
+    made('note', { x, y, w: 176, h: 176, color, text: content })
+  const heading = (x, y, w, content) =>
+    made('text', { x, y, w, color: 'ink', size: 'l', text: content })
+  return { made, card, heading }
+}
+
+/** Six retro notes and a pool of blue and orange dots, before anybody voted. */
+export const dotScene = (() => {
+  const { made, card, heading } = maker('5c0e7a12')
+  const title = heading(0, -96, 640, 'Retro: what do we fix first?')
+  const notes = [
+    card(0, 0, 'yellow', 'Builds take 20 minutes'),
+    card(196, 0, 'pink', 'Flaky end-to-end tests'),
+    card(392, 0, 'blue', 'Too many meetings'),
+    card(0, 196, 'yellow', 'Unclear acceptance criteria'),
+    card(196, 196, 'green', 'Pairing helped a lot'),
+    card(392, 196, 'orange', 'Reviews wait for days'),
+  ]
+  const pool = made('dotpool', {
+    x: 620,
+    y: 100,
+    w: 176,
+    h: 140,
+    colors: ['blue', 'orange'],
+  })
+  /** A dot as another person pulls it, in a row along the bottom of a note. */
+  let dots = 0
+  const dot = (on, index, color) => {
+    dots += 1
+    return {
+      id: `5c0e7a12-0000-4000-9000-${String(dots).padStart(12, '0')}`,
+      type: 'dot',
+      z: 100 + dots,
+      version: 1,
+      data: {
+        x: on.data.x + 14 + index * 30,
+        y: on.data.y + on.data.h - 50,
+        w: 36,
+        h: 36,
+        color,
+      },
+    }
+  }
+  return {
+    elements: [title, ...notes, pool],
+    marks: {
+      notes,
+      pool,
+      dot,
+      graceAt: { x: 900, y: 40 },
+      alanAt: { x: 820, y: 420 },
+    },
+  }
+})()
+
+/** An anonymous mood meter with three answers already in. */
+export const moodScene = (() => {
+  const { made, heading } = maker('5c0e7a13')
+  const title = heading(0, -110, 640, 'How did the sprint feel?')
+  const meter = made('mood', {
+    x: 0,
+    y: 0,
+    w: 720,
+    h: 240,
+    votes: [42, 58, 71].map((value, index) => ({
+      key: `${index + 1}`.padStart(32, 'b'),
+      value,
+    })),
+  })
+  return {
+    elements: [title, meter],
+    marks: {
+      meter,
+      graceAt: { x: 600, y: -70 },
+      alanAt: { x: -40, y: 300 },
+    },
+  }
+})()
+
+/** Ideas on a board, with room beside them for an anonymous area. */
+export const anonymousScene = (() => {
+  const { card, heading } = maker('5c0e7a14')
+  const title = heading(0, -96, 760, 'Team health check')
+  const notes = [
+    card(0, 0, 'green', 'Great support from the team'),
+    card(0, 196, 'yellow', 'Clear goals this quarter'),
+  ]
+  return {
+    elements: [title, ...notes],
+    marks: {
+      notes,
+      area: { x: 214, y: -20, w: 540, h: 400 },
+      graceAt: { x: 800, y: 330 },
+      alanAt: { x: 810, y: 50 },
+    },
+  }
+})()
+
+/** Three rooms for a design sprint, each with its task. */
+export const breakoutScene = (() => {
+  const { made, card, heading } = maker('5c0e7a15')
+  const title = heading(
+    0,
+    -120,
+    1200,
+    'Design sprint: three ideas, three teams',
+  )
+  const rooms = ['Onboarding', 'Pricing', 'Mobile app'].map((label, index) => {
+    const room = made('room', {
+      x: index * 640,
+      y: 0,
+      w: 600,
+      h: 460,
+      label,
+      color: ['blue', 'green', 'orange'][index],
+    })
+    room.z = 0
+    return room
+  })
+  const tasks = [
+    card(40, 70, 'yellow', 'Sketch the first five minutes'),
+    card(680, 70, 'yellow', 'Three price plans, one page'),
+    card(1320, 70, 'yellow', 'What does the phone do first?'),
+  ]
+  return {
+    elements: [...rooms, title, ...tasks],
+    marks: {
+      rooms,
+      tasks,
+      graceAt: { x: 900, y: 600 },
+      alanAt: { x: 300, y: 620 },
+      othersAt: {
+        c4: { x: 1500, y: 640 },
+        c5: { x: 640, y: 680 },
+        c6: { x: 1200, y: 600 },
+      },
+    },
+  }
+})()
+
+/** The retro with its dots, before the assistant turns the winners into actions. */
+export const assistantScene = (() => {
+  const { made, card, heading } = maker('5c0e7a16')
+  const title = heading(0, -96, 640, 'Retro: what do we fix first?')
+  const builds = card(0, 0, 'yellow', 'Builds take 20 minutes')
+  const flaky = card(196, 0, 'pink', 'Flaky end-to-end tests')
+  const meetings = card(392, 0, 'blue', 'Too many meetings')
+  const criteria = card(0, 196, 'yellow', 'Unclear acceptance criteria')
+  const pairing = card(196, 196, 'green', 'Pairing helped a lot')
+  const reviews = card(392, 196, 'orange', 'Reviews wait for days')
+  const dots = []
+  const vote = (on, colors) =>
+    colors.forEach((color, index) =>
+      dots.push(
+        made('dot', {
+          x: on.data.x + 14 + index * 30,
+          y: on.data.y + on.data.h - 50,
+          w: 36,
+          h: 36,
+          color,
+        }),
+      ),
+    )
+  vote(builds, ['blue', 'blue', 'orange', 'blue', 'orange'])
+  vote(flaky, ['orange', 'blue', 'blue', 'blue'])
+  vote(meetings, ['blue', 'orange'])
+  vote(criteria, ['orange', 'blue', 'orange'])
+  vote(reviews, ['blue'])
+  /** The actions the assistant writes, below the notes they answer. */
+  const actionsTitle = {
+    ...heading(0, 392, 640, 'Actions'),
+    id: '5c0e7a16-0000-4000-9000-000000000001',
+    z: 200,
+  }
+  const actions = [
+    [builds, 'Cache the dependencies in CI'],
+    [flaky, 'Quarantine flaky tests, fix one a day'],
+    [criteria, 'Write acceptance criteria in refinement'],
+  ].map(([on, content], index) => ({
+    id: `5c0e7a16-0000-4000-9000-00000000000${index + 2}`,
+    type: 'note',
+    z: 201 + index,
+    version: 1,
+    data: {
+      x: index * 196,
+      y: 456,
+      w: 176,
+      h: 176,
+      color: 'green',
+      text: content,
+    },
+    on,
+  }))
+  return {
+    elements: [
+      title,
+      builds,
+      flaky,
+      meetings,
+      criteria,
+      pairing,
+      reviews,
+      ...dots,
+    ],
+    marks: { builds, flaky, criteria, actionsTitle, actions },
+  }
+})()

@@ -7,6 +7,7 @@
 // no backend is needed. The boards hold the scenes of `scenes.mjs`; their preview
 // pictures on the tiles are the ones the app itself makes when a board is left.
 
+import { createHash } from 'node:crypto'
 import { mkdir, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -14,7 +15,12 @@ import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
 import {
+  anonymousScene,
+  assistantScene,
+  breakoutScene,
+  dotScene,
   inboxScene,
+  moodScene,
   padScene,
   scenes,
   tableScene,
@@ -542,6 +548,332 @@ const shots = [
       await page.waitForTimeout(1500)
     },
   },
+  {
+    file: `${website}video-dot-voting.webm`,
+    viewport: video,
+    path: '/b/b-retro',
+    scene: dotScene,
+    people: true,
+    pointer: { x: 760, y: 470 },
+    record: async (page, live, hand) => {
+      // Ada pulls dots out of the pool; the others vote at the same time, unseen.
+      const { pool, notes, dot } = dotScene.marks
+      const box = await page
+        .locator(`[data-element="${pool.id}"]`)
+        .boundingBox()
+      const pile = (index) => ({
+        x: box.x + (box.width / 2) * (index + 0.5),
+        y: box.y + box.height * 0.62,
+      })
+      // A dot lands on a free place in the row along the bottom of its note.
+      const zoom = box.width / pool.data.w
+      const pull = async (from, on, index) => {
+        const note = await page
+          .locator(`[data-element="${notes[on].id}"]`)
+          .boundingBox()
+        await hand.drag(from, {
+          x: note.x + (32 + index * 30) * zoom,
+          y: note.y + 144 * zoom,
+          ms: 700,
+        })
+        await page.waitForTimeout(250)
+      }
+      const theirs = async (by, on, index, color) => {
+        live.hide(by)
+        live.add(by, dot(notes[on], index, color))
+        await page.waitForTimeout(350)
+      }
+      await page.waitForTimeout(400)
+      await theirs('c2', 1, 0, 'orange')
+      await pull(pile(0), 0, 0)
+      await theirs('c3', 0, 1, 'blue')
+      await theirs('c2', 3, 0, 'orange')
+      await pull(pile(0), 1, 1)
+      await theirs('c3', 1, 2, 'blue')
+      await theirs('c2', 0, 2, 'orange')
+      await pull(pile(1), 0, 3)
+      await theirs('c3', 2, 0, 'blue')
+      await theirs('c2', 1, 3, 'orange')
+      await hand.click(870, 470)
+      await live.glide('c2', 820, 150, 600)
+      await live.glide('c3', 700, 520, 600)
+      await hand.glide(880, 560)
+      await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-mood-meter.webm`,
+    viewport: video,
+    path: '/b/b-retro',
+    scene: moodScene,
+    people: true,
+    pointer: { x: 760, y: 520 },
+    record: async (page, live, hand) => {
+      // The others answer, unseen: only their sliders arrive.
+      const { meter } = moodScene.marks
+      let others = 0
+      const answer = async (value) => {
+        others += 1
+        const now = live.stored(meter.id)
+        const votes = [
+          ...now.data.votes,
+          { key: `${others}`.padStart(32, 'c'), value },
+        ]
+        live.add('c2', { ...now, data: { ...now.data, votes } })
+        await page.waitForTimeout(700)
+      }
+      await page.waitForTimeout(500)
+      await answer(64)
+      await answer(35)
+      const box = await page.locator('[data-mood-scale]').boundingBox()
+      const at = (value) => ({
+        x: box.x + box.height / 2 + ((box.width - box.height) * value) / 100,
+        y: box.y + box.height / 2,
+      })
+      // Ada answers, thinks again and drags her slider a little further.
+      const first = at(60)
+      await hand.click(first.x, first.y)
+      await page.waitForTimeout(700)
+      const last = at(82)
+      await hand.drag(first, { ...last, ms: 700 })
+      await page.waitForTimeout(500)
+      await answer(77)
+      await answer(88)
+      await hand.glide(860, 540)
+      await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-anonymous-area.webm`,
+    viewport: video,
+    path: '/b/b-retro',
+    scene: anonymousScene,
+    people: true,
+    pointer: { x: 760, y: 500 },
+    record: async (page, live, hand) => {
+      // Ada draws an anonymous area beside the notes.
+      const { notes, area } = anonymousScene.marks
+      const first = await page
+        .locator(`[data-element="${notes[0].id}"]`)
+        .boundingBox()
+      const zoom = first.width / notes[0].data.w
+      const screen = (x, y) => ({
+        x: first.x + x * zoom,
+        y: first.y + y * zoom,
+      })
+      await hand.clickOn(
+        page
+          .getByRole('toolbar', { name: 'Tools' })
+          .getByRole('button', { name: 'Anonymous area', exact: true }),
+      )
+      await hand.drag(screen(area.x, area.y), {
+        ...screen(area.x + area.w, area.y + area.h),
+        ms: 800,
+      })
+      await page.keyboard.press('Escape')
+      await hand.glide(900, 160)
+      // Grace and Alan walk into it: their pointers are gone while they write there.
+      const write = async (by, id, x, y, color, words) => {
+        const note = (text) =>
+          live.add(by, {
+            id,
+            type: 'note',
+            z: 100,
+            version: 1,
+            data: { x, y, w: 176, h: 176, color, text },
+          })
+        note('')
+        for (let length = 2; length < words.length; length += 2) {
+          await page.waitForTimeout(90)
+          note(words.slice(0, length))
+        }
+        note(words)
+      }
+      await live.glide('c2', 600, 260, 900)
+      live.hide('c2')
+      await page.waitForTimeout(400)
+      await write(
+        'c2',
+        '5c0e7a14-0000-4000-9000-000000000001',
+        250,
+        90,
+        'pink',
+        'Too much overtime lately',
+      )
+      await live.glide('c3', 660, 110, 700)
+      live.hide('c3')
+      await page.waitForTimeout(400)
+      await write(
+        'c3',
+        '5c0e7a14-0000-4000-9000-000000000002',
+        460,
+        110,
+        'blue',
+        'Roles in the new team are unclear',
+      )
+      await page.waitForTimeout(700)
+      // Out again, Grace is seen where she leaves it.
+      await live.glide('c2', 770, 330, 16)
+      await live.glide('c2', 840, 290, 700)
+      await page.waitForTimeout(1500)
+    },
+  },
+  {
+    file: `${website}video-breakout-rooms.webm`,
+    viewport: video,
+    path: '/b/b-kickoff',
+    scene: breakoutScene,
+    people: true,
+    crowd: [
+      {
+        id: 'c4',
+        accountId: null,
+        guestId: 'sam',
+        name: 'Sam',
+        color: 4,
+        guest: true,
+      },
+      {
+        id: 'c5',
+        accountId: null,
+        guestId: 'kim',
+        name: 'Kim',
+        color: 8,
+        guest: true,
+      },
+      {
+        id: 'c6',
+        accountId: '0b6f8a0e-0000-4000-8000-000000000006',
+        name: 'Linus Pauling',
+        color: 10,
+      },
+    ],
+    pointer: { x: 700, y: 520 },
+    record: async (page, live, hand) => {
+      // Ada shuffles everybody into the three rooms and starts ten minutes.
+      await hand.clickOn(page.getByRole('button', { name: /, board menu$/ }))
+      await hand.clickOn(page.getByRole('menuitem', { name: 'Breakout rooms' }))
+      const dialog = page.getByRole('dialog', { name: 'Breakout rooms' })
+      await dialog.waitFor()
+      await page.waitForTimeout(700)
+      await hand.clickOn(dialog.getByRole('button', { name: 'Shuffle' }))
+      await page.waitForTimeout(1200)
+      await hand.clickOn(
+        dialog.getByRole('button', { name: '10 min', exact: true }),
+      )
+      await hand.clickOn(dialog.getByRole('button', { name: 'Start breakout' }))
+      // Everybody's view goes to their room; their pointers turn up there.
+      const into = [
+        ['c2', 180, 330],
+        ['c5', 420, 260],
+        ['c3', 820, 300],
+        ['c6', 1060, 360],
+        ['c4', 1500, 320],
+      ]
+      await Promise.all(
+        into.map(([id, x, y], index) =>
+          new Promise((done) => setTimeout(done, index * 150)).then(() =>
+            live.glide(id, x, y, 900),
+          ),
+        ),
+      )
+      await page.waitForTimeout(800)
+      // She looks into a room from the bar.
+      const bar = page.locator('[data-slot="breakout-bar"]')
+      await hand.clickOn(bar.getByRole('button', { name: 'Go to a room' }))
+      await hand.clickOn(page.getByRole('menuitem', { name: 'Pricing' }))
+      await page.waitForTimeout(2500)
+    },
+  },
+  {
+    file: `${website}video-assistant.webm`,
+    viewport: video,
+    path: '/b/b-retro',
+    scene: assistantScene,
+    assistant: true,
+    turns: [],
+    panel: { x: 592, y: 72, w: 352, h: 470 },
+    pointer: { x: 700, y: 520 },
+    act: async (page) => {
+      // The notes to the left, so that the panel leaves them in sight.
+      await page.getByRole('button', { name: 'Zoom out' }).click()
+      await page.waitForTimeout(300)
+      await page.getByRole('button', { name: 'Zoom out' }).click()
+      await page.waitForTimeout(300)
+      const title = page.locator(
+        `[data-element="${assistantScene.elements[0].id}"]`,
+      )
+      await page.mouse.move(400, 300)
+      for (let tries = 0; tries < 6; tries++) {
+        const box = await title.boundingBox()
+        const off = { x: box.x - 48, y: box.y - 108 }
+        if (Math.abs(off.x) < 8 && Math.abs(off.y) < 8) break
+        await page.mouse.wheel(off.x, off.y)
+        await page.waitForTimeout(300)
+      }
+    },
+    answer: async (route, live) => {
+      // The assistant writes the actions onto the board while it answers.
+      const { actionsTitle, actions } = assistantScene.marks
+      await new Promise((done) => setTimeout(done, 1400))
+      live.add('ca', actionsTitle)
+      for (const { on, ...action } of actions) {
+        await new Promise((done) => setTimeout(done, 450))
+        live.add('ca', action)
+      }
+      await new Promise((done) => setTimeout(done, 500))
+      const events = [
+        ['step', { tool: 'read_board', count: 1, kinds: {}, failed: false }],
+        [
+          'step',
+          {
+            tool: 'create_elements',
+            count: 4,
+            kinds: { note: 3, text: 1 },
+            failed: false,
+          },
+        ],
+        [
+          'text',
+          {
+            delta: `The three notes with the most dots now have an action each, below the retro:\n\n${actions
+              .map(
+                ({ on, id, data }) =>
+                  `- [[${on.id}|${on.data.text}]] → [[${id}|${data.text}]]`,
+              )
+              .join('\n')}`,
+          },
+        ],
+        [
+          'done',
+          { request: route.request().postDataJSON().request, stopped: false },
+        ],
+      ]
+      await route.fulfill({
+        contentType: 'text/event-stream',
+        body: events
+          .map(
+            ([name, data]) => `event:${name}\ndata:${JSON.stringify(data)}\n\n`,
+          )
+          .join(''),
+      })
+    },
+    record: async (page, live, hand) => {
+      await hand.clickOn(page.getByRole('button', { name: 'AI assistant' }))
+      const panel = page.getByRole('complementary', { name: 'AI assistant' })
+      const field = panel.getByLabel('Describe what you want')
+      await hand.clickOn(field)
+      await page.keyboard.type(
+        'Write an action for each of the three notes with the most dots',
+        { delay: 35 },
+      )
+      await hand.clickOn(panel.getByRole('button', { name: 'Send' }))
+      await panel.getByText('Cache the dependencies in CI').waitFor()
+      await page.waitForTimeout(1000)
+      await hand.glide(470, 250)
+      await page.waitForTimeout(2000)
+    },
+  },
 ]
 
 const account = {
@@ -839,34 +1171,41 @@ async function mock(page, shot = {}, live = {}) {
   }
   if (shot.assistant) {
     // The assistant panel on a board with a key, and the conversation kept for Ada.
-    await page.addInitScript(() => {
-      localStorage.setItem(
-        'boardcraft.assistant.privacy.b-retro',
-        'seen-kept-2-voice',
-      )
-      // The panel moved off its edge and made wider, as a person may (#357).
-      localStorage.setItem(
-        'boardcraft.panel.assistant',
-        JSON.stringify({ x: 1012, y: 88, w: 416, h: 700 }),
-      )
-    })
+    await page.addInitScript(
+      (panel) => {
+        localStorage.setItem(
+          'boardcraft.assistant.privacy.b-retro',
+          'seen-kept-2-voice',
+        )
+        // The panel moved off its edge and made wider, as a person may (#357).
+        localStorage.setItem(
+          'boardcraft.panel.assistant',
+          JSON.stringify(panel),
+        )
+      },
+      shot.panel ?? { x: 1012, y: 88, w: 416, h: 700 },
+    )
     await page.route(
       /\/api\/boards\/[^/]+\/assistant(\/[^?]*)?(\?.*)?$/,
       (route) =>
         new URL(route.request().url()).pathname.endsWith('/conversation')
-          ? route.fulfill({ json: { kept: true, turns: assistantTurns } })
-          : route.fulfill({
-              json: {
-                available: true,
-                write: true,
-                setUp: false,
-                provider: 'Anthropic',
-                address: null,
-                images: true,
-                kept: true,
-                voice: true,
-              },
-            }),
+          ? route.fulfill({
+              json: { kept: true, turns: shot.turns ?? assistantTurns },
+            })
+          : route.request().method() === 'POST'
+            ? shot.answer(route, live)
+            : route.fulfill({
+                json: {
+                  available: true,
+                  write: true,
+                  setUp: false,
+                  provider: 'Anthropic',
+                  address: null,
+                  images: true,
+                  kept: true,
+                  voice: true,
+                },
+              }),
     )
   }
   // The overview asks for its folders and for its boards a page at a time (#26).
@@ -958,7 +1297,6 @@ async function mock(page, shot = {}, live = {}) {
     }
     live.chat = (by, text) =>
       say({ type: 'chat', by: by.id, messages: [written(by, text)] })
-    live.add = (by, added) => say({ type: 'elements', by, elements: [added] })
     live.react = (element, emoji, people) =>
       say({
         type: 'reactions',
@@ -969,15 +1307,116 @@ async function mock(page, shot = {}, live = {}) {
       ? [
           { id: 'c2', accountId: grace.id, name: grace.name, color: 6 },
           { id: 'c3', accountId: alan.id, name: alan.name, color: 2 },
+          ...(shot.crowd ?? []),
         ]
       : []
+    // What lies on the board, as the server keeps it, for the answers below.
+    const stored = new Map(
+      scene.elements.map((element) => [element.id, element]),
+    )
+    const stores = (elements) =>
+      elements.map((element) => {
+        const next = {
+          ...element,
+          version: (stored.get(element.id)?.version ?? 0) + 1,
+        }
+        stored.set(next.id, next)
+        return next
+      })
+    live.add = (by, added) =>
+      say({ type: 'elements', by, elements: stores([added]) })
+    live.hide = (id) => say({ type: 'cursor', id, hidden: true })
+    live.stored = (id) => stored.get(id)
+    // The breakout of the board (#270), kept as the server keeps it.
+    let breakout = null
+    const breakoutCommand = (message) => {
+      const now = Date.now()
+      const current = breakout ?? {
+        state: 'assigning',
+        rooms: [],
+        members: [],
+        timerRun: null,
+        startedBy: null,
+      }
+      const personOf = (other) => other.guestId ?? other.accountId
+      if (message.action === 'shuffle') {
+        breakout = {
+          ...current,
+          rooms: message.rooms,
+          members: others.map((other, index) => ({
+            person: personOf(other),
+            name: other.name,
+            room: message.rooms[index % message.rooms.length],
+          })),
+        }
+      } else if (message.action === 'assign') {
+        const other = others.find((one) => personOf(one) === message.person)
+        breakout = {
+          ...current,
+          members: [
+            ...current.members.filter(
+              (member) => member.person !== message.person,
+            ),
+            ...(message.room === null
+              ? []
+              : [
+                  {
+                    person: message.person,
+                    name: other.name,
+                    room: message.room,
+                  },
+                ]),
+          ],
+        }
+      } else if (message.action === 'start') {
+        const seconds = Number(message.seconds)
+        const timerRun = seconds > 0 ? `breakout-${now}` : null
+        if (timerRun !== null) {
+          say({
+            type: 'timer',
+            now,
+            timer: {
+              run: timerRun,
+              state: 'running',
+              durationMs: seconds * 1000,
+              remainingMs: seconds * 1000,
+              endsAt: now + seconds * 1000,
+              startedBy: { accountId: account.id, name: account.name },
+            },
+          })
+        }
+        breakout = {
+          ...current,
+          state: 'running',
+          rooms: [...new Set([...(message.rooms ?? []), ...current.rooms])],
+          timerRun,
+          startedBy: account.id,
+        }
+      } else if (message.action === 'end') {
+        if (current.timerRun !== null) {
+          say({ type: 'timer', now, timer: null })
+        }
+        breakout = null
+        say({
+          type: 'breakout',
+          by: 'c1',
+          seq: message.seq,
+          breakout: null,
+          back: message.view,
+        })
+        return
+      }
+      say({ type: 'breakout', by: 'c1', seq: message.seq, breakout })
+    }
     say({
       type: 'init',
       you: { id: 'c1', accountId: account.id, name: account.name, color: 0 },
+      voter: 'voter:ada',
       role: shot.previews ? 'owner' : found.role,
       board: { name: found.name, background: 'grid' },
       elements: scene.elements,
       people: others,
+      breakout: null,
       ...scene.init,
     })
     if (shot.people) {
@@ -985,7 +1424,13 @@ async function mock(page, shot = {}, live = {}) {
       at.set('c3', scene.marks.alanAt)
       say({ type: 'cursor', id: 'c2', ...scene.marks.graceAt })
       say({ type: 'cursor', id: 'c3', ...scene.marks.alanAt })
-      say({ type: 'selection', id: 'c2', ids: [scene.marks.selectedByGrace] })
+      for (const [id, point] of Object.entries(scene.marks.othersAt ?? {})) {
+        at.set(id, point)
+        say({ type: 'cursor', id, ...point })
+      }
+      if (scene.marks.selectedByGrace) {
+        say({ type: 'selection', id: 'c2', ids: [scene.marks.selectedByGrace] })
+      }
     }
     socket.onMessage((data) => {
       const message = JSON.parse(String(data))
@@ -994,11 +1439,35 @@ async function mock(page, shot = {}, live = {}) {
           type: 'elements',
           by: 'c1',
           seq: message.seq,
-          elements: message.elements.map((element) => ({
-            ...element,
-            version: 2,
-          })),
+          elements: stores(message.elements),
         })
+      } else if (message.type === 'mood') {
+        // As the server: the key of Ada's slider follows from her voter value and the meter.
+        const meter = stored.get(message.element)
+        const key = createHash('sha256')
+          .update(`voter:ada:${meter.id}`)
+          .digest('hex')
+          .slice(0, 32)
+        const votes = meter.data.votes.filter((vote) => vote.key !== key)
+        if (message.op.op === 'set') {
+          votes.push({ key, value: Math.round(message.op.value) })
+        }
+        say({
+          type: 'elements',
+          by: 'c1',
+          seq: message.seq,
+          elements: stores([
+            {
+              ...meter,
+              data: {
+                ...meter.data,
+                votes: message.op.op === 'clear' ? [] : votes,
+              },
+            },
+          ]),
+        })
+      } else if (message.type === 'breakout') {
+        breakoutCommand(message)
       } else if (message.type === 'chat') {
         say({
           type: 'chat',
@@ -1074,6 +1543,7 @@ function handOf(page, start) {
   }
   const centreOf = async (locator) => {
     await locator.waitFor()
+    await locator.scrollIntoViewIfNeeded()
     const box = await locator.boundingBox()
     return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
   }
