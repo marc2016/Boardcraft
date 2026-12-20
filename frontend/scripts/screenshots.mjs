@@ -19,6 +19,7 @@ import {
   scenes,
   tableScene,
   timeLapse,
+  votingScene,
 } from './scenes.mjs'
 
 const readme = fileURLToPath(
@@ -172,6 +173,45 @@ const shots = [
     viewport: { width: 1200, height: 720 },
     path: '/b/b-offer',
     scene: tableScene,
+  },
+  {
+    file: `${website}app-voting.png`,
+    viewport: { width: 1200, height: 720 },
+    path: '/b/b-retro',
+    scene: votingScene,
+  },
+  {
+    file: `${website}app-assistant.png`,
+    viewport: { width: 1440, height: 864 },
+    path: '/b/b-retro',
+    scene: votingScene,
+    assistant: true,
+    act: async (page) => {
+      // The board a little smaller and to the left, so that the panel leaves it in sight.
+      await page.getByRole('button', { name: 'Zoom out' }).click()
+      await page.waitForTimeout(300)
+      const area = page.locator(`[data-element="${votingScene.marks.area.id}"]`)
+      await page.mouse.move(600, 500)
+      for (let tries = 0; tries < 6; tries++) {
+        const box = await area.boundingBox()
+        const over = box.x + box.width - 975
+        if (Math.abs(over) < 8) break
+        await page.mouse.wheel(over, 0)
+        await page.waitForTimeout(300)
+      }
+      await page.getByRole('button', { name: 'AI assistant' }).click()
+      await page.getByRole('button', { name: 'Mark the winners' }).waitFor()
+      // The answer about the votes from its heading, with its pointers to the notes.
+      await page
+        .getByRole('heading', { name: 'Most votes' })
+        .evaluate((heading) => {
+          heading.scrollIntoView({ block: 'start' })
+          let box = heading.parentElement
+          while (box && box.scrollTop === 0) box = box.parentElement
+          if (box) box.scrollTop -= 64
+        })
+      await page.waitForTimeout(400)
+    },
   },
   {
     file: `${website}app-assistants.png`,
@@ -521,6 +561,60 @@ const passkeys = [
   },
 ]
 
+/**
+ * Ada's conversation with the assistant panel on the voting board: a dot pool and
+ * a mood meter built on request, then what the votes say, with pointers to the notes.
+ */
+const assistantTurns = (() => {
+  const { builds, flaky, criteria, meetings, pool, mood } = votingScene.marks
+  const at = (minutes) =>
+    new Date(
+      Date.parse('2026-12-19T09:00:00Z') + minutes * 60_000,
+    ).toISOString()
+  return [
+    {
+      id: 't1',
+      role: 'user',
+      text: 'Add a dot pool in blue and orange, and an anonymous mood meter for how the sprint felt.',
+      at: at(0),
+    },
+    {
+      id: 't2',
+      role: 'assistant',
+      text: `Done: a [[${pool.id}|dot pool]] with blue and orange dots, and a [[${mood.id}|mood meter]] in the anonymous area *Mood check*, so nobody sees who answered what.`,
+      steps: [{ tool: 'create_elements', count: 3, failed: false }],
+      state: 'done',
+      at: at(1),
+    },
+    {
+      id: 't3',
+      role: 'user',
+      text: 'What do the votes say?',
+      at: at(14),
+    },
+    {
+      id: 't4',
+      role: 'assistant',
+      kind: 'votes',
+      text: [
+        '### Most votes',
+        `1. [[${builds.id}|Builds take 20 minutes]]: **5 dots**`,
+        `2. [[${flaky.id}|Flaky end-to-end tests]]: **4 dots**`,
+        `3. [[${criteria.id}|Unclear acceptance criteria]]: **3 dots**`,
+        '',
+        '### Mood',
+        `7 answers on the [[${mood.id}|mood meter]], on average **64** of 100, from 36 to 88.`,
+        '',
+        '### What I conclude',
+        `Waiting costs the team the most: two of the top three are about builds and tests. [[${meetings.id}|Too many meetings]] got only 2 dots.`,
+      ].join('\n'),
+      steps: [{ tool: 'read_board', count: 1, failed: false }],
+      state: 'done',
+      at: at(15),
+    },
+  ]
+})()
+
 /** The assistants connected to Ada's account, for the settings. */
 const assistants = {
   enabled: true,
@@ -743,6 +837,38 @@ async function mock(page, shot = {}, live = {}) {
       },
     )
   }
+  if (shot.assistant) {
+    // The assistant panel on a board with a key, and the conversation kept for Ada.
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'boardcraft.assistant.privacy.b-retro',
+        'seen-kept-2-voice',
+      )
+      // The panel moved off its edge and made wider, as a person may (#357).
+      localStorage.setItem(
+        'boardcraft.panel.assistant',
+        JSON.stringify({ x: 1012, y: 88, w: 416, h: 700 }),
+      )
+    })
+    await page.route(
+      /\/api\/boards\/[^/]+\/assistant(\/[^?]*)?(\?.*)?$/,
+      (route) =>
+        new URL(route.request().url()).pathname.endsWith('/conversation')
+          ? route.fulfill({ json: { kept: true, turns: assistantTurns } })
+          : route.fulfill({
+              json: {
+                available: true,
+                write: true,
+                setUp: false,
+                provider: 'Anthropic',
+                address: null,
+                images: true,
+                kept: true,
+                voice: true,
+              },
+            }),
+    )
+  }
   // The overview asks for its folders and for its boards a page at a time (#26).
   await page.route(/\/api\/folders(\?.*)?$/, (route) =>
     route.fulfill({
@@ -782,7 +908,7 @@ async function mock(page, shot = {}, live = {}) {
         ? route.fulfill({ contentType: 'image/png', body: previews.get(id) })
         : route.fulfill({ status: 404 })
     }
-    if (part === 'history') {
+    if (part === 'history' || (part === 'assistant' && shot.assistant)) {
       return route.fallback()
     }
     if (part === 'guest-links') {

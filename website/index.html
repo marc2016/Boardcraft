@@ -7,7 +7,7 @@
     <title data-t="meta.title">Boardcraft: the whiteboard your team hosts itself</title>
     <meta
       name="description"
-      data-t-content="meta.description" content="Boardcraft is a collaborative real-time whiteboard for teams that host it themselves: sticky notes, mind maps, timers, a time machine, guests by QR code and more, in two small containers next to a PostgreSQL database. Open source, in early development."
+      data-t-content="meta.description" content="Boardcraft is a collaborative real-time whiteboard for teams that host it themselves: sticky notes, mind maps, voting, timers, a time machine, an AI assistant on the board, guests by QR code and more, in two small containers next to a PostgreSQL database. Open source, in early development."
     />
     <meta property="og:title" data-t-content="meta.title" content="Boardcraft: the whiteboard your team hosts itself" />
     <meta
@@ -66,8 +66,8 @@
         </p>
         <h1 data-t="hero.title">The whiteboard your team hosts itself.</h1>
         <p class="lead" data-t="hero.lead">
-          A collaborative real-time whiteboard with sticky notes, mind maps, tables, timers and live cursors.
-          It runs on your own server as two small containers and is open source under the MIT License.
+          A collaborative real-time whiteboard with sticky notes, mind maps, tables, voting, timers, live cursors
+          and an AI assistant that works on the board with you. It runs on your own server as two small containers and is open source under the MIT License.
         </p>
         <div class="actions">
           <a class="button primary" href="https://github.com/marc2016/Boardcraft"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,2A10,10 0 0,0 2,12C2,16.42 4.87,20.17 8.84,21.5C9.34,21.58 9.5,21.27 9.5,21C9.5,20.77 9.5,20.14 9.5,19.31C6.73,19.91 6.14,17.97 6.14,17.97C5.68,16.81 5.03,16.5 5.03,16.5C4.12,15.88 5.1,15.9 5.1,15.9C6.1,15.97 6.63,16.93 6.63,16.93C7.5,18.45 8.97,18 9.54,17.76C9.63,17.11 9.89,16.67 10.17,16.42C7.95,16.17 5.62,15.31 5.62,11.5C5.62,10.39 6,9.5 6.65,8.79C6.55,8.54 6.2,7.5 6.75,6.15C6.75,6.15 7.59,5.88 9.5,7.17C10.29,6.95 11.15,6.84 12,6.84C12.85,6.84 13.71,6.95 14.5,7.17C16.41,5.88 17.25,6.15 17.25,6.15C17.8,7.5 17.45,8.54 17.35,8.79C18,9.5 18.38,10.39 18.38,11.5C18.38,15.32 16.04,16.16 13.81,16.41C14.17,16.72 14.5,17.33 14.5,18.26C14.5,19.6 14.5,20.68 14.5,21C14.5,21.27 14.66,21.59 15.17,21.5C19.14,20.16 22,16.42 22,12A10,10 0 0,0 12,2Z"/></svg><span data-t="hero.button1">Follow on GitHub</span></a>
@@ -171,10 +171,10 @@
         <article class="feature" aria-labelledby="canvas-title">
           <div class="feature-text">
             <h3 class="feature-title" id="canvas-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9.75 20.85C11.53 20.15 11.14 18.22 10.24 17C9.35 15.75 8.12 14.89 6.88 14.06C6 13.5 5.19 12.8 4.54 12C4.26 11.67 3.69 11.06 4.27 10.94C4.86 10.82 5.88 11.4 6.4 11.62C7.31 12 8.21 12.44 9.05 12.96L10.06 11.26C8.5 10.23 6.5 9.32 4.64 9.05C3.58 8.89 2.46 9.11 2.1 10.26C1.78 11.25 2.29 12.25 2.87 13.03C4.24 14.86 6.37 15.74 7.96 17.32C8.3 17.65 8.71 18.04 8.91 18.5C9.12 18.94 9.07 18.97 8.6 18.97C7.36 18.97 5.81 18 4.8 17.36L3.79 19.06C5.32 20 7.88 21.47 9.75 20.85M20.84 5.25C21.06 5.03 21.06 4.67 20.84 4.46L19.54 3.16C19.33 2.95 18.97 2.95 18.76 3.16L17.74 4.18L19.82 6.26M11 10.92V13H13.08L19.23 6.85L17.15 4.77L11 10.92Z"/></svg><span data-t="canvas.title">The canvas</span></h3>
-            <p class="feature-lead" data-t="canvas.lead">An infinite board that you move with the wheel, the space bar or two fingers, and zoom at the pointer.</p>
+            <p class="feature-lead" data-t="canvas.lead">An infinite board that you move with the wheel, the space bar, the right mouse button or two fingers, and zoom at the pointer.</p>
             <ul class="details">
-              <li data-t="canvas.item1"><strong>Sticky notes</strong> in six colours, drawn as paper cards with rounded corners. The colour and size you last chose are remembered on your device, and the administrator sets the size of new notes.</li>
-              <li data-t="canvas.item2"><strong>Shapes and text.</strong> Rectangles, ellipses and diamonds in fifteen colours, with backgrounds you can see through, and free text in three sizes.</li>
+              <li data-t="canvas.item1"><strong>Sticky notes</strong> in six colours, drawn as paper cards with rounded corners. The colour and size you last chose are remembered on your device, and the administrator sets the size of new notes. Text that no longer fits gets smaller until it does.</li>
+              <li data-t="canvas.item2"><strong>Shapes and text.</strong> Rectangles, ellipses and diamonds in fifteen colours, with backgrounds you can see through, and free text in three sizes. The text in a shape is aligned left, centred or right and to the top, middle or bottom, in four fonts and four sizes, bold, italic, underlined or struck through.</li>
               <li data-t="canvas.item3"><strong>A pen and a highlighter.</strong> Writing on a sticky note stays on the note and moves with it. An <strong>eraser</strong> (key E) rubs out only the parts of strokes it passes over.</li>
               <li data-t="canvas.item4"><strong>Arrows that stay attached.</strong> They dock to the sides of elements and run straight, at right angles or in a curve, with six kinds of heads, dashed or dotted, and a text label in the middle. A click on a docking point adds the next element with its arrow; with the keyboard, Alt+Shift and an arrow key makes a connected copy.</li>
               <li data-t="canvas.item5"><strong>Images and videos.</strong> Paste or drop PNG, JPEG, GIF, WebP and SVG images. Upload your own MP4 and WebM videos, or paste a YouTube or Vimeo link and the video shows its title and picture; nothing is loaded from the provider until somebody presses play, and <em>Play for everybody</em> keeps the whole board in step.</li>
@@ -205,6 +205,9 @@
               <li data-t="workshop.item6"><strong>Note pads and stacks.</strong> Tear new notes off a pad of one colour. Drop a note onto another to stack them; a stack moves as one and can be spread out in a row or a grid.</li>
               <li data-t="workshop.item7"><strong>Reactions and comments.</strong> Six quick reactions or any emoji on a sticky note, and comments on any element, which viewers may write too.</li>
               <li data-t="workshop.item8"><strong>Live reactions.</strong> 👍 ❤️ 👏 😂 😮 🎉 from the button next to the people rise through the middle of every screen for a moment, as in a video call, with the sender's name; nothing is stored.</li>
+              <li data-t="workshop.dots"><strong>Dot voting.</strong> Drag dots from a dot pool (key D) onto what you vote for, in up to six colours. A pool gives named dots with initials or anonymous ones; while somebody takes an anonymous dot, the others do not see their pointer.</li>
+              <li data-t="workshop.mood"><strong>Mood meters</strong> (key U). Everybody moves their own slider on a scale from a sad to a happy face; the meter shows every answer and the average, with names or anonymously, and hides the pointer of whoever answers anonymously.</li>
+              <li data-t="workshop.anonymous"><strong>Anonymous areas</strong> (key O). A frame on the board inside which nobody sees the others' pointers or what they select, for votes and feedback without being watched.</li>
               <li data-t="workshop.breakout"><strong>Breakout rooms.</strong> Split everybody into named rooms on the board, by hand or shuffled, with an optional time on the board timer, and bring them all back together.</li>
               <li data-t="workshop.item9"><strong>Templates.</strong> Publish a board as a template for everybody on your server, rate templates, and start new boards from them.</li>
             </ul>
@@ -214,6 +217,8 @@
               data-t-alt="workshop.alt1" alt="A table with the columns To do, Doing and Done, each counting its sticky notes, with eight notes sorted into the columns." />
             <img class="shot surface" src="assets/app-comments.png" width="2400" height="1440" loading="lazy"
               data-t-alt="workshop.alt2" alt="A sticky note selected on the workshop board, with the bar at the selection and the comments panel open at the right, showing a question from Grace Hopper and a field to answer." />
+            <img class="shot surface" src="assets/app-voting.png" width="2400" height="1440" loading="lazy"
+              data-t-alt="workshop.altVoting" alt="A retrospective after the vote: six sticky notes with blue and orange dots on them, a dot pool with a blue and an orange column, and a mood meter with seven sliders in a dashed anonymous area called Mood check." />
           </figure>
         </article>
 
@@ -222,8 +227,8 @@
             <h3 class="feature-title" id="guests-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3,11H5V13H3V11M11,5H13V9H11V5M9,11H13V15H11V13H9V11M15,11H17V13H19V11H21V13H19V15H21V19H19V21H17V19H13V21H11V17H15V15H17V13H15V11M19,19V15H17V19H19M15,3H21V9H15V3M17,5V7H19V5H17M3,3H9V9H3V3M5,5V7H7V5H5M3,15H9V21H3V15M5,17V19H7V17H5Z"/></svg><span data-t="guests.title">Guests without an account</span></h3>
             <p class="feature-lead" data-t="guests.lead">People without an account join a whole board through a link, or send sticky notes by QR code.</p>
             <ul class="details">
-              <li data-t="guests.links"><strong>Guest links.</strong> Once an administrator switches them on, a board's owner hands out one link to view and one to edit, for a day, a week, a month or until revoked. Whoever opens it joins under a name of their choice and works on the board like everybody else, marked as a guest.</li>
-              <li data-t="guests.stay"><strong>Guests stay guests.</strong> They never become members, see no email addresses, and cannot react, comment, upload, export or open the time machine. The owner sees who came through each link, removes single guests, and revoking a link sends all of its guests off at once.</li>
+              <li data-t="guests.links"><strong>Guest links.</strong> Once an administrator switches them on, a board's owner hands out one link to view and one to edit, for a day, a week, a month or until revoked. Whoever opens it joins under a name of their choice and works on the board like everybody else, marked as a guest. Whoever is signed in chooses to join with their account instead, as a member with the role of the link.</li>
+              <li data-t="guests.stay"><strong>Guests stay guests.</strong> They never become members and see no email addresses. They react to sticky notes, but cannot comment, upload, export, use the assistant or open the time machine. The owner sees who came through each link, removes single guests, and revoking a link sends all of its guests off at once.</li>
               <li data-t="guests.inbox"><strong>The note inbox</strong> (key Q). Open it for 30 minutes, two hours or a day and it shows a QR code. Whoever scans it gets a stack of sticky notes on their phone, may give a name, and sends notes that land in the grid of the inbox for everybody on the board.</li>
               <li data-t="guests.calm"><strong>Calm by design.</strong> Inbox guests see nothing else of the board, closing the inbox ends its link at once, and limits per phone, per network and per opening keep it calm.</li>
             </ul>
@@ -246,7 +251,7 @@
               <li data-t="together.item1"><strong>Live, even while typing.</strong> Two people typing in the same text at the same moment are merged, not overwritten. A lost connection is shown, work goes on, and it arrives when the connection is back.</li>
               <li data-t="together.item2"><strong>Follow someone.</strong> Click a person's picture and your view follows theirs, framed in their colour. Owners and editors can also bring one person or everybody to their own view, and whoever is brought can go back to where they were.</li>
               <li data-t="together.show"><strong>Show it to everyone.</strong> Highlight an element, and everybody else on the board gets a note with your name and jumps there with one press; the element glows with your name.</li>
-              <li data-t="together.chat"><strong>Chat beside the board.</strong> The chat button next to the people opens a panel from the side, for everybody on the board, viewers and guests included. Messages stay with the board, and the button counts what came while it was closed.</li>
+              <li data-t="together.chat"><strong>Chat beside the board.</strong> The chat button next to the people opens a panel from the side, for everybody on the board, viewers and guests included. Messages stay with the board, and the button counts what came while it was closed. The chat and the assistant panel can be moved anywhere and resized, and stay where you put them.</li>
               <li data-t="together.item3"><strong>The time machine.</strong> Every change becomes a step, kept for 90 days. Play the board back at one, four or sixteen times the speed, see who made each step, and restore an earlier state as one change that undo can take back. Owners and administrators can switch it off.</li>
               <li data-t="together.item4"><strong>Roles and invitations.</strong> Each board has owners, editors and viewers; several owners share the same rights, and a board always keeps at least one. Add people by email address, with suggestions from the people on your server, or hand out an invite link per role that you can revoke. With a mail server configured, people hear by email when they are added.</li>
             </ul>
@@ -297,14 +302,35 @@
           </figure>
         </article>
 
-        <article class="feature" aria-labelledby="assistants-title">
+        <article class="feature" aria-labelledby="panel-title">
           <div class="feature-text">
-            <h3 class="feature-title" id="assistants-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z"/></svg><span data-t="assistants.title">AI assistants on your boards</span></h3>
-            <p class="feature-lead" data-t="assistants.lead">Boardcraft has its own MCP server, so that Claude and other assistants can read and edit boards for you.</p>
+            <h3 class="feature-title" id="panel-title"><span data-t="panel.title">The assistant on the board</span></h3>
+            <p class="feature-lead" data-t="panel.lead">Open the assistant next to the chat, say what you want in your own words, and it reads and changes the board with you.</p>
+            <ul class="details">
+              <li data-t="panel.item1"><strong>Your key, your choice of model.</strong> The owners of a board store an API key for it, or the administrator one for the whole server: Anthropic, Google Gemini, OpenAI, Mistral, OpenRouter or a model on your own server. Keys are kept encrypted and never reach a browser, and daily limits keep the costs in check.</li>
+              <li data-t="panel.item2"><strong>It builds what you describe.</strong> Sticky notes, shapes and arrows, mind maps, tables with notes in their cells, to-do lists, timers, dot pools, mood meters, note inboxes and more. It formats text, locks and copies elements, brings them to the front, and tidies up or sorts a whole board by meaning.</li>
+              <li data-t="panel.item3"><strong>Type, talk or show it.</strong> Type a request, speak it into the microphone, or attach up to four pictures, such as a photo of a paper whiteboard. Cards in an empty panel suggest what fits the board.</li>
+              <li data-t="panel.item4"><strong>Answers that point.</strong> When an answer is about elements, they are links: a tap glides the view to them and lets them light up. When something is unclear, the assistant asks back with options to tap.</li>
+              <li data-t="panel.item5"><strong>Results with one tap.</strong> Summarise the results, see what is still open, find the themes, read what the votes say or derive the next steps, and build them on the board as a to-do list, sorted notes or marked winners. A results document follows a fixed outline and is saved as a PDF.</li>
+              <li data-t="panel.item6"><strong>Runs the workshop with you.</strong> It starts and stops timers, opens breakout rooms, places dots, opens note inboxes and brings everybody to your view, but only when you ask for it.</li>
+              <li data-t="panel.item7"><strong>Other boards after your tap.</strong> It reads another of your boards, copies elements between boards or starts new ones only after you allowed that board in the panel.</li>
+              <li data-t="panel.item8"><strong>With your rights, and private.</strong> It does only what you may do, locked elements stay locked, a request is one step for undo, and more than 20 deletions wait for your tap. Your conversation is kept encrypted for you alone, and the panel says which provider gets the board's content. Owners switch it off per board; guests cannot use it.</li>
+            </ul>
+          </div>
+          <figure class="feature-shot">
+            <img class="shot surface" src="assets/app-assistant.png" width="2880" height="1728" loading="lazy"
+              data-t-alt="panel.alt1" alt="A retrospective with dots on the sticky notes and a mood meter, and the assistant panel open at the right: asked what the votes say, it lists the three notes with the most dots as links, the average of the mood meter and what it concludes, with buttons to copy the answer and to put it on the board." />
+          </figure>
+        </article>
+
+        <article class="feature flip" aria-labelledby="assistants-title">
+          <div class="feature-text">
+            <h3 class="feature-title" id="assistants-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.5 15.5C17.5 16.61 16.61 17.5 15.5 17.5S13.5 16.61 13.5 15.5 14.4 13.5 15.5 13.5 17.5 14.4 17.5 15.5M8.5 13.5C7.4 13.5 6.5 14.4 6.5 15.5S7.4 17.5 8.5 17.5 10.5 16.61 10.5 15.5 9.61 13.5 8.5 13.5M23 15V18C23 18.55 22.55 19 22 19H21V20C21 21.11 20.11 22 19 22H5C3.9 22 3 21.11 3 20V19H2C1.45 19 1 18.55 1 18V15C1 14.45 1.45 14 2 14H3C3 10.13 6.13 7 10 7H11V5.73C10.4 5.39 10 4.74 10 4C10 2.9 10.9 2 12 2S14 2.9 14 4C14 4.74 13.6 5.39 13 5.73V7H14C17.87 7 21 10.13 21 14H22C22.55 14 23 14.45 23 15M21 16H19V14C19 11.24 16.76 9 14 9H10C7.24 9 5 11.24 5 14V16H3V17H5V20H19V17H21V16Z"/></svg><span data-t="assistants.title">Claude and other assistants from outside</span></h3>
+            <p class="feature-lead" data-t="assistants.lead">Boardcraft also has its own MCP server, so that Claude and other assistants you already use can read and edit your boards.</p>
             <ul class="details">
               <li data-t="assistants.item1"><strong>Connect by signing in.</strong> Add the address from your settings as a custom connector in Claude. You sign in to Boardcraft as usual and agree on a consent page to what the assistant may do: read only, or read and edit.</li>
               <li data-t="assistants.item2"><strong>With your rights, nothing more.</strong> An assistant sees only the boards you can open and edits only where you may edit. Locked elements stay locked, and its edits reach everybody on the board live, like your own.</li>
-              <li data-t="assistants.item3"><strong>What it can do.</strong> List and search your boards, read a board as a summary of its elements, create notes, texts, shapes and labelled arrows, change, group and delete elements, and arrange them in a row, column or grid.</li>
+              <li data-t="assistants.item3"><strong>What it can do.</strong> List and search your boards, read a board as a summary of its elements, create notes, texts, shapes and labelled arrows as well as mind maps, tables, timers and the other elements of a board, format, lock, copy, group and delete elements, tidy up a board, run its workshop tools, and create new boards.</li>
               <li data-t="assistants.item4"><strong>Tokens for the rest.</strong> For assistants that cannot sign in, create a personal access token with a scope and an expiry. Connected apps and tokens are listed in your settings and can be ended at any time; administrators can switch assistants off for the whole server.</li>
             </ul>
           </div>
@@ -316,16 +342,17 @@
           </figure>
         </article>
 
-        <article class="feature flip" aria-labelledby="accounts-title">
+        <article class="feature" aria-labelledby="accounts-title">
           <div class="feature-text">
             <h3 class="feature-title" id="accounts-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,1L3,5V11C3,16.55 6.84,21.74 12,23C17.16,21.74 21,16.55 21,11V5L12,1M12,3.18L19,6.3V11.22C19,12.92 18.5,14.65 17.65,16.17C16,14.94 13.26,14.5 12,14.5C10.74,14.5 8,14.94 6.35,16.17C5.5,14.65 5,12.92 5,11.22V6.3L12,3.18M12,6A3.5,3.5 0 0,0 8.5,9.5A3.5,3.5 0 0,0 12,13A3.5,3.5 0 0,0 15.5,9.5A3.5,3.5 0 0,0 12,6M12,8A1.5,1.5 0 0,1 13.5,9.5A1.5,1.5 0 0,1 12,11A1.5,1.5 0 0,1 10.5,9.5A1.5,1.5 0 0,1 12,8M12,16.5C13.57,16.5 15.64,17.11 16.53,17.84C15.29,19.38 13.7,20.55 12,21C10.3,20.55 8.71,19.38 7.47,17.84C8.37,17.11 10.43,16.5 12,16.5Z"/></svg><span data-t="accounts.title">Accounts and administration</span></h3>
             <p class="feature-lead" data-t="accounts.lead">Every access requires a login. The first account becomes the administrator.</p>
             <ul class="details">
               <li data-t="accounts.item1"><strong>Passkeys first.</strong> Register with a passkey and sign in with a fingerprint, a face or a device PIN, or with a password. Single sign-on through any OpenID Connect provider is optional.</li>
               <li data-t="accounts.item2"><strong>Your account.</strong> A profile picture, cropped to a square, in place of your initials. Change your name and email address, or delete your account; boards you shared go to their next member.</li>
-              <li data-t="accounts.item3"><strong>Administration.</strong> Find, sort, filter and page through accounts, open a page per account with its boards, sessions and recent sign-ins, edit accounts, sign someone out everywhere, and disable, enable or delete several accounts at once.</li>
+              <li data-t="accounts.item3"><strong>Administration.</strong> Find, sort, filter and page through accounts, open a page per account with its boards, sessions and recent sign-ins, edit accounts, sign someone out everywhere, and disable, enable or delete several accounts at once. The administration is split into sections, with an overview of the load on the server.</li>
               <li data-t="accounts.item4"><strong>Inviting people.</strong> Create an account for somebody with a name, an address and a language, even with registration closed; they choose their password through a link sent by email, or one you pass on.</li>
-              <li data-t="accounts.item5"><strong>Settings for the server.</strong> Open or close registration, the size of new sticky notes, whether guest links, videos, board history and assistants are allowed, and how large an uploaded video may be. A log records what administrators did.</li>
+              <li data-t="accounts.item5"><strong>Settings for the server.</strong> Open or close registration, the size of new sticky notes, whether guest links, videos, board history and assistants are allowed, and how large an uploaded video may be. A key for the assistant on all boards and a service that turns speech into text. A log records what administrators did.</li>
+              <li data-t="accounts.disposable"><strong>No throwaway addresses.</strong> Registration refuses disposable email addresses from a list that updates itself every day; administrators add domains to it or allow ones listed by mistake.</li>
             </ul>
           </div>
           <figure class="feature-shot">
@@ -334,7 +361,7 @@
           </figure>
         </article>
 
-        <article class="feature" aria-labelledby="server-title">
+        <article class="feature flip" aria-labelledby="server-title">
           <div class="feature-text">
             <h3 class="feature-title" id="server-title"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M2 4.6V9.4C2 10.3 2.5 11 3.2 11H20.9C21.5 11 22.1 10.3 22.1 9.4V4.6C22 3.7 21.5 3 20.8 3H3.2C2.5 3 2 3.7 2 4.6M10 8V6H9V8H10M5 8H7V6H5V8M20 9H4V5H20V9M2 14.6V19.4C2 20.3 2.5 21 3.2 21H20.9C21.5 21 22.1 20.3 22.1 19.4V14.6C22.1 13.7 21.6 13 20.9 13H3.2C2.5 13 2 13.7 2 14.6M10 18V16H9V18H10M5 18H7V16H5V18M20 19H4V15H20V19Z"/></svg><span data-t="server.title">Made to run yourself</span></h3>
             <p class="feature-lead" data-t="server.lead">Two small containers and a PostgreSQL database, on any server with Docker.</p>
@@ -377,13 +404,13 @@
             <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3 data-t="roadmap.heading3">Release 0.2.0</h3><span data-t="roadmap.chip3" class="chip">Done</span></div>
             <p data-t="roadmap.text3">Groups, rotation, the eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, the dark scheme, eight languages throughout, an MCP server for AI assistants, richer administration, backup and restore, guests through a link, uploading your own videos, and a chat on every board.</p>
           </li>
-          <li class="surface">
-            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3 data-t="roadmap.heading4">More for assistants</h3><span data-t="roadmap.chip4" class="chip">Planned</span></div>
-            <p data-t="roadmap.text4">An assistant panel on the board, MCP resources and prompts, and edits marked as made by an assistant in the board history.</p>
+          <li class="surface done">
+            <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z"/></svg><h3 data-t="roadmap.heading4">Since 0.2.0</h3><span data-t="roadmap.chip4" class="chip">In the main branch</span></div>
+            <p data-t="roadmap.text4">The assistant panel on the board with spoken requests, pictures, summaries, conclusions and a results document, dot voting, mood meters, anonymous areas, formatted text in shapes, reactions from guests, movable panels and an administration in sections.</p>
           </li>
           <li class="surface">
             <div class="step-head"><svg class="icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z"/></svg><h3 data-t="roadmap.heading5">Planned</h3><span data-t="roadmap.chip5" class="chip">Planned</span></div>
-            <p data-t="roadmap.text5">Running several server instances side by side.</p>
+            <p data-t="roadmap.text5">Formatted text in sticky notes, MCP resources and prompts, edits marked as made by an assistant in the board history, links to Jira, and several server instances side by side.</p>
           </li>
         </ol>
       </section>
