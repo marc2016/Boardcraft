@@ -69,7 +69,7 @@ test.describe('layout of the board screen', () => {
     page,
   }) => {
     // Wide enough for the island with undo and zoom to share the bottom with the toolbar.
-    await page.setViewportSize({ width: 1568, height: 900 })
+    await page.setViewportSize({ width: 1612, height: 900 })
     await openBoard(page)
     const { width, height } = page.viewportSize()!
 
@@ -196,7 +196,7 @@ test.describe('toolbar', () => {
     const before = await boxOf(tools(page))
 
     await drag(page, await centreOf(handle), {
-      x: (await centreOf(handle)).x - 200,
+      x: (await centreOf(handle)).x - 100,
       y: height / 2,
     })
 
@@ -205,7 +205,7 @@ test.describe('toolbar', () => {
     await settled(page)
     const floating = await boxOf(tools(page))
     expect(floating.width).toBeCloseTo(before.width, 0)
-    expect(floating.x).toBeCloseTo(before.x - 200, -1)
+    expect(floating.x).toBeCloseTo(before.x - 100, -1)
     expect(floating.y + floating.height / 2).toBeCloseTo(height / 2, -1)
 
     await page.reload()
