@@ -425,6 +425,9 @@ export const messages: Messages = {
         'Powierzchnie są półprzezroczyste i prześwituje przez nie deska kreślarska.',
       glassOverride:
         'Twój system prosi o mniejszą przezroczystość, więc efekt szkła pozostaje wyłączony.',
+      glassStrength: 'Intensywność',
+      glassStrengthHint:
+        'Ile z tego, co leży pod spodem, prześwituje przez powierzchnie.',
     },
     toolbar: {
       title: 'Pasek narzędzi',

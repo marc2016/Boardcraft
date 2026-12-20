@@ -440,6 +440,9 @@ export const messages: Messages = {
         'Las superficies son translúcidas y dejan ver el tablero de dibujo.',
       glassOverride:
         'Tu sistema pide menos transparencia, así que el efecto cristal sigue desactivado.',
+      glassStrength: 'Intensidad',
+      glassStrengthHint:
+        'Cuánto de lo que hay debajo se ve a través de las superficies.',
     },
     toolbar: {
       title: 'Barra de herramientas',

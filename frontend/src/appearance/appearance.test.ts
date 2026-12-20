@@ -108,4 +108,56 @@ describe('appearance', () => {
     expect(appearance.systemReducesTransparency()).toBe(false)
     expect(appearance.watchSystemTransparency(() => {})).toBeTypeOf('function')
   })
+
+  describe('glass strength', () => {
+    function strengthProperty() {
+      return document.documentElement.style.getPropertyValue('--glass-strength')
+    }
+
+    it('is 50 for a first visit and written as 0.5', async () => {
+      const appearance = await loadAppearance()
+
+      appearance.applyInitialAppearance()
+
+      expect(appearance.readGlassStrength()).toBe(50)
+      expect(strengthProperty()).toBe('0.5')
+    })
+
+    it('keeps the strength for later visits in the same browser', async () => {
+      const firstVisit = await loadAppearance()
+      firstVisit.storeGlassStrength(80)
+
+      vi.resetModules()
+      const laterVisit = await loadAppearance()
+      laterVisit.applyInitialAppearance()
+
+      expect(laterVisit.readGlassStrength()).toBe(80)
+      expect(strengthProperty()).toBe('0.8')
+    })
+
+    it.each([
+      ['nonsense', 50],
+      ['', 50],
+      ['-20', 0],
+      ['250', 100],
+      ['47', 50],
+    ])('reads a stored %j as %d', async (stored, expected) => {
+      const appearance = await loadAppearance()
+      localStorage.setItem(appearance.GLASS_STRENGTH_STORAGE_KEY, stored)
+
+      expect(appearance.readGlassStrength()).toBe(expected)
+    })
+
+    it('keeps the strength for the visit when the browser refuses to store it', async () => {
+      const appearance = await loadAppearance()
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('quota')
+      })
+
+      appearance.storeGlassStrength(30)
+
+      expect(appearance.readGlassStrength()).toBe(30)
+      vi.restoreAllMocks()
+    })
+  })
 })

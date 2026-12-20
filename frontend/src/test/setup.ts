@@ -39,4 +39,5 @@ afterEach(() => {
   forgetToolbarLayout()
   forgetCookies()
   delete document.documentElement.dataset.glass
+  document.documentElement.style.removeProperty('--glass-strength')
 })

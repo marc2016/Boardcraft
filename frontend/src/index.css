@@ -65,6 +65,9 @@
   --field: #ffffff;
   --success: #15803d;
 
+  /* How strong the glass look is, 0 to 1; set from the settings by `src/appearance`. */
+  --glass-strength: 0.5;
+
   /* Floating surfaces: opaque unless the glass look is on. */
   --surface: #ffffff;
   /* For what opens over the page: dialogs and the navigation on narrow screens. */
@@ -124,9 +127,11 @@
 
 :root[data-scheme='dark'][data-glass='on'] {
   /* Denser than the light glass: the light paper of a board lies behind the islands. */
-  --surface: rgb(23 29 39 / 0.82);
+  /* At the default strength of 0.5: 0.82 and 0.72. The surface stays dense, as
+     the light paper of a board lies behind it: no lower than 0.78. */
+  --surface: rgb(23 29 39 / calc(0.86 - 0.08 * var(--glass-strength)));
   --surface-raised: rgb(27 34 48 / 0.92);
-  --pane: rgb(19 25 34 / 0.72);
+  --pane: rgb(19 25 34 / calc(0.87 - 0.3 * var(--glass-strength)));
   --surface-border: rgb(231 234 240 / 0.1);
   --shadow-float:
     inset 0 1px 0 rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4),
@@ -174,12 +179,15 @@
  * which state it is in. The attribute is set by `src/appearance`.
  */
 :root[data-glass='on'] {
-  --surface: rgb(255 255 255 / 0.4);
+  /* From the strength slider: 0.7 at 0, 0.4 at the default of 0.5, 0.1 at 1. */
+  --surface: rgb(255 255 255 / calc(0.7 - 0.6 * var(--glass-strength)));
   --pane: var(--surface);
   /* Denser: the dimmed page and whatever colour lies on it show through otherwise. */
   --surface-raised: rgb(255 255 255 / 0.8);
   --surface-border: rgb(255 255 255 / 0.75);
-  --surface-filter: blur(5px) saturate(140%);
+  /* More see-through goes with more softening, so text stays readable: 2px, 5px, 8px. */
+  --glass-blur: calc(2px + 6px * var(--glass-strength));
+  --surface-filter: blur(var(--glass-blur)) saturate(140%);
   --shadow-float:
     inset 0 1px 0 rgb(255 255 255 / 0.8), 0 1px 2px rgb(17 24 39 / 0.1),
     0 10px 28px -8px rgb(17 24 39 / 0.24);
@@ -191,7 +199,7 @@
  * flips this class whenever what lies beneath may have changed (#381).
  */
 :root[data-glass='on'] .glass-tick {
-  --surface-filter: blur(5px) saturate(141%);
+  --surface-filter: blur(var(--glass-blur)) saturate(141%);
 }
 
 /* Without backdrop blur the grid would cut through the text: be more opaque. */

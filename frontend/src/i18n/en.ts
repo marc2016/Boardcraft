@@ -428,6 +428,9 @@ export const en = {
         'Surfaces are translucent and let the drafting board show through.',
       glassOverride:
         'Your system asks for reduced transparency, so the glass look stays off.',
+      glassStrength: 'Strength',
+      glassStrengthHint:
+        'How much of what lies beneath shows through the surfaces.',
     },
     toolbar: {
       title: 'Toolbar',

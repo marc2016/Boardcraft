@@ -432,6 +432,9 @@ export const messages: Messages = {
         'As superfícies são translúcidas e deixam ver a prancheta de desenho.',
       glassOverride:
         'O teu sistema pede menos transparência, por isso o efeito vidro fica desligado.',
+      glassStrength: 'Intensidade',
+      glassStrengthHint:
+        'Quanto do que está por baixo transparece através das superfícies.',
     },
     toolbar: {
       title: 'Barra de ferramentas',

@@ -56,6 +56,13 @@ function numberFormat(options: Intl.NumberFormatOptions = {}) {
   return format
 }
 
+/** A whole percentage, 0 to 100, in the language shown, such as 50 % or 50%. */
+export function formatPercent(value: number): string {
+  return numberFormat({ style: 'percent', maximumFractionDigits: 0 }).format(
+    value / 100,
+  )
+}
+
 /** An amount of memory in bytes, as MB below a gigabyte and as GB above. */
 export function formatBytes(bytes: number): string {
   const megabytes = bytes / 1024 / 1024

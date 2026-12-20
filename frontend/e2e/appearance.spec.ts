@@ -381,6 +381,48 @@ test.describe('appearance choice is kept per device', () => {
   })
 })
 
+test.describe('strength of the glass look', () => {
+  const slider = (page: Page) => page.getByRole('slider', { name: 'Strength' })
+
+  test('makes surfaces more see-through at once and survives a reload', async ({
+    page,
+  }) => {
+    await page.goto('/settings')
+    await expect(card(page)).toHaveCSS('background-color', colours.glassSurface)
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', '50%')
+
+    await slider(page).focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+
+    // 0.7 - 0.6 × 0.8, and more softening: 2px + 6px × 0.8.
+    await expect(card(page)).toHaveCSS(
+      'background-color',
+      'rgba(255, 255, 255, 0.22)',
+    )
+    expect(await css(card(page), 'backdrop-filter')).toMatch(/blur\(6\.8px\)/)
+
+    await page.reload()
+
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', '80%')
+    await expect(card(page)).toHaveCSS(
+      'background-color',
+      'rgba(255, 255, 255, 0.22)',
+    )
+  })
+
+  test.describe('while the glass look is off', () => {
+    test.use({ storedGlass: 'off' })
+
+    test('cannot be changed', async ({ page }) => {
+      await page.goto('/settings')
+
+      await expect(slider(page)).toHaveAttribute('data-disabled', '')
+    })
+  })
+})
+
 test.describe('reduced transparency overrides the choice', () => {
   test.use({ storedGlass: 'on' })
 

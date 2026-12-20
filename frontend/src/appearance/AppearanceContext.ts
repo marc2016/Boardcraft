@@ -9,6 +9,10 @@ export type Appearance = {
   systemOverride: boolean
   /** Stores the user's choice. It takes effect at once unless the system overrides it. */
   setGlass: (glass: boolean) => void
+  /** How strong the glass look is, 0 to 100 in steps of 10. */
+  glassStrength: number
+  /** Stores the strength and shows it at once. */
+  setGlassStrength: (strength: number) => void
   /** The chosen colour scheme, and the one shown now. */
   scheme: SchemeChoice
   shownScheme: 'light' | 'dark'
