@@ -38,6 +38,8 @@ import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
 import { MoodSettings } from './MoodSettings'
+import { selectedPoll } from './poll'
+import { PollSettings } from './PollSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -258,6 +260,7 @@ export function SelectionBar() {
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
+  const poll = store.canEdit ? selectedPoll(store) : undefined
 
   return (
     <Island
@@ -424,6 +427,7 @@ export function SelectionBar() {
         </>
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
+      {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

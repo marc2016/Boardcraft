@@ -1256,6 +1256,7 @@ export const messages: Messages = {
       pad: 'Bloczek karteczek',
       dotpool: 'Pula kropek',
       mood: 'Barometr nastroju',
+      poll: 'Ankieta',
       table: 'Tabela',
       mindmap: 'Mapa myśli',
       room: 'Pokój',
@@ -1435,6 +1436,8 @@ export const messages: Messages = {
       pad: (color) => `Bloczek karteczek (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barometr nastroju, ${named ? 'z imionami' : 'anonimowy'}, ${plural('pl', count, { one: '1 odpowiedź', few: '# odpowiedzi', many: '# odpowiedzi', other: '# odpowiedzi' })}${average === null ? '' : `, średnia ${average} ze 100`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Ankieta „${question}”, ${named ? 'z imionami' : 'anonimowa'}, ${plural('pl', count, { one: '1 głos', few: '# głosy', many: '# głosów', other: '# głosu' })}${leading === null ? '' : `, prowadzi: ${leading}`}${closed ? ', zamknięta' : ''}`,
       dotPool: (colors, named) =>
         `Pula kropek (${colors.toLowerCase()}), ${named ? 'z imionami' : 'anonimowa'}`,
       dot: (color, name) =>
@@ -1478,6 +1481,41 @@ export const messages: Messages = {
         total === 0
           ? ''
           : `${done} z ${total}` + (hidden > 0 ? ` · ukryte: ${hidden}` : ''),
+    },
+    poll: {
+      newQuestion: 'Pytanie?',
+      yes: 'Tak',
+      no: 'Nie',
+      votes: (count) =>
+        plural('pl', count, {
+          one: '1 głos',
+          few: '# głosy',
+          many: '# głosów',
+          other: '# głosu',
+        }),
+      result: (count, percent) =>
+        `${plural('pl', count, { one: '1 głos', few: '# głosy', many: '# głosów', other: '# głosu' })}, ${percent}`,
+      closed: 'Zamknięta',
+      votedBy: (names) => `Wybrali: ${names}`,
+      yourChoice: 'Twój wybór',
+      settings: 'Ustawienia ankiety',
+      question: 'Pytanie',
+      answers: 'Odpowiedzi',
+      answer: (n) => `Odpowiedź ${n}`,
+      addAnswer: 'Dodaj odpowiedź',
+      removeAnswer: (n) => `Usuń odpowiedź ${n}`,
+      multi: 'Kilka odpowiedzi na osobę',
+      names: 'Pokaż, kto głosował',
+      namesOn: 'Każda odpowiedź pokazuje, kto ją wybrał.',
+      namesOff: 'Nikt nie widzi, kto na co głosował.',
+      hide: 'Ukryj wynik',
+      hideOn: 'Widać tylko liczbę głosów, dopóki nie pokażesz wyniku.',
+      hideOff: 'Wszyscy widzą wynik w trakcie głosowania.',
+      close: 'Zamknij ankietę',
+      open: 'Otwórz ankietę ponownie',
+      restart: 'Zacznij od nowa',
+      yourVote: 'Twój głos',
+      closedHint: 'Ankieta jest zamknięta: nikt nie może głosować.',
     },
     menu: {
       board: 'Tablica',

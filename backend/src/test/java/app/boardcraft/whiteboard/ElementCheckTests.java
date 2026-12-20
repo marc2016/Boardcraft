@@ -752,6 +752,44 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAPollWithItsAnswersAndVotes() {
+        String key = "0123456789abcdef0123456789abcdef";
+        String options = "'options':[{'id':'yes','text':'Yes'},{'id':'no','text':'No','extra':1}]";
+        ObjectNode data = check("poll", "{'x':10,'y':20,'w':320,'h':200,'question':'Go?'," + options
+                + ",'named':true,'hidden':true,'closed':false,'multi':true,'votes':[{'key':'" + key
+                + "','choices':['no','gone','no','yes'],'name':'Ada'},{'key':'" + "1".repeat(32)
+                + "','choices':['gone']}]}")
+            .data();
+        assertThat(data.get("question").stringValue()).isEqualTo("Go?");
+        assertThat(data.get("options").get(1).has("extra")).isFalse();
+        assertThat(data.get("named").booleanValue()).isTrue();
+        assertThat(data.get("hidden").booleanValue()).isTrue();
+        assertThat(data.has("closed")).isFalse();
+        // Choices of answers that are gone are dropped, each choice is kept once, and a vote without any is dropped.
+        assertThat(data.get("votes").size()).isEqualTo(1);
+        assertThat(data.get("votes").get(0).get("choices").toString()).isEqualTo("[\"no\",\"yes\"]");
+        assertThat(data.get("votes").get(0).get("name").stringValue()).isEqualTo("Ada");
+        // A poll for one answer keeps the first choice.
+        ObjectNode single = check("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?'," + options
+                + ",'votes':[{'key':'" + key + "','choices':['no','yes']}]}")
+            .data();
+        assertThat(single.get("votes").get(0).get("choices").toString()).isEqualTo("[\"no\"]");
+        assertThat(check("poll", "{'x':0,'y':0,'w':320,'h':200,'question':''," + options + "}").data()
+            .get("votes").isEmpty()).isTrue();
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'yes','text':'Yes'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'a','text':'A'},"
+                + "{'id':'a','text':'B'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'a b','text':'A'},"
+                + "{'id':'b','text':'B'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'" + "q".repeat(201) + "'," + options + "}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?','options':[{'id':'a','text':'"
+                + "a".repeat(101) + "'},{'id':'b','text':'B'}]}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200," + options + "}");
+        refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?'," + options + ",'votes':[{'key':'nothex',"
+                + "'choices':['yes']}]}");
+    }
+
+    @Test
     void keepsAVotingDotRoundWithAnOptionalName() {
         ObjectNode named = check("dot", "{'x':10,'y':20,'w':36,'h':50,'color':'green','name':'Ada Lovelace'}").data();
         assertThat(named.get("h").doubleValue()).isEqualTo(36);

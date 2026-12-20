@@ -1233,6 +1233,7 @@ export const messages: Messages = {
       pad: 'Bloc de notas',
       dotpool: 'Reserva de puntos',
       mood: 'Barómetro de ánimo',
+      poll: 'Encuesta',
       table: 'Tabla',
       mindmap: 'Mapa mental',
       room: 'Sala',
@@ -1393,6 +1394,8 @@ export const messages: Messages = {
       pad: (color) => `Bloc de notas (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barómetro de ánimo, ${named ? 'con nombres' : 'anónimo'}, ${plural('es', count, { one: '1 respuesta', other: '# respuestas' })}${average === null ? '' : `, media ${average} de 100`}`,
+      poll: (question, count, leading, named, closed) =>
+        `Encuesta «${question}», ${named ? 'con nombres' : 'anónima'}, ${plural('es', count, { one: '1 voto', other: '# votos' })}${leading === null ? '' : `, en cabeza: ${leading}`}${closed ? ', cerrada' : ''}`,
       dotPool: (colors, named) =>
         `Reserva de puntos (${colors.toLowerCase()}), ${named ? 'con nombres' : 'anónima'}`,
       dot: (color, name) =>
@@ -1430,6 +1433,36 @@ export const messages: Messages = {
         total === 0
           ? ''
           : `${done} de ${total}` + (hidden > 0 ? ` · ${hidden} ocultas` : ''),
+    },
+    poll: {
+      newQuestion: '¿Pregunta?',
+      yes: 'Sí',
+      no: 'No',
+      votes: (count) =>
+        plural('es', count, { one: '1 voto', other: '# votos' }),
+      result: (count, percent) =>
+        `${plural('es', count, { one: '1 voto', other: '# votos' })}, ${percent}`,
+      closed: 'Cerrada',
+      votedBy: (names) => `Elegida por ${names}`,
+      yourChoice: 'Tu elección',
+      settings: 'Ajustes de la encuesta',
+      question: 'Pregunta',
+      answers: 'Respuestas',
+      answer: (n) => `Respuesta ${n}`,
+      addAnswer: 'Añadir una respuesta',
+      removeAnswer: (n) => `Quitar la respuesta ${n}`,
+      multi: 'Varias respuestas por persona',
+      names: 'Mostrar quién votó',
+      namesOn: 'Cada respuesta muestra quién la eligió.',
+      namesOff: 'Nadie ve quién votó qué.',
+      hide: 'Ocultar el resultado',
+      hideOn: 'Solo se ve el número de votos hasta que muestres el resultado.',
+      hideOff: 'Todos ven el resultado mientras se vota.',
+      close: 'Cerrar la encuesta',
+      open: 'Volver a abrir la encuesta',
+      restart: 'Empezar de nuevo',
+      yourVote: 'Tu voto',
+      closedHint: 'La encuesta está cerrada: nadie puede votar.',
     },
     menu: {
       board: 'Tablero',
