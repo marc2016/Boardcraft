@@ -1256,6 +1256,7 @@ export const messages: Messages = {
       pad: 'Bloczek karteczek',
       dotpool: 'Pula kropek',
       mood: 'Barometr nastroju',
+      ranking: 'Ranking',
       wheel: 'Koło fortuny',
       poll: 'Ankieta',
       table: 'Tabela',
@@ -1482,6 +1483,8 @@ export const messages: Messages = {
       pad: (color) => `Bloczek karteczek (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barometr nastroju, ${named ? 'z imionami' : 'anonimowy'}, ${plural('pl', count, { one: '1 odpowiedź', few: '# odpowiedzi', many: '# odpowiedzi', other: '# odpowiedzi' })}${average === null ? '' : `, średnia ${average} ze 100`}`,
+      ranking: (color, title, count, first) =>
+        `Ranking (${color.toLowerCase()})${title === '' ? '' : ` „${title}”`}, ${plural('pl', count, { one: '1 pozycja', few: '# pozycje', many: '# pozycji', other: '# pozycji' })}${first === '' ? '' : `, na czele: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Ankieta „${question}”, ${named ? 'z imionami' : 'anonimowa'}, ${plural('pl', count, { one: '1 głos', few: '# głosy', many: '# głosów', other: '# głosu' })}${leading === null ? '' : `, prowadzi: ${leading}`}${closed ? ', zamknięta' : ''}`,
       dotPool: (colors, named) =>
@@ -1523,6 +1526,52 @@ export const messages: Messages = {
       left: (time, paused) =>
         `pozostało: ${time}${paused ? ', wstrzymany' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', wstrzymany' : ''}`,
+    },
+    ranking: {
+      mine: 'Moja',
+      result: 'Wynik',
+      ownHint: 'Przeciągaj, aby ułożyć własną kolejność',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nikt jeszcze nie sortował'
+          : plural('pl', count, {
+              one: 'Sortowała 1 osoba',
+              few: 'Sortowały # osoby',
+              many: 'Sortowało # osób',
+              other: 'Sortowało # osób',
+            }),
+      sortedBy: (names) => `Sortowali: ${names}`,
+      label: (title) => (title === '' ? 'Ranking' : `Ranking ${title}`),
+      editing: (ranking) => `Edycja: ${ranking}`,
+      titleField: 'Tytuł rankingu',
+      entry: (place) => `Miejsce ${place}`,
+      emptyEntry: 'Pusta pozycja',
+      moveHint: 'Przeciągnij, aby przesunąć, albo Alt + strzałki',
+      move: (entry) => `Przesuń ${entry === '' ? 'pozycję' : entry}`,
+      frozen: 'Zamrożony',
+      settings: 'Ustawienia rankingu',
+      own: 'Każdy sortuje sam',
+      ownOn: 'Każda osoba układa własną kolejność; ranking pokazuje wynik.',
+      ownOff: 'Wszyscy sortują jedną wspólną listę.',
+      names: 'Pokaż imiona',
+      namesOn: 'Wynik podaje, kto sortował.',
+      namesOff: 'Nikt nie widzi, kto jak sortował.',
+      top: 'Wyróżnione miejsca',
+      fewer: 'Wyróżnij mniej miejsc',
+      more: 'Wyróżnij więcej miejsc',
+      freeze: 'Zamroź kolejność',
+      thaw: 'Odmroź kolejność',
+      showMine: 'Pokaż moją kolejność',
+      showResult: 'Pokaż wynik',
+      unrank: 'Wycofaj moją kolejność',
+      clear: 'Wycofaj wszystkie kolejności',
+      addEntry: 'Dodaj pozycję',
+      full: (max) => `Ranking mieści najwyżej ${max} pozycji.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Pozycja' : entry}: przesunięto na miejsce ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Karteczka' : entry}: dodano do rankingu`,
+      average: (average) => `średnie miejsce ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>

@@ -201,6 +201,7 @@ public final class ElementCheck {
             case "dotpool" -> dotPool(data);
             case "dot" -> dot(data);
             case "mood" -> mood(data);
+            case "ranking" -> ranking(data);
             case "poll" -> poll(data);
             case "wheel" -> wheel(data);
             case "table" -> table(data);
@@ -1020,6 +1021,141 @@ public final class ElementCheck {
     /** The text of an entry of a to-do list. */
     static String todoText(JsonNode node) {
         return string(node, MAX_TODO_TEXT);
+    }
+
+    /** The most entries a ranking holds. */
+    static final int MAX_RANKING_ENTRIES = 50;
+
+    /** The longest text of an entry of a ranking. */
+    static final int MAX_RANKING_TEXT = 200;
+
+    /** The longest title of a ranking. */
+    static final int MAX_RANKING_TITLE = 80;
+
+    /** The most places a ranking highlights. */
+    static final int MAX_RANKING_TOP = 10;
+
+    /** The most own orders a ranking holds: one per person. */
+    static final int MAX_RANKING_RANKS = 500;
+
+    /**
+     * A ranking (#391): place, width, a sticky-note colour, a title, its entries
+     * (each with an id, a text and the colour of the note it came from), how many
+     * places it highlights, whether it is frozen, whether everyone sorts on their
+     * own and whether those orders carry names, and the own orders: a key as for
+     * mood meters, the entry ids in order and an optional name. Ids in an order
+     * that are no entry are dropped. Where a ranking on the board is stored again
+     * as a whole, {@link BoardRooms} keeps the stored entries and orders: they
+     * change only through the message {@code ranking}.
+     */
+    static ObjectNode ranking(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        clean.put("w", size(data.get("w")));
+        clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
+        JsonNode title = data.get("title");
+        clean.put("title", title == null || title.isNull() ? "" : oneLine(string(title, MAX_RANKING_TITLE)));
+        JsonNode top = data.get("top");
+        if (top == null || !top.isIntegralNumber() || top.intValue() < 0 || top.intValue() > MAX_RANKING_TOP) {
+            throw invalid();
+        }
+        clean.put("top", top.intValue());
+        for (String flag : List.of("frozen", "own", "named")) {
+            JsonNode value = data.get(flag);
+            if (value != null && value.isBoolean() && value.booleanValue()) {
+                clean.put(flag, true);
+            }
+        }
+        JsonNode entries = data.get("entries");
+        if (entries == null || !entries.isArray() || entries.size() > MAX_RANKING_ENTRIES) {
+            throw invalid();
+        }
+        ArrayNode cleanEntries = clean.putArray("entries");
+        Set<String> ids = new HashSet<>();
+        for (JsonNode entry : entries) {
+            ObjectNode cleanEntry = rankingEntry(entry);
+            if (!ids.add(cleanEntry.get("id").stringValue())) {
+                throw invalid();
+            }
+            cleanEntries.add(cleanEntry);
+        }
+        JsonNode ranks = data.get("ranks");
+        ArrayNode cleanRanks = clean.putArray("ranks");
+        if (ranks == null || ranks.isNull()) {
+            return clean;
+        }
+        if (!ranks.isArray() || ranks.size() > MAX_RANKING_RANKS) {
+            throw invalid();
+        }
+        Set<String> keys = new HashSet<>();
+        for (JsonNode rank : ranks) {
+            if (!rank.isObject()) {
+                throw invalid();
+            }
+            String key = string(rank.get("key"), 32);
+            if (!MOOD_KEY.matcher(key).matches() || !keys.add(key)) {
+                throw invalid();
+            }
+            ObjectNode cleanRank = cleanRanks.addObject().put("key", key);
+            cleanRank.set("order", rankingOrder(rank.get("order"), ids));
+            JsonNode name = rank.get("name");
+            if (name != null && !name.isNull()) {
+                String value = oneLine(string(name, MAX_DOT_NAME));
+                if (!value.isBlank()) {
+                    cleanRank.put("name", value);
+                }
+            }
+        }
+        return clean;
+    }
+
+    /** One entry of a ranking: its id, its text, and the colour of the note it came from, if any. */
+    static ObjectNode rankingEntry(JsonNode entry) {
+        if (entry == null || !entry.isObject()) {
+            throw invalid();
+        }
+        ObjectNode clean = NODES.objectNode();
+        clean.put("id", id(entry.get("id")).toString());
+        clean.put("text", rankingText(entry.get("text")));
+        JsonNode color = entry.get("color");
+        if (color != null && !color.isNull()) {
+            clean.put("color", oneOf(color, NOTE_COLOURS));
+        }
+        return clean;
+    }
+
+    /** The text of an entry of a ranking, on one line. */
+    static String rankingText(JsonNode node) {
+        return oneLine(string(node, MAX_RANKING_TEXT));
+    }
+
+    /**
+     * An own order: entry ids, each once. Ids that are no entry of the ranking
+     * (any more) are dropped; with {@code entries} null, none is.
+     */
+    static ArrayNode rankingOrder(JsonNode order, Set<String> entries) {
+        if (order == null || !order.isArray() || order.size() > MAX_RANKING_ENTRIES) {
+            throw invalid();
+        }
+        ArrayNode clean = NODES.arrayNode();
+        Set<String> seen = new HashSet<>();
+        for (JsonNode id : order) {
+            String value = id(id).toString();
+            if (!seen.add(value)) {
+                throw invalid();
+            }
+            if (entries == null || entries.contains(value)) {
+                clean.add(value);
+            }
+        }
+        return clean;
+    }
+
+    /** Whether a checked element is a ranking whose own orders carry no names. */
+    static boolean anonymousRanking(String type, JsonNode data) {
+        return type.equals("ranking") && data != null && data.path("own").asBoolean(false)
+                && !data.path("named").asBoolean(false);
     }
 
     /** The image an image element shows or a video shows as its preview picture, or null. */

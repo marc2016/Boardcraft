@@ -8,6 +8,7 @@ import {
   mdiImageOutline,
   mdiParking,
   mdiPlus,
+  mdiSnowflake,
 } from '@mdi/js'
 import { memo, useState, type ReactNode } from 'react'
 
@@ -67,10 +68,17 @@ import {
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
+  type RankingElement,
   type TopicElement,
   type VideoElement,
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
+import {
+  averageText,
+  RANKING_SMALL_SIZE,
+  rankingLayout,
+  type RankingLayout,
+} from './ranking'
 import { notePaper, noteRadius } from './note'
 import {
   bayBox,
@@ -264,6 +272,218 @@ function TodoBody({
 
 /** Where the baseline of the app's typeface lies below the top of a line, in font sizes. */
 const BASELINE = 1.01
+
+/**
+ * A ranking (#391): a tinted card with the title, and below it one row per
+ * entry with a round badge for its place, its text and, in the result of own
+ * orders, its average place. The top places have a filled badge.
+ */
+function RankingBody({
+  element,
+  layout,
+  hideText,
+  dragged,
+}: {
+  element: RankingElement
+  layout: RankingLayout
+  hideText: boolean
+  dragged: string | null
+}) {
+  const { x, y, w, color, top } = element.data
+  const accent = SHAPE_COLORS[color].stroke
+  const { fontSize, lineHeight } = layout
+  const small = RANKING_SMALL_SIZE
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={layout.h}
+        rx={6}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={layout.h}
+        rx={6}
+        fill={NOTE_COLORS[color]}
+      />
+      {!hideText && (
+        <text
+          fontFamily={FONT_FAMILY}
+          fontSize={fontSize}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {layout.title.map((line, index) => (
+            <tspan
+              key={index}
+              x={layout.titleX}
+              y={layout.titleY + index * lineHeight + fontSize * BASELINE}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      )}
+      {element.data.frozen === true && (
+        <svg
+          data-slot="ranking-frozen"
+          x={x + w - 12 - 18}
+          y={layout.titleY + (lineHeight - 18) / 2}
+          width={18}
+          height={18}
+          viewBox="0 0 24 24"
+        >
+          <path d={mdiSnowflake} fill={accent} />
+        </svg>
+      )}
+      {layout.chip !== null && (
+        <g data-slot="ranking-chip" style={{ cursor: 'pointer' }}>
+          <rect
+            x={layout.chip.box.x}
+            y={layout.chip.box.y}
+            width={layout.chip.box.w}
+            height={layout.chip.box.h}
+            rx={layout.chip.box.h / 2}
+            fill="#ffffff"
+            stroke={accent}
+            strokeWidth={1.25}
+          />
+          <text
+            x={layout.chip.box.x + layout.chip.box.w / 2}
+            y={
+              layout.chip.box.y +
+              (layout.chip.box.h - small * LINE_HEIGHT) / 2 +
+              small * BASELINE
+            }
+            fontFamily={FONT_FAMILY}
+            fontSize={small}
+            fontWeight={600}
+            fill={accent}
+            textAnchor="middle"
+          >
+            {layout.chip.text}
+          </text>
+        </g>
+      )}
+      {layout.subline !== null && (
+        <text
+          data-slot="ranking-subline"
+          x={layout.subline.x}
+          y={layout.subline.y + small * BASELINE}
+          fontFamily={FONT_FAMILY}
+          fontSize={small}
+          fill={TODO_MUTED}
+        >
+          {layout.subline.text}
+        </text>
+      )}
+      {layout.rows.map((row) => {
+        const highlighted = row.place <= top
+        const lifted = row.entry.id === dragged
+        return (
+          <g
+            key={row.entry.id}
+            data-entry={row.entry.id}
+            data-place={row.place}
+            data-top={highlighted ? '' : undefined}
+            opacity={lifted ? 0.85 : undefined}
+          >
+            <rect
+              x={row.row.x}
+              y={row.row.y}
+              width={row.row.w}
+              height={row.row.h}
+              rx={5}
+              fill="#ffffff"
+              fillOpacity={highlighted ? 0.9 : 0.6}
+              stroke={lifted ? accent : undefined}
+              strokeWidth={lifted ? 1.5 : undefined}
+            />
+            {row.entry.color !== undefined && (
+              <rect
+                data-slot="ranking-entry-colour"
+                x={row.row.x}
+                y={row.row.y}
+                width={5}
+                height={row.row.h}
+                rx={2}
+                fill={NOTE_COLORS[row.entry.color]}
+                stroke="rgb(17 24 39 / 0.2)"
+                strokeWidth={0.5}
+              />
+            )}
+            <circle
+              cx={row.badge.x + row.badge.w / 2}
+              cy={row.badge.y + row.badge.h / 2}
+              r={row.badge.w / 2}
+              fill={highlighted ? accent : '#ffffff'}
+              stroke={accent}
+              strokeWidth={1.5}
+            />
+            <text
+              x={row.badge.x + row.badge.w / 2}
+              y={
+                row.badge.y +
+                (row.badge.h - small * LINE_HEIGHT) / 2 +
+                small * BASELINE
+              }
+              fontFamily={FONT_FAMILY}
+              fontSize={small}
+              fontWeight={700}
+              fill={highlighted ? '#ffffff' : accent}
+              textAnchor="middle"
+            >
+              {row.place}
+            </text>
+            {!hideText && (
+              <text
+                fontFamily={FONT_FAMILY}
+                fontSize={fontSize}
+                fontWeight={highlighted ? 600 : 400}
+                fill={TEXT_COLOR}
+                style={{ whiteSpace: 'pre' }}
+              >
+                {row.lines.map((line, index) => (
+                  <tspan
+                    key={index}
+                    x={row.textX}
+                    y={row.textY + index * lineHeight + fontSize * BASELINE}
+                  >
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            )}
+            {row.average !== undefined && (
+              <text
+                data-slot="ranking-average"
+                x={row.row.x + row.row.w - 6}
+                y={
+                  row.row.y +
+                  (row.row.h - small * LINE_HEIGHT) / 2 +
+                  small * BASELINE
+                }
+                fontFamily={FONT_FAMILY}
+                fontSize={small}
+                fill={TODO_MUTED}
+                textAnchor="end"
+              >
+                {averageText(row.average)}
+              </text>
+            )}
+          </g>
+        )
+      })}
+    </>
+  )
+}
 
 function Lines({
   layout,
@@ -753,8 +973,15 @@ export const ElementView = memo(function ElementView({
   counts,
   moodKey = null,
   canVote = false,
+  ranking,
+  draggedEntry = null,
 }: {
   element: BoardElement
+  /** For a ranking: how it is laid out in the view of this screen. Without, the result. */
+  ranking?: RankingLayout
+  /** For a ranking: the entry being dragged, drawn lifted. */
+  draggedEntry?: string | null
+  /** For a mood meter: the key of the person's own slider, to ring it. */
   /** For a mood meter or a poll: the key of the person's own slider or vote, to mark it. */
   moodKey?: string | null
   /** For a mood meter: whether the person may answer, so that their slider shows before they do. */
@@ -840,6 +1067,22 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     }
+    case 'ranking':
+      return (
+        <g
+          data-element={elementId}
+          data-type="ranking"
+          data-view={(ranking ?? rankingLayout(element.data)).view}
+          data-frozen={element.data.frozen === true ? '' : undefined}
+        >
+          <RankingBody
+            element={element}
+            layout={ranking ?? rankingLayout(element.data)}
+            hideText={hideText}
+            dragged={draggedEntry}
+          />
+        </g>
+      )
     case 'todo':
       return (
         <g data-element={elementId} data-type="todo">

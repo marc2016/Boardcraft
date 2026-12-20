@@ -52,6 +52,11 @@ import {
 } from './anonymousAreas'
 import { isAnonymousDot } from './dots'
 import { isAnonymousMood, onAnonymousMeter, type MoodOp } from './mood'
+import {
+  isAnonymousRanking,
+  onAnonymousRanking,
+  type RankingOp,
+} from './ranking'
 import type { WheelOp } from './wheel'
 import { isAnonymousPoll, onAnonymousPoll, type PollOp } from './poll'
 import type { TodoOp } from './todo'
@@ -351,7 +356,11 @@ export class BoardSync implements ChangeListener {
   /** The person's latest parking that is on its way, and how many parking messages are. */
   private pendingPark: (OwnParking & { count: number }) | null = null
   /** Text typed into entries of lists and not sent yet, by list and entry. */
-  private typed = new Map<string, { element: string; op: TodoOp }>()
+  private typed = new Map<
+    string,
+    | { type: 'todo'; element: string; op: TodoOp }
+    | { type: 'ranking'; element: string; op: RankingOp }
+  >()
   /**
    * The text of each element with text as the server last had it: what one's
    * own typing started from, so that text somebody else typed meanwhile can be
@@ -668,7 +677,7 @@ export class BoardSync implements ChangeListener {
   changedTodo(element: string, op: TodoOp) {
     if (op.op === 'text') {
       // Typing goes out a little later, with the text it has by then.
-      this.typed.set(`${element} ${op.entry}`, { element, op })
+      this.typed.set(`${element} ${op.entry}`, { type: 'todo', element, op })
       this.typedTimer ??= setTimeout(() => this.flushTyped(), SEND_TYPED_EVERY)
       this.reportSettled()
       return
@@ -686,6 +695,28 @@ export class BoardSync implements ChangeListener {
   changedMood(element: string, op: MoodOp) {
     this.flush()
     this.enqueue({ type: 'mood', element, op }, [element], [])
+    this.reportSettled()
+  }
+
+  /**
+   * A ranking changed. Typing goes out a little later, as for lists; every
+   * other change after what waits for its turn, so that it never overtakes the
+   * ranking.
+   */
+  changedRanking(element: string, op: RankingOp) {
+    if (op.op === 'text') {
+      this.typed.set(`${element} ${op.entry}`, {
+        type: 'ranking',
+        element,
+        op,
+      })
+      this.typedTimer ??= setTimeout(() => this.flushTyped(), SEND_TYPED_EVERY)
+      this.reportSettled()
+      return
+    }
+    this.flushTyped()
+    this.flush()
+    this.enqueue({ type: 'ranking', element, op }, [element], [])
     this.reportSettled()
   }
 
@@ -711,8 +742,8 @@ export class BoardSync implements ChangeListener {
       return
     }
     this.flush()
-    for (const { element, op } of this.typed.values()) {
-      this.enqueue({ type: 'todo', element, op }, [element], [])
+    for (const typed of this.typed.values()) {
+      this.enqueue(typed, [typed.element], [])
     }
     this.typed.clear()
   }
@@ -814,6 +845,7 @@ export class BoardSync implements ChangeListener {
       return (
         !isAnonymousDot(element) &&
         !isAnonymousMood(element) &&
+        !isAnonymousRanking(element) &&
         !isAnonymousPoll(element) &&
         !liesInAnonymousArea(element, areas, this.store.scene)
       )
@@ -848,7 +880,8 @@ export class BoardSync implements ChangeListener {
     const inArea =
       inAnonymousArea(point, anonymousAreas(elements)) ||
       onAnonymousMeter(point, elements) ||
-      onAnonymousPoll(point, elements)
+      onAnonymousPoll(point, elements) ||
+      onAnonymousRanking(point, elements)
     if (inArea !== this.pointerInArea) {
       this.pointerInArea = inArea
       if (inArea && Date.now() >= this.pointerHiddenUntil) {
@@ -1276,7 +1309,9 @@ export class BoardSync implements ChangeListener {
               store.applyRemote(
                 fromWire(element),
                 mine,
-                own && !mine && element.type === 'todo',
+                own &&
+                  !mine &&
+                  (element.type === 'todo' || element.type === 'ranking'),
               )
             } else if (!(own && mine)) {
               // One's own deletion that was taken back since does not count any more.
@@ -1440,7 +1475,8 @@ export class BoardSync implements ChangeListener {
           message.hidden === true ||
           inAnonymousArea(message, anonymousAreas(store.all())) ||
           onAnonymousMeter(message, store.all()) ||
-          onAnonymousPoll(message, store.all())
+          onAnonymousPoll(message, store.all()) ||
+          onAnonymousRanking(message, store.all())
         ) {
           store.cursorHidden(message.id)
           break

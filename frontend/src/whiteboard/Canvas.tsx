@@ -150,6 +150,7 @@ import {
   type ShapeColor,
   type MatrixElement,
   type TableElement,
+  type RankingElement,
   type AttachableElement,
   type BoxElement,
   type LineEnd,
@@ -203,6 +204,23 @@ import { fingersOnlyMove, PALM_GRACE, storedPressure } from './stylus'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 import { entryBoxAt, todoFocusAt } from './todo'
+import {
+  dropIndexAt,
+  isAnonymousRanking,
+  movedOrder,
+  onRankingChip,
+  onRankingHeader,
+  rankingHeight,
+  rankingLayout,
+  rowAt,
+  viewOf,
+} from './ranking'
+import { RankingEditor } from './RankingEditor'
+import {
+  dropNoteIntoRanking,
+  placeRanking,
+  rankingDropAt,
+} from './rankingActions'
 import { TodoEditor } from './TodoEditor'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
@@ -322,6 +340,23 @@ type Gesture =
     }
   /** Pressed on the scale of a mood meter: the person's own slider follows until it is let go. */
   | { kind: 'mood'; id: string; value: number }
+  /**
+   * Pressed on an entry of a ranking: once the pointer moves, the entry follows
+   * it; let go, it lands where the line shows. Without moving, a press selects.
+   */
+  | {
+      kind: 'rank'
+      id: string
+      entry: string
+      startScreen: Point
+      /** The ids in the order sorted, as they were at the press. */
+      order: string[]
+      /** Whether the shared list is sorted, or the person's own order. */
+      shared: boolean
+      dragging: boolean
+      /** The place before which the entry lands, as an index of `order`. */
+      to: number
+    }
   /** Pressed on an answer of a poll: letting go on it votes for it, or takes the vote back. */
   | { kind: 'poll'; id: string; option: string }
   /** Tools that act where the pointer is let go without having been dragged. */
@@ -329,6 +364,28 @@ type Gesture =
   | { kind: 'none' }
 
 const NONE: ReadonlySet<string> = new Set()
+
+/** A ranking as this screen shows it: the view the person chose, their own order, and the order while an entry is dragged. */
+function shownRanking(store: BoardStore, ranking: RankingElement) {
+  const preview =
+    store.rankingPreview?.id === ranking.id ? store.rankingPreview.order : null
+  if (store.editing === ranking.id) {
+    // Written in the order of the shared list, where the fields of the editor lie.
+    return rankingLayout(ranking.data, 'shared')
+  }
+  return rankingLayout(
+    ranking.data,
+    viewOf(ranking.data, store.rankingView(ranking.id)),
+    store.ownOrder(ranking.id),
+    preview,
+  )
+}
+
+/** Where typing starts when a ranking is opened at a point: the entry there in the shared list, or the title. */
+function rankingFocusAt(ranking: RankingElement, point: Point): string {
+  const layout = rankingLayout(ranking.data, 'shared')
+  return rowAt(layout, point.y)?.entry.id ?? 'title'
+}
 
 /** Whether a topic is shown as the centre of its map. */
 function isCentre(element: BoardElement, forest: Forest): boolean {
@@ -1638,6 +1695,41 @@ export function Canvas() {
       }
       return { kind: 'mood', id: hit.id, value }
     }
+    if (!adding && hit.type === 'ranking' && rotationOf(hit) === 0) {
+      const chosen = store.rankingView(hit.id)
+      if (onRankingChip(hit.data, point)) {
+        // The chip switches between one's own order and the result, on this screen only.
+        store.setRankingView(
+          hit.id,
+          viewOf(hit.data, chosen) === 'result' ? 'mine' : 'result',
+        )
+        return { kind: 'none' }
+      }
+      const view = viewOf(hit.data, chosen)
+      if (
+        store.canEdit &&
+        hit.data.frozen !== true &&
+        view !== 'result' &&
+        !onRankingHeader(hit.data, point) &&
+        (view === 'shared' || store.moodKey(hit.id) !== null)
+      ) {
+        // An entry, locked or not: a drag sorts it, a click selects the ranking.
+        const layout = rankingLayout(hit.data, view, store.ownOrder(hit.id))
+        const row = rowAt(layout, point.y)
+        if (row !== undefined) {
+          return {
+            kind: 'rank',
+            id: hit.id,
+            entry: row.entry.id,
+            startScreen: screen,
+            order: layout.rows.map((one) => one.entry.id),
+            shared: view === 'shared',
+            dragging: false,
+            to: -1,
+          }
+        }
+      }
+    }
     if (
       !adding &&
       store.canEdit &&
@@ -1862,6 +1954,7 @@ export function Canvas() {
         case 'inbox':
         case 'timer':
         case 'todo':
+        case 'ranking':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -2098,12 +2191,21 @@ export function Canvas() {
           moveCarried(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
-        const now = current.originals.flatMap(
+        const carried = current.originals.flatMap(
           (element) => store.get(element.id) ?? [],
         )
+        const intoRanking = rankingDropAt(store, carried, point)
         setCellDrop(
-          dropTarget(store, now, point)?.cell.box ??
-            quadrantDrop(store, now, point),
+          dropTarget(store, carried, point)?.cell.box ??
+            quadrantDrop(store, carried, point) ??
+            (intoRanking === undefined
+              ? null
+              : {
+                  x: intoRanking.data.x,
+                  y: intoRanking.data.y,
+                  w: intoRanking.data.w,
+                  h: rankingHeight(intoRanking.data),
+                }),
         )
         break
       }
@@ -2371,6 +2473,39 @@ export function Canvas() {
         }
         break
       }
+      case 'rank': {
+        const ranking = store.get(current.id)
+        if (ranking?.type !== 'ranking') {
+          break
+        }
+        if (!current.dragging) {
+          if (distance(screen, current.startScreen) < DRAG_THRESHOLD) {
+            break
+          }
+          current.dragging = true
+          store.setBusy(true)
+          if (isAnonymousRanking(ranking)) {
+            // Nobody sees who sorts how.
+            sync?.hidePointer(Number.POSITIVE_INFINITY)
+            pullHidesPointer.current = true
+          }
+        }
+        const layout = rankingLayout(
+          ranking.data,
+          current.shared ? 'shared' : 'mine',
+          current.shared ? null : current.order,
+        )
+        const to = dropIndexAt(layout, point.y)
+        if (to !== current.to) {
+          current.to = to
+          store.previewRanking({
+            id: current.id,
+            entry: current.entry,
+            order: movedOrder(current.order, current.entry, to),
+          })
+        }
+        break
+      }
       case 'poll':
       case 'click':
       case 'none':
@@ -2415,6 +2550,18 @@ export function Canvas() {
         if (current.originals !== null) {
           if (pointerOnBin(event)) {
             dropIntoBin(current.originals)
+            lastTap.current = null
+            break
+          }
+          // A single note let go over a ranking becomes an entry there.
+          if (
+            dropNoteIntoRanking(
+              store,
+              current.originals.map((element) => element.id),
+              point,
+            )
+          ) {
+            store.commit()
             lastTap.current = null
             break
           }
@@ -2581,6 +2728,8 @@ export function Canvas() {
             placeMatrix(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
+          } else if (store.tool === 'ranking') {
+            placeRanking(store, point, snap)
           } else if (store.tool === 'mindmap') {
             placeCentre(store, point)
           } else if (store.tool === 'text') {
@@ -2618,6 +2767,43 @@ export function Canvas() {
         // Let go: the slider is placed for everybody.
         store.changeMood(current.id, { op: 'set', value: current.value })
         break
+      case 'rank': {
+        const preview = store.rankingPreview
+        if (preview !== null) {
+          store.previewRanking(null)
+        }
+        if (!current.dragging) {
+          if (finger && doubleTapped(screen, point)) {
+            break
+          }
+          store.select(pickFor(store, current.id, false))
+          break
+        }
+        if (
+          preview === null ||
+          preview.order.every((id, index) => current.order[index] === id)
+        ) {
+          break
+        }
+        const place = preview.order.indexOf(current.entry)
+        if (current.shared) {
+          store.changeRanking(current.id, {
+            op: 'move',
+            entry: current.entry,
+            after: place > 0 ? preview.order[place - 1] : null,
+          })
+        } else {
+          store.changeRanking(current.id, { op: 'rank', order: preview.order })
+        }
+        const ranking = store.get(current.id)
+        const text =
+          ranking?.type === 'ranking'
+            ? (ranking.data.entries.find((one) => one.id === current.entry)
+                ?.text ?? '')
+            : ''
+        store.announce(t.board.ranking.moved(text.trim(), place + 1))
+        break
+      }
       case 'poll': {
         // Let go on the answer pressed: the vote changes for everybody.
         const poll = store.get(current.id)
@@ -2651,6 +2837,7 @@ export function Canvas() {
       (isEditable(hit) ||
         hit.type === 'timer' ||
         hit.type === 'todo' ||
+        hit.type === 'ranking' ||
         hit.type === 'table' ||
         hit.type === 'matrix' ||
         (hit.type === 'link' && store.canEdit)) &&
@@ -2667,6 +2854,8 @@ export function Canvas() {
         editMatrixName(hit, point)
       } else if (hit.type === 'todo') {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+      } else if (hit.type === 'ranking') {
+        store.startEditingRanking(hit.id, rankingFocusAt(hit, point))
       } else if (hit.type === 'timer') {
         store.setTimerSettings(hit.id)
       } else if (hit.type === 'link') {
@@ -2695,6 +2884,9 @@ export function Canvas() {
     ) {
       onPointerUp(event)
       return
+    }
+    if (gesture.current?.kind === 'rank' && store.rankingPreview !== null) {
+      store.previewRanking(null)
     }
     clearLongPress()
     touches.current.delete(event.pointerId)
@@ -2762,6 +2954,9 @@ export function Canvas() {
     } else if (hit?.type === 'todo') {
       store.select([hit.id])
       store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+    } else if (hit?.type === 'ranking') {
+      store.select([hit.id])
+      store.startEditingRanking(hit.id, rankingFocusAt(hit, point))
     } else if (hit?.type === 'link') {
       store.select([hit.id])
       store.setLinkEditing(hit.id)
@@ -2972,6 +3167,17 @@ export function Canvas() {
                       canVote={
                         (element.type === 'mood' || element.type === 'poll') &&
                         store.canEdit
+                      }
+                      ranking={
+                        element.type === 'ranking'
+                          ? shownRanking(store, element)
+                          : undefined
+                      }
+                      draggedEntry={
+                        element.type === 'ranking' &&
+                        store.rankingPreview?.id === element.id
+                          ? store.rankingPreview.entry
+                          : null
                       }
                       table={
                         element.type === 'table'
@@ -3297,6 +3503,9 @@ export function Canvas() {
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <TodoEditor
+        onDone={() => surface.current?.focus({ preventScroll: true })}
+      />
+      <RankingEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <ReactionChips />

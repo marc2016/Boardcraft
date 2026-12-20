@@ -1220,6 +1220,7 @@ export const messages: Messages = {
       pad: 'Notitieblok',
       dotpool: 'Stippenbak',
       mood: 'Stemmingsmeter',
+      ranking: 'Ranglijst',
       wheel: 'Rad van fortuin',
       poll: 'Peiling',
       table: 'Tabel',
@@ -1430,6 +1431,8 @@ export const messages: Messages = {
       pad: (color) => `Notitieblok (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Stemmingsmeter, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 antwoord', other: '# antwoorden' })}${average === null ? '' : `, gemiddeld ${average} van 100`}`,
+      ranking: (color, title, count, first) =>
+        `Ranglijst (${color.toLowerCase()})${title === '' ? '' : ` ‘${title}’`}, ${plural('nl', count, { one: '1 item', other: '# items' })}${first === '' ? '' : `, bovenaan: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Peiling ‘${question}’, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 stem', other: '# stemmen' })}${leading === null ? '' : `, voorop: ${leading}`}${closed ? ', gesloten' : ''}`,
       dotPool: (colors, named) =>
@@ -1468,6 +1471,51 @@ export const messages: Messages = {
       timesUp: 'de tijd is om',
       left: (time, paused) => `nog ${time}${paused ? ', gepauzeerd' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', gepauzeerd' : ''}`,
+    },
+    ranking: {
+      mine: 'Mijn',
+      result: 'Resultaat',
+      ownHint: 'Sleep om je eigen volgorde te maken',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nog niemand heeft gesorteerd'
+          : plural('nl', count, {
+              one: '1 persoon heeft gesorteerd',
+              other: '# personen hebben gesorteerd',
+            }),
+      sortedBy: (names) => `Gesorteerd door ${names}`,
+      label: (title) => (title === '' ? 'Ranglijst' : `Ranglijst ${title}`),
+      editing: (ranking) => `${ranking} bewerken`,
+      titleField: 'Titel van de ranglijst',
+      entry: (place) => `Plaats ${place}`,
+      emptyEntry: 'Leeg item',
+      moveHint: 'Sleep om te verplaatsen, of Alt + pijltjestoetsen',
+      move: (entry) => `${entry === '' ? 'Item' : entry} verplaatsen`,
+      frozen: 'Bevroren',
+      settings: 'Instellingen van de ranglijst',
+      own: 'Iedereen sorteert zelf',
+      ownOn:
+        'Iedereen sorteert een eigen volgorde; de ranglijst toont het resultaat.',
+      ownOff: 'Iedereen sorteert één gedeelde lijst.',
+      names: 'Namen tonen',
+      namesOn: 'Het resultaat noemt wie heeft gesorteerd.',
+      namesOff: 'Niemand ziet wie hoe heeft gesorteerd.',
+      top: 'Uitgelichte plaatsen',
+      fewer: 'Minder plaatsen uitlichten',
+      more: 'Meer plaatsen uitlichten',
+      freeze: 'Volgorde bevriezen',
+      thaw: 'Volgorde ontdooien',
+      showMine: 'Mijn volgorde tonen',
+      showResult: 'Resultaat tonen',
+      unrank: 'Mijn volgorde terugnemen',
+      clear: 'Alle volgordes terugnemen',
+      addEntry: 'Item toevoegen',
+      full: (max) => `Een ranglijst bevat hoogstens ${max} items.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Item' : entry} naar plaats ${place} verplaatst`,
+      added: (entry) =>
+        `${entry === '' ? 'Notitie' : entry} aan de ranglijst toegevoegd`,
+      average: (average) => `gemiddelde plaats ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>

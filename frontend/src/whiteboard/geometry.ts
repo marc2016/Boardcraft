@@ -35,6 +35,7 @@ import { INBOX_MIN } from './inbox'
 import { ROOM_EDGE, ROOM_HEADER, ROOM_MIN } from './roomLayout'
 import { grabsMatrix, MATRIX_EDGE, MATRIX_MIN } from './matrixLayout'
 import { todoLayout } from './todo'
+import { rankingHeight } from './ranking'
 
 export interface Point {
   x: number
@@ -360,6 +361,13 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
         y: element.data.y,
         w: element.data.w,
         h: todoLayout(element.data).h,
+      }
+    case 'ranking':
+      return {
+        x: element.data.x,
+        y: element.data.y,
+        w: element.data.w,
+        h: rankingHeight(element.data),
       }
     case 'pen': {
       const { points } = element.data
@@ -1013,6 +1021,7 @@ export function hits(
     case 'poll':
     case 'table':
     case 'todo':
+    case 'ranking':
       return contains(
         frameOf(element, scene),
         intoFrame(element, point, scene),
@@ -1108,6 +1117,7 @@ export function moved<T extends BoardElement>(
     case 'poll':
     case 'table':
     case 'todo':
+    case 'ranking':
     case 'room':
     case 'matrix':
       return {
@@ -1352,6 +1362,7 @@ export function resized<T extends BoardElement>(
         },
       }
     case 'todo':
+    case 'ranking':
       return {
         ...element,
         data: {

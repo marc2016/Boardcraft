@@ -40,6 +40,8 @@ import { selectedMeter } from './mood'
 import { selectedWheel } from './wheel'
 import { WheelSettings } from './WheelSettings'
 import { MoodSettings } from './MoodSettings'
+import { selectedRanking } from './rankingActions'
+import { RankingSettings } from './RankingSettings'
 import { selectedPoll } from './poll'
 import { PollSettings } from './PollSettings'
 import { selectedMatrix } from './matrix'
@@ -266,6 +268,7 @@ export function SelectionBar() {
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
+  const ranking = store.canEdit ? selectedRanking(store) : undefined
   const poll = store.canEdit ? selectedPoll(store) : undefined
   const matrix = store.canEdit ? selectedMatrix(store) : undefined
 
@@ -434,6 +437,7 @@ export function SelectionBar() {
         </>
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
+      {ranking !== undefined && <RankingSettings ranking={ranking} />}
       {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
       {wheel !== undefined && (
         <WheelSettings wheel={wheel.wheel} notes={wheel.notes} />
