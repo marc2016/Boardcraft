@@ -2121,6 +2121,7 @@ function PollBody({
               />
             </clipPath>
             <rect
+              data-poll-row=""
               x={row.x}
               y={row.y}
               width={row.w}

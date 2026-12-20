@@ -39,7 +39,7 @@ const stored = (boardServer: BoardServer) =>
 
 async function rowOf(page: import('@playwright/test').Page, option: string) {
   const box = await boxOf(
-    page.locator(`[data-poll-option="${option}"] rect`).first(),
+    page.locator(`[data-poll-option="${option}"] [data-poll-row]`).first(),
   )
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
 }
