@@ -817,7 +817,7 @@ const shots = [
       const { actionsTitle, actions } = assistantScene.marks
       await new Promise((done) => setTimeout(done, 1400))
       live.add('ca', actionsTitle)
-      for (const { on, ...action } of actions) {
+      for (const { on: _on, ...action } of actions) {
         await new Promise((done) => setTimeout(done, 450))
         live.add('ca', action)
       }
