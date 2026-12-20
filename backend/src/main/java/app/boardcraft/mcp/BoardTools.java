@@ -1232,12 +1232,63 @@ public class BoardTools {
             if (element.type().equals("mood")) {
                 mood(data, node);
             }
+            if (element.type().equals("ranking")) {
+                ranking(data, node);
+            }
         }
         if (data.path("locked").asBoolean(false)) {
             node.put("locked", true);
         }
         copy(data, node, "group");
         return node;
+    }
+
+    /**
+     * What a ranking says: its entries in the shared order, and with own orders the
+     * result by average place and how many people sorted, never who sorted how.
+     */
+    private static void ranking(JsonNode data, ObjectNode node) {
+        List<String> ids = new ArrayList<>();
+        Map<String, String> texts = new HashMap<>();
+        ArrayNode entries = node.putArray("entries");
+        data.path("entries").forEach((entry) -> {
+            String id = entry.path("id").asString("");
+            ids.add(id);
+            texts.put(id, entry.path("text").asString(""));
+            entries.addObject().put("id", id).put("text", entry.path("text").asString(""));
+        });
+        copy(data, node, "top");
+        for (String flag : List.of("frozen", "own")) {
+            if (data.path(flag).asBoolean(false)) {
+                node.put(flag, true);
+            }
+        }
+        JsonNode ranks = data.path("ranks");
+        if (!data.path("own").asBoolean(false) || ranks.isEmpty()) {
+            return;
+        }
+        Map<String, Double> sum = new HashMap<>();
+        for (JsonNode rank : ranks) {
+            List<String> order = new ArrayList<>();
+            rank.path("order").forEach((id) -> {
+                if (texts.containsKey(id.asString("")) && !order.contains(id.asString(""))) {
+                    order.add(id.asString(""));
+                }
+            });
+            ids.stream().filter((id) -> !order.contains(id)).forEach(order::add);
+            for (int place = 0; place < order.size(); place++) {
+                sum.merge(order.get(place), place + 1.0, Double::sum);
+            }
+        }
+        int people = ranks.size();
+        List<String> result = new ArrayList<>(ids);
+        result.sort(java.util.Comparator.comparingDouble((String id) -> sum.getOrDefault(id, 0.0))
+            .thenComparingInt(ids::indexOf));
+        node.put("people", people);
+        ArrayNode places = node.putArray("result");
+        result.forEach((id) -> places.addObject()
+            .put("text", texts.get(id))
+            .put("average", Math.round(sum.getOrDefault(id, 0.0) / people * 10) / 10.0));
     }
 
     /** The fewest sliders of an anonymous mood meter whose values are told: fewer could be tied to a person. */

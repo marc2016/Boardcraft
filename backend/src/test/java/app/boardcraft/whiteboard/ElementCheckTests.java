@@ -714,6 +714,38 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsARankingAndDropsOrderIdsThatAreNoEntry() {
+        String key = "0123456789abcdef0123456789abcdef";
+        String a = "11111111-1111-1111-1111-111111111111";
+        String b = "22222222-2222-2222-2222-222222222222";
+        String gone = "33333333-3333-3333-3333-333333333333";
+        ObjectNode data = check("ranking", "{'x':10,'y':20,'w':280,'color':'blue','title':'Prio','top':3,'own':true,"
+                + "'named':false,'frozen':true,'entries':[{'id':'" + a + "','text':'A','color':'yellow'},{'id':'" + b
+                + "','text':'B','extra':1}],'ranks':[{'key':'" + key + "','order':['" + b + "','" + gone + "','" + a
+                + "'],'name':'Ada'}]}")
+            .data();
+        assertThat(data.get("own").booleanValue()).isTrue();
+        assertThat(data.has("named")).isFalse();
+        assertThat(data.get("frozen").booleanValue()).isTrue();
+        assertThat(data.get("entries").get(0).get("color").stringValue()).isEqualTo("yellow");
+        assertThat(data.get("entries").get(1).has("extra")).isFalse();
+        assertThat(data.get("ranks").get(0).get("order").toString()).isEqualTo("[\"" + b + "\",\"" + a + "\"]");
+        assertThat(data.get("ranks").get(0).get("name").stringValue()).isEqualTo("Ada");
+        assertThat(ElementCheck.anonymousRanking("ranking", data)).isTrue();
+        String plain = "'x':0,'y':0,'w':280,'color':'blue','title':'','entries':[]";
+        assertThat(check("ranking", "{" + plain + ",'top':0}").data().get("ranks").isEmpty()).isTrue();
+        refused("ranking", "{" + plain + ",'top':11}");
+        refused("ranking", "{" + plain + "}");
+        refused("ranking", "{'x':0,'y':0,'w':280,'color':'blue','title':'','top':3,'entries':[{'id':'" + a
+                + "','text':'" + "x".repeat(201) + "'}]}");
+        refused("ranking", "{'x':0,'y':0,'w':280,'color':'blue','title':'','top':3,'entries':[{'id':'" + a
+                + "','text':'A'},{'id':'" + a + "','text':'B'}]}");
+        refused("ranking", "{" + plain + ",'top':3,'ranks':[{'key':'nothex','order':[]}]}");
+        refused("ranking", "{" + plain + ",'top':3,'ranks':[{'key':'" + key + "','order':['" + a + "','" + a
+                + "']}]}");
+    }
+
+    @Test
     void keepsAVotingDotRoundWithAnOptionalName() {
         ObjectNode named = check("dot", "{'x':10,'y':20,'w':36,'h':50,'color':'green','name':'Ada Lovelace'}").data();
         assertThat(named.get("h").doubleValue()).isEqualTo(36);
