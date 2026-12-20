@@ -1231,6 +1231,7 @@ export const messages: Messages = {
       dotpool: 'Punkte-Pool',
       mood: 'Stimmungsbarometer',
       ranking: 'Rangliste',
+      wheel: 'Glücksrad',
       poll: 'Umfrage',
       table: 'Tabelle',
       matrix: '2×2-Matrix',
@@ -1311,6 +1312,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `Das Glücksrad hat ${text} gezogen.`,
       pasted: (count) =>
         plural('de', count, {
           one: '1 Element eingefügt.',
@@ -1441,6 +1443,8 @@ export const messages: Messages = {
         `Umfrage „${question}“, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Stimme', other: '# Stimmen' })}${leading === null ? '' : `, vorn: ${leading}`}${closed ? ', geschlossen' : ''}`,
       dotPool: (colors, named) =>
         `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
+      wheel: (count, pick) =>
+        `Glücksrad, ${plural('de', count, { one: '1 Eintrag', other: '# Einträge' })}${pick === undefined ? '' : `, zuletzt gezogen: ${pick}`}`,
       dot: (color, name) =>
         `Punkt in ${color}${name === undefined ? '' : ` von ${name}`}`,
       room: (color, name) => `Raum in ${color} „${name}“`,
@@ -1618,6 +1622,24 @@ export const messages: Messages = {
       moodNamesOn: 'Jeder Regler zeigt, wem er gehört.',
       moodNamesOff: 'Niemand sieht, wem welcher Regler gehört.',
       moodHint: 'Tippe auf die Skala, um deinen Regler zu setzen',
+      wheelSettings: 'Einstellungen des Glücksrads',
+      wheelEntries: 'Einträge',
+      wheelEntriesHint: 'Einer pro Zeile, bis zu 100.',
+      wheelPeople: 'Personen auf dem Board hinzufügen',
+      wheelNotes: (count) =>
+        plural('de', count, {
+          one: 'Die ausgewählte Haftnotiz hinzufügen',
+          other: 'Die # ausgewählten Haftnotizen hinzufügen',
+        }),
+      wheelOnce: 'Jeden nur einmal',
+      wheelOnceOn: 'Gezogenes fällt raus, bis du neu startest.',
+      wheelOnceOff: 'Jeder Eintrag kann wieder drankommen.',
+      wheelSpin: 'Drehen',
+      wheelReset: 'Neu starten',
+      wheelLeft: (left, all) => `${left} von ${all} übrig`,
+      wheelTap: 'Tippe auf die Mitte zum Drehen',
+      wheelEmpty: 'Füge Einträge hinzu, um zu drehen',
+      wheelAllPicked: 'Alles wurde gezogen',
       matrixSettings: 'Einstellungen der Matrix',
       matrixTemplate: 'Vorlage',
       matrixTemplateHint:

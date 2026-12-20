@@ -1257,6 +1257,7 @@ export const messages: Messages = {
       dotpool: 'Pula kropek',
       mood: 'Barometr nastroju',
       ranking: 'Ranking',
+      wheel: 'Koło fortuny',
       poll: 'Ankieta',
       table: 'Tabela',
       matrix: 'Macierz 2×2',
@@ -1336,6 +1337,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `Koło wylosowało: ${text}.`,
       pasted: (count) =>
         plural('pl', count, {
           one: 'Wklejono 1 element.',
@@ -1487,6 +1489,8 @@ export const messages: Messages = {
         `Ankieta „${question}”, ${named ? 'z imionami' : 'anonimowa'}, ${plural('pl', count, { one: '1 głos', few: '# głosy', many: '# głosów', other: '# głosu' })}${leading === null ? '' : `, prowadzi: ${leading}`}${closed ? ', zamknięta' : ''}`,
       dotPool: (colors, named) =>
         `Pula kropek (${colors.toLowerCase()}), ${named ? 'z imionami' : 'anonimowa'}`,
+      wheel: (count, pick) =>
+        `Koło fortuny, ${plural('pl', count, { one: '1 wpis', few: '# wpisy', many: '# wpisów', other: '# wpisu' })}${pick === undefined ? '' : `, ostatnio wylosowano: ${pick}`}`,
       dot: (color, name) =>
         `Kropka (${color.toLowerCase()})${name === undefined ? '' : `: ${name}`}`,
       room: (color, name) => `Pokój (${color.toLowerCase()}) „${name}”`,
@@ -1672,6 +1676,26 @@ export const messages: Messages = {
       moodNamesOn: 'Każdy suwak pokazuje, czyj jest.',
       moodNamesOff: 'Nikt nie widzi, czyj jest który suwak.',
       moodHint: 'Naciśnij skalę, aby ustawić swój suwak',
+      wheelSettings: 'Ustawienia koła',
+      wheelEntries: 'Wpisy',
+      wheelEntriesHint: 'Jeden w wierszu, do 100.',
+      wheelPeople: 'Dodaj osoby z tablicy',
+      wheelNotes: (count) =>
+        plural('pl', count, {
+          one: 'Dodaj zaznaczoną karteczkę',
+          few: 'Dodaj # zaznaczone karteczki',
+          many: 'Dodaj # zaznaczonych karteczek',
+          other: 'Dodaj # zaznaczonej karteczki',
+        }),
+      wheelOnce: 'Każdy tylko raz',
+      wheelOnceOn: 'Wylosowany wpis odpada, dopóki nie zaczniesz od nowa.',
+      wheelOnceOff: 'Każdy wpis może wypaść ponownie.',
+      wheelSpin: 'Zakręć',
+      wheelReset: 'Zacznij od nowa',
+      wheelLeft: (left, all) => `Zostało ${left} z ${all}`,
+      wheelTap: 'Naciśnij środek, aby zakręcić',
+      wheelEmpty: 'Dodaj wpisy, aby zakręcić',
+      wheelAllPicked: 'Wszystko wylosowane',
       matrixSettings: 'Ustawienia macierzy',
       matrixTemplate: 'Szablon',
       matrixTemplateHint:

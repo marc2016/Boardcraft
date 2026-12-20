@@ -57,6 +57,7 @@ import {
   onAnonymousRanking,
   type RankingOp,
 } from './ranking'
+import type { WheelOp } from './wheel'
 import { isAnonymousPoll, onAnonymousPoll, type PollOp } from './poll'
 import type { TodoOp } from './todo'
 import type { Playback } from './playback'
@@ -723,6 +724,13 @@ export class BoardSync implements ChangeListener {
   changedPoll(element: string, op: PollOp) {
     this.flush()
     this.enqueue({ type: 'poll', element, op }, [element], [])
+    this.reportSettled()
+  }
+
+  /** The person spun a wheel or brought its entries back. What waits for its turn goes first. */
+  changedWheel(element: string, op: WheelOp) {
+    this.flush()
+    this.enqueue({ type: 'wheel', element, op }, [element], [])
     this.reportSettled()
   }
 

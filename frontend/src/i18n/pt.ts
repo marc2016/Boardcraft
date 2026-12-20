@@ -1218,6 +1218,7 @@ export const messages: Messages = {
       dotpool: 'Reserva de pontos',
       mood: 'Barómetro de humor',
       ranking: 'Classificação',
+      wheel: 'Roda da sorte',
       poll: 'Sondagem',
       table: 'Tabela',
       matrix: 'Matriz 2×2',
@@ -1298,6 +1299,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `A roda escolheu ${text}.`,
       pasted: (count) =>
         plural('pt', count, {
           one: '1 elemento colado.',
@@ -1428,6 +1430,8 @@ export const messages: Messages = {
         `Sondagem «${question}», ${named ? 'com nomes' : 'anónima'}, ${plural('pt', count, { one: '1 voto', other: '# votos' })}${leading === null ? '' : `, à frente: ${leading}`}${closed ? ', fechada' : ''}`,
       dotPool: (colors, named) =>
         `Reserva de pontos (${colors.toLowerCase()}), ${named ? 'com nomes' : 'anónima'}`,
+      wheel: (count, pick) =>
+        `Roda da sorte, ${plural('pt', count, { one: '1 entrada', other: '# entradas' })}${pick === undefined ? '' : `, última escolha: ${pick}`}`,
       dot: (color, name) =>
         `Ponto (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Sala (${color.toLowerCase()}) «${name}»`,
@@ -1602,6 +1606,24 @@ export const messages: Messages = {
       moodNamesOn: 'Cada cursor mostra de quem é.',
       moodNamesOff: 'Ninguém vê de quem é cada cursor.',
       moodHint: 'Carrega na escala para colocar o teu cursor',
+      wheelSettings: 'Definições da roda',
+      wheelEntries: 'Entradas',
+      wheelEntriesHint: 'Uma por linha, até 100.',
+      wheelPeople: 'Adicionar as pessoas do quadro',
+      wheelNotes: (count) =>
+        plural('pt', count, {
+          one: 'Adicionar a nota adesiva selecionada',
+          other: 'Adicionar as # notas adesivas selecionadas',
+        }),
+      wheelOnce: 'Cada um só uma vez',
+      wheelOnceOn: 'O que sai é retirado até recomeçares.',
+      wheelOnceOff: 'Cada entrada pode voltar a sair.',
+      wheelSpin: 'Girar',
+      wheelReset: 'Recomeçar',
+      wheelLeft: (left, all) => `Restam ${left} de ${all}`,
+      wheelTap: 'Carrega no centro para girar',
+      wheelEmpty: 'Adiciona entradas para girar',
+      wheelAllPicked: 'Já saiu tudo',
       matrixSettings: 'Definições da matriz',
       matrixTemplate: 'Modelo',
       matrixTemplateHint:

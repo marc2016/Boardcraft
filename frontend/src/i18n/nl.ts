@@ -1221,6 +1221,7 @@ export const messages: Messages = {
       dotpool: 'Stippenbak',
       mood: 'Stemmingsmeter',
       ranking: 'Ranglijst',
+      wheel: 'Rad van fortuin',
       poll: 'Peiling',
       table: 'Tabel',
       matrix: '2×2-matrix',
@@ -1301,6 +1302,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `Het rad koos ${text}.`,
       pasted: (count) =>
         plural('nl', count, {
           one: '1 element geplakt.',
@@ -1435,6 +1437,8 @@ export const messages: Messages = {
         `Peiling ‘${question}’, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 stem', other: '# stemmen' })}${leading === null ? '' : `, voorop: ${leading}`}${closed ? ', gesloten' : ''}`,
       dotPool: (colors, named) =>
         `Stippenbak (${colors.toLowerCase()}), ${named ? 'met namen' : 'anoniem'}`,
+      wheel: (count, pick) =>
+        `Rad van fortuin, ${plural('nl', count, { one: '1 item', other: '# items' })}${pick === undefined ? '' : `, laatst gekozen: ${pick}`}`,
       dot: (color, name) =>
         `Stip (${color.toLowerCase()})${name === undefined ? '' : ` van ${name}`}`,
       room: (color, name) => `Ruimte (${color.toLowerCase()}) ‘${name}’`,
@@ -1613,6 +1617,24 @@ export const messages: Messages = {
       moodNamesOn: 'Elk schuifje toont van wie het is.',
       moodNamesOff: 'Niemand ziet van wie welk schuifje is.',
       moodHint: 'Druk op de schaal om je schuifje te plaatsen',
+      wheelSettings: 'Instellingen van het rad',
+      wheelEntries: 'Items',
+      wheelEntriesHint: 'Eén per regel, tot 100.',
+      wheelPeople: 'Mensen op het bord toevoegen',
+      wheelNotes: (count) =>
+        plural('nl', count, {
+          one: 'Het geselecteerde plakbriefje toevoegen',
+          other: 'De # geselecteerde plakbriefjes toevoegen',
+        }),
+      wheelOnce: 'Elk maar één keer',
+      wheelOnceOn: 'Wat gekozen is, valt af tot je opnieuw begint.',
+      wheelOnceOff: 'Elk item kan opnieuw gekozen worden.',
+      wheelSpin: 'Draaien',
+      wheelReset: 'Opnieuw beginnen',
+      wheelLeft: (left, all) => `${left} van ${all} over`,
+      wheelTap: 'Druk op het midden om te draaien',
+      wheelEmpty: 'Voeg items toe om te draaien',
+      wheelAllPicked: 'Alles is gekozen',
       matrixSettings: 'Instellingen van de matrix',
       matrixTemplate: 'Sjabloon',
       matrixTemplateHint:

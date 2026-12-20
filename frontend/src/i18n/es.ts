@@ -1234,6 +1234,7 @@ export const messages: Messages = {
       dotpool: 'Reserva de puntos',
       mood: 'Barómetro de ánimo',
       ranking: 'Clasificación',
+      wheel: 'Ruleta de la suerte',
       poll: 'Encuesta',
       table: 'Tabla',
       matrix: 'Matriz 2×2',
@@ -1314,6 +1315,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `La ruleta ha elegido ${text}.`,
       pasted: (count) =>
         plural('es', count, {
           one: '1 elemento pegado.',
@@ -1445,6 +1447,8 @@ export const messages: Messages = {
         `Encuesta «${question}», ${named ? 'con nombres' : 'anónima'}, ${plural('es', count, { one: '1 voto', other: '# votos' })}${leading === null ? '' : `, en cabeza: ${leading}`}${closed ? ', cerrada' : ''}`,
       dotPool: (colors, named) =>
         `Reserva de puntos (${colors.toLowerCase()}), ${named ? 'con nombres' : 'anónima'}`,
+      wheel: (count, pick) =>
+        `Ruleta de la suerte, ${plural('es', count, { one: '1 entrada', other: '# entradas' })}${pick === undefined ? '' : `, último resultado: ${pick}`}`,
       dot: (color, name) =>
         `Punto (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Sala (${color.toLowerCase()}) «${name}»`,
@@ -1619,6 +1623,24 @@ export const messages: Messages = {
       moodNamesOn: 'Cada control muestra de quién es.',
       moodNamesOff: 'Nadie ve de quién es cada control.',
       moodHint: 'Pulsa la escala para colocar tu control',
+      wheelSettings: 'Ajustes de la ruleta',
+      wheelEntries: 'Entradas',
+      wheelEntriesHint: 'Una por línea, hasta 100.',
+      wheelPeople: 'Añadir a las personas del tablero',
+      wheelNotes: (count) =>
+        plural('es', count, {
+          one: 'Añadir la nota adhesiva seleccionada',
+          other: 'Añadir las # notas adhesivas seleccionadas',
+        }),
+      wheelOnce: 'Cada uno solo una vez',
+      wheelOnceOn: 'Lo que sale se retira hasta que vuelvas a empezar.',
+      wheelOnceOff: 'Cada entrada puede volver a salir.',
+      wheelSpin: 'Girar',
+      wheelReset: 'Empezar de nuevo',
+      wheelLeft: (left, all) => `Quedan ${left} de ${all}`,
+      wheelTap: 'Pulsa el centro para girar',
+      wheelEmpty: 'Añade entradas para girar',
+      wheelAllPicked: 'Ya ha salido todo',
       matrixSettings: 'Ajustes de la matriz',
       matrixTemplate: 'Plantilla',
       matrixTemplateHint:
