@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto'
 
 import type { Page, WebSocketRoute } from '@playwright/test'
 
-import type { MoodVote, TodoEntry } from '../src/whiteboard/model'
+import type { MoodVote, RankingData, TodoEntry } from '../src/whiteboard/model'
 import { applyTodoOp, type TodoOp } from '../src/whiteboard/todo'
+import { withRankingOp, type RankingOp } from '../src/whiteboard/ranking'
 
 export type Role = 'owner' | 'editor' | 'viewer'
 export type Background = 'grid' | 'plain'
@@ -85,6 +86,8 @@ interface Room {
   cursors: { x: number; y: number }[]
   /** How often a pointer was hidden. */
   hiddenCursors: number
+  /** How many changes of rankings came. */
+  rankingMessages: number
 }
 
 /** A breakout as the real server sends it. */
@@ -146,6 +149,7 @@ export class BoardServer {
         moves: 0,
         cursors: [],
         hiddenCursors: 0,
+        rankingMessages: 0,
       }
       this.rooms.set(boardId, room)
     }
@@ -272,6 +276,11 @@ export class BoardServer {
   /** How often a pointer on the board was hidden from the others. */
   hiddenCursors(boardId: string) {
     return this.room(boardId).hiddenCursors
+  }
+
+  /** How many changes of rankings came for a board. */
+  rankingMessages(boardId: string) {
+    return this.room(boardId).rankingMessages
   }
 
   /** How many connections to a board are open. */
@@ -421,18 +430,31 @@ export class BoardServer {
             if (stored?.deleted && !restore) {
               continue
             }
-            // A list that is there keeps its entries, as on the real server.
+            // A list that is there keeps its entries, as on the real server; a ranking its entries and own orders.
             const kept =
-              rest.type === 'todo' &&
+              rest.type === 'ranking' &&
               stored !== undefined &&
               !stored.deleted &&
-              stored.type === 'todo' &&
+              stored.type === 'ranking' &&
               !restore
                 ? {
                     ...rest,
-                    data: { ...rest.data, entries: stored.data?.entries },
+                    data: {
+                      ...rest.data,
+                      entries: stored.data?.entries,
+                      ranks: stored.data?.ranks,
+                    },
                   }
-                : rest
+                : rest.type === 'todo' &&
+                    stored !== undefined &&
+                    !stored.deleted &&
+                    stored.type === 'todo' &&
+                    !restore
+                  ? {
+                      ...rest,
+                      data: { ...rest.data, entries: stored.data?.entries },
+                    }
+                  : rest
             const next = { ...kept, version: (stored?.version ?? 0) + 1 }
             room.elements.set(element.id, next)
             room.stored++
@@ -653,6 +675,49 @@ export class BoardServer {
                 version: stored.version + 1,
               }
         room.elements.set(stored.id, next)
+        if (next !== stored) {
+          broadcast(room, { type: 'elements', by, elements: [next] }, from)
+        }
+        send(from, { type: 'elements', by, seq: message.seq, elements: [next] })
+        break
+      }
+      case 'ranking': {
+        // As the real server: the shared list one entry at a time, own orders under the sender's key.
+        if (from.role === 'viewer') {
+          send(from, { type: 'refused', seq: message.seq, code: 'forbidden' })
+          return
+        }
+        const stored = room.elements.get(message.element as string)
+        if (
+          stored === undefined ||
+          stored.deleted ||
+          stored.type !== 'ranking'
+        ) {
+          send(from, { type: 'elements', by, seq: message.seq, elements: [] })
+          return
+        }
+        const before = stored.data as unknown as RankingData
+        if (before.frozen === true) {
+          send(from, { type: 'refused', seq: message.seq, code: 'frozen' })
+          return
+        }
+        const key = sha256(`${voterOf(from.person)}:${stored.id}`).slice(0, 32)
+        const after = withRankingOp(
+          before,
+          message.op as RankingOp,
+          key,
+          String(from.person.name),
+        )
+        const next =
+          after === before
+            ? stored
+            : {
+                ...stored,
+                data: after as unknown as Record<string, unknown>,
+                version: stored.version + 1,
+              }
+        room.elements.set(stored.id, next)
+        room.rankingMessages++
         if (next !== stored) {
           broadcast(room, { type: 'elements', by, elements: [next] }, from)
         }
