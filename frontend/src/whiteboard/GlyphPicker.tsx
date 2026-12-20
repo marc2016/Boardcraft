@@ -35,9 +35,11 @@ import { viewCenter } from './images'
 import type { Edge } from './toolbarEdge'
 import { useDragOut } from './useDragOut'
 
-/** Cells per row of the grid. */
+/** Cells per row of the grid, unless the frame fits them to its width. */
 const COLUMNS = 6
-/** The height of a row of cells and of a heading, in pixels. */
+/** The fewest cells per row when they follow the width. */
+const MIN_COLUMNS = 4
+/** The height of a row of cells and of a heading, in pixels; a cell is as wide. */
 const ROW = 44
 const HEADING = 28
 /** Rows drawn beyond those in view, so that scrolling shows no gaps. */
@@ -81,7 +83,10 @@ type Row =
   | { kind: 'cells'; first: number; keys: string[]; top: number }
 
 /** The rows of the grid: a heading for each section, then its cells in rows. */
-function rowsOf(sections: { title: string; keys: string[] }[]) {
+function rowsOf(
+  sections: { title: string; keys: string[] }[],
+  columns: number,
+) {
   const rows: Row[] = []
   const options: string[] = []
   let top = 0
@@ -91,8 +96,8 @@ function rowsOf(sections: { title: string; keys: string[] }[]) {
     }
     rows.push({ kind: 'heading', text: section.title, top })
     top += HEADING
-    for (let i = 0; i < section.keys.length; i += COLUMNS) {
-      const keys = section.keys.slice(i, i + COLUMNS)
+    for (let i = 0; i < section.keys.length; i += columns) {
+      const keys = section.keys.slice(i, i + columns)
       rows.push({ kind: 'cells', first: options.length, keys, top })
       options.push(...keys)
       top += ROW
@@ -131,7 +136,7 @@ function Option({
         data-value={value}
         data-active={active || undefined}
         className={cn(
-          'pressable flex size-11 shrink-0 cursor-pointer touch-none items-center justify-center rounded-md hover:bg-accent',
+          'pressable flex h-11 min-w-11 cursor-pointer touch-none items-center justify-center rounded-md hover:bg-accent',
           'aria-selected:bg-accent aria-selected:shadow-[inset_0_0_0_2px_var(--primary)]',
           'data-active:outline-2 data-active:outline-offset-[-2px] data-active:outline-ring',
           source.dark?.(value) && 'bg-neutral-700 hover:bg-neutral-600',
@@ -159,6 +164,7 @@ export function PickerFrame({
   onClose,
   initialQuery = '',
   onChosen,
+  fit = false,
 }: {
   sources: PickerSource[]
   tab: PickerTab
@@ -169,6 +175,8 @@ export function PickerFrame({
   initialQuery?: string
   /** Called after the source chose a key, by click or Enter. */
   onChosen?: (key: string) => void
+  /** As many cells per row as the list is wide enough for, instead of six. */
+  fit?: boolean
 }) {
   const t = useT()
   const source =
@@ -178,6 +186,8 @@ export function PickerFrame({
   const [active, setActive] = useState(0)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewHeight, setViewHeight] = useState(DEFAULT_VIEW)
+  const [fitted, setFitted] = useState(COLUMNS)
+  const columns = fit ? fitted : COLUMNS
   const list = useRef<HTMLDivElement>(null)
   const searchField = useRef<HTMLInputElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
@@ -196,9 +206,9 @@ export function PickerFrame({
   const { rows, options, height } = useMemo(
     () =>
       source.state === 'ready'
-        ? rowsOf(source.sections(category, query))
-        : rowsOf([]),
-    [source, category, query],
+        ? rowsOf(source.sections(category, query), columns)
+        : rowsOf([], columns),
+    [source, category, query, columns],
   )
 
   /** A new search, category or tab starts at the top. */
@@ -218,12 +228,25 @@ export function PickerFrame({
     }
   }
 
+  // The list's size decides which rows are in view and, with `fit`, how many cells a row has.
   useEffect(() => {
     const view = list.current
-    if (view !== null && view.clientHeight > 0) {
-      setViewHeight(view.clientHeight)
+    if (view === null) {
+      return
     }
-  }, [source.state])
+    const measure = () => {
+      if (view.clientHeight > 0) {
+        setViewHeight(view.clientHeight)
+      }
+      if (fit && view.clientWidth > 0) {
+        setFitted(Math.max(MIN_COLUMNS, Math.floor(view.clientWidth / ROW)))
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(view)
+    return () => observer.disconnect()
+  }, [source.state, fit])
 
   const activeKey = options[Math.min(active, options.length - 1)]
 
@@ -255,8 +278,8 @@ export function PickerFrame({
     const moves: Partial<Record<string, number>> = {
       ArrowRight: 1,
       ArrowLeft: -1,
-      ArrowDown: COLUMNS,
-      ArrowUp: -COLUMNS,
+      ArrowDown: columns,
+      ArrowUp: -columns,
     }
     const move = moves[event.key]
     if (move !== undefined && options.length > 0) {
@@ -390,7 +413,13 @@ export function PickerFrame({
         id={`${ids}-list`}
         role="listbox"
         aria-label={source.listLabel}
-        className="relative h-[min(16.5rem,30vh)] overflow-y-auto overscroll-contain"
+        className={cn(
+          'relative overflow-y-auto overscroll-contain',
+          // On a phone the islands above and below the picker stay uncovered, with the icon tab's colours too.
+          fit
+            ? 'h-[clamp(8rem,calc(100dvh-34rem),26rem)] sm:h-[clamp(8rem,calc(100dvh-24rem),26rem)]'
+            : 'h-[min(16.5rem,30vh)]',
+        )}
         onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
         {source.state === 'failed' ? (
@@ -421,8 +450,13 @@ export function PickerFrame({
                 <div
                   key={`row-${row.first}`}
                   role="presentation"
-                  className="absolute inset-x-0 flex"
-                  style={{ top: row.top, height: ROW }}
+                  className="absolute inset-x-0 grid"
+                  // The columns share the row's width, so that no gap is left at its end.
+                  style={{
+                    top: row.top,
+                    height: ROW,
+                    gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                  }}
                 >
                   {row.keys.map((key, offset) => (
                     <Option
@@ -475,11 +509,12 @@ export default function GlyphPicker({
       edge={edge}
       align={align}
       label={t.board.tools.icon}
-      className="w-[17.5rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2 p-2"
+      className="w-[28rem] max-w-[calc(100vw-1.5rem)] flex-col gap-2 p-2"
     >
       <PickerFrame
         // A new colon starts a new search, also when the picker is open already.
         key={search?.id ?? 0}
+        fit
         sources={[emoji, icons]}
         tab={tab}
         onTab={(next) => store.setPickerTab(next)}
