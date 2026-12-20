@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-timelines. Update Purpose after archive.
+Timelines on a board (#389): an axis of dates in a scale, with milestones, phases in lanes, sticky notes that belong to a date, and a line on today.
 
 ## Requirements
 
