@@ -195,8 +195,9 @@ test.describe('toolbar', () => {
     await settled(page)
     const before = await boxOf(tools(page))
 
+    // Not so far that the bar comes near the left edge, where it would dock: it grows with every new tool.
     await drag(page, await centreOf(handle), {
-      x: (await centreOf(handle)).x - 200,
+      x: (await centreOf(handle)).x - 120,
       y: height / 2,
     })
 
@@ -205,7 +206,7 @@ test.describe('toolbar', () => {
     await settled(page)
     const floating = await boxOf(tools(page))
     expect(floating.width).toBeCloseTo(before.width, 0)
-    expect(floating.x).toBeCloseTo(before.x - 200, -1)
+    expect(floating.x).toBeCloseTo(before.x - 120, -1)
     expect(floating.y + floating.height / 2).toBeCloseTo(height / 2, -1)
 
     await page.reload()
