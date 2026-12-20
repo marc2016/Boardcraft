@@ -91,6 +91,7 @@ import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
+import { canSpin, type WheelOp } from './wheel'
 import { moodKey, withMoodOp, type MoodOp } from './mood'
 import { withPollOp, type PollOp } from './poll'
 import {
@@ -105,6 +106,7 @@ export type Tool =
   | 'hand'
   | 'note'
   | 'pad'
+  | 'wheel'
   | 'dotpool'
   | 'mood'
   | 'poll'
@@ -246,6 +248,8 @@ export interface ChangeListener {
   parked?(element: string, on: boolean): void
   /** The person took everybody out of a lot. */
   unparkedAll?(element: string): void
+  /** The person spun a wheel of fortune, or brought its entries back. */
+  changedWheel?(element: string, op: WheelOp): void
   /** The person changed one entry of a to-do list. */
   changedTodo?(element: string, op: TodoOp): void
   /** The person set or took back their slider on a mood meter, or took all back. */
@@ -1958,6 +1962,23 @@ export class BoardStore {
       this.notify()
     }
     this.listener?.changedPoll?.(id, op)
+  }
+
+  /**
+   * Asks the server to spin a wheel, or to bring its entries back. Editors
+   * may, also on a locked wheel. Nothing changes here: the server picks, and
+   * everybody sees the spin when it tells. It is no step of the history.
+   */
+  changeWheel(id: string, op: WheelOp) {
+    const wheel = this.elements.get(id)
+    if (
+      !this.canEdit ||
+      wheel?.type !== 'wheel' ||
+      (op.op === 'spin' && !canSpin(wheel.data, this.clock.now()))
+    ) {
+      return
+    }
+    this.listener?.changedWheel?.(id, op)
   }
 
   startEditingTodo(id: string, focus: string | null = null) {

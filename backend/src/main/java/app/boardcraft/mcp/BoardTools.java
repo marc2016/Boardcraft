@@ -67,7 +67,7 @@ public class BoardTools {
             "ellipse", new double[] { 160, 112 }, "diamond", new double[] { 152, 152 });
 
     private static final Set<String> BOX_TYPES = Set.of("note", "shape", "icon", "emoji", "image", "video", "timer",
-            "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "poll", "link", "matrix");
+            "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "poll", "link", "matrix", "wheel");
 
     private static final Set<String> WITH_TEXT = Set.of("note", "shape", "text", "topic");
 
@@ -1243,6 +1243,16 @@ public class BoardTools {
                 for (int index = 0; index < QUADRANTS.size(); index++) {
                     quadrants.addObject().put("position", QUADRANTS.get(index))
                         .put("title", data.path("quadrants").path(index).path("title").asString(""));
+                }
+            }
+            if (element.type().equals("wheel")) {
+                ArrayNode texts = node.putArray("entries");
+                String winner = data.path("spin").path("winner").asString(null);
+                for (JsonNode entry : data.path("entries")) {
+                    texts.add(entry.path("text").asString(""));
+                    if (entry.path("id").asString("").equals(winner)) {
+                        node.put("lastPick", entry.path("text").asString(""));
+                    }
                 }
             }
         }

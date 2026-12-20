@@ -37,6 +37,8 @@ import { selectedPad, tearOffBeside } from './pads'
 import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
+import { selectedWheel } from './wheel'
+import { WheelSettings } from './WheelSettings'
 import { MoodSettings } from './MoodSettings'
 import { selectedPoll } from './poll'
 import { PollSettings } from './PollSettings'
@@ -257,6 +259,7 @@ export function SelectionBar() {
       ? open[0]
       : null
   const videos = open.filter((element) => element.type === 'video')
+  const wheel = store.canEdit ? selectedWheel(store) : undefined
   const allTogether =
     videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
@@ -432,6 +435,9 @@ export function SelectionBar() {
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
       {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
+      {wheel !== undefined && (
+        <WheelSettings wheel={wheel.wheel} notes={wheel.notes} />
+      )}
       {matrix !== undefined && <MatrixSettings matrix={matrix} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />

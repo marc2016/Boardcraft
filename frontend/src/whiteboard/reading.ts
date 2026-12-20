@@ -9,6 +9,7 @@ import { formatList } from '@/lib/format'
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
+import { winnerOf } from './wheel'
 import { hostOf } from './linkAddress'
 import { moodAverage } from './mood'
 import { pollResult } from './poll'
@@ -189,6 +190,11 @@ function name(element: BoardElement, longest: number): string {
         words.inbox(COLOR_NAMES[element.data.color]),
         element.data.label,
         longest,
+      )
+    case 'wheel':
+      return words.wheel(
+        element.data.entries.length,
+        winnerOf(element.data)?.text,
       )
     case 'pad':
       return words.pad(COLOR_NAMES[element.data.color])

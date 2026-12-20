@@ -36,6 +36,7 @@ import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
 import { isAnonymousMood, moodValueAt, onMoodStrip, placeMeter } from './mood'
+import { onWheelHub, placeWheel } from './wheel'
 import { isAnonymousPoll, placePoll, pollOptionAt, tapOp } from './poll'
 import {
   keptInPlace,
@@ -1656,6 +1657,17 @@ export function Canvas() {
         return { kind: 'poll', id: hit.id, option }
       }
     }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'wheel' &&
+      rotationOf(hit) === 0 &&
+      onWheelHub(hit, point)
+    ) {
+      // The button in the middle of a wheel, locked or not, spins it; the wheel is not selected.
+      store.changeWheel(hit.id, { op: 'spin' })
+      return { kind: 'none' }
+    }
     if (!adding && isLocked(hit)) {
       // A click selects a locked element; a drag from it selects around it, as on the empty board.
       store.select(pickFor(store, hit.id, false))
@@ -1839,6 +1851,7 @@ export function Canvas() {
         case 'pad':
         case 'dotpool':
         case 'mood':
+        case 'wheel':
         case 'poll':
         case 'table':
         case 'matrix':
@@ -2560,6 +2573,8 @@ export function Canvas() {
             placeMeter(store, point, snap)
           } else if (store.tool === 'poll') {
             placePoll(store, point, snap)
+          } else if (store.tool === 'wheel') {
+            placeWheel(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
           } else if (store.tool === 'matrix') {

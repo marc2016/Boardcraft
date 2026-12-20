@@ -50,6 +50,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   g: 'table',
   x: 'matrix',
   o: 'anonymous',
+  w: 'wheel',
 }
 
 /** The side of an element each arrow key points to. */

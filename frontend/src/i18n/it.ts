@@ -1235,6 +1235,7 @@ export const messages: Messages = {
       pad: 'Blocchetto di note',
       dotpool: 'Riserva di bollini',
       mood: 'Barometro dell’umore',
+      wheel: 'Ruota della fortuna',
       poll: 'Sondaggio',
       table: 'Tabella',
       matrix: 'Matrice 2×2',
@@ -1315,6 +1316,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `La ruota ha scelto ${text}.`,
       pasted: (count) =>
         plural('it', count, {
           one: '1 elemento incollato.',
@@ -1448,6 +1450,8 @@ export const messages: Messages = {
         `Sondaggio «${question}», ${named ? 'con i nomi' : 'anonimo'}, ${plural('it', count, { one: '1 voto', other: '# voti' })}${leading === null ? '' : `, in testa: ${leading}`}${closed ? ', chiuso' : ''}`,
       dotPool: (colors, named) =>
         `Riserva di bollini (${colors.toLowerCase()}), ${named ? 'con nomi' : 'anonima'}`,
+      wheel: (count, pick) =>
+        `Ruota della fortuna, ${plural('it', count, { one: '1 voce', other: '# voci' })}${pick === undefined ? '' : `, ultima estrazione: ${pick}`}`,
       dot: (color, name) =>
         `Bollino (${color.toLowerCase()})${name === undefined ? '' : ` di ${name}`}`,
       room: (color, name) => `Stanza (${color.toLowerCase()}) «${name}»`,
@@ -1577,6 +1581,24 @@ export const messages: Messages = {
       moodNamesOn: 'Ogni cursore mostra di chi è.',
       moodNamesOff: 'Nessuno vede di chi è ogni cursore.',
       moodHint: 'Premi la scala per posizionare il tuo cursore',
+      wheelSettings: 'Impostazioni della ruota',
+      wheelEntries: 'Voci',
+      wheelEntriesHint: 'Una per riga, fino a 100.',
+      wheelPeople: 'Aggiungi le persone sulla lavagna',
+      wheelNotes: (count) =>
+        plural('it', count, {
+          one: 'Aggiungi la nota adesiva selezionata',
+          other: 'Aggiungi le # note adesive selezionate',
+        }),
+      wheelOnce: 'Ognuno una sola volta',
+      wheelOnceOn: 'Ciò che esce viene tolto finché non ricominci.',
+      wheelOnceOff: 'Ogni voce può uscire di nuovo.',
+      wheelSpin: 'Gira',
+      wheelReset: 'Ricomincia',
+      wheelLeft: (left, all) => `${left} di ${all} rimaste`,
+      wheelTap: 'Premi il centro per girare',
+      wheelEmpty: 'Aggiungi voci per girare',
+      wheelAllPicked: 'È uscito tutto',
       matrixSettings: 'Impostazioni della matrice',
       matrixTemplate: 'Modello',
       matrixTemplateHint:

@@ -69,7 +69,7 @@ test.describe('layout of the board screen', () => {
     page,
   }) => {
     // Wide enough for the island with undo and zoom to share the bottom with the toolbar.
-    await page.setViewportSize({ width: 1656, height: 900 })
+    await page.setViewportSize({ width: 1700, height: 900 })
     await openBoard(page)
     const { width, height } = page.viewportSize()!
 
@@ -236,7 +236,8 @@ test.describe('toolbar', () => {
     const before = await boxOf(tools(page))
 
     let from = await centreOf(handle)
-    await drag(page, from, { x: from.x - 250, y: from.y - 10 })
+    // Firefox drops points outside the window: the drag ends inside it.
+    await drag(page, from, { x: Math.max(4, from.x - 250), y: from.y - 10 })
     await expect(tools(page)).toHaveAttribute('data-spot', 'docked')
     await settled(page)
     const docked = await boxOf(tools(page))
@@ -1974,11 +1975,11 @@ test.describe('board screen on a window of medium width', () => {
   test('the island with undo and zoom shares the bottom only where the toolbar leaves room', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1652, height: 800 })
+    await page.setViewportSize({ width: 1696, height: 800 })
     await openBoard(page)
     await expect(history(page)).toHaveAttribute('data-place', 'bottom')
     await expectApart(page, 4)
-    await page.setViewportSize({ width: 1651, height: 800 })
+    await page.setViewportSize({ width: 1695, height: 800 })
     await expect(history(page)).toHaveAttribute('data-place', 'top')
     await expectApart(page, 4)
   })

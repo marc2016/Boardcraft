@@ -111,6 +111,7 @@ import { useT } from '@/i18n/LanguageContext'
 import { formatPercent, initials } from '@/lib/format'
 import { pollLayout, pollResult, POLL_SHOWN_VOTERS } from './poll'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
+import { WheelBody } from './WheelView'
 import {
   COLUMN_WIDTH,
   columnCounts,
@@ -921,6 +922,12 @@ export const ElementView = memo(function ElementView({
           data-closed={element.data.closed === true ? '' : undefined}
         >
           <PollBody element={element} mine={moodKey} canVote={canVote} />
+        </g>
+      )
+    case 'wheel':
+      return (
+        <g data-element={elementId} data-type="wheel">
+          <WheelBody element={element} />
         </g>
       )
     case 'dot':

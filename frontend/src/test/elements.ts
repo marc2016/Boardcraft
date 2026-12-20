@@ -18,6 +18,8 @@ import type {
   MatrixData,
   MatrixElement,
   DotPoolElement,
+  WheelData,
+  WheelElement,
   MoodData,
   MoodElement,
   PollData,
@@ -356,6 +358,28 @@ export function meter(id: string, data: Partial<MoodData> = {}): MoodElement {
     z: 1,
     version: 1,
     data: { x: 0, y: 0, w: 400, h: 120, votes: [], ...data },
+  }
+}
+
+/** A wheel of fortune: 400 by 460 at the origin with the entries Ada, Bob and Cyd unless the test says otherwise. */
+export function wheel(id: string, data: Partial<WheelData> = {}): WheelElement {
+  return {
+    id,
+    type: 'wheel',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 460,
+      entries: [
+        { id: 'a', text: 'Ada' },
+        { id: 'b', text: 'Bob' },
+        { id: 'c', text: 'Cyd' },
+      ],
+      ...data,
+    },
   }
 }
 

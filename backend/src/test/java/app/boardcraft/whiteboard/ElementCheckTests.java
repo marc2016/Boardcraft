@@ -826,6 +826,30 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAWheelWithItsEntriesAndItsLastSpin() {
+        ObjectNode data = check("wheel", "{'x':10,'y':20,'w':360,'h':410,'once':true,'text':'hi','entries':["
+                + "{'id':'a','text':' Ada ','extra':1},{'id':'b','text':'Bob'}],'out':['a'],"
+                + "'spin':{'winner':'a','at':1700000000000,'turns':5,'offset':0.4,'extra':1}}")
+            .data();
+        assertThat(data.has("text")).isFalse();
+        assertThat(data.get("once").booleanValue()).isTrue();
+        assertThat(data.get("entries").get(0).get("text").stringValue()).isEqualTo("Ada");
+        assertThat(data.get("entries").get(0).has("extra")).isFalse();
+        assertThat(data.get("out").get(0).stringValue()).isEqualTo("a");
+        assertThat(data.get("spin").get("at").longValue()).isEqualTo(1700000000000L);
+        assertThat(data.get("spin").has("extra")).isFalse();
+        assertThat(check("wheel", "{'x':0,'y':0,'w':360,'h':410}").data().get("entries").isEmpty()).isTrue();
+        String many = "{'id':'x','text':'X'},".repeat(101);
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[" + many.substring(0, many.length() - 1) + "]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a','text':'" + "x".repeat(81) + "'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a','text':'A'},{'id':'a','text':'B'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a b','text':'A'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a','text':'two\\nlines'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'spin':{'winner':'a','at':1,'turns':9,'offset':0.4}}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'spin':{'winner':'a','at':1,'turns':5,'offset':0.95}}");
+    }
+
+    @Test
     void keepsAVotingDotRoundWithAnOptionalName() {
         ObjectNode named = check("dot", "{'x':10,'y':20,'w':36,'h':50,'color':'green','name':'Ada Lovelace'}").data();
         assertThat(named.get("h").doubleValue()).isEqualTo(36);

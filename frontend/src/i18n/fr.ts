@@ -1228,6 +1228,7 @@ export const messages: Messages = {
       pad: 'Bloc-notes',
       dotpool: 'Réserve de gommettes',
       mood: 'Baromètre d’humeur',
+      wheel: 'Roue de la fortune',
       poll: 'Sondage',
       table: 'Tableau à colonnes',
       matrix: 'Matrice 2×2',
@@ -1313,6 +1314,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `La roue a tiré ${text}.`,
       pasted: (count) =>
         plural('fr', count, {
           one: '1 élément collé.',
@@ -1438,6 +1440,8 @@ export const messages: Messages = {
         `Sondage « ${question} », ${named ? 'avec noms' : 'anonyme'}, ${plural('fr', count, { one: '1 vote', other: '# votes' })}${leading === null ? '' : `, en tête : ${leading}`}${closed ? ', fermé' : ''}`,
       dotPool: (colors, named) =>
         `Réserve de gommettes (${colors.toLowerCase()}), ${named ? 'avec noms' : 'anonyme'}`,
+      wheel: (count, pick) =>
+        `Roue de la fortune, ${plural('fr', count, { one: '1 entrée', other: '# entrées' })}${pick === undefined ? '' : `, dernier tirage : ${pick}`}`,
       dot: (color, name) =>
         `Gommette (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Salle (${color.toLowerCase()}) « ${name} »`,
@@ -1571,6 +1575,24 @@ export const messages: Messages = {
       moodNamesOn: 'Chaque curseur montre à qui il appartient.',
       moodNamesOff: 'Personne ne voit à qui est chaque curseur.',
       moodHint: 'Appuie sur l’échelle pour placer ton curseur',
+      wheelSettings: 'Réglages de la roue',
+      wheelEntries: 'Entrées',
+      wheelEntriesHint: 'Une par ligne, jusqu’à 100.',
+      wheelPeople: 'Ajouter les personnes du tableau',
+      wheelNotes: (count) =>
+        plural('fr', count, {
+          one: 'Ajouter la note adhésive sélectionnée',
+          other: 'Ajouter les # notes adhésives sélectionnées',
+        }),
+      wheelOnce: 'Chacun une seule fois',
+      wheelOnceOn: 'Ce qui est tiré sort jusqu’à ce que tu recommences.',
+      wheelOnceOff: 'Chaque entrée peut ressortir.',
+      wheelSpin: 'Tourner',
+      wheelReset: 'Recommencer',
+      wheelLeft: (left, all) => `${left} sur ${all} restantes`,
+      wheelTap: 'Appuie au centre pour tourner',
+      wheelEmpty: 'Ajoute des entrées pour tourner',
+      wheelAllPicked: 'Tout a été tiré',
       matrixSettings: 'Réglages de la matrice',
       matrixTemplate: 'Modèle',
       matrixTemplateHint:

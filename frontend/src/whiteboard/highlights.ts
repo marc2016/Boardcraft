@@ -127,6 +127,7 @@ const NAMES = {
   pad: 'pad',
   dotpool: 'dotpool',
   dot: 'dotpool',
+  wheel: 'wheel',
   mood: 'mood',
   poll: 'poll',
   table: 'table',

@@ -69,7 +69,7 @@ public class BoardFiles {
 
     private static final Set<String> KNOWN_TYPES = Set.of("note", "shape", "text", "pen", "line", "icon", "emoji",
             "image", "timer", "video", "topic", "parking", "todo", "inbox", "pad", "dotpool", "dot", "mood", "poll",
-            "table", "room", "link", "matrix");
+            "table", "room", "link", "matrix", "wheel");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
