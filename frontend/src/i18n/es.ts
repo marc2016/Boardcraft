@@ -1232,6 +1232,7 @@ export const messages: Messages = {
       dotpool: 'Reserva de puntos',
       mood: 'Barómetro de ánimo',
       table: 'Tabla',
+      matrix: 'Matriz 2×2',
       mindmap: 'Mapa mental',
       room: 'Sala',
       anonymous: 'Zona anónima',
@@ -1255,6 +1256,49 @@ export const messages: Messages = {
       theRow: 'la fila',
       added: (name) => `Añadido: ${name}`,
       removed: (name) => `Quitado: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Esfuerzo / valor',
+          x: 'Esfuerzo',
+          y: 'Valor',
+          quadrants: [
+            'Victorias rápidas',
+            'Grandes apuestas',
+            'Rellenos',
+            'Pozos de tiempo',
+          ],
+        },
+        urgent: {
+          name: 'Urgente / importante',
+          x: 'Urgencia',
+          y: 'Importancia',
+          quadrants: ['Planificar', 'Hacer ya', 'Descartar', 'Delegar'],
+        },
+        risk: {
+          name: 'Probabilidad / impacto',
+          x: 'Probabilidad',
+          y: 'Impacto',
+          quadrants: ['Vigilar', 'Actuar ya', 'Aceptar', 'Reducir'],
+        },
+        blank: {
+          name: 'En blanco',
+          x: 'Eje 1',
+          y: 'Eje 2',
+        },
+      },
+      where: [
+        'arriba a la izquierda',
+        'arriba a la derecha',
+        'abajo a la izquierda',
+        'abajo a la derecha',
+      ],
+      untitled: 'sin título',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('es', count, { one: '1 nota adhesiva', other: '# notas adhesivas' })}`,
+      name: (x, y, quadrants) =>
+        `Matriz 2×2, ${x} hacia la derecha, ${y} hacia arriba; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1486,6 +1530,13 @@ export const messages: Messages = {
       moodNamesOn: 'Cada control muestra de quién es.',
       moodNamesOff: 'Nadie ve de quién es cada control.',
       moodHint: 'Pulsa la escala para colocar tu control',
+      matrixSettings: 'Ajustes de la matriz',
+      matrixTemplate: 'Plantilla',
+      matrixTemplateHint:
+        'Fija los ejes, los títulos y los colores. Las notas adhesivas se quedan donde están.',
+      matrixCounts: 'Mostrar recuento',
+      matrixCountsHint:
+        'Cada cuadrante muestra cuántas notas adhesivas contiene.',
       textSize: 'Tamaño del texto',
       showDone: 'Mostrar hechas',
       hideDone: 'Ocultar hechas',
@@ -1560,6 +1611,8 @@ export const messages: Messages = {
       label: 'Título',
       columnName: 'Nombre de la columna',
       rowName: 'Nombre de la fila',
+      quadrantTitle: 'Título del cuadrante',
+      axisName: 'Nombre del eje',
       list: (title) =>
         title === '' ? 'Lista de tareas' : `Lista de tareas ${title}`,
       editing: (list) => `Editando: ${list}`,

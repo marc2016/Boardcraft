@@ -1219,6 +1219,7 @@ export const messages: Messages = {
       dotpool: 'Stippenbak',
       mood: 'Stemmingsmeter',
       table: 'Tabel',
+      matrix: '2×2-matrix',
       mindmap: 'Mindmap',
       room: 'Ruimte',
       anonymous: 'Anoniem gebied',
@@ -1242,6 +1243,49 @@ export const messages: Messages = {
       theRow: 'de rij',
       added: (name) => `Toegevoegd: ${name}`,
       removed: (name) => `Verwijderd: ${name}`,
+    },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Moeite / waarde',
+          x: 'Moeite',
+          y: 'Waarde',
+          quadrants: [
+            'Snelle winst',
+            'Grote projecten',
+            'Opvullers',
+            'Tijdvreters',
+          ],
+        },
+        urgent: {
+          name: 'Urgent / belangrijk',
+          x: 'Urgentie',
+          y: 'Belang',
+          quadrants: ['Inplannen', 'Nu doen', 'Schrappen', 'Delegeren'],
+        },
+        risk: {
+          name: 'Kans / impact',
+          x: 'Kans',
+          y: 'Impact',
+          quadrants: [
+            'In de gaten houden',
+            'Nu handelen',
+            'Accepteren',
+            'Verkleinen',
+          ],
+        },
+        blank: {
+          name: 'Leeg',
+          x: 'As 1',
+          y: 'As 2',
+        },
+      },
+      where: ['linksboven', 'rechtsboven', 'linksonder', 'rechtsonder'],
+      untitled: 'zonder titel',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('nl', count, { one: '1 plakbriefje', other: '# plakbriefjes' })}`,
+      name: (x, y, quadrants) =>
+        `2×2-matrix, ${x} naar rechts, ${y} naar boven; ${quadrants}`,
     },
     comments: {
       refusals: {
@@ -1480,6 +1524,12 @@ export const messages: Messages = {
       moodNamesOn: 'Elk schuifje toont van wie het is.',
       moodNamesOff: 'Niemand ziet van wie welk schuifje is.',
       moodHint: 'Druk op de schaal om je schuifje te plaatsen',
+      matrixSettings: 'Instellingen van de matrix',
+      matrixTemplate: 'Sjabloon',
+      matrixTemplateHint:
+        'Stelt de assen, titels en kleuren in. De plakbriefjes blijven waar ze zijn.',
+      matrixCounts: 'Aantal tonen',
+      matrixCountsHint: 'Elk kwadrant toont hoeveel plakbriefjes erin liggen.',
       textSize: 'Tekstgrootte',
       showDone: 'Afgeronde tonen',
       hideDone: 'Afgeronde verbergen',
@@ -1554,6 +1604,8 @@ export const messages: Messages = {
       label: 'Titel',
       columnName: 'Naam van de kolom',
       rowName: 'Naam van de rij',
+      quadrantTitle: 'Titel van het kwadrant',
+      axisName: 'Naam van de as',
       list: (title) => (title === '' ? 'Takenlijst' : `Takenlijst ${title}`),
       editing: (list) => `${list} bewerken`,
       emptyEntry: 'Leeg item',

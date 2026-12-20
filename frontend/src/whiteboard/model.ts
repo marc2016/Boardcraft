@@ -506,6 +506,35 @@ export interface RoomData extends Lockable {
   anonymous?: boolean
 }
 
+/** A quadrant of a 2×2 matrix: its title and, from a template, its own colour. */
+export interface MatrixQuadrant {
+  /** One line of up to 80 characters; may be blank. */
+  title: string
+  /** Wins over the matrix's colour; missing when the quadrant takes the matrix's. */
+  color?: ShapeColor
+}
+
+/**
+ * A 2×2 matrix (#387): two named axes and four quadrants. It lies below every
+ * element apart from rooms; what lies in it, by its middle, moves with it and
+ * keeps its free place. The quadrants are, in order, top left, top right,
+ * bottom left and bottom right. See `matrix.ts`.
+ */
+export interface MatrixData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  color: ShapeColor
+  /** The name of the axis along the bottom, growing to the right. */
+  xAxis: string
+  /** The name of the axis up the left side, growing upwards. */
+  yAxis: string
+  quadrants: MatrixQuadrant[]
+  /** The counts of notes in the quadrants are hidden. */
+  hideCounts?: true
+}
+
 /** A column or a row of a table. Its id stays with it when it is renamed or others are removed. */
 export interface TablePart {
   id: string
@@ -707,6 +736,7 @@ export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
+export type MatrixElement = Common & { type: 'matrix'; data: MatrixData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -728,6 +758,7 @@ export type BoardElement =
   | MoodElement
   | TableElement
   | RoomElement
+  | MatrixElement
 export type ElementType = BoardElement['type']
 
 /** Whether the element is locked against changes. */
@@ -889,16 +920,20 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
+/** The layer an element lies in: rooms lowest, then matrices, then the rest. */
+function layerOf(element: BoardElement): number {
+  return element.type === 'room' ? 0 : element.type === 'matrix' ? 1 : 2
+}
+
 /**
  * The elements from the lowest to the highest. Rooms lie below everything
- * else, whatever their order. Equal orders fall back on the id, the same for everybody.
+ * else, whatever their order, and matrices below everything but rooms. Equal
+ * orders fall back on the id, the same for everybody.
  */
 export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   return [...elements].sort((a, b) =>
-    (a.type === 'room') !== (b.type === 'room')
-      ? a.type === 'room'
-        ? -1
-        : 1
+    layerOf(a) !== layerOf(b)
+      ? layerOf(a) - layerOf(b)
       : a.z !== b.z
         ? a.z - b.z
         : a.id < b.id
@@ -921,6 +956,7 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'topic' ||
         type === 'table' ||
         type === 'room' ||
+        type === 'matrix' ||
         type === 'dot'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' ||
@@ -996,6 +1032,17 @@ export function videoFileUrl(video: string): string {
 export function withColor(element: BoardElement, color: string): BoardElement {
   if (!colorsFor(element.type).includes(color)) {
     return element
+  }
+  if (element.type === 'matrix') {
+    // One colour for the whole matrix: the quadrants' own colours from a template go.
+    return {
+      ...element,
+      data: {
+        ...element.data,
+        color: color as ShapeColor,
+        quadrants: element.data.quadrants.map(({ title }) => ({ title })),
+      },
+    }
   }
   return { ...element, data: { ...element.data, color } } as BoardElement
 }

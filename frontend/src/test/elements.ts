@@ -15,6 +15,8 @@ import type {
   DotPoolData,
   RoomData,
   RoomElement,
+  MatrixData,
+  MatrixElement,
   DotPoolElement,
   MoodData,
   MoodElement,
@@ -373,6 +375,39 @@ export function anonymousArea(
       label: '',
       color: 'blue',
       anonymous: true,
+      ...data,
+    },
+  }
+}
+
+/**
+ * A 2×2 matrix (#387): a blue one of 1044 by 844 at the origin, so that its
+ * quadrant area is 1000 by 800 and each quadrant 500 by 400, with the axes "X"
+ * and "Y" and the titles "A" to "D", unless the test says otherwise.
+ */
+export function matrix(
+  id: string,
+  data: Partial<MatrixData> = {},
+): MatrixElement {
+  return {
+    id,
+    type: 'matrix',
+    z: 0,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 1044,
+      h: 844,
+      color: 'blue',
+      xAxis: 'X',
+      yAxis: 'Y',
+      quadrants: [
+        { title: 'A' },
+        { title: 'B' },
+        { title: 'C' },
+        { title: 'D' },
+      ],
       ...data,
     },
   }

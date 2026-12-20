@@ -194,9 +194,11 @@ test.describe('toolbar', () => {
     const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
     await settled(page)
     const before = await boxOf(tools(page))
+    // Far enough from the left edge that the bar does not turn and dock there, however many tools it has.
+    const shift = Math.min(200, before.x - 150)
 
     await drag(page, await centreOf(handle), {
-      x: (await centreOf(handle)).x - 200,
+      x: (await centreOf(handle)).x - shift,
       y: height / 2,
     })
 
@@ -205,7 +207,7 @@ test.describe('toolbar', () => {
     await settled(page)
     const floating = await boxOf(tools(page))
     expect(floating.width).toBeCloseTo(before.width, 0)
-    expect(floating.x).toBeCloseTo(before.x - 200, -1)
+    expect(floating.x).toBeCloseTo(before.x - shift, -1)
     expect(floating.y + floating.height / 2).toBeCloseTo(height / 2, -1)
 
     await page.reload()

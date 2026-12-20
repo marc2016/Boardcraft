@@ -29,6 +29,7 @@ import {
   shapeBackground,
   LINE_LABEL_MAX,
   type LabelledElement,
+  type MatrixElement,
   type TableElement,
   type LineElement,
   type TextBoxElement,
@@ -38,6 +39,15 @@ import { labelBox, PARKING_LABEL_SIZE } from './parking'
 import { FONT_FAMILY, LINE_HEIGHT, textWidth } from './text'
 import { caretAfter } from './textMerge'
 import { formatKey } from './textFormatActions'
+import { nextMatrixPart, partName, typeMatrixPart } from './matrix'
+import {
+  isMatrixPart,
+  MATRIX_AXIS_SIZE,
+  MATRIX_NAME_MAX,
+  MATRIX_TITLE_SIZE,
+  matrixPartBox,
+  type MatrixPart,
+} from './matrixLayout'
 import { nextPart, typePartName } from './tables'
 import { ROOM_NAME_MAX, ROOM_NAME_SIZE, roomNameBox } from './roomLayout'
 import {
@@ -59,12 +69,27 @@ export function TextEditor({ onDone }: { onDone: () => void }) {
   if (isLabelled(element)) {
     return <LabelField key={element.id} element={element} onDone={onDone} />
   }
-  if (element?.type === 'table' && store.editingPart !== null) {
+  if (element?.type === 'matrix' && store.editingPart?.kind === 'matrix') {
+    const part = store.editingPart.id
+    return isMatrixPart(part) ? (
+      <MatrixPartField
+        key={`${element.id}:${part}`}
+        element={element}
+        part={part}
+        onDone={onDone}
+      />
+    ) : null
+  }
+  if (
+    element?.type === 'table' &&
+    store.editingPart !== null &&
+    store.editingPart.kind !== 'matrix'
+  ) {
     return (
       <TablePartField
         key={`${element.id}:${store.editingPart.id}`}
         element={element}
-        part={store.editingPart}
+        part={{ kind: store.editingPart.kind, id: store.editingPart.id }}
         onDone={onDone}
       />
     )
@@ -469,6 +494,74 @@ function TablePartField({
         background: `rgb(${shapeBackground(element.data.color, 20)
           .map(Math.round)
           .join(' ')})`,
+      }}
+    />
+  )
+}
+
+/** The field over the title of a quadrant or the name of an axis of a matrix while it is typed. */
+function MatrixPartField({
+  element,
+  part,
+  onDone,
+}: {
+  element: MatrixElement
+  part: MatrixPart
+  onDone: () => void
+}) {
+  const t = useT()
+  const { store } = useBoard()
+  const field = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const input = field.current!
+    input.focus({ preventScroll: true })
+    input.select()
+  }, [])
+
+  const axis = part === 'x' || part === 'y'
+  const name = partName(element, part)
+  const box = matrixPartBox(element, part)
+  const { zoom } = store.view
+  const origin = store.toScreen({ x: box.x, y: box.y })
+
+  return (
+    <input
+      ref={field}
+      data-slot="matrix-part-field"
+      aria-label={axis ? t.board.editor.axisName : t.board.editor.quadrantTitle}
+      value={name}
+      maxLength={MATRIX_NAME_MAX}
+      spellCheck={false}
+      onChange={(event) => typeMatrixPart(store, event.target.value)}
+      onBlur={() => store.stopEditing()}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' || event.key === 'Enter') {
+          event.preventDefault()
+          event.stopPropagation()
+          store.stopEditing()
+          onDone()
+        } else if (event.key === 'Tab') {
+          const next = nextMatrixPart(part, event.shiftKey)
+          if (next !== undefined) {
+            event.preventDefault()
+            event.stopPropagation()
+            store.stopEditing()
+            store.startEditingPart(element.id, { kind: 'matrix', id: next })
+          }
+        }
+      }}
+      className="absolute m-0 rounded-sm border-0 bg-white/90 px-1 py-0 shadow-sm outline-none"
+      style={{
+        left: origin.x,
+        top: origin.y,
+        width: box.w * zoom,
+        height: box.h * zoom,
+        fontFamily: FONT_FAMILY,
+        fontSize: (axis ? MATRIX_AXIS_SIZE : MATRIX_TITLE_SIZE) * zoom,
+        fontWeight: 600,
+        color: TEXT_COLOR,
+        textAlign: axis ? 'center' : 'left',
       }}
     />
   )

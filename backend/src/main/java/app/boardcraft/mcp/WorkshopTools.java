@@ -308,7 +308,8 @@ class WorkshopTools {
             String colour = dot.data().path("color").asString("");
             // The topmost element under the middle of the dot that is not a dot, a line, ink or a pool.
             Element under = all.stream()
-                .filter((element) -> !Set.of("dot", "line", "pen", "dotpool", "room").contains(element.type()))
+                .filter((element) -> !Set.of("dot", "line", "pen", "dotpool", "room", "matrix")
+                    .contains(element.type()))
                 .filter((element) -> {
                     double[] box = BoardTools.bounds(element);
                     return x >= box[0] && x <= box[0] + box[2] && y >= box[1] && y <= box[1] + box[3];
