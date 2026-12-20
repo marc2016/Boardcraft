@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change add-link-cards. Update Purpose after archive.
+Link cards on boards (#390): a card for a web page with its title, description, site icon and preview picture, read once and safely by the server, and opened in a new tab.
 
 ## Requirements
 
