@@ -236,7 +236,8 @@ test.describe('toolbar', () => {
     const before = await boxOf(tools(page))
 
     let from = await centreOf(handle)
-    await drag(page, from, { x: from.x - 250, y: from.y - 10 })
+    // Firefox drops points outside the window: the drag ends inside it.
+    await drag(page, from, { x: Math.max(4, from.x - 250), y: from.y - 10 })
     await expect(tools(page)).toHaveAttribute('data-spot', 'docked')
     await settled(page)
     const docked = await boxOf(tools(page))
