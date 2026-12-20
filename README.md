@@ -52,14 +52,18 @@ shows the same with more pictures and short videos of the app at work.
 
 ### The canvas
 
-- **An infinite board.** Move the view with the wheel, the space bar or two fingers,
+- **An infinite board.** Move the view with the wheel, the space bar, the right mouse
+  button or two fingers,
   zoom at the pointer, find your way with the minimap, and bring everything back into
   view with _Show everything_ (`Shift`+`1`).
 - **Sticky notes** in six colours, drawn as paper cards with rounded corners. The
   colour and size you last chose are kept on your device; the administrator sets the
-  size of new notes (96 to 288).
+  size of new notes (96 to 288). Text that no longer fits gets smaller, down to 10 px,
+  before the note grows.
 - **Shapes and text.** Rectangles, ellipses and diamonds in fifteen colours with
-  backgrounds you can see through, and free text in three sizes.
+  backgrounds you can see through, and free text in three sizes. The text in a shape
+  is aligned horizontally and vertically, in four fonts (sans-serif, serif, monospace,
+  handwriting) and four sizes, bold, italic, underlined or struck through.
 - **Pen, highlighter and eraser.** Writing on a sticky note stays on the note and
   moves with it. The eraser (`E`) rubs out only the parts of strokes it passes over;
   one drag is one step for undo.
@@ -109,6 +113,13 @@ shows the same with more pictures and short videos of the app at work.
   sends notes that land in the inbox for everybody. Guests see nothing else of the
   board. The server takes at most 10 notes a minute from one phone, 30 from one
   network address and 300 per opening, each up to 500 characters.
+- **Dot voting.** A dot pool (`D`) gives dots in up to six colours to drag onto what
+  you vote for, named with initials or anonymous; while somebody takes an anonymous
+  dot, the others do not see their pointer.
+- **Mood meters** (`U`). Everybody moves their own slider from a sad to a happy face;
+  the meter shows every answer and the average, named or anonymous.
+- **Anonymous areas** (`O`). A frame inside which nobody sees the others' pointers or
+  selections, for votes and feedback without being watched.
 - **Breakout rooms.** Owners and editors split everybody into named rooms on the
   board, by hand or shuffled, with an optional time on the board timer, and bring
   them back together.
@@ -128,7 +139,8 @@ shows the same with more pictures and short videos of the app at work.
   your name and jumps there with one press.
 - **A chat on every board.** The chat button next to the people opens a panel from
   the side for everybody on the board, viewers and guests too. Messages stay with the
-  board, and the button counts what is new.
+  board, and the button counts what is new. The chat and the assistant panel can be
+  moved and resized, and stay where each person put them.
 - **The time machine.** Every change is a step, kept for 90 days. Play a board back at
   1×, 4× or 16×, see who made each step, and restore an earlier state as one change
   that undo can take back. Owners switch it off per board, administrators for the
@@ -139,7 +151,9 @@ shows the same with more pictures and short videos of the app at work.
   An owner can make other members owners too.
 - **Guest links.** Once an administrator switches them on, the owner hands out a link
   to view and one to edit. Whoever opens it joins under a name of their choice,
-  without an account, and is marked as a guest; guests never become members. See
+  without an account, and is marked as a guest; guests never become members, but react
+  to sticky notes. Whoever is signed in may join with their account instead, as a
+  member with the link's role. See
   [Sharing a board](#sharing-a-board).
 
 ### AI assistants
@@ -157,7 +171,14 @@ reads and changes the board for you, with your rights. Its steps show as they ha
 one undo takes a whole request back, and deleting more than 20 elements waits for
 your yes. It works with an API key of Anthropic (Claude), Google Gemini, OpenAI,
 Mistral or OpenRouter, or with a server of your own such as Ollama: one key for the
-whole server, or one per board. See
+whole server, or one per board. Besides notes, shapes and arrows it builds mind maps,
+tables, to-do lists, timers, dot pools, mood meters and note inboxes, formats, locks,
+copies and tidies up, and runs timers, breakouts, dots and inboxes when asked.
+Requests can be typed, spoken or come with up to four pictures; answers point to the
+elements they are about, ask back with options to tap, and summarise results, themes,
+votes and next steps with one tap, which it builds on the board or writes as a
+results document to save as PDF. It reaches other boards only after the person
+allows each one, and keeps each person's conversation encrypted for them alone. See
 [The assistant on a board](#the-assistant-on-a-board).
 
 ### Your boards
@@ -184,12 +205,16 @@ whole server, or one per board. See
   registration, find, sort, filter and page through accounts, open a page per account
   with its boards, sessions and recent sign-ins, edit accounts, remove ways to sign
   in, sign someone out everywhere, disable, enable or delete several accounts at
-  once, and make others administrators.
+  once, and make others administrators. The administration is split into an overview
+  with the load of the server, accounts, settings, features and a log.
+- **No throwaway addresses.** Registration refuses disposable email addresses from a
+  list that updates itself daily; administrators add or allow domains.
 - **Inviting people.** Administrators create accounts with a name, an address and a
   language, also with registration closed; the person chooses a password through a
   link that works once for 7 days.
 - **Server settings** for the size of new notes, guest links, videos and the size of
-  uploaded videos, board history and assistants, and a log of what administrators did.
+  uploaded videos, board history and assistants, the assistant's key for all boards
+  and a speech service, and a log of what administrators did.
 
 ### Look, languages and devices
 
@@ -229,8 +254,10 @@ whole server, or one per board. See
   <img src="website/assets/app-workshop-wide.png" width="860" alt="A workshop board: a mind map with four branches, a ten-minute timer, a parking lot in which two people have parked, a to-do list, a stack of sticky notes, a note with reactions and a comment, a note pad, an emoji and an icon, and the pointers of two other people">
 </p>
 
-| Tables | Guests by QR code |
+| The assistant on a board | Dot voting and a mood meter |
 | --- | --- |
+| <img src="website/assets/app-assistant.png" alt="A retrospective with the assistant panel open: asked what the votes say, it lists the notes with the most dots as links and the average of the mood meter"> | <img src="website/assets/app-voting.png" alt="Six sticky notes with dots on them, a dot pool and a mood meter in an anonymous area"> |
+| **Tables** | **Guests by QR code** |
 | <img src="website/assets/app-table.png" alt="A table with the columns To do, Doing and Done and eight sticky notes sorted into them"> | <img src="website/assets/app-inbox.png" alt="A note inbox with a QR code and five sticky notes sent by guests"> |
 | **Guest links** | **Sharing a board** |
 | <img src="website/assets/app-guest-links.png" alt="The guest links of a board: a link to edit until December 19 and the guests Sam and Kim who came through it"> | <img src="website/assets/app-sharing.png" alt="The settings dialog of a board with three people, their roles and an invite link"> |
@@ -316,9 +343,9 @@ videos of the app at work are on the [website](https://marc2016.github.io/Boardc
 | The first plan | Foundation and container images, the look and the app shell, accounts with passkeys and single sign-on, boards and sharing, and the real-time whiteboard | Done |
 | Release 0.1.0 | The first release, with a changelog, release notes on GitHub, published images and the MIT License | Done |
 | Release 0.2.0 | Groups, rotation, eraser, Apple Pencil input, stacks, note pads, tables, comments, live reactions, the time machine, follow mode, minimap, PDF and file export, nested and shared folders, dark scheme, eight languages throughout, MCP server for assistants, richer administration, backup and restore, guests through a link, own video uploads and a chat on every board | Done |
-| An assistant on every board | A panel in which people describe what they want, with Claude, Gemini, OpenAI-compatible providers or an own server, and a key per board or for the server | Done |
-| More for assistants | Voice input for the panel ([#329](https://github.com/marc2016/Boardcraft/issues/329)), MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
-| Later | Several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
+| Since 0.2.0 | The assistant panel on every board with spoken requests, pictures, summaries, conclusions and a results document, dot voting, mood meters, anonymous areas, formatted text in shapes, reactions from guests, movable panels and an administration in sections | Done, on `main` |
+| More for assistants | MCP resources and prompts ([#198](https://github.com/marc2016/Boardcraft/issues/198)), assistant edits marked in the history ([#196](https://github.com/marc2016/Boardcraft/issues/196)) | Planned |
+| Later | Formatted text in sticky notes ([#349](https://github.com/marc2016/Boardcraft/issues/349)), links to Jira ([#316](https://github.com/marc2016/Boardcraft/issues/316), [#317](https://github.com/marc2016/Boardcraft/issues/317)), several server instances ([#19](https://github.com/marc2016/Boardcraft/issues/19)) | Planned |
 
 Every feature starts as a written proposal with requirements, a design and a task
 list, linked to its issue. They live in [`openspec/`](openspec/) next to the code.

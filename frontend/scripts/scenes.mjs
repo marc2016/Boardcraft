@@ -437,3 +437,116 @@ export const tableScene = (() => {
     ],
   }
 })()
+
+/**
+ * A retrospective after the vote: sticky notes with dots from a pool, and a mood
+ * meter in an anonymous area. Its elements have ids like those of the app, so that
+ * an answer of the assistant can point to them (src/whiteboard/assistantPointers.ts).
+ */
+export const votingScene = (() => {
+  let serial = 0
+  const uuid = () =>
+    `5c0e7a11-0000-4000-8000-${String(++serial).padStart(12, '0')}`
+  const made = (type, data) => ({
+    id: uuid(),
+    type,
+    z: serial,
+    version: 1,
+    data,
+  })
+  const card = (column, row, color, content) =>
+    made('note', {
+      x: column * 196,
+      y: row * 196,
+      w: 176,
+      h: 176,
+      color,
+      text: content,
+    })
+  const title = made('text', {
+    x: 0,
+    y: -96,
+    w: 640,
+    color: 'ink',
+    size: 'l',
+    text: 'Retro: what do we fix first?',
+  })
+  const builds = card(0, 0, 'yellow', 'Builds take 20 minutes')
+  const flaky = card(1, 0, 'pink', 'Flaky end-to-end tests')
+  const meetings = card(2, 0, 'blue', 'Too many meetings')
+  const criteria = card(0, 1, 'yellow', 'Unclear acceptance criteria')
+  const pairing = card(1, 1, 'green', 'Pairing helped a lot')
+  const reviews = card(2, 1, 'orange', 'Reviews wait for days')
+  // The dots lie in a row along the bottom of their note, a little apart.
+  const dots = []
+  const vote = (on, colors) =>
+    colors.forEach((color, index) =>
+      dots.push(
+        made('dot', {
+          x: on.data.x + 14 + index * 30,
+          y: on.data.y + on.data.h - 50,
+          w: 36,
+          h: 36,
+          color,
+        }),
+      ),
+    )
+  const area = made('room', {
+    x: 640,
+    y: 116,
+    w: 520,
+    h: 256,
+    label: 'Mood check',
+    color: 'purple',
+    anonymous: true,
+  })
+  area.z = 0
+  const pool = made('dotpool', {
+    x: 640,
+    y: -60,
+    w: 176,
+    h: 140,
+    colors: ['blue', 'orange'],
+  })
+  const mood = made('mood', {
+    x: 680,
+    y: 196,
+    w: 440,
+    h: 150,
+    votes: [36, 52, 61, 64, 70, 79, 88].map((value, index) => ({
+      key: `${index + 1}`.padStart(32, 'a'),
+      value,
+    })),
+  })
+  vote(builds, ['blue', 'blue', 'orange', 'blue', 'orange'])
+  vote(flaky, ['orange', 'blue', 'blue', 'blue'])
+  vote(meetings, ['blue', 'orange'])
+  vote(criteria, ['orange', 'blue', 'orange'])
+  vote(reviews, ['blue'])
+  return {
+    elements: [
+      area,
+      title,
+      builds,
+      flaky,
+      meetings,
+      criteria,
+      pairing,
+      reviews,
+      pool,
+      mood,
+      ...dots,
+    ],
+    marks: {
+      builds,
+      flaky,
+      criteria,
+      meetings,
+      pairing,
+      reviews,
+      pool,
+      mood,
+      area,
+    },
+  }
+})()
