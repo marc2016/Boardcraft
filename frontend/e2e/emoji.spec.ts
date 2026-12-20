@@ -215,6 +215,37 @@ test.describe('typing a colon on the board', () => {
   })
 })
 
+/** How many options stand in the first row of the grid. */
+async function firstRow(page: Page) {
+  const options = picker(page).getByRole('listbox').getByRole('option')
+  await expect(options.first()).toBeVisible()
+  const top = (await boxOf(options.first())).y
+  let count = 0
+  for (const cell of (await options.all()).slice(0, 20)) {
+    if (Math.abs((await boxOf(cell)).y - top) < 1) {
+      count += 1
+    }
+  }
+  return count
+}
+
+test.describe('the size of the picker', () => {
+  test('shows nine emoji in a row on a desktop, and the down arrow moves by a row', async ({
+    page,
+  }) => {
+    await openBoard(page)
+    await page.keyboard.press('i')
+    await expect(option(page, 'Grinning face')).toBeVisible()
+    expect(await firstRow(page)).toBe(9)
+    const list = picker(page).getByRole('listbox', { name: 'Emoji' })
+    expect((await boxOf(list)).height).toBeGreaterThan(400)
+
+    await page.keyboard.press('ArrowDown')
+    const options = list.getByRole('option')
+    await expect(options.nth(9)).toHaveAttribute('data-active', 'true')
+  })
+})
+
 test.describe('the emoji tab on a narrow screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 
@@ -237,6 +268,11 @@ test.describe('the emoji tab on a narrow screen', () => {
     for (const island of await page.locator('[data-island]').all()) {
       expect(overlap(box, await boxOf(island))).toBe(false)
     }
+    expect(await firstRow(page)).toBe(7)
+    const last = await boxOf(
+      picker(page).getByRole('listbox').getByRole('option').nth(6),
+    )
+    expect(last.x + last.width).toBeLessThanOrEqual(box.x + box.width)
     const cell = await boxOf(option(page, 'Grinning face'))
     expect(cell.width).toBeGreaterThanOrEqual(44)
     expect(cell.height).toBeGreaterThanOrEqual(44)
