@@ -437,7 +437,11 @@ export function Toolbar({
               )}
             />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent
+            align="end"
+            // On a phone the tools that do not fit are many: the list scrolls inside the window.
+            className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
+          >
             {more.map((entry) => (
               <DropdownMenuItem
                 key={entry.item}
