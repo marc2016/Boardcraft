@@ -69,7 +69,7 @@ test.describe('layout of the board screen', () => {
     page,
   }) => {
     // Wide enough for the island with undo and zoom to share the bottom with the toolbar.
-    await page.setViewportSize({ width: 1656, height: 900 })
+    await page.setViewportSize({ width: 1788, height: 900 })
     await openBoard(page)
     const { width, height } = page.viewportSize()!
 
@@ -194,10 +194,11 @@ test.describe('toolbar', () => {
     const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
     await settled(page)
     const before = await boxOf(tools(page))
+    // Far enough from the left edge that the bar does not turn and dock there, however many tools it has.
+    const shift = Math.min(200, before.x - 150)
 
     await drag(page, await centreOf(handle), {
-      // Not so far that it comes near the left edge, where it would dock: the toolbar is wide.
-      x: (await centreOf(handle)).x - 120,
+      x: (await centreOf(handle)).x - shift,
       y: height / 2,
     })
 
@@ -206,7 +207,7 @@ test.describe('toolbar', () => {
     await settled(page)
     const floating = await boxOf(tools(page))
     expect(floating.width).toBeCloseTo(before.width, 0)
-    expect(floating.x).toBeCloseTo(before.x - 120, -1)
+    expect(floating.x).toBeCloseTo(before.x - shift, -1)
     expect(floating.y + floating.height / 2).toBeCloseTo(height / 2, -1)
 
     await page.reload()
@@ -216,18 +217,22 @@ test.describe('toolbar', () => {
     expect(reloaded.x).toBeCloseTo(floating.x, 0)
     expect(reloaded.y).toBeCloseTo(floating.y, 0)
 
-    // Made smaller, the window keeps it inside.
-    await page.setViewportSize({ width: 900, height: 700 })
+    // Made smaller, the window keeps it inside. Still wide enough for the whole bar,
+    // which no longer shrinks below its buttons at 900 now that it holds so many tools.
+    const narrower = Math.ceil(floating.width) + 100
+    await page.setViewportSize({ width: narrower, height: 700 })
     await settled(page)
     const smaller = await boxOf(tools(page))
-    expect(smaller.x + smaller.width).toBeLessThanOrEqual(900)
+    expect(smaller.x + smaller.width).toBeLessThanOrEqual(narrower)
     expect(smaller.y + smaller.height).toBeLessThanOrEqual(700)
-    expect(width).toBeGreaterThan(900)
+    expect(width).toBeGreaterThan(narrower)
   })
 
   test('docks along an edge where it is let go, and in the middle near the middle', async ({
     page,
   }) => {
+    // Wide enough that the toolbar, with all its tools, is far from the left edge, where it would turn and dock.
+    await page.setViewportSize({ width: 1800, height: 900 })
     await openBoard(page)
     const { height } = page.viewportSize()!
     const handle = tools(page).getByRole('button', { name: 'Move toolbar' })
@@ -1973,11 +1978,11 @@ test.describe('board screen on a window of medium width', () => {
   test('the island with undo and zoom shares the bottom only where the toolbar leaves room', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1652, height: 800 })
+    await page.setViewportSize({ width: 1784, height: 800 })
     await openBoard(page)
     await expect(history(page)).toHaveAttribute('data-place', 'bottom')
     await expectApart(page, 4)
-    await page.setViewportSize({ width: 1651, height: 800 })
+    await page.setViewportSize({ width: 1783, height: 800 })
     await expect(history(page)).toHaveAttribute('data-place', 'top')
     await expectApart(page, 4)
   })

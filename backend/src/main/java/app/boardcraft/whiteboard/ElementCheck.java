@@ -54,6 +54,14 @@ public final class ElementCheck {
 
     static final int MAX_TABLE_NAME = 80;
 
+    /** The longest name of an axis or title of a quadrant of a 2×2 matrix. */
+    static final int MAX_MATRIX_NAME = 80;
+
+    /** The smallest 2×2 matrix: room for its axes and a note in each quadrant. */
+    static final double MIN_MATRIX_WIDTH = 400;
+
+    static final double MIN_MATRIX_HEIGHT = 300;
+
     /** The longest label of a note inbox. */
     static final int MAX_INBOX_LABEL = 80;
 
@@ -193,10 +201,13 @@ public final class ElementCheck {
             case "dotpool" -> dotPool(data);
             case "dot" -> dot(data);
             case "mood" -> mood(data);
+            case "ranking" -> ranking(data);
             case "poll" -> poll(data);
+            case "wheel" -> wheel(data);
             case "table" -> table(data);
             case "timeline" -> timeline(data);
             case "room" -> room(data);
+            case "matrix" -> matrix(data);
             case "link" -> link(data);
             default -> throw invalid();
         };
@@ -712,6 +723,90 @@ public final class ElementCheck {
         return type.equals("mood") && data != null && !(data.has("named") && data.get("named").asBoolean(false));
     }
 
+    /** The most entries a wheel of fortune holds. */
+    static final int MAX_WHEEL_ENTRIES = 100;
+
+    /** The longest text of an entry of a wheel. */
+    static final int MAX_WHEEL_TEXT = 80;
+
+    /** The id of an entry of a wheel. */
+    private static final java.util.regex.Pattern WHEEL_ID = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
+
+    /**
+     * A wheel of fortune (#388): a box, its entries, each with an id and one
+     * line of text, whether picks are taken out ({@code once}, kept only when
+     * true), the ids taken out, and the last spin. {@link BoardRooms} keeps the
+     * stored spin and the ids taken out when a wheel on the board is stored
+     * again: only the server spins.
+     */
+    private static ObjectNode wheel(JsonNode data) {
+        ObjectNode clean = box(data);
+        JsonNode entries = data.get("entries");
+        ArrayNode list = clean.putArray("entries");
+        if (entries != null) {
+            if (!entries.isArray() || entries.size() > MAX_WHEEL_ENTRIES) {
+                throw invalid();
+            }
+            Set<String> seen = new HashSet<>();
+            for (JsonNode entry : entries) {
+                if (!entry.isObject()) {
+                    throw invalid();
+                }
+                String id = wheelId(entry.get("id"));
+                String text = oneLine(string(entry.get("text"), MAX_WHEEL_TEXT)).strip();
+                if (!seen.add(id) || text.isEmpty()) {
+                    throw invalid();
+                }
+                list.addObject().put("id", id).put("text", text);
+            }
+        }
+        JsonNode once = data.get("once");
+        if (once != null && once.isBoolean() && once.booleanValue()) {
+            clean.put("once", true);
+        }
+        JsonNode out = data.get("out");
+        if (out != null) {
+            if (!out.isArray() || out.size() > MAX_WHEEL_ENTRIES) {
+                throw invalid();
+            }
+            Set<String> seen = new HashSet<>();
+            ArrayNode ids = clean.putArray("out");
+            for (JsonNode id : out) {
+                if (!seen.add(wheelId(id))) {
+                    throw invalid();
+                }
+                ids.add(id.stringValue());
+            }
+        }
+        JsonNode spin = data.get("spin");
+        if (spin != null) {
+            if (!spin.isObject() || !spin.path("at").isIntegralNumber() || spin.get("at").longValue() < 0
+                    || !spin.path("turns").isIntegralNumber()) {
+                throw invalid();
+            }
+            int turns = spin.get("turns").intValue();
+            double offset = number(spin.get("offset"), 1);
+            if (turns < WheelSpins.FEWEST_TURNS || turns > WheelSpins.MOST_TURNS || offset < WheelSpins.LOWEST_OFFSET
+                    || offset > WheelSpins.HIGHEST_OFFSET) {
+                throw invalid();
+            }
+            clean.putObject("spin")
+                .put("winner", wheelId(spin.get("winner")))
+                .put("at", spin.get("at").longValue())
+                .put("turns", turns)
+                .put("offset", offset);
+        }
+        return clean;
+    }
+
+    private static String wheelId(JsonNode node) {
+        String id = string(node, 40);
+        if (!WHEEL_ID.matcher(id).matches()) {
+            throw invalid();
+        }
+        return id;
+    }
+
     /** Whether a checked element is a voting dot without a name, whose placing tells nobody who placed it. */
     static boolean anonymousDot(String type, JsonNode data) {
         return type.equals("dot") && data != null && !data.has("name");
@@ -960,6 +1055,41 @@ public final class ElementCheck {
         return clean;
     }
 
+    /**
+     * A 2×2 matrix (#387): a box in a shape colour with two axis names and four
+     * quadrants, each a title and, from a template, an own shape colour. What
+     * lies in it is found by position; it holds no ids of other elements.
+     */
+    private static ObjectNode matrix(JsonNode data) {
+        ObjectNode clean = box(data);
+        if (clean.get("w").doubleValue() < MIN_MATRIX_WIDTH || clean.get("h").doubleValue() < MIN_MATRIX_HEIGHT) {
+            throw invalid();
+        }
+        clean.put("color", oneOf(data.get("color"), SHAPE_COLOURS));
+        clean.put("xAxis", oneLine(string(data.get("xAxis"), MAX_MATRIX_NAME)));
+        clean.put("yAxis", oneLine(string(data.get("yAxis"), MAX_MATRIX_NAME)));
+        JsonNode quadrants = data.get("quadrants");
+        if (quadrants == null || !quadrants.isArray() || quadrants.size() != 4) {
+            throw invalid();
+        }
+        ArrayNode cleanQuadrants = clean.putArray("quadrants");
+        for (JsonNode quadrant : quadrants) {
+            if (quadrant == null || !quadrant.isObject()) {
+                throw invalid();
+            }
+            ObjectNode cleanQuadrant = cleanQuadrants.addObject();
+            cleanQuadrant.put("title", oneLine(string(quadrant.get("title"), MAX_MATRIX_NAME)));
+            if (quadrant.hasNonNull("color")) {
+                cleanQuadrant.put("color", oneOf(quadrant.get("color"), SHAPE_COLOURS));
+            }
+        }
+        JsonNode hideCounts = data.get("hideCounts");
+        if (hideCounts != null && hideCounts.isBoolean() && hideCounts.booleanValue()) {
+            clean.put("hideCounts", true);
+        }
+        return clean;
+    }
+
     /** A note inbox: a box with a label, a QR code and a landing zone for notes from guests. */
     private static ObjectNode inbox(JsonNode data) {
         ObjectNode clean = box(data);
@@ -1026,6 +1156,141 @@ public final class ElementCheck {
     /** The text of an entry of a to-do list. */
     static String todoText(JsonNode node) {
         return string(node, MAX_TODO_TEXT);
+    }
+
+    /** The most entries a ranking holds. */
+    static final int MAX_RANKING_ENTRIES = 50;
+
+    /** The longest text of an entry of a ranking. */
+    static final int MAX_RANKING_TEXT = 200;
+
+    /** The longest title of a ranking. */
+    static final int MAX_RANKING_TITLE = 80;
+
+    /** The most places a ranking highlights. */
+    static final int MAX_RANKING_TOP = 10;
+
+    /** The most own orders a ranking holds: one per person. */
+    static final int MAX_RANKING_RANKS = 500;
+
+    /**
+     * A ranking (#391): place, width, a sticky-note colour, a title, its entries
+     * (each with an id, a text and the colour of the note it came from), how many
+     * places it highlights, whether it is frozen, whether everyone sorts on their
+     * own and whether those orders carry names, and the own orders: a key as for
+     * mood meters, the entry ids in order and an optional name. Ids in an order
+     * that are no entry are dropped. Where a ranking on the board is stored again
+     * as a whole, {@link BoardRooms} keeps the stored entries and orders: they
+     * change only through the message {@code ranking}.
+     */
+    static ObjectNode ranking(JsonNode data) {
+        ObjectNode clean = NODES.objectNode();
+        clean.put("x", number(data.get("x"), MAX_COORDINATE));
+        clean.put("y", number(data.get("y"), MAX_COORDINATE));
+        clean.put("w", size(data.get("w")));
+        clean.put("color", oneOf(data.get("color"), NOTE_COLOURS));
+        JsonNode title = data.get("title");
+        clean.put("title", title == null || title.isNull() ? "" : oneLine(string(title, MAX_RANKING_TITLE)));
+        JsonNode top = data.get("top");
+        if (top == null || !top.isIntegralNumber() || top.intValue() < 0 || top.intValue() > MAX_RANKING_TOP) {
+            throw invalid();
+        }
+        clean.put("top", top.intValue());
+        for (String flag : List.of("frozen", "own", "named")) {
+            JsonNode value = data.get(flag);
+            if (value != null && value.isBoolean() && value.booleanValue()) {
+                clean.put(flag, true);
+            }
+        }
+        JsonNode entries = data.get("entries");
+        if (entries == null || !entries.isArray() || entries.size() > MAX_RANKING_ENTRIES) {
+            throw invalid();
+        }
+        ArrayNode cleanEntries = clean.putArray("entries");
+        Set<String> ids = new HashSet<>();
+        for (JsonNode entry : entries) {
+            ObjectNode cleanEntry = rankingEntry(entry);
+            if (!ids.add(cleanEntry.get("id").stringValue())) {
+                throw invalid();
+            }
+            cleanEntries.add(cleanEntry);
+        }
+        JsonNode ranks = data.get("ranks");
+        ArrayNode cleanRanks = clean.putArray("ranks");
+        if (ranks == null || ranks.isNull()) {
+            return clean;
+        }
+        if (!ranks.isArray() || ranks.size() > MAX_RANKING_RANKS) {
+            throw invalid();
+        }
+        Set<String> keys = new HashSet<>();
+        for (JsonNode rank : ranks) {
+            if (!rank.isObject()) {
+                throw invalid();
+            }
+            String key = string(rank.get("key"), 32);
+            if (!MOOD_KEY.matcher(key).matches() || !keys.add(key)) {
+                throw invalid();
+            }
+            ObjectNode cleanRank = cleanRanks.addObject().put("key", key);
+            cleanRank.set("order", rankingOrder(rank.get("order"), ids));
+            JsonNode name = rank.get("name");
+            if (name != null && !name.isNull()) {
+                String value = oneLine(string(name, MAX_DOT_NAME));
+                if (!value.isBlank()) {
+                    cleanRank.put("name", value);
+                }
+            }
+        }
+        return clean;
+    }
+
+    /** One entry of a ranking: its id, its text, and the colour of the note it came from, if any. */
+    static ObjectNode rankingEntry(JsonNode entry) {
+        if (entry == null || !entry.isObject()) {
+            throw invalid();
+        }
+        ObjectNode clean = NODES.objectNode();
+        clean.put("id", id(entry.get("id")).toString());
+        clean.put("text", rankingText(entry.get("text")));
+        JsonNode color = entry.get("color");
+        if (color != null && !color.isNull()) {
+            clean.put("color", oneOf(color, NOTE_COLOURS));
+        }
+        return clean;
+    }
+
+    /** The text of an entry of a ranking, on one line. */
+    static String rankingText(JsonNode node) {
+        return oneLine(string(node, MAX_RANKING_TEXT));
+    }
+
+    /**
+     * An own order: entry ids, each once. Ids that are no entry of the ranking
+     * (any more) are dropped; with {@code entries} null, none is.
+     */
+    static ArrayNode rankingOrder(JsonNode order, Set<String> entries) {
+        if (order == null || !order.isArray() || order.size() > MAX_RANKING_ENTRIES) {
+            throw invalid();
+        }
+        ArrayNode clean = NODES.arrayNode();
+        Set<String> seen = new HashSet<>();
+        for (JsonNode id : order) {
+            String value = id(id).toString();
+            if (!seen.add(value)) {
+                throw invalid();
+            }
+            if (entries == null || entries.contains(value)) {
+                clean.add(value);
+            }
+        }
+        return clean;
+    }
+
+    /** Whether a checked element is a ranking whose own orders carry no names. */
+    static boolean anonymousRanking(String type, JsonNode data) {
+        return type.equals("ranking") && data != null && data.path("own").asBoolean(false)
+                && !data.path("named").asBoolean(false);
     }
 
     /** The image an image element shows or a video shows as its preview picture, or null. */

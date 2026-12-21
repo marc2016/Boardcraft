@@ -521,6 +521,42 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsAMatrixsAxesQuadrantsAndColours() {
+        Incoming matrix = check("matrix", "{'x':1,'y':2,'w':980,'h':736,'color':'blue','xAxis':'Effort','yAxis':'Value',"
+                + "'quadrants':[{'title':'Quick wins','color':'green'},{'title':'','extra':1},{'title':'C'},"
+                + "{'title':'D','color':null}],'hideCounts':true,'extra':1}");
+
+        assertThat(matrix.data().toString()).isEqualTo("{\"x\":1.0,\"y\":2.0,\"w\":980.0,\"h\":736.0,\"color\":\"blue\","
+                + "\"xAxis\":\"Effort\",\"yAxis\":\"Value\",\"quadrants\":[{\"title\":\"Quick wins\",\"color\":\"green\"},"
+                + "{\"title\":\"\"},{\"title\":\"C\"},{\"title\":\"D\"}],\"hideCounts\":true}");
+        assertThat(check("matrix", "{'x':1,'y':2,'w':980,'h':736,'color':'blue','xAxis':'','yAxis':'',"
+                + "'quadrants':[{'title':''},{'title':''},{'title':''},{'title':''}],'hideCounts':false}").data()
+            .has("hideCounts")).isFalse();
+    }
+
+    @Test
+    void refusesAMatrixThatIsTooSmallOrHasBadNamesQuadrantsOrColours() {
+        String quadrants = "'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'},{'title':'D'}]";
+        String axes = "'xAxis':'X','yAxis':'Y'";
+        refused("matrix", "{'x':0,'y':0,'w':399,'h':600,'color':'blue'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':299,'color':'blue'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'bluish'," + axes + "," + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue','xAxis':'" + "x".repeat(81) + "','yAxis':'Y',"
+                + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue','xAxis':'X','yAxis':'Two\\nlines',"
+                + quadrants + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes + "}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A'},{'title':'B'},{'title':'C'},{'title':'" + "x".repeat(81) + "'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':[{'title':'A','color':'beige'},{'title':'B'},{'title':'C'},{'title':'D'}]}");
+        refused("matrix", "{'x':0,'y':0,'w':800,'h':600,'color':'blue'," + axes
+                + ",'quadrants':['A',{'title':'B'},{'title':'C'},{'title':'D'}]}");
+    }
+
+    @Test
     void keepsAnInboxsBoxLabelAndColour() {
         Incoming inbox = check("inbox", "{'x':1,'y':2,'w':752,'h':568,'label':'Ideas','color':'blue','token':'x'}");
 
@@ -752,6 +788,38 @@ class ElementCheckTests {
     }
 
     @Test
+    void keepsARankingAndDropsOrderIdsThatAreNoEntry() {
+        String key = "0123456789abcdef0123456789abcdef";
+        String a = "11111111-1111-1111-1111-111111111111";
+        String b = "22222222-2222-2222-2222-222222222222";
+        String gone = "33333333-3333-3333-3333-333333333333";
+        ObjectNode data = check("ranking", "{'x':10,'y':20,'w':280,'color':'blue','title':'Prio','top':3,'own':true,"
+                + "'named':false,'frozen':true,'entries':[{'id':'" + a + "','text':'A','color':'yellow'},{'id':'" + b
+                + "','text':'B','extra':1}],'ranks':[{'key':'" + key + "','order':['" + b + "','" + gone + "','" + a
+                + "'],'name':'Ada'}]}")
+            .data();
+        assertThat(data.get("own").booleanValue()).isTrue();
+        assertThat(data.has("named")).isFalse();
+        assertThat(data.get("frozen").booleanValue()).isTrue();
+        assertThat(data.get("entries").get(0).get("color").stringValue()).isEqualTo("yellow");
+        assertThat(data.get("entries").get(1).has("extra")).isFalse();
+        assertThat(data.get("ranks").get(0).get("order").toString()).isEqualTo("[\"" + b + "\",\"" + a + "\"]");
+        assertThat(data.get("ranks").get(0).get("name").stringValue()).isEqualTo("Ada");
+        assertThat(ElementCheck.anonymousRanking("ranking", data)).isTrue();
+        String plain = "'x':0,'y':0,'w':280,'color':'blue','title':'','entries':[]";
+        assertThat(check("ranking", "{" + plain + ",'top':0}").data().get("ranks").isEmpty()).isTrue();
+        refused("ranking", "{" + plain + ",'top':11}");
+        refused("ranking", "{" + plain + "}");
+        refused("ranking", "{'x':0,'y':0,'w':280,'color':'blue','title':'','top':3,'entries':[{'id':'" + a
+                + "','text':'" + "x".repeat(201) + "'}]}");
+        refused("ranking", "{'x':0,'y':0,'w':280,'color':'blue','title':'','top':3,'entries':[{'id':'" + a
+                + "','text':'A'},{'id':'" + a + "','text':'B'}]}");
+        refused("ranking", "{" + plain + ",'top':3,'ranks':[{'key':'nothex','order':[]}]}");
+        refused("ranking", "{" + plain + ",'top':3,'ranks':[{'key':'" + key + "','order':['" + a + "','" + a
+                + "']}]}");
+    }
+
+    @Test
     void keepsAPollWithItsAnswersAndVotes() {
         String key = "0123456789abcdef0123456789abcdef";
         String options = "'options':[{'id':'yes','text':'Yes'},{'id':'no','text':'No','extra':1}]";
@@ -787,6 +855,30 @@ class ElementCheckTests {
         refused("poll", "{'x':0,'y':0,'w':320,'h':200," + options + "}");
         refused("poll", "{'x':0,'y':0,'w':320,'h':200,'question':'Go?'," + options + ",'votes':[{'key':'nothex',"
                 + "'choices':['yes']}]}");
+    }
+
+    @Test
+    void keepsAWheelWithItsEntriesAndItsLastSpin() {
+        ObjectNode data = check("wheel", "{'x':10,'y':20,'w':360,'h':410,'once':true,'text':'hi','entries':["
+                + "{'id':'a','text':' Ada ','extra':1},{'id':'b','text':'Bob'}],'out':['a'],"
+                + "'spin':{'winner':'a','at':1700000000000,'turns':5,'offset':0.4,'extra':1}}")
+            .data();
+        assertThat(data.has("text")).isFalse();
+        assertThat(data.get("once").booleanValue()).isTrue();
+        assertThat(data.get("entries").get(0).get("text").stringValue()).isEqualTo("Ada");
+        assertThat(data.get("entries").get(0).has("extra")).isFalse();
+        assertThat(data.get("out").get(0).stringValue()).isEqualTo("a");
+        assertThat(data.get("spin").get("at").longValue()).isEqualTo(1700000000000L);
+        assertThat(data.get("spin").has("extra")).isFalse();
+        assertThat(check("wheel", "{'x':0,'y':0,'w':360,'h':410}").data().get("entries").isEmpty()).isTrue();
+        String many = "{'id':'x','text':'X'},".repeat(101);
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[" + many.substring(0, many.length() - 1) + "]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a','text':'" + "x".repeat(81) + "'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a','text':'A'},{'id':'a','text':'B'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a b','text':'A'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'entries':[{'id':'a','text':'two\\nlines'}]}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'spin':{'winner':'a','at':1,'turns':9,'offset':0.4}}");
+        refused("wheel", "{'x':0,'y':0,'w':360,'h':410,'spin':{'winner':'a','at':1,'turns':5,'offset':0.95}}");
     }
 
     @Test

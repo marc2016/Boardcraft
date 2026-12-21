@@ -1217,9 +1217,12 @@ export const messages: Messages = {
       pad: 'Bloco de notas',
       dotpool: 'Reserva de pontos',
       mood: 'Barómetro de humor',
+      ranking: 'Classificação',
+      wheel: 'Roda da sorte',
       poll: 'Sondagem',
       table: 'Tabela',
       timeline: 'Linha temporal',
+      matrix: 'Matriz 2×2',
       mindmap: 'Mapa mental',
       room: 'Sala',
       anonymous: 'Área anónima',
@@ -1279,6 +1282,49 @@ export const messages: Messages = {
       laneNumber: (n) => `Faixa ${n}`,
       remove: (name) => `Remover ${name}`,
     },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Esforço / valor',
+          x: 'Esforço',
+          y: 'Valor',
+          quadrants: [
+            'Ganhos rápidos',
+            'Grandes apostas',
+            'Tapa-buracos',
+            'Sorvedouros de tempo',
+          ],
+        },
+        urgent: {
+          name: 'Urgente / importante',
+          x: 'Urgência',
+          y: 'Importância',
+          quadrants: ['Planear', 'Fazer já', 'Descartar', 'Delegar'],
+        },
+        risk: {
+          name: 'Probabilidade / impacto',
+          x: 'Probabilidade',
+          y: 'Impacto',
+          quadrants: ['Vigiar', 'Agir já', 'Aceitar', 'Reduzir'],
+        },
+        blank: {
+          name: 'Em branco',
+          x: 'Eixo 1',
+          y: 'Eixo 2',
+        },
+      },
+      where: [
+        'em cima à esquerda',
+        'em cima à direita',
+        'em baixo à esquerda',
+        'em baixo à direita',
+      ],
+      untitled: 'sem título',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('pt', count, { one: '1 nota adesiva', other: '# notas adesivas' })}`,
+      name: (x, y, quadrants) =>
+        `Matriz 2×2, ${x} para a direita, ${y} para cima; ${quadrants}`,
+    },
     comments: {
       refusals: {
         too_many_comments:
@@ -1288,6 +1334,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `A roda escolheu ${text}.`,
       pasted: (count) =>
         plural('pt', count, {
           one: '1 elemento colado.',
@@ -1412,10 +1459,14 @@ export const messages: Messages = {
       pad: (color) => `Bloco de notas (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barómetro de humor, ${named ? 'com nomes' : 'anónimo'}, ${plural('pt', count, { one: '1 resposta', other: '# respostas' })}${average === null ? '' : `, média ${average} de 100`}`,
+      ranking: (color, title, count, first) =>
+        `Classificação (${color.toLowerCase()})${title === '' ? '' : ` «${title}»`}, ${plural('pt', count, { one: '1 entrada', other: '# entradas' })}${first === '' ? '' : `, primeira: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Sondagem «${question}», ${named ? 'com nomes' : 'anónima'}, ${plural('pt', count, { one: '1 voto', other: '# votos' })}${leading === null ? '' : `, à frente: ${leading}`}${closed ? ', fechada' : ''}`,
       dotPool: (colors, named) =>
         `Reserva de pontos (${colors.toLowerCase()}), ${named ? 'com nomes' : 'anónima'}`,
+      wheel: (count, pick) =>
+        `Roda da sorte, ${plural('pt', count, { one: '1 entrada', other: '# entradas' })}${pick === undefined ? '' : `, última escolha: ${pick}`}`,
       dot: (color, name) =>
         `Ponto (${color.toLowerCase()})${name === undefined ? '' : ` de ${name}`}`,
       room: (color, name) => `Sala (${color.toLowerCase()}) «${name}»`,
@@ -1445,6 +1496,52 @@ export const messages: Messages = {
       timesUp: 'o tempo acabou',
       left: (time, paused) => `faltam ${time}${paused ? ', em pausa' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', em pausa' : ''}`,
+    },
+    ranking: {
+      mine: 'A minha',
+      result: 'Resultado',
+      ownHint: 'Arrasta para ordenar a tua própria ordem',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Ainda ninguém ordenou'
+          : plural('pt', count, {
+              one: '1 pessoa ordenou',
+              other: '# pessoas ordenaram',
+            }),
+      sortedBy: (names) => `Ordenado por ${names}`,
+      label: (title) =>
+        title === '' ? 'Classificação' : `Classificação ${title}`,
+      editing: (ranking) => `A editar ${ranking}`,
+      titleField: 'Título da classificação',
+      entry: (place) => `Lugar ${place}`,
+      emptyEntry: 'Entrada vazia',
+      moveHint: 'Arrasta para mover, ou Alt + setas',
+      move: (entry) => `Mover ${entry === '' ? 'a entrada' : entry}`,
+      frozen: 'Congelada',
+      settings: 'Definições da classificação',
+      own: 'Cada pessoa ordena por si',
+      ownOn:
+        'Cada pessoa ordena a sua própria ordem; a classificação mostra o resultado.',
+      ownOff: 'Todos ordenam uma lista comum.',
+      names: 'Mostrar nomes',
+      namesOn: 'O resultado indica quem ordenou.',
+      namesOff: 'Ninguém vê quem ordenou como.',
+      top: 'Lugares em destaque',
+      fewer: 'Destacar menos lugares',
+      more: 'Destacar mais lugares',
+      freeze: 'Congelar a ordem',
+      thaw: 'Descongelar a ordem',
+      showMine: 'Mostrar a minha ordem',
+      showResult: 'Mostrar o resultado',
+      unrank: 'Retirar a minha ordem',
+      clear: 'Retirar todas as ordens',
+      addEntry: 'Adicionar entrada',
+      full: (max) => `Uma classificação tem no máximo ${max} entradas.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Entrada' : entry} movida para o lugar ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Nota' : entry} adicionada à classificação`,
+      average: (average) => `lugar médio ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>
@@ -1544,6 +1641,30 @@ export const messages: Messages = {
       moodNamesOn: 'Cada cursor mostra de quem é.',
       moodNamesOff: 'Ninguém vê de quem é cada cursor.',
       moodHint: 'Carrega na escala para colocar o teu cursor',
+      wheelSettings: 'Definições da roda',
+      wheelEntries: 'Entradas',
+      wheelEntriesHint: 'Uma por linha, até 100.',
+      wheelPeople: 'Adicionar as pessoas do quadro',
+      wheelNotes: (count) =>
+        plural('pt', count, {
+          one: 'Adicionar a nota adesiva selecionada',
+          other: 'Adicionar as # notas adesivas selecionadas',
+        }),
+      wheelOnce: 'Cada um só uma vez',
+      wheelOnceOn: 'O que sai é retirado até recomeçares.',
+      wheelOnceOff: 'Cada entrada pode voltar a sair.',
+      wheelSpin: 'Girar',
+      wheelReset: 'Recomeçar',
+      wheelLeft: (left, all) => `Restam ${left} de ${all}`,
+      wheelTap: 'Carrega no centro para girar',
+      wheelEmpty: 'Adiciona entradas para girar',
+      wheelAllPicked: 'Já saiu tudo',
+      matrixSettings: 'Definições da matriz',
+      matrixTemplate: 'Modelo',
+      matrixTemplateHint:
+        'Define os eixos, os títulos e as cores. As notas adesivas ficam onde estão.',
+      matrixCounts: 'Mostrar contagem',
+      matrixCountsHint: 'Cada quadrante mostra quantas notas adesivas contém.',
       textSize: 'Tamanho do texto',
       showDone: 'Mostrar feitas',
       hideDone: 'Ocultar feitas',
@@ -1617,6 +1738,8 @@ export const messages: Messages = {
       label: 'Título',
       columnName: 'Nome da coluna',
       rowName: 'Nome da linha',
+      quadrantTitle: 'Título do quadrante',
+      axisName: 'Nome do eixo',
       list: (title) =>
         title === '' ? 'Lista de tarefas' : `Lista de tarefas ${title}`,
       editing: (list) => `A editar: ${list}`,

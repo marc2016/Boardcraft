@@ -1230,9 +1230,12 @@ export const messages: Messages = {
       pad: 'Notizblock',
       dotpool: 'Punkte-Pool',
       mood: 'Stimmungsbarometer',
+      ranking: 'Rangliste',
+      wheel: 'Glücksrad',
       poll: 'Umfrage',
       table: 'Tabelle',
       timeline: 'Zeitstrahl',
+      matrix: '2×2-Matrix',
       mindmap: 'Mindmap',
       room: 'Raum',
       anonymous: 'Anonymer Bereich',
@@ -1292,6 +1295,49 @@ export const messages: Messages = {
       laneNumber: (n) => `Spur ${n}`,
       remove: (name) => `${name} entfernen`,
     },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Aufwand / Nutzen',
+          x: 'Aufwand',
+          y: 'Nutzen',
+          quadrants: [
+            'Schnelle Erfolge',
+            'Große Vorhaben',
+            'Lückenfüller',
+            'Zeitfresser',
+          ],
+        },
+        urgent: {
+          name: 'Dringend / wichtig',
+          x: 'Dringlichkeit',
+          y: 'Wichtigkeit',
+          quadrants: ['Einplanen', 'Sofort erledigen', 'Streichen', 'Abgeben'],
+        },
+        risk: {
+          name: 'Wahrscheinlichkeit / Auswirkung',
+          x: 'Wahrscheinlichkeit',
+          y: 'Auswirkung',
+          quadrants: [
+            'Beobachten',
+            'Sofort handeln',
+            'Hinnehmen',
+            'Verringern',
+          ],
+        },
+        blank: {
+          name: 'Leer',
+          x: 'Achse 1',
+          y: 'Achse 2',
+        },
+      },
+      where: ['oben links', 'oben rechts', 'unten links', 'unten rechts'],
+      untitled: 'ohne Titel',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('de', count, { one: '1 Haftnotiz', other: '# Haftnotizen' })}`,
+      name: (x, y, quadrants) =>
+        `2×2-Matrix, ${x} nach rechts, ${y} nach oben; ${quadrants}`,
+    },
     comments: {
       refusals: {
         too_many_comments:
@@ -1301,6 +1347,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `Das Glücksrad hat ${text} gezogen.`,
       pasted: (count) =>
         plural('de', count, {
           one: '1 Element eingefügt.',
@@ -1425,10 +1472,14 @@ export const messages: Messages = {
       pad: (color) => `Notizblock in ${color}`,
       mood: (count, average, named) =>
         `Stimmungsbarometer, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Antwort', other: '# Antworten' })}${average === null ? '' : `, Durchschnitt ${average} von 100`}`,
+      ranking: (color, title, count, first) =>
+        `Rangliste in ${color}${title === '' ? '' : ` „${title}“`}, ${plural('de', count, { one: '1 Eintrag', other: '# Einträge' })}${first === '' ? '' : `, vorne: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Umfrage „${question}“, ${named ? 'mit Namen' : 'anonym'}, ${plural('de', count, { one: '1 Stimme', other: '# Stimmen' })}${leading === null ? '' : `, vorn: ${leading}`}${closed ? ', geschlossen' : ''}`,
       dotPool: (colors, named) =>
         `Punkte-Pool (${colors}), ${named ? 'mit Namen' : 'anonym'}`,
+      wheel: (count, pick) =>
+        `Glücksrad, ${plural('de', count, { one: '1 Eintrag', other: '# Einträge' })}${pick === undefined ? '' : `, zuletzt gezogen: ${pick}`}`,
       dot: (color, name) =>
         `Punkt in ${color}${name === undefined ? '' : ` von ${name}`}`,
       room: (color, name) => `Raum in ${color} „${name}“`,
@@ -1460,6 +1511,51 @@ export const messages: Messages = {
       timesUp: 'Zeit um',
       left: (time, paused) => `noch ${time}${paused ? ', pausiert' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', pausiert' : ''}`,
+    },
+    ranking: {
+      mine: 'Meine',
+      result: 'Ergebnis',
+      ownHint: 'Zieh Einträge in deine eigene Reihenfolge',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Noch hat niemand sortiert'
+          : plural('de', count, {
+              one: '1 Person hat sortiert',
+              other: '# Personen haben sortiert',
+            }),
+      sortedBy: (names) => `Sortiert von ${names}`,
+      label: (title) => (title === '' ? 'Rangliste' : `Rangliste ${title}`),
+      editing: (ranking) => `${ranking} bearbeiten`,
+      titleField: 'Titel der Rangliste',
+      entry: (place) => `Platz ${place}`,
+      emptyEntry: 'Leerer Eintrag',
+      moveHint: 'Zum Verschieben ziehen, oder Alt + Pfeiltasten',
+      move: (entry) => `${entry === '' ? 'Eintrag' : entry} verschieben`,
+      frozen: 'Eingefroren',
+      settings: 'Einstellungen der Rangliste',
+      own: 'Jede Person sortiert selbst',
+      ownOn:
+        'Jede Person sortiert ihre eigene Reihenfolge; die Rangliste zeigt das Ergebnis.',
+      ownOff: 'Alle sortieren eine gemeinsame Liste.',
+      names: 'Namen zeigen',
+      namesOn: 'Das Ergebnis nennt, wer sortiert hat.',
+      namesOff: 'Niemand sieht, wer wie sortiert hat.',
+      top: 'Hervorgehobene Plätze',
+      fewer: 'Weniger Plätze hervorheben',
+      more: 'Mehr Plätze hervorheben',
+      freeze: 'Reihenfolge einfrieren',
+      thaw: 'Reihenfolge auftauen',
+      showMine: 'Meine Reihenfolge zeigen',
+      showResult: 'Ergebnis zeigen',
+      unrank: 'Meine Reihenfolge zurücknehmen',
+      clear: 'Alle Reihenfolgen zurücknehmen',
+      addEntry: 'Eintrag hinzufügen',
+      full: (max) => `Eine Rangliste fasst höchstens ${max} Einträge.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Eintrag' : entry} auf Platz ${place} verschoben`,
+      added: (entry) =>
+        `${entry === '' ? 'Haftnotiz' : entry} in die Rangliste übernommen`,
+      average: (average) => `durchschnittlicher Platz ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>
@@ -1561,6 +1657,31 @@ export const messages: Messages = {
       moodNamesOn: 'Jeder Regler zeigt, wem er gehört.',
       moodNamesOff: 'Niemand sieht, wem welcher Regler gehört.',
       moodHint: 'Tippe auf die Skala, um deinen Regler zu setzen',
+      wheelSettings: 'Einstellungen des Glücksrads',
+      wheelEntries: 'Einträge',
+      wheelEntriesHint: 'Einer pro Zeile, bis zu 100.',
+      wheelPeople: 'Personen auf dem Board hinzufügen',
+      wheelNotes: (count) =>
+        plural('de', count, {
+          one: 'Die ausgewählte Haftnotiz hinzufügen',
+          other: 'Die # ausgewählten Haftnotizen hinzufügen',
+        }),
+      wheelOnce: 'Jeden nur einmal',
+      wheelOnceOn: 'Gezogenes fällt raus, bis du neu startest.',
+      wheelOnceOff: 'Jeder Eintrag kann wieder drankommen.',
+      wheelSpin: 'Drehen',
+      wheelReset: 'Neu starten',
+      wheelLeft: (left, all) => `${left} von ${all} übrig`,
+      wheelTap: 'Tippe auf die Mitte zum Drehen',
+      wheelEmpty: 'Füge Einträge hinzu, um zu drehen',
+      wheelAllPicked: 'Alles wurde gezogen',
+      matrixSettings: 'Einstellungen der Matrix',
+      matrixTemplate: 'Vorlage',
+      matrixTemplateHint:
+        'Setzt Achsen, Titel und Farben. Die Haftnotizen bleiben, wo sie sind.',
+      matrixCounts: 'Anzahl zeigen',
+      matrixCountsHint:
+        'Jeder Quadrant zeigt, wie viele Haftnotizen in ihm liegen.',
       textSize: 'Textgröße',
       showDone: 'Erledigte zeigen',
       hideDone: 'Erledigte ausblenden',
@@ -1635,6 +1756,8 @@ export const messages: Messages = {
       label: 'Beschriftung',
       columnName: 'Name der Spalte',
       rowName: 'Name der Zeile',
+      quadrantTitle: 'Titel des Quadranten',
+      axisName: 'Name der Achse',
       list: (title) => (title === '' ? 'To-do-Liste' : `To-do-Liste ${title}`),
       editing: (list) => `${list} bearbeiten`,
       emptyEntry: 'Leerer Eintrag',

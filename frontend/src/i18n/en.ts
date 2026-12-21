@@ -1207,9 +1207,12 @@ export const en = {
       pad: 'Note pad',
       dotpool: 'Dot pool',
       mood: 'Mood meter',
+      ranking: 'Ranking',
+      wheel: 'Wheel of fortune',
       poll: 'Poll',
       table: 'Table',
       timeline: 'Timeline',
+      matrix: '2×2 matrix',
       mindmap: 'Mind map',
       room: 'Room',
       anonymous: 'Anonymous area',
@@ -1274,6 +1277,42 @@ export const en = {
       laneNumber: (n: number) => `Lane ${n}`,
       remove: (name: string) => `Remove ${name}`,
     },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Effort / value',
+          x: 'Effort',
+          y: 'Value',
+          quadrants: ['Quick wins', 'Big bets', 'Fill-ins', 'Time sinks'],
+        },
+        urgent: {
+          name: 'Urgent / important',
+          x: 'Urgency',
+          y: 'Importance',
+          quadrants: ['Schedule', 'Do now', 'Drop', 'Delegate'],
+        },
+        risk: {
+          name: 'Probability / impact',
+          x: 'Probability',
+          y: 'Impact',
+          quadrants: ['Watch', 'Act now', 'Accept', 'Reduce'],
+        },
+        blank: {
+          name: 'Blank',
+          x: 'Axis 1',
+          y: 'Axis 2',
+        },
+      } as Record<
+        'effort' | 'urgent' | 'risk' | 'blank',
+        { name: string; x: string; y: string; quadrants?: string[] }
+      >,
+      where: ['top left', 'top right', 'bottom left', 'bottom right'],
+      untitled: 'untitled',
+      quadrant: (where: string, title: string, count: number): string =>
+        `${where}: ${title}, ${plural('en', count, { one: '1 note', other: '# notes' })}`,
+      name: (x: string, y: string, quadrants: string): string =>
+        `2×2 matrix, ${x} across, ${y} up; ${quadrants}`,
+    },
     comments: {
       refusals: {
         too_many_comments: 'This element holds as many comments as it can.',
@@ -1282,6 +1321,7 @@ export const en = {
       } as Record<string, string>,
     },
     announce: {
+      wheelPicked: (text: string) => `The wheel picked ${text}.`,
       pasted: (count: number) =>
         plural('en', count, {
           one: 'Pasted 1 element.',
@@ -1401,6 +1441,13 @@ export const en = {
       pad: (color: string) => `${color} note pad`,
       mood: (count: number, average: number | null, named: boolean): string =>
         `Mood meter, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 answer', other: '# answers' })}${average === null ? '' : `, average ${average} of 100`}`,
+      ranking: (
+        color: string,
+        title: string,
+        count: number,
+        first: string,
+      ): string =>
+        `${color} ranking${title === '' ? '' : ` “${title}”`}, ${plural('en', count, { one: '1 entry', other: '# entries' })}${first === '' ? '' : `, first: ${first}`}`,
       poll: (
         question: string,
         count: number,
@@ -1411,6 +1458,8 @@ export const en = {
         `Poll “${question}”, ${named ? 'with names' : 'anonymous'}, ${plural('en', count, { one: '1 vote', other: '# votes' })}${leading === null ? '' : `, leading: ${leading}`}${closed ? ', closed' : ''}`,
       dotPool: (colors: string, named: boolean): string =>
         `Dot pool (${colors.toLowerCase()}), ${named ? 'with names' : 'anonymous'}`,
+      wheel: (count: number, pick?: string): string =>
+        `Wheel of fortune, ${plural('en', count, { one: '1 entry', other: '# entries' })}${pick === undefined ? '' : `, last pick: ${pick}`}`,
       dot: (color: string, name?: string) =>
         `${color} dot${name === undefined ? '' : ` from ${name}`}`,
       room: (color: string, name: string) => `${color} room “${name}”`,
@@ -1443,6 +1492,51 @@ export const en = {
         `${time} left${paused ? ', paused' : ''}`,
       counted: (time: string, paused: boolean) =>
         `${time}${paused ? ', paused' : ''}`,
+    },
+    ranking: {
+      mine: 'Mine',
+      result: 'Result',
+      ownHint: 'Drag to sort your own order',
+      sortedCount: (count: number): string =>
+        count === 0
+          ? 'Nobody has sorted yet'
+          : plural('en', count, {
+              one: '1 person sorted',
+              other: '# people sorted',
+            }),
+      sortedBy: (names: string) => `Sorted by ${names}`,
+      label: (title: string): string =>
+        title === '' ? 'Ranking' : `Ranking ${title}`,
+      editing: (ranking: string) => `Editing ${ranking}`,
+      titleField: 'Title of the ranking',
+      entry: (place: number) => `Place ${place}`,
+      emptyEntry: 'Empty entry',
+      moveHint: 'Drag to move, or Alt + arrow keys',
+      move: (entry: string) => `Move ${entry === '' ? 'entry' : entry}`,
+      frozen: 'Frozen',
+      settings: 'Ranking settings',
+      own: 'Everyone sorts on their own',
+      ownOn: 'Each person sorts their own order; the ranking shows the result.',
+      ownOff: 'Everybody sorts one shared list.',
+      names: 'Show names',
+      namesOn: 'The result lists who sorted.',
+      namesOff: 'Nobody sees who sorted how.',
+      top: 'Highlighted places',
+      fewer: 'Highlight fewer places',
+      more: 'Highlight more places',
+      freeze: 'Freeze order',
+      thaw: 'Thaw order',
+      showMine: 'Show my order',
+      showResult: 'Show result',
+      unrank: 'Take back my order',
+      clear: 'Take all orders back',
+      addEntry: 'Add entry',
+      full: (max: number) => `A ranking holds at most ${max} entries.`,
+      moved: (entry: string, place: number) =>
+        `${entry === '' ? 'Entry' : entry} moved to place ${place}`,
+      added: (entry: string) =>
+        `${entry === '' ? 'Note' : entry} added to the ranking`,
+      average: (average: string) => `average place ${average}`,
     },
     todo: {
       progress: (done: number, total: number, hidden: number) =>
@@ -1542,6 +1636,30 @@ export const en = {
       moodNamesOn: 'Each slider shows whose it is.',
       moodNamesOff: 'Nobody sees whose slider is whose.',
       moodHint: 'Press the scale to place your slider',
+      wheelSettings: 'Wheel settings',
+      wheelEntries: 'Entries',
+      wheelEntriesHint: 'One per line, up to 100.',
+      wheelPeople: 'Add people on the board',
+      wheelNotes: (count: number) =>
+        plural('en', count, {
+          one: 'Add the selected note',
+          other: 'Add the # selected notes',
+        }),
+      wheelOnce: 'Each only once',
+      wheelOnceOn: 'A pick is taken out until you start over.',
+      wheelOnceOff: 'Every entry can come up again.',
+      wheelSpin: 'Spin',
+      wheelReset: 'Start over',
+      wheelLeft: (left: number, all: number) => `${left} of ${all} left`,
+      wheelTap: 'Press the middle to spin',
+      wheelEmpty: 'Add entries to spin',
+      wheelAllPicked: 'Everything was picked',
+      matrixSettings: 'Matrix settings',
+      matrixTemplate: 'Template',
+      matrixTemplateHint:
+        'Sets the axes, titles and colours. Notes stay where they are.',
+      matrixCounts: 'Show counts',
+      matrixCountsHint: 'Each quadrant shows how many notes lie in it.',
       textSize: 'Text size',
       showDone: 'Show done',
       hideDone: 'Hide done',
@@ -1616,6 +1734,8 @@ export const en = {
       label: 'Label',
       columnName: 'Column name',
       rowName: 'Row name',
+      quadrantTitle: 'Title of the quadrant',
+      axisName: 'Name of the axis',
       list: (title: string) =>
         title === '' ? 'To-do list' : `To-do list ${title}`,
       editing: (list: string) => `Editing ${list.toLowerCase()}`,

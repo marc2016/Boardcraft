@@ -8,6 +8,7 @@ import {
   mdiImageOutline,
   mdiParking,
   mdiPlus,
+  mdiSnowflake,
 } from '@mdi/js'
 import { memo, useState, type ReactNode } from 'react'
 
@@ -62,15 +63,23 @@ import {
   type MoodElement,
   type PollElement,
   paletteEdge,
+  type MatrixElement,
   type TableElement,
   type TimelineElement,
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
+  type RankingElement,
   type TopicElement,
   type VideoElement,
 } from './model'
 import { INBOX_LABEL_SIZE, inboxLabelBox, qrBox, zoneBox } from './inbox'
+import {
+  averageText,
+  RANKING_SMALL_SIZE,
+  rankingLayout,
+  type RankingLayout,
+} from './ranking'
 import { notePaper, noteRadius } from './note'
 import {
   bayBox,
@@ -88,6 +97,15 @@ import {
   roomNameBox,
 } from './roomLayout'
 import { STACK_EDGE, STACK_EDGES } from './stacks'
+import {
+  AXIS_BAND,
+  MATRIX_AXIS_SIZE,
+  MATRIX_TITLE_SIZE,
+  QUADRANT_PADDING,
+  quadrantArea,
+  quadrantBoxes,
+  TITLE_LINE,
+} from './matrixLayout'
 import { contrast, overWhite, rgbOf } from './contrast'
 import { pilesOf, poolStripHeight } from './dots'
 import {
@@ -102,6 +120,7 @@ import { useT } from '@/i18n/LanguageContext'
 import { formatPercent, initials } from '@/lib/format'
 import { pollLayout, pollResult, POLL_SHOWN_VOTERS } from './poll'
 import { PAD_SHEET_EDGE, stripHeight } from './pads'
+import { WheelBody } from './WheelView'
 import {
   COLUMN_WIDTH,
   columnCounts,
@@ -256,6 +275,218 @@ function TodoBody({
 
 /** Where the baseline of the app's typeface lies below the top of a line, in font sizes. */
 const BASELINE = 1.01
+
+/**
+ * A ranking (#391): a tinted card with the title, and below it one row per
+ * entry with a round badge for its place, its text and, in the result of own
+ * orders, its average place. The top places have a filled badge.
+ */
+function RankingBody({
+  element,
+  layout,
+  hideText,
+  dragged,
+}: {
+  element: RankingElement
+  layout: RankingLayout
+  hideText: boolean
+  dragged: string | null
+}) {
+  const { x, y, w, color, top } = element.data
+  const accent = SHAPE_COLORS[color].stroke
+  const { fontSize, lineHeight } = layout
+  const small = RANKING_SMALL_SIZE
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={layout.h}
+        rx={6}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={layout.h}
+        rx={6}
+        fill={NOTE_COLORS[color]}
+      />
+      {!hideText && (
+        <text
+          fontFamily={FONT_FAMILY}
+          fontSize={fontSize}
+          fontWeight={600}
+          fill={TEXT_COLOR}
+          style={{ whiteSpace: 'pre' }}
+        >
+          {layout.title.map((line, index) => (
+            <tspan
+              key={index}
+              x={layout.titleX}
+              y={layout.titleY + index * lineHeight + fontSize * BASELINE}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      )}
+      {element.data.frozen === true && (
+        <svg
+          data-slot="ranking-frozen"
+          x={x + w - 12 - 18}
+          y={layout.titleY + (lineHeight - 18) / 2}
+          width={18}
+          height={18}
+          viewBox="0 0 24 24"
+        >
+          <path d={mdiSnowflake} fill={accent} />
+        </svg>
+      )}
+      {layout.chip !== null && (
+        <g data-slot="ranking-chip" style={{ cursor: 'pointer' }}>
+          <rect
+            x={layout.chip.box.x}
+            y={layout.chip.box.y}
+            width={layout.chip.box.w}
+            height={layout.chip.box.h}
+            rx={layout.chip.box.h / 2}
+            fill="#ffffff"
+            stroke={accent}
+            strokeWidth={1.25}
+          />
+          <text
+            x={layout.chip.box.x + layout.chip.box.w / 2}
+            y={
+              layout.chip.box.y +
+              (layout.chip.box.h - small * LINE_HEIGHT) / 2 +
+              small * BASELINE
+            }
+            fontFamily={FONT_FAMILY}
+            fontSize={small}
+            fontWeight={600}
+            fill={accent}
+            textAnchor="middle"
+          >
+            {layout.chip.text}
+          </text>
+        </g>
+      )}
+      {layout.subline !== null && (
+        <text
+          data-slot="ranking-subline"
+          x={layout.subline.x}
+          y={layout.subline.y + small * BASELINE}
+          fontFamily={FONT_FAMILY}
+          fontSize={small}
+          fill={TODO_MUTED}
+        >
+          {layout.subline.text}
+        </text>
+      )}
+      {layout.rows.map((row) => {
+        const highlighted = row.place <= top
+        const lifted = row.entry.id === dragged
+        return (
+          <g
+            key={row.entry.id}
+            data-entry={row.entry.id}
+            data-place={row.place}
+            data-top={highlighted ? '' : undefined}
+            opacity={lifted ? 0.85 : undefined}
+          >
+            <rect
+              x={row.row.x}
+              y={row.row.y}
+              width={row.row.w}
+              height={row.row.h}
+              rx={5}
+              fill="#ffffff"
+              fillOpacity={highlighted ? 0.9 : 0.6}
+              stroke={lifted ? accent : undefined}
+              strokeWidth={lifted ? 1.5 : undefined}
+            />
+            {row.entry.color !== undefined && (
+              <rect
+                data-slot="ranking-entry-colour"
+                x={row.row.x}
+                y={row.row.y}
+                width={5}
+                height={row.row.h}
+                rx={2}
+                fill={NOTE_COLORS[row.entry.color]}
+                stroke="rgb(17 24 39 / 0.2)"
+                strokeWidth={0.5}
+              />
+            )}
+            <circle
+              cx={row.badge.x + row.badge.w / 2}
+              cy={row.badge.y + row.badge.h / 2}
+              r={row.badge.w / 2}
+              fill={highlighted ? accent : '#ffffff'}
+              stroke={accent}
+              strokeWidth={1.5}
+            />
+            <text
+              x={row.badge.x + row.badge.w / 2}
+              y={
+                row.badge.y +
+                (row.badge.h - small * LINE_HEIGHT) / 2 +
+                small * BASELINE
+              }
+              fontFamily={FONT_FAMILY}
+              fontSize={small}
+              fontWeight={700}
+              fill={highlighted ? '#ffffff' : accent}
+              textAnchor="middle"
+            >
+              {row.place}
+            </text>
+            {!hideText && (
+              <text
+                fontFamily={FONT_FAMILY}
+                fontSize={fontSize}
+                fontWeight={highlighted ? 600 : 400}
+                fill={TEXT_COLOR}
+                style={{ whiteSpace: 'pre' }}
+              >
+                {row.lines.map((line, index) => (
+                  <tspan
+                    key={index}
+                    x={row.textX}
+                    y={row.textY + index * lineHeight + fontSize * BASELINE}
+                  >
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            )}
+            {row.average !== undefined && (
+              <text
+                data-slot="ranking-average"
+                x={row.row.x + row.row.w - 6}
+                y={
+                  row.row.y +
+                  (row.row.h - small * LINE_HEIGHT) / 2 +
+                  small * BASELINE
+                }
+                fontFamily={FONT_FAMILY}
+                fontSize={small}
+                fill={TODO_MUTED}
+                textAnchor="end"
+              >
+                {averageText(row.average)}
+              </text>
+            )}
+          </g>
+        )
+      })}
+    </>
+  )
+}
 
 function Lines({
   layout,
@@ -742,10 +973,18 @@ export const ElementView = memo(function ElementView({
   topicColor = 'ink',
   stack,
   table,
+  counts,
   moodKey = null,
   canVote = false,
+  ranking,
+  draggedEntry = null,
 }: {
   element: BoardElement
+  /** For a ranking: how it is laid out in the view of this screen. Without, the result. */
+  ranking?: RankingLayout
+  /** For a ranking: the entry being dragged, drawn lifted. */
+  draggedEntry?: string | null
+  /** For a mood meter: the key of the person's own slider, to ring it. */
   /** For a mood meter or a poll: the key of the person's own slider or vote, to mark it. */
   moodKey?: string | null
   /** For a mood meter: whether the person may answer, so that their slider shows before they do. */
@@ -774,6 +1013,8 @@ export const ElementView = memo(function ElementView({
   topicColor?: ShapeColor
   /** For a table: where its columns, rows and cells lie, with its notes. */
   table?: TableLayout
+  /** For a matrix: how many sticky notes lie in each quadrant. */
+  counts?: readonly number[]
 }) {
   const elementId = leaving ? undefined : element.id
   switch (element.type) {
@@ -829,6 +1070,22 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     }
+    case 'ranking':
+      return (
+        <g
+          data-element={elementId}
+          data-type="ranking"
+          data-view={(ranking ?? rankingLayout(element.data)).view}
+          data-frozen={element.data.frozen === true ? '' : undefined}
+        >
+          <RankingBody
+            element={element}
+            layout={ranking ?? rankingLayout(element.data)}
+            hideText={hideText}
+            dragged={draggedEntry}
+          />
+        </g>
+      )
     case 'todo':
       return (
         <g data-element={elementId} data-type="todo">
@@ -887,6 +1144,16 @@ export const ElementView = memo(function ElementView({
           <DotPoolBody element={element} />
         </g>
       )
+    case 'matrix':
+      return (
+        <g data-element={elementId} data-type="matrix">
+          <MatrixBody
+            element={element}
+            counts={counts ?? NO_COUNTS}
+            hideText={hideText}
+          />
+        </g>
+      )
     case 'mood':
       return (
         <g
@@ -907,6 +1174,12 @@ export const ElementView = memo(function ElementView({
           data-closed={element.data.closed === true ? '' : undefined}
         >
           <PollBody element={element} mine={moodKey} canVote={canVote} />
+        </g>
+      )
+    case 'wheel':
+      return (
+        <g data-element={elementId} data-type="wheel">
+          <WheelBody element={element} />
         </g>
       )
     case 'dot':
@@ -2447,6 +2720,189 @@ function TableName({
       >
         {name}
       </text>
+    </>
+  )
+}
+
+const NO_COUNTS: readonly number[] = [0, 0, 0, 0]
+const MATRIX_RADIUS = 12
+/** The app's blue, for a white quadrant. */
+const MATRIX_PRIMARY = '#2f5bea'
+/** The colour of the axes and their names. */
+const AXIS_COLOR = '#374151'
+const ARROW = 9
+
+/** The colour of a quadrant's edge and count: its colour, dark enough to stand out (3:1). */
+function quadrantAccent(color: ShapeColor): string {
+  return color === 'white' ? MATRIX_PRIMARY : ICON_COLORS[color]
+}
+
+/**
+ * A 2×2 matrix, in the look of a table: a card tinted in its colour with a soft
+ * shadow, an axis with an arrow along the bottom and one up the left side, each
+ * with its name, and four pale bays with a dashed edge, each tinted in its
+ * quadrant's colour, with its title and the number of notes in it. The notes
+ * are elements of their own, drawn above it.
+ */
+function MatrixBody({
+  element,
+  counts,
+  hideText,
+}: {
+  element: MatrixElement
+  counts: readonly number[]
+  hideText: boolean
+}) {
+  const { x, y, w, h, color, quadrants, xAxis, yAxis } = element.data
+  const area = quadrantArea(element)
+  const boxes = quadrantBoxes(element)
+  const background = shapeBackground(color, 20)
+  const clip = `matrix-${element.id}`
+  const inset = 4
+  const showCounts = element.data.hideCounts !== true
+  const corner = { x: area.x, y: area.y + area.h }
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={MATRIX_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={MATRIX_RADIUS}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
+      />
+      {boxes.map((box, index) => {
+        const tint = quadrants[index]?.color ?? color
+        const accent = quadrantAccent(tint)
+        const fill = shapeBackground(tint, 20)
+        const title = quadrants[index]?.title ?? ''
+        const count = counts[index] ?? 0
+        const chipW = countChipWidth(count)
+        const titleW =
+          box.w - 2 * QUADRANT_PADDING - (showCounts ? chipW + 8 : 0)
+        return (
+          <g key={index} data-slot="matrix-quadrant" data-quadrant={index}>
+            <rect
+              x={box.x + inset}
+              y={box.y + inset}
+              width={Math.max(box.w - 2 * inset, 0)}
+              height={Math.max(box.h - 2 * inset, 0)}
+              rx={8}
+              fill={`rgb(${fill.map(Math.round).join(' ')})`}
+              stroke={accent}
+              strokeOpacity={0.5}
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+            />
+            {!hideText && title.trim() !== '' && (
+              <>
+                <clipPath id={`${clip}-q${index}`}>
+                  <rect
+                    x={box.x + QUADRANT_PADDING}
+                    y={box.y}
+                    width={Math.max(titleW, 0)}
+                    height={TITLE_LINE + 4}
+                  />
+                </clipPath>
+                <text
+                  data-slot="matrix-title"
+                  clipPath={`url(#${clip}-q${index})`}
+                  x={box.x + QUADRANT_PADDING}
+                  y={box.y + 4 + (TITLE_LINE - 4) / 2}
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={MATRIX_TITLE_SIZE}
+                  fontWeight={600}
+                  fill={TEXT_COLOR}
+                  style={{ whiteSpace: 'pre' }}
+                >
+                  {title}
+                </text>
+              </>
+            )}
+            {showCounts && (
+              <g data-slot="matrix-count">
+                <rect
+                  x={box.x + box.w - QUADRANT_PADDING - chipW}
+                  y={box.y + 4 + (TITLE_LINE - 4) / 2 - 11}
+                  width={chipW}
+                  height={22}
+                  rx={11}
+                  fill="#ffffff"
+                  fillOpacity={0.85}
+                />
+                <text
+                  x={box.x + box.w - QUADRANT_PADDING - chipW / 2}
+                  y={box.y + 4 + (TITLE_LINE - 4) / 2}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={13}
+                  fontWeight={600}
+                  fill={accent}
+                >
+                  {count}
+                </text>
+              </g>
+            )}
+          </g>
+        )
+      })}
+      <g
+        data-slot="matrix-axes"
+        stroke={AXIS_COLOR}
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        <path
+          d={`M ${corner.x} ${corner.y} H ${area.x + area.w - 6} M ${area.x + area.w - 6 - ARROW} ${corner.y - ARROW * 0.6} L ${area.x + area.w - 6} ${corner.y} L ${area.x + area.w - 6 - ARROW} ${corner.y + ARROW * 0.6}`}
+        />
+        <path
+          d={`M ${corner.x} ${corner.y} V ${area.y + 6} M ${corner.x - ARROW * 0.6} ${area.y + 6 + ARROW} L ${corner.x} ${area.y + 6} L ${corner.x + ARROW * 0.6} ${area.y + 6 + ARROW}`}
+        />
+      </g>
+      {!hideText && (
+        <>
+          <text
+            data-slot="matrix-x-axis"
+            x={area.x + area.w / 2}
+            y={y + h - AXIS_BAND / 2 + 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontFamily={FONT_FAMILY}
+            fontSize={MATRIX_AXIS_SIZE}
+            fontWeight={600}
+            fill={AXIS_COLOR}
+            style={{ whiteSpace: 'pre' }}
+          >
+            {xAxis}
+          </text>
+          <text
+            data-slot="matrix-y-axis"
+            transform={`translate(${x + AXIS_BAND / 2 - 2} ${area.y + area.h / 2}) rotate(-90)`}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fontFamily={FONT_FAMILY}
+            fontSize={MATRIX_AXIS_SIZE}
+            fontWeight={600}
+            fill={AXIS_COLOR}
+            style={{ whiteSpace: 'pre' }}
+          >
+            {yAxis}
+          </text>
+        </>
+      )}
     </>
   )
 }

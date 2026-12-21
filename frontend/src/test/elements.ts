@@ -15,7 +15,11 @@ import type {
   DotPoolData,
   RoomData,
   RoomElement,
+  MatrixData,
+  MatrixElement,
   DotPoolElement,
+  WheelData,
+  WheelElement,
   MoodData,
   MoodElement,
   PollData,
@@ -39,6 +43,8 @@ import type {
   TodoElement,
   VideoData,
   VideoElement,
+  RankingData,
+  RankingElement,
 } from '@/whiteboard/model'
 
 /** Elements for tests: a square of 100 at the origin unless the test says otherwise. */
@@ -357,6 +363,28 @@ export function meter(id: string, data: Partial<MoodData> = {}): MoodElement {
   }
 }
 
+/** A wheel of fortune: 400 by 460 at the origin with the entries Ada, Bob and Cyd unless the test says otherwise. */
+export function wheel(id: string, data: Partial<WheelData> = {}): WheelElement {
+  return {
+    id,
+    type: 'wheel',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 460,
+      entries: [
+        { id: 'a', text: 'Ada' },
+        { id: 'b', text: 'Bob' },
+        { id: 'c', text: 'Cyd' },
+      ],
+      ...data,
+    },
+  }
+}
+
 /** An anonymous area (#322): a blank-named blue room of 800 by 600 at the origin, flagged anonymous, unless the test says otherwise. */
 export function anonymousArea(
   id: string,
@@ -380,6 +408,36 @@ export function anonymousArea(
   }
 }
 
+/**
+ * A ranking (#391): a blue one of 300 wide at the origin, sorted together,
+ * with the entries A, B, C and D (ids a to d), unless the test says otherwise.
+ */
+export function ranking(
+  id: string,
+  data: Partial<RankingData> = {},
+): RankingElement {
+  return {
+    id,
+    type: 'ranking',
+    z: 1,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 300,
+      color: 'blue',
+      title: 'Priorities',
+      entries: ['a', 'b', 'c', 'd'].map((entry) => ({
+        id: entry,
+        text: entry.toUpperCase(),
+      })),
+      top: 3,
+      ranks: [],
+      ...data,
+    },
+  }
+}
+
 /** A poll: an open, anonymous one of 320 by 200 at the origin asking "Go?" with the answers yes and no, without votes unless the test says otherwise. */
 export function poll(id: string, data: Partial<PollData> = {}): PollElement {
   return {
@@ -398,6 +456,39 @@ export function poll(id: string, data: Partial<PollData> = {}): PollElement {
         { id: 'no', text: 'No' },
       ],
       votes: [],
+      ...data,
+    },
+  }
+}
+
+/**
+ * A 2×2 matrix (#387): a blue one of 1044 by 844 at the origin, so that its
+ * quadrant area is 1000 by 800 and each quadrant 500 by 400, with the axes "X"
+ * and "Y" and the titles "A" to "D", unless the test says otherwise.
+ */
+export function matrix(
+  id: string,
+  data: Partial<MatrixData> = {},
+): MatrixElement {
+  return {
+    id,
+    type: 'matrix',
+    z: 0,
+    version: 1,
+    data: {
+      x: 0,
+      y: 0,
+      w: 1044,
+      h: 844,
+      color: 'blue',
+      xAxis: 'X',
+      yAxis: 'Y',
+      quadrants: [
+        { title: 'A' },
+        { title: 'B' },
+        { title: 'C' },
+        { title: 'D' },
+      ],
       ...data,
     },
   }

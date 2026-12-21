@@ -22,9 +22,14 @@ import {
   type NoteElement,
   type TimelineElement,
   type PenElement,
-  type RoomElement,
 } from './model'
-import { contentsOf, liesInAny, roomsAmong } from './roomContents'
+import {
+  containersAmong,
+  contentsOf,
+  isContainer,
+  liesInAny,
+  type Container,
+} from './roomContents'
 import type { BoardStore } from './store'
 import { isInTable, notesOf } from './tableLayout'
 import { isOnTimeline, notesOnTimeline } from './timelineLayout'
@@ -309,8 +314,8 @@ export function withoutCarried(
   scene: Scene,
 ): BoardElement[] {
   const ids = new Set(elements.map((element) => element.id))
-  // What lies in a room among them goes with the room.
-  const rooms = roomsAmong(elements)
+  // What lies in a room or a matrix among them goes with it.
+  const rooms = containersAmong(elements)
   return elements.filter((element) => {
     const note = noteOf(element, scene)
     return (
@@ -324,12 +329,12 @@ export function withoutCarried(
 }
 
 /**
- * What a room carries when it moves: what lies in it, without what that in
- * turn carries (the ink of its notes, the notes of its tables, the branches of
- * its maps), which goes along with it.
+ * What a room or a matrix carries when it moves: what lies in it, without what
+ * that in turn carries (the ink of its notes, the notes of its tables, the
+ * branches of its maps, what lies in a matrix in a room), which goes along with it.
  */
 export function carriedByRoom(
-  room: RoomElement,
+  room: Container,
   all: readonly BoardElement[],
   scene: Scene,
 ): BoardElement[] {
@@ -359,7 +364,7 @@ function middleOf(element: BoardElement): Point {
  */
 export function setCarrying(store: BoardStore, next: BoardElement) {
   const before = store.get(next.id)
-  if (before?.type === 'room' && next.type === 'room') {
+  if (isContainer(before) && isContainer(next)) {
     const dx = next.data.x - before.data.x
     const dy = next.data.y - before.data.y
     const carried = carriedByRoom(before, store.everything(), store.scene)

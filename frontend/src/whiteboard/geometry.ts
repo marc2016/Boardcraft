@@ -33,7 +33,9 @@ import {
 } from './textFormat'
 import { INBOX_MIN } from './inbox'
 import { ROOM_EDGE, ROOM_HEADER, ROOM_MIN } from './roomLayout'
+import { grabsMatrix, MATRIX_EDGE, MATRIX_MIN } from './matrixLayout'
 import { todoLayout } from './todo'
+import { rankingHeight } from './ranking'
 
 export interface Point {
   x: number
@@ -335,10 +337,12 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'pad':
     case 'dotpool':
     case 'mood':
+    case 'wheel':
     case 'poll':
     case 'table':
     case 'timeline':
     case 'room':
+    case 'matrix':
       return {
         x: element.data.x,
         y: element.data.y,
@@ -358,6 +362,13 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
         y: element.data.y,
         w: element.data.w,
         h: todoLayout(element.data).h,
+      }
+    case 'ranking':
+      return {
+        x: element.data.x,
+        y: element.data.y,
+        w: element.data.w,
+        h: rankingHeight(element.data),
       }
     case 'pen': {
       const { points } = element.data
@@ -1007,15 +1018,20 @@ export function hits(
     case 'pad':
     case 'dotpool':
     case 'mood':
+    case 'wheel':
     case 'poll':
     case 'table':
     case 'timeline':
     case 'todo':
+    case 'ranking':
       return contains(
         frameOf(element, scene),
         intoFrame(element, point, scene),
         tolerance / 2,
       )
+    case 'matrix':
+      // A matrix is grabbed by its axes, its edge and the titles of its quadrants: inside, the board stays free.
+      return grabsMatrix(element, point, tolerance / 2 + MATRIX_EDGE)
     case 'room': {
       // A room is grabbed by its name or its edge: inside, the board stays free to select and pan.
       const frame = frameOf(element, scene)
@@ -1099,11 +1115,14 @@ export function moved<T extends BoardElement>(
     case 'pad':
     case 'dotpool':
     case 'mood':
+    case 'wheel':
     case 'poll':
     case 'table':
     case 'timeline':
     case 'todo':
+    case 'ranking':
     case 'room':
+    case 'matrix':
       return {
         ...element,
         data: {
@@ -1228,6 +1247,7 @@ export function resized<T extends BoardElement>(
     case 'pad':
     case 'dotpool':
     case 'mood':
+    case 'wheel':
     case 'poll':
     case 'shape':
     case 'image':
@@ -1287,6 +1307,18 @@ export function resized<T extends BoardElement>(
           y: mapY(element.data.y),
         },
       }
+    case 'matrix':
+      // A matrix keeps room for its axes and a note in each quadrant.
+      return {
+        ...element,
+        data: {
+          ...element.data,
+          x: mapX(element.data.x),
+          y: mapY(element.data.y),
+          w: Math.max(neat(element.data.w * scaleX), MATRIX_MIN.w),
+          h: Math.max(neat(element.data.h * scaleY), MATRIX_MIN.h),
+        },
+      }
     case 'room':
       // A room keeps room for its name and a group's work; what lies in it stays where it is.
       return {
@@ -1334,6 +1366,7 @@ export function resized<T extends BoardElement>(
         },
       }
     case 'todo':
+    case 'ranking':
       return {
         ...element,
         data: {

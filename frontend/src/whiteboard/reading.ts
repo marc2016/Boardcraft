@@ -3,13 +3,16 @@
  * elements are read and what each of them is called.
  */
 
+import { matrixName, quadrantCounts } from './matrix'
 import { currentMessages } from '@/i18n'
 import { formatList } from '@/lib/format'
 
 import { boundsOf, type Scene } from './geometry'
 import { isInk } from './ink'
+import { winnerOf } from './wheel'
 import { hostOf } from './linkAddress'
 import { moodAverage } from './mood'
+import { shownRows, viewOf } from './ranking'
 import { pollResult } from './poll'
 import { countBelow, isFolded, type Forest } from './mindmap'
 import {
@@ -75,8 +78,9 @@ export function describeElement(
   scene: Scene,
   inked: ReadonlySet<string> = new Set(),
   forest?: Forest,
+  all: readonly BoardElement[] = [],
 ): string {
-  const described = describeUnlocked(element, scene, inked, forest)
+  const described = describeUnlocked(element, scene, inked, forest, all)
   return isLocked(element)
     ? currentMessages().board.reading.locked(described)
     : described
@@ -86,10 +90,15 @@ function describeUnlocked(
   element: BoardElement,
   scene: Scene,
   inked: ReadonlySet<string>,
-  forest?: Forest,
+  forest: Forest | undefined,
+  all: readonly BoardElement[],
 ): string {
   if (element.type === 'line') {
     return describeLine(element, scene)
+  }
+  if (element.type === 'matrix') {
+    // A matrix says how many notes lie in each quadrant.
+    return matrixName(element, quadrantCounts(element, all, scene))
   }
   if (element.type === 'topic' && forest !== undefined) {
     return describeTopic(element.id, forest)
@@ -184,6 +193,11 @@ function name(element: BoardElement, longest: number): string {
         element.data.label,
         longest,
       )
+    case 'wheel':
+      return words.wheel(
+        element.data.entries.length,
+        winnerOf(element.data)?.text,
+      )
     case 'pad':
       return words.pad(COLOR_NAMES[element.data.color])
     case 'dotpool':
@@ -213,10 +227,21 @@ function name(element: BoardElement, longest: number): string {
       return tableName(element)
     case 'timeline':
       return timelineName(element)
+    case 'matrix':
+      return matrixName(element, [0, 0, 0, 0])
     case 'room':
       return (
         element.data.anonymous === true ? words.anonymousArea : words.room
       )(COLOR_NAMES[element.data.color], roomName(element))
+    case 'ranking': {
+      const rows = shownRows(element.data, viewOf(element.data, 'result'), null)
+      return words.ranking(
+        COLOR_NAMES[element.data.color],
+        element.data.title.trim().slice(0, longest),
+        element.data.entries.length,
+        (rows[0]?.entry.text ?? '').trim().slice(0, longest),
+      )
+    }
     case 'todo': {
       const progress = progressText(progressOf(element.data))
       return withText(

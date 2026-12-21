@@ -14,7 +14,14 @@ import type { Playback } from '@/whiteboard/playback'
 import type { SocketLike } from '@/whiteboard/sync'
 import { applyTodoOp, type TodoOp } from '@/whiteboard/todo'
 import { moodKey, withMoodOp, type MoodOp } from '@/whiteboard/mood'
-import type { MoodData, PollData } from '@/whiteboard/model'
+import type {
+  MoodData,
+  PollData,
+  RankingData,
+  WheelData,
+} from '@/whiteboard/model'
+import { sorts, withRankingOp, type RankingOp } from '@/whiteboard/ranking'
+import { withWheelOp, type WheelOp } from '@/whiteboard/wheelSpin'
 import { withPollOp, type PollOp } from '@/whiteboard/poll'
 
 import { ADA } from './server'
@@ -93,8 +100,11 @@ export class FakeBoardServer {
   /** Per parking lot, who is parked in it, the first first. */
   readonly parkings = new Map<string, Reactor[]>()
   readonly sockets: FakeSocket[] = []
+  /** Numbers from 0 to below 1 for the picks of wheels; a test may set them. */
+  wheelRandom: () => number = Math.random
   /** Every `mood` message that came in, the first first. */
   readonly moodMessages: Record<string, unknown>[] = []
+  readonly rankingMessages: Record<string, unknown>[] = []
   /** Every `poll` message that came in, the first first. */
   readonly pollMessages: Record<string, unknown>[] = []
   name = 'Sprint planning'
@@ -668,20 +678,39 @@ export class FakeBoardServer {
               }
             }
             // A list that is there keeps its entries, as on the real server.
-            const kept =
-              rest.type === 'todo' &&
-              stored !== undefined &&
-              !stored.deleted &&
-              stored.type === 'todo' &&
-              !restore
-                ? {
-                    ...rest,
-                    data: {
-                      ...rest.data,
-                      entries: (stored.data as TodoData).entries,
-                    },
-                  }
+            const ranking =
+              rest.type === 'ranking' && !restore
+                ? stored !== undefined &&
+                  !stored.deleted &&
+                  stored.type === 'ranking'
+                  ? {
+                      ...rest,
+                      data: {
+                        ...rest.data,
+                        entries: (stored.data as RankingData).entries,
+                        ranks: (stored.data as RankingData).ranks,
+                      },
+                    }
+                  : stored === undefined
+                    ? { ...rest, data: { ...rest.data, ranks: [] } }
+                    : rest
                 : rest
+            const kept =
+              ranking !== rest
+                ? ranking
+                : rest.type === 'todo' &&
+                    stored !== undefined &&
+                    !stored.deleted &&
+                    stored.type === 'todo' &&
+                    !restore
+                  ? {
+                      ...rest,
+                      data: {
+                        ...rest.data,
+                        entries: (stored.data as TodoData).entries,
+                      },
+                    }
+                  : rest
             const next = {
               ...kept,
               version: (stored?.version ?? 0) + 1,
@@ -936,6 +965,46 @@ export class FakeBoardServer {
         })
         break
       }
+      case 'wheel': {
+        // As the real server: it picks, and a put never sets the pick.
+        if (from.role === 'viewer') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
+          return
+        }
+        const stored = this.elements.get(message.element as string)
+        const data =
+          stored === undefined || stored.deleted || stored.type !== 'wheel'
+            ? null
+            : withWheelOp(
+                stored.data as WheelData,
+                message.op as WheelOp,
+                this.now(),
+                this.wheelRandom,
+              )
+        if (stored === undefined || data === null) {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: stored === undefined ? [] : [stored],
+          })
+          return
+        }
+        const next = { ...stored, data, version: stored.version + 1 }
+        this.elements.set(stored.id, next)
+        this.broadcast({ type: 'elements', by, elements: [next] }, from)
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: [next],
+        })
+        break
+      }
       case 'mood': {
         if (from.role === 'viewer') {
           this.send(from, {
@@ -980,6 +1049,70 @@ export class FakeBoardServer {
         const next = {
           ...stored,
           data: { ...data, votes },
+          version: stored.version + 1,
+        }
+        this.elements.set(stored.id, next)
+        this.broadcast({ type: 'elements', by, elements: [next] }, from)
+        this.send(from, {
+          type: 'elements',
+          by,
+          seq: message.seq,
+          elements: [next],
+        })
+        break
+      }
+      case 'ranking': {
+        if (from.role === 'viewer') {
+          this.send(from, {
+            type: 'refused',
+            seq: message.seq,
+            code: 'forbidden',
+          })
+          return
+        }
+        this.rankingMessages.push(message)
+        const stored = this.elements.get(message.element as string)
+        if (
+          stored === undefined ||
+          stored.deleted ||
+          stored.type !== 'ranking'
+        ) {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [],
+          })
+          return
+        }
+        const data = stored.data as RankingData
+        const op = message.op as RankingOp
+        if (data.frozen === true) {
+          this.send(from, { type: 'refused', seq: message.seq, code: 'frozen' })
+          return
+        }
+        if (data.locked === true && !sorts(op)) {
+          this.send(from, { type: 'refused', seq: message.seq, code: 'locked' })
+          return
+        }
+        const after = withRankingOp(
+          data,
+          op,
+          moodKey(voterOf(from.person!.accountId), stored.id),
+          from.person!.name,
+        )
+        if (after === data) {
+          this.send(from, {
+            type: 'elements',
+            by,
+            seq: message.seq,
+            elements: [stored],
+          })
+          return
+        }
+        const next = {
+          ...stored,
+          data: after,
           version: stored.version + 1,
         }
         this.elements.set(stored.id, next)

@@ -516,6 +516,43 @@ export interface MoodData extends Lockable {
   votes: MoodVote[]
 }
 
+/** One entry of a ranking: its text, and the colour of the note it came from, if it came from one. */
+export interface RankEntry {
+  id: string
+  text: string
+  color?: NoteColor
+}
+
+/** One person's own order of the entries of a ranking: whose (a key only the person can tell), the entry ids, and their name on a named ranking. */
+export interface OwnRank {
+  /** 32 hex digits, derived by the server from the person and the ranking, as for mood meters. */
+  key: string
+  order: string[]
+  name?: string
+}
+
+/**
+ * A ranking (#391): a numbered list of entries that people sort together, or
+ * with `own` each person on their own, shown combined by average place. Its
+ * height follows from its title and entries at its width, as that of a to-do
+ * list. The entries and own orders change one at a time, through the
+ * `ranking` message, never with the ranking as a whole. See `ranking.ts`.
+ */
+export interface RankingData extends Lockable {
+  x: number
+  y: number
+  w: number
+  color: NoteColor
+  title: string
+  entries: RankEntry[]
+  /** How many places are highlighted, 0 to 10. */
+  top: number
+  frozen?: boolean
+  own?: boolean
+  named?: boolean
+  ranks: OwnRank[]
+}
+
 /** One answer of a poll. */
 export interface PollOption {
   /** Up to 36 letters, digits, `-` or `_`, unique in the poll. */
@@ -555,6 +592,40 @@ export interface PollData extends Lockable {
   votes: PollVote[]
 }
 
+/** One entry of a wheel of fortune: a name or a topic. */
+export interface WheelEntry {
+  id: string
+  text: string
+}
+
+/** The last spin of a wheel, as the server made it; see `wheel.ts`. */
+export interface WheelSpin {
+  /** The id of the picked entry. */
+  winner: string
+  /** The server's time of the spin, in milliseconds since 1970. */
+  at: number
+  /** Whole turns before the wheel stops, 4 to 6. */
+  turns: number
+  /** Where in the winner's slice the pointer stops, from 0.15 to 0.85. */
+  offset: number
+}
+
+/**
+ * A wheel of fortune (#388): entries as equal slices, spun by the server,
+ * which picks one. With `once`, picked entries are taken out (`out`). `spin`
+ * and `out` are set only by the server, through the `wheel` message.
+ */
+export interface WheelData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  entries: WheelEntry[]
+  once?: boolean
+  out?: string[]
+  spin?: WheelSpin
+}
+
 /**
  * A room: a named frame that marks an area of the board, which a group works in
  * during a breakout (#270). It lies below every other element; what lies in it,
@@ -574,6 +645,35 @@ export interface RoomData extends Lockable {
    * see the pointer or the selection of whoever works in it. See `anonymousAreas.ts`.
    */
   anonymous?: boolean
+}
+
+/** A quadrant of a 2×2 matrix: its title and, from a template, its own colour. */
+export interface MatrixQuadrant {
+  /** One line of up to 80 characters; may be blank. */
+  title: string
+  /** Wins over the matrix's colour; missing when the quadrant takes the matrix's. */
+  color?: ShapeColor
+}
+
+/**
+ * A 2×2 matrix (#387): two named axes and four quadrants. It lies below every
+ * element apart from rooms; what lies in it, by its middle, moves with it and
+ * keeps its free place. The quadrants are, in order, top left, top right,
+ * bottom left and bottom right. See `matrix.ts`.
+ */
+export interface MatrixData extends Lockable {
+  x: number
+  y: number
+  w: number
+  h: number
+  color: ShapeColor
+  /** The name of the axis along the bottom, growing to the right. */
+  xAxis: string
+  /** The name of the axis up the left side, growing upwards. */
+  yAxis: string
+  quadrants: MatrixQuadrant[]
+  /** The counts of notes in the quadrants are hidden. */
+  hideCounts?: true
 }
 
 /** A column or a row of a table. Its id stays with it when it is renamed or others are removed. */
@@ -817,10 +917,13 @@ export type PadElement = Common & { type: 'pad'; data: PadData }
 export type DotPoolElement = Common & { type: 'dotpool'; data: DotPoolData }
 export type DotElement = Common & { type: 'dot'; data: DotData }
 export type MoodElement = Common & { type: 'mood'; data: MoodData }
+export type RankingElement = Common & { type: 'ranking'; data: RankingData }
 export type PollElement = Common & { type: 'poll'; data: PollData }
+export type WheelElement = Common & { type: 'wheel'; data: WheelData }
 export type TableElement = Common & { type: 'table'; data: TableData }
 export type TimelineElement = Common & { type: 'timeline'; data: TimelineData }
 export type RoomElement = Common & { type: 'room'; data: RoomData }
+export type MatrixElement = Common & { type: 'matrix'; data: MatrixData }
 export type BoardElement =
   | NoteElement
   | ShapeElement
@@ -841,10 +944,13 @@ export type BoardElement =
   | DotPoolElement
   | DotElement
   | MoodElement
+  | RankingElement
   | PollElement
+  | WheelElement
   | TableElement
   | TimelineElement
   | RoomElement
+  | MatrixElement
 export type ElementType = BoardElement['type']
 
 /** Whether the element is locked against changes. */
@@ -976,6 +1082,14 @@ export const MAX_TODO_ENTRIES = 200
 export const MAX_TODO_TEXT = 1_000
 /** The longest title of a to-do list, as the server allows. */
 export const MAX_TODO_TITLE = 200
+/** The most entries of a ranking, as the server allows them. */
+export const MAX_RANKING_ENTRIES = 50
+/** The longest text of an entry of a ranking. */
+export const MAX_RANKING_TEXT = 200
+/** The longest title of a ranking. */
+export const MAX_RANKING_TITLE = 80
+/** The most places a ranking highlights. */
+export const MAX_RANKING_TOP = 10
 /** The side of a new icon. */
 export const ICON_SIZE = 48
 /** The side of a new emoji: a little larger than an icon, as emoji carry detail. */
@@ -1012,16 +1126,20 @@ export function newId(): string {
   return crypto.randomUUID()
 }
 
+/** The layer an element lies in: rooms lowest, then matrices, then the rest. */
+function layerOf(element: BoardElement): number {
+  return element.type === 'room' ? 0 : element.type === 'matrix' ? 1 : 2
+}
+
 /**
  * The elements from the lowest to the highest. Rooms lie below everything
- * else, whatever their order. Equal orders fall back on the id, the same for everybody.
+ * else, whatever their order, and matrices below everything but rooms. Equal
+ * orders fall back on the id, the same for everybody.
  */
 export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
   return [...elements].sort((a, b) =>
-    (a.type === 'room') !== (b.type === 'room')
-      ? a.type === 'room'
-        ? -1
-        : 1
+    layerOf(a) !== layerOf(b)
+      ? layerOf(a) - layerOf(b)
       : a.z !== b.z
         ? a.z - b.z
         : a.id < b.id
@@ -1034,7 +1152,10 @@ export function inOrder(elements: Iterable<BoardElement>): BoardElement[] {
 
 /** The colour names an element of this type can take: none for an image or an emoji. */
 export function colorsFor(type: ElementType): readonly string[] {
-  return type === 'note' || type === 'todo' || type === 'pad'
+  return type === 'note' ||
+    type === 'todo' ||
+    type === 'pad' ||
+    type === 'ranking'
     ? Object.keys(NOTE_COLORS)
     : type === 'shape' ||
         type === 'icon' ||
@@ -1045,6 +1166,7 @@ export function colorsFor(type: ElementType): readonly string[] {
         type === 'table' ||
         type === 'timeline' ||
         type === 'room' ||
+        type === 'matrix' ||
         type === 'dot'
       ? Object.keys(SHAPE_COLORS)
       : type === 'image' ||
@@ -1053,7 +1175,8 @@ export function colorsFor(type: ElementType): readonly string[] {
           type === 'link' ||
           type === 'dotpool' ||
           type === 'mood' ||
-          type === 'poll'
+          type === 'poll' ||
+          type === 'wheel'
         ? []
         : Object.keys(INK_COLORS)
 }
@@ -1132,6 +1255,17 @@ export function videoFileUrl(video: string): string {
 export function withColor(element: BoardElement, color: string): BoardElement {
   if (!colorsFor(element.type).includes(color)) {
     return element
+  }
+  if (element.type === 'matrix') {
+    // One colour for the whole matrix: the quadrants' own colours from a template go.
+    return {
+      ...element,
+      data: {
+        ...element.data,
+        color: color as ShapeColor,
+        quadrants: element.data.quadrants.map(({ title }) => ({ title })),
+      },
+    }
   }
   return { ...element, data: { ...element.data, color } } as BoardElement
 }

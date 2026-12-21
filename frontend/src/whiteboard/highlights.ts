@@ -127,11 +127,14 @@ const NAMES = {
   pad: 'pad',
   dotpool: 'dotpool',
   dot: 'dotpool',
+  wheel: 'wheel',
   mood: 'mood',
+  ranking: 'ranking',
   poll: 'poll',
   table: 'table',
   timeline: 'timeline',
   room: 'room',
+  matrix: 'matrix',
 } as const satisfies Record<ElementType, string>
 
 export type ShownKind = (typeof NAMES)[ElementType]

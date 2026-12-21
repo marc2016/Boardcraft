@@ -1256,9 +1256,12 @@ export const messages: Messages = {
       pad: 'Bloczek karteczek',
       dotpool: 'Pula kropek',
       mood: 'Barometr nastroju',
+      ranking: 'Ranking',
+      wheel: 'Koło fortuny',
       poll: 'Ankieta',
       table: 'Tabela',
       timeline: 'Oś czasu',
+      matrix: 'Macierz 2×2',
       mindmap: 'Mapa myśli',
       room: 'Pokój',
       anonymous: 'Obszar anonimowy',
@@ -1318,6 +1321,49 @@ export const messages: Messages = {
       laneNumber: (n) => `Tor ${n}`,
       remove: (name) => `Usuń: ${name}`,
     },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Wysiłek / wartość',
+          x: 'Wysiłek',
+          y: 'Wartość',
+          quadrants: [
+            'Szybkie wygrane',
+            'Duże zakłady',
+            'Wypełniacze',
+            'Pożeracze czasu',
+          ],
+        },
+        urgent: {
+          name: 'Pilne / ważne',
+          x: 'Pilność',
+          y: 'Ważność',
+          quadrants: ['Zaplanuj', 'Zrób teraz', 'Porzuć', 'Deleguj'],
+        },
+        risk: {
+          name: 'Prawdopodobieństwo / wpływ',
+          x: 'Prawdopodobieństwo',
+          y: 'Wpływ',
+          quadrants: ['Obserwuj', 'Działaj teraz', 'Zaakceptuj', 'Ogranicz'],
+        },
+        blank: {
+          name: 'Pusta',
+          x: 'Oś 1',
+          y: 'Oś 2',
+        },
+      },
+      where: [
+        'u góry po lewej',
+        'u góry po prawej',
+        'na dole po lewej',
+        'na dole po prawej',
+      ],
+      untitled: 'bez tytułu',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('pl', count, { one: '1 karteczka', few: '# karteczki', many: '# karteczek', other: '# karteczki' })}`,
+      name: (x, y, quadrants) =>
+        `Macierz 2×2, ${x} w prawo, ${y} w górę; ${quadrants}`,
+    },
     comments: {
       refusals: {
         too_many_comments: 'Ten element ma już tyle komentarzy, ile może mieć.',
@@ -1326,6 +1372,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `Koło wylosowało: ${text}.`,
       pasted: (count) =>
         plural('pl', count, {
           one: 'Wklejono 1 element.',
@@ -1471,10 +1518,14 @@ export const messages: Messages = {
       pad: (color) => `Bloczek karteczek (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barometr nastroju, ${named ? 'z imionami' : 'anonimowy'}, ${plural('pl', count, { one: '1 odpowiedź', few: '# odpowiedzi', many: '# odpowiedzi', other: '# odpowiedzi' })}${average === null ? '' : `, średnia ${average} ze 100`}`,
+      ranking: (color, title, count, first) =>
+        `Ranking (${color.toLowerCase()})${title === '' ? '' : ` „${title}”`}, ${plural('pl', count, { one: '1 pozycja', few: '# pozycje', many: '# pozycji', other: '# pozycji' })}${first === '' ? '' : `, na czele: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Ankieta „${question}”, ${named ? 'z imionami' : 'anonimowa'}, ${plural('pl', count, { one: '1 głos', few: '# głosy', many: '# głosów', other: '# głosu' })}${leading === null ? '' : `, prowadzi: ${leading}`}${closed ? ', zamknięta' : ''}`,
       dotPool: (colors, named) =>
         `Pula kropek (${colors.toLowerCase()}), ${named ? 'z imionami' : 'anonimowa'}`,
+      wheel: (count, pick) =>
+        `Koło fortuny, ${plural('pl', count, { one: '1 wpis', few: '# wpisy', many: '# wpisów', other: '# wpisu' })}${pick === undefined ? '' : `, ostatnio wylosowano: ${pick}`}`,
       dot: (color, name) =>
         `Kropka (${color.toLowerCase()})${name === undefined ? '' : `: ${name}`}`,
       room: (color, name) => `Pokój (${color.toLowerCase()}) „${name}”`,
@@ -1510,6 +1561,52 @@ export const messages: Messages = {
       left: (time, paused) =>
         `pozostało: ${time}${paused ? ', wstrzymany' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', wstrzymany' : ''}`,
+    },
+    ranking: {
+      mine: 'Moja',
+      result: 'Wynik',
+      ownHint: 'Przeciągaj, aby ułożyć własną kolejność',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nikt jeszcze nie sortował'
+          : plural('pl', count, {
+              one: 'Sortowała 1 osoba',
+              few: 'Sortowały # osoby',
+              many: 'Sortowało # osób',
+              other: 'Sortowało # osób',
+            }),
+      sortedBy: (names) => `Sortowali: ${names}`,
+      label: (title) => (title === '' ? 'Ranking' : `Ranking ${title}`),
+      editing: (ranking) => `Edycja: ${ranking}`,
+      titleField: 'Tytuł rankingu',
+      entry: (place) => `Miejsce ${place}`,
+      emptyEntry: 'Pusta pozycja',
+      moveHint: 'Przeciągnij, aby przesunąć, albo Alt + strzałki',
+      move: (entry) => `Przesuń ${entry === '' ? 'pozycję' : entry}`,
+      frozen: 'Zamrożony',
+      settings: 'Ustawienia rankingu',
+      own: 'Każdy sortuje sam',
+      ownOn: 'Każda osoba układa własną kolejność; ranking pokazuje wynik.',
+      ownOff: 'Wszyscy sortują jedną wspólną listę.',
+      names: 'Pokaż imiona',
+      namesOn: 'Wynik podaje, kto sortował.',
+      namesOff: 'Nikt nie widzi, kto jak sortował.',
+      top: 'Wyróżnione miejsca',
+      fewer: 'Wyróżnij mniej miejsc',
+      more: 'Wyróżnij więcej miejsc',
+      freeze: 'Zamroź kolejność',
+      thaw: 'Odmroź kolejność',
+      showMine: 'Pokaż moją kolejność',
+      showResult: 'Pokaż wynik',
+      unrank: 'Wycofaj moją kolejność',
+      clear: 'Wycofaj wszystkie kolejności',
+      addEntry: 'Dodaj pozycję',
+      full: (max) => `Ranking mieści najwyżej ${max} pozycji.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Pozycja' : entry}: przesunięto na miejsce ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Karteczka' : entry}: dodano do rankingu`,
+      average: (average) => `średnie miejsce ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>
@@ -1614,6 +1711,32 @@ export const messages: Messages = {
       moodNamesOn: 'Każdy suwak pokazuje, czyj jest.',
       moodNamesOff: 'Nikt nie widzi, czyj jest który suwak.',
       moodHint: 'Naciśnij skalę, aby ustawić swój suwak',
+      wheelSettings: 'Ustawienia koła',
+      wheelEntries: 'Wpisy',
+      wheelEntriesHint: 'Jeden w wierszu, do 100.',
+      wheelPeople: 'Dodaj osoby z tablicy',
+      wheelNotes: (count) =>
+        plural('pl', count, {
+          one: 'Dodaj zaznaczoną karteczkę',
+          few: 'Dodaj # zaznaczone karteczki',
+          many: 'Dodaj # zaznaczonych karteczek',
+          other: 'Dodaj # zaznaczonej karteczki',
+        }),
+      wheelOnce: 'Każdy tylko raz',
+      wheelOnceOn: 'Wylosowany wpis odpada, dopóki nie zaczniesz od nowa.',
+      wheelOnceOff: 'Każdy wpis może wypaść ponownie.',
+      wheelSpin: 'Zakręć',
+      wheelReset: 'Zacznij od nowa',
+      wheelLeft: (left, all) => `Zostało ${left} z ${all}`,
+      wheelTap: 'Naciśnij środek, aby zakręcić',
+      wheelEmpty: 'Dodaj wpisy, aby zakręcić',
+      wheelAllPicked: 'Wszystko wylosowane',
+      matrixSettings: 'Ustawienia macierzy',
+      matrixTemplate: 'Szablon',
+      matrixTemplateHint:
+        'Ustawia osie, tytuły i kolory. Karteczki zostają na swoim miejscu.',
+      matrixCounts: 'Pokaż liczbę',
+      matrixCountsHint: 'Każda ćwiartka pokazuje, ile karteczek w niej leży.',
       textSize: 'Rozmiar tekstu',
       showDone: 'Pokaż zrobione',
       hideDone: 'Ukryj zrobione',
@@ -1688,6 +1811,8 @@ export const messages: Messages = {
       label: 'Tytuł',
       columnName: 'Nazwa kolumny',
       rowName: 'Nazwa wiersza',
+      quadrantTitle: 'Tytuł ćwiartki',
+      axisName: 'Nazwa osi',
       list: (title) => (title === '' ? 'Lista zadań' : `Lista zadań ${title}`),
       editing: (list) => `Edycja: ${list}`,
       emptyEntry: 'Pusta pozycja',

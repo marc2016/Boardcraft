@@ -38,9 +38,15 @@ import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
 import { TimelineSettings } from './TimelineSettings'
+import { selectedWheel } from './wheel'
+import { WheelSettings } from './WheelSettings'
 import { MoodSettings } from './MoodSettings'
+import { selectedRanking } from './rankingActions'
+import { RankingSettings } from './RankingSettings'
 import { selectedPoll } from './poll'
 import { PollSettings } from './PollSettings'
+import { selectedMatrix } from './matrix'
+import { MatrixSettings } from './MatrixSettings'
 import { canSpread, canStack, spreadSelection, stackSelection } from './stacks'
 import {
   canGroup,
@@ -249,6 +255,7 @@ export function SelectionBar() {
       element.type === 'timer' ||
       element.type === 'table' ||
       element.type === 'timeline' ||
+      element.type === 'matrix' ||
       element.type === 'dot',
   )
   const timer =
@@ -256,6 +263,7 @@ export function SelectionBar() {
       ? open[0]
       : null
   const videos = open.filter((element) => element.type === 'video')
+  const wheel = store.canEdit ? selectedWheel(store) : undefined
   const allTogether =
     videos.length > 0 && videos.every((element) => element.data.together)
   const lot = selectedLot(store)
@@ -269,7 +277,9 @@ export function SelectionBar() {
     !isLocked(selected[0])
       ? selected[0]
       : undefined
+  const ranking = store.canEdit ? selectedRanking(store) : undefined
   const poll = store.canEdit ? selectedPoll(store) : undefined
+  const matrix = store.canEdit ? selectedMatrix(store) : undefined
 
   return (
     <Island
@@ -437,7 +447,12 @@ export function SelectionBar() {
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
       {timeline !== undefined && <TimelineSettings timeline={timeline} />}
+      {ranking !== undefined && <RankingSettings ranking={ranking} />}
       {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
+      {wheel !== undefined && (
+        <WheelSettings wheel={wheel.wheel} notes={wheel.notes} />
+      )}
+      {matrix !== undefined && <MatrixSettings matrix={matrix} />}
       {coarse && <TouchActions store={store} />}
       <IslandDivider />
       {canStack(store) && (

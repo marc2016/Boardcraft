@@ -194,8 +194,8 @@ class TidyTools {
     // ---- Blocks ----------------------------------------------------------------------
 
     /**
-     * The blocks of a board: elements joined by group, mind map, table, room
-     * and dots. Lines are left out: their ends follow the elements they are
+     * The blocks of a board: elements joined by group, mind map, table, room,
+     * 2×2 matrix and dots. Lines are left out: their ends follow the elements they are
      * docked to.
      */
     static List<Block> blocks(List<Element> all) {
@@ -222,8 +222,10 @@ class TidyTools {
                 union(parent, table, element.id());
             }
         }
-        // What lies in a room moves with it; a dot moves with the smallest element under it.
-        List<Element> rooms = movable.stream().filter((element) -> element.type().equals("room")).toList();
+        // What lies in a room or a 2×2 matrix moves with it; a dot moves with the smallest element under it.
+        List<Element> rooms = movable.stream()
+            .filter((element) -> element.type().equals("room") || element.type().equals("matrix"))
+            .toList();
         for (Element element : movable) {
             if (element.type().equals("room")) {
                 continue;
@@ -239,7 +241,11 @@ class TidyTools {
                     .ifPresent((under) -> union(parent, under.id(), element.id()));
                 continue;
             }
-            rooms.stream().filter((room) -> contains(BoardTools.bounds(room), cx, cy))
+            // A matrix lies in a room, not in another matrix.
+            boolean matrix = element.type().equals("matrix");
+            rooms.stream()
+                .filter((room) -> !(matrix && room.type().equals("matrix"))
+                        && contains(BoardTools.bounds(room), cx, cy))
                 .min(Comparator.comparingDouble((room) -> area(BoardTools.bounds(room))))
                 .ifPresent((room) -> union(parent, room.id(), element.id()));
         }

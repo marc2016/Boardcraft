@@ -53,6 +53,16 @@ class ElementSpecs {
 
     static final double MOOD_HEIGHT = 0.85;
 
+    /** A wheel of fortune is this much wider and higher than a new note, as in the app. */
+    static final double WHEEL_WIDTH = 2.5;
+
+    static final double WHEEL_HEIGHT = 2.85;
+
+    /** The most entries of a wheel, and the longest text of one, as the board takes them. */
+    static final int WHEEL_ENTRIES = 100;
+
+    static final int WHEEL_TEXT = 80;
+
     /** Images one call may fetch. */
     static final int MOST_IMAGES = 5;
 
@@ -125,6 +135,22 @@ class ElementSpecs {
                 }
                 data.putArray("votes");
                 return sized(data, spec, Math.round(noteSize * MOOD_WIDTH), Math.round(noteSize * MOOD_HEIGHT));
+            }
+            case "wheel" -> {
+                // A wheel of fortune: its entries as texts, each once; the server spins it.
+                ArrayNode entries = data.putArray("entries");
+                java.util.Set<String> seen = new java.util.HashSet<>();
+                for (JsonNode entry : spec.path("entries")) {
+                    String text = BoardTools.text(entry.isObject() ? entry.get("text") : entry, 1_000, "")
+                        .replaceAll("\\s+", " ")
+                        .strip();
+                    text = text.substring(0, Math.min(text.length(), WHEEL_TEXT));
+                    if (!text.isEmpty() && seen.add(text.toLowerCase(java.util.Locale.ROOT))
+                            && entries.size() < WHEEL_ENTRIES) {
+                        entries.addObject().put("id", UUID.randomUUID().toString()).put("text", text);
+                    }
+                }
+                return sized(data, spec, Math.round(noteSize * WHEEL_WIDTH), Math.round(noteSize * WHEEL_HEIGHT));
             }
             case "room" -> {
                 // A room of a breakout, as the app makes it.

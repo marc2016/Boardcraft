@@ -13,6 +13,7 @@ import {
   type DotElement,
   type IconElement,
   type ShapeColor,
+  type MatrixElement,
   type TableElement,
   type TimelineElement,
   type TimerElement,
@@ -90,11 +91,13 @@ export function IconPalette() {
         | TimerElement
         | TableElement
         | TimelineElement
+        | MatrixElement
         | DotElement =>
         element.type === 'icon' ||
         element.type === 'timer' ||
         element.type === 'table' ||
         element.type === 'timeline' ||
+        element.type === 'matrix' ||
         element.type === 'dot',
     )
   const first = icons[0]?.data.color

@@ -89,7 +89,7 @@ public class BoardRooms {
     /** What a guest may send; everything else is refused. Editing is checked as for members. */
     private static final Set<String> GUEST_MESSAGES = Set.of("put", "delete", "move", "cursor", "view", "follow",
             "selection", "timer", "video", "todo", "highlight", "ping", "chat", "unchat", "chat_more",
-            "chat_unread", "react", "mood", "poll");
+            "chat_unread", "react", "mood", "poll", "ranking", "wheel");
 
     /** Closing a connection because the session it was opened with has ended. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4401, "not signed in");
@@ -520,6 +520,8 @@ public class BoardRooms {
                 case "video" -> video(room, connection, seq, message);
                 case "todo" -> todo(room, connection, seq, message);
                 case "mood" -> mood(room, connection, seq, message);
+                case "ranking" -> ranking(room, connection, seq, message);
+                case "wheel" -> wheel(room, connection, seq, message);
                 case "poll" -> poll(room, connection, seq, message);
                 case "inbox" -> inbox(room, connection, seq, message);
                 case "breakout" -> breakout(room, connection, seq, message);
@@ -596,7 +598,9 @@ public class BoardRooms {
             throw new Refused("videos_off");
         }
         incoming = keepTodoEntries(room, incoming);
+        incoming = keepWheelSpins(room, incoming);
         incoming = keepMoodVotes(room, incoming);
+        incoming = keepRankings(room, incoming);
         incoming = keepPollVotes(room, incoming);
         requireUnlocked(room, incoming);
         List<UUID> unsettled = unsettledTimers(room, incoming);
@@ -846,6 +850,68 @@ public class BoardRooms {
         }
     }
 
+    /**
+     * A wheel of fortune on the board that is stored again as a whole keeps its
+     * last spin and the entries taken out: only the server spins. A new wheel,
+     * such as a copy, starts without them; one brought back keeps those sent.
+     */
+    private List<Incoming> keepWheelSpins(Room room, List<Incoming> incoming) {
+        List<Incoming> kept = new ArrayList<>(incoming.size());
+        for (Incoming element : incoming) {
+            if (element.type().equals("wheel") && !element.restore()) {
+                ObjectNode data = element.data().deepCopy();
+                data.remove("spin");
+                data.remove("out");
+                Element stored = room.live.contains(element.id()) ? this.elements.find(room.boardId, element.id())
+                        : null;
+                if (stored != null && stored.type().equals("wheel")) {
+                    for (String field : List.of("spin", "out")) {
+                        if (stored.data().has(field)) {
+                            data.set(field, stored.data().get(field).deepCopy());
+                        }
+                    }
+                }
+                element = new Incoming(element.id(), element.type(), element.z(), data, false, element.copyOf());
+            }
+            kept.add(element);
+        }
+        return kept;
+    }
+
+    /**
+     * Spins a wheel of fortune, or brings its entries back (#388). Editors may,
+     * guests who may edit too, also on a locked wheel. The server picks; a spin
+     * while the last one turns, or without entries left, changes nothing.
+     */
+    private void wheel(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID elementId;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_wheel");
+        }
+        synchronized (room) {
+            Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId) : null;
+            if (stored == null || !stored.type().equals("wheel")) {
+                if (stored != null) {
+                    throw new Refused("invalid_wheel");
+                }
+                changed(room, connection, seq, List.of());
+                return;
+            }
+            ObjectNode data = WheelSpins.apply(stored.data(), message.get("op"), this.clock.millis(), this.random);
+            if (data == null) {
+                send(connection, elementsMessage(connection.id, seq, List.of(stored)));
+                return;
+            }
+            List<Element> changed = this.elements.put(room.boardId, connection.accountId, connection.guestName(),
+                    List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+            changed(room, connection, seq, changed);
+        }
+    }
+
     /** The secret the keys of sliders are derived from, read once. */
     private volatile byte[] moodSecret;
 
@@ -894,6 +960,81 @@ public class BoardRooms {
                 return;
             }
             boolean anonymous = ElementCheck.anonymousMood(stored.type(), stored.data());
+            List<Element> changed = this.elements.put(room.boardId, anonymous ? null : connection.accountId,
+                    anonymous ? null : connection.guestName(),
+                    List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));
+            changed(room, connection, seq, changed);
+        }
+    }
+
+    /**
+     * A ranking on the board that is stored again as a whole keeps the entries
+     * and own orders it has: they change only through {@code ranking}, so that a
+     * move or a new colour never takes back somebody's sorting. A new ranking,
+     * such as a copy, keeps the entries sent but starts without own orders; one
+     * brought back keeps what was sent.
+     */
+    private List<Incoming> keepRankings(Room room, List<Incoming> incoming) {
+        List<Incoming> kept = new ArrayList<>(incoming.size());
+        for (Incoming element : incoming) {
+            if (element.type().equals("ranking") && !element.restore()) {
+                ObjectNode data = element.data().deepCopy();
+                Element stored = room.live.contains(element.id()) ? this.elements.find(room.boardId, element.id())
+                        : null;
+                if (stored != null && stored.type().equals("ranking")) {
+                    data.set("entries", stored.data().path("entries").deepCopy());
+                    data.set("ranks", stored.data().path("ranks").deepCopy());
+                }
+                else if (!room.live.contains(element.id())) {
+                    data.putArray("ranks");
+                }
+                element = new Incoming(element.id(), element.type(), element.z(), data, false, element.copyOf());
+            }
+            kept.add(element);
+        }
+        return kept;
+    }
+
+    /**
+     * Changes a ranking (#391): an entry of its shared list, the sender's own
+     * order, or all own orders. Editors may, guests who may edit too. A frozen
+     * ranking takes no change; a locked one is still sorted, but not written or
+     * cleared. The key of the sender's order is computed here, as for mood
+     * meters. On an anonymous ranking, own orders are recorded without a person.
+     */
+    private void ranking(Room room, Connection connection, Long seq, JsonNode message) {
+        requireEditor(connection);
+        UUID elementId;
+        try {
+            elementId = UUID.fromString(string(message.get("element")));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new Refused("invalid_ranking");
+        }
+        String key = MoodVotes.key(voterOf(connection), elementId);
+        synchronized (room) {
+            Element stored = room.live.contains(elementId) ? this.elements.find(room.boardId, elementId) : null;
+            if (stored == null || !stored.type().equals("ranking")) {
+                if (stored != null) {
+                    throw new Refused("invalid_ranking");
+                }
+                changed(room, connection, seq, List.of());
+                return;
+            }
+            JsonNode op = message.get("op");
+            if (stored.data().path("frozen").asBoolean(false)) {
+                throw new Refused("frozen");
+            }
+            if (LockCheck.locked(stored) && !RankingChanges.sorts(op)) {
+                throw new Refused("locked");
+            }
+            ObjectNode data = RankingChanges.apply(stored.data(), op, key, connection.name);
+            if (data == null) {
+                send(connection, elementsMessage(connection.id, seq, List.of(stored)));
+                return;
+            }
+            boolean anonymous = ElementCheck.anonymousRanking(stored.type(), stored.data())
+                    && RankingChanges.ownOrder(op);
             List<Element> changed = this.elements.put(room.boardId, anonymous ? null : connection.accountId,
                     anonymous ? null : connection.guestName(),
                     List.of(new Incoming(stored.id(), stored.type(), stored.z(), data, false, null)));

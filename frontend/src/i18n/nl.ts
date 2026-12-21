@@ -1220,9 +1220,12 @@ export const messages: Messages = {
       pad: 'Notitieblok',
       dotpool: 'Stippenbak',
       mood: 'Stemmingsmeter',
+      ranking: 'Ranglijst',
+      wheel: 'Rad van fortuin',
       poll: 'Peiling',
       table: 'Tabel',
       timeline: 'Tijdlijn',
+      matrix: '2×2-matrix',
       mindmap: 'Mindmap',
       room: 'Ruimte',
       anonymous: 'Anoniem gebied',
@@ -1282,6 +1285,49 @@ export const messages: Messages = {
       laneNumber: (n) => `Baan ${n}`,
       remove: (name) => `${name} verwijderen`,
     },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Moeite / waarde',
+          x: 'Moeite',
+          y: 'Waarde',
+          quadrants: [
+            'Snelle winst',
+            'Grote projecten',
+            'Opvullers',
+            'Tijdvreters',
+          ],
+        },
+        urgent: {
+          name: 'Urgent / belangrijk',
+          x: 'Urgentie',
+          y: 'Belang',
+          quadrants: ['Inplannen', 'Nu doen', 'Schrappen', 'Delegeren'],
+        },
+        risk: {
+          name: 'Kans / impact',
+          x: 'Kans',
+          y: 'Impact',
+          quadrants: [
+            'In de gaten houden',
+            'Nu handelen',
+            'Accepteren',
+            'Verkleinen',
+          ],
+        },
+        blank: {
+          name: 'Leeg',
+          x: 'As 1',
+          y: 'As 2',
+        },
+      },
+      where: ['linksboven', 'rechtsboven', 'linksonder', 'rechtsonder'],
+      untitled: 'zonder titel',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('nl', count, { one: '1 plakbriefje', other: '# plakbriefjes' })}`,
+      name: (x, y, quadrants) =>
+        `2×2-matrix, ${x} naar rechts, ${y} naar boven; ${quadrants}`,
+    },
     comments: {
       refusals: {
         too_many_comments:
@@ -1291,6 +1337,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `Het rad koos ${text}.`,
       pasted: (count) =>
         plural('nl', count, {
           one: '1 element geplakt.',
@@ -1419,10 +1466,14 @@ export const messages: Messages = {
       pad: (color) => `Notitieblok (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Stemmingsmeter, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 antwoord', other: '# antwoorden' })}${average === null ? '' : `, gemiddeld ${average} van 100`}`,
+      ranking: (color, title, count, first) =>
+        `Ranglijst (${color.toLowerCase()})${title === '' ? '' : ` ‘${title}’`}, ${plural('nl', count, { one: '1 item', other: '# items' })}${first === '' ? '' : `, bovenaan: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Peiling ‘${question}’, ${named ? 'met namen' : 'anoniem'}, ${plural('nl', count, { one: '1 stem', other: '# stemmen' })}${leading === null ? '' : `, voorop: ${leading}`}${closed ? ', gesloten' : ''}`,
       dotPool: (colors, named) =>
         `Stippenbak (${colors.toLowerCase()}), ${named ? 'met namen' : 'anoniem'}`,
+      wheel: (count, pick) =>
+        `Rad van fortuin, ${plural('nl', count, { one: '1 item', other: '# items' })}${pick === undefined ? '' : `, laatst gekozen: ${pick}`}`,
       dot: (color, name) =>
         `Stip (${color.toLowerCase()})${name === undefined ? '' : ` van ${name}`}`,
       room: (color, name) => `Ruimte (${color.toLowerCase()}) ‘${name}’`,
@@ -1455,6 +1506,51 @@ export const messages: Messages = {
       timesUp: 'de tijd is om',
       left: (time, paused) => `nog ${time}${paused ? ', gepauzeerd' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', gepauzeerd' : ''}`,
+    },
+    ranking: {
+      mine: 'Mijn',
+      result: 'Resultaat',
+      ownHint: 'Sleep om je eigen volgorde te maken',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nog niemand heeft gesorteerd'
+          : plural('nl', count, {
+              one: '1 persoon heeft gesorteerd',
+              other: '# personen hebben gesorteerd',
+            }),
+      sortedBy: (names) => `Gesorteerd door ${names}`,
+      label: (title) => (title === '' ? 'Ranglijst' : `Ranglijst ${title}`),
+      editing: (ranking) => `${ranking} bewerken`,
+      titleField: 'Titel van de ranglijst',
+      entry: (place) => `Plaats ${place}`,
+      emptyEntry: 'Leeg item',
+      moveHint: 'Sleep om te verplaatsen, of Alt + pijltjestoetsen',
+      move: (entry) => `${entry === '' ? 'Item' : entry} verplaatsen`,
+      frozen: 'Bevroren',
+      settings: 'Instellingen van de ranglijst',
+      own: 'Iedereen sorteert zelf',
+      ownOn:
+        'Iedereen sorteert een eigen volgorde; de ranglijst toont het resultaat.',
+      ownOff: 'Iedereen sorteert één gedeelde lijst.',
+      names: 'Namen tonen',
+      namesOn: 'Het resultaat noemt wie heeft gesorteerd.',
+      namesOff: 'Niemand ziet wie hoe heeft gesorteerd.',
+      top: 'Uitgelichte plaatsen',
+      fewer: 'Minder plaatsen uitlichten',
+      more: 'Meer plaatsen uitlichten',
+      freeze: 'Volgorde bevriezen',
+      thaw: 'Volgorde ontdooien',
+      showMine: 'Mijn volgorde tonen',
+      showResult: 'Resultaat tonen',
+      unrank: 'Mijn volgorde terugnemen',
+      clear: 'Alle volgordes terugnemen',
+      addEntry: 'Item toevoegen',
+      full: (max) => `Een ranglijst bevat hoogstens ${max} items.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Item' : entry} naar plaats ${place} verplaatst`,
+      added: (entry) =>
+        `${entry === '' ? 'Notitie' : entry} aan de ranglijst toegevoegd`,
+      average: (average) => `gemiddelde plaats ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>
@@ -1556,6 +1652,30 @@ export const messages: Messages = {
       moodNamesOn: 'Elk schuifje toont van wie het is.',
       moodNamesOff: 'Niemand ziet van wie welk schuifje is.',
       moodHint: 'Druk op de schaal om je schuifje te plaatsen',
+      wheelSettings: 'Instellingen van het rad',
+      wheelEntries: 'Items',
+      wheelEntriesHint: 'Eén per regel, tot 100.',
+      wheelPeople: 'Mensen op het bord toevoegen',
+      wheelNotes: (count) =>
+        plural('nl', count, {
+          one: 'Het geselecteerde plakbriefje toevoegen',
+          other: 'De # geselecteerde plakbriefjes toevoegen',
+        }),
+      wheelOnce: 'Elk maar één keer',
+      wheelOnceOn: 'Wat gekozen is, valt af tot je opnieuw begint.',
+      wheelOnceOff: 'Elk item kan opnieuw gekozen worden.',
+      wheelSpin: 'Draaien',
+      wheelReset: 'Opnieuw beginnen',
+      wheelLeft: (left, all) => `${left} van ${all} over`,
+      wheelTap: 'Druk op het midden om te draaien',
+      wheelEmpty: 'Voeg items toe om te draaien',
+      wheelAllPicked: 'Alles is gekozen',
+      matrixSettings: 'Instellingen van de matrix',
+      matrixTemplate: 'Sjabloon',
+      matrixTemplateHint:
+        'Stelt de assen, titels en kleuren in. De plakbriefjes blijven waar ze zijn.',
+      matrixCounts: 'Aantal tonen',
+      matrixCountsHint: 'Elk kwadrant toont hoeveel plakbriefjes erin liggen.',
       textSize: 'Tekstgrootte',
       showDone: 'Afgeronde tonen',
       hideDone: 'Afgeronde verbergen',
@@ -1630,6 +1750,8 @@ export const messages: Messages = {
       label: 'Titel',
       columnName: 'Naam van de kolom',
       rowName: 'Naam van de rij',
+      quadrantTitle: 'Titel van het kwadrant',
+      axisName: 'Naam van de as',
       list: (title) => (title === '' ? 'Takenlijst' : `Takenlijst ${title}`),
       editing: (list) => `${list} bewerken`,
       emptyEntry: 'Leeg item',

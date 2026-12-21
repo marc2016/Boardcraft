@@ -1235,9 +1235,12 @@ export const messages: Messages = {
       pad: 'Blocchetto di note',
       dotpool: 'Riserva di bollini',
       mood: 'Barometro dell’umore',
+      ranking: 'Classifica',
+      wheel: 'Ruota della fortuna',
       poll: 'Sondaggio',
       table: 'Tabella',
       timeline: 'Linea del tempo',
+      matrix: 'Matrice 2×2',
       mindmap: 'Mappa mentale',
       room: 'Stanza',
       anonymous: 'Area anonima',
@@ -1297,6 +1300,49 @@ export const messages: Messages = {
       laneNumber: (n) => `Corsia ${n}`,
       remove: (name) => `Rimuovi ${name}`,
     },
+    matrix: {
+      templates: {
+        effort: {
+          name: 'Sforzo / valore',
+          x: 'Sforzo',
+          y: 'Valore',
+          quadrants: [
+            'Vittorie rapide',
+            'Grandi scommesse',
+            'Riempitivi',
+            'Perdite di tempo',
+          ],
+        },
+        urgent: {
+          name: 'Urgente / importante',
+          x: 'Urgenza',
+          y: 'Importanza',
+          quadrants: ['Pianificare', 'Fare subito', 'Eliminare', 'Delegare'],
+        },
+        risk: {
+          name: 'Probabilità / impatto',
+          x: 'Probabilità',
+          y: 'Impatto',
+          quadrants: ['Osservare', 'Agire subito', 'Accettare', 'Ridurre'],
+        },
+        blank: {
+          name: 'Vuota',
+          x: 'Asse 1',
+          y: 'Asse 2',
+        },
+      },
+      where: [
+        'in alto a sinistra',
+        'in alto a destra',
+        'in basso a sinistra',
+        'in basso a destra',
+      ],
+      untitled: 'senza titolo',
+      quadrant: (where, title, count) =>
+        `${where}: ${title}, ${plural('it', count, { one: '1 nota adesiva', other: '# note adesive' })}`,
+      name: (x, y, quadrants) =>
+        `Matrice 2×2, ${x} verso destra, ${y} verso l’alto; ${quadrants}`,
+    },
     comments: {
       refusals: {
         too_many_comments:
@@ -1306,6 +1352,7 @@ export const messages: Messages = {
       },
     },
     announce: {
+      wheelPicked: (text) => `La ruota ha scelto ${text}.`,
       pasted: (count) =>
         plural('it', count, {
           one: '1 elemento incollato.',
@@ -1435,10 +1482,14 @@ export const messages: Messages = {
       pad: (color) => `Blocchetto di note (${color.toLowerCase()})`,
       mood: (count, average, named) =>
         `Barometro dell’umore, ${named ? 'con nomi' : 'anonimo'}, ${plural('it', count, { one: '1 risposta', other: '# risposte' })}${average === null ? '' : `, media ${average} su 100`}`,
+      ranking: (color, title, count, first) =>
+        `Classifica (${color.toLowerCase()})${title === '' ? '' : ` «${title}»`}, ${plural('it', count, { one: '1 voce', other: '# voci' })}${first === '' ? '' : `, in testa: ${first}`}`,
       poll: (question, count, leading, named, closed) =>
         `Sondaggio «${question}», ${named ? 'con i nomi' : 'anonimo'}, ${plural('it', count, { one: '1 voto', other: '# voti' })}${leading === null ? '' : `, in testa: ${leading}`}${closed ? ', chiuso' : ''}`,
       dotPool: (colors, named) =>
         `Riserva di bollini (${colors.toLowerCase()}), ${named ? 'con nomi' : 'anonima'}`,
+      wheel: (count, pick) =>
+        `Ruota della fortuna, ${plural('it', count, { one: '1 voce', other: '# voci' })}${pick === undefined ? '' : `, ultima estrazione: ${pick}`}`,
       dot: (color, name) =>
         `Bollino (${color.toLowerCase()})${name === undefined ? '' : ` di ${name}`}`,
       room: (color, name) => `Stanza (${color.toLowerCase()}) «${name}»`,
@@ -1471,6 +1522,51 @@ export const messages: Messages = {
       timesUp: 'tempo scaduto',
       left: (time, paused) => `mancano ${time}${paused ? ', in pausa' : ''}`,
       counted: (time, paused) => `${time}${paused ? ', in pausa' : ''}`,
+    },
+    ranking: {
+      mine: 'La mia',
+      result: 'Risultato',
+      ownHint: 'Trascina per ordinare il tuo ordine',
+      sortedCount: (count) =>
+        count === 0
+          ? 'Nessuno ha ancora ordinato'
+          : plural('it', count, {
+              one: '1 persona ha ordinato',
+              other: '# persone hanno ordinato',
+            }),
+      sortedBy: (names) => `Ordinato da ${names}`,
+      label: (title) => (title === '' ? 'Classifica' : `Classifica ${title}`),
+      editing: (ranking) => `Modifica di ${ranking}`,
+      titleField: 'Titolo della classifica',
+      entry: (place) => `Posto ${place}`,
+      emptyEntry: 'Voce vuota',
+      moveHint: 'Trascina per spostare, oppure Alt + frecce',
+      move: (entry) => `Sposta ${entry === '' ? 'la voce' : entry}`,
+      frozen: 'Bloccata',
+      settings: 'Impostazioni della classifica',
+      own: 'Ognuno ordina per conto suo',
+      ownOn:
+        'Ogni persona ordina il proprio ordine; la classifica mostra il risultato.',
+      ownOff: 'Tutti ordinano una lista comune.',
+      names: 'Mostra i nomi',
+      namesOn: 'Il risultato indica chi ha ordinato.',
+      namesOff: 'Nessuno vede chi ha ordinato come.',
+      top: 'Posti in evidenza',
+      fewer: 'Evidenzia meno posti',
+      more: 'Evidenzia più posti',
+      freeze: 'Blocca l’ordine',
+      thaw: 'Sblocca l’ordine',
+      showMine: 'Mostra il mio ordine',
+      showResult: 'Mostra il risultato',
+      unrank: 'Ritira il mio ordine',
+      clear: 'Ritira tutti gli ordini',
+      addEntry: 'Aggiungi voce',
+      full: (max) => `Una classifica contiene al massimo ${max} voci.`,
+      moved: (entry, place) =>
+        `${entry === '' ? 'Voce' : entry} spostata al posto ${place}`,
+      added: (entry) =>
+        `${entry === '' ? 'Nota' : entry} aggiunta alla classifica`,
+      average: (average) => `posto medio ${average}`,
     },
     todo: {
       progress: (done, total, hidden) =>
@@ -1568,6 +1664,30 @@ export const messages: Messages = {
       moodNamesOn: 'Ogni cursore mostra di chi è.',
       moodNamesOff: 'Nessuno vede di chi è ogni cursore.',
       moodHint: 'Premi la scala per posizionare il tuo cursore',
+      wheelSettings: 'Impostazioni della ruota',
+      wheelEntries: 'Voci',
+      wheelEntriesHint: 'Una per riga, fino a 100.',
+      wheelPeople: 'Aggiungi le persone sulla lavagna',
+      wheelNotes: (count) =>
+        plural('it', count, {
+          one: 'Aggiungi la nota adesiva selezionata',
+          other: 'Aggiungi le # note adesive selezionate',
+        }),
+      wheelOnce: 'Ognuno una sola volta',
+      wheelOnceOn: 'Ciò che esce viene tolto finché non ricominci.',
+      wheelOnceOff: 'Ogni voce può uscire di nuovo.',
+      wheelSpin: 'Gira',
+      wheelReset: 'Ricomincia',
+      wheelLeft: (left, all) => `${left} di ${all} rimaste`,
+      wheelTap: 'Premi il centro per girare',
+      wheelEmpty: 'Aggiungi voci per girare',
+      wheelAllPicked: 'È uscito tutto',
+      matrixSettings: 'Impostazioni della matrice',
+      matrixTemplate: 'Modello',
+      matrixTemplateHint:
+        'Imposta assi, titoli e colori. Le note adesive restano dove sono.',
+      matrixCounts: 'Mostra il conteggio',
+      matrixCountsHint: 'Ogni quadrante mostra quante note adesive contiene.',
       textSize: 'Dimensione del testo',
       showDone: 'Mostra fatte',
       hideDone: 'Nascondi fatte',
@@ -1641,6 +1761,8 @@ export const messages: Messages = {
       label: 'Titolo',
       columnName: 'Nome della colonna',
       rowName: 'Nome della riga',
+      quadrantTitle: 'Titolo del quadrante',
+      axisName: 'Nome dell’asse',
       list: (title) =>
         title === ''
           ? 'Lista di cose da fare'

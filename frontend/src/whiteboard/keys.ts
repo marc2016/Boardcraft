@@ -35,6 +35,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   b: 'pad',
   d: 'dotpool',
   u: 'mood',
+  r: 'ranking',
   y: 'poll',
   s: 'shape',
   t: 'text',
@@ -49,7 +50,9 @@ export const TOOL_KEYS: Record<string, Tool> = {
   q: 'inbox',
   g: 'table',
   z: 'timeline',
+  x: 'matrix',
   o: 'anonymous',
+  w: 'wheel',
 }
 
 /** The side of an element each arrow key points to. */
@@ -258,6 +261,11 @@ export function useBoardKeys(store: BoardStore) {
               kind: 'column',
               id: element.data.columns[0].id,
             })
+          } else if (element?.type === 'matrix' && store.canEdit) {
+            // Enter opens the title of the first quadrant; Tab in it goes on to the next name.
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingPart(element.id, { kind: 'matrix', id: 'q0' })
           } else if (element?.type === 'pad' && store.canEdit) {
             event.preventDefault()
             store.select([element.id])
@@ -274,6 +282,13 @@ export function useBoardKeys(store: BoardStore) {
             event.preventDefault()
             store.select([element.id])
             store.startEditingTodo(element.id)
+          } else if (element?.type === 'ranking') {
+            event.preventDefault()
+            store.select([element.id])
+            store.startEditingRanking(
+              element.id,
+              element.data.entries[0]?.id ?? 'title',
+            )
           }
           break
         }

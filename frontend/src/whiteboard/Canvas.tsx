@@ -36,7 +36,16 @@ import { BIN_FINGER_REACH, onBin } from './binArea'
 import { settleStacks, stackPlaces } from './stacks'
 import { onStrip, placePad, tornNote } from './pads'
 import { isAnonymousMood, moodValueAt, onMoodStrip, placeMeter } from './mood'
+import { onWheelHub, placeWheel } from './wheel'
 import { isAnonymousPoll, placePoll, pollOptionAt, tapOp } from './poll'
+import {
+  keptInPlace,
+  placeMatrix,
+  quadrantCounts,
+  quadrantDrop,
+} from './matrix'
+import { matrixPartAt } from './matrixLayout'
+import { isContainer } from './roomContents'
 import {
   columnColorAt,
   HIDE_POINTER_AFTER,
@@ -148,8 +157,10 @@ import {
   type PadElement,
   type DotPoolElement,
   type ShapeColor,
+  type MatrixElement,
   type TableElement,
   type TimelineElement,
+  type RankingElement,
   type AttachableElement,
   type BoxElement,
   type LineEnd,
@@ -203,6 +214,23 @@ import { fingersOnlyMove, PALM_GRACE, storedPressure } from './stylus'
 import type { BoardStore } from './store'
 import { TextEditor } from './TextEditor'
 import { entryBoxAt, todoFocusAt } from './todo'
+import {
+  dropIndexAt,
+  isAnonymousRanking,
+  movedOrder,
+  onRankingChip,
+  onRankingHeader,
+  rankingHeight,
+  rankingLayout,
+  rowAt,
+  viewOf,
+} from './ranking'
+import { RankingEditor } from './RankingEditor'
+import {
+  dropNoteIntoRanking,
+  placeRanking,
+  rankingDropAt,
+} from './rankingActions'
 import { TodoEditor } from './TodoEditor'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'] as const
@@ -280,6 +308,8 @@ type Gesture =
       originals: BoardElement[]
       started: boolean
       targets: SnapTarget[]
+      /** A single matrix resized: it and what lay in it when the resize began, which keeps its place among the quadrants. */
+      matrix?: { before: MatrixElement; carried: BoardElement[] }
     }
   | {
       kind: 'rotate'
@@ -329,6 +359,23 @@ type Gesture =
       startScreen: Point
       started: boolean
     }
+  /**
+   * Pressed on an entry of a ranking: once the pointer moves, the entry follows
+   * it; let go, it lands where the line shows. Without moving, a press selects.
+   */
+  | {
+      kind: 'rank'
+      id: string
+      entry: string
+      startScreen: Point
+      /** The ids in the order sorted, as they were at the press. */
+      order: string[]
+      /** Whether the shared list is sorted, or the person's own order. */
+      shared: boolean
+      dragging: boolean
+      /** The place before which the entry lands, as an index of `order`. */
+      to: number
+    }
   /** Pressed on an answer of a poll: letting go on it votes for it, or takes the vote back. */
   | { kind: 'poll'; id: string; option: string }
   /** Tools that act where the pointer is let go without having been dragged. */
@@ -336,6 +383,28 @@ type Gesture =
   | { kind: 'none' }
 
 const NONE: ReadonlySet<string> = new Set()
+
+/** A ranking as this screen shows it: the view the person chose, their own order, and the order while an entry is dragged. */
+function shownRanking(store: BoardStore, ranking: RankingElement) {
+  const preview =
+    store.rankingPreview?.id === ranking.id ? store.rankingPreview.order : null
+  if (store.editing === ranking.id) {
+    // Written in the order of the shared list, where the fields of the editor lie.
+    return rankingLayout(ranking.data, 'shared')
+  }
+  return rankingLayout(
+    ranking.data,
+    viewOf(ranking.data, store.rankingView(ranking.id)),
+    store.ownOrder(ranking.id),
+    preview,
+  )
+}
+
+/** Where typing starts when a ranking is opened at a point: the entry there in the shared list, or the title. */
+function rankingFocusAt(ranking: RankingElement, point: Point): string {
+  const layout = rankingLayout(ranking.data, 'shared')
+  return rowAt(layout, point.y)?.entry.id ?? 'title'
+}
 
 /** Whether a topic is shown as the centre of its map. */
 function isCentre(element: BoardElement, forest: Forest): boolean {
@@ -1645,24 +1714,38 @@ export function Canvas() {
       }
       return { kind: 'mood', id: hit.id, value }
     }
-    if (
-      !adding &&
-      store.canEdit &&
-      hit.type === 'timeline' &&
-      !isLocked(hit) &&
-      rotationOf(hit) === 0
-    ) {
-      // A milestone or a phase is dragged along the axis; the rest of the timeline moves it.
-      const layout = timelineLayout(hit)
-      const part = timelinePartAt(layout, point)
-      if (part !== undefined) {
-        return {
-          kind: 'timeline',
-          original: hit,
-          part,
-          grabDay: dayAt(layout, point.x),
-          startScreen: screen,
-          started: false,
+    if (!adding && hit.type === 'ranking' && rotationOf(hit) === 0) {
+      const chosen = store.rankingView(hit.id)
+      if (onRankingChip(hit.data, point)) {
+        // The chip switches between one's own order and the result, on this screen only.
+        store.setRankingView(
+          hit.id,
+          viewOf(hit.data, chosen) === 'result' ? 'mine' : 'result',
+        )
+        return { kind: 'none' }
+      }
+      const view = viewOf(hit.data, chosen)
+      if (
+        store.canEdit &&
+        hit.data.frozen !== true &&
+        view !== 'result' &&
+        !onRankingHeader(hit.data, point) &&
+        (view === 'shared' || store.moodKey(hit.id) !== null)
+      ) {
+        // An entry, locked or not: a drag sorts it, a click selects the ranking.
+        const layout = rankingLayout(hit.data, view, store.ownOrder(hit.id))
+        const row = rowAt(layout, point.y)
+        if (row !== undefined) {
+          return {
+            kind: 'rank',
+            id: hit.id,
+            entry: row.entry.id,
+            startScreen: screen,
+            order: layout.rows.map((one) => one.entry.id),
+            shared: view === 'shared',
+            dragging: false,
+            to: -1,
+          }
         }
       }
     }
@@ -1683,6 +1766,38 @@ export function Canvas() {
           pullHidesPointer.current = true
         }
         return { kind: 'poll', id: hit.id, option }
+      }
+    }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'wheel' &&
+      rotationOf(hit) === 0 &&
+      onWheelHub(hit, point)
+    ) {
+      // The button in the middle of a wheel, locked or not, spins it; the wheel is not selected.
+      store.changeWheel(hit.id, { op: 'spin' })
+      return { kind: 'none' }
+    }
+    if (
+      !adding &&
+      store.canEdit &&
+      hit.type === 'timeline' &&
+      !isLocked(hit) &&
+      rotationOf(hit) === 0
+    ) {
+      // A milestone or a phase is dragged along the axis; the rest of the timeline moves it.
+      const layout = timelineLayout(hit)
+      const part = timelinePartAt(layout, point)
+      if (part !== undefined) {
+        return {
+          kind: 'timeline',
+          original: hit,
+          part,
+          grabDay: dayAt(layout, point.x),
+          startScreen: screen,
+          started: false,
+        }
       }
     }
     if (!adding && isLocked(hit)) {
@@ -1868,9 +1983,11 @@ export function Canvas() {
         case 'pad':
         case 'dotpool':
         case 'mood':
+        case 'wheel':
         case 'poll':
         case 'table':
         case 'timeline':
+        case 'matrix':
         case 'text':
         case 'icon':
         case 'mindmap':
@@ -1878,6 +1995,7 @@ export function Canvas() {
         case 'inbox':
         case 'timer':
         case 'todo':
+        case 'ranking':
           gesture.current = { kind: 'click', startScreen: screen }
           break
         case 'shape':
@@ -2048,7 +2166,7 @@ export function Canvas() {
           }
           // What lies in a moved room goes with it; found once, so that a room dragged over others takes nothing on the way.
           current.carried = current.originals.flatMap((element) =>
-            element.type === 'room'
+            isContainer(element)
               ? carriedByRoom(element, store.everything(), store.scene)
               : [],
           )
@@ -2103,8 +2221,8 @@ export function Canvas() {
         }
         for (const original of current.originals) {
           const next = moved(original, round(dx), round(dy))
-          // A room's contents move on their own below, from where they were.
-          if (next.type === 'room') {
+          // A room's or a matrix's contents move on their own below, from where they were.
+          if (isContainer(next)) {
             store.set(next)
           } else {
             setCarrying(store, next)
@@ -2114,24 +2232,30 @@ export function Canvas() {
           moveCarried(store, moved(original, round(dx), round(dy)))
         }
         setOverBin(pointerOnBin(event))
-        {
-          const moving = current.originals.flatMap(
-            (element) => store.get(element.id) ?? [],
-          )
-          const cell = dropTarget(store, moving, point)?.cell.box
-          const onTimeline =
-            cell === undefined ? timelineDrop(store, moving, point) : undefined
-          setCellDrop(
-            cell ??
-              (onTimeline === undefined
-                ? null
-                : dropBox(
-                    onTimeline.layout,
-                    onTimeline.day,
-                    onTimeline.timeline.data.y + onTimeline.timeline.data.h,
-                  )),
-          )
-        }
+        const carried = current.originals.flatMap(
+          (element) => store.get(element.id) ?? [],
+        )
+        const intoRanking = rankingDropAt(store, carried, point)
+        const onTimeline = timelineDrop(store, carried, point)
+        setCellDrop(
+          dropTarget(store, carried, point)?.cell.box ??
+            quadrantDrop(store, carried, point) ??
+            (onTimeline === undefined
+              ? undefined
+              : dropBox(
+                  onTimeline.layout,
+                  onTimeline.day,
+                  onTimeline.timeline.data.y + onTimeline.timeline.data.h,
+                )) ??
+            (intoRanking === undefined
+              ? null
+              : {
+                  x: intoRanking.data.x,
+                  y: intoRanking.data.y,
+                  w: intoRanking.data.w,
+                  h: rankingHeight(intoRanking.data),
+                }),
+        )
         break
       }
       case 'resize': {
@@ -2141,6 +2265,13 @@ export function Canvas() {
             current.turned !== null
               ? []
               : targetsApartFrom(current.originals.map((element) => element.id))
+          const only = current.originals[0]
+          if (current.originals.length === 1 && only.type === 'matrix') {
+            current.matrix = {
+              before: only,
+              carried: carriedByRoom(only, store.everything(), store.scene),
+            }
+          }
           store.begin()
         }
         if (current.turned !== null) {
@@ -2204,6 +2335,24 @@ export function Canvas() {
             store.set(next)
           } else {
             setCarrying(store, next)
+          }
+        }
+        // What lies in a resized matrix keeps its place among the quadrants.
+        const resizedMatrix =
+          current.matrix !== undefined
+            ? store.get(current.matrix.before.id)
+            : undefined
+        if (current.matrix !== undefined && resizedMatrix?.type === 'matrix') {
+          for (const original of current.matrix.carried) {
+            moveCarried(
+              store,
+              keptInPlace(
+                original,
+                current.matrix.before,
+                resizedMatrix,
+                store.scene,
+              ),
+            )
           }
         }
         break
@@ -2390,6 +2539,39 @@ export function Canvas() {
         }
         break
       }
+      case 'rank': {
+        const ranking = store.get(current.id)
+        if (ranking?.type !== 'ranking') {
+          break
+        }
+        if (!current.dragging) {
+          if (distance(screen, current.startScreen) < DRAG_THRESHOLD) {
+            break
+          }
+          current.dragging = true
+          store.setBusy(true)
+          if (isAnonymousRanking(ranking)) {
+            // Nobody sees who sorts how.
+            sync?.hidePointer(Number.POSITIVE_INFINITY)
+            pullHidesPointer.current = true
+          }
+        }
+        const layout = rankingLayout(
+          ranking.data,
+          current.shared ? 'shared' : 'mine',
+          current.shared ? null : current.order,
+        )
+        const to = dropIndexAt(layout, point.y)
+        if (to !== current.to) {
+          current.to = to
+          store.previewRanking({
+            id: current.id,
+            entry: current.entry,
+            order: movedOrder(current.order, current.entry, to),
+          })
+        }
+        break
+      }
       case 'poll':
       case 'click':
       case 'none':
@@ -2434,6 +2616,18 @@ export function Canvas() {
         if (current.originals !== null) {
           if (pointerOnBin(event)) {
             dropIntoBin(current.originals)
+            lastTap.current = null
+            break
+          }
+          // A single note let go over a ranking becomes an entry there.
+          if (
+            dropNoteIntoRanking(
+              store,
+              current.originals.map((element) => element.id),
+              point,
+            )
+          ) {
+            store.commit()
             lastTap.current = null
             break
           }
@@ -2600,12 +2794,18 @@ export function Canvas() {
             placeMeter(store, point, snap)
           } else if (store.tool === 'poll') {
             placePoll(store, point, snap)
+          } else if (store.tool === 'wheel') {
+            placeWheel(store, point, snap)
           } else if (store.tool === 'table') {
             placeTable(store, point, snap)
           } else if (store.tool === 'timeline') {
             placeTimeline(store, point, snap)
+          } else if (store.tool === 'matrix') {
+            placeMatrix(store, point, snap)
           } else if (store.tool === 'todo') {
             placeTodo(store, point, snap)
+          } else if (store.tool === 'ranking') {
+            placeRanking(store, point, snap)
           } else if (store.tool === 'mindmap') {
             placeCentre(store, point)
           } else if (store.tool === 'text') {
@@ -2650,6 +2850,43 @@ export function Canvas() {
         // Let go: the slider is placed for everybody.
         store.changeMood(current.id, { op: 'set', value: current.value })
         break
+      case 'rank': {
+        const preview = store.rankingPreview
+        if (preview !== null) {
+          store.previewRanking(null)
+        }
+        if (!current.dragging) {
+          if (finger && doubleTapped(screen, point)) {
+            break
+          }
+          store.select(pickFor(store, current.id, false))
+          break
+        }
+        if (
+          preview === null ||
+          preview.order.every((id, index) => current.order[index] === id)
+        ) {
+          break
+        }
+        const place = preview.order.indexOf(current.entry)
+        if (current.shared) {
+          store.changeRanking(current.id, {
+            op: 'move',
+            entry: current.entry,
+            after: place > 0 ? preview.order[place - 1] : null,
+          })
+        } else {
+          store.changeRanking(current.id, { op: 'rank', order: preview.order })
+        }
+        const ranking = store.get(current.id)
+        const text =
+          ranking?.type === 'ranking'
+            ? (ranking.data.entries.find((one) => one.id === current.entry)
+                ?.text ?? '')
+            : ''
+        store.announce(t.board.ranking.moved(text.trim(), place + 1))
+        break
+      }
       case 'poll': {
         // Let go on the answer pressed: the vote changes for everybody.
         const poll = store.get(current.id)
@@ -2683,7 +2920,9 @@ export function Canvas() {
       (isEditable(hit) ||
         hit.type === 'timer' ||
         hit.type === 'todo' ||
+        hit.type === 'ranking' ||
         hit.type === 'table' ||
+        hit.type === 'matrix' ||
         (hit.type === 'link' && store.canEdit)) &&
       before !== null &&
       before.id === hit.id &&
@@ -2694,8 +2933,12 @@ export function Canvas() {
       store.select([hit.id])
       if (hit.type === 'table') {
         editTableName(hit, point)
+      } else if (hit.type === 'matrix') {
+        editMatrixName(hit, point)
       } else if (hit.type === 'todo') {
         store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+      } else if (hit.type === 'ranking') {
+        store.startEditingRanking(hit.id, rankingFocusAt(hit, point))
       } else if (hit.type === 'timer') {
         store.setTimerSettings(hit.id)
       } else if (hit.type === 'link') {
@@ -2725,6 +2968,9 @@ export function Canvas() {
     ) {
       onPointerUp(event)
       return
+    }
+    if (gesture.current?.kind === 'rank' && store.rankingPreview !== null) {
+      store.previewRanking(null)
     }
     clearLongPress()
     touches.current.delete(event.pointerId)
@@ -2760,6 +3006,14 @@ export function Canvas() {
     }
   }
 
+  function editMatrixName(matrix: MatrixElement, point: Point) {
+    const part = matrixPartAt(matrix, point)
+    store.select([matrix.id])
+    if (part !== undefined) {
+      store.startEditingPart(matrix.id, { kind: 'matrix', id: part })
+    }
+  }
+
   function onDoubleClick(event: ReactMouseEvent<HTMLDivElement>) {
     // Two taps are a double tap already; the double click a browser makes of them comes too late.
     if (
@@ -2773,6 +3027,8 @@ export function Canvas() {
     const hit = elementUnder(point)
     if (hit?.type === 'table') {
       editTableName(hit, point)
+    } else if (hit?.type === 'matrix') {
+      editMatrixName(hit, point)
     } else if (hit !== undefined && isEditable(hit)) {
       store.select([hit.id])
       store.startEditing(hit.id)
@@ -2782,6 +3038,9 @@ export function Canvas() {
     } else if (hit?.type === 'todo') {
       store.select([hit.id])
       store.startEditingTodo(hit.id, todoFocusAt(hit, point))
+    } else if (hit?.type === 'ranking') {
+      store.select([hit.id])
+      store.startEditingRanking(hit.id, rankingFocusAt(hit, point))
     } else if (hit?.type === 'link') {
       store.select([hit.id])
       store.setLinkEditing(hit.id)
@@ -2977,7 +3236,9 @@ export function Canvas() {
                       key={element.id}
                       element={element}
                       hideText={
-                        store.editing === element.id && element.type !== 'table'
+                        store.editing === element.id &&
+                        element.type !== 'table' &&
+                        element.type !== 'matrix'
                       }
                       entering={motion.isEntering(element.id)}
                       lifted={lifted.has(element.id)}
@@ -2991,9 +3252,25 @@ export function Canvas() {
                         (element.type === 'mood' || element.type === 'poll') &&
                         store.canEdit
                       }
+                      ranking={
+                        element.type === 'ranking'
+                          ? shownRanking(store, element)
+                          : undefined
+                      }
+                      draggedEntry={
+                        element.type === 'ranking' &&
+                        store.rankingPreview?.id === element.id
+                          ? store.rankingPreview.entry
+                          : null
+                      }
                       table={
                         element.type === 'table'
                           ? tableLayout(element, notesOf(element, everything))
+                          : undefined
+                      }
+                      counts={
+                        element.type === 'matrix'
+                          ? quadrantCounts(element, everything, store.scene)
                           : undefined
                       }
                       ink={
@@ -3310,6 +3587,9 @@ export function Canvas() {
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <TodoEditor
+        onDone={() => surface.current?.focus({ preventScroll: true })}
+      />
+      <RankingEditor
         onDone={() => surface.current?.focus({ preventScroll: true })}
       />
       <ReactionChips />

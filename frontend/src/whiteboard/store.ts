@@ -96,8 +96,15 @@ import { readPenStyle, storePenStyle, type PenStyle } from './penStyle'
 import { readStylus, storeStylus, type StylusSetting } from './stylus'
 import type { Playback } from './playback'
 import { inverseOf, withTodoOp, type TodoOp } from './todo'
+import { canSpin, type WheelOp } from './wheel'
 import { moodKey, withMoodOp, type MoodOp } from './mood'
 import { withPollOp, type PollOp } from './poll'
+import {
+  inverseOf as rankingInverse,
+  sorts as sortsRanking,
+  withRankingOp,
+  type RankingOp,
+} from './ranking'
 import {
   readSnapping,
   SNAP_ELEMENTS_KEY,
@@ -110,11 +117,14 @@ export type Tool =
   | 'hand'
   | 'note'
   | 'pad'
+  | 'wheel'
   | 'dotpool'
   | 'mood'
+  | 'ranking'
   | 'poll'
   | 'table'
   | 'timeline'
+  | 'matrix'
   | 'shape'
   | 'text'
   | 'pen'
@@ -212,8 +222,17 @@ interface TodoStep {
   todo: { element: string; op: TodoOp; inverse: TodoOp }
 }
 
-/** One entry of the history: what a step did to elements, one reaction, or a change of one entry of a list. */
-type HistoryEntry = Change[] | ReactionStep | TodoStep
+/** A change of the shared list of a ranking, with the change that takes it back. */
+interface RankingStep {
+  ranking: { element: string; op: RankingOp; inverse: RankingOp }
+}
+
+/** One entry of the history: what a step did to elements, one reaction, or a change of one entry of a list or ranking. */
+type HistoryEntry = Change[] | ReactionStep | TodoStep | RankingStep
+
+function isRankingStep(entry: HistoryEntry): entry is RankingStep {
+  return !Array.isArray(entry) && 'ranking' in entry
+}
 
 function isReactionStep(entry: HistoryEntry): entry is ReactionStep {
   return !Array.isArray(entry) && 'reaction' in entry
@@ -251,10 +270,14 @@ export interface ChangeListener {
   parked?(element: string, on: boolean): void
   /** The person took everybody out of a lot. */
   unparkedAll?(element: string): void
+  /** The person spun a wheel of fortune, or brought its entries back. */
+  changedWheel?(element: string, op: WheelOp): void
   /** The person changed one entry of a to-do list. */
   changedTodo?(element: string, op: TodoOp): void
   /** The person set or took back their slider on a mood meter, or took all back. */
   changedMood?(element: string, op: MoodOp): void
+  /** The person changed a ranking: an entry, their own order, or all own orders. */
+  changedRanking?(element: string, op: RankingOp): void
   /** The person voted on a poll, took their vote back, or took all votes back. */
   changedPoll?(element: string, op: PollOp): void
   /**
@@ -393,7 +416,7 @@ export class BoardStore {
   /** The element whose text is being typed. */
   editing: string | null = null
   /** While the name of a column or a row of a table is typed: which one. The table is `editing`. */
-  editingPart: { kind: 'column' | 'row'; id: string } | null = null
+  editingPart: { kind: 'column' | 'row' | 'matrix'; id: string } | null = null
   /** Where typing starts in the to-do list that is opened: an entry's id, or `title`. Null for the last entry. */
   todoFocus: string | null = null
   /** Elements made together with a new text, which go when it is left empty. */
@@ -420,6 +443,10 @@ export class BoardStore {
   /** The person's voter value from the server, from which the keys of their own sliders on mood meters follow. */
   voter: string | null = null
   private moodKeys = new Map<string, string>()
+  /** Whether the person looks at their own order or the result, by ranking with own orders. */
+  private rankingViews = new Map<string, 'mine' | 'result'>()
+  /** The order shown while an entry of a ranking is dragged, before it is let go. */
+  rankingPreview: { id: string; entry: string; order: string[] } | null = null
 
   /** Whether this person is on the board through a guest link, without an account. */
   get isGuest(): boolean {
@@ -1081,7 +1108,11 @@ export class BoardStore {
       return
     }
     source.pop()
-    if (!isTodoStep(changes) && !isReactionStep(changes)) {
+    if (
+      !isTodoStep(changes) &&
+      !isReactionStep(changes) &&
+      !isRankingStep(changes)
+    ) {
       // An element locked since is left as it is, unless the change is its lock.
       const open = changes.filter((change) => {
         const current = this.elements.get(change.id)
@@ -1101,6 +1132,24 @@ export class BoardStore {
         this.replayElements(open, direction)
         return
       }
+    }
+    if (isRankingStep(changes)) {
+      // As for lists: undo sends the change that takes it back, redo the change again.
+      const { element, op, inverse } = changes.ranking
+      const wanted = source === this.undoStack ? inverse : op
+      const ranking = this.elements.get(element)
+      if (
+        ranking?.type === 'ranking' &&
+        (ranking.data.frozen === true ||
+          (isLocked(ranking) && wanted.op !== 'move'))
+      ) {
+        this.notify()
+        return
+      }
+      target.push(changes)
+      this.applyRanking(element, wanted)
+      this.notify()
+      return
     }
     if (isTodoStep(changes)) {
       // Undo sends the change that takes it back, redo the change again. On a list that is gone nothing happens.
@@ -1160,7 +1209,19 @@ export class BoardStore {
                 version: current.version,
                 data: { ...to.data, entries: current.data.entries },
               }
-            : { ...to, version: current?.version ?? to.version }
+            : to.type === 'ranking' &&
+                current?.type === 'ranking' &&
+                from !== null
+              ? {
+                  ...to,
+                  version: current.version,
+                  data: {
+                    ...to.data,
+                    entries: current.data.entries,
+                    ranks: current.data.ranks,
+                  },
+                }
+              : { ...to, version: current?.version ?? to.version }
         this.elements.set(change.id, after)
         this.changedHere(change.id, from === null)
         touched.push(change.id)
@@ -1880,9 +1941,15 @@ export class BoardStore {
    * change a step of its own, so no step is opened here. `focus` is the entry
    * where typing starts, or `title`.
    */
-  startEditingPart(id: string, part: { kind: 'column' | 'row'; id: string }) {
-    const table = this.elements.get(id)
-    if (table?.type !== 'table') {
+  startEditingPart(
+    id: string,
+    part: { kind: 'column' | 'row' | 'matrix'; id: string },
+  ) {
+    const element = this.elements.get(id)
+    if (
+      (part.kind === 'matrix' ? 'matrix' : 'table') !== element?.type ||
+      (element.type === 'matrix' && element.data.locked === true)
+    ) {
       return
     }
     this.startEditing(id)
@@ -1950,6 +2017,110 @@ export class BoardStore {
     }
   }
 
+  /** The person's own order of a ranking, or null before they sorted. */
+  ownOrder(id: string): string[] | null {
+    const ranking = this.elements.get(id)
+    const key = this.moodKey(id)
+    if (ranking?.type !== 'ranking' || key === null) {
+      return null
+    }
+    return ranking.data.ranks.find((rank) => rank.key === key)?.order ?? null
+  }
+
+  /** What the person chose to see of a ranking with own orders: their own order (the default) or the result. */
+  rankingView(id: string): 'mine' | 'result' | undefined {
+    return this.rankingViews.get(id)
+  }
+
+  setRankingView(id: string, view: 'mine' | 'result') {
+    if (this.rankingViews.get(id) !== view) {
+      this.rankingViews.set(id, view)
+      this.notify()
+    }
+  }
+
+  /** Shows an order of a ranking while an entry is dragged, or none. Nothing is sent. */
+  previewRanking(
+    preview: { id: string; entry: string; order: string[] } | null,
+  ) {
+    this.rankingPreview = preview
+    this.notify()
+  }
+
+  /**
+   * Changes a ranking: shows it at once and has it sent. A change of the shared
+   * list is, with `record`, a step of its own in the history; an own order is
+   * not, like an answer on a mood meter. Editors may; a frozen ranking takes
+   * nothing, a locked one is still sorted.
+   */
+  changeRanking(id: string, op: RankingOp, record = true) {
+    const ranking = this.elements.get(id)
+    if (
+      !this.canEdit ||
+      ranking?.type !== 'ranking' ||
+      ranking.data.frozen === true ||
+      (isLocked(ranking) && !sortsRanking(op))
+    ) {
+      return
+    }
+    const inverse = rankingInverse(ranking.data, op)
+    if (!this.applyRanking(id, op)) {
+      return
+    }
+    if (record && inverse !== null) {
+      this.recordRanking(id, op, inverse)
+    }
+    this.notify()
+  }
+
+  /** Makes a change of an entry that was shown and sent already one step in the history, such as typing in it. */
+  recordRanking(id: string, op: RankingOp, inverse: RankingOp) {
+    this.undoStack.push({ ranking: { element: id, op, inverse } })
+    if (this.undoStack.length > HISTORY_LIMIT) {
+      this.undoStack.shift()
+    }
+    this.redoStack = []
+  }
+
+  private applyRanking(id: string, op: RankingOp): boolean {
+    const ranking = this.elements.get(id)
+    if (ranking?.type !== 'ranking') {
+      return false
+    }
+    const data = withRankingOp(
+      ranking.data,
+      op,
+      this.moodKey(id),
+      this.me?.name,
+    )
+    if (data === ranking.data) {
+      return false
+    }
+    const after = { ...ranking, data }
+    this.elements.set(id, after)
+    this.ordered = null
+    this.changes++
+    this.listener?.changedRanking?.(id, op)
+    this.report([{ id, before: ranking, after }], 'gesture')
+    return true
+  }
+
+  startEditingRanking(id: string, focus: string | null = null) {
+    this.stopEditing()
+    const ranking = this.elements.get(id)
+    if (
+      !this.canEdit ||
+      ranking?.type !== 'ranking' ||
+      isLocked(ranking) ||
+      ranking.data.frozen === true
+    ) {
+      return
+    }
+    this.editing = id
+    this.todoFocus = focus
+    this.notify()
+  }
+
   /** The person's own vote on a poll, if they voted. */
   ownPollVote(id: string): PollVote | undefined {
     const poll = this.elements.get(id)
@@ -1983,6 +2154,23 @@ export class BoardStore {
       this.notify()
     }
     this.listener?.changedPoll?.(id, op)
+  }
+
+  /**
+   * Asks the server to spin a wheel, or to bring its entries back. Editors
+   * may, also on a locked wheel. Nothing changes here: the server picks, and
+   * everybody sees the spin when it tells. It is no step of the history.
+   */
+  changeWheel(id: string, op: WheelOp) {
+    const wheel = this.elements.get(id)
+    if (
+      !this.canEdit ||
+      wheel?.type !== 'wheel' ||
+      (op.op === 'spin' && !canSpin(wheel.data, this.clock.now()))
+    ) {
+      return
+    }
+    this.listener?.changedWheel?.(id, op)
   }
 
   startEditingTodo(id: string, focus: string | null = null) {
@@ -2051,7 +2239,8 @@ export class BoardStore {
     if (id === null) {
       return
     }
-    if (this.elements.get(id)?.type === 'todo' && this.step === null) {
+    const kind = this.elements.get(id)?.type
+    if ((kind === 'todo' || kind === 'ranking') && this.step === null) {
       this.editing = null
       this.todoFocus = null
       this.notify()
@@ -2721,7 +2910,8 @@ export class BoardStore {
       (element) =>
         element.type === 'dot' ||
         (element.type === 'mood' && element.data.votes.length > 0) ||
-        (element.type === 'poll' && element.data.votes.length > 0),
+        (element.type === 'poll' && element.data.votes.length > 0) ||
+        (element.type === 'ranking' && element.data.ranks.length > 0),
     )
   }
 
