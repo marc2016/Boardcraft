@@ -340,6 +340,7 @@ export function frameOf(element: BoardElement, scene: Scene): Box {
     case 'wheel':
     case 'poll':
     case 'table':
+    case 'timeline':
     case 'room':
     case 'matrix':
       return {
@@ -1020,6 +1021,7 @@ export function hits(
     case 'wheel':
     case 'poll':
     case 'table':
+    case 'timeline':
     case 'todo':
     case 'ranking':
       return contains(
@@ -1116,6 +1118,7 @@ export function moved<T extends BoardElement>(
     case 'wheel':
     case 'poll':
     case 'table':
+    case 'timeline':
     case 'todo':
     case 'ranking':
     case 'room':
@@ -1294,6 +1297,7 @@ export function resized<T extends BoardElement>(
       }
     case 'topic':
     case 'table':
+    case 'timeline':
       // A topic takes the size of its text, a table that of its cells: among others they only move.
       return {
         ...element,

@@ -49,6 +49,7 @@ export const TOOL_KEYS: Record<string, Tool> = {
   k: 'todo',
   q: 'inbox',
   g: 'table',
+  z: 'timeline',
   x: 'matrix',
   o: 'anonymous',
   w: 'wheel',

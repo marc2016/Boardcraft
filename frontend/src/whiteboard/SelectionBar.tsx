@@ -37,6 +37,7 @@ import { selectedPad, tearOffBeside } from './pads'
 import { selectedPool, takeDotBeside } from './dots'
 import { DotPoolSettings } from './DotPoolSettings'
 import { selectedMeter } from './mood'
+import { TimelineSettings } from './TimelineSettings'
 import { selectedWheel } from './wheel'
 import { WheelSettings } from './WheelSettings'
 import { MoodSettings } from './MoodSettings'
@@ -253,6 +254,7 @@ export function SelectionBar() {
       element.type === 'icon' ||
       element.type === 'timer' ||
       element.type === 'table' ||
+      element.type === 'timeline' ||
       element.type === 'matrix' ||
       element.type === 'dot',
   )
@@ -268,6 +270,13 @@ export function SelectionBar() {
   const pad = store.canEdit ? selectedPad(store) : undefined
   const pool = store.canEdit ? selectedPool(store) : undefined
   const meter = store.canEdit ? selectedMeter(store) : undefined
+  const timeline =
+    store.canEdit &&
+    selected.length === 1 &&
+    selected[0].type === 'timeline' &&
+    !isLocked(selected[0])
+      ? selected[0]
+      : undefined
   const ranking = store.canEdit ? selectedRanking(store) : undefined
   const poll = store.canEdit ? selectedPoll(store) : undefined
   const matrix = store.canEdit ? selectedMatrix(store) : undefined
@@ -437,6 +446,7 @@ export function SelectionBar() {
         </>
       )}
       {meter !== undefined && <MoodSettings meter={meter} />}
+      {timeline !== undefined && <TimelineSettings timeline={timeline} />}
       {ranking !== undefined && <RankingSettings ranking={ranking} />}
       {poll !== undefined && <PollSettings key={poll.id} poll={poll} />}
       {wheel !== undefined && (

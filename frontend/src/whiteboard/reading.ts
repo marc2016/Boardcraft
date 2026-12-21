@@ -27,6 +27,7 @@ import {
 } from './model'
 import { roomName } from './roomLayout'
 import { tableName } from './tables'
+import { timelineName } from './timelines'
 import { progressOf, progressText } from './todo'
 
 /** How much of a text the name of an element at the end of a line quotes. */
@@ -224,6 +225,8 @@ function name(element: BoardElement, longest: number): string {
     }
     case 'table':
       return tableName(element)
+    case 'timeline':
+      return timelineName(element)
     case 'matrix':
       return matrixName(element, [0, 0, 0, 0])
     case 'room':

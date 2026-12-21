@@ -15,6 +15,7 @@ import {
   type ShapeColor,
   type MatrixElement,
   type TableElement,
+  type TimelineElement,
   type TimerElement,
 } from './model'
 
@@ -89,11 +90,13 @@ export function IconPalette() {
         | IconElement
         | TimerElement
         | TableElement
+        | TimelineElement
         | MatrixElement
         | DotElement =>
         element.type === 'icon' ||
         element.type === 'timer' ||
         element.type === 'table' ||
+        element.type === 'timeline' ||
         element.type === 'matrix' ||
         element.type === 'dot',
     )

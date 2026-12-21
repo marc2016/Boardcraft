@@ -132,6 +132,7 @@ const NAMES = {
   ranking: 'ranking',
   poll: 'poll',
   table: 'table',
+  timeline: 'timeline',
   room: 'room',
   matrix: 'matrix',
 } as const satisfies Record<ElementType, string>

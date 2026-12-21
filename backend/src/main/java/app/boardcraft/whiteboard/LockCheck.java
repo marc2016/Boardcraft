@@ -97,9 +97,11 @@ final class LockCheck {
             case "note" -> {
                 before.remove("cell");
                 after.remove("cell");
+                before.remove("dated");
+                after.remove("dated");
             }
-            // A table grows and shrinks with the notes in it.
-            case "table" -> {
+            // A table and a timeline grow and shrink with the notes in them.
+            case "table", "timeline" -> {
                 before.remove("w");
                 before.remove("h");
                 after.remove("w");

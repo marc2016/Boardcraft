@@ -20,6 +20,7 @@ import {
   isLocked,
   type BoardElement,
   type NoteElement,
+  type TimelineElement,
   type PenElement,
 } from './model'
 import {
@@ -31,6 +32,7 @@ import {
 } from './roomContents'
 import type { BoardStore } from './store'
 import { isInTable, notesOf } from './tableLayout'
+import { isOnTimeline, notesOnTimeline } from './timelineLayout'
 
 /** The note a stroke belongs to, if the stroke names one and it is on the board. */
 export function noteOf(
@@ -235,6 +237,8 @@ export function withInk(
   for (const element of elements) {
     if (element.type === 'table') {
       notesOf(element, all).forEach((note) => ids.add(note.id))
+    } else if (element.type === 'timeline') {
+      notesOnTimeline(element, all).forEach((note) => ids.add(note.id))
     }
   }
   if (elements.some((element) => element.type === 'topic')) {
@@ -285,10 +289,16 @@ function inTableOf(
   ids: ReadonlySet<string>,
   scene: Scene,
 ): boolean {
-  if (element.type !== 'note' || element.data.cell === undefined) {
+  if (element.type !== 'note') {
     return false
   }
-  if (!ids.has(element.data.cell.table)) {
+  const dated = element.data.dated
+  if (dated !== undefined && ids.has(dated.timeline)) {
+    // A note on a timeline goes with its timeline as with a table.
+    const timeline = scene(dated.timeline)
+    return timeline?.type === 'timeline' && isOnTimeline(element, timeline)
+  }
+  if (element.data.cell === undefined || !ids.has(element.data.cell.table)) {
     return false
   }
   const table = scene(element.data.cell.table)
@@ -382,10 +392,16 @@ export function setCarrying(store: BoardStore, next: BoardElement) {
     }
     return
   }
-  if (before?.type === 'table' && next.type === 'table') {
+  if (
+    (before?.type === 'table' && next.type === 'table') ||
+    (before?.type === 'timeline' && next.type === 'timeline')
+  ) {
     const dx = next.data.x - before.data.x
     const dy = next.data.y - before.data.y
-    const notes = notesOf(before, store.everything())
+    const notes =
+      before.type === 'table'
+        ? notesOf(before, store.everything())
+        : notesOnTimeline(before as TimelineElement, store.everything())
     store.set(next)
     if (dx !== 0 || dy !== 0) {
       for (const note of notes) {

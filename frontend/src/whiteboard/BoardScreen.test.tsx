@@ -151,6 +151,7 @@ describe('the board screen', () => {
       'Poll',
       'Wheel of fortune',
       'Table',
+      'Timeline',
       '2×2 matrix',
       'Anonymous area',
       'Mind map',

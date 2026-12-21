@@ -65,6 +65,7 @@ import {
   paletteEdge,
   type MatrixElement,
   type TableElement,
+  type TimelineElement,
   type ShapeColor,
   type TextBoxElement,
   type TodoElement,
@@ -144,6 +145,8 @@ import { useFace } from './fonts'
 import { TimerBody } from './TimerView'
 import { LinkBody } from './LinkCard'
 import { TODO_PROGRESS_SIZE, todoLayout } from './todo'
+import { shownLayout } from './timelines'
+import { dayOf, todayDate, xOfDay } from './timelineLayout'
 
 /** The colour of done entries and of the progress: dark enough to read on every note colour. */
 const TODO_MUTED = '#4b5563'
@@ -1121,6 +1124,12 @@ export const ElementView = memo(function ElementView({
             layout={table ?? tableLayout(element, [])}
             hideText={hideText}
           />
+        </g>
+      )
+    case 'timeline':
+      return (
+        <g data-element={elementId} data-type="timeline">
+          <TimelineBody element={element} hideText={hideText} />
         </g>
       )
     case 'pad':
@@ -2893,6 +2902,267 @@ function MatrixBody({
             {yAxis}
           </text>
         </>
+      )}
+    </>
+  )
+}
+
+/** The red of today's line on a timeline. */
+const TODAY = '#dc2626'
+const TIMELINE_MUTED = '#4b5563'
+
+/**
+ * A timeline (#389): a card tinted in its colour, an axis with the units of its
+ * scale and the larger units below them, faint lines down through the band of
+ * notes, milestones as diamonds on the axis with their titles above, phases as
+ * bars in lanes, and a red line on today. The notes are elements of their own.
+ */
+function TimelineBody({
+  element,
+  hideText,
+}: {
+  element: TimelineElement
+  hideText: boolean
+}) {
+  // Drawn anew in the language shown when it changes.
+  const t = useT()
+  const { x, y, h, color } = element.data
+  const layout = shownLayout(element)
+  const w = layout.w
+  const accent = color === 'white' ? TABLE_PRIMARY : ICON_COLORS[color]
+  const background = shapeBackground(color, 20)
+  const clip = `timeline-${element.id}`
+  const today = dayOf(todayDate())
+  const showToday = today >= layout.first && today <= layout.last
+  const todayX = xOfDay(layout, today)
+  const { axisY } = layout
+  return (
+    <>
+      <rect
+        className="note-shadow"
+        x={x + 1}
+        y={y + 3}
+        width={w - 2}
+        height={h}
+        rx={TABLE_RADIUS}
+        fill="rgb(17 24 39 / 0.14)"
+      />
+      <rect
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={TABLE_RADIUS}
+        fill={`rgb(${background.map(Math.round).join(' ')})`}
+      />
+      <clipPath id={clip}>
+        <rect x={x} y={y} width={w} height={h} rx={TABLE_RADIUS} />
+      </clipPath>
+      <g clipPath={`url(#${clip})`}>
+        {layout.minor.map((unit, index) => (
+          <line
+            key={`grid-${index}`}
+            x1={unit.x}
+            x2={unit.x}
+            y1={axisY}
+            y2={y + h}
+            stroke={accent}
+            strokeOpacity={0.12}
+            strokeWidth={1}
+          />
+        ))}
+        {layout.phases.map((phase) => (
+          <g key={phase.id} data-slot="timeline-phase" data-phase={phase.id}>
+            <rect
+              x={phase.box.x + 1}
+              y={phase.box.y}
+              width={Math.max(phase.box.w - 2, 2)}
+              height={phase.box.h}
+              rx={6}
+              fill={accent}
+              fillOpacity={0.22}
+              stroke={accent}
+              strokeWidth={1.5}
+            />
+            {!hideText && (
+              <svg
+                x={phase.box.x + 8}
+                y={phase.box.y}
+                width={Math.max(phase.box.w - 16, 0)}
+                height={phase.box.h}
+                overflow="hidden"
+              >
+                <text
+                  x={0}
+                  y={phase.box.h / 2}
+                  dominantBaseline="central"
+                  fontFamily={FONT_FAMILY}
+                  fontSize={13}
+                  fontWeight={600}
+                  fill={TEXT_COLOR}
+                  style={{ whiteSpace: 'pre' }}
+                >
+                  {phase.title}
+                </text>
+              </svg>
+            )}
+          </g>
+        ))}
+      </g>
+      <line
+        x1={layout.axisLeft}
+        x2={layout.axisRight}
+        y1={axisY}
+        y2={axisY}
+        stroke={accent}
+        strokeWidth={3}
+        strokeLinecap="round"
+      />
+      {layout.minor.map((unit, index) => (
+        <g key={`minor-${index}`}>
+          <line
+            x1={unit.x}
+            x2={unit.x}
+            y1={axisY}
+            y2={axisY + 8}
+            stroke={accent}
+            strokeWidth={1.5}
+          />
+          {!hideText && unit.w >= unit.label.length * 7 + 6 && (
+            <text
+              x={unit.x + unit.w / 2}
+              y={axisY + 20}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontFamily={FONT_FAMILY}
+              fontSize={12}
+              fill={TIMELINE_MUTED}
+            >
+              {unit.label}
+            </text>
+          )}
+        </g>
+      ))}
+      {layout.major.map((unit, index) => (
+        <g key={`major-${index}`}>
+          <line
+            x1={unit.x}
+            x2={unit.x}
+            y1={axisY - 6}
+            y2={axisY + 52}
+            stroke={accent}
+            strokeOpacity={0.5}
+            strokeWidth={1.5}
+          />
+          {!hideText && (
+            <svg
+              x={unit.x + 5}
+              y={axisY + 32}
+              width={Math.max(unit.w - 8, 0)}
+              height={20}
+              overflow="hidden"
+            >
+              <text
+                x={0}
+                y={10}
+                dominantBaseline="central"
+                fontFamily={FONT_FAMILY}
+                fontSize={12}
+                fontWeight={600}
+                fill={TEXT_COLOR}
+                style={{ whiteSpace: 'pre' }}
+              >
+                {unit.label}
+              </text>
+            </svg>
+          )}
+        </g>
+      ))}
+      {layout.milestones.map((milestone) => (
+        <g
+          key={milestone.id}
+          data-slot="timeline-milestone"
+          data-milestone={milestone.id}
+        >
+          <line
+            x1={milestone.x}
+            x2={milestone.x}
+            y1={milestone.label.y + milestone.label.h}
+            y2={axisY}
+            stroke={accent}
+            strokeWidth={1.5}
+          />
+          <rect
+            x={milestone.label.x}
+            y={milestone.label.y}
+            width={milestone.label.w}
+            height={milestone.label.h}
+            rx={milestone.label.h / 2}
+            fill="#ffffff"
+            stroke={accent}
+            strokeWidth={1.5}
+          />
+          {!hideText && (
+            <svg
+              x={milestone.label.x + 10}
+              y={milestone.label.y}
+              width={Math.max(milestone.label.w - 20, 0)}
+              height={milestone.label.h}
+              overflow="hidden"
+            >
+              <text
+                x={(milestone.label.w - 20) / 2}
+                y={milestone.label.h / 2}
+                textAnchor="middle"
+                dominantBaseline="central"
+                fontFamily={FONT_FAMILY}
+                fontSize={13}
+                fontWeight={600}
+                fill={TEXT_COLOR}
+                style={{ whiteSpace: 'pre' }}
+              >
+                {milestone.title}
+              </text>
+            </svg>
+          )}
+          <rect
+            x={milestone.x - 7}
+            y={axisY - 7}
+            width={14}
+            height={14}
+            transform={`rotate(45 ${milestone.x} ${axisY})`}
+            fill={accent}
+            stroke="#ffffff"
+            strokeWidth={2}
+          />
+        </g>
+      ))}
+      {showToday && (
+        <g data-slot="timeline-today">
+          <line
+            x1={todayX}
+            x2={todayX}
+            y1={y + 18}
+            y2={y + h - 6}
+            stroke={TODAY}
+            strokeWidth={2}
+            strokeDasharray="6 4"
+          />
+          {!hideText && (
+            <text
+              x={todayX}
+              y={y + 10}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontFamily={FONT_FAMILY}
+              fontSize={11}
+              fontWeight={700}
+              fill={TODAY}
+            >
+              {t.board.timeline.today}
+            </text>
+          )}
+        </g>
       )}
     </>
   )
