@@ -118,3 +118,30 @@ test('a wheel in German', async ({ page, boardServer }) => {
   await page.waitForTimeout(500)
   await page.screenshot({ path: 'test-results/wheel-settings-de.png' })
 })
+
+test('the hint of an empty wheel is whole in German (#406)', async ({
+  page,
+  boardServer,
+}) => {
+  await page.route('**/api/session', (route) =>
+    route.fulfill({
+      json: {
+        account: { ...ada, admin: false, language: 'de' },
+        registrationOpen: true,
+        oidc: null,
+        emailDelivery: false,
+        videos: true,
+      },
+      headers: { 'Set-Cookie': 'XSRF-TOKEN=e2e-token; Path=/; SameSite=Lax' },
+    }),
+  )
+  boardServer.has(BOARD, wheel('w', { entries: [] }))
+  await openBoard(page)
+  const hint = page.locator('[data-wheel-line="hint"]')
+  await expect(hint).toHaveText('Füge Einträge hinzu, um zu drehen')
+  // It stays inside the wheel's box.
+  const box = await boxOf(element(page, 'w'))
+  const line = await boxOf(hint)
+  expect(line.x).toBeGreaterThanOrEqual(box.x)
+  expect(line.x + line.width).toBeLessThanOrEqual(box.x + box.width)
+})

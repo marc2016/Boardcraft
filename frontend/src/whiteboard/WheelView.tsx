@@ -140,6 +140,16 @@ export function WheelBody({ element }: { element: WheelElement }) {
     ),
   )
   const textRoom = r * 0.9 - hub * 1.35
+  const lineRoom = element.data.w * 0.96
+  // A hint shrinks to fit, down to two thirds, so that a long language keeps
+  // all of it (#406); a name that is still too wide is cut.
+  const lineFont =
+    winner === undefined && line !== ''
+      ? Math.max(
+          lineSize * (2 / 3),
+          Math.min(lineSize, (lineSize * lineRoom) / textWidth(line, lineSize)),
+        )
+      : lineSize
   const pointer = Math.max(4, r * 0.1)
   return (
     <>
@@ -255,11 +265,11 @@ export function WheelBody({ element }: { element: WheelElement }) {
           textAnchor="middle"
           dominantBaseline="central"
           fontFamily={FONT_FAMILY}
-          fontSize={lineSize}
+          fontSize={lineFont}
           fontWeight={winner !== undefined ? 700 : 400}
           fill={winner !== undefined ? TEXT_COLOR : HINT_COLOR}
         >
-          {cut(line, element.data.w * 0.96, lineSize)}
+          {cut(line, lineRoom, lineFont)}
         </text>
       )}
     </>
