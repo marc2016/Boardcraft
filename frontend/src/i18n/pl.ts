@@ -437,7 +437,7 @@ export const messages: Messages = {
         'Które narzędzia pokazuje pasek narzędzi tablicy i w jakiej kolejności. Pozostałe zostają w menu „Więcej narzędzi” i zachowują swoje klawisze. Zapisywane z twoim kontem.',
     },
     assistants: {
-      title: 'Asystenci',
+      title: 'Asystenci i API',
       description:
         'Pozwól asystentom AI, takim jak Claude, czytać i edytować twoje tablice, z twoimi uprawnieniami.',
       off: 'Administrator wyłączył asystentów.',
@@ -482,6 +482,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `„${name}” od teraz nie ma dostępu do twoich tablic.`,
       revokeToken: 'Unieważnij token',
+      apiOff: 'Administrator wyłączył publiczne API.',
+      apiAddress: 'Adres publicznego API',
+      apiHowTo:
+        'Skrypty i inne narzędzia wywołują je z tokenem utworzonym poniżej, wysłanym jako',
+      docs: 'Dokumentacja API (Swagger)',
+      allBoards: 'wszystkie tablice',
+      onBoard: (name) => `tylko „${name}”`,
+      boardTokensHint:
+        'Token tylko dla jednej tablicy tworzysz w ustawieniach tej tablicy.',
     },
     about: {
       title: 'Informacje',
@@ -664,6 +673,13 @@ export const messages: Messages = {
       allow: 'Zezwalaj na asystentów',
       hint: 'Każdy może połączyć asystenta ze swoim kontem, który wtedy czyta i edytuje jego tablice z jego uprawnieniami. Wyłączenie zatrzymuje od razu wszystkich asystentów; połączenia i tokeny zostają.',
     },
+    publicApi: {
+      title: 'Publiczne API',
+      description:
+        'Skrypty i inne narzędzia, które czytają i wypełniają tablice tokenem, pod /api/v1.',
+      allow: 'Zezwalaj na publiczne API',
+      hint: 'Każdy może tworzyć tokeny dla swojego konta lub jednej tablicy i używać ich z REST API, opisanym przez OpenAPI i Swagger. Wyłączenie od razu odpowiada 404 na każde wywołanie; tokeny zostają.',
+    },
     guestLinks: {
       title: 'Linki dla gości',
       description: 'Osoby bez konta na tablicy, przez link od jej właściciela.',
@@ -816,6 +832,8 @@ export const messages: Messages = {
         on ? 'włączył(a) historię tablic' : 'wyłączył(a) historię tablic',
       assistants: (on) =>
         on ? 'włączył(a) asystentów' : 'wyłączył(a) asystentów',
+      publicApi: (on) =>
+        on ? 'włączył(a) publiczne API' : 'wyłączył(a) publiczne API',
       noteSize: (size) => `ustawił(a) rozmiar nowych karteczek na ${size}`,
       blockedEmailDomains: 'zmienił(a) zablokowane domeny e-mail',
       allowedEmailDomains: 'zmienił(a) dozwolone domeny e-mail',
@@ -984,6 +1002,18 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Utwórz link dla edytorów'
             : 'Utwórz link dla widzów',
+      },
+      tokens: {
+        title: 'Tokeny API',
+        explained:
+          'Tokeny dla skryptów, asystentów i innych narzędzi, które sięgają tylko do tej tablicy, przez publiczne API i serwer MCP. Nigdy nie pozwalają na więcej niż rola osoby, która je utworzyła.',
+        ownerExplained:
+          'Jako właściciel widzisz tokeny wszystkich osób na tej tablicy i możesz je unieważnić.',
+        none: 'Ta tablica nie ma tokenów.',
+        by: (name) => `od ${name}`,
+        off: 'Administrator wyłączył publiczne API i asystentów.',
+        readOnlyRole:
+          'Jako przeglądający możesz tworzyć tylko tokeny do odczytu.',
       },
       history: {
         title: 'Historia',

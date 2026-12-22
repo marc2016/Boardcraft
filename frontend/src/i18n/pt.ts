@@ -444,7 +444,7 @@ export const messages: Messages = {
         'Que ferramentas a barra de ferramentas de um quadro mostra, e por que ordem. As outras ficam no menu «Mais ferramentas» e mantêm as suas teclas. Guardado com a tua conta.',
     },
     assistants: {
-      title: 'Assistentes',
+      title: 'Assistentes e API',
       description:
         'Deixa assistentes de IA como o Claude ler e editar os teus quadros, com as tuas permissões.',
       off: 'A administração desativou os assistentes.',
@@ -489,6 +489,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `«${name}» deixa de ter acesso aos teus quadros, a partir de agora.`,
       revokeToken: 'Revogar token',
+      apiOff: 'A administração desligou a API pública.',
+      apiAddress: 'Endereço da API pública',
+      apiHowTo:
+        'Scripts e outras ferramentas chamam-na com um token criado abaixo, enviado como',
+      docs: 'Documentação da API (Swagger)',
+      allBoards: 'todos os quadros',
+      onBoard: (name) => `só «${name}»`,
+      boardTokensHint:
+        'Um token só para um quadro cria-se nas definições desse quadro.',
     },
     about: {
       title: 'Acerca de',
@@ -653,6 +662,13 @@ export const messages: Messages = {
       allow: 'Permitir assistentes',
       hint: 'Cada pessoa pode ligar um assistente à sua conta, que passa a ler e editar os seus quadros com as suas permissões. Desligar para todos os assistentes de uma vez; as ligações e os tokens mantêm-se.',
     },
+    publicApi: {
+      title: 'API pública',
+      description:
+        'Scripts e outras ferramentas que leem e preenchem quadros com um token, em /api/v1.',
+      allow: 'Permitir a API pública',
+      hint: 'Cada pessoa pode criar tokens para a sua conta ou para um quadro e usá-los com a API REST, descrita com OpenAPI e Swagger. Desligar responde logo com 404 a cada chamada; os tokens mantêm-se.',
+    },
     guestLinks: {
       title: 'Links de convidado',
       description:
@@ -799,6 +815,8 @@ export const messages: Messages = {
           : 'desligou o histórico dos quadros',
       assistants: (on) =>
         on ? 'ligou os assistentes' : 'desligou os assistentes',
+      publicApi: (on) =>
+        on ? 'ligou a API pública' : 'desligou a API pública',
       noteSize: (size) =>
         `definiu o tamanho das notas adesivas novas para ${size}`,
       blockedEmailDomains: 'alterou os domínios de e-mail bloqueados',
@@ -949,6 +967,17 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Criar ligação para editores'
             : 'Criar ligação para leitores',
+      },
+      tokens: {
+        title: 'Tokens de API',
+        explained:
+          'Tokens para scripts, assistentes e outras ferramentas que só chegam a este quadro, pela API pública e pelo servidor MCP. Nunca permitem mais do que o papel de quem os criou.',
+        ownerExplained:
+          'Como proprietário, vês os tokens de todas as pessoas deste quadro e podes revogá-los.',
+        none: 'Não há tokens para este quadro.',
+        by: (name) => `de ${name}`,
+        off: 'A administração desligou a API pública e os assistentes.',
+        readOnlyRole: 'Como leitor, podes criar tokens que só leem.',
       },
       history: {
         title: 'Histórico',

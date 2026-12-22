@@ -5,8 +5,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
-import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -39,8 +37,6 @@ class McpEndpointFilter extends OncePerRequestFilter {
 
     static final int MAX_BODY = 1024 * 1024;
 
-    static final int CALLS_PER_MINUTE = 120;
-
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AccessTokens tokens;
@@ -49,13 +45,13 @@ class McpEndpointFilter extends OncePerRequestFilter {
 
     private final InstanceSettings instance;
 
-    private final RateWindows calls;
+    private final TokenCalls calls;
 
-    McpEndpointFilter(AccessTokens tokens, OAuthFlow flow, InstanceSettings instance, Clock clock) {
+    McpEndpointFilter(AccessTokens tokens, OAuthFlow flow, InstanceSettings instance, TokenCalls calls) {
         this.tokens = tokens;
         this.flow = flow;
         this.instance = instance;
-        this.calls = new RateWindows(clock, Duration.ofMinutes(1), CALLS_PER_MINUTE);
+        this.calls = calls;
     }
 
     @Override
@@ -80,7 +76,7 @@ class McpEndpointFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        long wait = this.calls.take(bearer.get().tokenId().toString(), 1);
+        long wait = this.calls.take(bearer.get());
         if (wait > 0) {
             response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(wait));
             json(response, 429, "rate_limited", "Too many requests. Try again in %d seconds.".formatted(wait));

@@ -44,3 +44,18 @@ boardcraft:
   # The address under which people reach this instance. Links in emails, passkeys
   # and the return address for the OIDC provider are derived from it.
   base-url: http://localhost:8080
+
+# The description and the Swagger page of the public API (change add-public-rest-api).
+# Only the controllers of the public API are described, not the app's own API.
+springdoc:
+  packages-to-scan: app.boardcraft.publicapi
+  paths-to-match: /api/v1/**
+  api-docs:
+    path: /api/v1/openapi.json
+  swagger-ui:
+    path: /api/v1/docs
+    try-it-out-enabled: true
+    disable-swagger-default-url: true
+    display-request-duration: true
+    operations-sorter: method
+    tags-sorter: alpha

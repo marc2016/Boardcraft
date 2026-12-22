@@ -76,7 +76,7 @@ class AdminController {
 
     /** The settings of the instance; a field left out of a change stays as it is. */
     record Settings(Boolean registrationOpen, Integer noteSize, Boolean videosEnabled, Boolean boardHistory,
-            Boolean mcpEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks,
+            Boolean mcpEnabled, Boolean apiEnabled, Boolean miroImport, Boolean miroConnect, Boolean guestLinks,
             Integer videoUploadMb, List<String> blockedEmailDomains, List<String> allowedEmailDomains,
             Integer listedEmailDomains) {
     }
@@ -312,7 +312,8 @@ class AdminController {
     Settings settings() {
         return new Settings(this.instanceSettings.registrationOpen(), this.instanceSettings.noteSize(),
                 this.instanceSettings.videosEnabled(), this.history.onForInstance(),
-                this.instanceSettings.mcpEnabled(), this.instanceSettings.miroImport(), this.miro.configured(),
+                this.instanceSettings.mcpEnabled(), this.instanceSettings.apiEnabled(),
+                this.instanceSettings.miroImport(), this.miro.configured(),
                 this.guestLinks.available(), this.instanceSettings.videoUploadMb(),
                 this.instanceSettings.blockedEmailDomains(), this.instanceSettings.allowedEmailDomains(),
                 this.disposableEmails.listedCount());
@@ -349,6 +350,10 @@ class AdminController {
         if (settings.mcpEnabled() != null && settings.mcpEnabled() != this.instanceSettings.mcpEnabled()) {
             this.instanceSettings.setMcpEnabled(settings.mcpEnabled());
             changed.put("mcpEnabled", settings.mcpEnabled());
+        }
+        if (settings.apiEnabled() != null && settings.apiEnabled() != this.instanceSettings.apiEnabled()) {
+            this.instanceSettings.setApiEnabled(settings.apiEnabled());
+            changed.put("apiEnabled", settings.apiEnabled());
         }
         if (settings.guestLinks() != null && settings.guestLinks() != this.guestLinks.available()) {
             this.guestLinks.setAvailable(settings.guestLinks());

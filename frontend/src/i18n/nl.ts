@@ -442,7 +442,7 @@ export const messages: Messages = {
         'Welke gereedschappen de werkbalk van een bord toont, en in welke volgorde. De andere blijven in het menu „Meer gereedschap” en houden hun toetsen. Opgeslagen bij je account.',
     },
     assistants: {
-      title: 'Assistenten',
+      title: 'Assistenten en API',
       description:
         'Laat AI-assistenten zoals Claude je borden lezen en bewerken, met jouw rechten.',
       off: 'De beheerder heeft assistenten uitgeschakeld.',
@@ -488,6 +488,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `“${name}” kan vanaf nu niet meer bij je borden.`,
       revokeToken: 'Token intrekken',
+      apiOff: 'De beheerder heeft de openbare API uitgeschakeld.',
+      apiAddress: 'Adres van de openbare API',
+      apiHowTo:
+        'Scripts en andere tools roepen hem aan met een token van hieronder, verstuurd als',
+      docs: 'API-documentatie (Swagger)',
+      allBoards: 'alle borden',
+      onBoard: (name) => `alleen ‘${name}’`,
+      boardTokensHint:
+        'Een token voor één bord maak je in de instellingen van dat bord.',
     },
     about: {
       title: 'Over',
@@ -652,6 +661,13 @@ export const messages: Messages = {
       allow: 'Assistenten toestaan',
       hint: 'Iedereen kan een assistent aan zijn account koppelen, die dan zijn borden leest en bewerkt met zijn rechten. Uitzetten stopt alle assistenten tegelijk; koppelingen en tokens blijven bewaard.',
     },
+    publicApi: {
+      title: 'Openbare API',
+      description:
+        'Scripts en andere tools die borden met een token lezen en vullen, onder /api/v1.',
+      allow: 'Openbare API toestaan',
+      hint: 'Iedereen kan tokens maken voor zijn account of voor één bord en daarmee de REST-API gebruiken, beschreven met OpenAPI en Swagger. Uitzetten beantwoordt elke aanroep meteen met 404; tokens blijven bewaard.',
+    },
     guestLinks: {
       title: 'Gastlinks',
       description:
@@ -799,6 +815,10 @@ export const messages: Messages = {
           : 'heeft de bordgeschiedenis uitgezet',
       assistants: (on) =>
         on ? 'heeft assistenten aangezet' : 'heeft assistenten uitgezet',
+      publicApi: (on) =>
+        on
+          ? 'heeft de openbare API aangezet'
+          : 'heeft de openbare API uitgezet',
       noteSize: (size) =>
         `heeft de grootte van nieuwe plakbriefjes op ${size} gezet`,
       blockedEmailDomains: 'heeft de geblokkeerde e-maildomeinen gewijzigd',
@@ -949,6 +969,17 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Link voor bewerkers maken'
             : 'Link voor kijkers maken',
+      },
+      tokens: {
+        title: 'API-tokens',
+        explained:
+          'Tokens voor scripts, assistenten en andere tools die alleen dit bord bereiken, via de openbare API en de MCP-server. Ze staan nooit meer toe dan de rol van wie ze heeft gemaakt.',
+        ownerExplained:
+          'Als eigenaar zie je de tokens van iedereen op dit bord en kun je ze intrekken.',
+        none: 'Er zijn geen tokens voor dit bord.',
+        by: (name) => `van ${name}`,
+        off: 'De beheerder heeft de openbare API en assistenten uitgeschakeld.',
+        readOnlyRole: 'Als kijker kun je tokens maken die alleen lezen.',
       },
       history: {
         title: 'Geschiedenis',

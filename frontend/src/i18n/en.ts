@@ -440,7 +440,7 @@ export const en = {
         'Which tools the toolbar of a board shows, and in which order. The others stay in the menu “More tools” and keep their keys. Saved with your account.',
     },
     assistants: {
-      title: 'Assistants',
+      title: 'Assistants and API',
       description:
         'Let AI assistants such as Claude read and edit your boards, with your rights.',
       off: 'The administrator has switched assistants off.',
@@ -485,6 +485,15 @@ export const en = {
       endText: (name: string) =>
         `“${name}” can no longer reach your boards, starting now.`,
       revokeToken: 'Revoke token',
+      apiOff: 'The administrator has switched the public API off.',
+      apiAddress: 'Address of the public API',
+      apiHowTo:
+        'Scripts and other tools call it with a token from below, sent as',
+      docs: 'API documentation (Swagger)',
+      allBoards: 'all boards',
+      onBoard: (name: string) => `only “${name}”`,
+      boardTokensHint:
+        'A token for one board only is created in the settings of that board.',
     },
     about: {
       title: 'About',
@@ -648,6 +657,13 @@ export const en = {
       allow: 'Allow assistants',
       hint: 'People can connect an assistant to their account, which then reads and edits their boards with their rights. Switching it off stops every assistant at once; connections and tokens are kept.',
     },
+    publicApi: {
+      title: 'Public API',
+      description:
+        'Scripts and other tools that read and fill boards with a token, under /api/v1.',
+      allow: 'Allow the public API',
+      hint: 'People can create tokens for their account or for one board and use them with the REST API, described with OpenAPI and Swagger. Switching it off answers every call with 404 at once; tokens are kept.',
+    },
     guestLinks: {
       title: 'Guest links',
       description:
@@ -792,6 +808,8 @@ export const en = {
         on ? 'switched board history on' : 'switched board history off',
       assistants: (on: boolean): string =>
         on ? 'switched assistants on' : 'switched assistants off',
+      publicApi: (on: boolean): string =>
+        on ? 'switched the public API on' : 'switched the public API off',
       noteSize: (size: string) => `set the size of new sticky notes to ${size}`,
       blockedEmailDomains: 'changed the blocked email domains',
       allowedEmailDomains: 'changed the allowed email domains',
@@ -942,6 +960,17 @@ export const en = {
           role === 'editor'
             ? 'Create link for editors'
             : 'Create link for viewers',
+      },
+      tokens: {
+        title: 'API tokens',
+        explained:
+          'Tokens for scripts, assistants and other tools that reach only this board, through the public API and the MCP server. They never allow more than the role of the person who created them.',
+        ownerExplained:
+          'As an owner, you see the tokens of everybody on this board and can revoke them.',
+        none: 'There are no tokens for this board.',
+        by: (name: string) => `by ${name}`,
+        off: 'The administrator has switched the public API and assistants off.',
+        readOnlyRole: 'As a viewer, you can create tokens that only read.',
       },
       history: {
         title: 'History',

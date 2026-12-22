@@ -452,7 +452,7 @@ export const messages: Messages = {
         'Les outils affichés dans la barre d’outils d’un tableau, et dans quel ordre. Les autres restent dans le menu « Plus d’outils » et gardent leurs touches. Enregistré avec ton compte.',
     },
     assistants: {
-      title: 'Assistants',
+      title: 'Assistants et API',
       description:
         'Laisse des assistants IA comme Claude lire et modifier tes tableaux, avec tes droits.',
       off: 'L’administration a désactivé les assistants.',
@@ -498,6 +498,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `« ${name} » n’a plus accès à tes tableaux, dès maintenant.`,
       revokeToken: 'Révoquer le jeton',
+      apiOff: 'L’administration a désactivé l’API publique.',
+      apiAddress: 'Adresse de l’API publique',
+      apiHowTo:
+        'Les scripts et autres outils l’appellent avec un jeton créé ci-dessous, envoyé ainsi :',
+      docs: 'Documentation de l’API (Swagger)',
+      allBoards: 'tous les tableaux',
+      onBoard: (name) => `seulement « ${name} »`,
+      boardTokensHint:
+        'Un jeton pour un seul tableau se crée dans les paramètres de ce tableau.',
     },
     about: {
       title: 'À propos',
@@ -660,6 +669,13 @@ export const messages: Messages = {
       allow: 'Autoriser les assistants',
       hint: 'Chacun peut connecter un assistant à son compte, qui lit et modifie alors ses tableaux avec ses droits. Le désactiver arrête tous les assistants d’un coup ; les connexions et les jetons sont conservés.',
     },
+    publicApi: {
+      title: 'API publique',
+      description:
+        'Les scripts et autres outils qui lisent et remplissent les tableaux avec un jeton, sous /api/v1.',
+      allow: 'Autoriser l’API publique',
+      hint: 'Chacun peut créer des jetons pour son compte ou pour un tableau et les utiliser avec l’API REST, décrite avec OpenAPI et Swagger. La désactiver répond aussitôt 404 à chaque appel ; les jetons sont conservés.',
+    },
     guestLinks: {
       title: 'Liens invités',
       description:
@@ -806,6 +822,8 @@ export const messages: Messages = {
           : 'a désactivé l’historique des tableaux',
       assistants: (on) =>
         on ? 'a activé les assistants' : 'a désactivé les assistants',
+      publicApi: (on) =>
+        on ? 'a activé l’API publique' : 'a désactivé l’API publique',
       noteSize: (size) =>
         `a fixé la taille des nouvelles notes adhésives à ${size}`,
       blockedEmailDomains: 'a modifié les domaines e-mail bloqués',
@@ -959,6 +977,18 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Créer un lien pour les éditeurs'
             : 'Créer un lien pour les lecteurs',
+      },
+      tokens: {
+        title: 'Jetons d’API',
+        explained:
+          'Des jetons pour les scripts, assistants et autres outils qui n’atteignent que ce tableau, par l’API publique et le serveur MCP. Ils ne permettent jamais plus que le rôle de la personne qui les a créés.',
+        ownerExplained:
+          'En tant que propriétaire, tu vois les jetons de tout le monde sur ce tableau et tu peux les révoquer.',
+        none: 'Il n’y a aucun jeton pour ce tableau.',
+        by: (name) => `de ${name}`,
+        off: 'L’administration a désactivé l’API publique et les assistants.',
+        readOnlyRole:
+          'En tant que lecteur, tu peux créer des jetons qui ne font que lire.',
       },
       history: {
         title: 'Historique',

@@ -1,5 +1,7 @@
 package app.boardcraft.mcp;
 
+import app.boardcraft.mcp.BoardTools.ToolError.Kind;
+
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -82,8 +84,32 @@ public class BoardTools {
     /** A tool call that cannot be done; the message goes to the assistant. */
     public static final class ToolError extends RuntimeException {
 
+        /** What went wrong, for callers that answer with a status, such as the public API. */
+        public enum Kind {
+            INVALID, NOT_FOUND, FORBIDDEN, LOCKED, RATE_LIMITED
+        }
+
+        private final Kind kind;
+
         public ToolError(String message) {
+            this(Kind.INVALID, message);
+        }
+
+        public ToolError(Kind kind, String message) {
             super(message, null, false, false);
+            this.kind = kind;
+        }
+
+        public Kind kind() {
+            return this.kind;
+        }
+
+        static ToolError readOnly() {
+            return new ToolError(Kind.FORBIDDEN, "This connection may only read boards.");
+        }
+
+        static ToolError notFound() {
+            return new ToolError(Kind.NOT_FOUND, "Board not found.");
         }
     }
 
@@ -134,7 +160,7 @@ public class BoardTools {
                 : List.of(query.toLowerCase(Locale.ROOT).strip().split("\\s+"));
         ObjectNode result = JSON.createObjectNode();
         ArrayNode list = result.putArray("boards");
-        for (Board board : this.access.overview(bearer.accountId())) {
+        for (Board board : overview(bearer)) {
             String name = board.name().toLowerCase(Locale.ROOT);
             if (!words.stream().allMatch(name::contains)) {
                 continue;
@@ -231,7 +257,7 @@ public class BoardTools {
         }
         List<String> words = List.of(query.toLowerCase(Locale.ROOT).trim().split("\\s+"));
         List<Board> boards = args.hasNonNull("boardId") ? List.of(board(bearer, args, Role.VIEWER))
-                : this.access.overview(bearer.accountId());
+                : overview(bearer);
         ObjectNode result = JSON.createObjectNode();
         ArrayNode hits = result.putArray("hits");
         outer: for (Board board : boards) {
@@ -799,14 +825,17 @@ public class BoardTools {
 
     ObjectNode createBoard(Bearer bearer, JsonNode args) {
         if (!bearer.mayWrite()) {
-            throw new ToolError("This connection may only read boards.");
+            throw ToolError.readOnly();
+        }
+        if (bearer.board() != null) {
+            throw new ToolError(Kind.FORBIDDEN, "This token is for one board only and cannot create boards.");
         }
         String name = text(args.get("name"), 200);
         if (name == null || name.isBlank()) {
             throw new ToolError("Give the board a name.");
         }
         if (this.newBoards.take(bearer.accountId().toString(), 1) > 0) {
-            throw new ToolError("Too many new boards in a short time. Wait a minute.");
+            throw new ToolError(Kind.RATE_LIMITED, "Too many new boards in a short time. Wait a minute.");
         }
         Board board;
         try {
@@ -826,7 +855,7 @@ public class BoardTools {
      */
     ObjectNode copyToBoard(Bearer bearer, JsonNode args) {
         if (!bearer.mayWrite()) {
-            throw new ToolError("This connection may only read boards.");
+            throw ToolError.readOnly();
         }
         Board from = boardNamed(bearer, args.get("fromBoard"), Role.VIEWER, "fromBoard");
         Board to = boardNamed(bearer, args.get("toBoard"), Role.EDITOR, "toBoard");
@@ -945,14 +974,17 @@ public class BoardTools {
         if (board == null) {
             throw new ToolError("Give %s, a board id as list_boards shows it.".formatted(field));
         }
+        if (!bearer.reaches(board)) {
+            throw ToolError.notFound();
+        }
         try {
             return this.access.require(board, bearer.accountId(), minimum);
         }
         catch (ApiException ex) {
             if (ex.status().value() == 404) {
-                throw new ToolError("Board not found.");
+                throw ToolError.notFound();
             }
-            throw new ToolError("Your role on the board to copy to does not allow editing.");
+            throw new ToolError(Kind.FORBIDDEN, "Your role on the board to copy to does not allow editing.");
         }
     }
 
@@ -962,13 +994,14 @@ public class BoardTools {
         int count = puts.size() + deletes.size();
         long wait = this.changes.take(bearer.tokenId().toString(), count);
         if (wait > 0) {
-            throw new ToolError("Too many changes in a short time. Try again in %d seconds.".formatted(wait));
+            throw new ToolError(Kind.RATE_LIMITED, "Too many changes in a short time. Try again in %d seconds.".formatted(wait));
         }
         try {
             return this.rooms.apply(board.id(), bearer.accountId(), puts, deletes, bearer.request());
         }
         catch (Refused refused) {
-            throw new ToolError(switch (refused.getMessage()) {
+            throw new ToolError(refused.getMessage().equals("locked") ? Kind.LOCKED : Kind.INVALID,
+                    switch (refused.getMessage()) {
                 case "too_many_elements" -> "The board would have too many elements.";
                 case "videos_off" -> "Videos are switched off.";
                 default -> "The board refused the change (%s).".formatted(refused.getMessage());
@@ -976,23 +1009,36 @@ public class BoardTools {
         }
     }
 
-    Board board(Bearer bearer, JsonNode args, Role minimum) {
+    /**
+     * The board named by {@code boardId} in the arguments, if the token reaches it and the person has at least
+     * the role.
+     * @throws ToolError when not
+     */
+    public Board board(Bearer bearer, JsonNode args, Role minimum) {
         if (minimum == Role.EDITOR && !bearer.mayWrite()) {
-            throw new ToolError("This connection may only read boards.");
+            throw ToolError.readOnly();
         }
         UUID id = uuid(args.get("boardId"));
         if (id == null) {
             throw new ToolError("Give a boardId, as list_boards shows it.");
+        }
+        if (!bearer.reaches(id)) {
+            throw ToolError.notFound();
         }
         try {
             return this.access.require(id, bearer.accountId(), minimum);
         }
         catch (ApiException ex) {
             if (ex.status().value() == 404) {
-                throw new ToolError("Board not found.");
+                throw ToolError.notFound();
             }
-            throw new ToolError("Your role on this board does not allow editing.");
+            throw new ToolError(Kind.FORBIDDEN, "Your role on this board does not allow editing.");
         }
+    }
+
+    /** The boards the person is a member of that the token reaches, the one worked on last first. */
+    List<Board> overview(Bearer bearer) {
+        return this.access.overview(bearer.accountId()).stream().filter((board) -> bearer.reaches(board.id())).toList();
     }
 
     List<Element> members(Board board, JsonNode ids) {
@@ -1011,7 +1057,7 @@ public class BoardTools {
 
     static void unlocked(Element element) {
         if (element.data().path("locked").asBoolean(false)) {
-            throw new ToolError(("Element %s is locked. It can be unlocked with lock_elements, but only if the person asked "
+            throw new ToolError(Kind.LOCKED, ("Element %s is locked. It can be unlocked with lock_elements, but only if the person asked "
                     + "for it to be unlocked.").formatted(element.id()));
         }
     }
@@ -1195,7 +1241,7 @@ public class BoardTools {
     }
 
     /** An element as an assistant reads it: what it is, where, and what it says. */
-    static ObjectNode summary(Element element) {
+    public static ObjectNode summary(Element element) {
         JsonNode data = element.data();
         ObjectNode node = JSON.createObjectNode().put("id", element.id().toString()).put("type", element.type());
         if (element.type().equals("line")) {

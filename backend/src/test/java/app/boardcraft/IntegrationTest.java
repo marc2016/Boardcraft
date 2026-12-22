@@ -72,6 +72,11 @@ abstract class IntegrationTest {
         return new Assistant(this.port, token);
     }
 
+    /** A script that calls the public API with a bearer token, or without one for null. */
+    Script script(String token) {
+        return new Script(this.port, token);
+    }
+
     /** A browser that has not been here before. */
     Browser browser() {
         return new Browser(this.port);

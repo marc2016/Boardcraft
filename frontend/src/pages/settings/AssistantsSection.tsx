@@ -1,9 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { mdiKeyPlus, mdiRobotOutline, mdiShieldKeyOutline } from '@mdi/js'
+import { useEffect, useId, useState, type FormEvent } from 'react'
+import {
+  mdiKeyPlus,
+  mdiOpenInNew,
+  mdiRobotOutline,
+  mdiShieldKeyOutline,
+} from '@mdi/js'
 
 import { CopyField } from '@/components/CopyField'
 import { Field } from '@/components/Field'
-import type { Messages } from '@/i18n'
 import { useT } from '@/i18n/LanguageContext'
 import { Icon } from '@/components/Icon'
 import { Alert } from '@/components/ui/alert'
@@ -31,14 +35,7 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
 import { SettingsSection } from './SettingsSection'
-
-/** What a scope lets an assistant do, in words. */
-function accessName(t: Messages, scopes: string[] | string): string {
-  const list = typeof scopes === 'string' ? scopes.split(' ') : scopes
-  return list.includes('boards:write')
-    ? t.settings.assistants.readWrite
-    : t.settings.assistants.readOnly
-}
+import { accessName, tokenTimes } from './tokens'
 
 type Ending =
   { kind: 'token'; token: AccessToken } | { kind: 'app'; app: ConnectedApp }
@@ -72,6 +69,7 @@ export function AssistantsSection() {
       <div className="grid gap-5">
         {loadError && <Alert variant="destructive">{loadError}</Alert>}
         {assistants && !assistants.enabled && <Alert>{a.off}</Alert>}
+        {assistants && assistants.api === false && <Alert>{a.apiOff}</Alert>}
         {assistants && assistants.enabled && (
           <>
             <div className="grid gap-2">
@@ -122,6 +120,13 @@ export function AssistantsSection() {
                 </ul>
               )}
             </div>
+          </>
+        )}
+        {assistants && assistants.api !== false && assistants.apiAddress && (
+          <ApiAddress address={assistants.apiAddress} />
+        )}
+        {assistants && (assistants.enabled || assistants.api !== false) && (
+          <>
             <div className="grid gap-2">
               <p className="text-sm font-medium">{a.tokens}</p>
               {assistants.tokens.length === 0 ? (
@@ -144,14 +149,10 @@ export function AssistantsSection() {
                         <p className="text-xs text-muted-foreground">
                           {[
                             accessName(t, token.scope),
-                            token.expiresAt
-                              ? new Date(token.expiresAt) < new Date()
-                                ? a.expired(formatDate(token.expiresAt))
-                                : a.expires(formatDate(token.expiresAt))
-                              : a.neverExpires,
-                            token.lastUsedAt
-                              ? a.lastUsed(formatDateTime(token.lastUsedAt))
-                              : a.neverUsed,
+                            token.boardName
+                              ? a.onBoard(token.boardName)
+                              : a.allBoards,
+                            ...tokenTimes(t, token),
                           ].join(' · ')}
                         </p>
                       </div>
@@ -167,12 +168,16 @@ export function AssistantsSection() {
                   ))}
                 </ul>
               )}
+              <p className="text-sm text-muted-foreground">
+                {a.boardTokensHint}
+              </p>
               <NewTokenForm
-                onCreated={(token, tokens) => {
+                create={async (input) => {
+                  const answer = await createAccessToken(input)
                   setAssistants((current) =>
-                    current ? { ...current, tokens } : current,
+                    current ? { ...current, tokens: answer.tokens } : current,
                   )
-                  setCreated(token)
+                  setCreated(answer.token)
                 }}
               />
             </div>
@@ -205,12 +210,43 @@ export function AssistantsSection() {
   )
 }
 
-function NewTokenForm({
-  onCreated,
+/** The address of the public API, with a link to its Swagger page. */
+export function ApiAddress({ address }: { address: string }) {
+  const a = useT().settings.assistants
+  return (
+    <div className="grid gap-2">
+      <CopyField label={a.apiAddress} value={address} />
+      <p className="text-sm text-muted-foreground">
+        {a.apiHowTo} <code className="text-xs">Authorization: Bearer …</code>.
+      </p>
+      <a
+        href={`${address}/docs`}
+        target="_blank"
+        rel="noreferrer"
+        className="inline-flex items-center gap-1.5 justify-self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        {a.docs}
+        <Icon path={mdiOpenInNew} className="size-4" />
+      </a>
+    </div>
+  )
+}
+
+/** The form for a new token: name, what it may do and when it ends. */
+export function NewTokenForm({
+  create,
+  readOnly = false,
 }: {
-  onCreated: (token: string, tokens: AccessToken[]) => void
+  create: (input: {
+    name: string
+    access: 'read' | 'write'
+    days: number | null
+  }) => Promise<void>
+  /** Only tokens that read can be made, as for a viewer of a board. */
+  readOnly?: boolean
 }) {
   const a = useT().settings.assistants
+  const id = useId()
   const expiries = [
     { value: '30', name: a.days30 },
     { value: '90', name: a.days90 },
@@ -225,13 +261,12 @@ function NewTokenForm({
   function submit(event: FormEvent) {
     event.preventDefault()
     void run(async () => {
-      const answer = await createAccessToken({
+      await create({
         name: name.trim(),
-        access,
+        access: readOnly ? 'read' : access,
         days: expiry === 'never' ? null : Number(expiry),
       })
       setName('')
-      onCreated(answer.token, answer.tokens)
     })
   }
 
@@ -253,12 +288,12 @@ function NewTokenForm({
         onChange={(event) => setName(event.target.value)}
       />
       <div className="grid gap-2">
-        <span id="token-access-label" className="text-sm font-medium">
+        <span id={`${id}-access`} className="text-sm font-medium">
           {a.access}
         </span>
         <RadioGroup
-          aria-labelledby="token-access-label"
-          value={access}
+          aria-labelledby={`${id}-access`}
+          value={readOnly ? 'read' : access}
           onValueChange={(value) => setAccess(value as 'read' | 'write')}
           className="flex flex-wrap gap-2"
         >
@@ -271,6 +306,7 @@ function NewTokenForm({
             <RadioGroupItem
               key={value}
               value={value}
+              disabled={readOnly && value === 'write'}
               className="h-9 border border-border px-3 text-sm data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
             >
               {label}
@@ -279,11 +315,11 @@ function NewTokenForm({
         </RadioGroup>
       </div>
       <div className="grid gap-1.5">
-        <label htmlFor="token-expiry" className="text-sm font-medium">
+        <label htmlFor={`${id}-expiry`} className="text-sm font-medium">
           {a.expiry}
         </label>
         <Select
-          id="token-expiry"
+          id={`${id}-expiry`}
           value={expiry}
           onChange={(event) => setExpiry(event.target.value)}
           className="max-w-48"
@@ -308,7 +344,7 @@ function NewTokenForm({
   )
 }
 
-function CreatedDialog({
+export function CreatedDialog({
   token,
   onClose,
 }: {

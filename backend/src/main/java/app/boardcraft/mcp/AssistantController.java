@@ -29,7 +29,12 @@ class AssistantController {
 
     private static final Set<Integer> EXPIRIES = Set.of(30, 90, 365);
 
-    record Overview(boolean enabled, String address, List<OAuthFlow.Connected> apps,
+    /**
+     * @param enabled whether the MCP server is on
+     * @param api whether the public API is on
+     * @param apiAddress the public API's address, followed by {@code /docs} for its Swagger page
+     */
+    record Overview(boolean enabled, String address, boolean api, String apiAddress, List<OAuthFlow.Connected> apps,
             List<AccessTokens.Personal> tokens) {
     }
 
@@ -54,29 +59,44 @@ class AssistantController {
 
     @GetMapping
     Overview overview(@AuthenticationPrincipal AccountPrincipal principal) {
-        return new Overview(this.instance.mcpEnabled(), this.flow.resource(), this.flow.connected(principal.id()),
-                this.tokens.personal(principal.id()));
+        return new Overview(this.instance.mcpEnabled(), this.flow.resource(), this.instance.apiEnabled(),
+                this.flow.issuer() + "/api/v1", this.flow.connected(principal.id()), this.tokens.personal(principal.id()));
     }
 
     @PostMapping("/tokens")
     ResponseEntity<Created> create(@RequestBody NewToken request, @AuthenticationPrincipal AccountPrincipal principal) {
+        String token = this.tokens
+            .createPersonal(principal.id(), name(request), scope(request), validity(request))
+            .orElseThrow(AssistantController::tooMany);
+        return ResponseEntity.status(HttpStatus.CREATED).body(new Created(token, this.tokens.personal(principal.id())));
+    }
+
+    static String name(NewToken request) {
         String name = request.name() != null ? request.name().strip() : "";
         if (name.isEmpty() || name.length() > MAX_NAME) {
             throw ApiException.badRequest("invalid_name", "Give the token a name of up to %d characters.".formatted(MAX_NAME));
         }
-        String scope = switch (request.access() != null ? request.access() : "") {
+        return name;
+    }
+
+    static String scope(NewToken request) {
+        return switch (request.access() != null ? request.access() : "") {
             case "read" -> Scopes.READ;
             case "write" -> Scopes.READ + " " + Scopes.WRITE;
             default -> throw ApiException.badRequest("invalid_access", "Access has to be \"read\" or \"write\".");
         };
+    }
+
+    static Duration validity(NewToken request) {
         if (request.days() != null && !EXPIRIES.contains(request.days())) {
             throw ApiException.badRequest("invalid_expiry", "A token expires after 30, 90 or 365 days, or never.");
         }
-        Duration validity = request.days() != null ? Duration.ofDays(request.days()) : null;
-        String token = this.tokens.createPersonal(principal.id(), name, scope, validity)
-            .orElseThrow(() -> ApiException.conflict("too_many_tokens",
-                    "You have %d tokens. Revoke one before you create another.".formatted(AccessTokens.MOST_PERSONAL)));
-        return ResponseEntity.status(HttpStatus.CREATED).body(new Created(token, this.tokens.personal(principal.id())));
+        return request.days() != null ? Duration.ofDays(request.days()) : null;
+    }
+
+    static ApiException tooMany() {
+        return ApiException.conflict("too_many_tokens",
+                "You have %d tokens. Revoke one before you create another.".formatted(AccessTokens.MOST_PERSONAL));
     }
 
     @DeleteMapping("/tokens/{id}")

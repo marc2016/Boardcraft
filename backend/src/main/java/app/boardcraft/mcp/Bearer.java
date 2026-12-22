@@ -11,12 +11,23 @@ import java.util.UUID;
  * @param typed what the person typed in that request; null for assistants outside
  * @param view the part of the board the person sees, as x, y, width and height; null when not known
  * @param connection the id of the tab the person asked from, on the board's socket; null when there is none
+ * @param board the one board a token is limited to; null for a token that reaches every board of the person
  */
 public record Bearer(UUID accountId, Set<String> scopes, UUID tokenId, String request, String typed, double[] view,
-        String connection) {
+        String connection, UUID board) {
 
     public Bearer(UUID accountId, Set<String> scopes, UUID tokenId) {
-        this(accountId, scopes, tokenId, null, null, null, null);
+        this(accountId, scopes, tokenId, null);
+    }
+
+    /** A token of a script or an assistant outside, for every board of the person or for one. */
+    public Bearer(UUID accountId, Set<String> scopes, UUID tokenId, UUID board) {
+        this(accountId, scopes, tokenId, null, null, null, null, board);
+    }
+
+    /** Whether the token reaches this board: every board of the person, or the one it is limited to. */
+    public boolean reaches(UUID boardId) {
+        return this.board == null || this.board.equals(boardId);
     }
 
     /** Whether this is the assistant on a board, asked by a person who has the board open. */
@@ -33,7 +44,7 @@ public record Bearer(UUID accountId, Set<String> scopes, UUID tokenId, String re
     public static Bearer inApp(UUID accountId, boolean write, String request, String typed, double[] view,
             String connection) {
         return new Bearer(accountId, write ? Set.of(Scopes.READ, Scopes.WRITE) : Set.of(Scopes.READ), accountId,
-                request, typed == null ? "" : typed, view, connection);
+                request, typed == null ? "" : typed, view, connection, null);
     }
 
     /**
