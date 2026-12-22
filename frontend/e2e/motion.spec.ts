@@ -466,9 +466,12 @@ test.describe('sticky notes move like paper', () => {
     const offsets = samples.map(([, off]) => off)
 
     expect(moved).toBeGreaterThan(250)
-    // Close to: Firefox and WebKit leave a rounding error of the transform.
-    expect(tops[0]).toBeCloseTo(moved, 3)
-    expect(tops.at(-1)).toBeCloseTo(0, 3)
+    // Close to: Firefox and WebKit leave a rounding error of the transform,
+    // a few thousandths of a unit (#407).
+    expect(tops[0]).toBeCloseTo(moved, 1)
+    // It ends where it was. Headless WebKit on a busy runner can stall a frame
+    // long enough that the glide ends after the samples (#407).
+    await expect.poll(() => page.evaluate<number>(noteTop)).toBeCloseTo(0, 1)
     // On its way back over several frames, not in one jump: even where a frame
     // comes late, as in headless WebKit on a busy runner, the glide moves on
     // only a short step (#239).

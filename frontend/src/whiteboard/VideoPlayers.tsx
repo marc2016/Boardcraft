@@ -13,6 +13,7 @@ import { Icon } from '@/components/Icon'
 import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
+import { isCovered } from './covered'
 import {
   EmbeddedPlayer,
   type PlayerState,
@@ -109,7 +110,11 @@ function VideoSlot({ video }: { video: VideoElement }) {
     at.y + height < 0
   if (!playing) {
     // Viewers wait for an editor to start a video played for everybody.
-    if (outside || (together && !store.canEdit)) {
+    if (
+      outside ||
+      (together && !store.canEdit) ||
+      isCovered(store.all(), store.scene, video.id, video.data)
+    ) {
       return null
     }
     const radius =

@@ -12,6 +12,7 @@ import { Icon } from '@/components/Icon'
 import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
+import { isCovered } from './covered'
 import type { TimerElement } from './model'
 import {
   TIMER_CONTROLS_HEIGHT,
@@ -36,6 +37,15 @@ export function TimerControls() {
     .all()
     .filter((element): element is TimerElement => element.type === 'timer')
     .filter((timer) => timer.data.h * zoom >= SMALLEST && timer.data.h >= 96)
+    .filter(
+      (timer) =>
+        !isCovered(store.all(), store.scene, timer.id, {
+          x: timer.data.x,
+          y: timer.data.y + timer.data.h - TIMER_CONTROLS_HEIGHT,
+          w: timer.data.w,
+          h: TIMER_CONTROLS_HEIGHT,
+        }),
+    )
 
   return (
     <div
