@@ -63,7 +63,7 @@ public class BoardToolCatalog {
          */
         public ObjectNode call(Bearer bearer, JsonNode args) {
             if (!this.readOnly && !bearer.mayWrite()) {
-                throw new BoardTools.ToolError("This connection may only read boards.");
+                throw BoardTools.ToolError.readOnly();
             }
             return this.handler.apply(bearer, args);
         }
@@ -119,6 +119,16 @@ public class BoardToolCatalog {
         }
         return new BoardTool(tool.name(), tool.title(), tool.description(), schema, tool.readOnly(),
                 tool.destructive(), tool.handler());
+    }
+
+    /** The schema of a tool's arguments without references, as an OpenAPI description takes it. */
+    public static ObjectNode plainSchema(BoardTool tool) {
+        ObjectNode schema = tool.schema().deepCopy();
+        JsonNode defs = schema.remove("$defs");
+        if (defs != null) {
+            inline(schema, defs);
+        }
+        return schema;
     }
 
     /** Every tool, as the MCP server offers them. */

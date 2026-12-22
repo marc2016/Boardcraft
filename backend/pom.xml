@@ -17,6 +17,7 @@
   <description>Collaborative real-time whiteboard</description>
 
   <properties>
+    <springdoc.version>3.3.0</springdoc.version>
     <mcp.version>2.2.1</mcp.version>
     <!-- Overridden by release builds: -Drevision=1.2.3 -Dgit.commit=<sha> -->
     <revision>0.0.0-dev</revision>
@@ -109,6 +110,12 @@
     <dependency>
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-openai</artifactId>
+    </dependency>
+    <!-- OpenAPI description and Swagger UI of the public API (change add-public-rest-api). -->
+    <dependency>
+      <groupId>org.springdoc</groupId>
+      <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+      <version>${springdoc.version}</version>
     </dependency>
     <!-- The MCP server for AI assistants (change add-mcp-server). -->
     <dependency>

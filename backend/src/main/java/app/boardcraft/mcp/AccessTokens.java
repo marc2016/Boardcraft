@@ -42,9 +42,25 @@ public class AccessTokens {
     /** Last use is written at most this often per token. */
     private static final Duration TOUCH_EVERY = Duration.ofMinutes(1);
 
-    /** A personal token as the settings list it. */
+    /**
+     * A personal token as the settings list it.
+     * @param boardId the board it is limited to; null for a token of every board
+     * @param boardName the name of that board
+     */
     public record Personal(UUID id, String name, String scope, Instant createdAt, Instant expiresAt,
-            Instant lastUsedAt) {
+            Instant lastUsedAt, UUID boardId, String boardName) {
+    }
+
+    /**
+     * What a token is, as it tells a script about itself.
+     * @param name the name a person gave it, or the name of the app it was granted to
+     */
+    public record About(String name, String accountName, Instant expiresAt, UUID boardId, String boardName) {
+    }
+
+    /** A token of one board as its sharing dialog lists it, with the person it belongs to. */
+    public record OfBoard(UUID id, String name, String scope, Instant createdAt, Instant expiresAt,
+            Instant lastUsedAt, UUID accountId, String accountName) {
     }
 
     private final JdbcClient jdbc;
@@ -61,6 +77,16 @@ public class AccessTokens {
     /** Creates a personal token and returns it; it is not shown again. */
     @Transactional
     public Optional<String> createPersonal(UUID accountId, String name, String scope, Duration validity) {
+        return createPersonal(accountId, name, scope, validity, null);
+    }
+
+    /**
+     * Creates a personal token, for every board of the account or limited to one, and returns it; it is not shown
+     * again. Tokens of boards count towards the same limit.
+     */
+    @Transactional
+    public Optional<String> createPersonal(UUID accountId, String name, String scope, Duration validity,
+            UUID boardId) {
         Instant now = this.clock.instant();
         // Serialises creations of one account, so that the limit holds.
         this.jdbc.sql("SELECT id FROM accounts WHERE id = ? FOR UPDATE").param(accountId).query(UUID.class).list();
@@ -73,7 +99,7 @@ public class AccessTokens {
             return Optional.empty();
         }
         String token = Secrets.create(PERSONAL_PREFIX);
-        insert(accountId, null, name, scope, token, now, validity != null ? now.plus(validity) : null);
+        insert(accountId, null, name, scope, token, now, validity != null ? now.plus(validity) : null, boardId);
         return Optional.of(token);
     }
 
@@ -81,7 +107,7 @@ public class AccessTokens {
     String issueAccess(UUID accountId, UUID grantId, String scope) {
         Instant now = this.clock.instant();
         String token = Secrets.create(ACCESS_PREFIX);
-        insert(accountId, grantId, null, scope, token, now, now.plus(ACCESS_LIFETIME));
+        insert(accountId, grantId, null, scope, token, now, now.plus(ACCESS_LIFETIME), null);
         // Access tokens that ran out are of no further use.
         this.jdbc.sql("DELETE FROM access_tokens WHERE grant_id IS NOT NULL AND expires_at < ?")
             .param(timestamp(now.minus(Duration.ofDays(1))))
@@ -90,23 +116,76 @@ public class AccessTokens {
     }
 
     private void insert(UUID accountId, UUID grantId, String name, String scope, String token, Instant now,
-            Instant expires) {
+            Instant expires, UUID boardId) {
         this.jdbc.sql("""
-                INSERT INTO access_tokens (id, account_id, grant_id, name, scope, token_hash, created_at, expires_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO access_tokens (id, account_id, grant_id, name, scope, token_hash, created_at, expires_at,
+                    board_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """)
             .params(UUID.randomUUID(), accountId, grantId, name, scope, Secrets.hash(token), timestamp(now),
-                    timestamp(expires))
+                    timestamp(expires), boardId)
             .update();
     }
 
     /** The personal tokens of an account that were not revoked, the newest first. */
     public List<Personal> personal(UUID accountId) {
         return this.jdbc.sql("""
-                SELECT id, name, scope, created_at, expires_at, last_used_at FROM access_tokens
-                WHERE account_id = ? AND grant_id IS NULL AND revoked_at IS NULL
-                ORDER BY created_at DESC, id
+                SELECT t.id, t.name, t.scope, t.created_at, t.expires_at, t.last_used_at, t.board_id,
+                    b.name AS board_name
+                FROM access_tokens t LEFT JOIN boards b ON b.id = t.board_id
+                WHERE t.account_id = ? AND t.grant_id IS NULL AND t.revoked_at IS NULL
+                ORDER BY t.created_at DESC, t.id
                 """).param(accountId).query(AccessTokens::personal).list();
+    }
+
+    /**
+     * The tokens of one board that were not revoked, the newest first: all of them, or those of one person.
+     * @param accountId null for the tokens of everybody
+     */
+    public List<OfBoard> ofBoard(UUID boardId, UUID accountId) {
+        return this.jdbc.sql("""
+                SELECT t.id, t.name, t.scope, t.created_at, t.expires_at, t.last_used_at, t.account_id,
+                    a.display_name AS account_name
+                FROM access_tokens t JOIN accounts a ON a.id = t.account_id
+                WHERE t.board_id = ? AND t.grant_id IS NULL AND t.revoked_at IS NULL
+                    AND (CAST(? AS uuid) IS NULL OR t.account_id = ?)
+                ORDER BY t.created_at DESC, t.id
+                """)
+            .params(boardId, accountId, accountId)
+            .query((rs, row) -> new OfBoard(rs.getObject("id", UUID.class), rs.getString("name"),
+                    rs.getString("scope"), instant(rs.getTimestamp("created_at")),
+                    instant(rs.getTimestamp("expires_at")), instant(rs.getTimestamp("last_used_at")),
+                    rs.getObject("account_id", UUID.class), rs.getString("account_name")))
+            .list();
+    }
+
+    /**
+     * Revokes a token of a board: one of the person's own, or any when {@code accountId} is null.
+     * @return whether there was one
+     */
+    public boolean revokeOfBoard(UUID boardId, UUID tokenId, UUID accountId) {
+        return this.jdbc.sql("""
+                UPDATE access_tokens SET revoked_at = ?
+                WHERE id = ? AND board_id = ? AND grant_id IS NULL AND revoked_at IS NULL
+                    AND (CAST(? AS uuid) IS NULL OR account_id = ?)
+                """).params(timestamp(this.clock.instant()), tokenId, boardId, accountId, accountId).update() > 0;
+    }
+
+    /** What the token with this id is, if it still exists. */
+    public Optional<About> about(UUID tokenId) {
+        return this.jdbc.sql("""
+                SELECT coalesce(t.name, g.client_name) AS name, a.display_name, t.expires_at, t.board_id,
+                    b.name AS board_name
+                FROM access_tokens t JOIN accounts a ON a.id = t.account_id
+                LEFT JOIN oauth_grants g ON g.id = t.grant_id
+                LEFT JOIN boards b ON b.id = t.board_id
+                WHERE t.id = ?
+                """)
+            .param(tokenId)
+            .query((rs, row) -> new About(rs.getString("name"), rs.getString("display_name"),
+                    instant(rs.getTimestamp("expires_at")), rs.getObject("board_id", UUID.class),
+                    rs.getString("board_name")))
+            .optional();
     }
 
     /** Revokes a personal token of the account. @return whether there was one */
@@ -146,7 +225,7 @@ public class AccessTokens {
         }
         Instant now = this.clock.instant();
         Optional<Bearer> bearer = this.jdbc.sql("""
-                SELECT t.id, t.account_id, t.scope FROM access_tokens t
+                SELECT t.id, t.account_id, t.scope, t.board_id FROM access_tokens t
                 JOIN accounts a ON a.id = t.account_id
                 LEFT JOIN oauth_grants g ON g.id = t.grant_id
                 WHERE t.token_hash = ? AND t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > ?)
@@ -154,7 +233,8 @@ public class AccessTokens {
                 """)
             .params(Secrets.hash(token), timestamp(now))
             .query((rs, row) -> new Bearer(rs.getObject("account_id", UUID.class),
-                    Scopes.parse(rs.getString("scope")), rs.getObject("id", UUID.class)))
+                    Scopes.parse(rs.getString("scope")), rs.getObject("id", UUID.class),
+                    rs.getObject("board_id", UUID.class)))
             .optional();
         bearer.ifPresent((found) -> touch(found.tokenId(), now));
         return bearer;
@@ -193,6 +273,7 @@ public class AccessTokens {
     private static Personal personal(ResultSet rs, int row) throws SQLException {
         return new Personal(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("scope"),
                 instant(rs.getTimestamp("created_at")), instant(rs.getTimestamp("expires_at")),
-                instant(rs.getTimestamp("last_used_at")));
+                instant(rs.getTimestamp("last_used_at")), rs.getObject("board_id", UUID.class),
+                rs.getString("board_name"));
     }
 }

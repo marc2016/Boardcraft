@@ -21,6 +21,8 @@ public class InstanceSettings {
 
     private static final String MCP_ENABLED = "mcp_enabled";
 
+    private static final String API_ENABLED = "api_enabled";
+
     private static final String GUEST_LINKS = "guest_links";
     private static final String MIRO_IMPORT = "miro_import";
 
@@ -108,6 +110,15 @@ public class InstanceSettings {
 
     public void setMcpEnabled(boolean enabled) {
         setFlag(MCP_ENABLED, enabled);
+    }
+
+    /** Whether scripts and tools may reach boards through the public API: on unless an administrator switched it off. */
+    public boolean apiEnabled() {
+        return flag(API_ENABLED);
+    }
+
+    public void setApiEnabled(boolean enabled) {
+        setFlag(API_ENABLED, enabled);
     }
 
     /** Whether owners may let guests onto boards through guest links: off unless an administrator switched it on. */
