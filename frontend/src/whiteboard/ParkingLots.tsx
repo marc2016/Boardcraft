@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 import { useBoard } from './BoardContext'
+import { isCovered } from './covered'
 import { PERSON_COLORS, type ParkingElement } from './model'
 import {
   BAY_PADDING,
@@ -36,6 +37,7 @@ export function ParkingLots() {
   const lots = store
     .all()
     .filter((element): element is ParkingElement => element.type === 'parking')
+    .filter((lot) => !isCovered(store.all(), store.scene, lot.id, lot.data))
 
   return (
     <div
