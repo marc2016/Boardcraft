@@ -42,6 +42,20 @@ function cut(text: string, width: number, size: number): string {
   return `${text.slice(0, end).trimEnd()}…`
 }
 
+/**
+ * The size, at most `size` and at least two thirds of it, at which the text
+ * fits the width. Text does not widen exactly in step with its size, so the
+ * size steps down until the measure agrees.
+ */
+function fitted(text: string, width: number, size: number): number {
+  const least = size * (2 / 3)
+  let fit = Math.min(size, (size * width) / textWidth(text, size))
+  while (fit > least && textWidth(text, fit) > width) {
+    fit *= 0.98
+  }
+  return Math.max(least, fit)
+}
+
 /** A point on the rim at an angle, in degrees clockwise from the top. */
 function at(cx: number, cy: number, r: number, degrees: number) {
   const radians = (degrees * Math.PI) / 180
@@ -145,10 +159,7 @@ export function WheelBody({ element }: { element: WheelElement }) {
   // all of it (#406); a name that is still too wide is cut.
   const lineFont =
     winner === undefined && line !== ''
-      ? Math.max(
-          lineSize * (2 / 3),
-          Math.min(lineSize, (lineSize * lineRoom) / textWidth(line, lineSize)),
-        )
+      ? fitted(line, lineRoom, lineSize)
       : lineSize
   const pointer = Math.max(4, r * 0.1)
   return (
