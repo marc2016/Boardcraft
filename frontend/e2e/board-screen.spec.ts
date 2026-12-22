@@ -221,6 +221,14 @@ test.describe('toolbar', () => {
     // which no longer shrinks below its buttons at 900 now that it holds so many tools.
     const narrower = Math.ceil(floating.width) + 100
     await page.setViewportSize({ width: narrower, height: 700 })
+    // The bar moves in after the resize; on a busy machine that can take a
+    // few frames longer than settling the board (#407).
+    await expect
+      .poll(async () => {
+        const box = await boxOf(tools(page))
+        return box.x + box.width
+      })
+      .toBeLessThanOrEqual(narrower)
     await settled(page)
     const smaller = await boxOf(tools(page))
     expect(smaller.x + smaller.width).toBeLessThanOrEqual(narrower)
