@@ -696,3 +696,99 @@ describe('guest links', () => {
     ).toBeInTheDocument()
   })
 })
+
+describe('API tokens of a board', () => {
+  const OVERVIEW = {
+    api: true,
+    mcp: true,
+    address: 'https://boards.example.com/api/v1',
+    all: true,
+    tokens: [
+      {
+        id: 't-grace',
+        name: 'Grace’s import',
+        scope: 'boards:read boards:write',
+        createdAt: '2026-12-10T10:00:00Z',
+        expiresAt: null,
+        lastUsedAt: null,
+        accountId: 'grace',
+        accountName: 'Grace Hopper',
+      },
+    ],
+  }
+
+  it('shows an owner everybody’s tokens and creates one for the board', async () => {
+    serve(details())
+    server.on('GET', '/api/boards/b-sprint/tokens', OVERVIEW)
+    server.on('POST', '/api/boards/b-sprint/tokens', (call: Call) => ({
+      token: 'bct_board_secret',
+      overview: {
+        ...OVERVIEW,
+        tokens: [
+          ...OVERVIEW.tokens,
+          {
+            ...OVERVIEW.tokens[0],
+            id: 't-ada',
+            name: (call.body as { name: string }).name,
+            accountName: 'Ada Lovelace',
+          },
+        ],
+      },
+    }))
+    server.on('DELETE', '/api/boards/b-sprint/tokens/t-grace', undefined)
+    const dialog = await openSettingsOf('Sprint planning')
+
+    const list = await dialog.findByRole('list', { name: 'API tokens' })
+    expect(within(list).getByText(/by Grace Hopper/)).toBeInTheDocument()
+    expect(
+      dialog.getByRole('link', { name: 'API documentation (Swagger)' }),
+    ).toHaveAttribute('href', 'https://boards.example.com/api/v1/docs')
+
+    await userEvent.type(
+      dialog.getByLabelText('Name of the new token'),
+      'Retro import',
+    )
+    await userEvent.click(dialog.getByRole('radio', { name: 'Read and edit' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Create token' }))
+    expect(
+      await screen.findByDisplayValue('bct_board_secret'),
+    ).toBeInTheDocument()
+    expect(
+      server.requests('POST', '/api/boards/b-sprint/tokens')[0].body,
+    ).toEqual({ name: 'Retro import', access: 'write', days: 90 })
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }))
+
+    await userEvent.click(
+      dialog.getByRole('button', { name: 'Revoke Grace’s import' }),
+    )
+    await userEvent.click(
+      within(
+        screen.getByRole('dialog', { name: 'Revoke this token?' }),
+      ).getByRole('button', { name: 'Revoke token' }),
+    )
+    await waitFor(() =>
+      expect(
+        server.requests('DELETE', '/api/boards/b-sprint/tokens/t-grace'),
+      ).toHaveLength(1),
+    )
+  })
+
+  it('lets a viewer create only tokens that read', async () => {
+    serve(detailsFor('viewer'))
+    server.on('GET', '/api/boards/b-roadmap/tokens', {
+      ...OVERVIEW,
+      all: false,
+      tokens: [],
+    })
+    const dialog = await openSettingsOf('Roadmap')
+
+    expect(
+      await dialog.findByText('There are no tokens for this board.'),
+    ).toBeInTheDocument()
+    expect(
+      dialog.getByText('As a viewer, you can create tokens that only read.'),
+    ).toBeInTheDocument()
+    expect(dialog.getByRole('radio', { name: 'Read and edit' })).toBeDisabled()
+    expect(dialog.getByRole('radio', { name: 'Read only' })).toBeChecked()
+  })
+})

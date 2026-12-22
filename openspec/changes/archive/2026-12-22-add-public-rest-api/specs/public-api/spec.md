@@ -19,7 +19,7 @@ The API SHALL list the boards a token reaches, a page of up to 100 at a time, an
 - **THEN** it gets the 30 notes with their text and colour, and no shapes
 
 #### Scenario: Changed since
-- **WHEN** a script asks for elements with `updatedSince` set to its last call
+- **WHEN** a script asks for elements with `changedSince` set to the `until` of its last call
 - **THEN** it gets only the elements changed after that time
 
 ### Requirement: Filling boards
@@ -45,11 +45,18 @@ The API SHALL never allow more than the token's person may do on a board: a view
 - **THEN** it is answered with 403
 
 ### Requirement: Description and Swagger
-The server SHALL describe the API as OpenAPI 3.1 at `/api/v1/openapi.json`, with a schema for every element kind, and SHALL offer a Swagger UI at `/api/v1/docs` in which a person can enter a token and try every call. Both SHALL be readable without a token and SHALL describe only the public API.
+The server SHALL describe the API as OpenAPI 3.1 at `/api/v1/openapi.json`, with the schemas of new and changed elements, one operation for every other board tool of the MCP server, and SHALL offer a Swagger UI at `/api/v1/docs` in which a person can enter a token and try every call. Both SHALL be readable without a token and SHALL describe only the public API.
 
 #### Scenario: Trying a call
 - **WHEN** Anna opens `/api/v1/docs`, enters her token and runs "List boards"
 - **THEN** she sees her boards as the API returns them
+
+### Requirement: The other board tools
+The API SHALL offer every tool of the MCP server that the resources do not cover, such as mind maps, tables, timers and locking, as `POST /api/v1/tools/{name}` with the tool's arguments as its body, under the same rights, scopes and board limits.
+
+#### Scenario: Locking an element
+- **WHEN** a script posts the board and the id of a note to `/api/v1/tools/lock_elements` with `locked` true
+- **THEN** the note is locked for everybody, and a later change to it is answered with 409 and the code `locked`
 
 ### Requirement: Errors and limits
 Errors SHALL be answered as `application/problem+json` with a stable `code`. The API SHALL share the limits of the MCP server per token, 120 calls and 2,000 changed elements per minute and bodies up to 1 MB, and SHALL answer a call over the limit with 429 and `Retry-After`.

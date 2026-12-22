@@ -44,6 +44,7 @@ import { formatDate, formatDateTime, initials } from '@/lib/format'
 import { useAction } from '@/lib/useAction'
 
 import { AssistantSection } from './AssistantSection'
+import { BoardTokensSection } from './BoardTokensSection'
 import { GuestLinksSection } from './GuestLinksSection'
 import { useMemberCandidates } from './useMemberCandidates'
 
@@ -143,6 +144,7 @@ export function BoardSettingsDialog({
               <HistorySection board={board} onChanged={changed} />
             )}
             {board.role !== 'viewer' && <AssistantSection boardId={board.id} />}
+            <BoardTokensSection boardId={board.id} role={board.role} />
             <DetailsSection board={board} />
             {/* Somebody on the board through a shared folder leaves the folder, not the board. */}
             {!board.viaFolder && (

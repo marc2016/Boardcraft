@@ -108,6 +108,7 @@ export default function AdminPage() {
       {section === 'features' && (
         <div className="grid items-start gap-6 xl:grid-cols-2">
           <AssistantsSwitchSection />
+          <PublicApiSwitchSection />
           <AdminAssistantSection />
           <GuestLinksSwitchSection />
           {miroImportShown() && <MiroImportSwitchSection />}
@@ -675,6 +676,59 @@ function AssistantsSwitchSection() {
             disabled={pending}
             onCheckedChange={change}
             aria-describedby="mcp-enabled-description"
+          />
+        </div>
+      </div>
+    </SettingsSection>
+  )
+}
+
+function PublicApiSwitchSection() {
+  const a = useT().admin.publicApi
+  const { pending, error, setError, run } = useAction()
+  const [on, setOn] = useState(true)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetchInstanceSettings(controller.signal)
+      .then((settings) => setOn(settings.apiEnabled !== false))
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setError(describeError(failure))
+        }
+      })
+    return () => controller.abort()
+  }, [setError])
+
+  function change(apiEnabled: boolean) {
+    void run(async () => {
+      const settings = await updateInstanceSettings({ apiEnabled })
+      setOn(settings.apiEnabled !== false)
+    })
+  }
+
+  return (
+    <SettingsSection title={a.title} description={a.description}>
+      <div className="grid gap-3">
+        {error && <Alert variant="destructive">{error}</Alert>}
+        <div className="flex items-start justify-between gap-6">
+          <div className="grid gap-1">
+            <label htmlFor="api-enabled" className="text-sm font-medium">
+              {a.allow}
+            </label>
+            <p
+              id="api-enabled-description"
+              className="text-sm text-muted-foreground"
+            >
+              {a.hint}
+            </p>
+          </div>
+          <Switch
+            id="api-enabled"
+            checked={on}
+            disabled={pending}
+            onCheckedChange={change}
+            aria-describedby="api-enabled-description"
           />
         </div>
       </div>

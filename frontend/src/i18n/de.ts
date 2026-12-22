@@ -455,7 +455,7 @@ export const messages: Messages = {
         'Welche Werkzeuge die Werkzeugleiste eines Boards zeigt und in welcher Reihenfolge. Die anderen bleiben im Menü „Weitere Werkzeuge“ und behalten ihre Tasten. Wird mit deinem Konto gespeichert.',
     },
     assistants: {
-      title: 'Assistenten',
+      title: 'Assistenten und API',
       description:
         'Lass KI-Assistenten wie Claude deine Boards lesen und bearbeiten, mit deinen Rechten.',
       off: 'Die Administration hat Assistenten ausgeschaltet.',
@@ -500,6 +500,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `„${name}“ kommt ab sofort nicht mehr an deine Boards.`,
       revokeToken: 'Token widerrufen',
+      apiOff: 'Die Administration hat die öffentliche API ausgeschaltet.',
+      apiAddress: 'Adresse der öffentlichen API',
+      apiHowTo:
+        'Skripte und andere Werkzeuge rufen sie mit einem Token von unten auf, gesendet als',
+      docs: 'API-Dokumentation (Swagger)',
+      allBoards: 'alle Boards',
+      onBoard: (name) => `nur „${name}“`,
+      boardTokensHint:
+        'Ein Token nur für ein Board legst du in den Einstellungen dieses Boards an.',
     },
     about: {
       title: 'Über',
@@ -661,6 +670,13 @@ export const messages: Messages = {
       allow: 'Assistenten erlauben',
       hint: 'Jede und jeder kann einen Assistenten mit dem eigenen Konto verbinden, der dann die eigenen Boards mit den eigenen Rechten liest und bearbeitet. Ausschalten stoppt alle Assistenten auf einmal; Verbindungen und Tokens bleiben erhalten.',
     },
+    publicApi: {
+      title: 'Öffentliche API',
+      description:
+        'Skripte und andere Werkzeuge, die Boards mit einem Token lesen und befüllen, unter /api/v1.',
+      allow: 'Öffentliche API erlauben',
+      hint: 'Alle können Tokens für ihr Konto oder für ein Board anlegen und damit die REST-API nutzen, beschrieben mit OpenAPI und Swagger. Ausschalten beantwortet jeden Aufruf sofort mit 404; Tokens bleiben erhalten.',
+    },
     guestLinks: {
       title: 'Gast-Links',
       description:
@@ -808,6 +824,10 @@ export const messages: Messages = {
           : 'hat den Board-Verlauf ausgeschaltet',
       assistants: (on) =>
         on ? 'hat Assistenten eingeschaltet' : 'hat Assistenten ausgeschaltet',
+      publicApi: (on) =>
+        on
+          ? 'hat die öffentliche API eingeschaltet'
+          : 'hat die öffentliche API ausgeschaltet',
       noteSize: (size) => `hat die Größe neuer Haftnotizen auf ${size} gesetzt`,
       blockedEmailDomains: 'hat die gesperrten E-Mail-Domains geändert',
       allowedEmailDomains: 'hat die erlaubten E-Mail-Domains geändert',
@@ -957,6 +977,17 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Link für Bearbeiter erstellen'
             : 'Link für Betrachter erstellen',
+      },
+      tokens: {
+        title: 'API-Tokens',
+        explained:
+          'Tokens für Skripte, Assistenten und andere Werkzeuge, die nur dieses Board erreichen, über die öffentliche API und den MCP-Server. Sie erlauben nie mehr als die Rolle der Person, die sie angelegt hat.',
+        ownerExplained:
+          'Als Eigentümer siehst du die Tokens aller auf diesem Board und kannst sie widerrufen.',
+        none: 'Für dieses Board gibt es keine Tokens.',
+        by: (name) => `von ${name}`,
+        off: 'Die Administration hat die öffentliche API und Assistenten ausgeschaltet.',
+        readOnlyRole: 'Als Betrachter kannst du Tokens anlegen, die nur lesen.',
       },
       history: {
         title: 'Verlauf',

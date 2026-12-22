@@ -73,6 +73,8 @@ function describeAction(t: Messages, entry: AdminLogEntry): string {
               return log.history(value === true)
             case 'mcpEnabled':
               return log.assistants(value === true)
+            case 'apiEnabled':
+              return log.publicApi(value === true)
             case 'miroImport':
               return t.miroImport.log(value === true)
             case 'noteSize':

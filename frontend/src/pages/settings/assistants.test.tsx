@@ -23,7 +23,7 @@ const ASSISTANTS: Assistants = {
 }
 
 function section() {
-  return within(screen.getByRole('region', { name: 'Assistants' }))
+  return within(screen.getByRole('region', { name: 'Assistants and API' }))
 }
 
 describe('assistants in the settings', () => {
@@ -106,11 +106,12 @@ describe('assistants in the settings', () => {
     expect(screen.queryByDisplayValue('bct_secret')).not.toBeInTheDocument()
   })
 
-  it('says when the administrator switched assistants off', async () => {
+  it('says when the administrator switched assistants and the API off', async () => {
     server.signedIn(ADA)
     server.on('GET', '/api/account/assistants', {
       ...ASSISTANTS,
       enabled: false,
+      api: false,
     })
     await renderAppAt('/settings')
 
@@ -119,7 +120,61 @@ describe('assistants in the settings', () => {
         'The administrator has switched assistants off.',
       ),
     ).toBeInTheDocument()
+    expect(
+      section().getByText('The administrator has switched the public API off.'),
+    ).toBeInTheDocument()
     expect(section().queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('shows the public API and the board of each token', async () => {
+    server.signedIn(ADA)
+    server.on('GET', '/api/account/assistants', {
+      ...ASSISTANTS,
+      enabled: false,
+      api: true,
+      apiAddress: 'https://boards.example/api/v1',
+      tokens: [
+        {
+          id: 't1',
+          name: 'Everything',
+          scope: 'boards:read',
+          createdAt: '2026-12-13T10:00:00Z',
+          expiresAt: null,
+          lastUsedAt: null,
+          boardId: null,
+          boardName: null,
+        },
+        {
+          id: 't2',
+          name: 'Import',
+          scope: 'boards:read boards:write',
+          createdAt: '2026-12-13T10:00:00Z',
+          expiresAt: null,
+          lastUsedAt: null,
+          boardId: 'b1',
+          boardName: 'Retro',
+        },
+      ],
+    })
+    await renderAppAt('/settings')
+
+    expect(
+      await section().findByRole('textbox', {
+        name: 'Address of the public API',
+      }),
+    ).toHaveValue('https://boards.example/api/v1')
+    expect(
+      section().getByRole('link', { name: 'API documentation (Swagger)' }),
+    ).toHaveAttribute('href', 'https://boards.example/api/v1/docs')
+    expect(
+      section().queryByRole('textbox', { name: 'Address of the MCP server' }),
+    ).not.toBeInTheDocument()
+    const tokens = section().getByRole('list', { name: 'Access tokens' })
+    expect(within(tokens).getByText(/all boards/)).toBeInTheDocument()
+    expect(within(tokens).getByText(/only “Retro”/)).toBeInTheDocument()
+    expect(
+      section().getByRole('button', { name: 'Create token' }),
+    ).toBeInTheDocument()
   })
 })
 

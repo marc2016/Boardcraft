@@ -449,7 +449,7 @@ export const messages: Messages = {
         'Quali strumenti mostra la barra degli strumenti di una lavagna, e in che ordine. Gli altri restano nel menu «Altri strumenti» e mantengono i loro tasti. Salvata con il tuo account.',
     },
     assistants: {
-      title: 'Assistenti',
+      title: 'Assistenti e API',
       description:
         'Lascia che assistenti IA come Claude leggano e modifichino le tue lavagne, con i tuoi permessi.',
       off: 'L’amministrazione ha disattivato gli assistenti.',
@@ -494,6 +494,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `«${name}» non può più accedere alle tue lavagne, da subito.`,
       revokeToken: 'Revoca token',
+      apiOff: 'L’amministrazione ha disattivato l’API pubblica.',
+      apiAddress: 'Indirizzo dell’API pubblica',
+      apiHowTo:
+        'Script e altri strumenti la chiamano con un token creato qui sotto, inviato come',
+      docs: 'Documentazione dell’API (Swagger)',
+      allBoards: 'tutte le lavagne',
+      onBoard: (name) => `solo «${name}»`,
+      boardTokensHint:
+        'Un token per una sola lavagna si crea nelle impostazioni di quella lavagna.',
     },
     about: {
       title: 'Informazioni',
@@ -658,6 +667,13 @@ export const messages: Messages = {
       allow: 'Consenti gli assistenti',
       hint: 'Ognuno può collegare un assistente al proprio account, che poi legge e modifica le sue lavagne con i suoi permessi. Disattivarli ferma tutti gli assistenti in una volta; collegamenti e token restano.',
     },
+    publicApi: {
+      title: 'API pubblica',
+      description:
+        'Script e altri strumenti che leggono e riempiono le lavagne con un token, sotto /api/v1.',
+      allow: 'Consenti l’API pubblica',
+      hint: 'Ognuno può creare token per il proprio account o per una lavagna e usarli con l’API REST, descritta con OpenAPI e Swagger. Disattivarla risponde subito con 404 a ogni chiamata; i token restano.',
+    },
     guestLinks: {
       title: 'Link ospite',
       description:
@@ -805,6 +821,8 @@ export const messages: Messages = {
           : 'ha disattivato la cronologia delle lavagne',
       assistants: (on) =>
         on ? 'ha attivato gli assistenti' : 'ha disattivato gli assistenti',
+      publicApi: (on) =>
+        on ? 'ha attivato l’API pubblica' : 'ha disattivato l’API pubblica',
       noteSize: (size) =>
         `ha impostato la dimensione delle nuove note adesive a ${size}`,
       blockedEmailDomains: 'ha modificato i domini email bloccati',
@@ -959,6 +977,17 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Crea un link per gli editor'
             : 'Crea un link per i lettori',
+      },
+      tokens: {
+        title: 'Token API',
+        explained:
+          'Token per script, assistenti e altri strumenti che raggiungono solo questa lavagna, tramite l’API pubblica e il server MCP. Non consentono mai più del ruolo di chi li ha creati.',
+        ownerExplained:
+          'Come proprietario vedi i token di tutti su questa lavagna e puoi revocarli.',
+        none: 'Non ci sono token per questa lavagna.',
+        by: (name) => `di ${name}`,
+        off: 'L’amministrazione ha disattivato l’API pubblica e gli assistenti.',
+        readOnlyRole: 'Come lettore puoi creare token che leggono soltanto.',
       },
       history: {
         title: 'Cronologia',

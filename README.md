@@ -165,6 +165,12 @@ page; scripts and other clients use a personal access token with a scope and an
 expiry. Edits appear live for everybody and in the board's history; locked elements
 stay locked. See [AI assistants (MCP)](#ai-assistants-mcp).
 
+Scripts and other tools use the **public REST API** under `/api/v1`, described with
+OpenAPI and with a Swagger page to try it out: list and create boards, read their
+elements and create, change and delete them, live for everybody on the board. A
+token works for the whole account or, made in a board's settings, for that board
+only. See [Public API](#public-api).
+
 Every board also has an **assistant panel**: describe what you want, such as "make a
 retro with three columns" or "sort the selected notes by topic", and the assistant
 reads and changes the board for you, with your rights. Its steps show as they happen,
@@ -958,7 +964,8 @@ person's own. Locked elements are not touched.
 - The [MCP Inspector](https://github.com/modelcontextprotocol/inspector) connects
   the same way, for trying the tools by hand.
 
-Tokens are only valid for `/mcp`, never for the rest of the API; only their hashes
+Tokens are only valid for `/mcp` and the [public API](#public-api), never for the
+rest of the API; only their hashes
 are stored. OAuth access tokens last an hour, refresh tokens rotate, and "Sign out
 everywhere" ends every connection of the account. For hosted Claude the instance
 must be reachable from the internet over HTTPS. When a client gives the address of
@@ -966,6 +973,40 @@ its metadata document as its id, the server fetches that document (public
 addresses only). An administrator switches assistants off for the whole instance
 under _Administration → Assistants (MCP)_. A reverse proxy in front of the frontend
 container must pass `/mcp`, `/oauth/` and `/.well-known/oauth-*` on like `/api`.
+
+### Public API
+
+Scripts and other tools reach boards through a REST API under
+`<BOARDCRAFT_BASE_URL>/api/v1`. It is described as OpenAPI 3.1 at `/api/v1/openapi.json`;
+the Swagger page at `/api/v1/docs` shows every call and tries it out with a token
+("Authorize").
+
+- **Tokens.** A personal access token from _Settings → Assistants and API_ reaches every
+  board of the account; a token made under _API tokens_ in a board's settings reaches
+  that board only. Viewers make tokens that only read; owners see and revoke every
+  token of their board. A token never allows more than its person's current role, and
+  is sent as `Authorization: Bearer bct_…`. OAuth access tokens of connected apps work
+  too. User name and password are not accepted.
+- **Resources.** `GET /me`; `GET|POST /boards`; `GET /boards/{id}`;
+  `GET|POST|PATCH|DELETE /boards/{id}/elements` (filters `type`, `area`, `q`,
+  `changedSince`, paging with `offset`; up to 200 elements per change, all or none);
+  `GET|PATCH|DELETE /boards/{id}/elements/{elementId}`; and `POST /tools/{name}` for
+  every other tool of the MCP server (mind maps, tables, timers, dot voting, tidying
+  up …) with the same arguments.
+- **Rules.** The same as over MCP: changes are live and the person's own, locked
+  elements answer 409 `locked`, and a token makes 120 calls and changes 2000 elements
+  a minute, counted together with the MCP server. Errors are
+  `application/problem+json` with a stable `code`.
+
+```bash
+curl -H "Authorization: Bearer bct_…" -H "Content-Type: application/json" \
+  -d '{"elements": [{"type": "note", "text": "From a script", "color": "green"}]}' \
+  https://boards.example.com/api/v1/boards/<board-id>/elements
+```
+
+An administrator switches the API off under _Administration → Public API_; it then
+answers 404. The frontend container passes `/api/` on already, so a reverse proxy
+needs nothing new.
 
 ### The assistant on a board
 

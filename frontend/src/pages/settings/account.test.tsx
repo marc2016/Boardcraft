@@ -36,7 +36,7 @@ function section(name: string) {
 }
 
 describe('settings page', () => {
-  it('has the sections "Profile", "Password", "Passkeys", "Language", "Appearance", "Toolbar", "Assistants", "About" and "Delete account"', async () => {
+  it('has the sections "Profile", "Password", "Passkeys", "Language", "Appearance", "Toolbar", "Assistants and API", "About" and "Delete account"', async () => {
     await renderAppAt('/settings')
 
     expect(
@@ -50,7 +50,7 @@ describe('settings page', () => {
       'Language',
       'Appearance',
       'Toolbar',
-      'Assistants',
+      'Assistants and API',
       'About',
       'Delete account',
     ])

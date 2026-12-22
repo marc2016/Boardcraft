@@ -452,7 +452,7 @@ export const messages: Messages = {
         'Qué herramientas muestra la barra de herramientas de un tablero y en qué orden. Las demás quedan en el menú «Más herramientas» y conservan sus teclas. Se guarda con tu cuenta.',
     },
     assistants: {
-      title: 'Asistentes',
+      title: 'Asistentes y API',
       description:
         'Deja que asistentes de IA como Claude lean y editen tus tableros, con tus permisos.',
       off: 'La administración ha desactivado los asistentes.',
@@ -497,6 +497,15 @@ export const messages: Messages = {
       endText: (name: string) =>
         `«${name}» ya no puede acceder a tus tableros desde ahora.`,
       revokeToken: 'Revocar token',
+      apiOff: 'La administración ha desactivado la API pública.',
+      apiAddress: 'Dirección de la API pública',
+      apiHowTo:
+        'Los scripts y otras herramientas la llaman con un token de abajo, enviado como',
+      docs: 'Documentación de la API (Swagger)',
+      allBoards: 'todos los tableros',
+      onBoard: (name) => `solo «${name}»`,
+      boardTokensHint:
+        'Un token para un solo tablero se crea en los ajustes de ese tablero.',
     },
     about: {
       title: 'Acerca de',
@@ -662,6 +671,13 @@ export const messages: Messages = {
       allow: 'Permitir asistentes',
       hint: 'Cada persona puede conectar un asistente a su cuenta, que entonces lee y edita sus tableros con sus permisos. Desactivarlo detiene todos los asistentes a la vez; las conexiones y los tokens se conservan.',
     },
+    publicApi: {
+      title: 'API pública',
+      description:
+        'Scripts y otras herramientas que leen y llenan tableros con un token, en /api/v1.',
+      allow: 'Permitir la API pública',
+      hint: 'Cada persona puede crear tokens para su cuenta o para un tablero y usarlos con la API REST, descrita con OpenAPI y Swagger. Desactivarla responde al instante con 404 a cada llamada; los tokens se conservan.',
+    },
     guestLinks: {
       title: 'Enlaces de invitado',
       description:
@@ -810,6 +826,8 @@ export const messages: Messages = {
           : 'desactivó el historial de tableros',
       assistants: (on) =>
         on ? 'activó los asistentes' : 'desactivó los asistentes',
+      publicApi: (on) =>
+        on ? 'activó la API pública' : 'desactivó la API pública',
       noteSize: (size) =>
         `fijó el tamaño de las notas adhesivas nuevas en ${size}`,
       blockedEmailDomains: 'cambió los dominios de correo bloqueados',
@@ -965,6 +983,17 @@ export const messages: Messages = {
           role === 'editor'
             ? 'Crear enlace para editores'
             : 'Crear enlace para lectores',
+      },
+      tokens: {
+        title: 'Tokens de API',
+        explained:
+          'Tokens para scripts, asistentes y otras herramientas que solo llegan a este tablero, a través de la API pública y el servidor MCP. Nunca permiten más que el rol de la persona que los creó.',
+        ownerExplained:
+          'Como propietario, ves los tokens de todas las personas de este tablero y puedes revocarlos.',
+        none: 'No hay tokens para este tablero.',
+        by: (name) => `de ${name}`,
+        off: 'La administración ha desactivado la API pública y los asistentes.',
+        readOnlyRole: 'Como lector, puedes crear tokens que solo leen.',
       },
       history: {
         title: 'Historial',

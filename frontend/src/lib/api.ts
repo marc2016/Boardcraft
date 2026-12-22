@@ -366,12 +366,19 @@ export interface AccessToken {
   createdAt: string
   expiresAt: string | null
   lastUsedAt: string | null
+  /** The one board the token is limited to; missing or null for a token of every board. */
+  boardId?: string | null
+  boardName?: string | null
 }
 
 export interface Assistants {
   enabled: boolean
   /** The address of the MCP server. */
   address: string
+  /** Whether the public API is on; missing from a server before it. */
+  api?: boolean
+  /** The address of the public API; its Swagger page is below it, at /docs. */
+  apiAddress?: string
   apps: ConnectedApp[]
   tokens: AccessToken[]
 }
@@ -396,6 +403,56 @@ export function revokeAccessToken(id: string) {
   return request<void>(
     'DELETE',
     `/api/account/assistants/tokens/${encodeURIComponent(id)}`,
+  )
+}
+
+/** A token that reaches one board only, as the board's settings list it. */
+export interface BoardToken {
+  id: string
+  name: string
+  scope: string
+  createdAt: string
+  expiresAt: string | null
+  lastUsedAt: string | null
+  accountId: string
+  accountName: string
+}
+
+export interface BoardTokens {
+  /** Whether the public API is on. */
+  api: boolean
+  /** Whether the MCP server is on. */
+  mcp: boolean
+  /** The address of the public API. */
+  address: string
+  /** Whether the list holds everybody's tokens, as owners see it. */
+  all: boolean
+  tokens: BoardToken[]
+}
+
+export function fetchBoardTokens(boardId: string, signal?: AbortSignal) {
+  return request<BoardTokens>(
+    'GET',
+    `/api/boards/${encodeURIComponent(boardId)}/tokens`,
+    { signal },
+  )
+}
+
+export function createBoardToken(
+  boardId: string,
+  input: { name: string; access: 'read' | 'write'; days: number | null },
+) {
+  return request<{ token: string; overview: BoardTokens }>(
+    'POST',
+    `/api/boards/${encodeURIComponent(boardId)}/tokens`,
+    { body: input },
+  )
+}
+
+export function revokeBoardToken(boardId: string, id: string) {
+  return request<void>(
+    'DELETE',
+    `/api/boards/${encodeURIComponent(boardId)}/tokens/${encodeURIComponent(id)}`,
   )
 }
 
@@ -716,6 +773,8 @@ export interface InstanceSettings {
   boardHistory?: boolean
   /** Whether AI assistants may reach boards through the MCP server; missing from a server before it. */
   mcpEnabled?: boolean
+  /** Whether scripts may reach boards through the public API; missing from a server before it. */
+  apiEnabled?: boolean
   /** Whether owners may let guests onto boards through guest links; missing from a server before it. */
   guestLinks?: boolean
   /** Whether people may import boards from Miro; missing from a server before it. */

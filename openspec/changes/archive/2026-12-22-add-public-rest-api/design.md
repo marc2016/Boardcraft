@@ -18,7 +18,7 @@ session cookie and CSRF.
 account per token; the same rules as in the app and over MCP.
 
 **Non-Goals:** sign-in with user name and password (Marc chose tokens only);
-webhooks or a stream of changes (polling `updatedSince` is enough for a start; a
+webhooks or a stream of changes (polling with `changedSince` is enough for a start; a
 stream can follow in its own issue); managing members, folders, guest links or
 templates over the API; images and videos as uploads (only by address, as over MCP).
 
@@ -39,17 +39,23 @@ templates over the API; images and videos as uploads (only by address, as over M
   - `GET /api/v1/boards` (paged, `cursor`, `limit` up to 100), `POST /api/v1/boards`.
   - `GET /api/v1/boards/{boardId}`: name, role, updated, element count.
   - `GET /api/v1/boards/{boardId}/elements`: paged, up to 1,000 per page, filters
-    `kind`, `area` (x,y,w,h), `q` (text), `updatedSince`.
+    `type`, `area` (x,y,w,h), `q` (text), `changedSince`.
   - `POST /api/v1/boards/{boardId}/elements`: one element or a list of up to 200.
   - `GET|PATCH|DELETE /api/v1/boards/{boardId}/elements/{elementId}`; `PATCH` and
     `DELETE` on the collection for up to 200 at once (`ids` for delete). Batch changes
     are all or nothing, as on the board socket.
-  - `GET /api/v1/boards/{boardId}/export`: the board as a `.boardcraft` file.
-- **Elements in the description.** Each kind (note, shape, text, line, icon, emoji,
-  image, video, todo list, table, mind map topic, timer, poll, … as `ElementSpecs`
-  knows them) gets its own schema with the discriminator `kind`, the same fields and
-  defaults as `create_elements` over MCP. Unknown fields are refused, so that typos do
-  not vanish silently.
+  - `POST /api/v1/tools/{name}`: every other tool of the MCP server (mind maps,
+    tables, to-do lists, timers, dot voting, grouping, tidying up …) with the same
+    arguments, so that the API can do what an assistant can. Each tool is its own
+    operation in the description, with the tool's schema as its body.
+- **Elements in the description.** The schemas of new and changed elements are taken
+  from the tools `create_elements` and `update_elements`, so that REST and MCP cannot
+  drift apart: one schema with `type` and the fields of every kind, as the tools have
+  it (a schema per kind with a discriminator would duplicate `ElementSpecs` by hand).
+  Unknown fields are refused, so that typos do not vanish silently. Answers use the
+  summary of an element that `read_board` gives.
+- **Shared call limit.** The 120 calls a minute are counted per token in one
+  `TokenCalls` for MCP and REST together.
 - **Board tokens.** `access_tokens` gets a nullable `board_id` (references `boards`,
   cascade on delete). A token without one is the account token of today. A board token
   is made in the sharing dialog by anyone with access to the board; "Read and edit"
@@ -67,9 +73,9 @@ templates over the API; images and videos as uploads (only by address, as over M
 - **OpenAPI and Swagger.** `springdoc-openapi-starter-webmvc-ui` 3.x (the line for
   Spring Boot 4), limited to the package `app.boardcraft.publicapi`, so that the app's
   own endpoints are not described. The description is served at
-  `/api/v1/openapi.json`, the Swagger UI at `/api/v1/docs` with its assets below that
-  path (nginx already passes `/api/` on; the default `/swagger-ui/**` path would end in
-  the SPA). Both are readable without a token; the UI has "Authorize" for a bearer
+  `/api/v1/openapi.json`, the Swagger UI at `/api/v1/docs`, which springdoc redirects
+  to its files under `/api/v1/swagger-ui/` (nginx already passes `/api/` on; files
+  under `/swagger-ui/` would end in the SPA). Both are readable without a token; the UI has "Authorize" for a bearer
   token. Descriptions in the OpenAPI document are English only.
 - **Switch.** A new instance setting `api_enabled`, on by default, on the admin page
   next to the MCP switch. Off: everything under `/api/v1` answers 404.
