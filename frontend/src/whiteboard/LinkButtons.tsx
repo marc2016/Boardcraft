@@ -4,6 +4,7 @@ import { mdiOpenInNew } from '@mdi/js'
 import { Icon } from '@/components/Icon'
 
 import { useBoard } from './BoardContext'
+import { isCovered } from './covered'
 import { LINK_OPEN_SIZE } from './linkLayout'
 import { hostOf } from './linkAddress'
 import type { LinkElement } from './model'
@@ -56,6 +57,17 @@ function OpenButton({ card }: { card: LinkElement }) {
     top > window.innerHeight ||
     left + size < 0 ||
     top + size < 0
+  ) {
+    return null
+  }
+  const button = size / zoom
+  if (
+    isCovered(store.all(), store.scene, card.id, {
+      x: x + w - INSET - button,
+      y: y + INSET,
+      w: button,
+      h: button,
+    })
   ) {
     return null
   }

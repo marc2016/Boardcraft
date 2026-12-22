@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useT } from '@/i18n/LanguageContext'
 
 import { useBoard } from './BoardContext'
+import { isCovered } from './covered'
 import {
   DEFAULT_DURATION,
   durationName,
@@ -12,6 +13,7 @@ import {
   timeLeft,
   type InboxDuration,
   type OpenInbox,
+  INBOX_HEADER,
 } from './inbox'
 import type { InboxElement } from './model'
 import { qrPath } from './qr'
@@ -30,6 +32,13 @@ export function InboxOverlays() {
   const inboxes = store
     .all()
     .filter((element): element is InboxElement => element.type === 'inbox')
+    .filter(
+      (inbox) =>
+        !isCovered(store.all(), store.scene, inbox.id, {
+          ...inbox.data,
+          h: Math.min(inbox.data.h, INBOX_HEADER),
+        }),
+    )
   const [, setTick] = useState(0)
   useEffect(() => {
     if (inboxes.length === 0) {
