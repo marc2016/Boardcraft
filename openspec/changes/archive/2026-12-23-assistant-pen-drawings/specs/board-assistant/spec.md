@@ -7,6 +7,14 @@ For editors and owners the assistant SHALL be able to draw freehand on request: 
 - **WHEN** Ada sends "draw a lion"
 - **THEN** a line drawing of pen strokes appears in free space in her view, the panel says how many strokes were drawn, a click on one stroke selects the whole drawing, and one undo removes it
 
+#### Scenario: A detailed picture
+- **WHEN** Ada sends "draw a detailed jungle scene with a lion, trees and birds"
+- **THEN** the assistant draws in several steps, each adding strokes to the same drawing, and afterwards a click on one stroke selects the whole picture
+
+#### Scenario: The drawing in the next request
+- **WHEN** Ada then sends "move it further right"
+- **THEN** the whole drawing moves in one step, and the assistant was told about the drawing as one element, not about each stroke
+
 #### Scenario: Marking with the pen
 - **WHEN** Ada selects a sticky note and sends "circle this in red with the pen"
 - **THEN** a red pen stroke runs around the note, and the note itself is unchanged

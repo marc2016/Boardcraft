@@ -2400,6 +2400,7 @@ export const messages: Messages = {
           one: '# nota adesiva ordenada na matriz',
           other: '# notas adesivas ordenadas na matriz',
         }),
+      drawingMoved: 'Desenho movido',
       drew: (count) =>
         plural('pt', count, {
           one: '# traço desenhado com a caneta',

@@ -179,7 +179,7 @@ your yes. It works with an API key of Anthropic (Claude), Google Gemini, OpenAI,
 Mistral or OpenRouter, or with a server of your own such as Ollama: one key for the
 whole server, or one per board. Besides notes, shapes and arrows it builds mind maps,
 tables, to-do lists, timers, dot pools, mood meters and note inboxes, draws with the
-pen ("draw a lion"), formats, locks, copies and tidies up, and runs timers, breakouts,
+pen, from a quick sketch to a detailed picture of hundreds of strokes, formats, locks, copies and tidies up, and runs timers, breakouts,
 dots and inboxes when asked.
 Requests can be typed, spoken or come with up to four pictures; answers point to the
 elements they are about, ask back with options to tap, and summarise results, themes,

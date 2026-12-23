@@ -209,7 +209,33 @@ public class BoardTools {
         Map<UUID, ObjectNode> matrices = new HashMap<>();
         int skipped = 0;
         int left = 0;
+        // The strokes of a drawing are read as one entry, unless pen strokes are asked for by type.
+        Map<String, List<Element>> drawings = types.contains("pen") || args.path("strokes").asBoolean(false)
+                ? Map.of() : drawings(all);
+        Set<String> listed = new HashSet<>();
         for (Element element : all) {
+            List<Element> drawing = element.type().equals("pen")
+                    ? drawings.get(element.data().path("group").asString("")) : null;
+            if (drawing != null) {
+                String group = element.data().get("group").asString();
+                ObjectNode node = drawing(group, drawing);
+                if (!listed.add(group) || (!types.isEmpty() && !types.contains("drawing"))
+                        || (area != null && !overlaps(new double[] { node.get("x").asDouble(),
+                                node.get("y").asDouble(), node.get("w").asDouble(), node.get("h").asDouble() },
+                                area))) {
+                    continue;
+                }
+                if (skipped < offset) {
+                    skipped++;
+                }
+                else if (list.size() >= MOST_READ) {
+                    left++;
+                }
+                else {
+                    list.add(node);
+                }
+                continue;
+            }
             if (!types.isEmpty() && !types.contains(element.type())) {
                 continue;
             }
@@ -1269,6 +1295,52 @@ public class BoardTools {
         return a[0] <= b[0] + b[2] && a[0] + a[2] >= b[0] && a[1] <= b[1] + b[3] && a[1] + a[3] >= b[1];
     }
 
+    /**
+     * The drawings on a board: the pen strokes of each group that has two or
+     * more of them, by the id of the group, in the order of the board.
+     */
+    static Map<String, List<Element>> drawings(List<Element> all) {
+        Map<String, List<Element>> byGroup = new LinkedHashMap<>();
+        for (Element element : all) {
+            String group = element.data().path("group").asString("");
+            if (element.type().equals("pen") && !group.isEmpty()) {
+                byGroup.computeIfAbsent(group, (id) -> new ArrayList<>()).add(element);
+            }
+        }
+        byGroup.values().removeIf((strokes) -> strokes.size() < 2);
+        return byGroup;
+    }
+
+    /**
+     * A drawing as an assistant reads it: one entry for all its strokes, under
+     * the id of their group, with the box around them, how many they are and
+     * their colours. A drawing of hundreds of strokes would otherwise fill
+     * what a model reads of a board.
+     */
+    static ObjectNode drawing(String group, List<Element> strokes) {
+        double[] around = null;
+        Set<String> colours = new java.util.TreeSet<>();
+        boolean locked = false;
+        for (Element stroke : strokes) {
+            double[] box = bounds(stroke);
+            around = around == null ? new double[] { box[0], box[1], box[0] + box[2], box[1] + box[3] }
+                    : new double[] { Math.min(around[0], box[0]), Math.min(around[1], box[1]),
+                            Math.max(around[2], box[0] + box[2]), Math.max(around[3], box[1] + box[3]) };
+            colours.add(stroke.data().path("color").asString("ink"));
+            locked |= stroke.data().path("locked").asBoolean(false);
+        }
+        ObjectNode node = JSON.createObjectNode().put("id", group).put("type", "drawing");
+        node.put("x", Math.round(around[0])).put("y", Math.round(around[1]))
+            .put("w", Math.round(around[2] - around[0])).put("h", Math.round(around[3] - around[1]))
+            .put("strokes", strokes.size());
+        ArrayNode list = node.putArray("colors");
+        colours.forEach(list::add);
+        if (locked) {
+            node.put("locked", true);
+        }
+        return node;
+    }
+
     /** An element as an assistant reads it: what it is, where, and what it says. */
     public static ObjectNode summary(Element element) {
         JsonNode data = element.data();
@@ -1314,6 +1386,14 @@ public class BoardTools {
             }
             if (element.type().equals("ranking")) {
                 ranking(data, node);
+            }
+            if (element.type().equals("link")) {
+                copy(data, node, "url", "site");
+                String description = data.path("description").asString("");
+                if (!description.isBlank()) {
+                    node.put("description", description.length() > 300 ? description.substring(0, 300) + "…"
+                            : description);
+                }
             }
             if (element.type().equals("matrix")) {
                 copy(data, node, "xAxis", "yAxis");

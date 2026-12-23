@@ -2518,6 +2518,7 @@ export const messages: Messages = {
           many: 'Posortowano # karteczek do macierzy',
           other: 'Posortowano # karteczki do macierzy',
         }),
+      drawingMoved: 'Przeniesiono rysunek',
       drew: (count) =>
         plural('pl', count, {
           one: 'Narysowano # kreskę piórem',

@@ -203,12 +203,28 @@ class AssistantTests extends IntegrationTest {
         assertThat(answer.<String>read("step", "$.tool")).isEqualTo("draw_with_pen");
         // The two eyes are strokes of their own.
         assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(4);
-        assertThat(answer.<Integer>read("step", "$.kinds.pen")).isEqualTo(4);
+        assertThat(answer.<Integer>read("step", "$.kinds.drawing")).isEqualTo(1);
         String live = tab.next("elements");
         assertThat(JsonPath.<String>read(live, "$.by")).isEqualTo("assistant:" + request);
         assertThat(JsonPath.<List<String>>read(live, "$.elements[*].type")).containsOnly("pen");
         assertThat(this.models.offered).contains("draw_with_pen");
         assertThat(this.models.prompts.getFirst().getInstructions().getFirst().getText()).contains("draw_with_pen");
+
+        // The next request reads the drawing as one entry, and "it" is the drawing, not its four strokes.
+        String drawing = JsonPath.read(ScriptedModels.lastResult(this.models.prompts.get(1)), "$.drawn[0].id");
+        List<String> strokes = JsonPath.read(live, "$.elements[*].id");
+        this.models.then(Round.call("move_drawing", "{\"drawing\": \"%s\", \"x\": 600, \"y\": 100}".formatted(drawing)));
+        this.models.then(Round.say("Moved."));
+        Answer moved = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "move it to the right",
+                "lastChanged", strokes, "view", Map.of("x", 0, "y", 0, "w", 1200, "h", 800)));
+        assertThat(moved.events()).containsExactly("step", "text", "done");
+        assertThat(moved.<String>read("step", "$.tool")).isEqualTo("move_drawing");
+        String sent = this.models.prompts.get(2).getInstructions().getLast().getText();
+        assertThat(sent).contains("\"type\":\"drawing\"").contains("\"strokes\":4")
+            .contains("<last_changed>" + drawing + "</last_changed>")
+            .doesNotContain(strokes.getFirst());
+        assertThat(JsonPath.<List<Number>>read(tab.next("elements"), "$.elements[0].data.points").getFirst()
+            .doubleValue()).isGreaterThanOrEqualTo(600);
     }
 
     @Test

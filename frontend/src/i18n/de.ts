@@ -2423,6 +2423,7 @@ export const messages: Messages = {
           one: '# Haftnotiz in die Matrix sortiert',
           other: '# Haftnotizen in die Matrix sortiert',
         }),
+      drawingMoved: 'Zeichnung verschoben',
       drew: (count) =>
         plural('de', count, {
           one: '# Strich mit dem Stift gezeichnet',

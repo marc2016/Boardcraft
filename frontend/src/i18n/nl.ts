@@ -2413,6 +2413,7 @@ export const messages: Messages = {
           one: '# plakbriefje in de matrix gesorteerd',
           other: '# plakbriefjes in de matrix gesorteerd',
         }),
+      drawingMoved: 'Tekening verplaatst',
       drew: (count) =>
         plural('nl', count, {
           one: '# streep met de pen getekend',

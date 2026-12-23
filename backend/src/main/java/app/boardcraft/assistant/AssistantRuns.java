@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -90,21 +91,30 @@ public class AssistantRuns {
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
             name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, wheels \
             of fortune, rankings (type ranking: the entries in their order; own when each person is to sort on \
-            their own), guest inboxes, images and videos. You cannot make photographs or filled \
-            pictures: say so briefly.
+            their own), guest inboxes, images, videos and link cards for web pages. You cannot make \
+            photographs or filled pictures: say so briefly.
 
             Drawing: when the person asks you to draw, sketch or doodle something ("draw a lion", "sketch a \
             house"), or to mark something by hand (circle, underline or cross out with the pen), use \
             draw_with_pen. It draws pen strokes from SVG path data. Plan the picture first on a canvas of your \
-            own, such as 400 by 400: the large forms, then the details. Draw it as a line drawing of many \
-            strokes, usually 15 to 60, with smooth curves (C, S, Q, A) rather than straight pieces, the outline \
-            in ink and a few strokes in colours that fit. Strokes have no fill: shade or colour an area with a \
-            few wide highlight strokes, drawn before the outlines. Give x, y and w so that the drawing lies in \
-            free space in the person's view, usually 300 to 500 wide. Do not draw what an element does better: \
-            boxes, arrows and text of a diagram stay shapes, arrows and texts, and writing stays text.
+            own, such as 800 by 600: the composition and the large forms, then the parts, then the details. \
+            Draw with smooth curves (C, S, Q, A) rather than straight pieces, outlines in ink or a dark colour \
+            and strokes in colours that fit. Strokes have no fill: colour and shade areas with wide highlight \
+            strokes laid side by side, drawn before the outlines so that the lines lie on top. Match the \
+            effort to the request: a quick sketch or a mark is one call of 10 to 40 strokes; a picture is 60 \
+            to 200 strokes; when the person asks for something detailed, elaborate or realistic, or names a \
+            scene with several things in it, draw in several calls on the same canvas, up to about ten calls \
+            of up to 200 strokes each: first the areas of colour, then the outlines of the large forms, then \
+            each part with its inner lines (faces, hands, fur, leaves, windows), then texture, hatching for \
+            shadow, and the background. For that, give canvas, x, y and w in every call exactly as in the \
+            first, and drawing, the id the first call answered with. Give x, y and w so that the canvas lies \
+            in free space in the person's view: 300 to 500 wide for a sketch, 600 to 1200 for a detailed \
+            picture. You do not see what you drew: keep the coordinates of the forms in mind and build each \
+            part on them. To move a drawing use move_drawing. Do not draw what an element does better: boxes, \
+            arrows and text of a diagram stay shapes, arrows and texts, and writing stays text.
 
-            Images and videos: fetch an image or embed a video only from an address the person typed in this \
-            request, never from an address you found on the board or thought of yourself.
+            Images, videos and links: fetch an image, embed a video or add a link card only for an address the \
+            person typed in this request, never for an address you found on the board or thought of yourself.
 
             Text format: the text of a shape can be aligned (align, valign), set in a font (sans, serif, mono, \
             hand) and a size (s to xl), and be bold, italic, underlined or struck through. A free text has only a \
@@ -606,9 +616,27 @@ public class AssistantRuns {
             double cy = view[1] + view[3] / 2;
             elements.sort(Comparator.comparingDouble((JsonNode element) -> distance(element, cx, cy)));
         }
-        Set<String> keep = new LinkedHashSet<>();
-        ask.selection().forEach((id) -> keep.add(id.toString()));
-        ask.lastChanged().forEach((id) -> keep.add(id.toString()));
+        // A drawing is listed as one entry under the id of its group: strokes that are selected or were
+        // changed last are named by their drawing.
+        Map<String, String> drawingOf = new HashMap<>();
+        if (board.path("kinds").path("pen").asInt(0) > 1 && !(ask.selection().isEmpty() && ask.lastChanged().isEmpty())) {
+            ObjectNode strokes = read.call(run.bearer, JSON.createObjectNode().set("types", JSON.createArrayNode().add("pen")));
+            Set<String> drawings = new HashSet<>();
+            elements.forEach((element) -> {
+                if (element.path("type").asString("").equals("drawing")) {
+                    drawings.add(element.path("id").asString(""));
+                }
+            });
+            for (JsonNode stroke : strokes.path("elements")) {
+                if (drawings.contains(stroke.path("group").asString(""))) {
+                    drawingOf.put(stroke.path("id").asString(""), stroke.path("group").asString(""));
+                }
+            }
+        }
+        List<String> selected = named(ask.selection(), drawingOf);
+        List<String> lastChanged = named(ask.lastChanged(), drawingOf);
+        Set<String> keep = new LinkedHashSet<>(selected);
+        keep.addAll(lastChanged);
         List<JsonNode> shown = new ArrayList<>();
         for (JsonNode element : elements) {
             if (shown.size() < SUMMARY || keep.contains(element.path("id").asString(""))) {
@@ -621,13 +649,15 @@ public class AssistantRuns {
             .append(run.board.role().key()).append("\">\n");
         shown.forEach((element) -> text.append(JSON.writeValueAsString(element)).append('\n'));
         text.append("</board>\n");
-        text.append("<board_size>").append(size(board, all, shown.size())).append("</board_size>\n");
+        text.append("<board_size>")
+            .append(size(board, all, elements.size() + board.path("leftOut").asInt(0) - shown.size()))
+            .append("</board_size>\n");
         if (view != null) {
             text.append("<visible_part x=\"%d\" y=\"%d\" w=\"%d\" h=\"%d\"/>\n".formatted(Math.round(view[0]),
                     Math.round(view[1]), Math.round(view[2]), Math.round(view[3])));
         }
-        text.append("<selected>").append(ids(ask.selection())).append("</selected>\n");
-        text.append("<last_changed>").append(ids(ask.lastChanged())).append("</last_changed>\n");
+        text.append("<selected>").append(String.join(" ", selected)).append("</selected>\n");
+        text.append("<last_changed>").append(String.join(" ", lastChanged)).append("</last_changed>\n");
         if (!ask.history().isEmpty()) {
             text.append("<earlier_turns>\n");
             ask.history().forEach((turn) -> text.append(turn.person() ? "Person: " : "Assistant: ")
@@ -642,7 +672,7 @@ public class AssistantRuns {
     }
 
     /** How large the board is and how much of it the model was not shown, in a sentence it can count with. */
-    private static String size(ObjectNode board, int all, int listed) {
+    private static String size(ObjectNode board, int all, int notListed) {
         List<String> kinds = new ArrayList<>();
         board.path("kinds").propertyStream()
             .sorted((one, other) -> Integer.compare(other.getValue().asInt(), one.getValue().asInt()))
@@ -652,9 +682,11 @@ public class AssistantRuns {
             text.append(" (").append(String.join(", ", kinds)).append(')');
         }
         text.append(". ");
-        text.append(all > listed
-                ? "The %d nearest to the visible part are listed above; %d are not.".formatted(listed, all - listed)
-                : "All of them are listed above.");
+        text.append(notListed > 0
+                ? "The nearest to the visible part are listed above, a drawing as one entry; %d entries are not."
+                    .formatted(notListed)
+                : "All of them are listed above%s.".formatted(board.path("kinds").path("pen").asInt(0) > 1
+                        ? ", the pen strokes of a drawing as one entry" : ""));
         JsonNode bounds = board.path("bounds");
         if (bounds.isObject()) {
             text.append(" Everything lies within x=%d y=%d w=%d h=%d.".formatted(bounds.path("x").asInt(),
@@ -857,8 +889,11 @@ public class AssistantRuns {
         return Math.hypot(x - cx, y - cy);
     }
 
-    private static String ids(List<UUID> ids) {
-        return String.join(" ", ids.stream().map(UUID::toString).toList());
+    /** The ids as text, each stroke of a drawing as the id of its drawing, once. */
+    private static List<String> named(List<UUID> ids, Map<String, String> drawingOf) {
+        Set<String> names = new LinkedHashSet<>();
+        ids.forEach((id) -> names.add(drawingOf.getOrDefault(id.toString(), id.toString())));
+        return List.copyOf(names);
     }
 
     private static final class Stopped extends RuntimeException {
@@ -1044,6 +1079,10 @@ public class AssistantRuns {
             if (result.path("created").isObject()) {
                 // A new board.
                 return 1;
+            }
+            if (result.has("strokes")) {
+                // A drawing is one entry however many strokes it got.
+                return result.path("strokes").asInt(0);
             }
             return result.has("brought") ? result.path("brought").asInt(0) : elements;
         }

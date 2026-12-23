@@ -27,13 +27,24 @@ The seven pen colours of the app (ink, grey, red, orange, green, blue, purple) a
 
 Two or more strokes of one call get a new group id, as `group_elements` would give them: a click selects the whole drawing, and it moves, rotates and is deleted as one. People ungroup it in the app to change single strokes; the eraser works on grouped strokes as it is.
 
+## Detailed drawings
+
+Marc asked for much more elaborate drawings than a sketch of a few dozen strokes. One call is limited by what a model writes in one answer (16,000 tokens in the panel, about 200 strokes) and by 200 elements per call, so a detailed picture is drawn in passes: areas of colour, outlines, the parts with their inner lines, texture and background. Two things make the passes fit together:
+
+- `canvas` (`w`, `h`): the size of the coordinate system of the paths. With it, `x`, `y` and `w` place and scale the canvas, not the box around the strokes of the call, which differs from call to call. The answer repeats the canvas as it lies on the board.
+- `drawing`: the id of the drawing, which is the id of its group. New strokes get that group and lie on top.
+
+A request has 20 rounds, so a picture can have a few thousand strokes; a board holds 5,000 elements. To keep such a drawing from flooding every later request, `read_board` (and with it what the panel sends with a request) lists the pen strokes of a group of two or more as one entry of type `drawing` with the box, the number of strokes and the colours. `types: ["pen"]` still gives the single strokes. In the panel, selected and last changed strokes are named by their drawing, and the step counts strokes.
+
+`move_drawing` moves all strokes of a drawing in one call; moving 600 strokes with `update_elements` would take three calls and 600 computed places.
+
 ## Moving a drawing later
 
 `read_board` gives a stroke's box with whole numbers. `update_elements` takes `x` and `y` for a stroke and moves all its points by the difference to that rounded box, so that the strokes of a drawing moved by the same amount keep their exact places relative to each other. `w` and `h` are refused for a stroke: to change the size the drawing is drawn again.
 
 ## The answer of the tool
 
-`drawn`: the strokes as `read_board` gives them, `group` when there is one, and `box` with the place and size of the whole drawing. The panel counts the strokes of the step, and they are what "it" means in the next request.
+`drawn`: the drawing as one entry as `read_board` gives it (a single stroke as itself), `strokes` with the number drawn in this call, and `canvas` or `box` with the place and size on the board. The panel counts the strokes of the step, and the drawing is what "it" means in the next request.
 
 ## What is left out
 

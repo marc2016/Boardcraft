@@ -44,7 +44,8 @@ public class BoardToolCatalog {
             50 lines; top, how many places are highlighted, 3 if not given; own, each person sorts on their own \
             and the ranking shows the combined result; named, own orders show who sorted; frozen, nobody sorts \
             any more), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
-            video (url: a YouTube or Vimeo link), room (a room of a breakout: label, 1200 by 800, at least 400 by \
+            video (url: a YouTube or Vimeo link), link (a card for a web page: url, an http or https address; \
+            the server reads its title, description and picture, at most 5 per call), room (a room of a breakout: label, 1200 by 800, at least 400 by \
             300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
             the axis along the bottom, growing to the right; yAxis, the name of the axis up the left side, \
             growing upwards; quadrants, four titles in the order top-left, top-right, bottom-left, bottom-right; \
@@ -85,7 +86,7 @@ public class BoardToolCatalog {
             TidyTools tidy, DrawTools draw) {
         List<BoardTool> every = new ArrayList<>(tools(tools, structures, matrices));
         every.add(tidyTool(tidy));
-        every.add(drawTool(draw));
+        every.addAll(drawTools(draw));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
         List<BoardTool> served = new ArrayList<>(
@@ -238,7 +239,9 @@ public class BoardToolCatalog {
                 tool("read_board", "Read a board", """
                         What is on a board: every element with id, type, position and size, text, colour, \
                         connections of arrows, lock and group, and how many elements of which type the board \
-                        has. A sticky note comes with its reactions as counts per kind, a mood meter with the \
+                        has. The pen strokes of a group come as one entry of type drawing with the number of \
+                        its strokes (single strokes with strokes: true or types ["pen"]). A sticky note comes with its reactions as \
+                        counts per kind, a mood meter with the \
                         number of its answers and their average, lowest and highest value from 0 to 100. At \
                         most 1000 elements; give an area or types to read part of a large board, or an offset \
                         to read on. %s""".formatted(COORDINATES), """
@@ -249,6 +252,8 @@ public class BoardToolCatalog {
                                   "required": ["x", "y", "w", "h"]},
                          "types": {"type": "array", "items": {"type": "string"},
                                    "description": "Only these types, such as note, shape, text, line."},
+                         "strokes": {"type": "boolean",
+                                     "description": "true lists the pen strokes of drawings one by one."},
                          "offset": {"type": "integer", "minimum": 0,
                                     "description": "Skip this many matching elements: the nextOffset of the answer before."}}
                         """.formatted(BOARD_ID), true, false, tools::readBoard),
@@ -269,7 +274,7 @@ public class BoardToolCatalog {
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
                                       "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
-                                      "ranking", "image", "video", "room", "matrix"]},
+                                      "ranking", "image", "video", "link", "room", "matrix"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -312,7 +317,7 @@ public class BoardToolCatalog {
                                      "description": "A ranking that each person sorts on their own."},
                              "frozen": {"type": "boolean", "description": "A ranking nobody sorts any more."},
                              "hideDone": {"type": "boolean"},
-                             "url": {"type": "string", "description": "Address of an image or a video."},
+                             "url": {"type": "string", "description": "Address of an image, a video or a web page."},
                              "together": {"type": "boolean",
                                           "description": "A video that plays for everybody at once."},
                              "heads": {"type": "string", "enum": ["end", "start", "both", "none"]},
@@ -531,21 +536,25 @@ public class BoardToolCatalog {
                 """.formatted(BOARD_ID), false, false, tidy::tidyUp);
     }
 
-    private static BoardTool drawTool(DrawTools draw) {
-        return required(tool("draw_with_pen", "Draw with the pen", """
+    private static List<BoardTool> drawTools(DrawTools draw) {
+        return List.of(required(tool("draw_with_pen", "Draw with the pen", """
                 Draws freehand with the pen: every stroke is SVG path data (the d of a path, with M, L, H, V, C, \
                 S, Q, T, A and Z, absolute or relative), and every part of a path that starts with M becomes one \
-                pen stroke, up to 200 strokes per call. Curves stay round and corners sharp. The paths share \
-                one coordinate system of your own, x to the right and y downwards: plan the drawing on a canvas \
-                such as 400 by 400. The top left of the box around all strokes goes to x and y (without them \
-                into free space to the right of what is on the board), and with w the whole drawing is scaled to \
-                that width on the board; without w one unit of the paths is one board unit. Strokes are lines \
+                pen stroke, up to 200 strokes per call. Curves stay round and corners sharp. Strokes are lines \
                 without a fill, in the pen colours ink, grey, red, orange, green, blue and purple, with a width \
                 in board units from 1 to 32 that is not scaled (2 fine, 4 medium and the default, 6 bold). \
-                highlight draws see-through like a highlighter; with a width of 16 to 32 it shades an area. The \
-                strokes of one call form a group, so that the drawing moves as one; the answer gives the group, \
-                the strokes and the box of the drawing. To move a drawing later, add the same amount to the x \
-                and y of every stroke with update_elements.""", """
+                highlight draws see-through like a highlighter; with a width of 16 to 32 it shades an area. \
+                The paths share one coordinate system of your own, x to the right and y downwards. Give canvas, \
+                the size of that system (such as 800 by 600): its top left goes to x and y on the board (without \
+                them into free space to the right of what is on the board), and with w the canvas is that wide \
+                on the board; without w one unit of the paths is one board unit. Without canvas the box around \
+                the strokes of the call is placed and scaled instead, which fits a single small call. The \
+                strokes of a call form a group, a drawing that moves as one; the answer gives it as one entry \
+                with its id, and the canvas on the board. A detailed picture is drawn in several calls: repeat \
+                canvas, x, y and w exactly, and give drawing, the id from the first answer, so that the new \
+                strokes land in the right place and join the same drawing. Later strokes lie on top of earlier \
+                ones. read_board gives a drawing as one entry of type drawing; its single strokes are read with \
+                types ["pen"]. move_drawing moves a drawing.""", """
                 {%s,
                  "strokes": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"type": "object",
                    "properties": {
@@ -555,10 +564,24 @@ public class BoardToolCatalog {
                      "width": {"type": "number", "minimum": 1, "maximum": 32},
                      "highlight": {"type": "boolean", "description": "A see-through stroke."}},
                    "required": ["path"]}},
-                 "x": {"type": "number", "description": "Left edge of the drawing on the board."},
-                 "y": {"type": "number", "description": "Top edge of the drawing on the board."},
-                 "w": {"type": "number", "minimum": 1, "description": "Width of the whole drawing on the board."}}
-                """.formatted(BOARD_ID), false, false, draw::draw), "boardId", "strokes");
+                 "canvas": {"type": "object", "description": "The size of the paths' coordinate system.",
+                            "properties": {"w": {"type": "number", "minimum": 1},
+                                           "h": {"type": "number", "minimum": 1}},
+                            "required": ["w", "h"]},
+                 "x": {"type": "number", "description": "Left edge of the canvas or the drawing on the board."},
+                 "y": {"type": "number", "description": "Top edge of the canvas or the drawing on the board."},
+                 "w": {"type": "number", "minimum": 1,
+                       "description": "Width of the canvas or the drawing on the board."},
+                 "drawing": {"type": "string",
+                             "description": "Id of a drawing to add the strokes to; leave out for a new one."}}
+                """.formatted(BOARD_ID), false, false, draw::draw), "boardId", "strokes"),
+                required(tool("move_drawing", "Move a drawing", """
+                        Moves a whole drawing, all its pen strokes at once, so that the top left of the box \
+                        around it lies at x and y. Locked strokes refuse.""", """
+                        {%s,
+                         "drawing": {"type": "string", "description": "Id of the drawing, as read_board gives it."},
+                         "x": {"type": "number"}, "y": {"type": "number"}}
+                        """.formatted(BOARD_ID), false, false, draw::move), "boardId", "drawing", "x", "y"));
     }
 
     private static List<BoardTool> workshopTools(WorkshopTools workshop) {

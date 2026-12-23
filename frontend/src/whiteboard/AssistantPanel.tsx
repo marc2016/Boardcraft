@@ -1503,6 +1503,8 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.todo
       case 'draw_with_pen':
         return s.drew(step.count)
+      case 'move_drawing':
+        return s.drawingMoved
       default:
         return s.other
     }

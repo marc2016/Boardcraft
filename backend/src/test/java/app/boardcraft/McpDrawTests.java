@@ -34,11 +34,20 @@ class McpDrawTests extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(drawn.result(), "$.box.y")).isEqualTo(200);
         assertThat(JsonPath.<Integer>read(drawn.result(), "$.box.w")).isEqualTo(300);
         assertThat(JsonPath.<Integer>read(drawn.result(), "$.box.h")).isEqualTo(150);
-        assertThat(JsonPath.<List<String>>read(drawn.result(), "$.drawn[*].type")).containsExactly("pen", "pen");
-        String group = JsonPath.read(drawn.result(), "$.group");
-        assertThat(JsonPath.<List<String>>read(drawn.result(), "$.drawn[*].group")).containsExactly(group, group);
-        assertThat(JsonPath.<Integer>read(drawn.result(), "$.drawn[1].x")).isEqualTo(280);
-        assertThat(JsonPath.<Integer>read(drawn.result(), "$.drawn[1].w")).isEqualTo(120);
+        // The answer gives the drawing as one entry, and so does reading the board.
+        assertThat(JsonPath.<List<String>>read(drawn.result(), "$.drawn[*].type")).containsExactly("drawing");
+        assertThat(JsonPath.<Integer>read(drawn.result(), "$.strokes")).isEqualTo(2);
+        String group = JsonPath.read(drawn.result(), "$.drawn[0].id");
+        String read = claude.call("read_board", Map.of("boardId", board)).result();
+        assertThat(JsonPath.<List<String>>read(read, "$.elements[*].id")).containsExactly(group);
+        assertThat(JsonPath.<Integer>read(read, "$.elements[0].strokes")).isEqualTo(2);
+        assertThat(JsonPath.<List<String>>read(read, "$.elements[0].colors")).containsExactly("ink", "orange");
+        assertThat(JsonPath.<Integer>read(read, "$.elements[0].w")).isEqualTo(300);
+        // Its strokes are read by their type.
+        String strokes = claude.call("read_board", Map.of("boardId", board, "types", List.of("pen"))).result();
+        assertThat(JsonPath.<List<String>>read(strokes, "$.elements[*].group")).containsExactly(group, group);
+        assertThat(JsonPath.<Integer>read(strokes, "$.elements[1].x")).isEqualTo(280);
+        assertThat(JsonPath.<Integer>read(strokes, "$.elements[1].w")).isEqualTo(120);
 
         // Everybody on the board gets them as strokes of the pen: points, colour, width, see-through or not.
         String live = tab.next("elements");
@@ -72,7 +81,56 @@ class McpDrawTests extends IntegrationTest {
         assertThat(JsonPath.<Integer>read(drawn, "$.box.x")).isGreaterThan(144);
         assertThat(JsonPath.<Integer>read(drawn, "$.box.w")).isEqualTo(50);
         assertThat(JsonPath.<Integer>read(drawn, "$.box.h")).isEqualTo(30);
+        assertThat(JsonPath.<List<String>>read(drawn, "$.drawn[*].type")).containsExactly("pen");
         assertThat(drawn).doesNotContain("group");
+    }
+
+    @Test
+    void aDetailedDrawingIsMadeInSeveralCallsOnOneCanvasAndMovesAsOne() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Workshop");
+        Assistant claude = assistant(personalToken(ada, "write"));
+        Map<String, Object> canvas = Map.of("w", 400, "h", 300);
+
+        // The canvas is 800 wide on the board: twice the size of the paths, whatever the strokes of a call cover.
+        String first = claude.call("draw_with_pen", Map.of("boardId", board, "canvas", canvas, "x", 1000, "y", 500,
+                "w", 800, "strokes", List.of(Map.of("path", "M100 100 h50"), Map.of("path", "M100 120 h50"))))
+            .result();
+        assertThat(JsonPath.<Integer>read(first, "$.canvas.x")).isEqualTo(1000);
+        assertThat(JsonPath.<Integer>read(first, "$.canvas.w")).isEqualTo(800);
+        assertThat(JsonPath.<Integer>read(first, "$.canvas.h")).isEqualTo(600);
+        assertThat(JsonPath.<Integer>read(first, "$.drawn[0].x")).isEqualTo(1200);
+        assertThat(JsonPath.<Integer>read(first, "$.drawn[0].y")).isEqualTo(700);
+        String drawing = JsonPath.read(first, "$.drawn[0].id");
+
+        Assistant.Answer second = claude.call("draw_with_pen", Map.of("boardId", board, "canvas", canvas, "x", 1000,
+                "y", 500, "w", 800, "drawing", drawing, "strokes", List.of(Map.of("path", "M300 200 v50"))));
+        assertThat(second.failed()).as(second.result()).isFalse();
+        assertThat(JsonPath.<List<String>>read(second.result(), "$.drawn[*].id")).containsExactly(drawing);
+        assertThat(JsonPath.<Integer>read(second.result(), "$.drawn[0].strokes")).isEqualTo(3);
+        assertThat(JsonPath.<Integer>read(second.result(), "$.strokes")).isEqualTo(1);
+        String now = ada.socket(board).next("init");
+        assertThat(JsonPath.<List<String>>read(now, "$.elements[*].data.group")).containsOnly(drawing).hasSize(3);
+        assertThat(pairs(JsonPath.read(now, "$.elements[2].data.points"))).contains("1600.0 900.0", "1600.0 1000.0");
+
+        // A drawing that is not there takes no strokes.
+        Assistant.Answer unknown = claude.call("draw_with_pen", Map.of("boardId", board, "drawing",
+                java.util.UUID.randomUUID().toString(), "strokes", List.of(Map.of("path", "M0 0 h5"))));
+        assertThat(unknown.failed()).isTrue();
+        assertThat(unknown.result()).contains("no drawing");
+
+        // The whole drawing moves in one call: its box started at 1200, 700.
+        Assistant.Answer moved = claude.call("move_drawing",
+                Map.of("boardId", board, "drawing", drawing, "x", 200, "y", 0));
+        assertThat(moved.failed()).as(moved.result()).isFalse();
+        assertThat(JsonPath.<Integer>read(moved.result(), "$.moved[0].x")).isEqualTo(200);
+        String after = ada.socket(board).next("init");
+        assertThat(pairs(JsonPath.read(after, "$.elements[2].data.points"))).contains("600.0 200.0", "600.0 300.0");
+        assertThat(claude.call("move_drawing", Map.of("boardId", board, "drawing", drawing, "x", 0, "y", 0))
+            .failed()).isFalse();
+        Assistant reader = assistant(personalToken(ada, "read"));
+        assertThat(reader.call("move_drawing", Map.of("boardId", board, "drawing", drawing, "x", 5, "y", 5)).failed())
+            .isTrue();
     }
 
     @Test
@@ -94,6 +152,13 @@ class McpDrawTests extends IntegrationTest {
         assertThat(refusal(claude, board, Map.of("path", "M0 0 L20000 0"))).contains("at most 10000");
         // The public API passes them on as they are.
         Script script = script(personalToken(ada, "write"));
+        assertThat(script.post("/api/v1/tools/draw_with_pen", Map.of("boardId", board, "strokes",
+                List.of(Map.of("path", CIRCLE), Map.of("path", SQUARE)))).status()).isEqualTo(200);
+        // It lists elements, so the strokes of the drawing one by one.
+        assertThat(script.get("/api/v1/boards/" + board + "/elements").body()).contains("\"type\":\"pen\"")
+            .doesNotContain("\"drawing\"");
+        String strokes = claude.call("read_board", Map.of("boardId", board, "strokes", true)).result();
+        claude.call("delete_elements", Map.of("boardId", board, "ids", JsonPath.<List<String>>read(strokes, "$.elements[*].id")));
         assertThat(script.post("/api/v1/tools/draw_with_pen", Map.of("boardId", board, "strokes",
                 List.of(Map.of("path", CIRCLE, "color", "yellow")))).body()).contains("no pen colour");
         assertThat(script.post("/api/v1/tools/draw_with_pen", Map.of("boardId", board, "strokes",
@@ -132,7 +197,8 @@ class McpDrawTests extends IntegrationTest {
         String was = before.next("init");
 
         List<Map<String, Object>> moves = new ArrayList<>();
-        for (Map<String, Object> stroke : JsonPath.<List<Map<String, Object>>>read(drawn, "$.drawn")) {
+        String read = claude.call("read_board", Map.of("boardId", board, "types", List.of("pen"))).result();
+        for (Map<String, Object> stroke : JsonPath.<List<Map<String, Object>>>read(read, "$.elements")) {
             moves.add(Map.of("id", stroke.get("id"), "x", ((Number) stroke.get("x")).intValue() + 500, "y",
                     ((Number) stroke.get("y")).intValue() - 100));
         }
@@ -150,7 +216,7 @@ class McpDrawTests extends IntegrationTest {
             }
         }
         // A stroke has no size to set, and its colour changes like any other.
-        String first = JsonPath.read(drawn, "$.drawn[0].id");
+        String first = JsonPath.read(read, "$.elements[0].id");
         Assistant.Answer sized = claude.call("update_elements",
                 Map.of("boardId", board, "elements", List.of(Map.of("id", first, "w", 200))));
         assertThat(sized.failed()).isTrue();

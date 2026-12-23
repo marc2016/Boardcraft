@@ -224,6 +224,8 @@ class PublicApiController {
         if (offset != null) {
             args.put("offset", offset);
         }
+        // The API lists elements, each with its id: the strokes of a drawing one by one.
+        args.put("strokes", true);
         ObjectNode read = call(bearer, "read_board", args);
         ObjectNode result = JSON.createObjectNode();
         result.set("elements", read.get("elements"));
