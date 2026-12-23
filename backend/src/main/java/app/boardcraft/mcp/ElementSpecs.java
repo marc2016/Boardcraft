@@ -73,11 +73,27 @@ class ElementSpecs {
             Map.entry("dotpool", Set.of("colors", "named")), Map.entry("mood", Set.of("named")),
             Map.entry("icon", Set.of("icon")), Map.entry("emoji", Set.of("emoji")),
             Map.entry("video", Set.of("title", "together")), Map.entry("topic", Set.of("icon", "emoji", "folded")),
-            Map.entry("matrix", Set.of("xAxis", "yAxis", "quadrants", "quadrantColors", "hideCounts")));
+            Map.entry("matrix", Set.of("xAxis", "yAxis", "quadrants", "quadrantColors", "hideCounts")),
+            Map.entry("ranking", Set.of("title", "top", "own", "named", "frozen")));
 
     private static final List<String> SPECIAL_FIELDS = List.of("label", "mode", "seconds", "title", "hideDone",
             "colors", "named", "icon", "emoji", "together", "folded", "xAxis", "yAxis", "quadrants", "quadrantColors",
-            "hideCounts");
+            "hideCounts", "top", "own", "frozen");
+
+    /** Fields that are stored only when they are true. */
+    private static final Set<String> FLAGS = Set.of("named", "hideCounts", "own", "frozen");
+
+    /** A new ranking in the app: this wide, three places highlighted, three empty entries. */
+    static final double RANKING_WIDTH = 300;
+
+    static final int RANKING_TOP = 3;
+
+    /** The most entries of a ranking, and the longest text and title, as the board takes them. */
+    static final int RANKING_ENTRIES = 50;
+
+    static final int RANKING_TEXT = 200;
+
+    static final int RANKING_TITLE = 80;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -156,6 +172,9 @@ class ElementSpecs {
                 }
                 return sized(data, spec, Math.round(noteSize * WHEEL_WIDTH), Math.round(noteSize * WHEEL_HEIGHT));
             }
+            case "ranking" -> {
+                return ranking(spec, data, which);
+            }
             case "matrix" -> {
                 return MatrixTools.spec(spec, noteSize);
             }
@@ -211,9 +230,55 @@ class ElementSpecs {
                 return sized(data, spec, VIDEO_SIZE[0], VIDEO_SIZE[1]);
             }
             default -> throw new ToolError(("%s: type must be note, shape, text, arrow, line, icon, emoji, timer, "
-                    + "parking, pad, dotpool, mood, wheel, inbox, todo, image, video, room or matrix, not \"%s\". Mind "
+                    + "parking, pad, dotpool, mood, wheel, inbox, todo, ranking, image, video, room or matrix, not \"%s\". Mind "
                     + "maps and tables have their own tools.").formatted(which, type));
         }
+    }
+
+    /**
+     * A ranking (#391): a title and entries in their shared order, sorted
+     * together or with {@code own} by each person on their own. Its height
+     * follows from its entries, as that of a to-do list.
+     */
+    private static Spec ranking(JsonNode spec, ObjectNode data, String which) {
+        data.put("color", BoardTools.text(spec.get("color"), 20, "blue"));
+        data.put("title", oneLine(BoardTools.text(spec.get("title"), 1_000, ""), RANKING_TITLE));
+        int top = spec.hasNonNull("top") ? spec.get("top").asInt() : RANKING_TOP;
+        if (top < 0 || top > 10) {
+            throw new ToolError("%s: top, the places a ranking highlights, is 0 to 10.".formatted(which));
+        }
+        data.put("top", top);
+        for (String flag : List.of("own", "named", "frozen")) {
+            if (spec.path(flag).asBoolean(false)) {
+                data.put(flag, true);
+            }
+        }
+        ArrayNode entries = data.putArray("entries");
+        for (JsonNode entry : spec.path("entries")) {
+            String text = oneLine(BoardTools.text(entry.isObject() ? entry.get("text") : entry, 1_000, ""),
+                    RANKING_TEXT);
+            if (entries.size() >= RANKING_ENTRIES) {
+                throw new ToolError("%s: a ranking holds at most %d entries.".formatted(which, RANKING_ENTRIES));
+            }
+            ObjectNode one = entries.addObject().put("id", UUID.randomUUID().toString()).put("text", text);
+            String color = entry.isObject() ? BoardTools.text(entry.get("color"), 20) : null;
+            if (color != null && !color.isEmpty()) {
+                one.put("color", color);
+            }
+        }
+        while (entries.size() < 3 && spec.path("entries").isEmpty()) {
+            // As a new ranking in the app: three empty entries to write in.
+            entries.addObject().put("id", UUID.randomUUID().toString()).put("text", "");
+        }
+        data.putArray("ranks");
+        double w = BoardTools.number(spec.get("w"), RANKING_WIDTH);
+        return new Spec(data, w, 54 + 38.0 * entries.size(), false);
+    }
+
+    /** A text on one line, cut at a length. */
+    private static String oneLine(String text, int max) {
+        String line = text.replaceAll("\\s+", " ").strip();
+        return line.substring(0, Math.min(line.length(), max));
     }
 
     private Spec image(Bearer bearer, Board board, JsonNode spec, ObjectNode data, String which) {
@@ -300,7 +365,7 @@ class ElementSpecs {
                 data.put(field, MatrixTools.name(value));
                 continue;
             }
-            boolean off = (field.equals("named") || field.equals("hideCounts")) && !value.asBoolean(false);
+            boolean off = FLAGS.contains(field) && !value.asBoolean(false);
             if (value.isNull() || off
                     || ((field.equals("icon") || field.equals("emoji")) && value.asString("").isEmpty())) {
                 data.remove(field);

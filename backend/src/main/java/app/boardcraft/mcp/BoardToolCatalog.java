@@ -40,7 +40,10 @@ public class BoardToolCatalog {
             mode), parking (a parking lot for open points: label), pad (a pad of sticky notes: color), dotpool \
             (dots to vote with: colors, named), mood (a mood meter: named), wheel (a wheel of fortune that the \
             people on the board spin: entries, up to 100 short texts), inbox (notes from guests: label), todo \
-            (title, entries), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
+            (title, entries), ranking (a numbered list that people sort: title, entries in their order, up to \
+            50 lines; top, how many places are highlighted, 3 if not given; own, each person sorts on their own \
+            and the ranking shows the combined result; named, own orders show who sorted; frozen, nobody sorts \
+            any more), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
             video (url: a YouTube or Vimeo link), room (a room of a breakout: label, 1200 by 800, at least 400 by \
             300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
             the axis along the bottom, growing to the right; yAxis, the name of the axis up the left side, \
@@ -265,7 +268,7 @@ public class BoardToolCatalog {
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
                                       "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
-                                      "image", "video", "room", "matrix"]},
+                                      "ranking", "image", "video", "room", "matrix"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -297,10 +300,16 @@ public class BoardToolCatalog {
                              "colors": {"type": "array", "items": {"type": "string"},
                                         "description": "Dot colours of a dot pool."},
                              "named": {"type": "boolean",
-                                       "description": "Dot pool or mood meter that shows who voted."},
-                             "title": {"type": "string", "description": "Title of a to-do list or a video."},
+                                       "description": "Dot pool, mood meter or ranking that shows who voted."},
+                             "title": {"type": "string",
+                                       "description": "Title of a to-do list, a ranking or a video."},
                              "entries": {"type": "array", "items": {"type": "string"},
-                                         "description": "Entries of a new to-do list."},
+                                         "description": "Entries of a new to-do list, wheel or ranking."},
+                             "top": {"type": "integer", "minimum": 0, "maximum": 10,
+                                     "description": "Places a ranking highlights."},
+                             "own": {"type": "boolean",
+                                     "description": "A ranking that each person sorts on their own."},
+                             "frozen": {"type": "boolean", "description": "A ranking nobody sorts any more."},
                              "hideDone": {"type": "boolean"},
                              "url": {"type": "string", "description": "Address of an image or a video."},
                              "together": {"type": "boolean",
@@ -322,7 +331,8 @@ public class BoardToolCatalog {
                         Changes the given fields of up to 200 elements in one step: text, colour, position, \
                         size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
                         heads, route and dash; of special elements label, title, icon, emoji, seconds, mode, \
-                        colors, named and hideDone; of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
+                        colors, named and hideDone; of rankings title, top, own, named and frozen (not their \
+                        entries); of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
                         hideCounts; and of mind map topics text, color, icon and emoji. Locked \
                         elements cannot be changed here. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
@@ -348,6 +358,8 @@ public class BoardToolCatalog {
                              "colors": {"type": "array", "items": {"type": "string"}},
                              "named": {"type": "boolean"}, "title": {"type": "string"},
                              "hideDone": {"type": "boolean"},
+                             "top": {"type": "integer", "minimum": 0, "maximum": 10},
+                             "own": {"type": "boolean"}, "frozen": {"type": "boolean"},
                              "xAxis": {"type": "string"}, "yAxis": {"type": "string"},
                              "quadrants": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
                              "quadrantColors": {"type": "array", "maxItems": 4, "items": {"type": "string"}},

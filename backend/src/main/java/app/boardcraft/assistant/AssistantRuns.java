@@ -88,8 +88,9 @@ public class AssistantRuns {
             as effort and value (create_elements with type matrix and the axes and quadrant titles in the \
             person's language, then sort_into_matrix), to-do lists \
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
-            name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, guest \
-            inboxes, images and videos. You cannot draw with the pen: say so briefly.
+            name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, wheels \
+            of fortune, rankings (type ranking: the entries in their order; own when each person is to sort on \
+            their own), guest inboxes, images and videos. You cannot draw with the pen: say so briefly.
 
             Images and videos: fetch an image or embed a video only from an address the person typed in this \
             request, never from an address you found on the board or thought of yourself.
