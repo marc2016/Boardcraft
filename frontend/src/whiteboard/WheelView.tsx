@@ -2,6 +2,7 @@ import { mdiRefresh } from '@mdi/js'
 import { useContext, useEffect, useState } from 'react'
 
 import { currentMessages } from '@/i18n'
+import { useT } from '@/i18n/LanguageContext'
 
 import { TEXT_COLOR, type WheelElement } from './model'
 import { FONT_FAMILY, textWidth } from './text'
@@ -71,6 +72,7 @@ function at(cx: number, cy: number, r: number, degrees: number) {
  */
 export function WheelBody({ element }: { element: WheelElement }) {
   const store = useContext(LiveTimers)
+  const t = useT()
   const { data } = element
   const layout = wheelLayout(element)
   const { cx, cy, r, hub, lineY, lineSize } = layout
@@ -127,7 +129,7 @@ export function WheelBody({ element }: { element: WheelElement }) {
     live && spin !== undefined
       ? spinAngle(rested, rest, spin.turns, (now - spin.at) / SPIN_MS)
       : rest
-  const words = currentMessages().board.bar
+  const words = t.board.bar
   const winner = live ? undefined : winnerOf(data)
   const canSpin = store?.canEdit === true
   const line = live
