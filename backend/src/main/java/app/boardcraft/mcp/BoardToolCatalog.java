@@ -44,7 +44,8 @@ public class BoardToolCatalog {
             50 lines; top, how many places are highlighted, 3 if not given; own, each person sorts on their own \
             and the ranking shows the combined result; named, own orders show who sorted; frozen, nobody sorts \
             any more), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
-            video (url: a YouTube or Vimeo link), room (a room of a breakout: label, 1200 by 800, at least 400 by \
+            video (url: a YouTube or Vimeo link), link (a card for a web page: url, an http or https address; \
+            the server reads its title, description and picture, at most 5 per call), room (a room of a breakout: label, 1200 by 800, at least 400 by \
             300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
             the axis along the bottom, growing to the right; yAxis, the name of the axis up the left side, \
             growing upwards; quadrants, four titles in the order top-left, top-right, bottom-left, bottom-right; \
@@ -268,7 +269,7 @@ public class BoardToolCatalog {
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
                                       "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
-                                      "ranking", "image", "video", "room", "matrix"]},
+                                      "ranking", "image", "video", "link", "room", "matrix"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -311,7 +312,7 @@ public class BoardToolCatalog {
                                      "description": "A ranking that each person sorts on their own."},
                              "frozen": {"type": "boolean", "description": "A ranking nobody sorts any more."},
                              "hideDone": {"type": "boolean"},
-                             "url": {"type": "string", "description": "Address of an image or a video."},
+                             "url": {"type": "string", "description": "Address of an image, a video or a web page."},
                              "together": {"type": "boolean",
                                           "description": "A video that plays for everybody at once."},
                              "heads": {"type": "string", "enum": ["end", "start", "both", "none"]},

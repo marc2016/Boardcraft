@@ -1286,6 +1286,14 @@ public class BoardTools {
             if (element.type().equals("ranking")) {
                 ranking(data, node);
             }
+            if (element.type().equals("link")) {
+                copy(data, node, "url", "site");
+                String description = data.path("description").asString("");
+                if (!description.isBlank()) {
+                    node.put("description", description.length() > 300 ? description.substring(0, 300) + "…"
+                            : description);
+                }
+            }
             if (element.type().equals("matrix")) {
                 copy(data, node, "xAxis", "yAxis");
                 ArrayNode quadrants = node.putArray("quadrants");
