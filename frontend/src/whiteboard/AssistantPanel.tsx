@@ -3,6 +3,7 @@ import {
   mdiBroom,
   mdiChatQuestionOutline,
   mdiClose,
+  mdiDraw,
   mdiFilePdfBox,
   mdiCreationOutline,
   mdiFormatListChecks,
@@ -1500,6 +1501,8 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.sortedIntoMatrix(step.count)
       case 'change_todo_list':
         return s.todo
+      case 'draw_with_pen':
+        return s.drew(step.count)
       default:
         return s.other
     }
@@ -1819,6 +1822,7 @@ const STARTER_ICONS: Record<StarterId, string> = {
 
 const ABILITY_ICONS: Record<(typeof ABILITIES)[number], string> = {
   create: mdiPlusBoxMultipleOutline,
+  draw: mdiDraw,
   format: mdiPaletteOutline,
   tidy: mdiBroom,
   summarise: mdiFormatListChecks,

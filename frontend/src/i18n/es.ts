@@ -2246,6 +2246,11 @@ export const messages: Messages = {
           text: 'Sobre todo lo que hay en el tablero, con enlaces a los elementos a los que se refiere.',
           example: '¿Qué ideas recibieron más puntos?',
         },
+        draw: {
+          title: 'Dibujar',
+          text: 'Dibujos de líneas con el lápiz: bocetos, garabatos y marcas a mano.',
+          example: 'Dibuja un león.',
+        },
         workshop: {
           title: 'Dirigir un taller',
           text: 'Temporizadores, votación con puntos, salas de grupos y barómetros de ánimo.',
@@ -2418,6 +2423,11 @@ export const messages: Messages = {
         plural('es', count, {
           one: '# nota adhesiva ordenada en la matriz',
           other: '# notas adhesivas ordenadas en la matriz',
+        }),
+      drew: (count) =>
+        plural('es', count, {
+          one: '# trazo dibujado con el lápiz',
+          other: '# trazos dibujados con el lápiz',
         }),
       todo: 'Lista de tareas modificada',
       locked: (count) =>

@@ -10,14 +10,14 @@ Only the `d` attribute is taken, never a whole SVG: no shapes, transforms, style
 
 1. The path is parsed into subpaths of lines and cubic curves; quadratic curves and arcs are converted to cubics (an arc in pieces of at most 90°). A subpath starts at every move; `Z` adds the line back to its start.
 2. The drawing is scaled and moved as a whole: with `w` so that the box of all strokes is that wide (if it has no width, that high), otherwise one path unit is one board unit; with `x` and `y` the top left of the box of the strokes goes there, otherwise into free space to the right of the board's content, as `create_elements` places things.
-3. Each subpath becomes the points of one stroke. A curve gets a point about every 3 board units, at least 6 and at most 400 for one curve. The app draws a stroke as a smooth line through the middles of its points (`strokePath`), which would round off a corner between two long lines; where the direction changes by more than about 20° the server therefore adds a point 0.5 units before and after the corner, which keeps it sharp without a segment of no length.
+3. Each subpath becomes the points of one stroke. A curve gets a point about every 3 board units, at least 6 and at most 400 for one curve. The app draws a stroke as a smooth line through the middles of its points (`strokePath`), which would round off a corner between two long lines; where the direction changes by more than about 20° the server therefore adds a point 0.5 units before and after the corner, which keeps it sharp without a segment of no length. A line longer than 24 units gets a point 8 units from each end, so that a slight bend between two long lines stays slight.
 4. A stroke of more than 5,000 points (the board's limit) is thinned evenly. Points are rounded to a tenth of a unit.
 
 A subpath that is only a move, or has no length, is a dot.
 
 ## Limits
 
-Up to 200 strokes per call (as other tools: 200 elements), path data of up to 20,000 characters per stroke entry, 40,000 points in all, and a drawing of at most 10,000 board units in width and height. More is refused with a message that says what to reduce, and nothing is drawn. The strokes count towards the token's 2,000 changed elements a minute like any other elements.
+Up to 200 strokes per call (as other tools: 200 elements), path data of up to 20,000 characters per stroke entry, 40,000 points in all, and a drawing of at most 10,000 board units in width and height. More is refused with a message that says what to reduce, and nothing is drawn. The MCP server holds the arguments against the tool's schema first, so a wrong colour or width is refused there; the tool checks them again for the assistant on a board and the public API, which pass arguments on as they are. The strokes count towards the token's 2,000 changed elements a minute like any other elements.
 
 ## Colours and widths
 

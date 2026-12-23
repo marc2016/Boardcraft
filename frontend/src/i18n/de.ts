@@ -2245,6 +2245,11 @@ export const messages: Messages = {
           text: 'Zu allem auf dem Board, mit Links zu den gemeinten Elementen.',
           example: 'Welche Ideen haben die meisten Punkte bekommen?',
         },
+        draw: {
+          title: 'Zeichnen',
+          text: 'Strichzeichnungen mit dem Stift: Skizzen, Kritzeleien und Markierungen von Hand.',
+          example: 'Zeichne einen Löwen.',
+        },
         workshop: {
           title: 'Workshops leiten',
           text: 'Timer, Punktabstimmung, Breakout-Räume und Stimmungsbarometer.',
@@ -2417,6 +2422,11 @@ export const messages: Messages = {
         plural('de', count, {
           one: '# Haftnotiz in die Matrix sortiert',
           other: '# Haftnotizen in die Matrix sortiert',
+        }),
+      drew: (count) =>
+        plural('de', count, {
+          one: '# Strich mit dem Stift gezeichnet',
+          other: '# Striche mit dem Stift gezeichnet',
         }),
       todo: 'To-do-Liste geändert',
       locked: (count) =>

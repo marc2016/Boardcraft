@@ -2320,6 +2320,11 @@ export const messages: Messages = {
           text: 'O wszystkim na tablicy, z linkami do elementów, o które chodzi.',
           example: 'Które pomysły dostały najwięcej kropek?',
         },
+        draw: {
+          title: 'Rysowanie',
+          text: 'Rysunki kreską wykonane piórem: szkice, bazgroły i odręczne oznaczenia.',
+          example: 'Narysuj lwa.',
+        },
         workshop: {
           title: 'Prowadzenie warsztatów',
           text: 'Minutniki, głosowanie kropkami, pokoje grupowe i barometry nastroju.',
@@ -2512,6 +2517,13 @@ export const messages: Messages = {
           few: 'Posortowano # karteczki do macierzy',
           many: 'Posortowano # karteczek do macierzy',
           other: 'Posortowano # karteczki do macierzy',
+        }),
+      drew: (count) =>
+        plural('pl', count, {
+          one: 'Narysowano # kreskę piórem',
+          few: 'Narysowano # kreski piórem',
+          many: 'Narysowano # kresek piórem',
+          other: 'Narysowano # kreski piórem',
         }),
       todo: 'Zmieniono listę zadań',
       locked: (count) =>

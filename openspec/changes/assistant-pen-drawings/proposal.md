@@ -12,7 +12,7 @@ People draw on a board with the pen, the assistant cannot: "draw a lion" is answ
 - The server turns the paths into ordinary pen strokes: curves become points close enough to look round, corners stay sharp, every part of a path that starts with a move is a stroke of its own. Several strokes of one call form a group, so that the drawing moves as one. People move, recolour, erase and extend it like strokes of their own.
 - `update_elements` moves a pen stroke with `x` and `y`, so that a drawing can be moved afterwards. Its colour could be changed already.
 - The assistant's instructions say when to draw and how: line drawings from many short strokes, no filled areas, highlighter strokes for a touch of colour. The sentence that it cannot draw goes.
-- The panel shows the step as "Drew 24 strokes with the pen", in all eight languages.
+- The panel shows the step as "Drew 24 strokes with the pen", in all eight languages, and the overview "What can you do?" has an entry for drawing.
 
 ## Capabilities
 
@@ -28,6 +28,6 @@ None.
 ## Impact
 
 - Backend: new `PenPaths` (SVG path data to points) and `DrawTools` in `app.boardcraft.mcp`, the tool in `BoardToolCatalog`, moving strokes in `BoardTools.updateElements`, the assistant's instructions in `AssistantRuns`.
-- Frontend: one step line in `AssistantPanel`, its text in the eight language files.
+- Frontend: one step line and one entry of the overview in `AssistantPanel`, their texts in the eight language files.
 - README: the tool in the lists of what assistants do.
 - No migration, no new element type: the strokes are `pen` elements as the app draws them.

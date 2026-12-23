@@ -436,6 +436,32 @@ public class BoardTools {
         return result;
     }
 
+    /**
+     * Moves a pen stroke to the x and y of a change. A stroke has points and no
+     * place of its own: it moves by the difference to the place that
+     * {@link #summary} gives for it, in whole numbers, so that the strokes of a
+     * drawing that are moved by the same amount keep their exact places
+     * relative to each other.
+     */
+    private static void movePen(Element element, ObjectNode data, JsonNode change) {
+        if (change.hasNonNull("w") || change.hasNonNull("h")) {
+            throw new ToolError(("Element %s is a pen stroke, which has no size to set. Delete the drawing and draw "
+                    + "it again with draw_with_pen in the size wanted.").formatted(element.id()));
+        }
+        if (!change.hasNonNull("x") && !change.hasNonNull("y")) {
+            return;
+        }
+        double[] box = bounds(element);
+        double dx = change.hasNonNull("x") ? change.get("x").asDouble() - Math.round(box[0]) : 0;
+        double dy = change.hasNonNull("y") ? change.get("y").asDouble() - Math.round(box[1]) : 0;
+        ArrayNode moved = data.putArray("points");
+        JsonNode points = element.data().path("points");
+        for (int i = 0; i + 1 < points.size(); i += 2) {
+            moved.add(points.get(i).asDouble() + dx);
+            moved.add(points.get(i + 1).asDouble() + dy);
+        }
+    }
+
     /** An element of a create_elements call before it is checked. */
     private record Pending(int index, String type, double z, ObjectNode data, boolean placed) {
     }
@@ -497,7 +523,10 @@ public class BoardTools {
                 }
                 data.put("color", text(change.get("color"), 20, ""));
             }
-            for (String field : List.of("x", "y", "w", "h")) {
+            if (type.equals("pen")) {
+                movePen(element, data, change);
+            }
+            for (String field : type.equals("pen") ? List.<String>of() : List.of("x", "y", "w", "h")) {
                 if (change.hasNonNull(field)) {
                     if (!data.has(field)) {
                         throw new ToolError("Element %s (%s) has no %s.".formatted(element.id(), type, field));

@@ -183,6 +183,35 @@ class AssistantTests extends IntegrationTest {
     }
 
     @Test
+    void aDrawingIsOneStepOfPenStrokes() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        this.models.then(Round.call("draw_with_pen", """
+                {"x": 100, "y": 100, "w": 300, "strokes": [
+                   {"path": "M50 150 C50 60 250 60 250 150 S50 240 50 150 Z", "color": "orange", "width": 6},
+                   {"path": "M110 130 l0 0 M190 130 l0 0"},
+                   {"path": "M120 180 Q150 200 180 180"}]}"""));
+        this.models.then(Round.say("Here is your lion."));
+        String request = UUID.randomUUID().toString();
+
+        Answer answer = ask(ada, board, Map.of("request", request, "text", "draw a lion", "view",
+                Map.of("x", 0, "y", 0, "w", 1200, "h", 800)));
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("draw_with_pen");
+        // The two eyes are strokes of their own.
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(4);
+        assertThat(answer.<Integer>read("step", "$.kinds.pen")).isEqualTo(4);
+        String live = tab.next("elements");
+        assertThat(JsonPath.<String>read(live, "$.by")).isEqualTo("assistant:" + request);
+        assertThat(JsonPath.<List<String>>read(live, "$.elements[*].type")).containsOnly("pen");
+        assertThat(this.models.offered).contains("draw_with_pen");
+        assertThat(this.models.prompts.getFirst().getInstructions().getFirst().getText()).contains("draw_with_pen");
+    }
+
+    @Test
     void aViewerAsksButChangesNothing() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

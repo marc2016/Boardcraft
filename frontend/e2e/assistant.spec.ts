@@ -1,7 +1,7 @@
 import type { Page, Route } from '@playwright/test'
 
 import { centreOf, element, elements, history, openBoard } from './board'
-import { note } from './boardServer'
+import { note, pen } from './boardServer'
 import { ada, expect, test } from './fixtures'
 
 /** The AI assistant on a board (#143). The provider is never asked: the server's answers are made up here. */
@@ -177,6 +177,52 @@ test('a request changes the board in one step that undo takes back', async ({
   await expect(turns(page)).toHaveCount(4)
   await panel(page).getByRole('button', { name: 'New conversation' }).click()
   await expect(turns(page)).toHaveCount(0)
+})
+
+test('a drawing arrives as grouped pen strokes and is told as one step', async ({
+  page,
+  boardServer,
+}) => {
+  await withAssistant(page, (route, ask) => {
+    // Two strokes of one drawing, as draw_with_pen stores them (#419).
+    boardServer.assistantChange(
+      BOARD,
+      ask.request,
+      [
+        [0, 400, 30, 380, 60, 400, 90, 420, 120, 400],
+        [40, 440, 80, 440],
+      ].map((points, at) =>
+        pen(`${ask.request}-${at}`, {
+          points,
+          color: 'orange',
+          highlight: false,
+          group: `${ask.request}-drawing`,
+        }),
+      ),
+    )
+    return route.fulfill(
+      stream(
+        [
+          'step',
+          { tool: 'draw_with_pen', count: 2, kinds: { pen: 2 }, failed: false },
+        ],
+        ['text', { delta: 'Here is your lion.' }],
+        ['done', { request: ask.request, stopped: false, usage: {} }],
+      ),
+    )
+  })
+  await openAssistant(page)
+  const strokes = page.locator('[data-type="pen"]')
+  const before = await strokes.count()
+
+  await field(page).fill('Draw a lion')
+  await field(page).press('Enter')
+  await expect(turns(page).last()).toContainText('Drew 2 strokes with the pen')
+  await expect(strokes).toHaveCount(before + 2)
+
+  // One undo takes the whole drawing back.
+  await history(page).getByRole('button', { name: 'Undo' }).click()
+  await expect(strokes).toHaveCount(before)
 })
 
 test('the assistant asks back with options, and an answer is the next request', async ({
@@ -1481,7 +1527,7 @@ test('an empty panel offers cards that fit the board', async ({
   await starters(page).filter({ hasText: 'What can you do?' }).click()
   const abilities = panel(page).locator('[data-slot="assistant-abilities"]')
   await expect(abilities).toContainText('What the assistant can do')
-  await expect(abilities.locator('[data-ability]')).toHaveCount(6)
+  await expect(abilities.locator('[data-ability]')).toHaveCount(7)
   await abilities
     .getByRole('button', { name: 'Tidy up the board by colour.' })
     .click()

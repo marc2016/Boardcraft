@@ -2251,6 +2251,11 @@ export const messages: Messages = {
           text: 'Su tutto ciò che è sulla lavagna, con link agli elementi a cui si riferisce.',
           example: 'Quali idee hanno ricevuto più punti?',
         },
+        draw: {
+          title: 'Disegnare',
+          text: 'Disegni al tratto con la penna: schizzi, scarabocchi e segni a mano.',
+          example: 'Disegna un leone.',
+        },
         workshop: {
           title: 'Guidare un workshop',
           text: 'Timer, votazione a punti, stanze di gruppo e barometri dell’umore.',
@@ -2419,6 +2424,11 @@ export const messages: Messages = {
         plural('it', count, {
           one: '# nota adesiva ordinata nella matrice',
           other: '# note adesive ordinate nella matrice',
+        }),
+      drew: (count) =>
+        plural('it', count, {
+          one: '# tratto disegnato con la penna',
+          other: '# tratti disegnati con la penna',
         }),
       todo: 'Lista di cose da fare modificata',
       locked: (count) =>

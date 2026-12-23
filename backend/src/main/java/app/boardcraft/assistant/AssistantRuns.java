@@ -90,7 +90,18 @@ public class AssistantRuns {
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
             name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, wheels \
             of fortune, rankings (type ranking: the entries in their order; own when each person is to sort on \
-            their own), guest inboxes, images and videos. You cannot draw with the pen: say so briefly.
+            their own), guest inboxes, images and videos. You cannot make photographs or filled \
+            pictures: say so briefly.
+
+            Drawing: when the person asks you to draw, sketch or doodle something ("draw a lion", "sketch a \
+            house"), or to mark something by hand (circle, underline or cross out with the pen), use \
+            draw_with_pen. It draws pen strokes from SVG path data. Plan the picture first on a canvas of your \
+            own, such as 400 by 400: the large forms, then the details. Draw it as a line drawing of many \
+            strokes, usually 15 to 60, with smooth curves (C, S, Q, A) rather than straight pieces, the outline \
+            in ink and a few strokes in colours that fit. Strokes have no fill: shade or colour an area with a \
+            few wide highlight strokes, drawn before the outlines. Give x, y and w so that the drawing lies in \
+            free space in the person's view, usually 300 to 500 wide. Do not draw what an element does better: \
+            boxes, arrows and text of a diagram stay shapes, arrows and texts, and writing stays text.
 
             Images and videos: fetch an image or embed a video only from an address the person typed in this \
             request, never from an address you found on the board or thought of yourself.

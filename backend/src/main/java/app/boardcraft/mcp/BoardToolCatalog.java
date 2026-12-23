@@ -82,9 +82,10 @@ public class BoardToolCatalog {
     private final List<BoardTool> onBoard;
 
     BoardToolCatalog(BoardTools tools, StructureTools structures, MatrixTools matrices, WorkshopTools workshop,
-            TidyTools tidy) {
+            TidyTools tidy, DrawTools draw) {
         List<BoardTool> every = new ArrayList<>(tools(tools, structures, matrices));
         every.add(tidyTool(tidy));
+        every.add(drawTool(draw));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
         List<BoardTool> served = new ArrayList<>(
@@ -528,6 +529,36 @@ public class BoardToolCatalog {
                      "ids": {"type": "array", "maxItems": 200, "items": {"type": "string"}}},
                    "required": ["ids"]}}}
                 """.formatted(BOARD_ID), false, false, tidy::tidyUp);
+    }
+
+    private static BoardTool drawTool(DrawTools draw) {
+        return required(tool("draw_with_pen", "Draw with the pen", """
+                Draws freehand with the pen: every stroke is SVG path data (the d of a path, with M, L, H, V, C, \
+                S, Q, T, A and Z, absolute or relative), and every part of a path that starts with M becomes one \
+                pen stroke, up to 200 strokes per call. Curves stay round and corners sharp. The paths share \
+                one coordinate system of your own, x to the right and y downwards: plan the drawing on a canvas \
+                such as 400 by 400. The top left of the box around all strokes goes to x and y (without them \
+                into free space to the right of what is on the board), and with w the whole drawing is scaled to \
+                that width on the board; without w one unit of the paths is one board unit. Strokes are lines \
+                without a fill, in the pen colours ink, grey, red, orange, green, blue and purple, with a width \
+                in board units from 1 to 32 that is not scaled (2 fine, 4 medium and the default, 6 bold). \
+                highlight draws see-through like a highlighter; with a width of 16 to 32 it shades an area. The \
+                strokes of one call form a group, so that the drawing moves as one; the answer gives the group, \
+                the strokes and the box of the drawing. To move a drawing later, add the same amount to the x \
+                and y of every stroke with update_elements.""", """
+                {%s,
+                 "strokes": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"type": "object",
+                   "properties": {
+                     "path": {"type": "string", "description": "SVG path data, such as M10 80 C40 10 65 10 95 80."},
+                     "color": {"type": "string",
+                               "enum": ["ink", "grey", "red", "orange", "green", "blue", "purple"]},
+                     "width": {"type": "number", "minimum": 1, "maximum": 32},
+                     "highlight": {"type": "boolean", "description": "A see-through stroke."}},
+                   "required": ["path"]}},
+                 "x": {"type": "number", "description": "Left edge of the drawing on the board."},
+                 "y": {"type": "number", "description": "Top edge of the drawing on the board."},
+                 "w": {"type": "number", "minimum": 1, "description": "Width of the whole drawing on the board."}}
+                """.formatted(BOARD_ID), false, false, draw::draw), "boardId", "strokes");
     }
 
     private static List<BoardTool> workshopTools(WorkshopTools workshop) {
