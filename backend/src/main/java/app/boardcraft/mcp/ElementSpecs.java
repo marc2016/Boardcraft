@@ -13,6 +13,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import app.boardcraft.boards.Board;
 import app.boardcraft.images.BoardImages;
+import app.boardcraft.links.LinkPreviews;
 import app.boardcraft.mcp.BoardTools.ToolError;
 import app.boardcraft.videos.VideoLinks;
 import app.boardcraft.web.ApiException;
@@ -63,8 +64,17 @@ class ElementSpecs {
 
     static final int WHEEL_TEXT = 80;
 
-    /** Images one call may fetch. */
+    /** Images one call may fetch, and link cards whose pages it may read. */
     static final int MOST_IMAGES = 5;
+
+    static final int MOST_LINKS = 5;
+
+    /** A new link card in the app: with a picture, with only a title, or with neither. */
+    static final double[] LINK_SIZE = { 320, 288 };
+
+    static final double[] LINK_PLAIN_SIZE = { 320, 120 };
+
+    static final double[] LINK_BARE_SIZE = { 320, 72 };
 
     /** The fields of the special kinds that {@code update_elements} sets as they are given. */
     private static final Map<String, Set<String>> CHANGEABLE = Map.ofEntries(
@@ -101,9 +111,12 @@ class ElementSpecs {
 
     private final ImageFetch fetch;
 
-    ElementSpecs(BoardImages images, ImageFetch fetch) {
+    private final LinkPreviews links;
+
+    ElementSpecs(BoardImages images, ImageFetch fetch, LinkPreviews links) {
         this.images = images;
         this.fetch = fetch;
+        this.links = links;
     }
 
     /** What a new element is made of, without its place. A to-do list has no height of its own. */
@@ -175,6 +188,9 @@ class ElementSpecs {
             case "ranking" -> {
                 return ranking(spec, data, which);
             }
+            case "link" -> {
+                return link(bearer, board, spec, data, which);
+            }
             case "matrix" -> {
                 return MatrixTools.spec(spec, noteSize);
             }
@@ -230,7 +246,7 @@ class ElementSpecs {
                 return sized(data, spec, VIDEO_SIZE[0], VIDEO_SIZE[1]);
             }
             default -> throw new ToolError(("%s: type must be note, shape, text, arrow, line, icon, emoji, timer, "
-                    + "parking, pad, dotpool, mood, wheel, inbox, todo, ranking, image, video, room or matrix, not \"%s\". Mind "
+                    + "parking, pad, dotpool, mood, wheel, inbox, todo, ranking, image, video, link, room or matrix, not \"%s\". Mind "
                     + "maps and tables have their own tools.").formatted(which, type));
         }
     }
@@ -273,6 +289,44 @@ class ElementSpecs {
         data.putArray("ranks");
         double w = BoardTools.number(spec.get("w"), RANKING_WIDTH);
         return new Spec(data, w, 54 + 38.0 * entries.size(), false);
+    }
+
+    /**
+     * A link card (#390): the server reads the page as for the toolbar, its
+     * title, description, site, picture and icon. Like an image, only from an
+     * address the person typed in the request.
+     */
+    private Spec link(Bearer bearer, Board board, JsonNode spec, ObjectNode data, String which) {
+        String url = required(spec, "url", which, "Give the http or https address of the page.");
+        if (!bearer.mayFetch(url)) {
+            throw new ToolError(("%s: the address %s is not in what the person typed. Add a link card only for an "
+                    + "address the person gave in this request; ask them for it.").formatted(which, url));
+        }
+        LinkPreviews.Resolved read;
+        try {
+            read = this.links.resolve(board.id(), bearer.accountId(), url.strip());
+        }
+        catch (ApiException ex) {
+            throw new ToolError("%s: \"%s\" is no web address; a link card takes an http or https address."
+                .formatted(which, url));
+        }
+        data.put("url", read.url()).put("title", read.title()).put("description", read.description())
+            .put("site", read.site());
+        if (read.image() == null) {
+            data.putNull("image");
+        }
+        else {
+            data.put("image", read.image().toString());
+        }
+        if (read.favicon() == null) {
+            data.putNull("favicon");
+        }
+        else {
+            data.put("favicon", read.favicon());
+        }
+        double[] size = read.image() != null ? LINK_SIZE
+                : !read.title().isBlank() ? LINK_PLAIN_SIZE : LINK_BARE_SIZE;
+        return sized(data, spec, size[0], size[1]);
     }
 
     /** A text on one line, cut at a length. */
@@ -325,16 +379,23 @@ class ElementSpecs {
         return value;
     }
 
-    /** How many of the elements of a call are images to fetch. */
+    /** How many of the elements of a call are images to fetch and link cards to read. */
     static void requireFewImages(JsonNode specs) {
         int images = 0;
+        int links = 0;
         for (JsonNode spec : specs) {
             if ("image".equals(spec.path("type").asString(""))) {
                 images++;
             }
+            if ("link".equals(spec.path("type").asString(""))) {
+                links++;
+            }
         }
         if (images > MOST_IMAGES) {
             throw new ToolError("At most %d images per call.".formatted(MOST_IMAGES));
+        }
+        if (links > MOST_LINKS) {
+            throw new ToolError("At most %d link cards per call.".formatted(MOST_LINKS));
         }
     }
 
