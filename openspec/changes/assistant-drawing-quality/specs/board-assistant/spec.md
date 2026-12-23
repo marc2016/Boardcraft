@@ -17,3 +17,10 @@ The assistant SHALL colour areas of a drawing with filled strokes and SHALL name
 #### Scenario: A coloured area
 - **WHEN** Ada sends "draw a sun"
 - **THEN** the sun's disc is a filled yellow area with its outline on top
+
+### Requirement: Pointers to a drawing
+A pointer in an answer that names a drawing by its id SHALL lead to the strokes and labels of that drawing.
+
+#### Scenario: The answer points to the drawing
+- **WHEN** the assistant answers "I drew [[<drawing>|the floor plan]] next to your notes" and Ada clicks "the floor plan"
+- **THEN** the view glides to the whole drawing and it glows

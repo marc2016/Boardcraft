@@ -2415,6 +2415,12 @@ export const messages: Messages = {
           other: '# notas adesivas ordenadas na matriz',
         }),
       drawingMoved: 'Desenho movido',
+      looked: 'Quadro verificado',
+      drawingLabelled: (count) =>
+        plural('pt', count, {
+          one: '# legenda adicionada ao desenho',
+          other: '# legendas adicionadas ao desenho',
+        }),
       drew: (count) =>
         plural('pt', count, {
           one: '# traço desenhado com a caneta',

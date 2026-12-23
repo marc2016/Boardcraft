@@ -225,6 +225,59 @@ test('a drawing arrives as grouped pen strokes and is told as one step', async (
   await expect(strokes).toHaveCount(before)
 })
 
+test('a filled stroke shows its area, and looking and labelling are steps', async ({
+  page,
+  boardServer,
+}) => {
+  await withAssistant(page, (route, ask) => {
+    // A filled square with its name, as draw_with_pen stores them (#426).
+    boardServer.assistantChange(BOARD, ask.request, [
+      pen(`${ask.request}-area`, {
+        points: [0, 400, 200, 400, 200, 560, 0, 560, 0, 400],
+        color: 'grey',
+        width: 2,
+        highlight: false,
+        fill: 'yellow',
+        fillOpacity: 40,
+        group: `${ask.request}-drawing`,
+      }),
+    ])
+    return route.fulfill(
+      stream(
+        [
+          'step',
+          {
+            tool: 'draw_with_pen',
+            count: 1,
+            kinds: { pen: 1, text: 1 },
+            failed: false,
+          },
+        ],
+        ['step', { tool: 'look_at_board', count: 0, kinds: {}, failed: false }],
+        ['step', { tool: 'label_drawing', count: 2, kinds: {}, failed: false }],
+        ['text', { delta: 'Here is the room.' }],
+        ['done', { request: ask.request, stopped: false, usage: {} }],
+      ),
+    )
+  })
+  await openAssistant(page)
+  await field(page).fill('Draw a room')
+  await field(page).press('Enter')
+
+  await expect(turns(page).last()).toContainText('Drew 1 stroke with the pen')
+  await expect(turns(page).last()).toContainText('Looked at the board')
+  await expect(turns(page).last()).toContainText(
+    'Added 2 labels to the drawing',
+  )
+  // The area is filled in the yellow of shapes below the line.
+  const stroke = page.locator('[data-type="pen"][data-fill="yellow"]')
+  await expect(stroke).toHaveCount(1)
+  const area = stroke.locator('path').first()
+  await expect(area).toHaveAttribute('fill', '#facc15')
+  await expect(area).toHaveAttribute('fill-opacity', '0.4')
+  await expect(stroke.locator('path').last()).toHaveAttribute('fill', 'none')
+})
+
 test('the assistant asks back with options, and an answer is the next request', async ({
   page,
 }) => {

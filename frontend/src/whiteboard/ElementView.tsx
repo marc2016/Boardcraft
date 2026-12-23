@@ -1266,7 +1266,8 @@ export const ElementView = memo(function ElementView({
         </g>
       )
     case 'pen': {
-      const { points, color, width, highlight, pressures } = element.data
+      const { points, color, width, highlight, pressures, fill, fillOpacity } =
+        element.data
       if (pressures !== undefined && hasPressures(element.data)) {
         return (
           <path
@@ -1279,10 +1280,10 @@ export const ElementView = memo(function ElementView({
           />
         )
       }
-      return (
+      const line = (
         <path
-          data-element={elementId}
-          data-type="pen"
+          data-element={fill === undefined ? elementId : undefined}
+          data-type={fill === undefined ? 'pen' : undefined}
           d={strokePath(points)}
           fill="none"
           stroke={INK_COLORS[color].stroke}
@@ -1291,6 +1292,21 @@ export const ElementView = memo(function ElementView({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+      )
+      if (fill === undefined) {
+        return line
+      }
+      // The area first, closed from the end to the start, then the line above it.
+      return (
+        <g data-element={elementId} data-type="pen" data-fill={fill}>
+          <path
+            d={`${strokePath(points)} Z`}
+            fill={SHAPE_COLORS[fill].fill}
+            fillOpacity={(fillOpacity ?? 100) / 100}
+            stroke="none"
+          />
+          {line}
+        </g>
       )
     }
     case 'line': {

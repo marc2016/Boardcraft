@@ -167,6 +167,25 @@ export function textLayout(element: TextBoxElement): TextLayout {
   return { lines, fontSize, box, face: PLAIN_FACE }
 }
 
+/** Whether a point lies in the area a stroke encloses when it is closed from its end to its start. */
+function insideStroke(point: Point, points: number[]): boolean {
+  let inside = false
+  const count = points.length / 2
+  for (let i = 0, j = count - 1; i < count; j = i++) {
+    const xi = points[2 * i]
+    const yi = points[2 * i + 1]
+    const xj = points[2 * j]
+    const yj = points[2 * j + 1]
+    if (
+      yi > point.y !== yj > point.y &&
+      point.x < ((xj - xi) * (point.y - yi)) / (yj - yi) + xi
+    ) {
+      inside = !inside
+    }
+  }
+  return inside
+}
+
 /**
  * Where the first line of a layout starts and where its lines are anchored:
  * centred both ways for notes, shapes and topics, at the top left for free
@@ -1059,7 +1078,7 @@ export function hits(
           return true
         }
       }
-      return false
+      return element.data.fill !== undefined && insideStroke(point, points)
     }
     case 'line': {
       const path = linePath(element, scene)

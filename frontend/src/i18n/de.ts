@@ -2438,6 +2438,12 @@ export const messages: Messages = {
           other: '# Haftnotizen in die Matrix sortiert',
         }),
       drawingMoved: 'Zeichnung verschoben',
+      looked: 'Board angesehen',
+      drawingLabelled: (count) =>
+        plural('de', count, {
+          one: '# Beschriftung zur Zeichnung ergänzt',
+          other: '# Beschriftungen zur Zeichnung ergänzt',
+        }),
       drew: (count) =>
         plural('de', count, {
           one: '# Strich mit dem Stift gezeichnet',

@@ -228,6 +228,47 @@ class AssistantTests extends IntegrationTest {
     }
 
     @Test
+    void theAssistantLooksAtItsDrawingAndCorrectsIt() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        this.models.then(Round.call("draw_with_pen", """
+                {"x": 100, "y": 100, "canvas": {"w": 400, "h": 300}, "strokes": [
+                   {"path": "M0 0 H400 V300 H0 Z", "fill": "yellow", "fillOpacity": 20},
+                   {"path": "M200 0 V300"}],
+                 "labels": [{"text": "Bad", "x": 200, "y": 150}]}"""));
+        String[] label = new String[1];
+        this.models.then((prompt) -> {
+            // The label lies on the wall in the middle, and the answer says so.
+            assertThat(JsonPath.<List<String>>read(ScriptedModels.lastResult(prompt), "$.covered[*].text"))
+                .containsExactly("Bad");
+            label[0] = JsonPath.<List<String>>read(ScriptedModels.lastResult(prompt), "$.covered[*].id").getFirst();
+            return Round.call("look_at_board", "{\"x\": 100, \"y\": 100, \"w\": 400, \"h\": 300, \"canvas\": {\"w\": 400}}");
+        });
+        this.models.then((prompt) -> {
+            // The picture follows the answer of the tool: a PNG of the area with its rulers.
+            var shown = (org.springframework.ai.chat.messages.UserMessage) prompt.getInstructions().getLast();
+            assertThat(shown.getMedia()).hasSize(1);
+            var picture = app.boardcraft.images.BoardImages.raster(shown.getMedia().getFirst().getDataAsByteArray())
+                .orElseThrow();
+            assertThat(picture.width()).isEqualTo(1024 + 30);
+            assertThat(picture.height()).isEqualTo(768 + 30);
+            return Round.call("update_elements", "{\"elements\": [{\"id\": \"%s\", \"x\": 180, \"y\": 240}]}"
+                .formatted(label[0]));
+        });
+        this.models.then(Round.say("Here is the bathroom."));
+
+        Answer answer = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "draw a bathroom",
+                "view", Map.of("x", 0, "y", 0, "w", 1200, "h", 800)));
+
+        assertThat(answer.events()).containsExactly("step", "step", "step", "text", "done");
+        assertThat(this.models.offered).contains("look_at_board");
+        assertThat(this.models.prompts.getFirst().getInstructions().getFirst().getText()).contains("look_at_board")
+            .contains("fillOpacity");
+    }
+
+    @Test
     void aViewerAsksButChangesNothing() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");
@@ -241,7 +282,8 @@ class AssistantTests extends IntegrationTest {
         assertThat(answer.events()).containsExactly("error");
         assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons", "read_people",
                 "highlight_elements",
-                "count_dots", "read_chat", "read_comments", "view_images", "list_boards", "read_other_board",
+                "count_dots", "read_chat", "read_comments", "view_images", "look_at_board", "list_boards",
+                "read_other_board",
                 "search_boards", "ask_question");
         assertThat(elements(ada, board)).isEmpty();
         // Somebody who is not signed in, as a guest who joined by link, is refused.

@@ -92,7 +92,7 @@ import {
   type ListItem,
 } from './assistantText'
 import { useBoard } from './BoardContext'
-import { leadTo } from './leadTo'
+import { leadTo, pointedIds } from './leadTo'
 import { Island } from './Island'
 import { settleMaps } from './mindmapActions'
 import { AssistantVoice } from './AssistantVoice'
@@ -1330,7 +1330,7 @@ function AnswerText({ text, streaming }: { text: string; streaming: boolean }) {
             </code>
           )
         case 'pointer':
-          return part.ids.some((id) => store.get(id) !== undefined) ? (
+          return pointedIds(store.all(), part.ids).length > 0 ? (
             <button
               key={at}
               type="button"
@@ -1517,6 +1517,10 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.drew(step.count)
       case 'move_drawing':
         return s.drawingMoved
+      case 'label_drawing':
+        return s.drawingLabelled(step.count)
+      case 'look_at_board':
+        return s.looked
       default:
         return s.other
     }

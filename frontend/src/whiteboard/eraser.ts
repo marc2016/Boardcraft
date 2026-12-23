@@ -185,6 +185,9 @@ export function erase(
         ...data,
         points: kept.flatMap((spot) => [spot.x, spot.y]),
       }
+      // A piece encloses another area than the whole stroke did, so it is a line only.
+      delete next.fill
+      delete next.fillOpacity
       for (const field of fields) {
         const values = (data as unknown as Record<string, number[]>)[field]
         next[field] = kept.map((spot) =>

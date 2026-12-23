@@ -1056,3 +1056,30 @@ describe('strokes with pressure', () => {
     expect(strokeOutline([5, 5], [0.5], 4)).toMatch(/^M.*Z$/)
   })
 })
+
+describe('a filled pen stroke', () => {
+  const square = (fill?: 'yellow'): BoardElement => ({
+    id: 'p',
+    type: 'pen',
+    z: 0,
+    version: 0,
+    data: {
+      points: [0, 0, 100, 0, 100, 100, 0, 100],
+      color: 'ink',
+      width: 4,
+      ...(fill ? { fill, fillOpacity: 40 as const } : {}),
+    },
+  })
+  const scene = () => undefined
+
+  it('is hit inside its area, also where the stroke is not closed', () => {
+    expect(hits(square('yellow'), { x: 50, y: 50 }, 4, scene)).toBe(true)
+    expect(hits(square('yellow'), { x: 3, y: 50 }, 0, scene)).toBe(true)
+    expect(hits(square('yellow'), { x: 150, y: 50 }, 4, scene)).toBe(false)
+  })
+
+  it('without a fill is hit on its line only', () => {
+    expect(hits(square(), { x: 50, y: 50 }, 4, scene)).toBe(false)
+    expect(hits(square(), { x: 50, y: 1 }, 4, scene)).toBe(true)
+  })
+})

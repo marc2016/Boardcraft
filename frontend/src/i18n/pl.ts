@@ -2537,6 +2537,14 @@ export const messages: Messages = {
           other: 'Posortowano # karteczki do macierzy',
         }),
       drawingMoved: 'Przeniesiono rysunek',
+      looked: 'Obejrzano tablicę',
+      drawingLabelled: (count) =>
+        plural('pl', count, {
+          one: 'Dodano # podpis do rysunku',
+          few: 'Dodano # podpisy do rysunku',
+          many: 'Dodano # podpisów do rysunku',
+          other: 'Dodano # podpisu do rysunku',
+        }),
       drew: (count) =>
         plural('pl', count, {
           one: 'Narysowano # kreskę piórem',
