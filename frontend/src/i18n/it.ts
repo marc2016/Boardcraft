@@ -2440,6 +2440,12 @@ export const messages: Messages = {
           other: '# note adesive ordinate nella matrice',
         }),
       drawingMoved: 'Disegno spostato',
+      looked: 'Lavagna controllata',
+      drawingLabelled: (count) =>
+        plural('it', count, {
+          one: '# etichetta aggiunta al disegno',
+          other: '# etichette aggiunte al disegno',
+        }),
       drew: (count) =>
         plural('it', count, {
           one: '# tratto disegnato con la penna',

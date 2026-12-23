@@ -59,6 +59,22 @@ describe('erase', () => {
     }
   })
 
+  it('leaves lines without a fill of a filled stroke', () => {
+    // A piece would fill another area than the whole stroke did (#426).
+    const pieces = erase(
+      line({ fill: 'yellow', fillOpacity: 40 }),
+      { x: 50, y: -20 },
+      { x: 50, y: 20 },
+      5,
+    )!
+    expect(pieces).toHaveLength(2)
+    for (const piece of pieces) {
+      expect(piece.fill).toBeUndefined()
+      expect(piece.fillOpacity).toBeUndefined()
+      expect(piece.color).toBe('ink')
+    }
+  })
+
   it('cuts off an end', () => {
     const pieces = erase(line(), { x: 100, y: 0 }, { x: 100, y: 0 }, 5)!
     expect(pieces).toHaveLength(1)
