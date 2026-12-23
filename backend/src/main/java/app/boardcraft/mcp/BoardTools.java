@@ -35,6 +35,7 @@ import app.boardcraft.whiteboard.ElementCheck;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
 import app.boardcraft.whiteboard.ElementReactions;
 import app.boardcraft.whiteboard.NoteFit;
+import app.boardcraft.whiteboard.ShapeFit;
 import app.boardcraft.whiteboard.Refused;
 
 /**
@@ -383,6 +384,11 @@ public class BoardTools {
                     data.put("fillOpacity", spec.hasNonNull("fillOpacity") ? spec.get("fillOpacity").asInt() : 20);
                     data.put("text", text(spec.get("text"), 10_000, ""));
                     putFormat(data, spec);
+                    double fit = shapeHeight(data, w, h);
+                    if (fit > h) {
+                        grown.put(i, fit - h);
+                        h = fit;
+                    }
                 }
                 case "text" -> {
                     w = number(spec.get("w"), TEXT_WIDTH);
@@ -455,9 +461,9 @@ public class BoardTools {
             }
         }
         if (!grown.isEmpty()) {
-            result.put("note", ("%d sticky notes were made taller to fit their text at a readable size; elements "
-                    + "of this call below them moved down. Plan with their heights from now on, and keep the text "
-                    + "of a note short.").formatted(grown.size()));
+            result.put("note", ("%d sticky notes or shapes were made taller to fit their text at a readable size; "
+                    + "elements of this call below them moved down. Plan with their heights from now on, and keep "
+                    + "the text of a note or shape short.").formatted(grown.size()));
         }
         return result;
     }
@@ -493,9 +499,9 @@ public class BoardTools {
     }
 
     /**
-     * Moves the elements of one call that were placed below a note that grew
-     * for its text down by as much as it grew, so that a column of notes the
-     * model laid out for their usual size does not overlap. Elements placed in
+     * Moves the elements of one call that were placed below a note or shape
+     * that grew for its text down by as much as it grew, so that a column of
+     * notes the model laid out for their usual size does not overlap. Elements placed in
      * free space by the server already had the grown height.
      */
     private static void makeRoomBelow(List<Pending> pending, Map<Integer, Double> grown) {
@@ -582,6 +588,9 @@ public class BoardTools {
             if (type.equals("note") && !change.hasNonNull("h") && (change.has("text") || change.hasNonNull("w"))) {
                 data.put("h", NoteFit.height(data.path("text").asString(""), data.path("w").asDouble(),
                         data.path("h").asDouble()));
+            }
+            if (type.equals("shape") && changesShapeText(change)) {
+                data.put("h", shapeHeight(data, data.path("w").asDouble(), data.path("h").asDouble()));
             }
             if (type.equals("text") && change.has("size")) {
                 data.put("size", text(change.get("size"), 2, ""));
@@ -1680,6 +1689,25 @@ public class BoardTools {
                 }
             }
         }
+    }
+
+    /** The height a shape needs for its text in its format, or its height if that is enough. */
+    private static double shapeHeight(ObjectNode data, double w, double h) {
+        return ShapeFit.height(data.path("shape").asString("rectangle"), data.path("text").asString(""),
+                data.path("textSize").asString(null), data.path("font").asString(null),
+                data.path("bold").asBoolean(false), w, h);
+    }
+
+    /**
+     * Whether a change of a shape touches what its text needs or the room it
+     * has: its text, its format, its size or its kind. A shape is never made
+     * lower than its text needs, as the web app grows it once the text is typed
+     * or formatted there.
+     */
+    private static boolean changesShapeText(JsonNode change) {
+        return change.has("text") || change.hasNonNull("w") || change.hasNonNull("h") || change.has("shape")
+                || change.has("textSize")
+                || change.has("font") || change.has("bold");
     }
 
     /** Only shapes have a text format: says so for any other kind that is given one. */

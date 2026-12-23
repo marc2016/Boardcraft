@@ -34,13 +34,37 @@ class McpNoteTextTests extends IntegrationTest {
         // The note below the grown one keeps its gap of 24; the one beside stays.
         assertThat(ys.get(2).doubleValue()).isEqualTo(grown + 24);
         assertThat(ys.get(3).doubleValue()).isEqualTo(168);
-        assertThat(JsonPath.<String>read(created, "$.note")).contains("1 sticky notes were made taller");
+        assertThat(JsonPath.<String>read(created, "$.note")).contains("1 sticky notes or shapes were made taller");
 
         // Giving a note longer text through update_elements makes it taller too.
         String shortId = JsonPath.read(created, "$.created[0].id");
         String updated = claude.call("update_elements", Map.of("boardId", board, "elements",
                 List.of(Map.of("id", shortId, "text", LONG)))).result();
         assertThat(JsonPath.<Number>read(updated, "$.updated[0].h").doubleValue()).isEqualTo(grown);
+    }
+
+    @Test
+    void aShapeIsHighEnoughForItsTextInItsFormat() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Plans");
+        Assistant claude = assistant(personalToken(ada, "write"));
+        String created = claude.call("create_elements", Map.of("boardId", board, "elements",
+                List.of(Map.of("type", "shape", "text", "Short", "x", 0, "y", 0),
+                        Map.of("type", "shape", "text", LONG, "textSize", "l", "x", 200, "y", 0),
+                        Map.of("type", "shape", "text", "Below", "x", 200, "y", 128))))
+            .result();
+        List<Number> heights = JsonPath.read(created, "$.created[*].h");
+        List<Number> ys = JsonPath.read(created, "$.created[*].y");
+        assertThat(heights.get(0).doubleValue()).isEqualTo(104);
+        double grown = heights.get(1).doubleValue();
+        assertThat(grown).isGreaterThan(300);
+        assertThat(ys.get(2).doubleValue()).isEqualTo(grown + 24);
+
+        // A larger text size through update_elements makes the shape taller too, even with a height given.
+        String shortId = JsonPath.read(created, "$.created[0].id");
+        String updated = claude.call("update_elements", Map.of("boardId", board, "elements",
+                List.of(Map.of("id", shortId, "text", LONG, "textSize", "xl", "h", 104)))).result();
+        assertThat(JsonPath.<Number>read(updated, "$.updated[0].h").doubleValue()).isGreaterThan(grown);
     }
 
     @Test
