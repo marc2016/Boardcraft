@@ -2326,6 +2326,11 @@ export const en = {
       inboxClosed: 'Inbox closed',
       wheelSpun: 'Spun the wheel of fortune',
       wheelReset: 'Started the wheel of fortune over',
+      highlighted: (count: number): string =>
+        plural('en', count, {
+          one: 'Highlighted # element for everybody',
+          other: 'Highlighted # elements for everybody',
+        }),
       chatSent: 'Chat message sent',
       commented: 'Comment added',
       breakoutShuffled: (count: number): string =>

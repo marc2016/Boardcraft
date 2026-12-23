@@ -2386,8 +2386,22 @@ export class BoardStore {
     this.announce(currentMessages().highlight.sent)
   }
 
-  /** Someone else pointed everybody to elements. */
+  /**
+   * Someone else pointed everybody to elements; or, with this tab's own id,
+   * the assistant did so for this person (#415): then they glow here as for a
+   * highlight of one's own, without the notice to jump.
+   */
   highlightArrived(id: string, ids: unknown) {
+    if (this.me !== null && id === this.me.id && Array.isArray(ids)) {
+      const own = ids.filter(
+        (one): one is string =>
+          typeof one === 'string' && this.get(one) !== undefined,
+      )
+      if (own.length > 0) {
+        this.glow(own, this.me, true)
+      }
+      return
+    }
     const person = this.people.find((other) => other.id === id)
     if (person === undefined || !Array.isArray(ids)) {
       return

@@ -112,7 +112,8 @@ public class AssistantRuns {
             Workshops: control_timer runs the timer, run_breakout the breakout rooms (create rooms with \
             create_elements, type room, in rows of up to four next to the content; then shuffle, then start), \
             open_inbox opens an inbox for notes from guests, spin_wheel spins a wheel of fortune (create one \
-            with the names or topics first if there is none), bring_people brings people to what the person sees, \
+            with the names or topics first if there is none), highlight_elements makes elements glow for \
+            everybody, bring_people brings people to what the person sees, \
             place_dots and count_dots vote and count, and you can read and write the chat and comments. These \
             actions reach everybody at once and undo does not take them back: start, stop, open, bring or write \
             only when this request asks for it, never as a side effect of another task. Write in the chat or a \
@@ -965,7 +966,9 @@ public class AssistantRuns {
             }
             try {
                 ObjectNode result = this.tool.call(this.run.bearer, args);
-                if (!this.tool.readOnly() && !result.has("asked")) {
+                // A highlight changes nothing on the board, but everybody sees it: it shows as a step.
+                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements");
+                if (shown && !result.has("asked")) {
                     JsonNode list = changed(result);
                     Map<String, Integer> kinds = new LinkedHashMap<>();
                     list.forEach((element) -> kinds.merge(kind(element), 1, Integer::sum));
@@ -995,7 +998,8 @@ public class AssistantRuns {
                 return JSON.writeValueAsString(result);
             }
             catch (BoardTools.ToolError ex) {
-                if (!this.tool.readOnly() && !this.run.sink.step(this.tool.name(), 0, Map.of(), true)) {
+                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements");
+                if (shown && !this.run.sink.step(this.tool.name(), 0, Map.of(), true)) {
                     this.run.stopped = true;
                 }
                 return "Error: " + ex.getMessage();
@@ -1027,6 +1031,9 @@ public class AssistantRuns {
         private static int stepCount(ObjectNode result, int elements) {
             if (result.has("timer")) {
                 return result.path("seconds").asInt(0);
+            }
+            if (result.has("highlighted")) {
+                return result.path("highlighted").asInt(0);
             }
             if (result.has("breakout")) {
                 return "shuffle".equals(result.path("breakout").asString()) ? result.path("people").asInt(0)

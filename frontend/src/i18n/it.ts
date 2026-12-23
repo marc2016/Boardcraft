@@ -2357,6 +2357,11 @@ export const messages: Messages = {
       inboxClosed: 'Casella chiusa',
       wheelSpun: 'Ruota della fortuna girata',
       wheelReset: 'Ruota della fortuna ricominciata',
+      highlighted: (count) =>
+        plural('it', count, {
+          one: '# elemento evidenziato per tutti',
+          other: '# elementi evidenziati per tutti',
+        }),
       chatSent: 'Messaggio inviato in chat',
       commented: 'Commento aggiunto',
       breakoutShuffled: (count) =>

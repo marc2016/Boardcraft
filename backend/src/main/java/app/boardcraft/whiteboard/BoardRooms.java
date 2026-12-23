@@ -2670,6 +2670,40 @@ public class BoardRooms {
         sendToOthers(room, connection, message);
     }
 
+    /**
+     * A highlight that the assistant sends for a person from their tab on the board (#415): the
+     * elements glow for everybody, the person's own tab included, and the others are told whose
+     * it is, as for a highlight from that tab. Ids that are not on the board are left out.
+     * @return how many elements were highlighted; -1 when the tab is not on the board, -2 over the limit
+     */
+    public int highlightFor(UUID boardId, UUID accountId, String connectionId, List<UUID> ids) {
+        Room room = this.rooms.get(boardId);
+        Connection own = room == null ? null
+                : room.connections.stream()
+                    .filter((connection) -> connection.id.equals(connectionId) && !connection.guest()
+                            && accountId.equals(connection.accountId))
+                    .findFirst()
+                    .orElse(null);
+        if (own == null) {
+            return -1;
+        }
+        ArrayNode found = JSON.createArrayNode();
+        synchronized (room) {
+            ids.stream().distinct().filter(room.live::contains).limit(HIGHLIGHT_MOST)
+                .forEach((id) -> found.add(id.toString()));
+        }
+        if (found.isEmpty()) {
+            return 0;
+        }
+        if (!withinLimit(own.highlightSentAt, HIGHLIGHT_LIMIT)) {
+            return -2;
+        }
+        ObjectNode message = message("highlight").put("by", own.id);
+        message.set("ids", found);
+        room.connections.forEach((connection) -> send(connection, message));
+        return found.size();
+    }
+
     /** How often one connection may bring people to its view within {@link #LIVE_WINDOW}. */
     static final int BRING_LIMIT = 5;
 

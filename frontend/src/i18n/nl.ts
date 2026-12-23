@@ -2345,6 +2345,11 @@ export const messages: Messages = {
       inboxClosed: 'Inbox gesloten',
       wheelSpun: 'Rad van fortuin gedraaid',
       wheelReset: 'Rad van fortuin opnieuw begonnen',
+      highlighted: (count) =>
+        plural('nl', count, {
+          one: '# element voor iedereen uitgelicht',
+          other: '# elementen voor iedereen uitgelicht',
+        }),
       chatSent: 'Chatbericht verzonden',
       commented: 'Opmerking toegevoegd',
       breakoutShuffled: (count) =>

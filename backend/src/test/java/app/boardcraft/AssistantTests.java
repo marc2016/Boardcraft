@@ -195,6 +195,7 @@ class AssistantTests extends IntegrationTest {
         // The model was only offered the tools that read; a call of another one ends the request.
         assertThat(answer.events()).containsExactly("error");
         assertThat(this.models.offered).containsExactlyInAnyOrder("read_board", "search_elements", "search_icons", "read_people",
+                "highlight_elements",
                 "count_dots", "read_chat", "read_comments", "view_images", "list_boards", "read_other_board",
                 "search_boards", "ask_question");
         assertThat(elements(ada, board)).isEmpty();
@@ -396,6 +397,46 @@ class AssistantTests extends IntegrationTest {
             assertThat(refused.<Boolean>read("step", "$.failed")).isTrue();
         }
         assertThat(own.receives("brought", Duration.ofMillis(300))).isFalse();
+    }
+
+    @Test
+    void elementsAreHighlightedForEverybodyFromTheTabThatAsked() {
+        Browser ada = signedIn("ada@example.com");
+        Browser bob = signedIn("bob@example.com");
+        String board = boardWithKey(ada);
+        assertThat(ada.post("/api/boards/" + board + "/members", Map.of("email", "bob@example.com", "role", "viewer"))
+            .status()).isEqualTo(201);
+        String note = UUID.randomUUID().toString();
+        Socket own = ada.socket(board);
+        String me = JsonPath.read(own.next("init"), "$.you.id");
+        own.put(Map.of("id", note, "type", "note", "z", 1, "data",
+                Map.of("x", 0, "y", 0, "w", 160, "h", 160, "color", "yellow", "text", "Open point")));
+        own.next("elements");
+        Socket other = bob.socket(board);
+        String them = JsonPath.read(other.next("init"), "$.you.id");
+        this.models.then(Round.call("highlight_elements", "{\"ids\": [\"" + note + "\"]}"));
+        this.models.then(Round.say("Everybody sees it now."));
+
+        Answer answer = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text",
+                "show everyone the open point", "connection", me));
+
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("highlight_elements");
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(1);
+        // The others see whose highlight it is; the tab that asked glows too.
+        String seen = other.next("highlight");
+        assertThat(JsonPath.<String>read(seen, "$.by")).isEqualTo(me);
+        assertThat(JsonPath.<List<String>>read(seen, "$.ids")).containsExactly(note);
+        assertThat(JsonPath.<String>read(own.next("highlight"), "$.by")).isEqualTo(me);
+
+        // A viewer may highlight too, as in the app; without a tab of their own nothing glows.
+        this.models.then(Round.call("highlight_elements", "{\"ids\": [\"" + note + "\"]}"));
+        this.models.then(Round.say("Done."));
+        assertThat(ask(bob, board, Map.of("request", UUID.randomUUID().toString(), "text", "highlight it",
+                "connection", them)).<String>read("step", "$.tool")).isEqualTo("highlight_elements");
+        this.models.then(Round.call("highlight_elements", "{\"ids\": [\"" + note + "\"]}"));
+        this.models.then(Round.say("I could not."));
+        Answer refused = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "highlight it"));
+        assertThat(refused.<Boolean>read("step", "$.failed")).isTrue();
     }
 
     @Test
