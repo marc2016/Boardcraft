@@ -1289,6 +1289,15 @@ public class BoardTools {
             if (element.type().equals("poll")) {
                 poll(data, node);
             }
+            if (element.type().equals("timeline")) {
+                copy(data, node, "start", "end", "scale");
+                node.set("milestones", data.path("milestones").deepCopy());
+                node.set("phases", data.path("phases").deepCopy());
+            }
+            if (element.type().equals("note") && data.has("dated")) {
+                ObjectNode dated = node.putObject("dated");
+                copy(data.get("dated"), dated, "timeline", "date");
+            }
             if (element.type().equals("link")) {
                 copy(data, node, "url", "site");
                 String description = data.path("description").asString("");

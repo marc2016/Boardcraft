@@ -2421,6 +2421,13 @@ export const messages: Messages = {
         }),
       table: 'Tabla creada',
       tableChanged: 'Tabla modificada',
+      timeline: 'Línea de tiempo creada',
+      timelineChanged: 'Línea de tiempo modificada',
+      onTimeline: (count) =>
+        plural('es', count, {
+          one: '# nota adhesiva colocada en la línea de tiempo',
+          other: '# notas adhesivas colocadas en la línea de tiempo',
+        }),
       sortedIntoMatrix: (count) =>
         plural('es', count, {
           one: '# nota adhesiva ordenada en la matriz',

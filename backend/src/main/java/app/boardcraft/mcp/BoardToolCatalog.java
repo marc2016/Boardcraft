@@ -52,8 +52,8 @@ public class BoardToolCatalog {
             300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
             the axis along the bottom, growing to the right; yAxis, the name of the axis up the left side, \
             growing upwards; quadrants, four titles in the order top-left, top-right, bottom-left, bottom-right; \
-            color, and quadrantColors in the same order; then sort_into_matrix). Mind maps and tables have tools \
-            of their own.""";
+            color, and quadrantColors in the same order; then sort_into_matrix). Mind maps, tables and timelines \
+            have tools of their own.""";
 
     private static final String COLOURS = """
             Note colours: yellow, orange, pink, purple, blue, green. Text and arrow colours: ink, grey, red, \
@@ -85,9 +85,10 @@ public class BoardToolCatalog {
     /** With the tools that only work from the board itself, where the person has a view. */
     private final List<BoardTool> onBoard;
 
-    BoardToolCatalog(BoardTools tools, StructureTools structures, MatrixTools matrices, WorkshopTools workshop,
-            TidyTools tidy) {
+    BoardToolCatalog(BoardTools tools, StructureTools structures, MatrixTools matrices, TimelineTools timelines,
+            WorkshopTools workshop, TidyTools tidy) {
         List<BoardTool> every = new ArrayList<>(tools(tools, structures, matrices));
+        every.addAll(timelineTools(timelines));
         every.add(tidyTool(tidy));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
@@ -530,6 +531,67 @@ public class BoardToolCatalog {
                         """.formatted(BOARD_ID), false, false, structures::changeTodoList));
     }
 
+    private static List<BoardTool> timelineTools(TimelineTools timelines) {
+        return List.of(tool("create_timeline", "Create a timeline", """
+                Creates a timeline from its first to its last day (both included, at most ten years) with \
+                milestones, phases and new sticky notes at dates, and lays it out: the notes sit below the axis \
+                at their dates, the timeline fits them. Dates are written YYYY-MM-DD. Without a scale, the finest \
+                that shows the span: day up to 92 days, week up to 732, month up to 1830, quarter up to ten years. \
+                A phase without a lane takes the first lane below the axis where it overlaps no other. Without x \
+                and y the timeline is placed in free space.""", """
+                {%s,
+                 "start": {"type": "string", "description": "First day, YYYY-MM-DD."},
+                 "end": {"type": "string", "description": "Last day, YYYY-MM-DD."},
+                 "scale": {"type": "string", "enum": ["day", "week", "month", "quarter"]},
+                 "color": {"type": "string"},
+                 "milestones": {"type": "array", "maxItems": 100, "items": {"type": "object", "properties": {
+                     "title": {"type": "string"}, "date": {"type": "string"}}, "required": ["title", "date"]}},
+                 "phases": {"type": "array", "maxItems": 50, "items": {"type": "object", "properties": {
+                     "title": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"},
+                     "lane": {"type": "integer", "minimum": 0, "maximum": 7}}, "required": ["title", "from", "to"]}},
+                 "notes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {
+                     "text": {"type": "string"}, "color": {"type": "string"}, "date": {"type": "string"}},
+                   "required": ["text", "date"]}},
+                 "x": {"type": "number"}, "y": {"type": "number"}}
+                """.formatted(BOARD_ID), false, false, timelines::createTimeline),
+                tool("change_timeline", "Change a timeline", """
+                        Changes a timeline's range, scale or colour, adds milestones and phases, changes their \
+                        title, date, from, to or lane, and removes them by id, as read_board gives them; then \
+                        lays it out again. With a new range and no scale, the scale stays while it shows the \
+                        span. Notes on it stay at their dates.""", """
+                        {%s,
+                         "timeline": {"type": "string", "description": "Id of the timeline."},
+                         "start": {"type": "string"}, "end": {"type": "string"},
+                         "scale": {"type": "string", "enum": ["day", "week", "month", "quarter"]},
+                         "color": {"type": "string"},
+                         "addMilestones": {"type": "array", "items": {"type": "object", "properties": {
+                             "title": {"type": "string"}, "date": {"type": "string"}},
+                           "required": ["title", "date"]}},
+                         "addPhases": {"type": "array", "items": {"type": "object", "properties": {
+                             "title": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"},
+                             "lane": {"type": "integer", "minimum": 0, "maximum": 7}},
+                           "required": ["title", "from", "to"]}},
+                         "change": {"type": "array", "items": {"type": "object", "properties": {
+                             "id": {"type": "string"}, "title": {"type": "string"}, "date": {"type": "string"},
+                             "from": {"type": "string"}, "to": {"type": "string"},
+                             "lane": {"type": "integer", "minimum": 0, "maximum": 7}}, "required": ["id"]}},
+                         "remove": {"type": "array", "items": {"type": "string"},
+                                    "description": "Ids of milestones and phases."}}
+                        """.formatted(BOARD_ID), false, false, timelines::changeTimeline),
+                tool("put_on_timeline", "Put sticky notes on a timeline", """
+                        Puts existing sticky notes (by id) and new ones (by text and color) at dates of a \
+                        timeline, or takes notes off it with off: true; then lays it out again, so that each \
+                        note sits below the axis at its date. Dates lie in the timeline's range.""", """
+                        {%s,
+                         "timeline": {"type": "string", "description": "Id of the timeline."},
+                         "notes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {
+                             "id": {"type": "string", "description": "An existing note; leave out for a new one."},
+                             "text": {"type": "string"}, "color": {"type": "string"},
+                             "date": {"type": "string", "description": "YYYY-MM-DD."},
+                             "off": {"type": "boolean", "description": "Take the note off the timeline."}}}}}
+                        """.formatted(BOARD_ID), false, false, timelines::putOnTimeline));
+    }
+
     private static BoardTool tidyTool(TidyTools tidy) {
         return tool("tidy_up", "Tidy up a board", """
                 Tidies up a board or some of its elements in one step, so that nothing overlaps: elements that \
@@ -656,7 +718,7 @@ public class BoardToolCatalog {
 
     /** Fields that most tools need and these do not. */
     private static final java.util.Set<String> OPTIONAL = java.util.Set.of("arrange_elements.columns", "tidy_up.ids",
-            "control_timer.element", "read_comments.elements");
+            "control_timer.element", "read_comments.elements", "create_timeline.notes");
 
     private static BoardTool tool(String name, String title, String description, String properties, boolean readOnly,
             boolean destructive, BiFunction<Bearer, JsonNode, ObjectNode> call) {

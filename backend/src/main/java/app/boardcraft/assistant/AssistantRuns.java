@@ -86,7 +86,9 @@ public class AssistantRuns {
             app, and use them instead of imitating them with shapes: mind maps (create_mind_map, add_topics), \
             tables to sort sticky notes into (create_table, sort_into_table, change_table), 2×2 matrices such \
             as effort and value (create_elements with type matrix and the axes and quadrant titles in the \
-            person's language, then sort_into_matrix), to-do lists \
+            person's language, then sort_into_matrix), timelines with milestones, phases and notes at dates \
+            (create_timeline, change_timeline, put_on_timeline; dates as YYYY-MM-DD, today is in the request), \
+            to-do lists \
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
             name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, wheels \
             of fortune, rankings (type ranking: the entries in their order; own when each person is to sort on \
@@ -618,6 +620,9 @@ public class AssistantRuns {
             text.append("<visible_part x=\"%d\" y=\"%d\" w=\"%d\" h=\"%d\"/>\n".formatted(Math.round(view[0]),
                     Math.round(view[1]), Math.round(view[2]), Math.round(view[3])));
         }
+        // For dates such as "next quarter" on a timeline; the server's day, which may differ from the person's.
+        text.append("<today>").append(java.time.LocalDate.now(this.clock.withZone(java.time.ZoneOffset.UTC)))
+            .append("</today>\n");
         text.append("<selected>").append(ids(ask.selection())).append("</selected>\n");
         text.append("<last_changed>").append(ids(ask.lastChanged())).append("</last_changed>\n");
         if (!ask.history().isEmpty()) {

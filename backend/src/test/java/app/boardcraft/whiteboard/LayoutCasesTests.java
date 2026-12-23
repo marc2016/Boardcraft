@@ -19,7 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import app.boardcraft.whiteboard.MindMapLayout.Topic;
 
 /**
- * The layouts of mind maps and tables give the places that the web app gives:
+ * The layouts of mind maps, tables and timelines give the places that the web app gives:
  * the cases are shared with {@code frontend/src/whiteboard/layoutCases.test.ts},
  * which writes what is expected.
  */
@@ -33,6 +33,10 @@ class LayoutCasesTests {
 
     static Stream<Path> tables() throws IOException {
         return cases("table");
+    }
+
+    static Stream<Path> timelines() throws IOException {
+        return cases("timeline");
     }
 
     static Stream<Path> notes() throws IOException {
@@ -106,5 +110,25 @@ class LayoutCasesTests {
         JsonNode data = JSON.readTree(file.toFile());
         assertThat(NoteFit.height(data.get("text").asString(), data.get("w").asDouble(), data.get("h").asDouble()))
             .isEqualTo(data.get("expected").get("h").asDouble());
+    }
+
+    @ParameterizedTest
+    @MethodSource("timelines")
+    void aTimelineIsLaidOutAsInTheApp(Path file) {
+        JsonNode data = JSON.readTree(file.toFile());
+        List<TimelineLayout.Note> notes = new ArrayList<>();
+        for (JsonNode note : data.get("notes")) {
+            notes.add(new TimelineLayout.Note(UUID.fromString(note.get("id").asString()), note.get("w").asDouble(),
+                    note.get("h").asDouble(), note.get("date").asString()));
+        }
+        TimelineLayout.Layout layout = TimelineLayout.layout(data.get("timeline"), notes);
+        JsonNode expected = data.get("expected");
+        assertThat(layout.w()).isEqualTo(expected.get("w").asDouble());
+        assertThat(layout.h()).isEqualTo(expected.get("h").asDouble());
+        assertThat(layout.notes()).hasSize(expected.get("notes").size());
+        layout.notes().forEach((id, at) -> {
+            JsonNode want = expected.get("notes").get(id.toString());
+            assertThat(at).as("note %s", id).containsExactly(want.get("x").asDouble(), want.get("y").asDouble());
+        });
     }
 }

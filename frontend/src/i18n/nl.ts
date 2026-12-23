@@ -2410,6 +2410,13 @@ export const messages: Messages = {
         }),
       table: 'Tabel gemaakt',
       tableChanged: 'Tabel gewijzigd',
+      timeline: 'Tijdlijn gemaakt',
+      timelineChanged: 'Tijdlijn gewijzigd',
+      onTimeline: (count) =>
+        plural('nl', count, {
+          one: '# plakbriefje op de tijdlijn gezet',
+          other: '# plakbriefjes op de tijdlijn gezet',
+        }),
       sortedIntoMatrix: (count) =>
         plural('nl', count, {
           one: '# plakbriefje in de matrix gesorteerd',
