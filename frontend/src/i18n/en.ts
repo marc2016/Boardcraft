@@ -2220,6 +2220,11 @@ export const en = {
           text: 'About everything on the board, with links to the elements it means.',
           example: 'Which ideas got the most dots?',
         },
+        draw: {
+          title: 'Draw',
+          text: 'Line drawings with the pen: sketches, doodles and marks by hand.',
+          example: 'Draw a lion.',
+        },
         workshop: {
           title: 'Run a workshop',
           text: 'Timers, dot voting, breakout rooms and mood meters.',
@@ -2402,6 +2407,12 @@ export const en = {
         plural('en', count, {
           one: 'Sorted # sticky note into the matrix',
           other: 'Sorted # sticky notes into the matrix',
+        }),
+      drawingMoved: 'Moved the drawing',
+      drew: (count: number): string =>
+        plural('en', count, {
+          one: 'Drew # stroke with the pen',
+          other: 'Drew # strokes with the pen',
         }),
       todo: 'Changed the to-do list',
       locked: (count: number): string =>

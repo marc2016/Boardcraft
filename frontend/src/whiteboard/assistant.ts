@@ -346,6 +346,7 @@ export function startersFor(board: {
 /** The parts of the overview "What can you do?", in this order. */
 export const ABILITIES = [
   'create',
+  'draw',
   'format',
   'tidy',
   'summarise',

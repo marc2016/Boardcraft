@@ -178,8 +178,9 @@ one undo takes a whole request back, and deleting more than 20 elements waits fo
 your yes. It works with an API key of Anthropic (Claude), Google Gemini, OpenAI,
 Mistral or OpenRouter, or with a server of your own such as Ollama: one key for the
 whole server, or one per board. Besides notes, shapes and arrows it builds mind maps,
-tables, to-do lists, timers, dot pools, mood meters and note inboxes, formats, locks,
-copies and tidies up, and runs timers, breakouts, dots and inboxes when asked.
+tables, to-do lists, timers, dot pools, mood meters and note inboxes, draws with the
+pen, from a quick sketch to a detailed picture of hundreds of strokes, formats, locks, copies and tidies up, and runs timers, breakouts,
+dots and inboxes when asked.
 Requests can be typed, spoken or come with up to four pictures; answers point to the
 elements they are about, ask back with options to tap, and summarise results, themes,
 votes and next steps with one tap, which it builds on the board or writes as a
@@ -949,8 +950,8 @@ An administrator switches the import off under _Administration → Import from M
 Boardcraft has its own [MCP](https://modelcontextprotocol.io) server at
 `<BOARDCRAFT_BASE_URL>/mcp`. An assistant connected to it reads and edits boards
 for one person, with that person's role on each board: list boards, read a board,
-search, create notes, shapes, text and arrows, change, delete, group and arrange
-elements. Changes appear live for everybody on the board and in its history as the
+search, create notes, shapes, text and arrows, draw with the pen, change, delete,
+group and arrange elements. Changes appear live for everybody on the board and in its history as the
 person's own. Locked elements are not touched.
 
 - **Claude (claude.ai, Desktop, mobile)** and other clients with OAuth: add the

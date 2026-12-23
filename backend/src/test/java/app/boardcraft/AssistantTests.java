@@ -183,6 +183,51 @@ class AssistantTests extends IntegrationTest {
     }
 
     @Test
+    void aDrawingIsOneStepOfPenStrokes() {
+        Browser ada = signedIn("ada@example.com");
+        String board = boardWithKey(ada);
+        Socket tab = ada.socket(board);
+        tab.next("init");
+        this.models.then(Round.call("draw_with_pen", """
+                {"x": 100, "y": 100, "w": 300, "strokes": [
+                   {"path": "M50 150 C50 60 250 60 250 150 S50 240 50 150 Z", "color": "orange", "width": 6},
+                   {"path": "M110 130 l0 0 M190 130 l0 0"},
+                   {"path": "M120 180 Q150 200 180 180"}]}"""));
+        this.models.then(Round.say("Here is your lion."));
+        String request = UUID.randomUUID().toString();
+
+        Answer answer = ask(ada, board, Map.of("request", request, "text", "draw a lion", "view",
+                Map.of("x", 0, "y", 0, "w", 1200, "h", 800)));
+
+        assertThat(answer.events()).containsExactly("step", "text", "done");
+        assertThat(answer.<String>read("step", "$.tool")).isEqualTo("draw_with_pen");
+        // The two eyes are strokes of their own.
+        assertThat(answer.<Integer>read("step", "$.count")).isEqualTo(4);
+        assertThat(answer.<Integer>read("step", "$.kinds.drawing")).isEqualTo(1);
+        String live = tab.next("elements");
+        assertThat(JsonPath.<String>read(live, "$.by")).isEqualTo("assistant:" + request);
+        assertThat(JsonPath.<List<String>>read(live, "$.elements[*].type")).containsOnly("pen");
+        assertThat(this.models.offered).contains("draw_with_pen");
+        assertThat(this.models.prompts.getFirst().getInstructions().getFirst().getText()).contains("draw_with_pen");
+
+        // The next request reads the drawing as one entry, and "it" is the drawing, not its four strokes.
+        String drawing = JsonPath.read(ScriptedModels.lastResult(this.models.prompts.get(1)), "$.drawn[0].id");
+        List<String> strokes = JsonPath.read(live, "$.elements[*].id");
+        this.models.then(Round.call("move_drawing", "{\"drawing\": \"%s\", \"x\": 600, \"y\": 100}".formatted(drawing)));
+        this.models.then(Round.say("Moved."));
+        Answer moved = ask(ada, board, Map.of("request", UUID.randomUUID().toString(), "text", "move it to the right",
+                "lastChanged", strokes, "view", Map.of("x", 0, "y", 0, "w", 1200, "h", 800)));
+        assertThat(moved.events()).containsExactly("step", "text", "done");
+        assertThat(moved.<String>read("step", "$.tool")).isEqualTo("move_drawing");
+        String sent = this.models.prompts.get(2).getInstructions().getLast().getText();
+        assertThat(sent).contains("\"type\":\"drawing\"").contains("\"strokes\":4")
+            .contains("<last_changed>" + drawing + "</last_changed>")
+            .doesNotContain(strokes.getFirst());
+        assertThat(JsonPath.<List<Number>>read(tab.next("elements"), "$.elements[0].data.points").getFirst()
+            .doubleValue()).isGreaterThanOrEqualTo(600);
+    }
+
+    @Test
     void aViewerAsksButChangesNothing() {
         Browser ada = signedIn("ada@example.com");
         Browser grace = signedIn("grace@example.com");

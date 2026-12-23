@@ -209,7 +209,33 @@ public class BoardTools {
         Map<UUID, ObjectNode> matrices = new HashMap<>();
         int skipped = 0;
         int left = 0;
+        // The strokes of a drawing are read as one entry, unless pen strokes are asked for by type.
+        Map<String, List<Element>> drawings = types.contains("pen") || args.path("strokes").asBoolean(false)
+                ? Map.of() : drawings(all);
+        Set<String> listed = new HashSet<>();
         for (Element element : all) {
+            List<Element> drawing = element.type().equals("pen")
+                    ? drawings.get(element.data().path("group").asString("")) : null;
+            if (drawing != null) {
+                String group = element.data().get("group").asString();
+                ObjectNode node = drawing(group, drawing);
+                if (!listed.add(group) || (!types.isEmpty() && !types.contains("drawing"))
+                        || (area != null && !overlaps(new double[] { node.get("x").asDouble(),
+                                node.get("y").asDouble(), node.get("w").asDouble(), node.get("h").asDouble() },
+                                area))) {
+                    continue;
+                }
+                if (skipped < offset) {
+                    skipped++;
+                }
+                else if (list.size() >= MOST_READ) {
+                    left++;
+                }
+                else {
+                    list.add(node);
+                }
+                continue;
+            }
             if (!types.isEmpty() && !types.contains(element.type())) {
                 continue;
             }
@@ -436,6 +462,32 @@ public class BoardTools {
         return result;
     }
 
+    /**
+     * Moves a pen stroke to the x and y of a change. A stroke has points and no
+     * place of its own: it moves by the difference to the place that
+     * {@link #summary} gives for it, in whole numbers, so that the strokes of a
+     * drawing that are moved by the same amount keep their exact places
+     * relative to each other.
+     */
+    private static void movePen(Element element, ObjectNode data, JsonNode change) {
+        if (change.hasNonNull("w") || change.hasNonNull("h")) {
+            throw new ToolError(("Element %s is a pen stroke, which has no size to set. Delete the drawing and draw "
+                    + "it again with draw_with_pen in the size wanted.").formatted(element.id()));
+        }
+        if (!change.hasNonNull("x") && !change.hasNonNull("y")) {
+            return;
+        }
+        double[] box = bounds(element);
+        double dx = change.hasNonNull("x") ? change.get("x").asDouble() - Math.round(box[0]) : 0;
+        double dy = change.hasNonNull("y") ? change.get("y").asDouble() - Math.round(box[1]) : 0;
+        ArrayNode moved = data.putArray("points");
+        JsonNode points = element.data().path("points");
+        for (int i = 0; i + 1 < points.size(); i += 2) {
+            moved.add(points.get(i).asDouble() + dx);
+            moved.add(points.get(i + 1).asDouble() + dy);
+        }
+    }
+
     /** An element of a create_elements call before it is checked. */
     private record Pending(int index, String type, double z, ObjectNode data, boolean placed) {
     }
@@ -497,7 +549,10 @@ public class BoardTools {
                 }
                 data.put("color", text(change.get("color"), 20, ""));
             }
-            for (String field : List.of("x", "y", "w", "h")) {
+            if (type.equals("pen")) {
+                movePen(element, data, change);
+            }
+            for (String field : type.equals("pen") ? List.<String>of() : List.of("x", "y", "w", "h")) {
                 if (change.hasNonNull(field)) {
                     if (!data.has(field)) {
                         throw new ToolError("Element %s (%s) has no %s.".formatted(element.id(), type, field));
@@ -1238,6 +1293,52 @@ public class BoardTools {
 
     private static boolean overlaps(double[] a, double[] b) {
         return a[0] <= b[0] + b[2] && a[0] + a[2] >= b[0] && a[1] <= b[1] + b[3] && a[1] + a[3] >= b[1];
+    }
+
+    /**
+     * The drawings on a board: the pen strokes of each group that has two or
+     * more of them, by the id of the group, in the order of the board.
+     */
+    static Map<String, List<Element>> drawings(List<Element> all) {
+        Map<String, List<Element>> byGroup = new LinkedHashMap<>();
+        for (Element element : all) {
+            String group = element.data().path("group").asString("");
+            if (element.type().equals("pen") && !group.isEmpty()) {
+                byGroup.computeIfAbsent(group, (id) -> new ArrayList<>()).add(element);
+            }
+        }
+        byGroup.values().removeIf((strokes) -> strokes.size() < 2);
+        return byGroup;
+    }
+
+    /**
+     * A drawing as an assistant reads it: one entry for all its strokes, under
+     * the id of their group, with the box around them, how many they are and
+     * their colours. A drawing of hundreds of strokes would otherwise fill
+     * what a model reads of a board.
+     */
+    static ObjectNode drawing(String group, List<Element> strokes) {
+        double[] around = null;
+        Set<String> colours = new java.util.TreeSet<>();
+        boolean locked = false;
+        for (Element stroke : strokes) {
+            double[] box = bounds(stroke);
+            around = around == null ? new double[] { box[0], box[1], box[0] + box[2], box[1] + box[3] }
+                    : new double[] { Math.min(around[0], box[0]), Math.min(around[1], box[1]),
+                            Math.max(around[2], box[0] + box[2]), Math.max(around[3], box[1] + box[3]) };
+            colours.add(stroke.data().path("color").asString("ink"));
+            locked |= stroke.data().path("locked").asBoolean(false);
+        }
+        ObjectNode node = JSON.createObjectNode().put("id", group).put("type", "drawing");
+        node.put("x", Math.round(around[0])).put("y", Math.round(around[1]))
+            .put("w", Math.round(around[2] - around[0])).put("h", Math.round(around[3] - around[1]))
+            .put("strokes", strokes.size());
+        ArrayNode list = node.putArray("colors");
+        colours.forEach(list::add);
+        if (locked) {
+            node.put("locked", true);
+        }
+        return node;
     }
 
     /** An element as an assistant reads it: what it is, where, and what it says. */

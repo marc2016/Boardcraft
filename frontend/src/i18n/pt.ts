@@ -2222,6 +2222,11 @@ export const messages: Messages = {
           text: 'Sobre tudo o que está no quadro, com ligações para os elementos em causa.',
           example: 'Que ideias receberam mais pontos?',
         },
+        draw: {
+          title: 'Desenhar',
+          text: 'Desenhos de linhas com a caneta: esboços, rabiscos e marcas à mão.',
+          example: 'Desenha um leão.',
+        },
         workshop: {
           title: 'Conduzir workshops',
           text: 'Temporizadores, votação com pontos, salas de grupo e barómetros de humor.',
@@ -2408,6 +2413,12 @@ export const messages: Messages = {
         plural('pt', count, {
           one: '# nota adesiva ordenada na matriz',
           other: '# notas adesivas ordenadas na matriz',
+        }),
+      drawingMoved: 'Desenho movido',
+      drew: (count) =>
+        plural('pt', count, {
+          one: '# traço desenhado com a caneta',
+          other: '# traços desenhados com a caneta',
         }),
       todo: 'Lista de tarefas alterada',
       locked: (count) =>

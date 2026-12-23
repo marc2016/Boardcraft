@@ -2238,6 +2238,11 @@ export const messages: Messages = {
           text: 'Over alles op het bord, met links naar de bedoelde elementen.',
           example: 'Welke ideeën kregen de meeste stippen?',
         },
+        draw: {
+          title: 'Tekenen',
+          text: 'Lijntekeningen met de pen: schetsen, krabbels en markeringen met de hand.',
+          example: 'Teken een leeuw.',
+        },
         workshop: {
           title: 'Workshops leiden',
           text: 'Timers, stemmen met stippen, breakoutruimtes en stemmingsmeters.',
@@ -2421,6 +2426,12 @@ export const messages: Messages = {
         plural('nl', count, {
           one: '# plakbriefje in de matrix gesorteerd',
           other: '# plakbriefjes in de matrix gesorteerd',
+        }),
+      drawingMoved: 'Tekening verplaatst',
+      drew: (count) =>
+        plural('nl', count, {
+          one: '# streep met de pen getekend',
+          other: '# strepen met de pen getekend',
         }),
       todo: 'Takenlijst gewijzigd',
       locked: (count) =>
