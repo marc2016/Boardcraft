@@ -2354,6 +2354,11 @@ export const messages: Messages = {
       inboxClosed: 'Boîte de réception fermée',
       wheelSpun: 'Roue de la fortune lancée',
       wheelReset: 'Roue de la fortune remise à zéro',
+      highlighted: (count) =>
+        plural('fr', count, {
+          one: '# élément mis en évidence pour tous',
+          other: '# éléments mis en évidence pour tous',
+        }),
       chatSent: 'Message envoyé dans le chat',
       commented: 'Commentaire ajouté',
       breakoutShuffled: (count) =>

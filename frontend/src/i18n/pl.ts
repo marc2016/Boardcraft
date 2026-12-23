@@ -2426,6 +2426,13 @@ export const messages: Messages = {
       inboxClosed: 'Zamknięto skrzynkę',
       wheelSpun: 'Zakręcono kołem fortuny',
       wheelReset: 'Zaczęto koło fortuny od nowa',
+      highlighted: (count) =>
+        plural('pl', count, {
+          one: 'Wyróżniono # element dla wszystkich',
+          few: 'Wyróżniono # elementy dla wszystkich',
+          many: 'Wyróżniono # elementów dla wszystkich',
+          other: 'Wyróżniono # elementu dla wszystkich',
+        }),
       chatSent: 'Wysłano wiadomość na czacie',
       commented: 'Dodano komentarz',
       breakoutShuffled: (count) =>

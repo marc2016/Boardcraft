@@ -423,6 +423,43 @@ class WorkshopTools {
                 "Everybody sees the wheel turn for about five seconds before it stops at the pick.");
     }
 
+    /**
+     * Highlights elements for everybody on the board, as a person's highlight
+     * does (#415): they glow, and whoever does not see them is offered to jump
+     * there. Works only from the board itself, where the person has a tab.
+     */
+    ObjectNode highlightElements(Bearer bearer, JsonNode args) {
+        Board board = this.tools.board(bearer, args, Role.VIEWER);
+        if (bearer.connection() == null) {
+            throw new ToolError("A highlight comes from somebody on the board: this works only from the board itself.");
+        }
+        JsonNode list = args.get("ids");
+        if (list == null || !list.isArray() || list.isEmpty()) {
+            throw new ToolError("Give the ids of the elements to highlight.");
+        }
+        if (list.size() > 50) {
+            throw new ToolError("At most 50 elements can be highlighted at once.");
+        }
+        List<UUID> ids = new java.util.ArrayList<>();
+        list.forEach((id) -> {
+            UUID one = BoardTools.uuid(id);
+            if (one != null) {
+                ids.add(one);
+            }
+        });
+        int highlighted = this.rooms.highlightFor(board.id(), bearer.accountId(), bearer.connection(), ids);
+        if (highlighted == -1) {
+            throw new ToolError("The person's tab is not on the board any more.");
+        }
+        if (highlighted == -2) {
+            throw new ToolError("Too many highlights in a short time; wait a minute.");
+        }
+        if (highlighted == 0) {
+            throw new ToolError("None of these elements is on the board.");
+        }
+        return JSON.createObjectNode().put("highlighted", highlighted);
+    }
+
     ObjectNode bringPeople(Bearer bearer, JsonNode args) {
         Board board = this.tools.board(bearer, args, Role.EDITOR);
         if (bearer.connection() == null) {

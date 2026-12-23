@@ -1472,6 +1472,8 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.wheelSpun
       case 'wheel_reset':
         return s.wheelReset
+      case 'highlight_elements':
+        return s.highlighted(step.count)
       case 'bring_people':
         return s.peopleBrought(step.count)
       case 'send_chat_message':

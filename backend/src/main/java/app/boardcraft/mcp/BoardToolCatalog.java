@@ -92,7 +92,9 @@ public class BoardToolCatalog {
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
         List<BoardTool> served = new ArrayList<>(
-                every.stream().filter((tool) -> !tool.name().equals("bring_people")).toList());
+                every.stream()
+                    .filter((tool) -> !tool.name().equals("bring_people") && !tool.name().equals("highlight_elements"))
+                    .toList());
         served.addAll(acrossBoards(tools));
         this.all = List.copyOf(served);
     }
@@ -615,6 +617,13 @@ public class BoardToolCatalog {
                          "startOver": {"type": "boolean",
                                        "description": "Bring back the entries taken out, instead of spinning."}}
                         """.formatted(BOARD_ID), false, false, workshop::spinWheel),
+                tool("highlight_elements", "Highlight elements for everybody", """
+                        Makes elements glow for everybody on the board, as a person's highlight does; whoever \
+                        does not see them is offered to jump there. Use it to show people something ("show \
+                        everyone the open points"), not to point the person who asked to an element: the \
+                        answer's links do that. Up to 50 elements.""", """
+                        {%s, "ids": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "string"}}}
+                        """.formatted(BOARD_ID), true, false, workshop::highlightElements),
                 tool("bring_people", "Bring people to the view", """
                         Brings everybody on the board, or the named people, to what the person who asked sees, \
                         as "Bring everyone to me" does.""", """
