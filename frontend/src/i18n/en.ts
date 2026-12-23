@@ -2409,6 +2409,12 @@ export const en = {
           other: 'Sorted # sticky notes into the matrix',
         }),
       drawingMoved: 'Moved the drawing',
+      looked: 'Looked at the board',
+      drawingLabelled: (count: number): string =>
+        plural('en', count, {
+          one: 'Added # label to the drawing',
+          other: 'Added # labels to the drawing',
+        }),
       drew: (count: number): string =>
         plural('en', count, {
           one: 'Drew # stroke with the pen',

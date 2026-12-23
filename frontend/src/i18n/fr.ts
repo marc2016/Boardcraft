@@ -2437,6 +2437,12 @@ export const messages: Messages = {
           other: '# notes adhésives rangées dans la matrice',
         }),
       drawingMoved: 'Dessin déplacé',
+      looked: 'Tableau regardé',
+      drawingLabelled: (count) =>
+        plural('fr', count, {
+          one: '# légende ajoutée au dessin',
+          other: '# légendes ajoutées au dessin',
+        }),
       drew: (count) =>
         plural('fr', count, {
           one: '# trait dessiné au stylo',

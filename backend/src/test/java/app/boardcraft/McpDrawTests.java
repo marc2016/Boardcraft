@@ -246,4 +246,76 @@ class McpDrawTests extends IntegrationTest {
         assertThat(created.status()).as(created.body()).isEqualTo(201);
         return created.read("$.token");
     }
+
+    @Test
+    void anAreaIsFilledAndLabelsBelongToTheDrawing() {
+        Browser ada = signedIn("ada@example.com");
+        String board = createBoard(ada, "Workshop");
+        Assistant claude = assistant(personalToken(ada, "write"));
+        Socket tab = ada.socket(board);
+        tab.next("init");
+
+        // A room of 400 by 300 with a light fill, its name in the middle and a title that lies on the top wall.
+        Assistant.Answer drawn = claude.call("draw_with_pen",
+                Map.of("boardId", board, "x", 1000, "y", 500, "canvas", Map.of("w", 400, "h", 300), "strokes",
+                        List.of(Map.of("path", "M0 0 H400 V300 H0 Z", "fill", "yellow", "fillOpacity", 40)),
+                        "labels",
+                        List.of(Map.of("text", "Schlafzimmer", "x", 200, "y", 150),
+                                Map.of("text", "Grundriss", "x", 200, "y", 0, "size", "l"),
+                                Map.of("text", "12 m²", "x", 390, "y", 280, "anchor", "end", "color", "grey"))));
+        assertThat(drawn.failed()).as(drawn.result()).isFalse();
+        assertThat(JsonPath.<Integer>read(drawn.result(), "$.strokes")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(drawn.result(), "$.labels")).isEqualTo(3);
+        // Only the title lies on a line.
+        assertThat(JsonPath.<List<String>>read(drawn.result(), "$.covered[*].text")).containsExactly("Grundriss");
+        assertThat(JsonPath.<String>read(drawn.result(), "$.covered[0].by")).isEqualTo("a line of the drawing");
+
+        String live = tab.next("elements");
+        assertThat(JsonPath.<List<String>>read(live, "$.elements[*].type")).containsExactly("pen", "text", "text",
+                "text");
+        assertThat(JsonPath.<String>read(live, "$.elements[0].data.fill")).isEqualTo("yellow");
+        assertThat(JsonPath.<Integer>read(live, "$.elements[0].data.fillOpacity")).isEqualTo(40);
+        // Stroke and labels are one group, so they move together in the app.
+        String group = JsonPath.read(live, "$.elements[0].data.group");
+        assertThat(JsonPath.<List<String>>read(live, "$.elements[*].data.group")).containsOnly(group);
+        // The name is centred on the middle of the room, one line high and wide enough not to be broken.
+        double x = JsonPath.<Number>read(live, "$.elements[1].data.x").doubleValue();
+        double y = JsonPath.<Number>read(live, "$.elements[1].data.y").doubleValue();
+        double w = JsonPath.<Number>read(live, "$.elements[1].data.w").doubleValue();
+        double words = app.boardcraft.whiteboard.TextEstimate.widthOf("Schlafzimmer", 16);
+        assertThat(x + words / 2).isCloseTo(1200, within(1.0));
+        assertThat(y + 16 * 1.3 / 2).isCloseTo(650, within(1.0));
+        assertThat(w).isGreaterThan(words * 1.1);
+        // The measure ends at its point.
+        double measure = JsonPath.<Number>read(live, "$.elements[3].data.x").doubleValue();
+        assertThat(measure + app.boardcraft.whiteboard.TextEstimate.widthOf("12 m²", 16)).isCloseTo(1390, within(1.0));
+        assertThat(JsonPath.<String>read(live, "$.elements[3].data.color")).isEqualTo("grey");
+
+        // The drawing moves with its labels.
+        Assistant.Answer more = claude.call("draw_with_pen",
+                Map.of("boardId", board, "x", 1000, "y", 500, "canvas", Map.of("w", 400, "h", 300), "drawing", group,
+                        "strokes", List.of(Map.of("path", "M200 0 V300"))));
+        assertThat(more.failed()).as(more.result()).isFalse();
+        tab.next("elements");
+        Assistant.Answer moved = claude.call("move_drawing", Map.of("boardId", board, "drawing", group, "x", 0, "y", 0));
+        assertThat(moved.failed()).as(moved.result()).isFalse();
+        assertThat(JsonPath.<Integer>read(moved.result(), "$.labels")).isEqualTo(3);
+        String after = tab.next("elements");
+        assertThat(JsonPath.<List<String>>read(after, "$.elements[*].type")).containsExactlyInAnyOrder("pen", "pen",
+                "text", "text", "text");
+        String texts = claude.call("read_board", Map.of("boardId", board, "types", List.of("text"))).result();
+        int by = JsonPath.<Integer>read(more.result(), "$.drawn[0].x");
+        assertThat(JsonPath.<List<Integer>>read(texts, "$.elements[?(@.text == 'Schlafzimmer')].x").getFirst()
+            .doubleValue()).isCloseTo(x - by, within(1.0));
+
+        // Labels alone can be added to a drawing; a fill that is no colour of shapes is refused.
+        Assistant.Answer labelled = claude.call("draw_with_pen", Map.of("boardId", board, "drawing", group, "x", 0,
+                "y", 0, "canvas", Map.of("w", 400, "h", 300), "labels", List.of(Map.of("text", "Bad", "x", 100, "y", 250))));
+        assertThat(labelled.failed()).as(labelled.result()).isFalse();
+        assertThat(JsonPath.<Integer>read(labelled.result(), "$.strokes")).isZero();
+        assertThat(script(personalToken(ada, "write"))
+            .post("/api/v1/tools/draw_with_pen",
+                    Map.of("boardId", board, "strokes", List.of(Map.of("path", "M0 0 H10 V10 Z", "fill", "gold"))))
+            .body()).contains("is no fill colour");
+    }
 }

@@ -2428,6 +2428,12 @@ export const messages: Messages = {
           other: '# plakbriefjes in de matrix gesorteerd',
         }),
       drawingMoved: 'Tekening verplaatst',
+      looked: 'Bord bekeken',
+      drawingLabelled: (count) =>
+        plural('nl', count, {
+          one: '# label aan de tekening toegevoegd',
+          other: '# labels aan de tekening toegevoegd',
+        }),
       drew: (count) =>
         plural('nl', count, {
           one: '# streep met de pen getekend',

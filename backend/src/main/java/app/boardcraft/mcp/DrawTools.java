@@ -1,7 +1,10 @@
 package app.boardcraft.mcp;
 
+import java.awt.geom.Line2D;
+import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -17,12 +20,15 @@ import app.boardcraft.mcp.BoardTools.ToolError;
 import app.boardcraft.whiteboard.BoardElements;
 import app.boardcraft.whiteboard.Element;
 import app.boardcraft.whiteboard.ElementCheck.Incoming;
+import app.boardcraft.whiteboard.TextEstimate;
 
 /**
  * Drawing with the pen for assistants (#419): a drawing given as SVG path data
  * becomes pen strokes as the app draws them, see {@link PenPaths}. The strokes
  * of a drawing form a group, so that it moves as one; a detailed drawing is
- * made in several calls on one canvas, each adding strokes to the group.
+ * made in several calls on one canvas, each adding strokes to the group. A
+ * stroke can fill the area it encloses, and a drawing can carry labels: free
+ * texts of the same group, as wide as their words (#426).
  */
 @Component
 class DrawTools {
@@ -41,6 +47,23 @@ class DrawTools {
 
     /** The colours of the pen, as {@code ElementCheck} takes them for a stroke. */
     private static final Set<String> COLOURS = Set.of("ink", "grey", "red", "orange", "green", "blue", "purple");
+
+    /** The colours of a fill, those of shapes. */
+    private static final Set<String> FILLS = Set.of("white", "grey", "ink", "red", "orange", "yellow", "brown",
+            "lime", "green", "teal", "cyan", "blue", "purple", "magenta", "pink");
+
+    private static final Set<Integer> OPACITIES = Set.of(20, 40, 60, 80, 100);
+
+    /** The font sizes of free text in board units, as the app has them. */
+    private static final Map<String, Double> TEXT_SIZES = Map.of("s", 16.0, "m", 24.0, "l", 36.0);
+
+    /** The height of a line of text as a share of its font size, as the app sets it. */
+    private static final double LINE_HEIGHT = 1.3;
+
+    /** The most labels of one call, and the longest text of one. */
+    static final int MOST_LABELS = 100;
+
+    static final int LONGEST_LABEL = 200;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -98,24 +121,166 @@ class DrawTools {
             }
             incoming.add(BoardTools.checked(stroke.id(), "pen", stroke.z(), data, i));
         }
+        // The labels of the drawing are free texts of its group: they go along.
+        List<Element> labels = labelsOf(this.elements.of(board.id()), drawing.toString());
+        for (Element label : labels) {
+            BoardTools.unlocked(label);
+            ObjectNode data = label.data().deepCopy();
+            data.put("x", label.data().path("x").asDouble() + dx).put("y", label.data().path("y").asDouble() + dy);
+            incoming.add(BoardTools.checked(label.id(), "text", label.z(), data, incoming.size()));
+        }
         List<Element> stored = this.tools.apply(bearer, board, incoming, List.of());
         ObjectNode result = JSON.createObjectNode();
-        result.putArray("moved").add(BoardTools.drawing(drawing.toString(), stored));
+        result.putArray("moved")
+            .add(BoardTools.drawing(drawing.toString(),
+                    stored.stream().filter((element) -> element.type().equals("pen")).toList()));
+        if (!labels.isEmpty()) {
+            result.put("labels", labels.size());
+        }
         return result;
     }
 
+    /** The free texts that belong to a drawing: those of its group. */
+    private static List<Element> labelsOf(List<Element> all, String group) {
+        return all.stream()
+            .filter((element) -> element.type().equals("text")
+                    && group.equals(element.data().path("group").asString("")))
+            .toList();
+    }
+
     /** One stroke before it has its place on the board. */
-    private record Stroke(PenPaths.Subpath path, String color, double width, boolean highlight) {
+    private record Stroke(PenPaths.Subpath path, String color, double width, boolean highlight, String fill,
+            int fillOpacity) {
+    }
+
+    /**
+     * A label before it has its place on the board: a point in the units of the
+     * paths, and the size of its words in board units, which are not scaled.
+     */
+    private record Label(String text, double x, double y, String size, String color, String anchor, double w,
+            double h) {
+
+        /** The left edge of the words, for the anchor point at this place on the board. */
+        double left(double at) {
+            return switch (this.anchor) {
+                case "start" -> at;
+                case "end" -> at - this.w;
+                default -> at - this.w / 2;
+            };
+        }
+    }
+
+    private static List<Label> labels(JsonNode given) {
+        List<Label> labels = new ArrayList<>();
+        if (given == null || given.isNull()) {
+            return labels;
+        }
+        if (!given.isArray() || given.size() > MOST_LABELS) {
+            throw new ToolError("labels is a list of at most %d texts.".formatted(MOST_LABELS));
+        }
+        for (int i = 0; i < given.size(); i++) {
+            JsonNode label = given.get(i);
+            String which = "Label %d".formatted(i + 1);
+            String text = BoardTools.text(label.get("text"), LONGEST_LABEL + 1, "").strip();
+            if (text.isEmpty() || text.length() > LONGEST_LABEL) {
+                throw new ToolError("%s needs a text of 1 to %d characters.".formatted(which, LONGEST_LABEL));
+            }
+            if (!label.hasNonNull("x") || !label.hasNonNull("y")) {
+                throw new ToolError("%s needs x and y, a point in the coordinates of the paths.".formatted(which));
+            }
+            String size = BoardTools.text(label.get("size"), 5, "s");
+            if (!TEXT_SIZES.containsKey(size)) {
+                throw new ToolError("%s: size is s, m or l.".formatted(which));
+            }
+            String color = BoardTools.text(label.get("color"), 20, "ink");
+            if (!COLOURS.contains(color)) {
+                throw new ToolError("%s: \"%s\" is no text colour. Texts are ink, grey, red, orange, green, blue "
+                    .formatted(which, color) + "or purple.");
+            }
+            String anchor = BoardTools.text(label.get("anchor"), 10, "middle");
+            if (!Set.of("start", "middle", "end").contains(anchor)) {
+                throw new ToolError("%s: anchor is start, middle or end.".formatted(which));
+            }
+            double fontSize = TEXT_SIZES.get(size);
+            String[] lines = text.split("\n", -1);
+            double w = 0;
+            for (String line : lines) {
+                w = Math.max(w, TextEstimate.widthOf(line, fontSize));
+            }
+            labels.add(new Label(text, BoardTools.number(label.get("x"), 0), BoardTools.number(label.get("y"), 0),
+                    size, color, anchor, Math.max(w, fontSize), lines.length * fontSize * LINE_HEIGHT));
+        }
+        return labels;
+    }
+
+    /**
+     * The labels of a call that lie on a line of the drawing or on another
+     * label. Highlighter strokes do not count: words on them stay readable.
+     */
+    private static ArrayNode covered(List<Label> labels, List<UUID> ids, List<Rectangle2D> words,
+            List<Element> strokes, List<Element> earlier) {
+        ArrayNode covered = JSON.createArrayNode();
+        List<Rectangle2D> others = new ArrayList<>(words);
+        List<String> texts = new ArrayList<>(labels.stream().map(Label::text).toList());
+        for (Element label : earlier) {
+            double[] box = BoardTools.bounds(label);
+            others.add(new Rectangle2D.Double(box[0], box[1], box[2], box[3]));
+            texts.add(label.data().path("text").asString(""));
+        }
+        for (int i = 0; i < labels.size(); i++) {
+            // A little less than the box: letters do not fill their line to its edges.
+            Rectangle2D box = words.get(i);
+            Rectangle2D inner = new Rectangle2D.Double(box.getX() + 2, box.getY() + box.getHeight() * 0.15,
+                    Math.max(1, box.getWidth() - 4), box.getHeight() * 0.7);
+            String by = null;
+            for (int other = 0; other < others.size() && by == null; other++) {
+                if (other != i && others.get(other).intersects(inner)) {
+                    by = "the label \"%s\"".formatted(texts.get(other));
+                }
+            }
+            for (int at = 0; at < strokes.size() && by == null; at++) {
+                JsonNode data = strokes.get(at).data();
+                if (data.path("highlight").asBoolean(false)) {
+                    continue;
+                }
+                JsonNode points = data.path("points");
+                double reach = data.path("width").asDouble(WIDTH) / 2;
+                Rectangle2D near = new Rectangle2D.Double(inner.getX() - reach, inner.getY() - reach,
+                        inner.getWidth() + 2 * reach, inner.getHeight() + 2 * reach);
+                for (int point = 0; point + 3 < points.size(); point += 2) {
+                    if (new Line2D.Double(points.get(point).asDouble(), points.get(point + 1).asDouble(),
+                            points.get(point + 2).asDouble(), points.get(point + 3).asDouble())
+                        .intersects(near)) {
+                        by = "a line of the drawing";
+                        break;
+                    }
+                }
+            }
+            if (by != null) {
+                Rectangle2D was = words.get(i);
+                covered.addObject()
+                    .put("id", ids.get(i).toString())
+                    .put("text", labels.get(i).text())
+                    .put("by", by)
+                    .put("x", Math.round(was.getX()))
+                    .put("y", Math.round(was.getY()))
+                    .put("w", Math.round(was.getWidth()))
+                    .put("h", Math.round(was.getHeight()));
+            }
+        }
+        return covered;
     }
 
     ObjectNode draw(Bearer bearer, JsonNode args) {
         Board board = this.tools.board(bearer, args, Role.EDITOR);
+        List<Label> labels = labels(args.get("labels"));
         JsonNode given = args.get("strokes");
-        if (given == null || !given.isArray() || given.isEmpty()) {
+        boolean none = given == null || given.isNull() || (given.isArray() && given.isEmpty());
+        if ((none && labels.isEmpty()) || (!none && !given.isArray())) {
             throw new ToolError("Give strokes: a list of paths to draw.");
         }
         List<Stroke> strokes = new ArrayList<>();
-        for (int i = 0; i < given.size(); i++) {
+        for (int i = 0; !none && i < given.size(); i++) {
             JsonNode stroke = given.get(i);
             String which = "Stroke %d".formatted(i + 1);
             String d = stroke.path("path").isString() ? stroke.get("path").asString() : "";
@@ -137,6 +302,16 @@ class DrawTools {
                 throw new ToolError("%s: the width of a stroke is from 1 to 32.".formatted(which));
             }
             boolean highlight = stroke.path("highlight").asBoolean(false);
+            String fill = BoardTools.text(stroke.get("fill"), 20);
+            if (fill != null && !FILLS.contains(fill)) {
+                throw new ToolError(("%s: \"%s\" is no fill colour. Areas are filled in white, grey, ink, red, "
+                        + "orange, yellow, brown, lime, green, teal, cyan, blue, purple, magenta or pink.")
+                    .formatted(which, fill));
+            }
+            double opacity = BoardTools.number(stroke.get("fillOpacity"), 100);
+            if (fill != null && (opacity != Math.rint(opacity) || !OPACITIES.contains((int) opacity))) {
+                throw new ToolError("%s: fillOpacity is 20, 40, 60, 80 or 100.".formatted(which));
+            }
             List<PenPaths.Subpath> subpaths;
             try {
                 subpaths = PenPaths.parse(d);
@@ -149,7 +324,7 @@ class DrawTools {
                 throw new ToolError("%s: the path draws nothing.".formatted(which));
             }
             for (PenPaths.Subpath subpath : subpaths) {
-                strokes.add(new Stroke(subpath, color, width, highlight));
+                strokes.add(new Stroke(subpath, color, width, highlight, fill, (int) opacity));
             }
             if (strokes.size() > BoardTools.MOST_PER_CALL) {
                 throw new ToolError(("At most %d strokes per call, and every part of a path that starts with M is "
@@ -160,6 +335,13 @@ class DrawTools {
         // The size: as wide as asked for, or one unit of the paths for one of the board. With a canvas the
         // paths keep their place on it, so that a drawing made in several calls fits together.
         double[] own = PenPaths.box(strokes.stream().map(Stroke::path).toList());
+        if (strokes.isEmpty()) {
+            // Labels alone: the box around the points they are placed at.
+            own = new double[] { labels.stream().mapToDouble(Label::x).min().orElse(0),
+                    labels.stream().mapToDouble(Label::y).min().orElse(0),
+                    labels.stream().mapToDouble(Label::x).max().orElse(0),
+                    labels.stream().mapToDouble(Label::y).max().orElse(0) };
+        }
         double[] canvas = canvas(args.get("canvas"));
         double scale = 1;
         if (args.hasNonNull("w")) {
@@ -199,6 +381,14 @@ class DrawTools {
             }
             runs.add(points);
         }
+        // The words of the labels belong to what is placed, so that a title above a drawing is not cut off.
+        for (Label label : labels) {
+            double at = label.left(label.x() * scale);
+            left = Math.min(left, at);
+            right = Math.max(right, at + label.w());
+            top = Math.min(top, label.y() * scale - label.h() / 2);
+            bottom = Math.max(bottom, label.y() * scale + label.h() / 2);
+        }
 
         // The place: where asked for, or free space to the right of what is on the board. It is the place of
         // the canvas if there is one, else of the box around the strokes.
@@ -217,7 +407,7 @@ class DrawTools {
         double dy = Math.round((place[1] - top) * 10) / 10.0;
         double z = existing.stream().mapToDouble(Element::z).max().orElse(0);
         // The group: that of the drawing that is drawn on, or a new one for two strokes or more.
-        String group = strokes.size() > 1 ? UUID.randomUUID().toString() : null;
+        String group = strokes.size() + labels.size() > 1 ? UUID.randomUUID().toString() : null;
         List<Element> before = List.of();
         if (args.hasNonNull("drawing")) {
             UUID drawing = BoardTools.uuid(args.get("drawing"));
@@ -244,6 +434,9 @@ class DrawTools {
                 points.add(Math.round((run.get(at + 1) + dy) * 10) / 10.0);
             }
             data.put("color", stroke.color()).put("width", stroke.width()).put("highlight", stroke.highlight());
+            if (stroke.fill() != null) {
+                data.put("fill", stroke.fill()).put("fillOpacity", stroke.fillOpacity());
+            }
             if (group != null) {
                 data.put("group", group);
             }
@@ -251,6 +444,25 @@ class DrawTools {
             UUID id = UUID.randomUUID();
             ids.add(id);
             incoming.add(BoardTools.checked(id, "pen", z, data, i));
+        }
+        // The labels: free texts above the strokes, as wide as their words and a little more, so that the
+        // app, which measures the real font, does not break them.
+        List<UUID> labelIds = new ArrayList<>();
+        List<Rectangle2D> words = new ArrayList<>();
+        for (Label label : labels) {
+            double x = Math.round(label.left(label.x() * scale + dx));
+            double y = Math.round(label.y() * scale + dy - label.h() / 2);
+            words.add(new Rectangle2D.Double(x, y, label.w(), label.h()));
+            ObjectNode data = JSON.createObjectNode();
+            data.put("x", x).put("y", y).put("w", Math.ceil(label.w() * 1.15 + 8));
+            data.put("color", label.color()).put("size", label.size()).put("text", label.text());
+            if (group != null) {
+                data.put("group", group);
+            }
+            z += 1;
+            UUID id = UUID.randomUUID();
+            labelIds.add(id);
+            incoming.add(BoardTools.checked(id, "text", z, data, incoming.size()));
         }
         var stored = BoardTools.index(this.tools.apply(bearer, board, incoming, List.of()));
         ObjectNode result = JSON.createObjectNode();
@@ -268,7 +480,22 @@ class DrawTools {
         else {
             all.forEach((element) -> drawn.add(BoardTools.summary(element)));
         }
+        labelIds.forEach((id) -> {
+            if (stored.containsKey(id)) {
+                drawn.add(BoardTools.summary(stored.get(id)));
+            }
+        });
         result.put("strokes", ids.size());
+        if (!labels.isEmpty()) {
+            result.put("labels", labels.size());
+            ArrayNode covered = covered(labels, labelIds, words, all, labelsOf(existing, group == null ? "" : group));
+            if (!covered.isEmpty()) {
+                result.set("covered", covered);
+                result.put("note", "The labels in covered lie on a line of the drawing or on another label. Move "
+                        + "each to a free spot with update_elements (x and y are the top left of its words, in "
+                        + "board units), or choose a smaller size.");
+            }
+        }
         result.putObject(canvas != null ? "canvas" : "box").put("x", Math.round(left + dx)).put("y", Math.round(top + dy))
             .put("w", Math.round(right - left)).put("h", Math.round(bottom - top));
         return result;

@@ -265,6 +265,15 @@ export interface PenData extends Lockable {
    */
   pressures?: number[]
   /**
+   * The colour the area the stroke encloses is filled with, below its line, as if
+   * the stroke were closed from its end to its start. Strokes drawn by hand have
+   * none; drawings of the assistant use it for areas of colour. A stroke with
+   * pressures has no fill.
+   */
+  fill?: ShapeColor
+  /** How opaque the fill is, in percent; without it the fill is opaque. */
+  fillOpacity?: FillOpacity
+  /**
    * The sticky note the stroke was drawn on: it moves, is duplicated and is
    * deleted with the note, and is drawn above it, clipped to it. The points stay
    * where they are on the board, so a stroke whose note is gone is simply free.

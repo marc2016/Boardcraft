@@ -1402,6 +1402,14 @@ public final class ElementCheck {
                 cleanPressures.add(value);
             }
         }
+        // The area a stroke encloses can be filled in a colour of shapes (#426). A stroke that follows a
+        // stylus's pressure is drawn as an outline of its own and has no fill.
+        JsonNode fill = data.get("fill");
+        if (fill != null && !fill.isNull() && !clean.has("pressures")) {
+            clean.put("fill", oneOf(fill, SHAPE_COLOURS));
+            JsonNode opacity = data.get("fillOpacity");
+            clean.put("fillOpacity", opacity == null || opacity.isNull() ? 100 : fillOpacity(opacity));
+        }
         // The sticky note the stroke was drawn on. Whether it exists is not checked, as for the
         // ends of lines: a deletion and a new stroke can cross, and a stroke without its note is free.
         JsonNode note = data.get("note");

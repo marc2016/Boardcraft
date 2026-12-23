@@ -46,6 +46,7 @@ import app.boardcraft.images.BoardImages;
 import app.boardcraft.whiteboard.BoardElements;
 import app.boardcraft.whiteboard.Element;
 import app.boardcraft.mcp.Bearer;
+import app.boardcraft.mcp.BoardSketch;
 import app.boardcraft.mcp.BoardToolCatalog;
 import app.boardcraft.mcp.BoardToolCatalog.BoardTool;
 import app.boardcraft.mcp.BoardTools;
@@ -102,8 +103,18 @@ public class AssistantRuns {
             draw_with_pen. It draws pen strokes from SVG path data. Plan the picture first on a canvas of your \
             own, such as 800 by 600: the composition and the large forms, then the parts, then the details. \
             Draw with smooth curves (C, S, Q, A) rather than straight pieces, outlines in ink or a dark colour \
-            and strokes in colours that fit. Strokes have no fill: colour and shade areas with wide highlight \
-            strokes laid side by side, drawn before the outlines so that the lines lie on top. Match the \
+            and strokes in colours that fit. Areas of colour are filled strokes: give a closed path a fill (a \
+            colour of shapes, such as yellow, brown, cyan or pink) and a fillOpacity (20 or 40 for a light \
+            tint as in a plan, 100 for a solid area), and draw filled areas before the lines that lie on \
+            them. Do not shade areas with highlight strokes. Words in a drawing (a title, the names of rooms \
+            or parts, measures) are labels of the same draw_with_pen call, never separate texts: each has a \
+            point on the canvas and is one line as wide as its words, about 0.6 times its font size per \
+            letter (size s is 16 high, m 24, l 36, in board units whatever w is). Put a label where no line \
+            runs: in the free middle of the area it names, or beside the drawing, and a title above it with \
+            room to spare; make the area large enough for its label, or the label smaller. When the answer \
+            names labels as covered, move them. Lines that belong together share their coordinates exactly: \
+            a window lies on its wall, a door's arc starts at its hinge on the wall, furniture stays inside \
+            its room and clear of doors. Match the \
             effort to the request: a quick sketch or a mark is one call of 10 to 40 strokes; a picture is 60 \
             to 200 strokes; when the person asks for something detailed, elaborate or realistic, or names a \
             scene with several things in it, draw in several calls on the same canvas, up to about ten calls \
@@ -112,8 +123,13 @@ public class AssistantRuns {
             shadow, and the background. For that, give canvas, x, y and w in every call exactly as in the \
             first, and drawing, the id the first call answered with. Give x, y and w so that the canvas lies \
             in free space in the person's view: 300 to 500 wide for a sketch, 600 to 1200 for a detailed \
-            picture. You do not see what you drew: keep the coordinates of the forms in mind and build each \
-            part on them. To move a drawing use move_drawing. Do not draw what an element does better: boxes, \
+            picture. Keep the coordinates of the forms in mind and build each part on them. If you have \
+            look_at_board, look at the drawing once when it is done (give the canvas the answer named and \
+            the size of your canvas) and check it as the person will see it: labels on lines or on each \
+            other, lines beside what they belong to, parts that collide or stick out, something missing. \
+            Correct what is wrong (move labels with update_elements; delete single strokes, read with \
+            types ["pen"], and draw them again with drawing), and look at most once more. Without \
+            look_at_board you do not see what you drew. To move a drawing with its labels use move_drawing. Do not draw what an element does better: boxes, \
             arrows and text of a diagram stay shapes, arrows and texts, and writing stays text.
 
             Images, videos and links: fetch an image, embed a video or add a link card only for an address the \
@@ -191,8 +207,10 @@ public class AssistantRuns {
 
             Pointers: where an answer is about elements of the board, point to them, so that the person can \
             jump there. Write [[<id>|<words>]] with the id of the element and the words to show in its place, \
-            or [[<id>,<id>|<words>]] for several elements at once. At most ten pointers in an answer. Never \
-            write an id anywhere else in an answer.
+            or [[<id>,<id>|<words>]] for several elements at once. A drawing is pointed to by its id. Put a \
+            pointer on the words of your sentence that name the thing ("I drew [[<id>|the floor plan]] next \
+            to your notes"), not on an instruction of its own such as "show the floor plan". At most ten \
+            pointers in an answer. Never write an id anywhere else in an answer.
 
             Other boards: list_boards names the person's other boards. Reading one (read_other_board, \
             search_boards), copying from it (copy_from_board) or to it (copy_to_board) asks the person first; \
@@ -352,6 +370,9 @@ public class AssistantRuns {
             }
             if (ask.sees() && this.images.available()) {
                 tools.add(new Callback(viewImages(run), run));
+            }
+            if (ask.sees()) {
+                tools.add(new Callback(lookAtBoard(run), run));
             }
             for (BoardTool tool : acrossBoards(run)) {
                 if (tool.readOnly() || board.role().atLeast(Role.EDITOR)) {
@@ -578,6 +599,75 @@ public class AssistantRuns {
                 }
                 result.put("note", shown.isEmpty() ? "No image could be shown."
                         : "The images follow in the next message, in this order.");
+                return result;
+            });
+    }
+
+    /**
+     * The tool that lets the model see a part of the board as a picture drawn from its elements, above all
+     * to check a drawing it made (#426). As {@code view_images} it exists only here, and the picture is
+     * kept nowhere.
+     */
+    private BoardTool lookAtBoard(Run run) {
+        ObjectNode schema = JSON.createObjectNode().put("type", "object");
+        ObjectNode properties = schema.putObject("properties");
+        for (String side : List.of("x", "y", "w", "h")) {
+            properties.putObject(side).put("type", "number");
+        }
+        ObjectNode canvas = properties.putObject("canvas")
+            .put("type", "object")
+            .put("description", "The size of your drawing's coordinate system over this area: the rulers of the "
+                    + "picture then count in it instead of board units.");
+        canvas.putObject("properties").putObject("w").put("type", "number");
+        return new BoardTool("look_at_board", "Look at the board", """
+                Shows you a part of the board as a picture: the area from x, y that is w wide and h high, in board \
+                units; without them everything on the board. The server sketches it from the elements: pen \
+                strokes, lines, sticky notes, shapes and texts roughly as the app shows them, anything else as a \
+                grey box with its type. Rulers along the top and the left count in board units, or in the units \
+                of your canvas if you give canvas. Use it to check a drawing you made. It counts towards the %d \
+                pictures of a request."""
+            .formatted(Pictures.MOST_PER_REQUEST), schema, true, false, (bearer, args) -> {
+                if (run.shown >= Pictures.MOST_PER_REQUEST) {
+                    throw new BoardTools.ToolError("The limit of %d pictures per request is reached."
+                        .formatted(Pictures.MOST_PER_REQUEST));
+                }
+                List<Element> all = this.elements.of(run.board.id());
+                double[] area;
+                if (args.path("x").isNumber() && args.path("y").isNumber() && args.path("w").isNumber()
+                        && args.path("h").isNumber()) {
+                    area = new double[] { args.get("x").asDouble(), args.get("y").asDouble(),
+                            args.get("w").asDouble(), args.get("h").asDouble() };
+                }
+                else if (all.isEmpty()) {
+                    throw new BoardTools.ToolError("The board is empty.");
+                }
+                else {
+                    area = BoardSketch.extent(all);
+                }
+                if (!(area[2] >= 10 && area[3] >= 10 && area[2] <= BoardSketch.LARGEST
+                        && area[3] <= BoardSketch.LARGEST)) {
+                    throw new BoardTools.ToolError("Give an area of 10 to %.0f board units a side."
+                        .formatted(BoardSketch.LARGEST));
+                }
+                double canvasW = args.path("canvas").path("w").asDouble(0);
+                BoardSketch.Sketch sketch;
+                try {
+                    sketch = BoardSketch.render(all, area[0], area[1], area[2], area[3], canvasW);
+                }
+                catch (RuntimeException | LinkageError ex) {
+                    log.warn("The board could not be sketched", ex);
+                    throw new BoardTools.ToolError("This server cannot draw pictures of the board.");
+                }
+                run.toShow.add(new Pictures.Picture("image/png", sketch.png()));
+                run.shown++;
+                ObjectNode result = JSON.createObjectNode();
+                result.put("looked", true);
+                result.putObject("area").put("x", Math.round(area[0])).put("y", Math.round(area[1]))
+                    .put("w", Math.round(area[2])).put("h", Math.round(area[3]));
+                result.put("elements", sketch.elements());
+                result.put("note", ("The picture follows in the next message. Its rulers count in %s; one pixel is "
+                        + "%.2f board units. It is a sketch: fonts differ slightly from the app.")
+                    .formatted(canvasW > 0 ? "the units of your canvas" : "board units", sketch.unitsPerPixel()));
                 return result;
             });
     }
@@ -1018,7 +1108,8 @@ public class AssistantRuns {
             try {
                 ObjectNode result = this.tool.call(this.run.bearer, args);
                 // A highlight changes nothing on the board, but everybody sees it: it shows as a step.
-                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements");
+                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements")
+                        || this.tool.name().equals("look_at_board");
                 if (shown && !result.has("asked")) {
                     JsonNode list = changed(result);
                     Map<String, Integer> kinds = new LinkedHashMap<>();
@@ -1049,7 +1140,8 @@ public class AssistantRuns {
                 return JSON.writeValueAsString(result);
             }
             catch (BoardTools.ToolError ex) {
-                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements");
+                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements")
+                        || this.tool.name().equals("look_at_board");
                 if (shown && !this.run.sink.step(this.tool.name(), 0, Map.of(), true)) {
                     this.run.stopped = true;
                 }
@@ -1063,6 +1155,11 @@ public class AssistantRuns {
 
         /** What the panel is told happened: the tool, or for the lock and order tools which of their two actions. */
         private String stepName(ObjectNode result) {
+            // Labels alone are not strokes: "Labelled the drawing".
+            if (this.tool.name().equals("draw_with_pen") && result.has("labels")
+                    && result.path("strokes").asInt(0) == 0) {
+                return "label_drawing";
+            }
             if (this.tool.name().equals("lock_elements") && result.has("unlocked")) {
                 return "unlock_elements";
             }
@@ -1096,7 +1193,8 @@ public class AssistantRuns {
             }
             if (result.has("strokes")) {
                 // A drawing is one entry however many strokes it got.
-                return result.path("strokes").asInt(0);
+                int strokes = result.path("strokes").asInt(0);
+                return strokes == 0 ? result.path("labels").asInt(0) : strokes;
             }
             return result.has("brought") ? result.path("brought").asInt(0) : elements;
         }

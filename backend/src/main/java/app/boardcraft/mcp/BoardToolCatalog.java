@@ -623,9 +623,16 @@ public class BoardToolCatalog {
                 Draws freehand with the pen: every stroke is SVG path data (the d of a path, with M, L, H, V, C, \
                 S, Q, T, A and Z, absolute or relative), and every part of a path that starts with M becomes one \
                 pen stroke, up to 200 strokes per call. Curves stay round and corners sharp. Strokes are lines \
-                without a fill, in the pen colours ink, grey, red, orange, green, blue and purple, with a width \
+                in the pen colours ink, grey, red, orange, green, blue and purple, with a width \
                 in board units from 1 to 32 that is not scaled (2 fine, 4 medium and the default, 6 bold). \
-                highlight draws see-through like a highlighter; with a width of 16 to 32 it shades an area. \
+                With fill the area a stroke encloses is filled below its line, in a colour of shapes and with \
+                fillOpacity (20 to 100, opaque by default): draw filled strokes first, the lines on them after. \
+                highlight draws the line see-through like a highlighter. labels are words that belong to the \
+                drawing: each is a free text of one line at a point of the paths' coordinates (anchor says \
+                whether the point is the start, middle or end of the line; vertically it is the middle), in \
+                size s, m or l (16, 24 or 36 board units high, not scaled, about 0.6 times that wide per \
+                letter). The answer lists in covered the labels that lie on a line of the drawing or on \
+                another label; move those with update_elements. A call may hold labels alone. \
                 The paths share one coordinate system of your own, x to the right and y downwards. Give canvas, \
                 the size of that system (such as 800 by 600): its top left goes to x and y on the board (without \
                 them into free space to the right of what is on the board), and with w the canvas is that wide \
@@ -638,14 +645,27 @@ public class BoardToolCatalog {
                 ones. read_board gives a drawing as one entry of type drawing; its single strokes are read with \
                 types ["pen"]. move_drawing moves a drawing.""", """
                 {%s,
-                 "strokes": {"type": "array", "minItems": 1, "maxItems": 200, "items": {"type": "object",
+                 "strokes": {"type": "array", "maxItems": 200, "items": {"type": "object",
                    "properties": {
                      "path": {"type": "string", "description": "SVG path data, such as M10 80 C40 10 65 10 95 80."},
                      "color": {"type": "string",
                                "enum": ["ink", "grey", "red", "orange", "green", "blue", "purple"]},
                      "width": {"type": "number", "minimum": 1, "maximum": 32},
-                     "highlight": {"type": "boolean", "description": "A see-through stroke."}},
+                     "highlight": {"type": "boolean", "description": "A see-through stroke."},
+                     "fill": {"type": "string", "description": "Fills the area the stroke encloses.",
+                              "enum": ["white", "grey", "ink", "red", "orange", "yellow", "brown", "lime",
+                                       "green", "teal", "cyan", "blue", "purple", "magenta", "pink"]},
+                     "fillOpacity": {"type": "integer", "enum": [20, 40, 60, 80, 100]}},
                    "required": ["path"]}},
+                 "labels": {"type": "array", "maxItems": 100, "items": {"type": "object",
+                   "properties": {
+                     "text": {"type": "string", "maxLength": 200},
+                     "x": {"type": "number"}, "y": {"type": "number"},
+                     "size": {"type": "string", "enum": ["s", "m", "l"]},
+                     "color": {"type": "string",
+                               "enum": ["ink", "grey", "red", "orange", "green", "blue", "purple"]},
+                     "anchor": {"type": "string", "enum": ["start", "middle", "end"]}},
+                   "required": ["text", "x", "y"]}},
                  "canvas": {"type": "object", "description": "The size of the paths' coordinate system.",
                             "properties": {"w": {"type": "number", "minimum": 1},
                                            "h": {"type": "number", "minimum": 1}},
@@ -656,10 +676,10 @@ public class BoardToolCatalog {
                        "description": "Width of the canvas or the drawing on the board."},
                  "drawing": {"type": "string",
                              "description": "Id of a drawing to add the strokes to; leave out for a new one."}}
-                """.formatted(BOARD_ID), false, false, draw::draw), "boardId", "strokes"),
+                """.formatted(BOARD_ID), false, false, draw::draw), "boardId"),
                 required(tool("move_drawing", "Move a drawing", """
-                        Moves a whole drawing, all its pen strokes at once, so that the top left of the box \
-                        around it lies at x and y. Locked strokes refuse.""", """
+                        Moves a whole drawing, all its pen strokes and its labels at once, so that the top \
+                        left of the box around its strokes lies at x and y. Locked strokes refuse.""", """
                         {%s,
                          "drawing": {"type": "string", "description": "Id of the drawing, as read_board gives it."},
                          "x": {"type": "number"}, "y": {"type": "number"}}

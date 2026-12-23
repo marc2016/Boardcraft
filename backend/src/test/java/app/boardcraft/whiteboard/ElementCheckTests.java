@@ -65,6 +65,21 @@ class ElementCheckTests {
             .isFalse();
         refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'highlight':'yes'}");
         refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'highlight':1}");
+        // A stroke can fill the area it encloses in a colour of shapes; without an opacity it is opaque.
+        var filled = check("pen", "{'points':[0,0,5,5,0,5],'color':'red','width':4,'fill':'yellow','fillOpacity':40}")
+            .data();
+        assertThat(filled.get("fill").asString()).isEqualTo("yellow");
+        assertThat(filled.get("fillOpacity").asInt()).isEqualTo(40);
+        assertThat(check("pen", "{'points':[0,0,5,5,0,5],'color':'red','width':4,'fill':'pink'}").data()
+            .get("fillOpacity")
+            .asInt()).isEqualTo(100);
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4}").data().has("fill")).isFalse();
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'fill':'gold'}");
+        refused("pen", "{'points':[0,0,5,5],'color':'red','width':4,'fill':'pink','fillOpacity':50}");
+        // A stroke that follows a stylus's pressure is an outline of its own and keeps no fill.
+        assertThat(check("pen", "{'points':[0,0,5,5],'color':'red','width':4,'pressures':[0.2,0.8],'fill':'pink'}")
+            .data()
+            .has("fill")).isFalse();
     }
 
     @Test
