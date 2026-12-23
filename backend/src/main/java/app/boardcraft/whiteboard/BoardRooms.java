@@ -2098,7 +2098,7 @@ public class BoardRooms {
     }
 
     /** The messages of the board's socket that a tool may run for a person: what a moderator does by hand. */
-    private static final Set<String> COMMANDS = Set.of("timer", "breakout", "inbox", "chat", "comment");
+    private static final Set<String> COMMANDS = Set.of("timer", "breakout", "inbox", "chat", "comment", "wheel");
 
     /** When the assistants of a person sent their last chat messages, by account; the limit of a connection. */
     private final Map<UUID, ArrayDeque<Long>> chatOfTools = new ConcurrentHashMap<>();
@@ -2114,7 +2114,7 @@ public class BoardRooms {
 
     /**
      * Runs a message of the board's socket ({@code timer}, {@code breakout},
-     * {@code inbox}, {@code chat}, {@code comment}) for a person whose assistant
+     * {@code inbox}, {@code chat}, {@code comment}, {@code wheel}) for a person whose assistant
      * asks for it, with the rules, roles and limits the message has when a
      * browser sends it. The board need not be open. A command for a timer that
      * names no run is meant for the run that is there.
@@ -2141,6 +2141,7 @@ public class BoardRooms {
                             case "breakout" -> breakout(room, standIn, null, message);
                             case "inbox" -> inbox(room, standIn, null, message);
                             case "chat" -> chat(room, standIn, null, message);
+                            case "wheel" -> wheel(room, standIn, null, message);
                             default -> comment(room, standIn, null, message);
                         }
                     }
@@ -2168,6 +2169,15 @@ public class BoardRooms {
                             }
                         }
                         case "breakout" -> putBreakout(state, room.breakout);
+                        case "wheel" -> {
+                            // The wheel as it is now: a spin that did not happen leaves the last one.
+                            UUID element = uuid(message.get("element"));
+                            Element wheel = element == null || !room.live.contains(element) ? null
+                                    : this.elements.find(boardId, element);
+                            if (wheel != null && wheel.type().equals("wheel")) {
+                                state.set("wheel", wheel.data().deepCopy());
+                            }
+                        }
                         case "inbox" -> {
                             Instant closesAt = room.openInboxes.get(uuid(message.get("element")));
                             state.put("open", closesAt != null);
@@ -2179,7 +2189,8 @@ public class BoardRooms {
                         }
                     }
                     state.put("now", now.toEpochMilli());
-                    return new Outcome(refused, refused == null && stale && !type.equals("chat"), state);
+                    return new Outcome(refused,
+                            refused == null && stale && !type.equals("chat") && !type.equals("wheel"), state);
                 }
                 finally {
                     if (room.connections.isEmpty()) {
@@ -2657,6 +2668,40 @@ public class BoardRooms {
         ObjectNode message = message("highlight").put("by", connection.id);
         message.set("ids", found);
         sendToOthers(room, connection, message);
+    }
+
+    /**
+     * A highlight that the assistant sends for a person from their tab on the board (#415): the
+     * elements glow for everybody, the person's own tab included, and the others are told whose
+     * it is, as for a highlight from that tab. Ids that are not on the board are left out.
+     * @return how many elements were highlighted; -1 when the tab is not on the board, -2 over the limit
+     */
+    public int highlightFor(UUID boardId, UUID accountId, String connectionId, List<UUID> ids) {
+        Room room = this.rooms.get(boardId);
+        Connection own = room == null ? null
+                : room.connections.stream()
+                    .filter((connection) -> connection.id.equals(connectionId) && !connection.guest()
+                            && accountId.equals(connection.accountId))
+                    .findFirst()
+                    .orElse(null);
+        if (own == null) {
+            return -1;
+        }
+        ArrayNode found = JSON.createArrayNode();
+        synchronized (room) {
+            ids.stream().distinct().filter(room.live::contains).limit(HIGHLIGHT_MOST)
+                .forEach((id) -> found.add(id.toString()));
+        }
+        if (found.isEmpty()) {
+            return 0;
+        }
+        if (!withinLimit(own.highlightSentAt, HIGHLIGHT_LIMIT)) {
+            return -2;
+        }
+        ObjectNode message = message("highlight").put("by", own.id);
+        message.set("ids", found);
+        room.connections.forEach((connection) -> send(connection, message));
+        return found.size();
     }
 
     /** How often one connection may bring people to its view within {@link #LIVE_WINDOW}. */

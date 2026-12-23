@@ -2359,6 +2359,13 @@ export const messages: Messages = {
       breakoutEnded: 'Salas de grupo terminadas, todos de vuelta',
       inboxOpened: 'Buzón abierto',
       inboxClosed: 'Buzón cerrado',
+      wheelSpun: 'Ruleta de la suerte girada',
+      wheelReset: 'Ruleta de la suerte reiniciada',
+      highlighted: (count) =>
+        plural('es', count, {
+          one: '# elemento resaltado para todos',
+          other: '# elementos resaltados para todos',
+        }),
       chatSent: 'Mensaje de chat enviado',
       commented: 'Comentario añadido',
       breakoutShuffled: (count) =>
@@ -2419,6 +2426,13 @@ export const messages: Messages = {
         }),
       table: 'Tabla creada',
       tableChanged: 'Tabla modificada',
+      timeline: 'Línea de tiempo creada',
+      timelineChanged: 'Línea de tiempo modificada',
+      onTimeline: (count) =>
+        plural('es', count, {
+          one: '# nota adhesiva colocada en la línea de tiempo',
+          other: '# notas adhesivas colocadas en la línea de tiempo',
+        }),
       sortedIntoMatrix: (count) =>
         plural('es', count, {
           one: '# nota adhesiva ordenada en la matriz',

@@ -2329,6 +2329,13 @@ export const en = {
       breakoutEnded: 'Breakout ended, everyone brought back',
       inboxOpened: 'Inbox opened',
       inboxClosed: 'Inbox closed',
+      wheelSpun: 'Spun the wheel of fortune',
+      wheelReset: 'Started the wheel of fortune over',
+      highlighted: (count: number): string =>
+        plural('en', count, {
+          one: 'Highlighted # element for everybody',
+          other: 'Highlighted # elements for everybody',
+        }),
       chatSent: 'Chat message sent',
       commented: 'Comment added',
       breakoutShuffled: (count: number): string =>
@@ -2389,6 +2396,13 @@ export const en = {
         }),
       table: 'Created a table',
       tableChanged: 'Changed the table',
+      timeline: 'Created a timeline',
+      timelineChanged: 'Changed the timeline',
+      onTimeline: (count: number): string =>
+        plural('en', count, {
+          one: 'Put # sticky note on the timeline',
+          other: 'Put # sticky notes on the timeline',
+        }),
       sortedIntoMatrix: (count: number): string =>
         plural('en', count, {
           one: 'Sorted # sticky note into the matrix',

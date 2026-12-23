@@ -2348,6 +2348,13 @@ export const messages: Messages = {
       breakoutEnded: 'Break-out beëindigd, iedereen teruggehaald',
       inboxOpened: 'Inbox geopend',
       inboxClosed: 'Inbox gesloten',
+      wheelSpun: 'Rad van fortuin gedraaid',
+      wheelReset: 'Rad van fortuin opnieuw begonnen',
+      highlighted: (count) =>
+        plural('nl', count, {
+          one: '# element voor iedereen uitgelicht',
+          other: '# elementen voor iedereen uitgelicht',
+        }),
       chatSent: 'Chatbericht verzonden',
       commented: 'Opmerking toegevoegd',
       breakoutShuffled: (count) =>
@@ -2408,6 +2415,13 @@ export const messages: Messages = {
         }),
       table: 'Tabel gemaakt',
       tableChanged: 'Tabel gewijzigd',
+      timeline: 'Tijdlijn gemaakt',
+      timelineChanged: 'Tijdlijn gewijzigd',
+      onTimeline: (count) =>
+        plural('nl', count, {
+          one: '# plakbriefje op de tijdlijn gezet',
+          other: '# plakbriefjes op de tijdlijn gezet',
+        }),
       sortedIntoMatrix: (count) =>
         plural('nl', count, {
           one: '# plakbriefje in de matrix gesorteerd',

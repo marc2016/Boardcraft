@@ -1387,6 +1387,18 @@ public class BoardTools {
             if (element.type().equals("ranking")) {
                 ranking(data, node);
             }
+            if (element.type().equals("poll")) {
+                poll(data, node);
+            }
+            if (element.type().equals("timeline")) {
+                copy(data, node, "start", "end", "scale");
+                node.set("milestones", data.path("milestones").deepCopy());
+                node.set("phases", data.path("phases").deepCopy());
+            }
+            if (element.type().equals("note") && data.has("dated")) {
+                ObjectNode dated = node.putObject("dated");
+                copy(data.get("dated"), dated, "timeline", "date");
+            }
             if (element.type().equals("link")) {
                 copy(data, node, "url", "site");
                 String description = data.path("description").asString("");
@@ -1467,6 +1479,48 @@ public class BoardTools {
         result.forEach((id) -> places.addObject()
             .put("text", texts.get(id))
             .put("average", Math.round(sum.getOrDefault(id, 0.0) / people * 10) / 10.0));
+    }
+
+    /**
+     * What a poll says: its question and answers, its settings, how many voted,
+     * and, unless its result is hidden, the votes per answer; on a named poll
+     * also who chose it, as the poll shows it. A hidden result stays hidden.
+     */
+    private static void poll(JsonNode data, ObjectNode node) {
+        node.put("question", data.path("question").asString(""));
+        for (String flag : List.of("multi", "named", "hidden", "closed")) {
+            if (data.path(flag).asBoolean(false)) {
+                node.put(flag, true);
+            }
+        }
+        boolean hidden = data.path("hidden").asBoolean(false);
+        boolean named = data.path("named").asBoolean(false);
+        JsonNode votes = data.path("votes");
+        node.put("voters", votes.size());
+        ArrayNode options = node.putArray("options");
+        for (JsonNode option : data.path("options")) {
+            String id = option.path("id").asString("");
+            ObjectNode one = options.addObject().put("id", id).put("text", option.path("text").asString(""));
+            if (hidden) {
+                continue;
+            }
+            int count = 0;
+            ArrayNode names = named ? one.putArray("people") : null;
+            for (JsonNode vote : votes) {
+                for (JsonNode choice : vote.path("choices")) {
+                    if (choice.asString("").equals(id)) {
+                        count++;
+                        if (names != null && vote.hasNonNull("name")) {
+                            names.add(vote.get("name").asString(""));
+                        }
+                    }
+                }
+            }
+            one.put("votes", count);
+        }
+        if (hidden) {
+            node.put("note", "The result is hidden on the board until someone shows it.");
+        }
     }
 
     /** The quadrants of a 2×2 matrix, in the order the matrix keeps them. */

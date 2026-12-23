@@ -378,6 +378,88 @@ class WorkshopTools {
         return JSON.createObjectNode().put("inbox", close ? "closed" : "opened").put("element", element.toString());
     }
 
+    /**
+     * Spins a wheel of fortune as a person does, or starts it over (#414). The
+     * server picks, as for every spin; the wheel turns for five seconds in
+     * every browser before it shows the pick.
+     */
+    ObjectNode spinWheel(Bearer bearer, JsonNode args) {
+        Board board = this.tools.board(bearer, args, Role.EDITOR);
+        UUID element = BoardTools.uuid(args.get("wheel"));
+        if (element == null) {
+            throw new ToolError("Give the id of the wheel of fortune.");
+        }
+        boolean reset = args.path("startOver").asBoolean(false);
+        Element before = BoardTools.index(this.elements.of(board.id())).get(element);
+        if (before == null || !before.type().equals("wheel")) {
+            throw new ToolError("Element %s is no wheel of fortune of this board.".formatted(element));
+        }
+        Outcome outcome = run(bearer, board, JSON.createObjectNode()
+            .put("type", "wheel")
+            .put("element", element.toString())
+            .set("op", JSON.createObjectNode().put("op", reset ? "reset" : "spin")));
+        if (outcome.refused() != null) {
+            throw new ToolError("Element %s is no wheel of fortune of this board.".formatted(element));
+        }
+        JsonNode after = outcome.state().path("wheel");
+        ObjectNode result = JSON.createObjectNode().put("element", element.toString());
+        if (reset) {
+            return result.put("wheel", "reset");
+        }
+        JsonNode spin = after.path("spin");
+        if (spin.path("at").asLong(-1) == before.data().path("spin").path("at").asLong(-1)) {
+            boolean turning = spin.has("at") && outcome.state().path("now").asLong(0) - spin.path("at").asLong(0)
+                    < WHEEL_TURNS;
+            throw new ToolError(turning ? "The wheel is still turning from the last spin; spin again in a few seconds."
+                    : "Every entry of the wheel was picked already. Start it over with startOver: true.");
+        }
+        String winner = spin.path("winner").asString("");
+        for (JsonNode entry : after.path("entries")) {
+            if (entry.path("id").asString("").equals(winner)) {
+                result.put("picked", entry.path("text").asString(""));
+            }
+        }
+        return result.put("wheel", "spun").put("note",
+                "Everybody sees the wheel turn for about five seconds before it stops at the pick.");
+    }
+
+    /**
+     * Highlights elements for everybody on the board, as a person's highlight
+     * does (#415): they glow, and whoever does not see them is offered to jump
+     * there. Works only from the board itself, where the person has a tab.
+     */
+    ObjectNode highlightElements(Bearer bearer, JsonNode args) {
+        Board board = this.tools.board(bearer, args, Role.VIEWER);
+        if (bearer.connection() == null) {
+            throw new ToolError("A highlight comes from somebody on the board: this works only from the board itself.");
+        }
+        JsonNode list = args.get("ids");
+        if (list == null || !list.isArray() || list.isEmpty()) {
+            throw new ToolError("Give the ids of the elements to highlight.");
+        }
+        if (list.size() > 50) {
+            throw new ToolError("At most 50 elements can be highlighted at once.");
+        }
+        List<UUID> ids = new java.util.ArrayList<>();
+        list.forEach((id) -> {
+            UUID one = BoardTools.uuid(id);
+            if (one != null) {
+                ids.add(one);
+            }
+        });
+        int highlighted = this.rooms.highlightFor(board.id(), bearer.accountId(), bearer.connection(), ids);
+        if (highlighted == -1) {
+            throw new ToolError("The person's tab is not on the board any more.");
+        }
+        if (highlighted == -2) {
+            throw new ToolError("Too many highlights in a short time; wait a minute.");
+        }
+        if (highlighted == 0) {
+            throw new ToolError("None of these elements is on the board.");
+        }
+        return JSON.createObjectNode().put("highlighted", highlighted);
+    }
+
     ObjectNode bringPeople(Bearer bearer, JsonNode args) {
         Board board = this.tools.board(bearer, args, Role.EDITOR);
         if (bearer.connection() == null) {
@@ -518,6 +600,9 @@ class WorkshopTools {
     }
 
     // ---- Shared ----------------------------------------------------------------------
+
+    /** How long a wheel turns after a spin, in milliseconds, as {@code WheelSpins} has it. */
+    private static final long WHEEL_TURNS = 5000;
 
     private Outcome run(Bearer bearer, Board board, ObjectNode message) {
         try {

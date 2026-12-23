@@ -1787,6 +1787,14 @@ describe('highlights', () => {
     expect(store.get('a')).toBeUndefined()
   })
 
+  it('sent by the assistant for this tab glow here without a notice', () => {
+    store.setPeople(ADA, [GRACE])
+    add(note('a'))
+    store.highlightArrived(ADA.id, ['a', 'gone'])
+    expect(store.glows).toMatchObject([{ ids: ['a'], mine: true }])
+    expect(store.highlightNotice).toBeNull()
+  })
+
   it('of others glow, bring a notice, and a newer one replaces it', () => {
     store.setPeople(ADA, [GRACE])
     add(note('a'), note('b'))

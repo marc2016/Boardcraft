@@ -2358,6 +2358,13 @@ export const messages: Messages = {
       breakoutEnded: 'Breakout beendet, alle zurückgeholt',
       inboxOpened: 'Eingang geöffnet',
       inboxClosed: 'Eingang geschlossen',
+      wheelSpun: 'Glücksrad gedreht',
+      wheelReset: 'Glücksrad neu gestartet',
+      highlighted: (count) =>
+        plural('de', count, {
+          one: '# Element für alle hervorgehoben',
+          other: '# Elemente für alle hervorgehoben',
+        }),
       chatSent: 'Chat-Nachricht gesendet',
       commented: 'Kommentar hinzugefügt',
       breakoutShuffled: (count) =>
@@ -2418,6 +2425,13 @@ export const messages: Messages = {
         }),
       table: 'Tabelle angelegt',
       tableChanged: 'Tabelle geändert',
+      timeline: 'Zeitstrahl angelegt',
+      timelineChanged: 'Zeitstrahl geändert',
+      onTimeline: (count) =>
+        plural('de', count, {
+          one: '# Haftnotiz auf den Zeitstrahl gesetzt',
+          other: '# Haftnotizen auf den Zeitstrahl gesetzt',
+        }),
       sortedIntoMatrix: (count) =>
         plural('de', count, {
           one: '# Haftnotiz in die Matrix sortiert',

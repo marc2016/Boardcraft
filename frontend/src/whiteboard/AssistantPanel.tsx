@@ -1469,6 +1469,12 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.inboxOpened
       case 'inbox_closed':
         return s.inboxClosed
+      case 'wheel_spun':
+        return s.wheelSpun
+      case 'wheel_reset':
+        return s.wheelReset
+      case 'highlight_elements':
+        return s.highlighted(step.count)
       case 'bring_people':
         return s.peopleBrought(step.count)
       case 'send_chat_message':
@@ -1497,6 +1503,12 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.sorted(step.count)
       case 'change_table':
         return s.tableChanged
+      case 'create_timeline':
+        return s.timeline
+      case 'change_timeline':
+        return s.timelineChanged
+      case 'put_on_timeline':
+        return s.onTimeline(step.count)
       case 'sort_into_matrix':
         return s.sortedIntoMatrix(step.count)
       case 'change_todo_list':

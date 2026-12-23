@@ -2357,6 +2357,13 @@ export const messages: Messages = {
       breakoutEnded: 'Sous-groupes terminés, tout le monde est revenu',
       inboxOpened: 'Boîte de réception ouverte',
       inboxClosed: 'Boîte de réception fermée',
+      wheelSpun: 'Roue de la fortune lancée',
+      wheelReset: 'Roue de la fortune remise à zéro',
+      highlighted: (count) =>
+        plural('fr', count, {
+          one: '# élément mis en évidence pour tous',
+          other: '# éléments mis en évidence pour tous',
+        }),
       chatSent: 'Message envoyé dans le chat',
       commented: 'Commentaire ajouté',
       breakoutShuffled: (count) =>
@@ -2417,6 +2424,13 @@ export const messages: Messages = {
         }),
       table: 'Tableau créé',
       tableChanged: 'Tableau modifié',
+      timeline: 'Frise chronologique créée',
+      timelineChanged: 'Frise chronologique modifiée',
+      onTimeline: (count) =>
+        plural('fr', count, {
+          one: '# note adhésive placée sur la frise',
+          other: '# notes adhésives placées sur la frise',
+        }),
       sortedIntoMatrix: (count) =>
         plural('fr', count, {
           one: '# note adhésive rangée dans la matrice',

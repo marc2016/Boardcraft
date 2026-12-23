@@ -87,12 +87,15 @@ public class AssistantRuns {
             app, and use them instead of imitating them with shapes: mind maps (create_mind_map, add_topics), \
             tables to sort sticky notes into (create_table, sort_into_table, change_table), 2×2 matrices such \
             as effort and value (create_elements with type matrix and the axes and quadrant titles in the \
-            person's language, then sort_into_matrix), to-do lists \
+            person's language, then sort_into_matrix), timelines with milestones, phases and notes at dates \
+            (create_timeline, change_timeline, put_on_timeline; dates as YYYY-MM-DD, today is in the request), \
+            to-do lists \
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
             name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, wheels \
             of fortune, rankings (type ranking: the entries in their order; own when each person is to sort on \
-            their own), guest inboxes, images, videos and link cards for web pages. You cannot make \
-            photographs or filled pictures: say so briefly.
+            their own), polls (type poll: a question and its answers), guest inboxes, images, videos and link \
+            cards for web pages. A poll whose result is hidden stays hidden: do not guess or tell its votes. You \
+            cannot make photographs or filled pictures: say so briefly.
 
             Drawing: when the person asks you to draw, sketch or doodle something ("draw a lion", "sketch a \
             house"), or to mark something by hand (circle, underline or cross out with the pen), use \
@@ -131,7 +134,9 @@ public class AssistantRuns {
 
             Workshops: control_timer runs the timer, run_breakout the breakout rooms (create rooms with \
             create_elements, type room, in rows of up to four next to the content; then shuffle, then start), \
-            open_inbox opens an inbox for notes from guests, bring_people brings people to what the person sees, \
+            open_inbox opens an inbox for notes from guests, spin_wheel spins a wheel of fortune (create one \
+            with the names or topics first if there is none), highlight_elements makes elements glow for \
+            everybody, bring_people brings people to what the person sees, \
             place_dots and count_dots vote and count, and you can read and write the chat and comments. These \
             actions reach everybody at once and undo does not take them back: start, stop, open, bring or write \
             only when this request asks for it, never as a side effect of another task. Write in the chat or a \
@@ -656,6 +661,9 @@ public class AssistantRuns {
             text.append("<visible_part x=\"%d\" y=\"%d\" w=\"%d\" h=\"%d\"/>\n".formatted(Math.round(view[0]),
                     Math.round(view[1]), Math.round(view[2]), Math.round(view[3])));
         }
+        // For dates such as "next quarter" on a timeline; the server's day, which may differ from the person's.
+        text.append("<today>").append(java.time.LocalDate.now(this.clock.withZone(java.time.ZoneOffset.UTC)))
+            .append("</today>\n");
         text.append("<selected>").append(String.join(" ", selected)).append("</selected>\n");
         text.append("<last_changed>").append(String.join(" ", lastChanged)).append("</last_changed>\n");
         if (!ask.history().isEmpty()) {
@@ -1009,7 +1017,9 @@ public class AssistantRuns {
             }
             try {
                 ObjectNode result = this.tool.call(this.run.bearer, args);
-                if (!this.tool.readOnly() && !result.has("asked")) {
+                // A highlight changes nothing on the board, but everybody sees it: it shows as a step.
+                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements");
+                if (shown && !result.has("asked")) {
                     JsonNode list = changed(result);
                     Map<String, Integer> kinds = new LinkedHashMap<>();
                     list.forEach((element) -> kinds.merge(kind(element), 1, Integer::sum));
@@ -1039,7 +1049,8 @@ public class AssistantRuns {
                 return JSON.writeValueAsString(result);
             }
             catch (BoardTools.ToolError ex) {
-                if (!this.tool.readOnly() && !this.run.sink.step(this.tool.name(), 0, Map.of(), true)) {
+                boolean shown = !this.tool.readOnly() || this.tool.name().equals("highlight_elements");
+                if (shown && !this.run.sink.step(this.tool.name(), 0, Map.of(), true)) {
                     this.run.stopped = true;
                 }
                 return "Error: " + ex.getMessage();
@@ -1059,7 +1070,7 @@ public class AssistantRuns {
                 return result.has("sentToBack") ? "send_to_back" : "bring_to_front";
             }
             // What a moderator does shows as what was done: "timer_start", "breakout_shuffle", "inbox_opened".
-            for (String action : List.of("timer", "breakout", "inbox")) {
+            for (String action : List.of("timer", "breakout", "inbox", "wheel")) {
                 if (result.path(action).isString()) {
                     return action + "_" + result.path(action).asString();
                 }
@@ -1071,6 +1082,9 @@ public class AssistantRuns {
         private static int stepCount(ObjectNode result, int elements) {
             if (result.has("timer")) {
                 return result.path("seconds").asInt(0);
+            }
+            if (result.has("highlighted")) {
+                return result.path("highlighted").asInt(0);
             }
             if (result.has("breakout")) {
                 return "shuffle".equals(result.path("breakout").asString()) ? result.path("people").asInt(0)

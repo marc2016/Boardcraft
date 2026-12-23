@@ -301,6 +301,47 @@ Where the notes of `sort_into_matrix` do not fit, the matrix SHALL grow and what
 - **WHEN** an assistant creates a link card for `file:///etc/passwd`
 - **THEN** the call fails saying that a link card takes a web address, and nothing is created
 
+### Requirement: Polls over MCP
+`create_elements` SHALL create a poll from a question and two to ten answers with the flags `multi`, `named`, `hidden` and `closed`, and `update_elements` SHALL change them, an answer that keeps its text keeping its votes. `read_board` SHALL give a poll's number of voters and, unless its result is hidden, the votes per answer, with names only on a named poll.
+
+#### Scenario: Reading a result
+- **WHEN** two people chose Sushi on an anonymous poll and an assistant reads the board
+- **THEN** the poll has 2 voters, Sushi has 2 votes, and no names are given
+
+#### Scenario: Hidden
+- **WHEN** the poll's result is hidden and an assistant reads the board
+- **THEN** the poll has 2 voters and no votes per answer
+
+#### Scenario: One answer
+- **WHEN** an assistant creates a poll with one answer
+- **THEN** the call fails and nothing is created
+
+### Requirement: Spinning a wheel over MCP
+The tool `spin_wheel` SHALL spin a wheel of fortune as its button does, with the scope `boards:write` and the role editor, and SHALL name the entry the server picked. A spin while the wheel still turns or without entries left SHALL fail saying which; `startOver` SHALL bring back the entries taken out.
+
+#### Scenario: A spin
+- **WHEN** an assistant calls `spin_wheel` for a wheel with Ada, Bob and Grace while Ada has the board open
+- **THEN** the result names one of them, and Ada's tab gets the same spin
+
+#### Scenario: Still turning
+- **WHEN** an assistant calls `spin_wheel` again one second later
+- **THEN** the call fails saying that the wheel is still turning
+
+### Requirement: Timelines over MCP
+The tools `create_timeline`, `change_timeline` and `put_on_timeline` SHALL create and change timelines with milestones, phases and notes at dates, with the scope `boards:write`, and lay them out as the app does. `read_board` SHALL give a timeline's range, scale, milestones and phases, and a note's date on a timeline.
+
+#### Scenario: Notes at one date
+- **WHEN** an assistant creates a timeline with two notes at the same date
+- **THEN** the notes lie one above the other inside the timeline, and reading the board gives both that date
+
+#### Scenario: A scale too fine
+- **WHEN** an assistant sets the scale `day` on a timeline of ten months
+- **THEN** the call fails naming `week` as the finest scale that shows it, and nothing changes
+
+#### Scenario: Outside the range
+- **WHEN** an assistant puts a note at a date after the timeline's end
+- **THEN** the call fails saying that the date is outside the timeline
+
 ### Requirement: Drawing with the pen over MCP
 The tool `draw_with_pen` SHALL draw up to 200 strokes given as SVG path data, each with a pen colour, a width from 1 to 32 and optionally as a highlighter stroke, and store them as pen strokes of the person: curves as points close enough to look round, corners sharp, every part of a path that starts with a move as a stroke of its own.
 

@@ -2429,6 +2429,15 @@ export const messages: Messages = {
       breakoutEnded: 'Zakończono pracę w pokojach, wszyscy wrócili',
       inboxOpened: 'Otwarto skrzynkę',
       inboxClosed: 'Zamknięto skrzynkę',
+      wheelSpun: 'Zakręcono kołem fortuny',
+      wheelReset: 'Zaczęto koło fortuny od nowa',
+      highlighted: (count) =>
+        plural('pl', count, {
+          one: 'Wyróżniono # element dla wszystkich',
+          few: 'Wyróżniono # elementy dla wszystkich',
+          many: 'Wyróżniono # elementów dla wszystkich',
+          other: 'Wyróżniono # elementu dla wszystkich',
+        }),
       chatSent: 'Wysłano wiadomość na czacie',
       commented: 'Dodano komentarz',
       breakoutShuffled: (count) =>
@@ -2511,6 +2520,15 @@ export const messages: Messages = {
         }),
       table: 'Utworzono tabelę',
       tableChanged: 'Zmieniono tabelę',
+      timeline: 'Utworzono oś czasu',
+      timelineChanged: 'Zmieniono oś czasu',
+      onTimeline: (count) =>
+        plural('pl', count, {
+          one: 'Umieszczono # karteczkę na osi czasu',
+          few: 'Umieszczono # karteczki na osi czasu',
+          many: 'Umieszczono # karteczek na osi czasu',
+          other: 'Umieszczono # karteczki na osi czasu',
+        }),
       sortedIntoMatrix: (count) =>
         plural('pl', count, {
           one: 'Posortowano # karteczkę do macierzy',

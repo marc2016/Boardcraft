@@ -39,18 +39,21 @@ public class BoardToolCatalog {
             Special elements: icon (icon: a name from search_icons, color), emoji (emoji), timer (label, seconds, \
             mode), parking (a parking lot for open points: label), pad (a pad of sticky notes: color), dotpool \
             (dots to vote with: colors, named), mood (a mood meter: named), wheel (a wheel of fortune that the \
-            people on the board spin: entries, up to 100 short texts), inbox (notes from guests: label), todo \
+            people on the board spin: entries, up to 100 short texts; once, a picked entry is taken out until \
+            the wheel starts over; spin it with spin_wheel), inbox (notes from guests: label), todo \
             (title, entries), ranking (a numbered list that people sort: title, entries in their order, up to \
             50 lines; top, how many places are highlighted, 3 if not given; own, each person sorts on their own \
             and the ranking shows the combined result; named, own orders show who sorted; frozen, nobody sorts \
-            any more), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
+            any more), poll (a question everybody votes on: question, options, 2 to 10 answers; multi, several \
+            answers per person; named, shows who voted; hidden, the result shows only when someone reveals it; \
+            closed, takes no votes), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
             video (url: a YouTube or Vimeo link), link (a card for a web page: url, an http or https address; \
             the server reads its title, description and picture, at most 5 per call), room (a room of a breakout: label, 1200 by 800, at least 400 by \
             300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
             the axis along the bottom, growing to the right; yAxis, the name of the axis up the left side, \
             growing upwards; quadrants, four titles in the order top-left, top-right, bottom-left, bottom-right; \
-            color, and quadrantColors in the same order; then sort_into_matrix). Mind maps and tables have tools \
-            of their own.""";
+            color, and quadrantColors in the same order; then sort_into_matrix). Mind maps, tables and timelines \
+            have tools of their own.""";
 
     private static final String COLOURS = """
             Note colours: yellow, orange, pink, purple, blue, green. Text and arrow colours: ink, grey, red, \
@@ -82,15 +85,18 @@ public class BoardToolCatalog {
     /** With the tools that only work from the board itself, where the person has a view. */
     private final List<BoardTool> onBoard;
 
-    BoardToolCatalog(BoardTools tools, StructureTools structures, MatrixTools matrices, WorkshopTools workshop,
-            TidyTools tidy, DrawTools draw) {
+    BoardToolCatalog(BoardTools tools, StructureTools structures, MatrixTools matrices, TimelineTools timelines,
+            WorkshopTools workshop, TidyTools tidy, DrawTools draw) {
         List<BoardTool> every = new ArrayList<>(tools(tools, structures, matrices));
+        every.addAll(timelineTools(timelines));
         every.add(tidyTool(tidy));
         every.addAll(drawTools(draw));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
         List<BoardTool> served = new ArrayList<>(
-                every.stream().filter((tool) -> !tool.name().equals("bring_people")).toList());
+                every.stream()
+                    .filter((tool) -> !tool.name().equals("bring_people") && !tool.name().equals("highlight_elements"))
+                    .toList());
         served.addAll(acrossBoards(tools));
         this.all = List.copyOf(served);
     }
@@ -240,9 +246,10 @@ public class BoardToolCatalog {
                         What is on a board: every element with id, type, position and size, text, colour, \
                         connections of arrows, lock and group, and how many elements of which type the board \
                         has. The pen strokes of a group come as one entry of type drawing with the number of \
-                        its strokes (single strokes with strokes: true or types ["pen"]). A sticky note comes with its reactions as \
-                        counts per kind, a mood meter with the \
-                        number of its answers and their average, lowest and highest value from 0 to 100. At \
+                        its strokes (single strokes with strokes: true or types ["pen"]). A sticky note comes \
+                        with its reactions as counts per kind, a mood meter with the \
+                        number of its answers and their average, lowest and highest value from 0 to 100, a poll \
+                        with how many voted and, unless its result is hidden, the votes per answer. At \
                         most 1000 elements; give an area or types to read part of a large board, or an offset \
                         to read on. %s""".formatted(COORDINATES), """
                         {%s,
@@ -274,7 +281,7 @@ public class BoardToolCatalog {
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
                                       "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
-                                      "ranking", "image", "video", "link", "room", "matrix"]},
+                                      "ranking", "poll", "image", "video", "link", "room", "matrix"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -306,7 +313,7 @@ public class BoardToolCatalog {
                              "colors": {"type": "array", "items": {"type": "string"},
                                         "description": "Dot colours of a dot pool."},
                              "named": {"type": "boolean",
-                                       "description": "Dot pool, mood meter or ranking that shows who voted."},
+                                       "description": "Dot pool, mood meter, ranking or poll that shows who voted."},
                              "title": {"type": "string",
                                        "description": "Title of a to-do list, a ranking or a video."},
                              "entries": {"type": "array", "items": {"type": "string"},
@@ -316,6 +323,14 @@ public class BoardToolCatalog {
                              "own": {"type": "boolean",
                                      "description": "A ranking that each person sorts on their own."},
                              "frozen": {"type": "boolean", "description": "A ranking nobody sorts any more."},
+                             "question": {"type": "string", "description": "Question of a poll."},
+                             "options": {"type": "array", "minItems": 2, "maxItems": 10, "items": {"type": "string"},
+                                         "description": "Answers of a poll."},
+                             "multi": {"type": "boolean", "description": "A poll with several answers per person."},
+                             "hidden": {"type": "boolean", "description": "A poll whose result is hidden."},
+                             "closed": {"type": "boolean", "description": "A poll that takes no votes."},
+                             "once": {"type": "boolean",
+                                      "description": "A wheel that takes picked entries out."},
                              "hideDone": {"type": "boolean"},
                              "url": {"type": "string", "description": "Address of an image, a video or a web page."},
                              "together": {"type": "boolean",
@@ -338,7 +353,8 @@ public class BoardToolCatalog {
                         size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
                         heads, route and dash; of special elements label, title, icon, emoji, seconds, mode, \
                         colors, named and hideDone; of rankings title, top, own, named and frozen (not their \
-                        entries); of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
+                        entries); of polls question, options (answers that keep their text keep their votes), \
+                        multi, named, hidden and closed; of wheels of fortune once; of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
                         hideCounts; and of mind map topics text, color, icon and emoji. Locked \
                         elements cannot be changed here. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
@@ -366,6 +382,11 @@ public class BoardToolCatalog {
                              "hideDone": {"type": "boolean"},
                              "top": {"type": "integer", "minimum": 0, "maximum": 10},
                              "own": {"type": "boolean"}, "frozen": {"type": "boolean"},
+                             "question": {"type": "string"},
+                             "options": {"type": "array", "minItems": 2, "maxItems": 10, "items": {"type": "string"}},
+                             "multi": {"type": "boolean"}, "hidden": {"type": "boolean"},
+                             "closed": {"type": "boolean"},
+                             "once": {"type": "boolean"},
                              "xAxis": {"type": "string"}, "yAxis": {"type": "string"},
                              "quadrants": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
                              "quadrantColors": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
@@ -515,6 +536,67 @@ public class BoardToolCatalog {
                         """.formatted(BOARD_ID), false, false, structures::changeTodoList));
     }
 
+    private static List<BoardTool> timelineTools(TimelineTools timelines) {
+        return List.of(tool("create_timeline", "Create a timeline", """
+                Creates a timeline from its first to its last day (both included, at most ten years) with \
+                milestones, phases and new sticky notes at dates, and lays it out: the notes sit below the axis \
+                at their dates, the timeline fits them. Dates are written YYYY-MM-DD. Without a scale, the finest \
+                that shows the span: day up to 92 days, week up to 732, month up to 1830, quarter up to ten years. \
+                A phase without a lane takes the first lane below the axis where it overlaps no other. Without x \
+                and y the timeline is placed in free space.""", """
+                {%s,
+                 "start": {"type": "string", "description": "First day, YYYY-MM-DD."},
+                 "end": {"type": "string", "description": "Last day, YYYY-MM-DD."},
+                 "scale": {"type": "string", "enum": ["day", "week", "month", "quarter"]},
+                 "color": {"type": "string"},
+                 "milestones": {"type": "array", "maxItems": 100, "items": {"type": "object", "properties": {
+                     "title": {"type": "string"}, "date": {"type": "string"}}, "required": ["title", "date"]}},
+                 "phases": {"type": "array", "maxItems": 50, "items": {"type": "object", "properties": {
+                     "title": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"},
+                     "lane": {"type": "integer", "minimum": 0, "maximum": 7}}, "required": ["title", "from", "to"]}},
+                 "notes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {
+                     "text": {"type": "string"}, "color": {"type": "string"}, "date": {"type": "string"}},
+                   "required": ["text", "date"]}},
+                 "x": {"type": "number"}, "y": {"type": "number"}}
+                """.formatted(BOARD_ID), false, false, timelines::createTimeline),
+                tool("change_timeline", "Change a timeline", """
+                        Changes a timeline's range, scale or colour, adds milestones and phases, changes their \
+                        title, date, from, to or lane, and removes them by id, as read_board gives them; then \
+                        lays it out again. With a new range and no scale, the scale stays while it shows the \
+                        span. Notes on it stay at their dates.""", """
+                        {%s,
+                         "timeline": {"type": "string", "description": "Id of the timeline."},
+                         "start": {"type": "string"}, "end": {"type": "string"},
+                         "scale": {"type": "string", "enum": ["day", "week", "month", "quarter"]},
+                         "color": {"type": "string"},
+                         "addMilestones": {"type": "array", "items": {"type": "object", "properties": {
+                             "title": {"type": "string"}, "date": {"type": "string"}},
+                           "required": ["title", "date"]}},
+                         "addPhases": {"type": "array", "items": {"type": "object", "properties": {
+                             "title": {"type": "string"}, "from": {"type": "string"}, "to": {"type": "string"},
+                             "lane": {"type": "integer", "minimum": 0, "maximum": 7}},
+                           "required": ["title", "from", "to"]}},
+                         "change": {"type": "array", "items": {"type": "object", "properties": {
+                             "id": {"type": "string"}, "title": {"type": "string"}, "date": {"type": "string"},
+                             "from": {"type": "string"}, "to": {"type": "string"},
+                             "lane": {"type": "integer", "minimum": 0, "maximum": 7}}, "required": ["id"]}},
+                         "remove": {"type": "array", "items": {"type": "string"},
+                                    "description": "Ids of milestones and phases."}}
+                        """.formatted(BOARD_ID), false, false, timelines::changeTimeline),
+                tool("put_on_timeline", "Put sticky notes on a timeline", """
+                        Puts existing sticky notes (by id) and new ones (by text and color) at dates of a \
+                        timeline, or takes notes off it with off: true; then lays it out again, so that each \
+                        note sits below the axis at its date. Dates lie in the timeline's range.""", """
+                        {%s,
+                         "timeline": {"type": "string", "description": "Id of the timeline."},
+                         "notes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {
+                             "id": {"type": "string", "description": "An existing note; leave out for a new one."},
+                             "text": {"type": "string"}, "color": {"type": "string"},
+                             "date": {"type": "string", "description": "YYYY-MM-DD."},
+                             "off": {"type": "boolean", "description": "Take the note off the timeline."}}}}}
+                        """.formatted(BOARD_ID), false, false, timelines::putOnTimeline));
+    }
+
     private static BoardTool tidyTool(TidyTools tidy) {
         return tool("tidy_up", "Tidy up a board", """
                 Tidies up a board or some of its elements in one step, so that nothing overlaps: elements that \
@@ -640,6 +722,23 @@ public class BoardToolCatalog {
                          "minutes": {"type": "integer", "description": "30, 120 or 1440; 30 if not given."},
                          "close": {"type": "boolean"}}
                         """.formatted(BOARD_ID), false, false, workshop::openInbox),
+                tool("spin_wheel", "Spin a wheel of fortune", """
+                        Spins a wheel of fortune for everybody on the board, as its button does: the server picks \
+                        one of its entries at random, and the result names it. The wheel turns for about five \
+                        seconds before it shows the pick. A wheel that takes picked entries out starts over with \
+                        startOver. Undo does not take a spin back.""", """
+                        {%s,
+                         "wheel": {"type": "string", "description": "Id of the wheel of fortune."},
+                         "startOver": {"type": "boolean",
+                                       "description": "Bring back the entries taken out, instead of spinning."}}
+                        """.formatted(BOARD_ID), false, false, workshop::spinWheel),
+                tool("highlight_elements", "Highlight elements for everybody", """
+                        Makes elements glow for everybody on the board, as a person's highlight does; whoever \
+                        does not see them is offered to jump there. Use it to show people something ("show \
+                        everyone the open points"), not to point the person who asked to an element: the \
+                        answer's links do that. Up to 50 elements.""", """
+                        {%s, "ids": {"type": "array", "minItems": 1, "maxItems": 50, "items": {"type": "string"}}}
+                        """.formatted(BOARD_ID), true, false, workshop::highlightElements),
                 tool("bring_people", "Bring people to the view", """
                         Brings everybody on the board, or the named people, to what the person who asked sees, \
                         as "Bring everyone to me" does.""", """
@@ -672,7 +771,7 @@ public class BoardToolCatalog {
 
     /** Fields that most tools need and these do not. */
     private static final java.util.Set<String> OPTIONAL = java.util.Set.of("arrange_elements.columns", "tidy_up.ids",
-            "control_timer.element", "read_comments.elements");
+            "control_timer.element", "read_comments.elements", "create_timeline.notes");
 
     private static BoardTool tool(String name, String title, String description, String properties, boolean readOnly,
             boolean destructive, BiFunction<Bearer, JsonNode, ObjectNode> call) {
