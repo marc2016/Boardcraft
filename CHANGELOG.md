@@ -21,6 +21,9 @@ is made is described in the [README](README.md#releasing).
   Viewers can ask about a board without changing it. It needs an API key of
   Anthropic (Claude), Google Gemini, OpenAI, Mistral or OpenRouter, which the owner
   stores in the board settings; the board then has its own daily limits.
+- Shapes that the assistant makes are high enough for their text at the size it chose
+  for it, instead of keeping their usual size until someone changed their format and
+  they suddenly grew.
 - The assistant works with Google Gemini: every request ended with "The assistant
   could not finish the request", because Gemini does not take the description of two
   tools as it was.
