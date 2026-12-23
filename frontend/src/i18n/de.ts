@@ -2413,6 +2413,11 @@ export const messages: Messages = {
         }),
       table: 'Tabelle angelegt',
       tableChanged: 'Tabelle geändert',
+      sortedIntoMatrix: (count) =>
+        plural('de', count, {
+          one: '# Haftnotiz in die Matrix sortiert',
+          other: '# Haftnotizen in die Matrix sortiert',
+        }),
       todo: 'To-do-Liste geändert',
       locked: (count) =>
         plural('de', count, {
