@@ -43,7 +43,9 @@ public class BoardToolCatalog {
             (title, entries), ranking (a numbered list that people sort: title, entries in their order, up to \
             50 lines; top, how many places are highlighted, 3 if not given; own, each person sorts on their own \
             and the ranking shows the combined result; named, own orders show who sorted; frozen, nobody sorts \
-            any more), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
+            any more), poll (a question everybody votes on: question, options, 2 to 10 answers; multi, several \
+            answers per person; named, shows who voted; hidden, the result shows only when someone reveals it; \
+            closed, takes no votes), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
             video (url: a YouTube or Vimeo link), link (a card for a web page: url, an http or https address; \
             the server reads its title, description and picture, at most 5 per call), room (a room of a breakout: label, 1200 by 800, at least 400 by \
             300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
@@ -239,7 +241,8 @@ public class BoardToolCatalog {
                         What is on a board: every element with id, type, position and size, text, colour, \
                         connections of arrows, lock and group, and how many elements of which type the board \
                         has. A sticky note comes with its reactions as counts per kind, a mood meter with the \
-                        number of its answers and their average, lowest and highest value from 0 to 100. At \
+                        number of its answers and their average, lowest and highest value from 0 to 100, a poll \
+                        with how many voted and, unless its result is hidden, the votes per answer. At \
                         most 1000 elements; give an area or types to read part of a large board, or an offset \
                         to read on. %s""".formatted(COORDINATES), """
                         {%s,
@@ -269,7 +272,7 @@ public class BoardToolCatalog {
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
                                       "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
-                                      "ranking", "image", "video", "link", "room", "matrix"]},
+                                      "ranking", "poll", "image", "video", "link", "room", "matrix"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -301,7 +304,7 @@ public class BoardToolCatalog {
                              "colors": {"type": "array", "items": {"type": "string"},
                                         "description": "Dot colours of a dot pool."},
                              "named": {"type": "boolean",
-                                       "description": "Dot pool, mood meter or ranking that shows who voted."},
+                                       "description": "Dot pool, mood meter, ranking or poll that shows who voted."},
                              "title": {"type": "string",
                                        "description": "Title of a to-do list, a ranking or a video."},
                              "entries": {"type": "array", "items": {"type": "string"},
@@ -311,6 +314,12 @@ public class BoardToolCatalog {
                              "own": {"type": "boolean",
                                      "description": "A ranking that each person sorts on their own."},
                              "frozen": {"type": "boolean", "description": "A ranking nobody sorts any more."},
+                             "question": {"type": "string", "description": "Question of a poll."},
+                             "options": {"type": "array", "minItems": 2, "maxItems": 10, "items": {"type": "string"},
+                                         "description": "Answers of a poll."},
+                             "multi": {"type": "boolean", "description": "A poll with several answers per person."},
+                             "hidden": {"type": "boolean", "description": "A poll whose result is hidden."},
+                             "closed": {"type": "boolean", "description": "A poll that takes no votes."},
                              "hideDone": {"type": "boolean"},
                              "url": {"type": "string", "description": "Address of an image, a video or a web page."},
                              "together": {"type": "boolean",
@@ -333,7 +342,8 @@ public class BoardToolCatalog {
                         size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
                         heads, route and dash; of special elements label, title, icon, emoji, seconds, mode, \
                         colors, named and hideDone; of rankings title, top, own, named and frozen (not their \
-                        entries); of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
+                        entries); of polls question, options (answers that keep their text keep their votes), \
+                        multi, named, hidden and closed; of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
                         hideCounts; and of mind map topics text, color, icon and emoji. Locked \
                         elements cannot be changed here. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
@@ -361,6 +371,10 @@ public class BoardToolCatalog {
                              "hideDone": {"type": "boolean"},
                              "top": {"type": "integer", "minimum": 0, "maximum": 10},
                              "own": {"type": "boolean"}, "frozen": {"type": "boolean"},
+                             "question": {"type": "string"},
+                             "options": {"type": "array", "minItems": 2, "maxItems": 10, "items": {"type": "string"}},
+                             "multi": {"type": "boolean"}, "hidden": {"type": "boolean"},
+                             "closed": {"type": "boolean"},
                              "xAxis": {"type": "string"}, "yAxis": {"type": "string"},
                              "quadrants": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
                              "quadrantColors": {"type": "array", "maxItems": 4, "items": {"type": "string"}},

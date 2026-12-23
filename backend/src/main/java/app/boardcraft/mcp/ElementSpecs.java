@@ -84,14 +84,30 @@ class ElementSpecs {
             Map.entry("icon", Set.of("icon")), Map.entry("emoji", Set.of("emoji")),
             Map.entry("video", Set.of("title", "together")), Map.entry("topic", Set.of("icon", "emoji", "folded")),
             Map.entry("matrix", Set.of("xAxis", "yAxis", "quadrants", "quadrantColors", "hideCounts")),
-            Map.entry("ranking", Set.of("title", "top", "own", "named", "frozen")));
+            Map.entry("ranking", Set.of("title", "top", "own", "named", "frozen")),
+            Map.entry("poll", Set.of("question", "options", "multi", "named", "hidden", "closed")));
 
     private static final List<String> SPECIAL_FIELDS = List.of("label", "mode", "seconds", "title", "hideDone",
             "colors", "named", "icon", "emoji", "together", "folded", "xAxis", "yAxis", "quadrants", "quadrantColors",
-            "hideCounts", "top", "own", "frozen");
+            "hideCounts", "top", "own", "frozen", "question", "options", "multi", "hidden", "closed");
 
     /** Fields that are stored only when they are true. */
-    private static final Set<String> FLAGS = Set.of("named", "hideCounts", "own", "frozen");
+    private static final Set<String> FLAGS = Set.of("named", "hideCounts", "own", "frozen", "multi", "hidden",
+            "closed");
+
+    /** A poll's answers, its longest question and answer, and its rows in units of a row, as in the app. */
+    static final int POLL_FEWEST = 2;
+
+    static final int POLL_MOST = 10;
+
+    static final int POLL_QUESTION = 200;
+
+    static final int POLL_OPTION = 100;
+
+    /** A new poll is twice as wide as a new note, a row three tenths of its height. */
+    static final double POLL_WIDTH = 2;
+
+    static final double POLL_ROW = 0.3;
 
     /** A new ranking in the app: this wide, three places highlighted, three empty entries. */
     static final double RANKING_WIDTH = 300;
@@ -191,6 +207,9 @@ class ElementSpecs {
             case "link" -> {
                 return link(bearer, board, spec, data, which);
             }
+            case "poll" -> {
+                return poll(spec, data, noteSize, which);
+            }
             case "matrix" -> {
                 return MatrixTools.spec(spec, noteSize);
             }
@@ -246,7 +265,7 @@ class ElementSpecs {
                 return sized(data, spec, VIDEO_SIZE[0], VIDEO_SIZE[1]);
             }
             default -> throw new ToolError(("%s: type must be note, shape, text, arrow, line, icon, emoji, timer, "
-                    + "parking, pad, dotpool, mood, wheel, inbox, todo, ranking, image, video, link, room or matrix, not \"%s\". Mind "
+                    + "parking, pad, dotpool, mood, wheel, inbox, todo, ranking, poll, image, video, link, room or matrix, not \"%s\". Mind "
                     + "maps and tables have their own tools.").formatted(which, type));
         }
     }
@@ -327,6 +346,57 @@ class ElementSpecs {
         double[] size = read.image() != null ? LINK_SIZE
                 : !read.title().isBlank() ? LINK_PLAIN_SIZE : LINK_BARE_SIZE;
         return sized(data, spec, size[0], size[1]);
+    }
+
+    /**
+     * A poll (#386): a question and two to ten answers, open and anonymous
+     * unless the flags say otherwise, as {@code placePoll} makes it.
+     */
+    private static Spec poll(JsonNode spec, ObjectNode data, int noteSize, String which) {
+        data.put("question", oneLine(required(spec, "question", which, "Give the question of the poll."),
+                POLL_QUESTION));
+        data.set("options", pollOptions(spec.get("options"), null, which));
+        for (String flag : List.of("multi", "named", "hidden", "closed")) {
+            if (spec.path(flag).asBoolean(false)) {
+                data.put(flag, true);
+            }
+        }
+        data.putArray("votes");
+        double w = Math.round(noteSize * POLL_WIDTH);
+        double h = Math.round(noteSize * POLL_ROW * pollRows(data.get("options").size()));
+        return sized(data, spec, w, h);
+    }
+
+    /** The rows of a poll with this many answers, as {@code rowsFor} in {@code poll.ts}. */
+    static double pollRows(int answers) {
+        return 0.6 + 1.3 + answers * 1.2 + 0.15;
+    }
+
+    /**
+     * The answers of a poll from their texts. An answer whose text the poll
+     * had keeps its id, and with it its votes.
+     */
+    static ArrayNode pollOptions(JsonNode texts, JsonNode before, String which) {
+        if (texts == null || !texts.isArray() || texts.size() < POLL_FEWEST || texts.size() > POLL_MOST) {
+            throw new ToolError("%s: a poll has 2 to 10 answers; give their texts in options.".formatted(which));
+        }
+        Map<String, String> known = new java.util.HashMap<>();
+        if (before != null) {
+            before.forEach((option) -> known.putIfAbsent(option.path("text").asString(""),
+                    option.path("id").asString("")));
+        }
+        ArrayNode options = JSON.createArrayNode();
+        Set<String> used = new java.util.HashSet<>();
+        for (JsonNode text : texts) {
+            String line = oneLine(BoardTools.text(text.isObject() ? text.get("text") : text, 1_000, ""), POLL_OPTION);
+            String id = known.get(line);
+            if (id == null || !used.add(id)) {
+                id = UUID.randomUUID().toString();
+                used.add(id);
+            }
+            options.addObject().put("id", id).put("text", line);
+        }
+        return options;
     }
 
     /** A text on one line, cut at a length. */
@@ -416,6 +486,18 @@ class ElementSpecs {
                 throw new ToolError("Element %s (%s) has no %s.".formatted(element.id(), element.type(), field));
             }
             JsonNode value = change.get(field);
+            if (field.equals("options")) {
+                JsonNode before = data.get("options");
+                data.set("options", pollOptions(value, before, "Element " + element.id()));
+                // New answers grow the poll, so that its rows keep their size.
+                double unit = data.path("h").asDouble() / pollRows(before.size());
+                data.put("h", Math.round(unit * pollRows(data.get("options").size())));
+                continue;
+            }
+            if (field.equals("question")) {
+                data.put("question", oneLine(BoardTools.text(value, 1_000, ""), POLL_QUESTION));
+                continue;
+            }
             if (field.equals("quadrants") || field.equals("quadrantColors")) {
                 boolean titles = field.equals("quadrants");
                 data.set("quadrants", MatrixTools.quadrants(titles ? value : null, titles ? null : value,
