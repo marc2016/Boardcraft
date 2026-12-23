@@ -410,6 +410,62 @@ test.describe('toolbar', () => {
     expect(Math.abs(right.y - left.y)).toBeLessThan(2)
   })
 
+  test('folds in two on its own where one row does not fit the window, and back where it does (#404)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 700 })
+    await openBoard(page)
+    await settled(page)
+
+    // One row of all the tools runs past 800 pixels: the bar takes two rows.
+    await expect(tools(page)).toHaveAttribute('data-double', 'true')
+    const twoRows = tool(page, 'Two rows')
+    await expect(twoRows).toHaveAttribute('aria-pressed', 'true')
+    await expect(twoRows).toHaveAttribute('aria-disabled', 'true')
+    await expect(twoRows).toHaveAttribute(
+      'title',
+      'One row does not fit the window, so the toolbar stays in two rows',
+    )
+    let bar = await boxOf(tools(page))
+    expect(bar.x).toBeGreaterThanOrEqual(0)
+    expect(bar.x + bar.width).toBeLessThanOrEqual(800)
+    // Its switch cannot unfold it while the room is missing.
+    await twoRows.click({ force: true })
+    await expect(tools(page)).toHaveAttribute('data-double', 'true')
+
+    // With room enough, it lies in one row again, as the person chose.
+    await page.setViewportSize({ width: 1000, height: 700 })
+    await expect(tools(page)).not.toHaveAttribute('data-double')
+    await expect(twoRows).toHaveAttribute('aria-pressed', 'false')
+    await expect(twoRows).not.toHaveAttribute('aria-disabled')
+    await settled(page)
+    bar = await boxOf(tools(page))
+    expect(bar.x + bar.width).toBeLessThanOrEqual(1000)
+  })
+
+  test('at the side of a low window keeps inside it and puts what does not fit in its menu (#404)', async ({
+    page,
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('boardcraft.board.toolbar-edge', 'left'),
+    )
+    await page.setViewportSize({ width: 1200, height: 520 })
+    await openBoard(page)
+    await settled(page)
+
+    await expect(tools(page)).toHaveAttribute('data-double', 'true')
+    await expect(tool(page, 'Two columns')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    )
+    const bar = await boxOf(tools(page))
+    expect(bar.y).toBeGreaterThanOrEqual(0)
+    expect(bar.y + bar.height).toBeLessThanOrEqual(520)
+    // The tools that do not fit are in the menu, and can be chosen there.
+    await tool(page, 'More tools').click()
+    await expect(page.getByRole('menuitem').first()).toBeVisible()
+  })
+
   test('shows the colours of the sticky note in a flyout that opens towards the board', async ({
     page,
   }) => {

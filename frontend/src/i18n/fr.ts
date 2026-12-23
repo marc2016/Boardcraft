@@ -2019,6 +2019,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Deux rangées',
       twoColumns: 'Deux colonnes',
+      noRoomForOneRow:
+        'Une seule rangée ne tient pas dans la fenêtre, la barre d’outils reste donc sur deux rangées',
+      noRoomForOneColumn:
+        'Une seule colonne ne tient pas dans la fenêtre, la barre d’outils reste donc sur deux colonnes',
       tools: 'Outils',
       move: 'Déplacer la barre d’outils',
       moveHint:

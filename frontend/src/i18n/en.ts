@@ -1994,6 +1994,10 @@ export const en = {
       twoRows: 'Two rows',
       /** Folds the toolbar at a side into two columns. */
       twoColumns: 'Two columns',
+      noRoomForOneRow:
+        'One row does not fit the window, so the toolbar stays in two rows',
+      noRoomForOneColumn:
+        'One column does not fit the window, so the toolbar stays in two columns',
       tools: 'Tools',
       move: 'Move toolbar',
       moveHint:

@@ -2024,6 +2024,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Due righe',
       twoColumns: 'Due colonne',
+      noRoomForOneRow:
+        'Una sola riga non entra nella finestra, quindi la barra degli strumenti resta su due righe',
+      noRoomForOneColumn:
+        'Una sola colonna non entra nella finestra, quindi la barra degli strumenti resta su due colonne',
       tools: 'Strumenti',
       move: 'Sposta la barra degli strumenti',
       moveHint:

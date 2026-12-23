@@ -60,6 +60,7 @@ import {
   type Edge,
   type Spot,
 } from './toolbarEdge'
+import { fitToolbar } from './toolbarFit'
 import { arrange, TOOLBAR_ENTRIES, type ToolbarEntry } from './toolbarLayout'
 import { useToolbarLayout } from './useToolbarLayout'
 
@@ -85,6 +86,9 @@ const PLACE: Record<Edge, string> = {
   left: 'top-1/2 left-3 -translate-y-1/2',
   right: 'top-1/2 right-3 -translate-y-1/2',
 }
+
+/** How much shorter than the window the bar stays: along a side it keeps clear of the corners. */
+const CLEARANCE = { flat: 24, upright: 160 }
 
 /** The size of the board screen the toolbar lies on. */
 function viewOf(parent: HTMLElement) {
@@ -196,7 +200,27 @@ export function Toolbar({
   const { layout } = useToolbarLayout()
   // Viewers have a short bar and no need to fold it.
   const foldable = store.canEdit
-  const double = chosenDouble && foldable
+  // What the bar takes besides its buttons, in one row and folded in two, and the
+  // room it has, as measured last.
+  const [measured, setMeasured] = useState<{
+    extras: { single?: number; double?: number }
+    available: number
+  } | null>(null)
+  const [resized, setResized] = useState(0)
+  useLayoutEffect(() => {
+    const parent = bar.current?.parentElement
+    if (parent == null) {
+      return
+    }
+    const resized = () => setResized((count) => count + 1)
+    const observer = new ResizeObserver(resized)
+    observer.observe(parent)
+    window.addEventListener('resize', resized)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', resized)
+    }
+  }, [])
   // The dialog for customizing, with the button to give the focus back to.
   const [customizing, setCustomizing] = useState<HTMLElement | null | false>(
     false,
@@ -215,15 +239,79 @@ export function Toolbar({
   const arranged = store.canEdit
     ? arrange(layout, available)
     : { shown: available, hidden: [] }
-  // Where there is little room, the buttons that do not fit go into the menu as well.
-  // In two rows there is room for twice as many; the switch comes on top.
-  const room = double ? 2 * CRAMPED_BUTTONS : CRAMPED_BUTTONS
-  const crowded = fixed && arranged.shown.length > room
+  // Where one row does not fit the window, the bar folds in two; where that does not
+  // fit either, the buttons that do not fit go into the menu as well (#404).
+  const fit =
+    fixed || measured === null
+      ? {
+          double: chosenDouble && foldable,
+          forced: false,
+          // In two rows there is room for twice as many; the switch comes on top.
+          room: fixed
+            ? (chosenDouble && foldable ? 2 : 1) * CRAMPED_BUTTONS
+            : Infinity,
+        }
+      : fitToolbar({
+          buttons: arranged.shown.length + (arranged.hidden.length > 0 ? 1 : 0),
+          extras: {
+            single: measured.extras.single ?? measured.extras.double ?? 0,
+            double: measured.extras.double ?? measured.extras.single ?? 0,
+          },
+          available: measured.available,
+          foldable,
+          chosenDouble,
+        })
+  const { double, room } = fit
+  const crowded =
+    arranged.shown.length + (arranged.hidden.length > 0 ? 1 : 0) > room
   const shown = crowded ? arranged.shown.slice(0, room - 1) : arranged.shown
   const more = [
     ...(crowded ? arranged.shown.slice(room - 1) : []),
     ...arranged.hidden,
   ]
+
+  useLayoutEffect(() => {
+    const element = bar.current
+    const parent = element?.parentElement
+    // Without a layout, as in tests outside a browser, there is nothing to measure.
+    if (
+      fixed ||
+      element == null ||
+      parent == null ||
+      element.offsetWidth === 0
+    ) {
+      return
+    }
+    const buttons = [
+      ...element.querySelectorAll<HTMLElement>(':scope > [data-entry]'),
+    ]
+    if (buttons.length === 0) {
+      return
+    }
+    // Along the bar: the whole of it, even where it runs past its end, and the stretch its buttons take.
+    const content = upright ? element.scrollHeight : element.scrollWidth
+    const start = (button: HTMLElement) =>
+      upright ? button.offsetTop : button.offsetLeft
+    const end = (button: HTMLElement) =>
+      start(button) + (upright ? button.offsetHeight : button.offsetWidth)
+    const span = Math.max(...buttons.map(end)) - Math.min(...buttons.map(start))
+    const view = viewOf(parent)
+    const extras = Math.round(content - span)
+    const folded = element.dataset.double !== undefined ? 'double' : 'single'
+    const available = upright
+      ? view.height - CLEARANCE.upright
+      : view.width - CLEARANCE.flat
+    setMeasured((before) =>
+      before !== null &&
+      before.available === available &&
+      Math.abs((before.extras[folded] ?? -9) - extras) <= 2
+        ? before
+        : {
+            available,
+            extras: { ...before?.extras, [folded]: extras },
+          },
+    )
+  }, [fixed, upright, double, shown.length, more.length, resized])
 
   function choose({ item }: ToolbarEntry, opener: HTMLElement | null) {
     if (item === 'image') {
@@ -403,6 +491,7 @@ export function Toolbar({
         return (
           <IconButton
             key={item}
+            data-entry=""
             icon={icon}
             name={name}
             shortcut={shortcut}
@@ -423,6 +512,7 @@ export function Toolbar({
           <DropdownMenuTrigger asChild>
             <IconButton
               ref={moreButton}
+              data-entry=""
               icon={mdiDotsHorizontal}
               name={t.board.toolbar.more}
               pressed={more.some(({ item }) => item === store.tool)}
@@ -475,12 +565,23 @@ export function Toolbar({
               upright ? t.board.toolbar.twoColumns : t.board.toolbar.twoRows
             }
             pressed={double}
+            // Where one row does not fit the window, the bar stays folded.
+            aria-disabled={fit.forced || undefined}
+            {...(fit.forced && {
+              title: upright
+                ? t.board.toolbar.noRoomForOneColumn
+                : t.board.toolbar.noRoomForOneRow,
+            })}
             className={cn(
               // Pressed, it looks quieter than a chosen tool: it is no tool.
               'aria-pressed:bg-accent aria-pressed:text-foreground aria-pressed:hover:bg-accent/80',
+              'aria-disabled:opacity-60 aria-disabled:hover:bg-accent',
               double && (upright ? 'justify-self-center' : 'self-center'),
             )}
             onClick={() => {
+              if (fit.forced) {
+                return
+              }
               storeDouble(!double)
               setDouble(!double)
             }}

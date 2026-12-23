@@ -2014,6 +2014,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Zwei Zeilen',
       twoColumns: 'Zwei Spalten',
+      noRoomForOneRow:
+        'Eine Zeile passt nicht ins Fenster, darum bleibt die Werkzeugleiste zweizeilig',
+      noRoomForOneColumn:
+        'Eine Spalte passt nicht ins Fenster, darum bleibt die Werkzeugleiste zweispaltig',
       tools: 'Werkzeuge',
       move: 'Werkzeugleiste verschieben',
       moveHint:

@@ -2065,6 +2065,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Dwa rzędy',
       twoColumns: 'Dwie kolumny',
+      noRoomForOneRow:
+        'Jeden rząd nie mieści się w oknie, więc pasek narzędzi zostaje w dwóch rzędach',
+      noRoomForOneColumn:
+        'Jedna kolumna nie mieści się w oknie, więc pasek narzędzi zostaje w dwóch kolumnach',
       tools: 'Narzędzia',
       move: 'Przesuń pasek narzędzi',
       moveHint:

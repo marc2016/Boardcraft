@@ -2008,6 +2008,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Twee rijen',
       twoColumns: 'Twee kolommen',
+      noRoomForOneRow:
+        'Eén rij past niet in het venster, dus de werkbalk blijft in twee rijen',
+      noRoomForOneColumn:
+        'Eén kolom past niet in het venster, dus de werkbalk blijft in twee kolommen',
       tools: 'Gereedschap',
       move: 'Werkbalk verplaatsen',
       moveHint:
