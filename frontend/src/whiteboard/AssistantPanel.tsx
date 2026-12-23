@@ -1468,6 +1468,10 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.inboxOpened
       case 'inbox_closed':
         return s.inboxClosed
+      case 'wheel_spun':
+        return s.wheelSpun
+      case 'wheel_reset':
+        return s.wheelReset
       case 'bring_people':
         return s.peopleBrought(step.count)
       case 'send_chat_message':

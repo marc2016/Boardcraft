@@ -2353,6 +2353,8 @@ export const messages: Messages = {
       breakoutEnded: 'Breakout beendet, alle zurückgeholt',
       inboxOpened: 'Eingang geöffnet',
       inboxClosed: 'Eingang geschlossen',
+      wheelSpun: 'Glücksrad gedreht',
+      wheelReset: 'Glücksrad neu gestartet',
       chatSent: 'Chat-Nachricht gesendet',
       commented: 'Kommentar hinzugefügt',
       breakoutShuffled: (count) =>

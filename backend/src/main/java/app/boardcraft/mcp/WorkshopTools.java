@@ -378,6 +378,51 @@ class WorkshopTools {
         return JSON.createObjectNode().put("inbox", close ? "closed" : "opened").put("element", element.toString());
     }
 
+    /**
+     * Spins a wheel of fortune as a person does, or starts it over (#414). The
+     * server picks, as for every spin; the wheel turns for five seconds in
+     * every browser before it shows the pick.
+     */
+    ObjectNode spinWheel(Bearer bearer, JsonNode args) {
+        Board board = this.tools.board(bearer, args, Role.EDITOR);
+        UUID element = BoardTools.uuid(args.get("wheel"));
+        if (element == null) {
+            throw new ToolError("Give the id of the wheel of fortune.");
+        }
+        boolean reset = args.path("startOver").asBoolean(false);
+        Element before = BoardTools.index(this.elements.of(board.id())).get(element);
+        if (before == null || !before.type().equals("wheel")) {
+            throw new ToolError("Element %s is no wheel of fortune of this board.".formatted(element));
+        }
+        Outcome outcome = run(bearer, board, JSON.createObjectNode()
+            .put("type", "wheel")
+            .put("element", element.toString())
+            .set("op", JSON.createObjectNode().put("op", reset ? "reset" : "spin")));
+        if (outcome.refused() != null) {
+            throw new ToolError("Element %s is no wheel of fortune of this board.".formatted(element));
+        }
+        JsonNode after = outcome.state().path("wheel");
+        ObjectNode result = JSON.createObjectNode().put("element", element.toString());
+        if (reset) {
+            return result.put("wheel", "reset");
+        }
+        JsonNode spin = after.path("spin");
+        if (spin.path("at").asLong(-1) == before.data().path("spin").path("at").asLong(-1)) {
+            boolean turning = spin.has("at") && outcome.state().path("now").asLong(0) - spin.path("at").asLong(0)
+                    < WHEEL_TURNS;
+            throw new ToolError(turning ? "The wheel is still turning from the last spin; spin again in a few seconds."
+                    : "Every entry of the wheel was picked already. Start it over with startOver: true.");
+        }
+        String winner = spin.path("winner").asString("");
+        for (JsonNode entry : after.path("entries")) {
+            if (entry.path("id").asString("").equals(winner)) {
+                result.put("picked", entry.path("text").asString(""));
+            }
+        }
+        return result.put("wheel", "spun").put("note",
+                "Everybody sees the wheel turn for about five seconds before it stops at the pick.");
+    }
+
     ObjectNode bringPeople(Bearer bearer, JsonNode args) {
         Board board = this.tools.board(bearer, args, Role.EDITOR);
         if (bearer.connection() == null) {
@@ -518,6 +563,9 @@ class WorkshopTools {
     }
 
     // ---- Shared ----------------------------------------------------------------------
+
+    /** How long a wheel turns after a spin, in milliseconds, as {@code WheelSpins} has it. */
+    private static final long WHEEL_TURNS = 5000;
 
     private Outcome run(Bearer bearer, Board board, ObjectNode message) {
         try {

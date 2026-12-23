@@ -85,15 +85,17 @@ class ElementSpecs {
             Map.entry("video", Set.of("title", "together")), Map.entry("topic", Set.of("icon", "emoji", "folded")),
             Map.entry("matrix", Set.of("xAxis", "yAxis", "quadrants", "quadrantColors", "hideCounts")),
             Map.entry("ranking", Set.of("title", "top", "own", "named", "frozen")),
-            Map.entry("poll", Set.of("question", "options", "multi", "named", "hidden", "closed")));
+            Map.entry("poll", Set.of("question", "options", "multi", "named", "hidden", "closed")),
+            Map.entry("wheel", Set.of("once")));
 
     private static final List<String> SPECIAL_FIELDS = List.of("label", "mode", "seconds", "title", "hideDone",
             "colors", "named", "icon", "emoji", "together", "folded", "xAxis", "yAxis", "quadrants", "quadrantColors",
-            "hideCounts", "top", "own", "frozen", "question", "options", "multi", "hidden", "closed");
+            "hideCounts", "top", "own", "frozen", "question", "options", "multi", "hidden", "closed",
+            "once");
 
     /** Fields that are stored only when they are true. */
     private static final Set<String> FLAGS = Set.of("named", "hideCounts", "own", "frozen", "multi", "hidden",
-            "closed");
+            "closed", "once");
 
     /** A poll's answers, its longest question and answer, and its rows in units of a row, as in the app. */
     static final int POLL_FEWEST = 2;
@@ -198,6 +200,10 @@ class ElementSpecs {
                             && entries.size() < WHEEL_ENTRIES) {
                         entries.addObject().put("id", UUID.randomUUID().toString()).put("text", text);
                     }
+                }
+                if (spec.path("once").asBoolean(false)) {
+                    // Each entry is picked once: a picked one is taken out until the wheel starts over.
+                    data.put("once", true);
                 }
                 return sized(data, spec, Math.round(noteSize * WHEEL_WIDTH), Math.round(noteSize * WHEEL_HEIGHT));
             }

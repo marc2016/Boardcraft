@@ -39,7 +39,8 @@ public class BoardToolCatalog {
             Special elements: icon (icon: a name from search_icons, color), emoji (emoji), timer (label, seconds, \
             mode), parking (a parking lot for open points: label), pad (a pad of sticky notes: color), dotpool \
             (dots to vote with: colors, named), mood (a mood meter: named), wheel (a wheel of fortune that the \
-            people on the board spin: entries, up to 100 short texts), inbox (notes from guests: label), todo \
+            people on the board spin: entries, up to 100 short texts; once, a picked entry is taken out until \
+            the wheel starts over; spin it with spin_wheel), inbox (notes from guests: label), todo \
             (title, entries), ranking (a numbered list that people sort: title, entries in their order, up to \
             50 lines; top, how many places are highlighted, 3 if not given; own, each person sorts on their own \
             and the ranking shows the combined result; named, own orders show who sorted; frozen, nobody sorts \
@@ -320,6 +321,8 @@ public class BoardToolCatalog {
                              "multi": {"type": "boolean", "description": "A poll with several answers per person."},
                              "hidden": {"type": "boolean", "description": "A poll whose result is hidden."},
                              "closed": {"type": "boolean", "description": "A poll that takes no votes."},
+                             "once": {"type": "boolean",
+                                      "description": "A wheel that takes picked entries out."},
                              "hideDone": {"type": "boolean"},
                              "url": {"type": "string", "description": "Address of an image, a video or a web page."},
                              "together": {"type": "boolean",
@@ -343,7 +346,7 @@ public class BoardToolCatalog {
                         heads, route and dash; of special elements label, title, icon, emoji, seconds, mode, \
                         colors, named and hideDone; of rankings title, top, own, named and frozen (not their \
                         entries); of polls question, options (answers that keep their text keep their votes), \
-                        multi, named, hidden and closed; of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
+                        multi, named, hidden and closed; of wheels of fortune once; of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
                         hideCounts; and of mind map topics text, color, icon and emoji. Locked \
                         elements cannot be changed here. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
@@ -375,6 +378,7 @@ public class BoardToolCatalog {
                              "options": {"type": "array", "minItems": 2, "maxItems": 10, "items": {"type": "string"}},
                              "multi": {"type": "boolean"}, "hidden": {"type": "boolean"},
                              "closed": {"type": "boolean"},
+                             "once": {"type": "boolean"},
                              "xAxis": {"type": "string"}, "yAxis": {"type": "string"},
                              "quadrants": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
                              "quadrantColors": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
@@ -601,6 +605,16 @@ public class BoardToolCatalog {
                          "minutes": {"type": "integer", "description": "30, 120 or 1440; 30 if not given."},
                          "close": {"type": "boolean"}}
                         """.formatted(BOARD_ID), false, false, workshop::openInbox),
+                tool("spin_wheel", "Spin a wheel of fortune", """
+                        Spins a wheel of fortune for everybody on the board, as its button does: the server picks \
+                        one of its entries at random, and the result names it. The wheel turns for about five \
+                        seconds before it shows the pick. A wheel that takes picked entries out starts over with \
+                        startOver. Undo does not take a spin back.""", """
+                        {%s,
+                         "wheel": {"type": "string", "description": "Id of the wheel of fortune."},
+                         "startOver": {"type": "boolean",
+                                       "description": "Bring back the entries taken out, instead of spinning."}}
+                        """.formatted(BOARD_ID), false, false, workshop::spinWheel),
                 tool("bring_people", "Bring people to the view", """
                         Brings everybody on the board, or the named people, to what the person who asked sees, \
                         as "Bring everyone to me" does.""", """

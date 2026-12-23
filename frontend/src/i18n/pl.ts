@@ -2424,6 +2424,8 @@ export const messages: Messages = {
       breakoutEnded: 'Zakończono pracę w pokojach, wszyscy wrócili',
       inboxOpened: 'Otwarto skrzynkę',
       inboxClosed: 'Zamknięto skrzynkę',
+      wheelSpun: 'Zakręcono kołem fortuny',
+      wheelReset: 'Zaczęto koło fortuny od nowa',
       chatSent: 'Wysłano wiadomość na czacie',
       commented: 'Dodano komentarz',
       breakoutShuffled: (count) =>

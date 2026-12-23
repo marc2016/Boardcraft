@@ -2355,6 +2355,8 @@ export const messages: Messages = {
       breakoutEnded: 'Stanze di gruppo terminate, tutti richiamati',
       inboxOpened: 'Casella aperta',
       inboxClosed: 'Casella chiusa',
+      wheelSpun: 'Ruota della fortuna girata',
+      wheelReset: 'Ruota della fortuna ricominciata',
       chatSent: 'Messaggio inviato in chat',
       commented: 'Commento aggiunto',
       breakoutShuffled: (count) =>
