@@ -2384,6 +2384,11 @@ export const en = {
         }),
       table: 'Created a table',
       tableChanged: 'Changed the table',
+      sortedIntoMatrix: (count: number): string =>
+        plural('en', count, {
+          one: 'Sorted # sticky note into the matrix',
+          other: 'Sorted # sticky notes into the matrix',
+        }),
       todo: 'Changed the to-do list',
       locked: (count: number): string =>
         plural('en', count, {

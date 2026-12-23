@@ -67,13 +67,17 @@ class ElementSpecs {
     static final int MOST_IMAGES = 5;
 
     /** The fields of the special kinds that {@code update_elements} sets as they are given. */
-    private static final Map<String, Set<String>> CHANGEABLE = Map.of("timer", Set.of("label", "mode", "seconds"),
-            "parking", Set.of("label"), "inbox", Set.of("label"), "todo", Set.of("title", "hideDone"), "dotpool",
-            Set.of("colors", "named"), "mood", Set.of("named"), "icon", Set.of("icon"), "emoji", Set.of("emoji"),
-            "video", Set.of("title", "together"), "topic", Set.of("icon", "emoji", "folded"));
+    private static final Map<String, Set<String>> CHANGEABLE = Map.ofEntries(
+            Map.entry("timer", Set.of("label", "mode", "seconds")), Map.entry("parking", Set.of("label")),
+            Map.entry("inbox", Set.of("label")), Map.entry("todo", Set.of("title", "hideDone")),
+            Map.entry("dotpool", Set.of("colors", "named")), Map.entry("mood", Set.of("named")),
+            Map.entry("icon", Set.of("icon")), Map.entry("emoji", Set.of("emoji")),
+            Map.entry("video", Set.of("title", "together")), Map.entry("topic", Set.of("icon", "emoji", "folded")),
+            Map.entry("matrix", Set.of("xAxis", "yAxis", "quadrants", "quadrantColors", "hideCounts")));
 
     private static final List<String> SPECIAL_FIELDS = List.of("label", "mode", "seconds", "title", "hideDone",
-            "colors", "named", "icon", "emoji", "together", "folded");
+            "colors", "named", "icon", "emoji", "together", "folded", "xAxis", "yAxis", "quadrants", "quadrantColors",
+            "hideCounts");
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
@@ -152,6 +156,9 @@ class ElementSpecs {
                 }
                 return sized(data, spec, Math.round(noteSize * WHEEL_WIDTH), Math.round(noteSize * WHEEL_HEIGHT));
             }
+            case "matrix" -> {
+                return MatrixTools.spec(spec, noteSize);
+            }
             case "room" -> {
                 // A room of a breakout, as the app makes it.
                 data.put("label", BoardTools.text(spec.get("label"), 40, ""));
@@ -204,8 +211,8 @@ class ElementSpecs {
                 return sized(data, spec, VIDEO_SIZE[0], VIDEO_SIZE[1]);
             }
             default -> throw new ToolError(("%s: type must be note, shape, text, arrow, line, icon, emoji, timer, "
-                    + "parking, pad, dotpool, mood, inbox, todo, image or video, not \"%s\". Mind maps and tables "
-                    + "have their own tools.").formatted(which, type));
+                    + "parking, pad, dotpool, mood, wheel, inbox, todo, image, video, room or matrix, not \"%s\". Mind "
+                    + "maps and tables have their own tools.").formatted(which, type));
         }
     }
 
@@ -283,7 +290,18 @@ class ElementSpecs {
                 throw new ToolError("Element %s (%s) has no %s.".formatted(element.id(), element.type(), field));
             }
             JsonNode value = change.get(field);
-            if (value.isNull() || (field.equals("named") && !value.asBoolean(false))
+            if (field.equals("quadrants") || field.equals("quadrantColors")) {
+                boolean titles = field.equals("quadrants");
+                data.set("quadrants", MatrixTools.quadrants(titles ? value : null, titles ? null : value,
+                        data.get("quadrants")));
+                continue;
+            }
+            if (field.equals("xAxis") || field.equals("yAxis")) {
+                data.put(field, MatrixTools.name(value));
+                continue;
+            }
+            boolean off = (field.equals("named") || field.equals("hideCounts")) && !value.asBoolean(false);
+            if (value.isNull() || off
                     || ((field.equals("icon") || field.equals("emoji")) && value.asString("").isEmpty())) {
                 data.remove(field);
             }

@@ -41,8 +41,12 @@ public class BoardToolCatalog {
             (dots to vote with: colors, named), mood (a mood meter: named), wheel (a wheel of fortune that the \
             people on the board spin: entries, up to 100 short texts), inbox (notes from guests: label), todo \
             (title, entries), image (url: an https address of a PNG, JPEG, GIF, WebP or SVG, at most 5 per call) and \
-            video (url: a YouTube or Vimeo link) and room (a room of a breakout: label, 1200 by 800, at least 400 by \
-            300). Mind maps and tables have tools of their own.""";
+            video (url: a YouTube or Vimeo link), room (a room of a breakout: label, 1200 by 800, at least 400 by \
+            300) and matrix (a 2×2 matrix that sticky notes are sorted into by where they lie: xAxis, the name of \
+            the axis along the bottom, growing to the right; yAxis, the name of the axis up the left side, \
+            growing upwards; quadrants, four titles in the order top-left, top-right, bottom-left, bottom-right; \
+            color, and quadrantColors in the same order; then sort_into_matrix). Mind maps and tables have tools \
+            of their own.""";
 
     private static final String COLOURS = """
             Note colours: yellow, orange, pink, purple, blue, green. Text and arrow colours: ink, grey, red, \
@@ -74,8 +78,9 @@ public class BoardToolCatalog {
     /** With the tools that only work from the board itself, where the person has a view. */
     private final List<BoardTool> onBoard;
 
-    BoardToolCatalog(BoardTools tools, StructureTools structures, WorkshopTools workshop, TidyTools tidy) {
-        List<BoardTool> every = new ArrayList<>(tools(tools, structures));
+    BoardToolCatalog(BoardTools tools, StructureTools structures, MatrixTools matrices, WorkshopTools workshop,
+            TidyTools tidy) {
+        List<BoardTool> every = new ArrayList<>(tools(tools, structures, matrices));
         every.add(tidyTool(tidy));
         every.addAll(workshopTools(workshop));
         this.onBoard = List.copyOf(every);
@@ -219,7 +224,7 @@ public class BoardToolCatalog {
         }
     }
 
-    private static List<BoardTool> tools(BoardTools tools, StructureTools structures) {
+    private static List<BoardTool> tools(BoardTools tools, StructureTools structures, MatrixTools matrices) {
         return List.of(
                 tool("list_boards", "List boards", "The boards you can open, with your role on each.", """
                         {"search": {"type": "string",
@@ -260,7 +265,7 @@ public class BoardToolCatalog {
                            "properties": {
                              "type": {"type": "string", "enum": ["note", "shape", "text", "arrow", "line", "icon",
                                       "emoji", "timer", "parking", "pad", "dotpool", "mood", "wheel", "inbox", "todo",
-                                      "image", "video", "room"]},
+                                      "image", "video", "room", "matrix"]},
                              "ref": {"type": "string", "description": "Your own name for it, to connect arrows."},
                              "text": {"type": "string"},
                              "color": {"type": "string"},
@@ -302,14 +307,23 @@ public class BoardToolCatalog {
                                           "description": "A video that plays for everybody at once."},
                              "heads": {"type": "string", "enum": ["end", "start", "both", "none"]},
                              "route": {"type": "string", "enum": ["straight", "elbow", "curved"]},
-                             "dash": {"type": "string", "enum": ["solid", "dashed", "dotted"]}},
+                             "dash": {"type": "string", "enum": ["solid", "dashed", "dotted"]},
+                             "xAxis": {"type": "string", "description": "A matrix's axis along the bottom."},
+                             "yAxis": {"type": "string", "description": "A matrix's axis up the left side."},
+                             "quadrants": {"type": "array", "maxItems": 4, "items": {"type": "string"},
+                                           "description": "Titles of a matrix's quadrants in order."},
+                             "quadrantColors": {"type": "array", "maxItems": 4, "items": {"type": "string"},
+                                                "description": "Own shape colours of the quadrants, same order."},
+                             "hideCounts": {"type": "boolean",
+                                            "description": "A matrix that hides its counts of notes."}},
                            "required": ["type"]}}}
                         """.formatted(BOARD_ID), false, false, tools::createElements),
                 tool("update_elements", "Change elements", """
                         Changes the given fields of up to 200 elements in one step: text, colour, position, \
                         size, rotation, shape, text size, the text format of shapes, and for arrows label, ends, \
                         heads, route and dash; of special elements label, title, icon, emoji, seconds, mode, \
-                        colors, named and hideDone, and of mind map topics text, color, icon and emoji. Locked \
+                        colors, named and hideDone; of 2×2 matrices xAxis, yAxis, quadrants, quadrantColors and \
+                        hideCounts; and of mind map topics text, color, icon and emoji. Locked \
                         elements cannot be changed here. %s %s %s""".formatted(COORDINATES, COLOURS, FORMAT), """
                         {%s,
                          "elements": {"type": "array", "maxItems": 200, "items": {"type": "object",
@@ -334,6 +348,10 @@ public class BoardToolCatalog {
                              "colors": {"type": "array", "items": {"type": "string"}},
                              "named": {"type": "boolean"}, "title": {"type": "string"},
                              "hideDone": {"type": "boolean"},
+                             "xAxis": {"type": "string"}, "yAxis": {"type": "string"},
+                             "quadrants": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
+                             "quadrantColors": {"type": "array", "maxItems": 4, "items": {"type": "string"}},
+                             "hideCounts": {"type": "boolean"},
                              "label": {"type": "string"}, "from": {"$ref": "#/$defs/end"},
                              "to": {"$ref": "#/$defs/end"}, "heads": {"type": "string"},
                              "route": {"type": "string"}, "dash": {"type": "string"}},
@@ -433,6 +451,21 @@ public class BoardToolCatalog {
                              "id": {"type": "string"}, "column": {"type": "string"}, "row": {"type": "string"}},
                            "required": ["id", "column"]}}}
                         """.formatted(BOARD_ID), false, false, structures::sortIntoTable),
+                tool("sort_into_matrix", "Sort sticky notes into a 2×2 matrix", """
+                        Puts sticky notes into the quadrants of a 2×2 matrix: existing notes by id, new notes by \
+                        text and color. A note already in its quadrant stays where it lies; the others are laid \
+                        out in the free places of their quadrant, in the given order. Where they do not fit, the \
+                        matrix grows and what lies in it keeps its place in the quadrants.""", """
+                        {%s,
+                         "matrix": {"type": "string", "description": "Id of the matrix."},
+                         "notes": {"type": "array", "maxItems": 200, "items": {"type": "object", "properties": {
+                             "quadrant": {"type": "string",
+                                          "enum": ["top-left", "top-right", "bottom-left", "bottom-right"]},
+                             "id": {"type": "string", "description": "An existing note; leave out for a new one."},
+                             "text": {"type": "string", "description": "Text of a new note."},
+                             "color": {"type": "string", "description": "Colour of a new note."}},
+                           "required": ["quadrant"]}}}
+                        """.formatted(BOARD_ID), false, false, matrices::sortIntoMatrix),
                 tool("change_table", "Change a table", """
                         Renames, adds and removes columns and rows of a table. The sticky notes of a removed \
                         column or row stay on the board next to the table.""", """

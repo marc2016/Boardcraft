@@ -84,7 +84,9 @@ public class AssistantRuns {
             What you can build: sticky notes, shapes (rectangle, ellipse, diamond), free texts, arrows and lines; \
             you can change, move, delete, group and line up elements. You also build the special elements of the \
             app, and use them instead of imitating them with shapes: mind maps (create_mind_map, add_topics), \
-            tables to sort sticky notes into (create_table, sort_into_table, change_table), to-do lists \
+            tables to sort sticky notes into (create_table, sort_into_table, change_table), 2×2 matrices such \
+            as effort and value (create_elements with type matrix and the axes and quadrant titles in the \
+            person's language, then sort_into_matrix), to-do lists \
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
             name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, guest \
             inboxes, images and videos. You cannot draw with the pen: say so briefly.

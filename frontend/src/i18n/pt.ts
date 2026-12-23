@@ -2390,6 +2390,11 @@ export const messages: Messages = {
         }),
       table: 'Tabela criada',
       tableChanged: 'Tabela alterada',
+      sortedIntoMatrix: (count) =>
+        plural('pt', count, {
+          one: '# nota adesiva ordenada na matriz',
+          other: '# notas adesivas ordenadas na matriz',
+        }),
       todo: 'Lista de tarefas alterada',
       locked: (count) =>
         plural('pt', count, {

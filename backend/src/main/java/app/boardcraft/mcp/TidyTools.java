@@ -460,7 +460,7 @@ class TidyTools {
     }
 
     /** The data of an element moved by a distance. */
-    private static ObjectNode moved(Element element, double dx, double dy) {
+    static ObjectNode moved(Element element, double dx, double dy) {
         ObjectNode data = element.data().deepCopy();
         if (element.type().equals("pen")) {
             ArrayNode points = JSON.createArrayNode();

@@ -2403,6 +2403,11 @@ export const messages: Messages = {
         }),
       table: 'Tabel gemaakt',
       tableChanged: 'Tabel gewijzigd',
+      sortedIntoMatrix: (count) =>
+        plural('nl', count, {
+          one: '# plakbriefje in de matrix gesorteerd',
+          other: '# plakbriefjes in de matrix gesorteerd',
+        }),
       todo: 'Takenlijst gewijzigd',
       locked: (count) =>
         plural('nl', count, {

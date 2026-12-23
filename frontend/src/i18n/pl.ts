@@ -2506,6 +2506,13 @@ export const messages: Messages = {
         }),
       table: 'Utworzono tabelę',
       tableChanged: 'Zmieniono tabelę',
+      sortedIntoMatrix: (count) =>
+        plural('pl', count, {
+          one: 'Posortowano # karteczkę do macierzy',
+          few: 'Posortowano # karteczki do macierzy',
+          many: 'Posortowano # karteczek do macierzy',
+          other: 'Posortowano # karteczki do macierzy',
+        }),
       todo: 'Zmieniono listę zadań',
       locked: (count) =>
         plural('pl', count, {

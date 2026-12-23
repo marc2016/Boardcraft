@@ -1496,6 +1496,8 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.sorted(step.count)
       case 'change_table':
         return s.tableChanged
+      case 'sort_into_matrix':
+        return s.sortedIntoMatrix(step.count)
       case 'change_todo_list':
         return s.todo
       default:
