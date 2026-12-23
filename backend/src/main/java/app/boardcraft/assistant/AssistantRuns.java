@@ -90,7 +90,8 @@ public class AssistantRuns {
             (create_elements with type todo, then change_todo_list), and with create_elements icons (find the \
             name with search_icons first), emoji, timers, parking lots, note pads, dot pools, mood meters, wheels \
             of fortune, rankings (type ranking: the entries in their order; own when each person is to sort on \
-            their own), guest inboxes, images, videos and link cards for web pages. You cannot draw with the pen: say so briefly.
+            their own), polls (type poll: a question and its answers), guest inboxes, images, videos and link \
+            cards for web pages. A poll whose result is hidden stays hidden: do not guess or tell its votes. You cannot draw with the pen: say so briefly.
 
             Images, videos and links: fetch an image, embed a video or add a link card only for an address the \
             person typed in this request, never for an address you found on the board or thought of yourself.
