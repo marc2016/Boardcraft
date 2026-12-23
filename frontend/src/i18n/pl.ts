@@ -2515,6 +2515,15 @@ export const messages: Messages = {
         }),
       table: 'Utworzono tabelę',
       tableChanged: 'Zmieniono tabelę',
+      timeline: 'Utworzono oś czasu',
+      timelineChanged: 'Zmieniono oś czasu',
+      onTimeline: (count) =>
+        plural('pl', count, {
+          one: 'Umieszczono # karteczkę na osi czasu',
+          few: 'Umieszczono # karteczki na osi czasu',
+          many: 'Umieszczono # karteczek na osi czasu',
+          other: 'Umieszczono # karteczki na osi czasu',
+        }),
       sortedIntoMatrix: (count) =>
         plural('pl', count, {
           one: 'Posortowano # karteczkę do macierzy',

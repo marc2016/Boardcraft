@@ -4,13 +4,22 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { grownToFitText } from './geometry'
 import { forestOf, layoutOf } from './mindmap'
-import type { NoteElement, TableElement, TopicElement } from './model'
+import type {
+  NoteElement,
+  TableElement,
+  TimelineElement,
+  TimelineMilestone,
+  TimelinePhase,
+  TimelineScale,
+  TopicElement,
+} from './model'
 import { tableLayout } from './tableLayout'
+import { timelineLayout } from './timelineLayout'
 
 /**
- * The cases the layouts of mind maps and tables are checked against here and
- * on the server (`MindMapLayout` and `TableCells` in Java), so that both give
- * every topic and note the same place. Run with UPDATE_LAYOUT_CASES=1 to write
+ * The cases the layouts of mind maps, tables and timelines are checked against
+ * here and on the server (`MindMapLayout`, `TableCells` and `TimelineLayout` in
+ * Java), so that both give every topic and note the same place. Run with UPDATE_LAYOUT_CASES=1 to write
  * what this code computes into the cases, after a wanted change of a layout;
  * the server's tests then show what has to follow there.
  */
@@ -80,6 +89,26 @@ interface TableCase {
   }
 }
 
+interface TimelineCase {
+  name: string
+  timeline: {
+    id: string
+    x: number
+    y: number
+    start: string
+    end: string
+    scale: TimelineScale
+    milestones: TimelineMilestone[]
+    phases: TimelinePhase[]
+  }
+  notes: { id: string; w: number; h: number; date: string }[]
+  expected?: {
+    w: number
+    h: number
+    notes: Record<string, { x: number; y: number }>
+  }
+}
+
 describe('layout cases shared with the server', () => {
   for (const { file, data } of cases<MapCase>('mindmap')) {
     it(`mind map: ${data.name}`, () => {
@@ -140,6 +169,44 @@ describe('layout cases shared with the server', () => {
         w: layout.w,
         h: layout.h,
         notes: Object.fromEntries(places.sort()),
+      })
+    })
+  }
+
+  for (const { file, data } of cases<TimelineCase>('timeline')) {
+    it(`timeline: ${data.name}`, () => {
+      const { id, ...rest } = data.timeline
+      const timeline: TimelineElement = {
+        id,
+        type: 'timeline',
+        z: 1,
+        version: 1,
+        data: { ...rest, w: 0, h: 0, color: 'blue' },
+      }
+      const notes: NoteElement[] = data.notes.map((note) => ({
+        id: note.id,
+        type: 'note',
+        z: 2,
+        version: 1,
+        data: {
+          x: 0,
+          y: 0,
+          w: note.w,
+          h: note.h,
+          color: 'yellow',
+          text: '',
+          dated: { timeline: id, date: note.date },
+        },
+      }))
+      const layout = timelineLayout(timeline, notes)
+      settle(file, data, {
+        w: layout.w,
+        h: layout.h,
+        notes: Object.fromEntries(
+          layout.notes
+            .map((note) => [note.id, { x: note.x, y: note.y }] as const)
+            .sort(([a], [b]) => (a < b ? -1 : 1)),
+        ),
       })
     })
   }

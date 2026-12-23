@@ -2391,6 +2391,13 @@ export const en = {
         }),
       table: 'Created a table',
       tableChanged: 'Changed the table',
+      timeline: 'Created a timeline',
+      timelineChanged: 'Changed the timeline',
+      onTimeline: (count: number): string =>
+        plural('en', count, {
+          one: 'Put # sticky note on the timeline',
+          other: 'Put # sticky notes on the timeline',
+        }),
       sortedIntoMatrix: (count: number): string =>
         plural('en', count, {
           one: 'Sorted # sticky note into the matrix',

@@ -1502,6 +1502,12 @@ function Steps({ steps }: { steps: readonly AssistantStep[] }) {
         return s.sorted(step.count)
       case 'change_table':
         return s.tableChanged
+      case 'create_timeline':
+        return s.timeline
+      case 'change_timeline':
+        return s.timelineChanged
+      case 'put_on_timeline':
+        return s.onTimeline(step.count)
       case 'sort_into_matrix':
         return s.sortedIntoMatrix(step.count)
       case 'change_todo_list':

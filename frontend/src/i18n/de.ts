@@ -2420,6 +2420,13 @@ export const messages: Messages = {
         }),
       table: 'Tabelle angelegt',
       tableChanged: 'Tabelle geändert',
+      timeline: 'Zeitstrahl angelegt',
+      timelineChanged: 'Zeitstrahl geändert',
+      onTimeline: (count) =>
+        plural('de', count, {
+          one: '# Haftnotiz auf den Zeitstrahl gesetzt',
+          other: '# Haftnotizen auf den Zeitstrahl gesetzt',
+        }),
       sortedIntoMatrix: (count) =>
         plural('de', count, {
           one: '# Haftnotiz in die Matrix sortiert',

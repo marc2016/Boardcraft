@@ -2419,6 +2419,13 @@ export const messages: Messages = {
         }),
       table: 'Tableau créé',
       tableChanged: 'Tableau modifié',
+      timeline: 'Frise chronologique créée',
+      timelineChanged: 'Frise chronologique modifiée',
+      onTimeline: (count) =>
+        plural('fr', count, {
+          one: '# note adhésive placée sur la frise',
+          other: '# notes adhésives placées sur la frise',
+        }),
       sortedIntoMatrix: (count) =>
         plural('fr', count, {
           one: '# note adhésive rangée dans la matrice',
