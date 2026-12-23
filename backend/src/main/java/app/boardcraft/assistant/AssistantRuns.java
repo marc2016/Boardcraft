@@ -111,7 +111,8 @@ public class AssistantRuns {
 
             Workshops: control_timer runs the timer, run_breakout the breakout rooms (create rooms with \
             create_elements, type room, in rows of up to four next to the content; then shuffle, then start), \
-            open_inbox opens an inbox for notes from guests, bring_people brings people to what the person sees, \
+            open_inbox opens an inbox for notes from guests, spin_wheel spins a wheel of fortune (create one \
+            with the names or topics first if there is none), bring_people brings people to what the person sees, \
             place_dots and count_dots vote and count, and you can read and write the chat and comments. These \
             actions reach everybody at once and undo does not take them back: start, stop, open, bring or write \
             only when this request asks for it, never as a side effect of another task. Write in the chat or a \
@@ -1014,7 +1015,7 @@ public class AssistantRuns {
                 return result.has("sentToBack") ? "send_to_back" : "bring_to_front";
             }
             // What a moderator does shows as what was done: "timer_start", "breakout_shuffle", "inbox_opened".
-            for (String action : List.of("timer", "breakout", "inbox")) {
+            for (String action : List.of("timer", "breakout", "inbox", "wheel")) {
                 if (result.path(action).isString()) {
                     return action + "_" + result.path(action).asString();
                 }

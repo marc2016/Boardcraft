@@ -2330,6 +2330,8 @@ export const messages: Messages = {
       breakoutEnded: 'Salas de grupo terminadas, todos de volta',
       inboxOpened: 'Caixa de entrada aberta',
       inboxClosed: 'Caixa de entrada fechada',
+      wheelSpun: 'Roda da sorte girada',
+      wheelReset: 'Roda da sorte recomeçada',
       chatSent: 'Mensagem de chat enviada',
       commented: 'Comentário adicionado',
       breakoutShuffled: (count) =>

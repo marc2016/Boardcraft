@@ -2343,6 +2343,8 @@ export const messages: Messages = {
       breakoutEnded: 'Break-out beëindigd, iedereen teruggehaald',
       inboxOpened: 'Inbox geopend',
       inboxClosed: 'Inbox gesloten',
+      wheelSpun: 'Rad van fortuin gedraaid',
+      wheelReset: 'Rad van fortuin opnieuw begonnen',
       chatSent: 'Chatbericht verzonden',
       commented: 'Opmerking toegevoegd',
       breakoutShuffled: (count) =>

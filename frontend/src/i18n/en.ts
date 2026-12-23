@@ -2324,6 +2324,8 @@ export const en = {
       breakoutEnded: 'Breakout ended, everyone brought back',
       inboxOpened: 'Inbox opened',
       inboxClosed: 'Inbox closed',
+      wheelSpun: 'Spun the wheel of fortune',
+      wheelReset: 'Started the wheel of fortune over',
       chatSent: 'Chat message sent',
       commented: 'Comment added',
       breakoutShuffled: (count: number): string =>
