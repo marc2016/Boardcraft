@@ -1995,6 +1995,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Duas filas',
       twoColumns: 'Duas colunas',
+      noRoomForOneRow:
+        'Uma só fila não cabe na janela, por isso a barra de ferramentas fica em duas filas',
+      noRoomForOneColumn:
+        'Uma só coluna não cabe na janela, por isso a barra de ferramentas fica em duas colunas',
       tools: 'Ferramentas',
       move: 'Mover a barra de ferramentas',
       moveHint:

@@ -2018,6 +2018,10 @@ export const messages: Messages = {
     toolbar: {
       twoRows: 'Dos filas',
       twoColumns: 'Dos columnas',
+      noRoomForOneRow:
+        'Una sola fila no cabe en la ventana, así que la barra de herramientas se queda en dos filas',
+      noRoomForOneColumn:
+        'Una sola columna no cabe en la ventana, así que la barra de herramientas se queda en dos columnas',
       tools: 'Herramientas',
       move: 'Mover la barra de herramientas',
       moveHint:
